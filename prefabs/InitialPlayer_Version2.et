@@ -1,0 +1,14 @@
+SCR_ChimeraCharacter : "{37578B1666981FCE}prefabs/Characters/Core/Character_Base.et" {
+ ID "520EC961A090B1EE"
+ components {
+  GRAY_VoNLoud "{647A1AA1F9B0CB43}" {
+   Enabled 0
+  }
+  GRAY_VoNNormal "{6704E6D6CB6E8410}" {
+   Enabled 0
+  }
+  GRAY_VoNQuiet "{647A1AA1FE513282}" {
+   Enabled 0
+  }
+ }
+}

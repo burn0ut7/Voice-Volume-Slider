@@ -1,0 +1,61 @@
+FrameWidgetClass {
+ Name "rootFrame"
+ {
+  FrameWidgetClass "{6705036D72D7A07E}" {
+   Name "root"
+   Slot FrameWidgetSlot "{6705036D72D7A055}" {
+    Anchor 0.5 1 0.5 1
+    OffsetLeft 0
+    PositionY -225
+    OffsetTop -225
+    OffsetRight -100
+    OffsetBottom 195
+    Alignment 0.5 0
+    SizeToContent 1
+   }
+   {
+    ImageWidgetClass "{6705036E5CEC55F4}" {
+     Name "Background"
+     Slot FrameWidgetSlot "{6705036D237CB322}" {
+      OffsetLeft 0
+      OffsetTop 0
+      SizeX 400
+      OffsetRight -400
+      SizeY 35
+      OffsetBottom -35
+     }
+     Color 0.013 0.013 0.013 0.7854
+     Size 1920 1080
+    }
+    FrameWidgetClass "{6705037E1F6CDCA7}" {
+     Name "Frame"
+     Slot FrameWidgetSlot "{6705037E1F6CDC9C}" {
+      PositionX 5
+      OffsetLeft 5
+      PositionY 5
+      OffsetTop 5
+      SizeX 390
+      OffsetRight -395
+      SizeY 25
+      OffsetBottom -30
+     }
+     {
+      ImageWidgetClass "{6705036E70F819EB}" {
+       Name "Slider"
+       Slot FrameWidgetSlot "{6705036D237CB322}" {
+        OffsetLeft 0
+        OffsetTop 0
+        OffsetRight -100
+        OffsetBottom -30
+        Alignment 0 0
+        SizeToContent 1
+       }
+       Color 1 0 0 1
+       Size 390 25
+      }
+     }
+    }
+   }
+  }
+ }
+}

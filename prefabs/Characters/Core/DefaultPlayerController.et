@@ -1,0 +1,15 @@
+SCR_PlayerController {
+ ID "1A9BA6BEFA06E3B1"
+ components {
+  Gray_VoiceSlider "{64A23B56DC26876F}" {
+  }
+  SCR_HUDManagerComponent "{2FDC275D9EBCDB8B}" {
+   InfoDisplays {
+    GRAY_VoiceSliderDisplay "{6705036CF0974B1B}" {
+     m_LayoutPath "{A0E4F79CFED68ECA}UI/layouts/VoiceSliderHud.layout"
+     m_bShowWhenCreated 0
+    }
+   }
+  }
+ }
+}

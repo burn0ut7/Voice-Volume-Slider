@@ -1,0 +1,86 @@
+AudioSignalResClass {
+ Inputs {
+  IOPItemInputClass {
+   id 1
+   name "EarRouting"
+   tl -253.584 -46.442
+   children {
+    20 21
+   }
+  }
+ }
+ Ops {
+  IOPItemOpConvertorClass {
+   id 20
+   name "LeftChannelVol"
+   tl 74.821 -185.388
+   children {
+    22
+   }
+   inputs {
+    ConnectionClass "1:0" {
+     id 1
+     port 0
+    }
+   }
+   Default 6
+   Intervals {
+    IOPItemOpConvertorRange LeftChannel {
+     min 1
+     max 2
+    }
+   }
+  }
+  IOPItemOpConvertorClass {
+   id 21
+   name "RightChannelVol"
+   tl 76.623 124.05
+   children {
+    2
+   }
+   inputs {
+    ConnectionClass "1:0" {
+     id 1
+     port 0
+    }
+   }
+   Default 6
+   Intervals {
+    IOPItemOpConvertorRange RightChannel {
+     min 2
+     max 3
+    }
+   }
+  }
+ }
+ Outputs {
+  IOPItemOutputClass {
+   id 2
+   name "RightVol"
+   tl 452.252 125.78
+   input 21
+  }
+  IOPItemOutputClass {
+   id 22
+   name "LeftVol"
+   tl 449.534 -183.651
+   input 20
+  }
+ }
+ Input_Order {
+  ItemDetailListItemClass EarRouting {
+   Name "EarRouting"
+   Id 1
+  }
+ }
+ Output_Order {
+  ItemDetailListItemClass RightVol {
+   Name "RightVol"
+   Id 2
+  }
+  ItemDetailListItemClass LeftVol {
+   Name "LeftVol"
+   Id 22
+  }
+ }
+}

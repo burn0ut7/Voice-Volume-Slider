@@ -1,0 +1,21 @@
+SCR_ChimeraCharacter {
+ ID "520EC961A090B1EE"
+ components {
+  GRAY_VoNLoud "{647A1AA1F9B0CB43}" {
+   Enabled 1
+   Filename "{7C7BF9AC77EF51ED}sounds/VON/GRAY_VON_60.acp"
+  }
+  GRAY_VoNNormal "{6704E6D6CB6E8410}" {
+   Enabled 1
+   Filename "{9F438268B779C3FC}sounds/VON/GRAY_VON_30.acp"
+  }
+  GRAY_VoNQuiet "{647A1AA1FE513282}" {
+   Enabled 1
+   Filename "{992A2DCC13CD62A4}sounds/VON/GRAY_VON_5.acp"
+  }
+  SCR_VoNComponent "{520EA1D2F659C856}" {
+   Enabled 0
+   Filename "{B4C3941EC8B2AD22}sounds/VON/von5.acp"
+  }
+ }
+}
