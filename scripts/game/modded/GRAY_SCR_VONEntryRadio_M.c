@@ -28,6 +28,10 @@ modded class SCR_VONEntryRadio
                 break;
         }
         
-        entryComp.SetFrequencyText(m_sText + " [" + routingText + "]");
+		int volume = settings.GetVolumePercent(m_RadioTransceiver);
+		
+		string displayText = m_sText + " " + routingText + " | " + volume.ToString();
+		
+        entryComp.SetFrequencyText(displayText);
     }
 }

@@ -66,10 +66,10 @@ AudioClass {
    }
    path "{76CBB40EF7F227B6}Sounds/_SharedData/Signals/Reverb/Reverb_Base.sig"
   }
-  SignalClass "90125" {
-   id 90125
-   name "Signal 88"
-   tl -8.67 -551.536
+  SignalClass "95245" {
+   id 95245
+   name "Routing Signal"
+   tl 20.338 -610.499
    res "{4AC1FA7DF1A82044}sounds/VON/GRAY_EarRouting.sig"
    conns {
     IOPConnectionClass iopConnection {
@@ -241,7 +241,7 @@ AudioClass {
    comment "Dont use compressor here. Creates panorama movement when DIRECT and RADIO are mixed."
    version 5
    tl -256 -416
-   ctl 0 -21
+   ctl -55 -17
    ins {
     ConnectionsClass "con:1" {
      id 1
@@ -361,10 +361,20 @@ AudioClass {
   }
   VariableClass "89118" {
    id 89118
-   name "Variable 87"
+   name "Routing Selection"
+   comment "0 = Center, 1 = Right, 2 = Left"
    version 5
-   tl -247.611 -551.517
+   tl -174.319 -608.728
+   ctl 0 -24
    varName "EarRouting"
+   varResource "{23599C437CC8463D}sounds/VON/GRAY_VON.conf"
+  }
+  VariableClass "93214" {
+   id 93214
+   name "ChannelVolume"
+   version 5
+   tl -176.294 -522.191
+   varName "ChannelVolume"
    varResource "{23599C437CC8463D}sounds/VON/GRAY_VON.conf"
   }
  }
@@ -389,9 +399,11 @@ AudioClass {
      }
     }
    }
+   pi {
+    2 0
+   }
    varName "VON_Radio"
    varResource "{A60F08955792B575}Sounds/_SharedData/Variables/GlobalVariables.conf"
-   volume_dB -15
    outState 13323
    outStatePort 77831
   }
@@ -422,7 +434,7 @@ AudioClass {
    id 49161
    name "VON_DIRECT"
    version 5
-   tl 254 -764
+   tl 256 -768
    ins {
     ConnectionsClass "con:64" {
      id 64
@@ -570,15 +582,44 @@ AudioClass {
   }
   BusClass "91143" {
    id 91143
-   name "Bus 89"
+   name "Channel Control Volume"
    version 7
-   tl -5.645 -395.014
+   tl 24.083 -330.808
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "93214:65" {
+       id 93214
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "96263:65" {
+       id 96263
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+  }
+  BusClass "96263" {
+   id 96263
+   name "Routing Bus"
+   version 7
+   tl 21.31 -473.735
    ins {
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "90125:22" {
-       id 90125
+      ConnectionClass "95245:22" {
+       id 95245
        port 22
       }
      }
@@ -586,8 +627,8 @@ AudioClass {
     ConnectionsClass "con:3" {
      id 3
      links {
-      ConnectionClass "90125:2" {
-       id 90125
+      ConnectionClass "95245:2" {
+       id 95245
        port 2
       }
      }
@@ -753,7 +794,7 @@ AudioClass {
    id 46098
    name "Shader Radio"
    version 5
-   tl 0 -256
+   tl 21 -223
    ins {
     ConnectionsClass "con:64" {
      id 64
@@ -788,11 +829,10 @@ AudioClass {
   AmplitudeClass "23571" : "{9F8145144171C64B}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-40LUFS_to_-35LUFS.conf" {
    id 23571
    version 5
-   tl 0 -1072
+   tl -2 -1071
    ctl 0 -21
    parent "{9F8145144171C64B}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-40LUFS_to_-35LUFS.conf"
-   innerRange 0
-   outerRange 0.001
+   outerRange 15
   }
  }
  frequency {

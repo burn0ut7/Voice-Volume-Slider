@@ -1,16 +1,3 @@
-[ComponentEditorProps(category: "GameScripted/", description: "Volume slider VoN component")]
-class GRAY_VoNLoudClass : SCR_VoNComponentClass {}
-class GRAY_VoNLoud : SCR_VoNComponent {}
-
-[ComponentEditorProps(category: "GameScripted/", description: "Volume slider VoN component")]
-class GRAY_VoNNormalClass : SCR_VoNComponentClass {}
-class GRAY_VoNNormal : SCR_VoNComponent {}
-
-[ComponentEditorProps(category: "GameScripted/", description: "Volume slider VoN component")]
-class GRAY_VoNQuietClass : SCR_VoNComponentClass{}
-class GRAY_VoNQuiet : SCR_VoNComponent
-{}
-
 [ComponentEditorProps(category: "GameScripted/", description: "Voice Volume Slider")]
 class Gray_VoiceSliderClass : ScriptComponentClass
 {
@@ -29,15 +16,20 @@ class Gray_VoiceSlider : ScriptComponent
 	
 	protected static Gray_VoiceSlider m_instance;
 	
-	protected ref map<BaseTransceiver, GRAY_EarRouting> m_routingCache = new map<BaseTransceiver, GRAY_EarRouting>();
+	protected ref map<BaseTransceiver, GRAY_EarRouting> m_mRoutingCache = new map<BaseTransceiver, GRAY_EarRouting>();
+	protected ref map<BaseTransceiver, float> m_mVolumeByTransceiver = new map<BaseTransceiver, float>();
 	
 	// Starting Von Comp
-	protected int m_voiceIndex = 1;
+	protected int m_voiceIndex = 3;
 	
 	protected ref array<typename> m_vonComps = {
-		GRAY_VoNQuiet, 
-		GRAY_VoNNormal, 
-		GRAY_VoNLoud
+		GRAY_VoN6,
+		GRAY_VoN5,
+		GRAY_VoN4,
+		GRAY_VoN3,
+		GRAY_VoN2,
+		GRAY_VoN1,
+		GRAY_VoN0
 	};
 
 	void Gray_VoiceSlider(IEntityComponentSource src, IEntity ent, IEntity parent)
@@ -61,6 +53,19 @@ class Gray_VoiceSlider : ScriptComponent
 		VolumeChange(-1);
 	}
 	
+	int GetRange()
+	{
+		IEntity player = GetGame().GetPlayerController().GetControlledEntity();
+		if(!player)
+			return 0;
+		
+		GRAY_VoN vonComp = GRAY_VoN.Cast(player.FindComponent(m_vonComps[m_voiceIndex]));
+		if(!vonComp)
+			return 0;
+		
+		return vonComp.GetRange();	
+	}
+	
 	int GetIndex()
 	{
 		return m_voiceIndex;
@@ -73,6 +78,8 @@ class Gray_VoiceSlider : ScriptComponent
 	
 	protected void VolumeChange(int value)
 	{
+		PrintFormat("GRAY | VolumeChange: %1", value);
+		
 		int desireState = Math.ClampInt((m_voiceIndex + value), 0, m_vonComps.Count() - 1);
 		
 		if(m_voiceIndex == desireState)
@@ -134,18 +141,18 @@ class Gray_VoiceSlider : ScriptComponent
         if (!transceiver)
             return GRAY_EarRouting.CENTER;
         
-        if (!m_routingCache.Contains(transceiver))
+        if (!m_mRoutingCache.Contains(transceiver))
             return GRAY_EarRouting.CENTER;
         
-        return m_routingCache.Get(transceiver);
+        return m_mRoutingCache.Get(transceiver);
     }
     
     void SetRouting(BaseTransceiver transceiver, GRAY_EarRouting routing)
     {
         if (!transceiver)
             return;
-        
-        m_routingCache.Set(transceiver, routing);
+        PrintFormat("GRAY | SetRouting: %1 - % 2", routing, transceiver);
+        m_mRoutingCache.Set(transceiver, routing);
     }
 
     GRAY_EarRouting CycleRouting(BaseTransceiver transceiver)
@@ -188,5 +195,44 @@ class Gray_VoiceSlider : ScriptComponent
         }
         
         return "C";
+    }
+	
+	// Radio Volume
+	float GetVolume(BaseTransceiver transceiver)
+    {
+        if (!transceiver)
+            return 1.0;
+
+        if (!m_mVolumeByTransceiver.Contains(transceiver))
+            return 1.0;
+
+        return m_mVolumeByTransceiver.Get(transceiver);
+    }
+
+    void SetVolume(BaseTransceiver transceiver, float volume)
+    {
+        if (!transceiver)
+            return;
+
+        m_mVolumeByTransceiver.Set(transceiver, Math.Clamp(volume, 0.1, 1.0));
+    }
+
+    float AdjustVolume(BaseTransceiver transceiver, float delta)
+    {
+        float current = GetVolume(transceiver);
+        float newVolume = Math.Clamp(current + delta, 0.1, 1.0);
+        SetVolume(transceiver, newVolume);
+        return newVolume;
+    }
+
+    int GetVolumePercent(BaseTransceiver transceiver)
+    {
+        return Math.Round(GetVolume(transceiver) * 100);
+    }
+
+    string GetVolumeDisplayText(BaseTransceiver transceiver)
+    {
+        int percent = GetVolumePercent(transceiver);
+        return percent.ToString() + "%";
     }
 }

@@ -13,7 +13,7 @@ AudioSignalResClass {
   IOPItemOpConvertorClass {
    id 20
    name "LeftChannelVol"
-   tl 74.821 -185.388
+   tl 78.821 -188.388
    children {
     22
    }
@@ -23,7 +23,7 @@ AudioSignalResClass {
      port 0
     }
    }
-   Default 6
+   Default 2
    Intervals {
     IOPItemOpConvertorRange LeftChannel {
      min 1
@@ -44,7 +44,7 @@ AudioSignalResClass {
      port 0
     }
    }
-   Default 6
+   Default 2
    Intervals {
     IOPItemOpConvertorRange RightChannel {
      min 2

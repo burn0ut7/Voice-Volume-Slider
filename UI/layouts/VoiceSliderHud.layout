@@ -14,6 +14,25 @@ FrameWidgetClass {
     SizeToContent 1
    }
    {
+    RichTextWidgetClass "{692307F2A09A4223}" {
+     Name "RangeText"
+     Slot FrameWidgetSlot "{692307F2A09A421B}" {
+      Anchor 0.5 0 0.5 0
+      OffsetLeft 0
+      OffsetTop 0
+      OffsetRight -100
+      OffsetBottom -30
+      Alignment 0.5 1
+      SizeToContent 1
+     }
+     Clipping False
+     Text "35M"
+     "Font Size" 18
+     "Min Font Size" 18
+     FontProperties FontProperties "{692307F2C90B52C8}" {
+      OutlineSize 2
+     }
+    }
     ImageWidgetClass "{6705036E5CEC55F4}" {
      Name "Background"
      Slot FrameWidgetSlot "{6705036D237CB322}" {

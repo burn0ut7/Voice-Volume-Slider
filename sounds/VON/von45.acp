@@ -66,10 +66,10 @@ AudioClass {
    }
    path "{76CBB40EF7F227B6}Sounds/_SharedData/Signals/Reverb/Reverb_Base.sig"
   }
-  SignalClass "92173" {
-   id 92173
-   name "Signal 88"
-   tl -5.84 -529.246
+  SignalClass "95245" {
+   id 95245
+   name "Routing Signal"
+   tl 20.338 -610.499
    res "{4AC1FA7DF1A82044}sounds/VON/GRAY_EarRouting.sig"
    conns {
     IOPConnectionClass iopConnection {
@@ -78,8 +78,8 @@ AudioClass {
       ConnectionsClass connections {
        id 26
        links {
-        ConnectionClass "91166:65" {
-         id 91166
+        ConnectionClass "89118:65" {
+         id 89118
          port 65
         }
        }
@@ -241,7 +241,7 @@ AudioClass {
    comment "Dont use compressor here. Creates panorama movement when DIRECT and RADIO are mixed."
    version 5
    tl -256 -416
-   ctl 0 -21
+   ctl -55 -17
    ins {
     ConnectionsClass "con:1" {
      id 1
@@ -359,12 +359,22 @@ AudioClass {
     }
    }
   }
-  VariableClass "91166" {
-   id 91166
-   name "Variable 87"
+  VariableClass "89118" {
+   id 89118
+   name "Routing Selection"
+   comment "0 = Center, 1 = Right, 2 = Left"
    version 5
-   tl -244.781 -529.227
+   tl -174.319 -608.728
+   ctl 0 -24
    varName "EarRouting"
+   varResource "{23599C437CC8463D}sounds/VON/GRAY_VON.conf"
+  }
+  VariableClass "93214" {
+   id 93214
+   name "ChannelVolume"
+   version 5
+   tl -176.294 -522.191
+   varName "ChannelVolume"
    varResource "{23599C437CC8463D}sounds/VON/GRAY_VON.conf"
   }
  }
@@ -378,20 +388,22 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "22546:65" {
-       id 22546
+      ConnectionClass "46098:65" {
+       id 46098
        port 65
       }
-      ConnectionClass "90130:65" {
-       id 90130
+      ConnectionClass "22546:65" {
+       id 22546
        port 65
       }
      }
     }
    }
+   pi {
+    2 0
+   }
    varName "VON_Radio"
    varResource "{A60F08955792B575}Sounds/_SharedData/Variables/GlobalVariables.conf"
-   volume_dB -15
    outState 13323
    outStatePort 77831
   }
@@ -568,17 +580,46 @@ AudioClass {
     1 0
    }
   }
-  BusClass "89095" {
-   id 89095
-   name "Bus 89"
+  BusClass "91143" {
+   id 91143
+   name "Channel Control Volume"
    version 7
-   tl -2.815 -372.724
+   tl 24.083 -330.808
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "93214:65" {
+       id 93214
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "96263:65" {
+       id 96263
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+  }
+  BusClass "96263" {
+   id 96263
+   name "Routing Bus"
+   version 7
+   tl 21.31 -473.735
    ins {
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "92173:22" {
-       id 92173
+      ConnectionClass "95245:22" {
+       id 95245
        port 22
       }
      }
@@ -586,8 +627,8 @@ AudioClass {
     ConnectionsClass "con:3" {
      id 3
      links {
-      ConnectionClass "92173:2" {
-       id 92173
+      ConnectionClass "95245:2" {
+       id 95245
        port 2
       }
      }
@@ -749,6 +790,23 @@ AudioClass {
     7 0
    }
   }
+  ShaderClass "46098" {
+   id 46098
+   name "Shader Radio"
+   version 5
+   tl 21 -223
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "91143:65" {
+       id 91143
+       port 65
+      }
+     }
+    }
+   }
+  }
   ShaderClass "57362" {
    id 57362
    name "Shader RAW"
@@ -766,23 +824,6 @@ AudioClass {
     }
    }
   }
-  ShaderClass "90130" {
-   id 90130
-   name "Shader Radio"
-   version 5
-   tl 2.83 -233.71
-   ins {
-    ConnectionsClass "con:64" {
-     id 64
-     links {
-      ConnectionClass "89095:65" {
-       id 89095
-       port 65
-      }
-     }
-    }
-   }
-  }
  }
  amplitudes {
   AmplitudeClass "23571" : "{9F8145144171C64B}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-40LUFS_to_-35LUFS.conf" {
@@ -791,7 +832,7 @@ AudioClass {
    tl 0 -1072
    ctl 0 -21
    parent "{9F8145144171C64B}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-40LUFS_to_-35LUFS.conf"
-   outerRange 30
+   outerRange 45
   }
  }
  frequency {

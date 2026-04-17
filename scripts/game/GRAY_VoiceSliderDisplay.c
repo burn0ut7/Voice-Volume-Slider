@@ -2,6 +2,7 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 {
 	protected Gray_VoiceSlider m_voiceSliderComp;
 	ImageWidget m_slider;
+	RichTextWidget m_text;
 	protected int m_index;
 	protected int m_bounds;
 	protected vector m_maxSize;
@@ -29,7 +30,10 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		m_bounds = m_voiceSliderComp.GetBounds();
 		
 		m_slider = ImageWidget.Cast(GetRootWidget().FindAnyWidget("Slider"));
+		
+		m_text = RichTextWidget.Cast(GetRootWidget().FindAnyWidget("RangeText"));
 
+		UpdateText();
 		UpdateSize();
 		UpdateColor();
 		
@@ -37,6 +41,11 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		
 		GetGame().GetCallqueue().Remove(Hide);
 		GetGame().GetCallqueue().CallLater(Hide, 3000);
+	}
+	
+	void UpdateText()
+	{
+		m_text.SetText(m_voiceSliderComp.GetRange().ToString() + "M");
 	}
 	
 	void UpdateSize()
