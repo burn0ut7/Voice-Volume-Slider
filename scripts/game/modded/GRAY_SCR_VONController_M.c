@@ -41,8 +41,6 @@ modded class SCR_VONController
 
     protected void OnEarRoutingToggle()
     {
-		Print("GRAY | OnEarRoutingToggle");
-		
         SCR_RadialMenu radialMenu = m_VONMenu.GetRadialMenu();
         if (!radialMenu)
             return;
@@ -65,8 +63,6 @@ modded class SCR_VONController
 	
 	protected void OnVolumeAdjust(float value)
     {
-		Print("GRAY | OnVolumeAdjust");
-		
         SCR_RadialMenu radialMenu = m_VONMenu.GetRadialMenu();
         if (!radialMenu)
             return;

@@ -78,8 +78,6 @@ class Gray_VoiceSlider : ScriptComponent
 	
 	protected void VolumeChange(int value)
 	{
-		PrintFormat("GRAY | VolumeChange: %1", value);
-		
 		int desireState = Math.ClampInt((m_voiceIndex + value), 0, m_vonComps.Count() - 1);
 		
 		if(m_voiceIndex == desireState)
@@ -151,7 +149,7 @@ class Gray_VoiceSlider : ScriptComponent
     {
         if (!transceiver)
             return;
-        PrintFormat("GRAY | SetRouting: %1 - % 2", routing, transceiver);
+
         m_mRoutingCache.Set(transceiver, routing);
     }
 
