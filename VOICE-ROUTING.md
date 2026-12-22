@@ -66,6 +66,10 @@ With a copy of the slider variable config and test-only meters, the isolated rad
 
 In the first Everon run using the revised mixer, the transmission started during spawn. The receiver had the speaker for three successive readings and the server measured 1 m separation shortly after the mute began. The receiver then lost the remote body during the same transmission. At radio gain zero, the last two complete windows each had 30 active readings with peaks of 0.103 and 0.097. The listener heard direct speech. The server first confirmed 13.1 km after the mute ended. This is a failed abrupt-transition check and does not establish the behavior of a transmission started at long range. A stale direct marker is a possible cause.
 
+### Long-range radio-only retest (8C)
+
+The server logged 13,113.2 m separation before capture began. Both radios had 50,000 m server range. The receiver reported no remote body throughout the timed check. Gain changed from 1 to 0 and back to 1 while native mute stayed off. After six active samples in the transition window, two full windows measured zero across 60 readings. The next window had 21 active samples and a peak of 0.261 before the speaker stopped. The listener confirmed silence and recovery during one transmission. This passes the settled long-range case. It leaves the abrupt loss during nearby speech above unresolved.
+
 ### Further checks
 
 Use three clients on a dedicated server with the slider alone. Record isolated voice output or meter it before ambient mix. Require zero signal for the muted path after buffers drain, including push-to-talk release. A quiet residual fails.
