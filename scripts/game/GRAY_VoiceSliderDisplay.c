@@ -1,8 +1,9 @@
+
 class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 {
-	protected Gray_VoiceSlider m_voiceSliderComp;
-	ImageWidget m_slider;
-	RichTextWidget m_text;
+	protected SCR_VoNComponent m_VonComp;
+	ImageWidget m_Slider;
+	RichTextWidget m_Text;
 	protected int m_index;
 	protected int m_bounds;
 	protected vector m_maxSize;
@@ -16,57 +17,67 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		return GRAY_VoiceSliderDisplay.Cast(hud.FindInfoDisplay(GRAY_VoiceSliderDisplay));
 	}
 	
+	protected override void OnInit(IEntity owner)
+	{
+		super.OnInit(owner);
+		
+		//m_Slider = ImageWidget.Cast(GetRootWidget().FindAnyWidget("Slider"));
+		//m_Text = RichTextWidget.Cast(GetRootWidget().FindAnyWidget("RangeText"));
+	}
+	
 	void Update()
 	{
-		if(!m_voiceSliderComp)
+		if(!m_VonComp)
 		{
-			m_voiceSliderComp = Gray_VoiceSlider.GetInstance();
-			
-			if(!m_voiceSliderComp)
+			m_VonComp = SCR_VoNComponent.GetInstance();
+			if(!m_VonComp)
 				return;
 		}
 		
-		m_index = m_voiceSliderComp.GetIndex();
-		m_bounds = m_voiceSliderComp.GetBounds();
-		
-		m_slider = ImageWidget.Cast(GetRootWidget().FindAnyWidget("Slider"));
-		
-		m_text = RichTextWidget.Cast(GetRootWidget().FindAnyWidget("RangeText"));
+		GRAY_Voice voice = m_VonComp.GetVoice();
+		int index = m_VonComp.GetVoiceIndex();
+		int bounds = m_VonComp.GetVoiceIndexBounds();
 
 		UpdateText();
-		UpdateSize();
-		UpdateColor();
+		UpdateSize(index, bounds);
+		UpdateColor(index, bounds);
 		
 		Show(true);
 		
 		GetGame().GetCallqueue().Remove(Hide);
 		GetGame().GetCallqueue().CallLater(Hide, 3000);
 	}
-	
+
 	void UpdateText()
 	{
-		m_text.SetText(m_voiceSliderComp.GetRange().ToString() + "M");
+		GRAY_Voice voice = m_VonComp.GetVoice();
+		m_Text = RichTextWidget.Cast(GetRootWidget().FindAnyWidget("RangeText"));
+		m_Text.SetText(voice.GetDistance().ToString() + "M");
 	}
 	
-	void UpdateSize()
+	void UpdateSize(int index, int bounds)
 	{
-		if(!m_maxSize)
-			m_maxSize = m_slider.GetSize();
+		m_Slider = ImageWidget.Cast(GetRootWidget().FindAnyWidget("Slider"));
 		
-		float t = Math.Clamp(m_index / m_bounds, 0, 1);
+		if(!m_maxSize)
+			m_maxSize = m_Slider.GetSize();
+		
+		float t = Math.Clamp(index / bounds, 0, 1);
 		int sizeX = m_maxSize[0] * t;
 
-		m_slider.SetSize(sizeX, m_maxSize[1]);
+		m_Slider.SetSize(sizeX, m_maxSize[1]);
 	}
 		
-	void UpdateColor()
+	void UpdateColor(int index, int bounds)
 	{
-		float t = Math.Clamp(m_index / m_bounds, 0, 1);
+		m_Slider = ImageWidget.Cast(GetRootWidget().FindAnyWidget("Slider"));
+		
+		float t = Math.Clamp(index / bounds, 0, 1);
         Color color = Color(0, 1, 0, 1);
 		
 		color.Lerp(Color(1, 0, 0, 1), t);
 
-		m_slider.SetColor(color);
+		m_Slider.SetColor(color);
 	}
 	
 	void Hide()

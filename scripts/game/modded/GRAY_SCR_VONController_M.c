@@ -1,45 +1,68 @@
+
 modded class SCR_VONController
 {
 	protected string ACTION_SOUND = "{3BFF5131379FA04A}Sounds/UI/Samples/Gadgets/UI_Radio_Turn_Off.wav";
 	
-	override void DeactivateVON(EVONTransmitType transmitType = EVONTransmitType.NONE)
+	override protected void OnPostInit(IEntity owner)
 	{
-		super.DeactivateVON(transmitType);
+		super.OnPostInit(owner);
+		
+		GetGame().GetInputManager().AddActionListener("GRAY_VoiceVolumeUp", EActionTrigger.DOWN, VoiceVolumeUp);
+		GetGame().GetInputManager().AddActionListener("GRAY_VoiceVolumeDown", EActionTrigger.DOWN, VoiceVolumeDown);
+		GetGame().GetInputManager().AddActionListener("GRAY_RadioRoutingAction", EActionTrigger.DOWN, RadioRoutingAction);
+		GetGame().GetInputManager().AddActionListener("GRAY_RadioVolumeUp", EActionTrigger.DOWN, RadioVolumeUp);
+		GetGame().GetInputManager().AddActionListener("GRAY_RadioVolumeDown", EActionTrigger.DOWN, RadioVolumeDown);
 	}
 	
-	override protected void ResetVON()
+	override void OnDelete(IEntity owner)
 	{
-		super.ResetVON();
-
-		Gray_VoiceSlider.Sync();
+		super.OnDelete(owner);
+		
+		GetGame().GetInputManager().RemoveActionListener("GRAY_VoiceVolumeUp", EActionTrigger.DOWN, VoiceVolumeUp);
+		GetGame().GetInputManager().RemoveActionListener("GRAY_VoiceVolumeDown", EActionTrigger.DOWN, VoiceVolumeDown);
+		GetGame().GetInputManager().RemoveActionListener("GRAY_RadioRoutingAction", EActionTrigger.DOWN, RadioRoutingAction);
+		GetGame().GetInputManager().RemoveActionListener("GRAY_RadioVolumeUp", EActionTrigger.DOWN, RadioVolumeUp);
+		GetGame().GetInputManager().RemoveActionListener("GRAY_RadioVolumeDown", EActionTrigger.DOWN, RadioVolumeDown);
 	}
 	
-	override void Update(float timeSlice)
-    {
-        super.Update(timeSlice);
-        
-        if (m_VONMenu && m_VONMenu.GetRadialMenu() && m_VONMenu.GetRadialMenu().IsOpened())
-        {
-            InputManager inputMgr = GetGame().GetInputManager();
-			if(!inputMgr)
-				return;
-			
-            if (inputMgr.GetActionTriggered("GRAY_RadioRoutingAction"))
-				OnEarRoutingToggle();
-			
-			float volumeValue = inputMgr.GetActionValue("GRAY_RadioVolumeAction");
-            if (volumeValue != 0)
-                OnVolumeAdjust(volumeValue);
-
-            if (inputMgr.GetActionTriggered("GRAY_RadioVolumeUp"))
-                OnVolumeAdjust(1);
-
-            if (inputMgr.GetActionTriggered("GRAY_RadioVolumeDown"))
-                OnVolumeAdjust(-1);
-        }
-    }
-
-    protected void OnEarRoutingToggle()
+	protected void VoiceVolumeUp()
+	{
+		SCR_VoNComponent.GetInstance().ChangeVoiceIndex(1);
+		array <ref SCR_VONEntry> entries = {};
+		int count = GetVONEntries(entries);
+		
+		ResetVON();
+		
+		PrintFormat("GC | entries:%1", entries);
+	}
+	
+	protected void VoiceVolumeDown()
+	{
+		SCR_VoNComponent.GetInstance().ChangeVoiceIndex(-1);
+	}
+	
+	protected void RadioRoutingAction()
+	{
+	
+	}
+	
+	protected void RadioVolumeUp()
+	{
+	
+	}
+	
+	protected void RadioVolumeDown()
+	{
+	
+	}
+	
+	SCR_VoNComponent GetVonComp()
+	{
+		return SCR_VoNComponent.Cast(GetOwner().FindComponent(SCR_VoNComponent));
+	}
+	
+	/*
+	protected void OnEarRoutingToggle()
     {
         SCR_RadialMenu radialMenu = m_VONMenu.GetRadialMenu();
         if (!radialMenu)
@@ -89,4 +112,31 @@ modded class SCR_VONController
 		
         radialMenu.UpdateEntries();
     }
+	
+	
+	override void Update(float timeSlice)
+    {
+        super.Update(timeSlice);
+        
+        if (m_VONMenu && m_VONMenu.GetRadialMenu() && m_VONMenu.GetRadialMenu().IsOpened())
+        {
+            InputManager inputMgr = GetGame().GetInputManager();
+			if(!inputMgr)
+				return;
+			
+            if (inputMgr.GetActionTriggered("GRAY_RadioRoutingAction"))
+				OnEarRoutingToggle();
+			
+			float volumeValue = inputMgr.GetActionValue("GRAY_RadioVolumeAction");
+            if (volumeValue != 0)
+                OnVolumeAdjust(volumeValue);
+
+            if (inputMgr.GetActionTriggered("GRAY_RadioVolumeUp"))
+                OnVolumeAdjust(1);
+
+            if (inputMgr.GetActionTriggered("GRAY_RadioVolumeDown"))
+                OnVolumeAdjust(-1);
+        }
+    }
+	*/
 }

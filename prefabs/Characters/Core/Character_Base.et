@@ -1,37 +1,18 @@
 SCR_ChimeraCharacter {
  ID "520EC961A090B1EE"
  components {
-  GRAY_VoN0 "{692307F20CC82C2A}" {
-   Filename "{2727CE6F42F77AB5}sounds/VON/von65.acp"
-   m_iVoiceRange 65
-  }
-  GRAY_VoN1 "{6922E5A64DDC6C26}" {
-   Filename "{79CFE72CFD7AF4BA}sounds/VON/von55.acp"
-   m_iVoiceRange 55
-  }
-  GRAY_VoN2 "{6922F82BF31135B9}" {
-   Filename "{8DC7A0B4F0A79CCE}sounds/VON/von45.acp"
-   m_iVoiceRange 45
-  }
-  GRAY_VoN3 "{6922F82BF74231B9}" {
-   Filename "{C41FB5AB8261E8A4}sounds/VON/von35.acp"
-   m_iVoiceRange 35
-  }
-  GRAY_VoN4 "{6922F82BFB60DBD3}" {
-   Filename "{3017F2338FBC80D0}sounds/VON/von25.acp"
-   m_iVoiceRange 25
-  }
-  GRAY_VoN5 "{6922F82BF8E83081}" {
-   Filename "{6EFFDB7030310EDF}sounds/VON/von15.acp"
-   m_iVoiceRange 15
-  }
-  GRAY_VoN6 "{6922F82BFC048B58}" {
-   Filename "{772693AFA28037ED}sounds/VON/von5.acp"
-   m_iVoiceRange 5
-  }
   SCR_VoNComponent "{520EA1D2F659C856}" {
-   Enabled 0
-   Filename "{772693AFA28037ED}sounds/VON/von5.acp"
+   Filename "{B4C3941EC8B2AD21}sounds/VON/von.acp"
+   m_aVoices {
+    GRAY_Voice "{69610744A475CF75}" {
+    }
+    GRAY_Voice "{69610744A4E7C883}" {
+     m_fDistance 50
+    }
+    GRAY_Voice "{69610744A4D3B9A2}" {
+     m_fDistance 100
+    }
+   }
   }
  }
 }

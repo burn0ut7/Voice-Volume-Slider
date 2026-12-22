@@ -1,17 +1,12 @@
+/*
 [ComponentEditorProps(category: "GameScripted/", description: "Voice Volume Slider")]
 class Gray_VoiceSliderClass : ScriptComponentClass
 {
 }
 
-enum GRAY_EarRouting
-{
-    CENTER = 0,
-    RIGHT = 1,
-    LEFT = 2
-}
-
 class Gray_VoiceSlider : ScriptComponent
 {
+
 	protected static const string CONFIG = "{23599C437CC8463D}sounds/VON/GRAY_VON.conf";
 	
 	protected static Gray_VoiceSlider m_instance;
@@ -233,4 +228,6 @@ class Gray_VoiceSlider : ScriptComponent
         int percent = GetVolumePercent(transceiver);
         return percent.ToString() + "%";
     }
+
 }
+*/

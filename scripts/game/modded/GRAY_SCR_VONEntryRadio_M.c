@@ -3,7 +3,7 @@ modded class SCR_VONEntryRadio
     override void Update()
     {
         super.Update();
-        
+        /*
         SCR_VONEntryComponent entryComp = SCR_VONEntryComponent.Cast(m_EntryComponent);
         if (!entryComp)
             return;
@@ -33,5 +33,6 @@ modded class SCR_VONEntryRadio
 		string displayText = m_sText + " " + routingText + " | " + volume.ToString();
 		
         entryComp.SetFrequencyText(displayText);
+		*/
     }
 }

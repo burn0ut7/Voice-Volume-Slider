@@ -14,8 +14,13 @@ SCR_FactionManager FactionManager_USxUSSR1 : "{589540B35EBA8CDC}Prefabs/MP/Manag
 RadioManagerEntity : "{B8E09FAB91C4ECCD}Prefabs/Systems/Radio/RadioManager.et" {
  coords 17.692 1 245.895
 }
+GenericEntity : "{0C1E367EF0151DE2}Prefabs/Props/Military/Furniture/Toilet_USSR_01/Excrement_01.et" {
+ coords 29.896 1.504 232.821
+ angles 0 -61.739 0
+ scale 100
+}
 SCR_ChimeraCharacter : "{37578B1666981FCE}prefabs/Characters/Core/Character_Base.et" {
- coords 12.029 1 250.197
+ coords 11.699 1 249.063
 }
 $grp GenericEntity : "{3F19D486EC1E5374}Prefabs/Scenarios/SP01/SP01_Radio_ANPRC68.et" {
  {

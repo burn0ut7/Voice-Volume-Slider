@@ -335,36 +335,12 @@ AudioClass {
   }
  }
  vars {
-  VariableClass "87070" {
-   id 87070
-   name "Variable VON_Direct"
-   version 5
-   tl -256 -848
-   varName "VON_Direct"
-   varResource "{A60F08955792B575}Sounds/_SharedData/Variables/GlobalVariables.conf"
-   curve {
-    CurvePoint "1" {
-     X 1
-     Y 1
-    }
-    CurvePoint "2" {
-     X 2
-     Y 0.73
-     Shape Exponential
-     Modifier 3
-    }
-    CurvePoint "3" {
-     X 5
-     Y 0.501
-    }
-   }
-  }
   VariableClass "89118" {
    id 89118
    name "Routing Selection"
    comment "0 = Center, 1 = Right, 2 = Left"
    version 5
-   tl -174.319 -608.728
+   tl -176 -608
    ctl 0 -24
    varName "EarRouting"
    varResource "{23599C437CC8463D}sounds/VON/GRAY_VON.conf"
@@ -375,6 +351,15 @@ AudioClass {
    version 5
    tl -176.294 -522.191
    varName "ChannelVolume"
+   varResource "{23599C437CC8463D}sounds/VON/GRAY_VON.conf"
+  }
+  VariableClass "98334" {
+   id 98334
+   name "Voice Volume Slider"
+   version 5
+   tl -256 -864
+   ctl 0 -24
+   varName "VolumeSlider"
    varResource "{23599C437CC8463D}sounds/VON/GRAY_VON.conf"
   }
  }
@@ -557,9 +542,9 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "87070:65" {
-       id 87070
-       port 65
+      ConnectionClass "99340:1" {
+       id 99340
+       port 1
       }
      }
     }
@@ -574,9 +559,6 @@ AudioClass {
     }
    }
    pi {
-    1 0
-   }
-   pu {
     1 0
    }
   }
@@ -739,6 +721,21 @@ AudioClass {
    path "{B764D803219C775E}Sounds/FinalMix.afm"
    inputs {
     "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb_OBSOLETE" "VON_Reverb_Small" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large" "WPN_TravelingProjectile" "Dialog_Delay_Exterior" "SFX_Reverb_InCabin" "VON_Reverb_Medium" "VON_Reverb_Large"
+   }
+  }
+ }
+ constants {
+  ConstantClass "99340" {
+   id 99340
+   name "Constant 97"
+   version 5
+   tl -512 -672
+   "Constant values" {
+    IOPConstantsValueClass test {
+     Key "test"
+     Value -30
+     Port 1
+    }
    }
   }
  }
