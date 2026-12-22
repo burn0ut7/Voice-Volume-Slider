@@ -1,233 +1,133 @@
-/*
-[ComponentEditorProps(category: "GameScripted/", description: "Voice Volume Slider")]
+[ComponentEditorProps(category: "GameScripted/", description: "Local voice and radio mix")]
 class Gray_VoiceSliderClass : ScriptComponentClass
 {
 }
 
 class Gray_VoiceSlider : ScriptComponent
 {
+	protected static const ResourceName VARIABLES = "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf";
+	protected ref map<int, ref GRAY_SpeakerGain> m_Speakers = new map<int, ref GRAY_SpeakerGain>();
+	protected ref array<int> m_Players = {};
+	protected float m_Delay;
+	protected int m_RadioLevel = 10;
 
-	protected static const string CONFIG = "{23599C437CC8463D}sounds/VON/GRAY_VON.conf";
-	
-	protected static Gray_VoiceSlider m_instance;
-	
-	protected ref map<BaseTransceiver, GRAY_EarRouting> m_mRoutingCache = new map<BaseTransceiver, GRAY_EarRouting>();
-	protected ref map<BaseTransceiver, float> m_mVolumeByTransceiver = new map<BaseTransceiver, float>();
-	
-	// Starting Von Comp
-	protected int m_voiceIndex = 3;
-	
-	protected ref array<typename> m_vonComps = {
-		GRAY_VoN6,
-		GRAY_VoN5,
-		GRAY_VoN4,
-		GRAY_VoN3,
-		GRAY_VoN2,
-		GRAY_VoN1,
-		GRAY_VoN0
-	};
+	override protected void OnPostInit(IEntity owner)
+	{
+		super.OnPostInit(owner);
+		if (!System.IsConsoleApp())
+			SetEventMask(owner, EntityEvent.FRAME);
+	}
 
-	void Gray_VoiceSlider(IEntityComponentSource src, IEntity ent, IEntity parent)
+	override protected void EOnFrame(IEntity owner, float timeSlice)
 	{
-		SetEventMask(ent, EntityEvent.INIT);
-	}
-	
-	protected override void EOnInit(IEntity owner)
-	{
-		GetGame().GetInputManager().AddActionListener("GRAY_VoiceVolumeUp", EActionTrigger.DOWN, VolumeUp);
-		GetGame().GetInputManager().AddActionListener("GRAY_VoiceVolumeDown", EActionTrigger.DOWN, VolumeDown);
-	}
-	
-	void VolumeUp()
-	{
-		VolumeChange(1);
-	}
-	
-	void VolumeDown()
-	{
-		VolumeChange(-1);
-	}
-	
-	int GetRange()
-	{
-		IEntity player = GetGame().GetPlayerController().GetControlledEntity();
-		if(!player)
-			return 0;
-		
-		GRAY_VoN vonComp = GRAY_VoN.Cast(player.FindComponent(m_vonComps[m_voiceIndex]));
-		if(!vonComp)
-			return 0;
-		
-		return vonComp.GetRange();	
-	}
-	
-	int GetIndex()
-	{
-		return m_voiceIndex;
-	}
-	
-	int GetBounds()
-	{
-		return m_vonComps.Count() - 1;
-	}
-	
-	protected void VolumeChange(int value)
-	{
-		int desireState = Math.ClampInt((m_voiceIndex + value), 0, m_vonComps.Count() - 1);
-		
-		if(m_voiceIndex == desireState)
+		PlayerController controller = GetGame().GetPlayerController();
+		if (!controller || controller != owner || !controller.GetControlledEntity())
+		{
+			if (!m_Speakers.IsEmpty() || m_RadioLevel != 10)
+				ReleaseMix();
 			return;
-		
-		SetVon(desireState);
+		}
+
+		IEntity body = controller.GetControlledEntity();
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			ReadInput(input, body);
+
+		m_Delay -= timeSlice;
+		if (m_Delay <= 0)
+		{
+			m_Delay = 0.1;
+			RefreshMix(body);
+		}
 	}
-	
-	void SetVon(int value, bool updateHud = true)
+
+	protected void ReadInput(InputManager input, IEntity body)
 	{
-		IEntity player = GetGame().GetPlayerController().GetControlledEntity();
-		if(!player)
-			return;
-		
-		SCR_VONController vonContr = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
-		if (!vonContr)
-			return;
-		
-		vonContr.DeactivateVON();
-		
-		SCR_VoNComponent vonComp = SCR_VoNComponent.Cast(player.FindComponent(m_vonComps[value]));
-		if(!vonComp)
-			return;
-		
-		vonContr.SetVONComponent(vonComp);
-		m_voiceIndex = value;
-		
+		float wheel = input.GetActionValue("GRAY_RadioVolumeAction");
+		if (wheel > 0 || input.GetActionTriggered("GRAY_RadioVolumeUp"))
+			AdjustRadio(1);
+		else if (wheel < 0 || input.GetActionTriggered("GRAY_RadioVolumeDown"))
+			AdjustRadio(-1);
+		else
+		{
+			bool up = input.GetActionValue("GRAY_VoiceVolumeUp") != 0;
+			if (!up && input.GetActionValue("GRAY_VoiceVolumeDown") == 0)
+				return;
+
+			SCR_VoNComponent voice = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
+			if (voice)
+			{
+				if (up)
+					voice.ChangeVoiceIndex(1);
+				else
+					voice.ChangeVoiceIndex(-1);
+			}
+		}
+	}
+
+	protected void AdjustRadio(int delta)
+	{
+		m_RadioLevel = Math.Clamp(m_RadioLevel + delta, 0, 10);
+		AudioSystem.SetVariableByName("GRAY_RadioGain", m_RadioLevel * 0.1, VARIABLES);
 		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
-		if(updateHud)
-			display.Update();
+		if (display)
+			display.ShowLevel("Radio " + (m_RadioLevel * 10).ToString() + "%", m_RadioLevel, 10);
 	}
-	
-	static void Sync(){
-		Gray_VoiceSlider slider = Gray_VoiceSlider.GetInstance();
-		if(!slider)
-			return;
 
-		slider.SetVon(slider.GetIndex(), false);
-	}
-	
-	static Gray_VoiceSlider GetInstance()
+	// Poll even while inaudible. A silent stream may never reach OnReceive.
+	protected void RefreshMix(IEntity listener)
 	{
-		if(m_instance)
-			return m_instance;
-		
-		PlayerController pc = GetGame().GetPlayerController();
-		if(!pc)
-			return null;
-		
-		Managed comp = pc.FindComponent(Gray_VoiceSlider);
-		if(!comp)
-			return null;
-		
-		return Gray_VoiceSlider.Cast(comp);
+		PlayerManager players = GetGame().GetPlayerManager();
+		m_Players.Clear();
+		players.GetPlayers(m_Players);
+		for (int i = m_Speakers.Count() - 1; i >= 0; i--)
+		{
+			int id = m_Speakers.GetKey(i);
+			GRAY_SpeakerGain old = m_Speakers.Get(id);
+			if (old.Speaker && old.Body != listener && players.GetPlayerControlledEntity(id) == old.Body)
+				continue;
+
+			old.Release();
+			m_Speakers.Remove(id);
+		}
+
+		foreach (int playerId : m_Players)
+		{
+			IEntity body = players.GetPlayerControlledEntity(playerId);
+			if (!body || body == listener)
+				continue;
+
+			GRAY_SpeakerGain entry = m_Speakers.Get(playerId);
+			if (!entry)
+			{
+				SCR_VoNComponent speaker = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
+				if (!speaker || !speaker.GetVoice())
+					continue;
+
+				entry = new GRAY_SpeakerGain(body, speaker);
+				m_Speakers.Set(playerId, entry);
+			}
+
+			entry.Apply(entry.Speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin()));
+		}
 	}
-    
-    GRAY_EarRouting GetRouting(BaseTransceiver transceiver)
-    {
-        if (!transceiver)
-            return GRAY_EarRouting.CENTER;
-        
-        if (!m_mRoutingCache.Contains(transceiver))
-            return GRAY_EarRouting.CENTER;
-        
-        return m_mRoutingCache.Get(transceiver);
-    }
-    
-    void SetRouting(BaseTransceiver transceiver, GRAY_EarRouting routing)
-    {
-        if (!transceiver)
-            return;
 
-        m_mRoutingCache.Set(transceiver, routing);
-    }
+	protected void ReleaseMix()
+	{
+		foreach (int id, GRAY_SpeakerGain entry : m_Speakers)
+			entry.Release();
 
-    GRAY_EarRouting CycleRouting(BaseTransceiver transceiver)
-    {
-        if (!transceiver)
-            return GRAY_EarRouting.CENTER;
-        
-        GRAY_EarRouting current = GetRouting(transceiver);
-        GRAY_EarRouting next;
-        
-        switch (current)
-        {
-            case GRAY_EarRouting.CENTER:
-                next = GRAY_EarRouting.LEFT;
-                break;
-            case GRAY_EarRouting.LEFT:
-                next = GRAY_EarRouting.RIGHT;
-                break;
-            case GRAY_EarRouting.RIGHT:
-                next = GRAY_EarRouting.CENTER;
-                break;
-            default:
-                next = GRAY_EarRouting.CENTER;
-        }
-        
-        SetRouting(transceiver, next);
-        return next;
-    }
+		m_Speakers.Clear();
+		if (m_RadioLevel != 10)
+		{
+			m_RadioLevel = 10;
+			AudioSystem.SetVariableByName("GRAY_RadioGain", 1, VARIABLES);
+		}
+	}
 
-    string GetRoutingDisplayText(GRAY_EarRouting routing)
-    {
-        switch (routing)
-        {
-            case GRAY_EarRouting.LEFT:
-                return "L";
-            case GRAY_EarRouting.RIGHT:
-                return "R";
-            default:
-                return "C";
-        }
-        
-        return "C";
-    }
-	
-	// Radio Volume
-	float GetVolume(BaseTransceiver transceiver)
-    {
-        if (!transceiver)
-            return 1.0;
-
-        if (!m_mVolumeByTransceiver.Contains(transceiver))
-            return 1.0;
-
-        return m_mVolumeByTransceiver.Get(transceiver);
-    }
-
-    void SetVolume(BaseTransceiver transceiver, float volume)
-    {
-        if (!transceiver)
-            return;
-
-        m_mVolumeByTransceiver.Set(transceiver, Math.Clamp(volume, 0.1, 1.0));
-    }
-
-    float AdjustVolume(BaseTransceiver transceiver, float delta)
-    {
-        float current = GetVolume(transceiver);
-        float newVolume = Math.Clamp(current + delta, 0.1, 1.0);
-        SetVolume(transceiver, newVolume);
-        return newVolume;
-    }
-
-    int GetVolumePercent(BaseTransceiver transceiver)
-    {
-        return Math.Round(GetVolume(transceiver) * 100);
-    }
-
-    string GetVolumeDisplayText(BaseTransceiver transceiver)
-    {
-        int percent = GetVolumePercent(transceiver);
-        return percent.ToString() + "%";
-    }
-
+	override void OnDelete(IEntity owner)
+	{
+		ReleaseMix();
+		super.OnDelete(owner);
+	}
 }
-*/
