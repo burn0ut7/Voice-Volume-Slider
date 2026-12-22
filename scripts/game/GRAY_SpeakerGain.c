@@ -3,6 +3,7 @@
 class GRAY_SpeakerGain
 {
 	IEntity Body;
+	float Gain;
 	SCR_VoNComponent Speaker;
 	protected SignalsManagerComponent m_Signals;
 	protected int m_Signal = -1;
@@ -17,17 +18,10 @@ class GRAY_SpeakerGain
 			m_Signal = m_Signals.AddOrFindSignal("IsInPlayerVehicle");
 	}
 
-	void Apply(float gain)
+	void Apply()
 	{
 		if (!m_Signals || m_Signal < 0)
 			return;
-
-		// Unmarked inputs decode to digital silence, so mute needs no marker.
-		if (gain <= 0)
-		{
-			Release();
-			return;
-		}
 
 		float value = m_Signals.GetSignalValue(m_Signal);
 		if (value != 0 && value != 1 && (m_Marker < 0 || value != m_Marker))
@@ -37,7 +31,7 @@ class GRAY_SpeakerGain
 		}
 
 		// GRAY_SpeakerGain.sig decodes 21 steps in either vehicle state.
-		float offset = 0.002 + Math.Round(gain * 20) * 0.0001;
+		float offset = 0.002 + Math.Round(Gain * 20) * 0.0001;
 		m_Marker = offset;
 		if (value > 0.5)
 			m_Marker = 1 - offset;

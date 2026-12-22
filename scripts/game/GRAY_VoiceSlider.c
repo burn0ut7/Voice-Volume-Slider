@@ -8,20 +8,20 @@ class Gray_VoiceSlider : ScriptComponent
 	protected static const ResourceName VARIABLES = "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf";
 	protected ref map<int, ref GRAY_SpeakerGain> m_Speakers = new map<int, ref GRAY_SpeakerGain>();
 	protected ref array<int> m_Players = {};
-	protected float m_Delay;
+	protected float m_NextMix;
 	protected int m_RadioLevel = 10;
 
 	override protected void OnPostInit(IEntity owner)
 	{
 		super.OnPostInit(owner);
 		if (!System.IsConsoleApp())
-			SetEventMask(owner, EntityEvent.FRAME);
+			GetGame().GetCallqueue().CallLater(UpdateSlider, 0, true);
 	}
 
-	override protected void EOnFrame(IEntity owner, float timeSlice)
+	protected void UpdateSlider()
 	{
 		PlayerController controller = GetGame().GetPlayerController();
-		if (!controller || controller != owner || !controller.GetControlledEntity())
+		if (!controller || controller != GetOwner() || !controller.GetControlledEntity())
 		{
 			if (!m_Speakers.IsEmpty() || m_RadioLevel != 10)
 				ReleaseMix();
@@ -33,11 +33,19 @@ class Gray_VoiceSlider : ScriptComponent
 		if (input)
 			ReadInput(input, body);
 
-		m_Delay -= timeSlice;
-		if (m_Delay <= 0)
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (now >= m_NextMix)
 		{
-			m_Delay = 0.1;
+			m_NextMix = now + 100;
 			RefreshMix(body);
+		}
+
+		// The game refreshes vehicle state between distance samples.
+		// Reassert only audible markers each frame, including before first speech.
+		foreach (int id, GRAY_SpeakerGain remote : m_Speakers)
+		{
+			if (remote.Gain > 0 && remote.Body && remote.Body != body)
+				remote.Apply();
 		}
 	}
 
@@ -108,7 +116,9 @@ class Gray_VoiceSlider : ScriptComponent
 				m_Speakers.Set(playerId, entry);
 			}
 
-			entry.Apply(entry.Speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin()));
+			entry.Gain = entry.Speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin());
+			if (entry.Gain <= 0)
+				entry.Release();
 		}
 	}
 
@@ -127,6 +137,7 @@ class Gray_VoiceSlider : ScriptComponent
 
 	override void OnDelete(IEntity owner)
 	{
+		GetGame().GetCallqueue().Remove(UpdateSlider);
 		ReleaseMix();
 		super.OnDelete(owner);
 	}
