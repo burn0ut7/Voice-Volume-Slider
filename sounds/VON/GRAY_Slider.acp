@@ -319,21 +319,13 @@ AudioClass {
   }
  }
  vars {
-  VariableClass "92175" {
-   id 92175
+  VariableClass "93214" {
+   id 93214
    name "Radio volume"
    version 5
    tl -256 -848
    varName "GRAY_RadioGain"
    varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
-   curve {
-    CurvePoint "1" {
-    }
-    CurvePoint "2" {
-     X 3
-     Y 3
-    }
-   }
   }
   VariableClass "87070" {
    id 87070
@@ -600,8 +592,8 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "92175:65" {
-       id 92175
+      ConnectionClass "93214:65" {
+       id 93214
        port 65
       }
      }
@@ -777,6 +769,10 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
+      ConnectionClass "92176:65" {
+       id 92176
+       port 65
+      }
       ConnectionClass "92270:65" {
        id 92270
        port 65

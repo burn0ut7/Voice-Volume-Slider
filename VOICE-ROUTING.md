@@ -5,7 +5,7 @@ Reforger 1.9.0.42. Standalone prototype. The original slider is preserved at tag
 ## What the player controls
 
 * T + wheel selects Direct off, 10 m, 50 m (default), or 100 m. These are playback limits. The server must already be delivering speech. At or beyond the selected range the direct gain is exactly zero.
-* In the VON menu use left Ctrl + wheel or left shoulder + D-pad up/down for received radio volume, 0–100% in tens. This affects every radio on this listener together. Zero mutes available radio channels through the local VON controller. Levels 10�90% still use external gain, which did not reliably change a running transmission. Nearby direct overlap remains unverified. The separate roger beep and raw event are outside this control.
+* In the VON menu use left Ctrl + wheel or left shoulder + D-pad up/down for received radio volume, 0–100% in tens. This affects every radio on this listener together. The listener controls the radio voice and noise branch after filtering. Zero sets this branch to digital silence while leaving the direct branch and native radio settings alone. The separate roger beep and raw event are outside this control.
 * Direct off leaves radio transmission available. Neither control stops microphone capture or guarantees that other clients never receive packets. For silence across both paths both must be closed. Already queued audio, replication latency and the 100 ms local refresh can delay transitions.
 
 ## Why zero could get stuck
@@ -42,17 +42,25 @@ In the intermediate unity trial, the sender began muted, selected 50 m, muted fo
 
 With the silent branch and zero default, the next run started muted, enabled speech, muted again, released and re-keyed PTT while muted, then enabled speech. Eight consecutive full one-second receiver windows (240 readings) were zero across release and re-key. Speech returned without using the radio. This was an instrumented copy of the production graph with a VON_DIRECT amplitude variable, using two Workbench clients on the same PC. The meter samples at about 30 Hz. Sub-frame transients and listener-perceived quality require separate checks.
 
-A second run left direct capture on across a 12.3 second mute, using the final controller that releases markers at zero. All 12 full meter windows (360 readings) showed zero, and the meter rose again after unmute. The server logged intermittent gaps in incoming voice during that run, including at the first unmute, so this does not establish a precise wake-up latency. No test used radio to reset direct voice. The silence sample is attached to the direct shader only. Separate radio-only recovery needs a dedicated test.
+A second run left direct capture on across a 12.3 second mute, using the final controller that releases markers at zero. All 12 full meter windows (360 readings) showed zero, and the meter rose again after unmute. The server logged intermittent gaps in incoming voice during that run, including at the first unmute, so this does not establish a precise wake-up latency. No test used radio to reset direct voice. That run used a silence sample on the direct shader only. Separate radio-only recovery needs a dedicated test.
 
-### Radio mute and recovery
+### Superseded native mute experiment
 
 In a two-client check at 150 m on 32 MHz, the listener changed the slider from 100% to zero and back during one held transmission. The listener reported normal speech, silence and normal speech again. The instrumented VON_RADIO event showed 7 active samples in the transition window, then 60 consecutive zero readings in the two full muted windows and 29 active readings in the first restored window. This checks the slider method and receiver, without testing wheel bindings.
 
-The slider records only transceivers that it successfully muted. It releases them when removed from the local VON list, on leaving zero or on controller cleanup. A pre-muted channel stays muted. The native flag cannot distinguish a second mute request while already muted. Verify simultaneous direct speech and changes of radio ownership before deployment.
+At 2 m the listener lost nearby speech as well. Two complete windows of the combined event measured zero. Native mute bypasses the shared stream before the direct and radio branches split, so this approach was removed.
 
-### Beyond character replication
+### Beyond character replication with native mute
 
 On Everon the server measured 13,111.8 m separation and reported 50,000 m radio range on both radios. Each client reported 49,984 m. The listener still had the sender body at the first one-second reading, then had no sender body before, throughout and after the mute. With the body absent the meter recorded 30 active samples immediately before mute, 60 zero samples across two complete muted windows after buffer drain, and 29 active readings in the first restored window. The listener confirmed the sequence. This verifies recovery after losing the body during speech. Starting a fresh transmission with the body already absent remains untested.
+
+### Separate radio gain
+
+The older a38168b receive hook wrote a shared ChannelVolume on every event. Its lookup returned unity for a null receiver. A direct event could therefore reset an ongoing radio mix. Only listener controls and lifecycle cleanup write the new shared radio gain. This is a single listener setting across channels.
+
+In embedded Play a generated steady source through the radio processing chain stayed at unity with variable node 92175 despite correct script readback. Node 93214 tracked the requested changes on the same bus. Preserve this tested reference and its live update flag. The engine reason for the difference is unknown. Both shaders have a parallel silent startup sample so zero does not require shutting off reception.
+
+With a copy of the slider variable config and test-only meters, the isolated radio branch measured zero on startup, 0.054-0.057 at half gain, zero again and 0.079-0.083 at full gain. A second mix with a parallel unattenuated voice path stayed around 0.055 during both zero windows, matching the unchanged reference. These are engine meter readings, not linear PCM samples. Check nearby speech, approach at half gain and long-range recovery again with live microphones.
 
 ### Further checks
 
