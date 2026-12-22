@@ -10,6 +10,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected ref array<int> m_Players = {};
 	protected float m_NextMix;
 	protected int m_RadioLevel = 10;
+	protected ref array<BaseTransceiver> m_MutedBySlider = {};
 
 	override protected void OnPostInit(IEntity owner)
 	{
@@ -38,6 +39,8 @@ class Gray_VoiceSlider : ScriptComponent
 		{
 			m_NextMix = now + 100;
 			RefreshMix(body);
+			if (m_RadioLevel == 0)
+				UpdateRadioMute();
 		}
 
 		// The game refreshes vehicle state between distance samples.
@@ -73,13 +76,58 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 	}
 
-	protected void AdjustRadio(int delta)
+	void AdjustRadio(int delta)
 	{
 		m_RadioLevel = Math.Clamp(m_RadioLevel + delta, 0, 10);
+		UpdateRadioMute();
 		AudioSystem.SetVariableByName("GRAY_RadioGain", m_RadioLevel * 0.1, VARIABLES);
 		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
 		if (display)
 			display.ShowLevel("Radio " + (m_RadioLevel * 10).ToString() + "%", m_RadioLevel, 10);
+	}
+
+	// A running radio stream can ignore changes to the external gain.
+	// Only restore channels we muted, including when a radio leaves the VON list.
+	protected void UpdateRadioMute()
+	{
+		array<BaseTransceiver> current = {};
+		if (m_RadioLevel == 0)
+		{
+			SCR_VONController von = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
+			if (von)
+			{
+				array<ref SCR_VONEntry> entries = {};
+				von.GetVONEntries(entries);
+				foreach (SCR_VONEntry entry : entries)
+				{
+					SCR_VONEntryRadio radio = SCR_VONEntryRadio.Cast(entry);
+					if (!radio)
+						continue;
+
+					BaseTransceiver channel = radio.GetTransceiver();
+					if (!channel)
+						continue;
+
+					current.Insert(channel);
+					if (channel.IsMuted())
+						continue;
+
+					channel.SetMuteState(true);
+					if (channel.IsMuted() && !m_MutedBySlider.Contains(channel))
+						m_MutedBySlider.Insert(channel);
+				}
+			}
+		}
+
+		for (int i = m_MutedBySlider.Count() - 1; i >= 0; i--)
+		{
+			BaseTransceiver previous = m_MutedBySlider[i];
+			if (previous && current.Contains(previous))
+				continue;
+			if (previous && previous.IsMuted())
+				previous.SetMuteState(false);
+			m_MutedBySlider.Remove(i);
+		}
 	}
 
 	// Poll even while inaudible. A silent stream may never reach OnReceive.
@@ -131,6 +179,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_RadioLevel != 10)
 		{
 			m_RadioLevel = 10;
+			UpdateRadioMute();
 			AudioSystem.SetVariableByName("GRAY_RadioGain", 1, VARIABLES);
 		}
 	}

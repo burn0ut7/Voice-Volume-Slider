@@ -5,7 +5,7 @@ Reforger 1.9.0.42. Standalone prototype. The original slider is preserved at tag
 ## What the player controls
 
 * T + wheel selects Direct off, 10 m, 50 m (default), or 100 m. These are playback limits. The server must already be delivering speech. At or beyond the selected range the direct gain is exactly zero.
-* In the VON menu use left Ctrl + wheel or left shoulder + D-pad up/down for received radio volume, 0–100% in tens. This affects every radio on this listener together. Zero silences the voice and noise bus. Nearby direct speech is independent. The separate roger beep and raw event are outside this control.
+* In the VON menu use left Ctrl + wheel or left shoulder + D-pad up/down for received radio volume, 0–100% in tens. This affects every radio on this listener together. Zero mutes available radio channels through the local VON controller. Levels 10�90% still use external gain, which did not reliably change a running transmission. Nearby direct overlap remains unverified. The separate roger beep and raw event are outside this control.
 * Direct off leaves radio transmission available. Neither control stops microphone capture or guarantees that other clients never receive packets. For silence across both paths both must be closed. Already queued audio, replication latency and the 100 ms local refresh can delay transitions.
 
 ## Why zero could get stuck
@@ -43,6 +43,12 @@ In the intermediate unity trial, the sender began muted, selected 50 m, muted fo
 With the silent branch and zero default, the next run started muted, enabled speech, muted again, released and re-keyed PTT while muted, then enabled speech. Eight consecutive full one-second receiver windows (240 readings) were zero across release and re-key. Speech returned without using the radio. This was an instrumented copy of the production graph with a VON_DIRECT amplitude variable, using two Workbench clients on the same PC. The meter samples at about 30 Hz. Sub-frame transients and listener-perceived quality require separate checks.
 
 A second run left direct capture on across a 12.3 second mute, using the final controller that releases markers at zero. All 12 full meter windows (360 readings) showed zero, and the meter rose again after unmute. The server logged intermittent gaps in incoming voice during that run, including at the first unmute, so this does not establish a precise wake-up latency. No test used radio to reset direct voice. The silence sample is attached to the direct shader only. Separate radio-only recovery needs a dedicated test.
+
+### Radio mute and recovery
+
+In a two-client check at 150 m on 32 MHz, the listener changed the slider from 100% to zero and back during one held transmission. The listener reported normal speech, silence and normal speech again. The instrumented VON_RADIO event showed 7 active samples in the transition window, then 60 consecutive zero readings in the two full muted windows and 29 active readings in the first restored window. This checks the slider method and receiver, without testing wheel bindings.
+
+The slider records only transceivers that it successfully muted. It releases them when removed from the local VON list, on leaving zero or on controller cleanup. A pre-muted channel stays muted. The native flag cannot distinguish a second mute request while already muted. Verify simultaneous direct speech and changes of radio ownership before deployment.
 
 ### Further checks
 
