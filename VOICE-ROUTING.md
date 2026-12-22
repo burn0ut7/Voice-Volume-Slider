@@ -50,6 +50,10 @@ In a two-client check at 150 m on 32 MHz, the listener changed the slider from 1
 
 The slider records only transceivers that it successfully muted. It releases them when removed from the local VON list, on leaving zero or on controller cleanup. A pre-muted channel stays muted. The native flag cannot distinguish a second mute request while already muted. Verify simultaneous direct speech and changes of radio ownership before deployment.
 
+### Beyond character replication
+
+On Everon the server measured 13,111.8 m separation and reported 50,000 m radio range on both radios. Each client reported 49,984 m. The listener still had the sender body at the first one-second reading, then had no sender body before, throughout and after the mute. With the body absent the meter recorded 30 active samples immediately before mute, 60 zero samples across two complete muted windows after buffer drain, and 29 active readings in the first restored window. The listener confirmed the sequence. This verifies recovery after losing the body during speech. Starting a fresh transmission with the body already absent remains untested.
+
 ### Further checks
 
 Use three clients on a dedicated server with the slider alone. Record isolated voice output or meter it before ambient mix. Require zero signal for the muted path after buffers drain, including push-to-talk release. A quiet residual fails.
