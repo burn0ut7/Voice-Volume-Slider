@@ -16,7 +16,7 @@ AudioSignalResClass {
    name "Speaker gain"
    tl -106 -973
    children {
-    8
+    4
    }
    inputs {
     ConnectionClass connection {
@@ -238,36 +238,18 @@ AudioSignalResClass {
     }
    }
   }
-  IOPItemOpSmootherClass {
-   id 8
-   name "Voice level transition"
-   tl 110 -973
-   children {
-    4
-   }
-   inputs {
-    ConnectionClass connection {
-     id 7
-     port 0
-    }
-   }
-   "Fade In Time" 30
-   "Fade Out Time" 30
-   "Fade In Type" "S-curve"
-   "Fade Out Type" "S-curve"
-  }
  }
  Outputs {
   IOPItemOutputClass {
    id 4
    name "Gain"
-   tl 370 -973
-   input 8
+   tl 104.179 -970.821
+   input 7
   }
  }
  compiled IOPCompiledClass {
   visited {
-   5 7 135 6
+   5 7 6
   }
   ins {
    IOPCompiledIn {
@@ -279,12 +261,7 @@ AudioSignalResClass {
   ops {
    IOPCompiledOp {
     data {
-     1 65539 2 0 0
-    }
-   }
-   IOPCompiledOp {
-    data {
-     1 2 2 1 0
+     1 2 2 0 0
     }
    }
   }
@@ -295,7 +272,7 @@ AudioSignalResClass {
     }
    }
   }
-  processed 4
+  processed 3
   version 2
  }
 }
