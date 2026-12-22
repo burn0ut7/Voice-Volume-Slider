@@ -2,7 +2,7 @@ SCR_ChimeraCharacter {
  ID "520EC961A090B1EE"
  components {
   SCR_VoNComponent "{520EA1D2F659C856}" {
-   Filename "{B4C3941EC8B2AD21}sounds/VON/von.acp"
+   Filename "{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp"
    m_aVoices {
     GRAY_Voice "{A2D4C477F9088371}" {
      m_fDistance 0

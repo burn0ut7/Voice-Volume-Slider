@@ -319,8 +319,8 @@ AudioClass {
   }
  }
  vars {
-  VariableClass "87070" {
-   id 87070
+  VariableClass "92175" {
+   id 92175
    name "Radio volume"
    version 5
    tl -256 -848
@@ -332,6 +332,30 @@ AudioClass {
     CurvePoint "2" {
      X 3
      Y 3
+    }
+   }
+  }
+  VariableClass "87070" {
+   id 87070
+   name "Variable VON_Direct"
+   version 5
+   tl -256 -848
+   varName "VON_Direct"
+   varResource "{A60F08955792B575}Sounds/_SharedData/Variables/GlobalVariables.conf"
+   curve {
+    CurvePoint "1" {
+     X 1
+     Y 1
+    }
+    CurvePoint "2" {
+     X 2
+     Y 0.73
+     Shape Exponential
+     Modifier 3
+    }
+    CurvePoint "3" {
+     X 5
+     Y 0.501
     }
    }
   }
@@ -423,25 +447,6 @@ AudioClass {
    varName "VON_Direct"
    varResource "{A60F08955792B575}Sounds/_SharedData/Variables/GlobalVariables.conf"
   }
-  SoundClass "90121" {
-   id 90121
-   name "Sound 88"
-   version 5
-   tl 256 -928
-   ins {
-    ConnectionsClass "con:64" {
-     id 64
-     links {
-      ConnectionClass "84999:65" {
-       id 84999
-       port 65
-      }
-     }
-    }
-   }
-   outState 13323
-   outStatePort 77831
-  }
  }
  buses {
   BusClass "50183" {
@@ -531,6 +536,38 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
+      ConnectionClass "87070:65" {
+       id 87070
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "52231:65" {
+       id 52231
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "92174" {
+   id 92174
+   name "Direct speaker gain"
+   version 7
+   tl -128 -768
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
       ConnectionClass "92173:4" {
        id 92173
        port 4
@@ -540,8 +577,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "52231:65" {
-       id 52231
+      ConnectionClass "84999:65" {
+       id 84999
        port 65
       }
      }
@@ -563,8 +600,8 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "87070:65" {
-       id 87070
+      ConnectionClass "92175:65" {
+       id 92175
        port 65
       }
      }
@@ -638,10 +675,6 @@ AudioClass {
       }
       ConnectionClass "49161:65" {
        id 49161
-       port 65
-      }
-      ConnectionClass "90121:65" {
-       id 90121
        port 65
       }
      }
@@ -720,8 +753,12 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "84999:65" {
-       id 84999
+      ConnectionClass "92176:65" {
+       id 92176
+       port 65
+      }
+      ConnectionClass "92174:65" {
+       id 92174
        port 65
       }
      }
@@ -767,13 +804,12 @@ AudioClass {
   }
  }
  amplitudes {
-  AmplitudeClass "23571" : "{299E65568A14273A}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-45LUFS_to_-30LUFS_Character.conf" {
+  AmplitudeClass "23571" : "{9F8145144171C64B}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-40LUFS_to_-35LUFS.conf" {
    id 23571
    version 5
    tl 0 -1072
    ctl 0 -21
-   parent "{299E65568A14273A}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-45LUFS_to_-30LUFS_Character.conf"
-   curve None
+   parent "{9F8145144171C64B}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-40LUFS_to_-35LUFS.conf"
   }
  }
  frequency {
@@ -811,6 +847,20 @@ AudioClass {
   }
  }
  banks_local {
+  BankLocalClass "92176" {
+   id 92176
+   name "Silent stream start"
+   version 7
+   tl -160 -640
+   Samples {
+    AudioBankSampleClass "Silence_0.05s.wav" {
+     Filename "{A8CF5C88255C2E4C}Sounds/_SharedData/Samples/Silence/Silence_0.05s.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
   BankLocalClass "40964" {
    id 40964
    name "Roger Beep A"
