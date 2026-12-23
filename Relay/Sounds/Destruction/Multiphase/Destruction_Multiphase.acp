@@ -1367,7 +1367,7 @@ AudioClass {
     }
    }
    pi {
-    239075460 0
+    4096 0
    }
    path "{B764D803219C775E}Sounds/FinalMix.afm"
    inputs {
@@ -6278,766 +6278,6 @@ AudioClass {
    }
   }
  }
- auxOuts {
-  AuxOutClass "233501" {
-   id 233501
-   name "AuxOut EXT"
-   version 5
-   tl 480 -2128
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "122889:5" {
-       id 122889
-       port 5
-      }
-      ConnectionClass "120841:5" {
-       id 120841
-       port 5
-      }
-      ConnectionClass "95241:5" {
-       id 95241
-       port 5
-      }
-      ConnectionClass "113673:5" {
-       id 113673
-       port 5
-      }
-      ConnectionClass "154633:5" {
-       id 154633
-       port 5
-      }
-      ConnectionClass "92169:5" {
-       id 92169
-       port 5
-      }
-      ConnectionClass "117769:5" {
-       id 117769
-       port 5
-      }
-      ConnectionClass "89097:5" {
-       id 89097
-       port 5
-      }
-      ConnectionClass "163849:5" {
-       id 163849
-       port 5
-      }
-      ConnectionClass "167945:5" {
-       id 167945
-       port 5
-      }
-      ConnectionClass "172041:5" {
-       id 172041
-       port 5
-      }
-      ConnectionClass "75785:5" {
-       id 75785
-       port 5
-      }
-      ConnectionClass "7177:5" {
-       id 7177
-       port 5
-      }
-      ConnectionClass "103433:5" {
-       id 103433
-       port 5
-      }
-      ConnectionClass "22537:5" {
-       id 22537
-       port 5
-      }
-      ConnectionClass "58377:5" {
-       id 58377
-       port 5
-      }
-      ConnectionClass "153609:5" {
-       id 153609
-       port 5
-      }
-      ConnectionClass "78857:5" {
-       id 78857
-       port 5
-      }
-      ConnectionClass "69641:5" {
-       id 69641
-       port 5
-      }
-      ConnectionClass "55305:5" {
-       id 55305
-       port 5
-      }
-      ConnectionClass "54281:5" {
-       id 54281
-       port 5
-      }
-      ConnectionClass "46089:5" {
-       id 46089
-       port 5
-      }
-      ConnectionClass "23561:5" {
-       id 23561
-       port 5
-      }
-      ConnectionClass "159753:5" {
-       id 159753
-       port 5
-      }
-      ConnectionClass "176137:5" {
-       id 176137
-       port 5
-      }
-      ConnectionClass "178185:5" {
-       id 178185
-       port 5
-      }
-      ConnectionClass "49161:5" {
-       id 49161
-       port 5
-      }
-      ConnectionClass "39945:5" {
-       id 39945
-       port 5
-      }
-      ConnectionClass "109577:5" {
-       id 109577
-       port 5
-      }
-      ConnectionClass "28681:5" {
-       id 28681
-       port 5
-      }
-      ConnectionClass "34825:5" {
-       id 34825
-       port 5
-      }
-      ConnectionClass "37897:5" {
-       id 37897
-       port 5
-      }
-      ConnectionClass "98313:5" {
-       id 98313
-       port 5
-      }
-      ConnectionClass "239625:5" {
-       id 239625
-       port 5
-      }
-      ConnectionClass "245769:5" {
-       id 245769
-       port 5
-      }
-      ConnectionClass "250889:5" {
-       id 250889
-       port 5
-      }
-      ConnectionClass "252937:5" {
-       id 252937
-       port 5
-      }
-      ConnectionClass "259081:5" {
-       id 259081
-       port 5
-      }
-      ConnectionClass "261129:5" {
-       id 261129
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "236557:105" {
-       id 236557
-       port 105
-      }
-     }
-    }
-   }
-   pi {
-    3 0
-   }
-   pu {
-    4 0
-   }
-   OSPort 197639
-  }
-  AuxOutClass "234525" {
-   id 234525
-   name "AuxOut Rev Small"
-   version 5
-   tl 480 -1840
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "122889:5" {
-       id 122889
-       port 5
-      }
-      ConnectionClass "120841:5" {
-       id 120841
-       port 5
-      }
-      ConnectionClass "95241:5" {
-       id 95241
-       port 5
-      }
-      ConnectionClass "113673:5" {
-       id 113673
-       port 5
-      }
-      ConnectionClass "154633:5" {
-       id 154633
-       port 5
-      }
-      ConnectionClass "92169:5" {
-       id 92169
-       port 5
-      }
-      ConnectionClass "117769:5" {
-       id 117769
-       port 5
-      }
-      ConnectionClass "89097:5" {
-       id 89097
-       port 5
-      }
-      ConnectionClass "163849:5" {
-       id 163849
-       port 5
-      }
-      ConnectionClass "167945:5" {
-       id 167945
-       port 5
-      }
-      ConnectionClass "172041:5" {
-       id 172041
-       port 5
-      }
-      ConnectionClass "75785:5" {
-       id 75785
-       port 5
-      }
-      ConnectionClass "7177:5" {
-       id 7177
-       port 5
-      }
-      ConnectionClass "103433:5" {
-       id 103433
-       port 5
-      }
-      ConnectionClass "22537:5" {
-       id 22537
-       port 5
-      }
-      ConnectionClass "58377:5" {
-       id 58377
-       port 5
-      }
-      ConnectionClass "153609:5" {
-       id 153609
-       port 5
-      }
-      ConnectionClass "78857:5" {
-       id 78857
-       port 5
-      }
-      ConnectionClass "69641:5" {
-       id 69641
-       port 5
-      }
-      ConnectionClass "55305:5" {
-       id 55305
-       port 5
-      }
-      ConnectionClass "54281:5" {
-       id 54281
-       port 5
-      }
-      ConnectionClass "46089:5" {
-       id 46089
-       port 5
-      }
-      ConnectionClass "23561:5" {
-       id 23561
-       port 5
-      }
-      ConnectionClass "159753:5" {
-       id 159753
-       port 5
-      }
-      ConnectionClass "176137:5" {
-       id 176137
-       port 5
-      }
-      ConnectionClass "178185:5" {
-       id 178185
-       port 5
-      }
-      ConnectionClass "49161:5" {
-       id 49161
-       port 5
-      }
-      ConnectionClass "39945:5" {
-       id 39945
-       port 5
-      }
-      ConnectionClass "109577:5" {
-       id 109577
-       port 5
-      }
-      ConnectionClass "28681:5" {
-       id 28681
-       port 5
-      }
-      ConnectionClass "34825:5" {
-       id 34825
-       port 5
-      }
-      ConnectionClass "37897:5" {
-       id 37897
-       port 5
-      }
-      ConnectionClass "98313:5" {
-       id 98313
-       port 5
-      }
-      ConnectionClass "239625:5" {
-       id 239625
-       port 5
-      }
-      ConnectionClass "245769:5" {
-       id 245769
-       port 5
-      }
-      ConnectionClass "250889:5" {
-       id 250889
-       port 5
-      }
-      ConnectionClass "252937:5" {
-       id 252937
-       port 5
-      }
-      ConnectionClass "259081:5" {
-       id 259081
-       port 5
-      }
-      ConnectionClass "261129:5" {
-       id 261129
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "236557:107" {
-       id 236557
-       port 107
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
-     links {
-      ConnectionClass "236557:39" {
-       id 236557
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   OSPort 300039
-  }
-  AuxOutClass "235549" {
-   id 235549
-   name "AuxOut Rev Medium"
-   version 5
-   tl 480 -1728
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "122889:5" {
-       id 122889
-       port 5
-      }
-      ConnectionClass "120841:5" {
-       id 120841
-       port 5
-      }
-      ConnectionClass "95241:5" {
-       id 95241
-       port 5
-      }
-      ConnectionClass "113673:5" {
-       id 113673
-       port 5
-      }
-      ConnectionClass "154633:5" {
-       id 154633
-       port 5
-      }
-      ConnectionClass "92169:5" {
-       id 92169
-       port 5
-      }
-      ConnectionClass "117769:5" {
-       id 117769
-       port 5
-      }
-      ConnectionClass "89097:5" {
-       id 89097
-       port 5
-      }
-      ConnectionClass "163849:5" {
-       id 163849
-       port 5
-      }
-      ConnectionClass "167945:5" {
-       id 167945
-       port 5
-      }
-      ConnectionClass "172041:5" {
-       id 172041
-       port 5
-      }
-      ConnectionClass "75785:5" {
-       id 75785
-       port 5
-      }
-      ConnectionClass "7177:5" {
-       id 7177
-       port 5
-      }
-      ConnectionClass "103433:5" {
-       id 103433
-       port 5
-      }
-      ConnectionClass "22537:5" {
-       id 22537
-       port 5
-      }
-      ConnectionClass "58377:5" {
-       id 58377
-       port 5
-      }
-      ConnectionClass "153609:5" {
-       id 153609
-       port 5
-      }
-      ConnectionClass "78857:5" {
-       id 78857
-       port 5
-      }
-      ConnectionClass "69641:5" {
-       id 69641
-       port 5
-      }
-      ConnectionClass "55305:5" {
-       id 55305
-       port 5
-      }
-      ConnectionClass "54281:5" {
-       id 54281
-       port 5
-      }
-      ConnectionClass "46089:5" {
-       id 46089
-       port 5
-      }
-      ConnectionClass "23561:5" {
-       id 23561
-       port 5
-      }
-      ConnectionClass "159753:5" {
-       id 159753
-       port 5
-      }
-      ConnectionClass "176137:5" {
-       id 176137
-       port 5
-      }
-      ConnectionClass "178185:5" {
-       id 178185
-       port 5
-      }
-      ConnectionClass "49161:5" {
-       id 49161
-       port 5
-      }
-      ConnectionClass "39945:5" {
-       id 39945
-       port 5
-      }
-      ConnectionClass "109577:5" {
-       id 109577
-       port 5
-      }
-      ConnectionClass "28681:5" {
-       id 28681
-       port 5
-      }
-      ConnectionClass "34825:5" {
-       id 34825
-       port 5
-      }
-      ConnectionClass "37897:5" {
-       id 37897
-       port 5
-      }
-      ConnectionClass "98313:5" {
-       id 98313
-       port 5
-      }
-      ConnectionClass "239625:5" {
-       id 239625
-       port 5
-      }
-      ConnectionClass "245769:5" {
-       id 245769
-       port 5
-      }
-      ConnectionClass "250889:5" {
-       id 250889
-       port 5
-      }
-      ConnectionClass "252937:5" {
-       id 252937
-       port 5
-      }
-      ConnectionClass "259081:5" {
-       id 259081
-       port 5
-      }
-      ConnectionClass "261129:5" {
-       id 261129
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "236557:106" {
-       id 236557
-       port 106
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
-     links {
-      ConnectionClass "236557:39" {
-       id 236557
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   OSPort 301063
-  }
-  AuxOutClass "237597" {
-   id 237597
-   name "AuxOut Rev Large"
-   version 5
-   tl 480 -1616
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "122889:5" {
-       id 122889
-       port 5
-      }
-      ConnectionClass "120841:5" {
-       id 120841
-       port 5
-      }
-      ConnectionClass "95241:5" {
-       id 95241
-       port 5
-      }
-      ConnectionClass "113673:5" {
-       id 113673
-       port 5
-      }
-      ConnectionClass "154633:5" {
-       id 154633
-       port 5
-      }
-      ConnectionClass "92169:5" {
-       id 92169
-       port 5
-      }
-      ConnectionClass "117769:5" {
-       id 117769
-       port 5
-      }
-      ConnectionClass "89097:5" {
-       id 89097
-       port 5
-      }
-      ConnectionClass "163849:5" {
-       id 163849
-       port 5
-      }
-      ConnectionClass "167945:5" {
-       id 167945
-       port 5
-      }
-      ConnectionClass "172041:5" {
-       id 172041
-       port 5
-      }
-      ConnectionClass "75785:5" {
-       id 75785
-       port 5
-      }
-      ConnectionClass "7177:5" {
-       id 7177
-       port 5
-      }
-      ConnectionClass "103433:5" {
-       id 103433
-       port 5
-      }
-      ConnectionClass "22537:5" {
-       id 22537
-       port 5
-      }
-      ConnectionClass "58377:5" {
-       id 58377
-       port 5
-      }
-      ConnectionClass "153609:5" {
-       id 153609
-       port 5
-      }
-      ConnectionClass "78857:5" {
-       id 78857
-       port 5
-      }
-      ConnectionClass "69641:5" {
-       id 69641
-       port 5
-      }
-      ConnectionClass "55305:5" {
-       id 55305
-       port 5
-      }
-      ConnectionClass "54281:5" {
-       id 54281
-       port 5
-      }
-      ConnectionClass "46089:5" {
-       id 46089
-       port 5
-      }
-      ConnectionClass "23561:5" {
-       id 23561
-       port 5
-      }
-      ConnectionClass "159753:5" {
-       id 159753
-       port 5
-      }
-      ConnectionClass "176137:5" {
-       id 176137
-       port 5
-      }
-      ConnectionClass "178185:5" {
-       id 178185
-       port 5
-      }
-      ConnectionClass "49161:5" {
-       id 49161
-       port 5
-      }
-      ConnectionClass "39945:5" {
-       id 39945
-       port 5
-      }
-      ConnectionClass "109577:5" {
-       id 109577
-       port 5
-      }
-      ConnectionClass "28681:5" {
-       id 28681
-       port 5
-      }
-      ConnectionClass "34825:5" {
-       id 34825
-       port 5
-      }
-      ConnectionClass "37897:5" {
-       id 37897
-       port 5
-      }
-      ConnectionClass "98313:5" {
-       id 98313
-       port 5
-      }
-      ConnectionClass "239625:5" {
-       id 239625
-       port 5
-      }
-      ConnectionClass "245769:5" {
-       id 245769
-       port 5
-      }
-      ConnectionClass "250889:5" {
-       id 250889
-       port 5
-      }
-      ConnectionClass "252937:5" {
-       id 252937
-       port 5
-      }
-      ConnectionClass "259081:5" {
-       id 259081
-       port 5
-      }
-      ConnectionClass "261129:5" {
-       id 261129
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "236557:110" {
-       id 236557
-       port 110
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
-     links {
-      ConnectionClass "236557:39" {
-       id 236557
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   OSPort 302087
-  }
- }
  groups {
   GroupClass {
    id 142339
@@ -7069,516 +6309,97 @@ AudioClass {
  }
  version 1
  sourcesLimit 8
+ filter_chain {
+  FilterChainClass "1903127" {
+   id 1903127
+   name "Radio microphone"
+   version 5
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1900054:65" {
+       id 1900054
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1500182:65" {
+       id 1500182
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1901078:65" {
+       id 1901078
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:4" {
+     id 4
+     links {
+      ConnectionClass "1902102:65" {
+       id 1902102
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    30 0
+   }
+   ports 4
+  }
+ }
  filters {
+  FilterClass "1900054" {
+   id 1900054
+   name "Radio low cut"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType HighPass
+    fc 560
+    Q 0.8
+   }
+  }
+  FilterClass "1901078" {
+   id 1901078
+   name "Radio peak control"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject CompressorDSPTypeClass dsp {
+    threshold -16
+    ratio 3
+    attack 5
+    release 110
+   }
+  }
+  FilterClass "1902102" {
+   id 1902102
+   name "Radio high cut"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    fc 2450
+    Q 0.8
+   }
+  }
   FilterClass "1500182" {
    id 1500182
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1501206" {
-   id 1501206
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1502230" {
-   id 1502230
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1503254" {
-   id 1503254
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1504278" {
-   id 1504278
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1505302" {
-   id 1505302
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1506326" {
-   id 1506326
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1507350" {
-   id 1507350
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1508374" {
-   id 1508374
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1509398" {
-   id 1509398
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1510422" {
-   id 1510422
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1511446" {
-   id 1511446
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1512470" {
-   id 1512470
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1513494" {
-   id 1513494
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1514518" {
-   id 1514518
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1515542" {
-   id 1515542
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1516566" {
-   id 1516566
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1517590" {
-   id 1517590
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1518614" {
-   id 1518614
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1519638" {
-   id 1519638
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1520662" {
-   id 1520662
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1521686" {
-   id 1521686
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1522710" {
-   id 1522710
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1523734" {
-   id 1523734
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1524758" {
-   id 1524758
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1525782" {
-   id 1525782
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1526806" {
-   id 1526806
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1527830" {
-   id 1527830
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1528854" {
-   id 1528854
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1529878" {
-   id 1529878
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1530902" {
-   id 1530902
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1531926" {
-   id 1531926
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1532950" {
-   id 1532950
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1533974" {
-   id 1533974
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1534998" {
-   id 1534998
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1536022" {
-   id 1536022
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1537046" {
-   id 1537046
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1538070" {
-   id 1538070
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1539094" {
-   id 1539094
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1540118" {
-   id 1540118
    name "Radio"
    version 5
    pi {
@@ -7609,8 +6430,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1500182:65" {
-       id 1500182
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -7681,8 +6502,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1501206:65" {
-       id 1501206
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -7741,8 +6562,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1502230:65" {
-       id 1502230
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -7801,8 +6622,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1503254:65" {
-       id 1503254
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -7861,8 +6682,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1504278:65" {
-       id 1504278
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -7921,8 +6742,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1505302:65" {
-       id 1505302
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -7981,8 +6802,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1506326:65" {
-       id 1506326
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8041,8 +6862,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1507350:65" {
-       id 1507350
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8101,8 +6922,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1508374:65" {
-       id 1508374
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8161,8 +6982,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1509398:65" {
-       id 1509398
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8221,8 +7042,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1510422:65" {
-       id 1510422
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8281,8 +7102,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1511446:65" {
-       id 1511446
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8341,8 +7162,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1512470:65" {
-       id 1512470
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8401,8 +7222,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1513494:65" {
-       id 1513494
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8461,8 +7282,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1514518:65" {
-       id 1514518
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8525,8 +7346,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1515542:65" {
-       id 1515542
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8585,8 +7406,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1516566:65" {
-       id 1516566
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8649,8 +7470,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1517590:65" {
-       id 1517590
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8709,8 +7530,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1518614:65" {
-       id 1518614
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8773,8 +7594,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1519638:65" {
-       id 1519638
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8841,8 +7662,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1520662:65" {
-       id 1520662
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8901,8 +7722,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1521686:65" {
-       id 1521686
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -8965,8 +7786,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1522710:65" {
-       id 1522710
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9033,8 +7854,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1523734:65" {
-       id 1523734
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9093,8 +7914,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1524758:65" {
-       id 1524758
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9153,8 +7974,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1525782:65" {
-       id 1525782
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9213,8 +8034,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1526806:65" {
-       id 1526806
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9273,8 +8094,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1527830:65" {
-       id 1527830
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9333,8 +8154,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1528854:65" {
-       id 1528854
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9393,8 +8214,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1529878:65" {
-       id 1529878
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9453,8 +8274,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1530902:65" {
-       id 1530902
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9513,8 +8334,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1531926:65" {
-       id 1531926
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9573,8 +8394,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1532950:65" {
-       id 1532950
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9633,8 +8454,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1533974:65" {
-       id 1533974
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9697,8 +8518,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1534998:65" {
-       id 1534998
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9757,8 +8578,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1536022:65" {
-       id 1536022
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9817,8 +8638,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1537046:65" {
-       id 1537046
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9877,8 +8698,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1538070:65" {
-       id 1538070
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9937,8 +8758,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1539094:65" {
-       id 1539094
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -9997,8 +8818,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1540118:65" {
-       id 1540118
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }

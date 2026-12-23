@@ -85,13 +85,30 @@ class GRAY_RelayBudget
 	protected ref array<float> m_Times = {};
 	protected ref array<int> m_Counts = {};
 	protected int m_Total;
+	protected float m_Credit = 3;
+	protected float m_RefillAt;
+
+	// Spread dense fire across the second. Allow a few simultaneous attacks
+	// but never delay events into a later transmission. Keep the rolling cap.
+	bool AdmitPaced(float now, int size, int batches, bool reserve = false)
+	{
+		float elapsed = Math.Max(0, now - m_RefillAt);
+		m_RefillAt = now;
+		m_Credit = Math.Min(3.0, m_Credit + elapsed * (batches - 2) * 0.001);
+		float cost = Math.Max(1.0, size * 0.5);
+		if (m_Credit < cost || !Admit(now, size, reserve, batches, batches * 2))
+			return false;
+
+		m_Credit -= cost;
+		return true;
+	}
 
 	// Leave the final two sends for loud attacks during a busy second.
 	bool AdmitCapture(float now, GRAY_RelayBatch packet)
 	{
 		int size = GRAY_RelayBatch.Count(packet.A, packet.B, packet.C, packet.D);
 		bool loud = IsLoud(packet.A) || IsLoud(packet.B) || IsLoud(packet.C) || IsLoud(packet.D);
-		return Admit(now, size, !loud);
+		return AdmitPaced(now, size, 16, !loud);
 	}
 
 	protected bool IsLoud(int code)
@@ -99,7 +116,7 @@ class GRAY_RelayBudget
 		return code > 0 && GRAY_RelayBatch.Rank(code) >= 48;
 	}
 
-	bool Admit(float now, int size, bool reserve = false)
+	bool Admit(float now, int size, bool reserve = false, int batches = 16, int effects = 32)
 	{
 		while (!m_Times.IsEmpty() && now >= m_Times[0] + 1000)
 		{
@@ -107,7 +124,7 @@ class GRAY_RelayBudget
 			m_Times.RemoveOrdered(0);
 			m_Counts.RemoveOrdered(0);
 		}
-		if (size < 1 || size > 4 || m_Times.Count() >= 16 || m_Total + size > 32)
+		if (size < 1 || size > 4 || m_Times.Count() >= batches || m_Total + size > effects)
 			return false;
 		if (reserve && (m_Times.Count() >= 14 || m_Total + size > 28))
 			return false;
@@ -122,6 +139,8 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 {
 	int Sender;
 	int A, B, C, D;
+	float SentAt;
+	int Forwarded;
 	ref set<int> Delivered = new set<int>();
 
 	//------------------------------------------------------------------------------------------------
@@ -146,7 +165,11 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 			return;
 
 		Delivered.Insert(id);
-		pc.ForwardRelay(Sender, freq, A, B, C, D);
+		if (pc.AdmitRelayReturn(SentAt, GRAY_RelayBatch.Count(A, B, C, D)))
+		{
+			Forwarded++;
+			pc.ForwardRelay(Sender, freq, A, B, C, D);
+		}
 	}
 }
 
@@ -183,11 +206,12 @@ modded class SCR_PlayerController
 	protected ref map<int, ref GRAY_HeardRadio> m_Heard;
 	protected BaseTransceiver m_Sending;
 	protected SCR_VONController m_RelayControl;
-	protected float m_LastCapture, m_NextPoll, m_UsedUntil;
+	protected float m_LastCapture, m_UsedUntil;
 	protected ref GRAY_RelayPool m_ListenerPool;
 	protected ref GRAY_RelayBatch m_Packet;
 	protected ref GRAY_RelayBudget m_Outgoing;
 	protected ref GRAY_RelayBudget m_Admitted;
+	protected ref GRAY_RelayBudget m_ReturnBudget;
 
 	// Capture ticks also fire during silence. Ask the server for changes in
 	// voice activity only for this radio press. The owner still checks PTT on every poll.
@@ -203,15 +227,22 @@ modded class SCR_PlayerController
 		m_Sending = null;
 		if (m_Codes)
 			m_Codes.Clear();
-		m_NextPoll = 0;
 		if (press > 0 && this == GetGame().GetPlayerController())
 			Rpc(RpcAsk_RelayPress, -press);
 	}
 
 	protected void CheckRelayPress()
 	{
-		if (!m_LocalPress || this != GetGame().GetPlayerController() || !m_RelayControl || !m_RelayControl.RelayRadioActive(m_Sending) || GetGame().GetWorld().GetWorldTime() - m_LastCapture > 160)
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (!m_LocalPress || this != GetGame().GetPlayerController() || !m_Sending || !m_RelayControl || !m_RelayControl.RelayRadioActive(m_Sending) || now - m_LastCapture > 160)
+		{
 			EndRelayPress();
+			return;
+		}
+
+		// Sample independently of voice packet cadence so brief dips between shots survive.
+		if (m_CanSample && GetControlledEntity() && m_Sending.GetRadio() && m_Sending.GetRadio().IsPowered())
+			PollRelay(m_Sending, now);
 	}
 
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
@@ -284,11 +315,13 @@ modded class SCR_PlayerController
 			if (m_PressSerial <= 0)
 				m_PressSerial = 1;
 			m_LocalPress = m_PressSerial;
-			GetGame().GetCallqueue().CallLater(CheckRelayPress, 80, true);
+			GetGame().GetCallqueue().CallLater(CheckRelayPress, 16, true);
 			Rpc(RpcAsk_RelayPress, m_LocalPress);
 		}
-		if (!m_CanSample)
-			return;
+	}
+
+	protected void PollRelay(notnull BaseTransceiver tx, float now)
+	{
 		if (!s_RelayCatalog)
 			s_RelayCatalog = new GRAY_EventCatalog();
 		// Only the local transmitter needs the capture buffers.
@@ -300,9 +333,6 @@ modded class SCR_PlayerController
 		}
 		if (!m_LocalPickup)
 			m_LocalPickup = new GRAY_EventPickup(s_RelayCatalog);
-		if (now < m_NextPoll)
-			return;
-		m_NextPoll = now + 16;
 		m_LocalPickup.Poll(now, m_Codes);
 		if (m_Codes.IsEmpty())
 			return;
@@ -377,13 +407,14 @@ modded class SCR_PlayerController
 
 		GRAY_RelayMessage msg = new GRAY_RelayMessage();
 		msg.Sender = GetPlayerId();
+		msg.SentAt = now;
 		msg.A = a;
 		msg.B = b;
 		msg.C = c;
 		msg.D = d;
 		msg.SetEncryptionKey(radio.GetEncryptionKey());
 		tx.BeginTransmission(msg);
-		GRAY_VoiceLog.RelayTraffic(now, msg.Delivered.Count());
+		GRAY_VoiceLog.RelayTraffic(now, msg.Forwarded);
 	}
 
 	void RelayReceive(int id, BaseTransceiver channel, int freq)
@@ -413,6 +444,15 @@ modded class SCR_PlayerController
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (slider)
 			slider.ReceiveFrequency(channel, id, channel.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
+	}
+
+	// Shared across talkers and frequencies on this listener. Drop excess
+	// background effects before the owner RPC, without queuing or touching voice.
+	bool AdmitRelayReturn(float now, int size)
+	{
+		if (!m_ReturnBudget)
+			m_ReturnBudget = new GRAY_RelayBudget();
+		return m_ReturnBudget.AdmitPaced(now, size, 24);
 	}
 
 	void ForwardRelay(int id, int freq, int a, int b, int c, int d)

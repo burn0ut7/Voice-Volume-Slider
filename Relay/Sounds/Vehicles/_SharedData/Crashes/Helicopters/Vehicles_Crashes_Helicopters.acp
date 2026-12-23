@@ -245,87 +245,97 @@ AudioClass {
    }
   }
  }
+ filter_chain {
+  FilterChainClass "1903127" {
+   id 1903127
+   name "Radio microphone"
+   version 5
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1900054:65" {
+       id 1900054
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1500182:65" {
+       id 1500182
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1901078:65" {
+       id 1901078
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:4" {
+     id 4
+     links {
+      ConnectionClass "1902102:65" {
+       id 1902102
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    30 0
+   }
+   ports 4
+  }
+ }
  filters {
+  FilterClass "1900054" {
+   id 1900054
+   name "Radio low cut"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType HighPass
+    fc 560
+    Q 0.8
+   }
+  }
+  FilterClass "1901078" {
+   id 1901078
+   name "Radio peak control"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject CompressorDSPTypeClass dsp {
+    threshold -16
+    ratio 3
+    attack 5
+    release 110
+   }
+  }
+  FilterClass "1902102" {
+   id 1902102
+   name "Radio high cut"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    fc 2450
+    Q 0.8
+   }
+  }
   FilterClass "1500182" {
    id 1500182
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1501206" {
-   id 1501206
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1502230" {
-   id 1502230
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1503254" {
-   id 1503254
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1504278" {
-   id 1504278
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1505302" {
-   id 1505302
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1506326" {
-   id 1506326
    name "Radio"
    version 5
    pi {
@@ -698,8 +708,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1500182:65" {
-       id 1500182
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -758,8 +768,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1501206:65" {
-       id 1501206
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -830,8 +840,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1502230:65" {
-       id 1502230
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -902,8 +912,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1503254:65" {
-       id 1503254
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -962,8 +972,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1504278:65" {
-       id 1504278
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1022,8 +1032,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1505302:65" {
-       id 1505302
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1094,8 +1104,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1506326:65" {
-       id 1506326
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1425,7 +1435,7 @@ AudioClass {
     }
    }
    pi {
-    239091840 0
+    4096 0
    }
    inputs {
     "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb_OBSOLETE" "VON_Reverb_Small" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large" "WPN_TravelingProjectile" "Dialog_Delay_Exterior" "SFX_Reverb_InCabin" "VON_Reverb_Medium" "VON_Reverb_Large"
@@ -2955,426 +2965,6 @@ AudioClass {
      Y 1
     }
    }
-  }
- }
- auxOuts {
-  AuxOutClass "96285" {
-   id 96285
-   name "AuxOut Reverb EXT"
-   version 5
-   tl 753.521 638.479
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "78857:5" {
-       id 78857
-       port 5
-      }
-      ConnectionClass "37897:5" {
-       id 37897
-       port 5
-      }
-      ConnectionClass "38921:5" {
-       id 38921
-       port 5
-      }
-      ConnectionClass "39945:5" {
-       id 39945
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "180237:105" {
-       id 180237
-       port 105
-      }
-     }
-    }
-   }
-   pi {
-    3 0
-   }
-   OSPort 197639
-  }
-  AuxOutClass "136221" {
-   id 136221
-   name "AuxOut Reverb EXT Update"
-   version 5
-   tl 753.521 1230.479
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "136201:5" {
-       id 136201
-       port 5
-      }
-      ConnectionClass "163849:5" {
-       id 163849
-       port 5
-      }
-      ConnectionClass "168969:5" {
-       id 168969
-       port 5
-      }
-      ConnectionClass "173065:5" {
-       id 173065
-       port 5
-      }
-      ConnectionClass "128009:5" {
-       id 128009
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "180237:105" {
-       id 180237
-       port 105
-      }
-     }
-    }
-   }
-   pi {
-    3 0
-   }
-   pu {
-    2 0
-   }
-   OSPort 197639
-  }
-  AuxOutClass "177181" {
-   id 177181
-   name "AuxOut Reverb INT Medium"
-   version 5
-   tl 753.521 382.479
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "78857:5" {
-       id 78857
-       port 5
-      }
-      ConnectionClass "37897:5" {
-       id 37897
-       port 5
-      }
-      ConnectionClass "38921:5" {
-       id 38921
-       port 5
-      }
-      ConnectionClass "39945:5" {
-       id 39945
-       port 5
-      }
-      ConnectionClass "173065:5" {
-       id 173065
-       port 5
-      }
-      ConnectionClass "136201:5" {
-       id 136201
-       port 5
-      }
-      ConnectionClass "163849:5" {
-       id 163849
-       port 5
-      }
-      ConnectionClass "168969:5" {
-       id 168969
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "180237:106" {
-       id 180237
-       port 106
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
-     links {
-      ConnectionClass "180237:39" {
-       id 180237
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   OSPort 301063
-  }
-  AuxOutClass "178205" {
-   id 178205
-   name "AuxOut Revverb INT Large"
-   version 5
-   tl 753.521 510.479
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "78857:5" {
-       id 78857
-       port 5
-      }
-      ConnectionClass "37897:5" {
-       id 37897
-       port 5
-      }
-      ConnectionClass "38921:5" {
-       id 38921
-       port 5
-      }
-      ConnectionClass "39945:5" {
-       id 39945
-       port 5
-      }
-      ConnectionClass "173065:5" {
-       id 173065
-       port 5
-      }
-      ConnectionClass "136201:5" {
-       id 136201
-       port 5
-      }
-      ConnectionClass "163849:5" {
-       id 163849
-       port 5
-      }
-      ConnectionClass "168969:5" {
-       id 168969
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "180237:110" {
-       id 180237
-       port 110
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
-     links {
-      ConnectionClass "180237:39" {
-       id 180237
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   OSPort 302087
-  }
-  AuxOutClass "179229" {
-   id 179229
-   name "AuxOut Reverb INT Small"
-   version 5
-   tl 752 256
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "78857:5" {
-       id 78857
-       port 5
-      }
-      ConnectionClass "37897:5" {
-       id 37897
-       port 5
-      }
-      ConnectionClass "38921:5" {
-       id 38921
-       port 5
-      }
-      ConnectionClass "39945:5" {
-       id 39945
-       port 5
-      }
-      ConnectionClass "173065:5" {
-       id 173065
-       port 5
-      }
-      ConnectionClass "136201:5" {
-       id 136201
-       port 5
-      }
-      ConnectionClass "163849:5" {
-       id 163849
-       port 5
-      }
-      ConnectionClass "168969:5" {
-       id 168969
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "180237:107" {
-       id 180237
-       port 107
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
-     links {
-      ConnectionClass "180237:39" {
-       id 180237
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   OSPort 300039
-  }
-  AuxOutClass "181277" {
-   id 181277
-   name "AuxOut Reverb INT Small"
-   version 5
-   tl 753.521 846.479
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "128009:5" {
-       id 128009
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "180237:107" {
-       id 180237
-       port 107
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
-     links {
-      ConnectionClass "180237:39" {
-       id 180237
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   pu {
-    6 0
-   }
-   OSPort 300039
-  }
-  AuxOutClass "182301" {
-   id 182301
-   name "AuxOut Reverb INT Medium"
-   version 5
-   tl 755.042 972.958
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "128009:5" {
-       id 128009
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "180237:106" {
-       id 180237
-       port 106
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
-     links {
-      ConnectionClass "180237:39" {
-       id 180237
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   pu {
-    6 0
-   }
-   OSPort 301063
-  }
-  AuxOutClass "183325" {
-   id 183325
-   name "AuxOut Revverb INT Large"
-   version 5
-   tl 755.042 1100.958
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "128009:5" {
-       id 128009
-       port 5
-      }
-     }
-    }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "180237:110" {
-       id 180237
-       port 110
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
-     links {
-      ConnectionClass "180237:39" {
-       id 180237
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   pu {
-    6 0
-   }
-   OSPort 302087
   }
  }
  groups {

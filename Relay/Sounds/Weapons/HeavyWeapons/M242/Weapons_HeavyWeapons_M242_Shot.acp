@@ -925,152 +925,97 @@ AudioClass {
    path "{210A8E0A3683950F}Sounds/_SharedData/Signals/SimpleHelpers/Sum_2_inputs_5.sig"
   }
  }
+ filter_chain {
+  FilterChainClass "1903127" {
+   id 1903127
+   name "Radio microphone"
+   version 5
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1900054:65" {
+       id 1900054
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1500182:65" {
+       id 1500182
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1901078:65" {
+       id 1901078
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:4" {
+     id 4
+     links {
+      ConnectionClass "1902102:65" {
+       id 1902102
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    30 0
+   }
+   ports 4
+  }
+ }
  filters {
+  FilterClass "1900054" {
+   id 1900054
+   name "Radio low cut"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType HighPass
+    fc 560
+    Q 0.8
+   }
+  }
+  FilterClass "1901078" {
+   id 1901078
+   name "Radio peak control"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject CompressorDSPTypeClass dsp {
+    threshold -16
+    ratio 3
+    attack 5
+    release 110
+   }
+  }
+  FilterClass "1902102" {
+   id 1902102
+   name "Radio high cut"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    fc 2450
+    Q 0.8
+   }
+  }
   FilterClass "1500182" {
    id 1500182
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1501206" {
-   id 1501206
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1502230" {
-   id 1502230
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1503254" {
-   id 1503254
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1504278" {
-   id 1504278
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1505302" {
-   id 1505302
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1506326" {
-   id 1506326
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1507350" {
-   id 1507350
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1508374" {
-   id 1508374
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1509398" {
-   id 1509398
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1510422" {
-   id 1510422
-   name "Radio"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 1150
-    Q 1.05
-   }
-  }
-  FilterClass "1511446" {
-   id 1511446
    name "Radio"
    version 5
    pi {
@@ -1296,8 +1241,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1500182:65" {
-       id 1500182
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1364,8 +1309,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1501206:65" {
-       id 1501206
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1424,8 +1369,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1502230:65" {
-       id 1502230
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1500,8 +1445,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1503254:65" {
-       id 1503254
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1564,8 +1509,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1504278:65" {
-       id 1504278
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1628,8 +1573,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1505302:65" {
-       id 1505302
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1688,8 +1633,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1506326:65" {
-       id 1506326
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1748,8 +1693,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1507350:65" {
-       id 1507350
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1808,8 +1753,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1508374:65" {
-       id 1508374
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1868,8 +1813,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1509398:65" {
-       id 1509398
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1932,8 +1877,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1510422:65" {
-       id 1510422
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -1992,8 +1937,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "1511446:65" {
-       id 1511446
+      ConnectionClass "1903127:65" {
+       id 1903127
        port 65
       }
      }
@@ -2417,11 +2362,11 @@ AudioClass {
     }
    }
    pi {
-    2113929218 0
+    4096 0
    }
    path "{B764D803219C775E}Sounds/FinalMix.afm"
    inputs {
-    "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb_OBSOLETE" "VON_Reverb" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large" "WPN_TravelingProjectile" "Dialog_Delay_Exterior" "SFX_Reverb_InCabin"
+    "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb_OBSOLETE" "VON_Reverb_Small" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large" "WPN_TravelingProjectile" "Dialog_Delay_Exterior" "SFX_Reverb_InCabin" "VON_Reverb_Medium" "VON_Reverb_Large"
    }
   }
  }
@@ -5552,171 +5497,6 @@ AudioClass {
      Modifier 3
     }
     CurvePoint "2" {
-    }
-   }
-  }
- }
- auxOuts {
-  AuxOutClass {
-   id 460829
-   name "AuxOut Rev Small"
-   version 5
-   tl 2096 560
-   ins {
-    ConnectionsClass connections {
-     id 0
-     links {
-      ConnectionClass connection {
-       id 5129
-       port 5
-      }
-     }
-    }
-    ConnectionsClass connections {
-     id 1
-     links {
-      ConnectionClass connection {
-       id 464909
-       port 107
-      }
-     }
-    }
-    ConnectionsClass connections {
-     id 2
-     links {
-      ConnectionClass connection {
-       id 464909
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   OSPort 300039
-  }
-  AuxOutClass {
-   id 462877
-   name "AuxOut Rev Large"
-   version 5
-   tl 2096 784
-   ins {
-    ConnectionsClass connections {
-     id 0
-     links {
-      ConnectionClass connection {
-       id 5129
-       port 5
-      }
-     }
-    }
-    ConnectionsClass connections {
-     id 1
-     links {
-      ConnectionClass connection {
-       id 464909
-       port 110
-      }
-     }
-    }
-    ConnectionsClass connections {
-     id 2
-     links {
-      ConnectionClass connection {
-       id 464909
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   OSPort 302087
-  }
-  AuxOutClass {
-   id 463901
-   name "AuxOut Rev Medium"
-   version 5
-   tl 2096 672
-   ins {
-    ConnectionsClass connections {
-     id 0
-     links {
-      ConnectionClass connection {
-       id 5129
-       port 5
-      }
-     }
-    }
-    ConnectionsClass connections {
-     id 1
-     links {
-      ConnectionClass connection {
-       id 464909
-       port 106
-      }
-     }
-    }
-    ConnectionsClass connections {
-     id 2
-     links {
-      ConnectionClass connection {
-       id 464909
-       port 39
-      }
-     }
-    }
-   }
-   pi {
-    7 0
-   }
-   OSPort 301063
-  }
- }
- auxSelectors {
-  AuxSelectorClass : "{2D3EF4E6E18BD154}Sounds/_SharedData/Configs/AuxSelector/_SharedData/AuxSelector_Player.conf" {
-   id 557090
-   version 5
-   tl 2096 256
-   parent "{2D3EF4E6E18BD154}Sounds/_SharedData/Configs/AuxSelector/_SharedData/AuxSelector_Player.conf"
-   ins {
-    ConnectionsClass connections {
-     id 0
-     links {
-      ConnectionClass connection {
-       id 558093
-       port 2
-      }
-     }
-    }
-    ConnectionsClass connections {
-     id 2
-     links {
-      ConnectionClass connection {
-       id 5129
-       port 65
-      }
-     }
-    }
-    ConnectionsClass connections {
-     id 1460041493
-     links {
-      ConnectionClass connection {
-       id 119819
-       port 326663
-      }
-     }
-    }
-    ConnectionsClass connections {
-     id 2048740186
-     links {
-      ConnectionClass connection {
-       id 119819
-       port 7175
-      }
-     }
     }
    }
   }

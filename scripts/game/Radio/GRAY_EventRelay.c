@@ -27,6 +27,7 @@ class GRAY_EventPickup
 	protected ref array<int> m_Ids = {};
 	protected ref array<float> m_Release = {};
 	protected ref array<float> m_Refresh = {};
+	protected ref array<float> m_Valley = {};
 	protected ref GRAY_EventCatalog m_SourceCatalog;
 
 	protected float Onset(int kind)
@@ -37,7 +38,7 @@ class GRAY_EventPickup
 			case GRAY_RelayRouting.BLASTS: return 0.57;
 			case GRAY_RelayRouting.PASSES: return 0.095;
 			case GRAY_RelayRouting.STRIKES: return 0.050;
-			case GRAY_RelayRouting.CRASHES: return 0.14;
+			case GRAY_RelayRouting.CRASHES: return 0.075;
 			case GRAY_RelayRouting.STRUCTURES: return 0.24;
 			case GRAY_RelayRouting.FLYBYS: return 0.045;
 		}
@@ -59,6 +60,7 @@ class GRAY_EventPickup
 		m_Peak.Resize(count);
 		m_Previous.Resize(count);
 		m_Refresh.Resize(count);
+		m_Valley.Resize(count);
 	}
 
 	// A fresh voice window must not replay a dying one-shot as a new impact.
@@ -68,6 +70,7 @@ class GRAY_EventPickup
 		foreach (int i : m_SourceCatalog.Keys)
 		{
 			m_Peak[i] = 0;
+			m_Valley[i] = 0;
 			if (m_Release[i] == 0)
 				continue;
 			if (m_Previous[i] < ATTACK_LEVEL || now > m_Release[i] + 3000)
@@ -93,7 +96,19 @@ class GRAY_EventPickup
 			// A new attack can arrive while the previous sample's tail is still metered.
 			float previous = m_Previous[i];
 			m_Previous[i] = level;
-			if (m_Release[i] > 0 && now >= m_Refresh[i] && level > previous * 3)
+			// A fresh shot can interrupt the previous tail without ever returning
+			// to silence. Require a measured dip and recovery, never a timed loop.
+			if (m_Release[i] > 0 && m_SourceCatalog.Kind[i] == GRAY_RelayRouting.SHOTS)
+			{
+				if (level < previous * 0.94)
+					m_Valley[i] = level;
+				if (now >= m_Release[i] && level >= m_Minimum[i] && (previous < ATTACK_LEVEL || (m_Valley[i] > 0 && level > m_Valley[i] * 1.025)))
+				{
+					m_Release[i] = 0;
+					m_Valley[i] = 0;
+				}
+			}
+			else if (m_Release[i] > 0 && now >= m_Refresh[i] && level > previous * 3)
 			{
 				bool afterGap = previous < ATTACK_LEVEL && now >= m_Release[i] - 235;
 				if (level >= 0.060 || (afterGap && level >= ATTACK_LEVEL))
@@ -126,14 +141,19 @@ class GRAY_EventPickup
 				scale = (level - 0.15) / 0.135;
 			else if (kind == GRAY_RelayRouting.BLASTS)
 				scale = level / 0.95;
-			else if (kind == GRAY_RelayRouting.CRASHES || kind == GRAY_RelayRouting.STRUCTURES)
+			else if (kind == GRAY_RelayRouting.CRASHES)
+				scale = Math.Sqrt(level / 0.36);
+			else if (kind == GRAY_RelayRouting.STRUCTURES)
 				scale = level / 0.48;
 			int step = Math.Clamp(Math.Round(63 * scale), 1, 63);
 			messages.Insert((i + 1) | (step << 16));
+			m_Valley[i] = 0;
 			m_Refresh[i] = now + 650;
 			m_Release[i] = now + 335;
 			if (transient)
 				m_Release[i] = now + 65;
+			if (kind == GRAY_RelayRouting.SHOTS)
+				m_Release[i] = now + 48;
 		}
 	}
 }
@@ -254,7 +274,9 @@ class GRAY_EventReturn
 		AudioSystem.PlayEventInitialize(catalog.Files[i]);
 		array<string> names = {"RelayEventGain", "GRAY_ReturnLeft", "GRAY_ReturnRight"};
 		int step = code >> 16;
+		// Channel gain is a power control. Keep ambient effects behind speech.
 		float eventGain = step * receiverGain / 63.0;
+		eventGain = eventGain * eventGain * 0.36;
 		float left = 1;
 		float right = 1;
 		if (Ear == GRAY_EarRouting.RIGHT)
@@ -279,7 +301,7 @@ class GRAY_EventReturn
 				break;
 			case GRAY_RelayRouting.CRASHES:
 				names.Insert("CollisionDM");
-				values.Insert(3000);
+				values.Insert(2000 + step * 140);
 				names.Insert("ImpactSurface");
 				values.Insert(9000);
 				break;
