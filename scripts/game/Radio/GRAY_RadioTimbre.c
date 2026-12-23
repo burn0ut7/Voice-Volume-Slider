@@ -1,6 +1,6 @@
 #ifdef ENABLE_DIAG
-// The live filter is shared by this listener's normal radio FX bus. Never
-// feed a prediction or a particular sender's gain into that shared bus.
+// Single presets for the receiver comparison and signal lab. The live filter
+// belongs to the normal radio FX bus and must have just one owner at a time.
 class GRAY_RadioTimbre
 {
 	static const int STOCK = 3;
@@ -16,7 +16,7 @@ class GRAY_RadioTimbre
 	//------------------------------------------------------------------------------------------------
 	static string Name(int profile)
 	{
-		string labels[4] = {"Lab", "Field FM", "Patrol", "Stock EQ"};
+		string labels[6] = {"Lab", "Field FM", "Patrol", "Stock EQ", "Classic", "Modern"};
 		return labels[profile];
 	}
 
@@ -28,14 +28,23 @@ class GRAY_RadioTimbre
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool Apply(int profile, bool air)
+	static bool Write(string name, float value, ResourceName vars, GRAY_RadioSignalMeter meter)
 	{
-		float hp[4] = {750, 350, 500, 1200};
-		float lp[4] = {4000, 3200, 3350, 3600};
-		float hq[4] = {0.97, 0.75, 0.95, 2};
-		float lq[4] = {2, 0.8, 1.2, 1.8};
+		bool ok = AudioSystem.SetVariableByName(name, value, vars);
+		if (meter)
+			meter.Record(ok);
+		return ok;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null)
+	{
+		float hp[6] = {750, 350, 500, 1200, 625, 375};
+		float lp[6] = {4000, 3200, 3350, 3600, 2950, 3700};
+		float hq[6] = {0.97, 0.75, 0.95, 2, 1, 0.79};
+		float lq[6] = {2, 0.8, 1.2, 1.8, 1.1, 0.85};
 		// Two measured phrases. These trims only balance the local AI bank.
-		float gain[4] = {0.224, 0.213, 0.196, 0.192};
+		float gain[6] = {0.224, 0.213, 0.196, 0.192, 0.215, 0.205};
 		ResourceName vars = GRAY_RadioTrials.METER;
 		string prefix = "GRAY_Demo";
 		if (air)
@@ -45,13 +54,13 @@ class GRAY_RadioTimbre
 			vars = AIR;
 			prefix = "GRAY_Air";
 		}
-		else if (!AudioSystem.SetVariableByName("GRAY_DemoTrim", gain[profile], vars))
+		else if (!Write("GRAY_DemoTrim", gain[profile], vars, meter))
 			return false;
 
-		bool ok = AudioSystem.SetVariableByName(prefix + "HP", hp[profile], vars);
-		ok = AudioSystem.SetVariableByName(prefix + "LP", lp[profile], vars) && ok;
-		ok = AudioSystem.SetVariableByName(prefix + "HPQ", hq[profile], vars) && ok;
-		return AudioSystem.SetVariableByName(prefix + "LPQ", lq[profile], vars) && ok;
+		bool ok = Write(prefix + "HP", hp[profile], vars, meter);
+		ok = Write(prefix + "LP", lp[profile], vars, meter) && ok;
+		ok = Write(prefix + "HPQ", hq[profile], vars, meter) && ok;
+		return Write(prefix + "LPQ", lq[profile], vars, meter) && ok;
 	}
 
 	//------------------------------------------------------------------------------------------------

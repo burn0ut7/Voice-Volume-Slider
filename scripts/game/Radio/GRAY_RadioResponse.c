@@ -1,0 +1,200 @@
+#ifdef ENABLE_DIAG
+// One listener's envelope. The inputs are quality fractions, not measured BER.
+// Advance in milliseconds on a bounded control clock, never per audio sample.
+class GRAY_RadioResponse
+{
+	static const int PATROL = 2;
+	static const int CLASSIC = 4;
+	static const int MODERN = 5;
+	static const int STEP = 25;
+	int Profile;
+	bool Digital;
+	bool Open;
+	bool Gap;
+	float Input;
+	float Voice;
+	float Noise;
+	float Clip = 1;
+	int Opens;
+	int Closes;
+	int Gaps;
+	int LostMs;
+	int Elapsed;
+	protected int m_iBelow;
+	protected int m_iSince;
+	protected float m_fLevel;
+
+	//------------------------------------------------------------------------------------------------
+	static int Family(int index)
+	{
+		if (index == 1)
+			return CLASSIC;
+		if (index == 2)
+			return MODERN;
+		return PATROL;
+	}
+
+	// Cache the answer when the receiver changes. Unknown receivers use Patrol.
+	static int Device(BaseTransceiver dial)
+	{
+		if (!dial || !dial.GetRadio())
+			return PATROL;
+		IEntity radio = dial.GetRadio().GetOwner();
+		if (!radio || !radio.GetPrefabData())
+			return PATROL;
+		string path = radio.GetPrefabData().GetPrefabName();
+		if (path.Contains("/Radio_R148") || path.Contains("/Radio_R107M"))
+			return CLASSIC;
+		return PATROL;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Start(int profile, bool digital)
+	{
+		Profile = profile;
+		Digital = digital;
+		Open = false;
+		Gap = false;
+		Input = 0;
+		Voice = 0;
+		Noise = 0;
+		Clip = 1;
+		Opens = 0;
+		Closes = 0;
+		Gaps = 0;
+		LostMs = 0;
+		Elapsed = 0;
+		m_iBelow = 0;
+		m_iSince = 0;
+		m_fLevel = 0;
+	}
+
+	// Same fade twice per phrase. The deeper dip exercises close and reopen.
+	static float Sweep(int age)
+	{
+		int t = age % 2000;
+		if (t < 920)
+			return 0.985 - 0.91 * Math.Clamp(1 - Math.AbsFloat(t - 480) / 410, 0, 1);
+		return 0.985 - 0.98 * Math.Clamp((425 - Math.AbsFloat(t - 1410)) / 230, 0, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float OpenAt()
+	{
+		if (Digital)
+			return 0.26;
+		return 0.11;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float CloseAt()
+	{
+		if (Digital)
+			return 0.14;
+		return 0.055;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string State()
+	{
+		if (!Open)
+			return "Closed";
+		if (Gap)
+			return "Dropout";
+		if (m_iBelow)
+			return "Hang";
+		if (m_iSince < 40)
+			return "Opening";
+		return "Open";
+	}
+
+	// Repeatable, contiguous losses. Increasing Q can only remove lost blocks.
+	protected bool Lost(float q)
+	{
+		// A receiver must first acquire the call. Avoid starting a silent event.
+		if (Elapsed < 120)
+			return false;
+		int slot = (Elapsed - 120) / 80;
+		int rank = (slot * 37 + 23) % 101;
+		return rank < 100 * Math.Clamp((0.55 - q) * 1.6, 0, 0.92);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Tick(float quality, int ms)
+	{
+		Input = Math.Clamp(quality, 0, 1);
+		Elapsed += ms;
+		m_iSince += ms;
+		if (!Open && Input >= OpenAt())
+		{
+			Open = true;
+			Opens++;
+			m_iSince = 0;
+			m_fLevel = Input;
+		}
+		if (Open && Input < CloseAt())
+		{
+			m_iBelow += ms;
+			if (m_iBelow >= 100)
+			{
+				Open = false;
+				Closes++;
+				m_iSince = 0;
+				m_iBelow = 0;
+			}
+		}
+		else
+			m_iBelow = 0;
+
+		if (!Open)
+		{
+			Voice = 0;
+			Noise = 0;
+			Gap = false;
+			return;
+		}
+		m_fLevel += (Input - m_fLevel) * Math.Min(1, ms / 65.0);
+		float attack = Math.Clamp((m_iSince + STEP) / 40.0, 0, 1);
+		if (Digital)
+		{
+			bool lost = Lost(m_fLevel) || m_iBelow > 0;
+			if (lost && !Gap)
+				Gaps++;
+			Gap = lost;
+			Noise = 0;
+			Clip = 0.85;
+			Voice = attack;
+			if (Gap)
+			{
+				Voice = 0;
+				LostMs += ms;
+			}
+			return;
+		}
+
+		float dirt = 1 - m_fLevel;
+		float hiss = 1;
+		float clean = 0.9;
+		if (Profile == CLASSIC)
+		{
+			hiss = 1.35;
+			clean = 0.96;
+		}
+		if (Profile == MODERN)
+		{
+			hiss = 0.65;
+			clean = 0.82;
+		}
+		// The native stream still applies its own Q-dependent crusher and level.
+		// Hold an audible noise tail for the last 100 ms of a deep dip.
+		Clip = clean + (1 - clean) * dirt;
+		Voice = attack * Math.Min(1, m_fLevel / 0.65);
+		Noise = hiss * (0.12 + 2.6 * dirt * dirt);
+		if (m_iBelow)
+		{
+			Voice *= 1 - m_iBelow * 0.01;
+			Noise *= 1.15;
+		}
+	}
+}
+#endif

@@ -651,9 +651,24 @@ AudioClass {
    name "Filter Clipper"
    version 5
    tl -512 -432
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "217118:65" {
+       id 217118
+       port 65
+      }
+     }
+    }
+   }
    pi {
     1 0
    }
+   pu {
+    1 0
+   }
+   wetDry 1
    DSPObject DistortionDSPTypeClass dsp {
     distortionType HardClipper
     drive 20
@@ -851,6 +866,30 @@ AudioClass {
   }
  }
  vars {
+  VariableClass "215070" {
+   id 215070
+   name "GRAY_AirVoice"
+   version 5
+   tl -1190 -890
+   varName "GRAY_AirVoice"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
+  VariableClass "216094" {
+   id 216094
+   name "GRAY_AirNoise"
+   version 5
+   tl -1190 -750
+   varName "GRAY_AirNoise"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
+  VariableClass "217118" {
+   id 217118
+   name "GRAY_AirClip"
+   version 5
+   tl -1190 -610
+   varName "GRAY_AirClip"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
   VariableClass "204830" {
    id 204830
    name "GRAY_AirHP"
@@ -1064,6 +1103,70 @@ AudioClass {
   }
  }
  buses {
+  BusClass "219143" {
+   id 219143
+   name "Receiver Voice"
+   version 7
+   tl -910 -900
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "215070:65" {
+       id 215070
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "52231:65" {
+       id 52231
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "220167" {
+   id 220167
+   name "Receiver Noise"
+   version 7
+   tl -910 -740
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "216094:65" {
+       id 216094
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "36869:65" {
+       id 36869
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
   BusClass "132103" {
    id 132103
    name "Radio Clean"
@@ -1293,12 +1396,12 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "52231:65" {
-       id 52231
+      ConnectionClass "219143:65" {
+       id 219143
        port 65
       }
-      ConnectionClass "36869:65" {
-       id 36869
+      ConnectionClass "220167:65" {
+       id 220167
        port 65
       }
      }

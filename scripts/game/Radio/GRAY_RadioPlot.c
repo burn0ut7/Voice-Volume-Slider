@@ -513,7 +513,7 @@ class GRAY_RadioPlot
 		Pair(100, "Transmitter", link.Power, "dBm");
 		Pair(125, "Free space", -path.Free);
 		Pair(150, "Terrain", path.Free - link.PathLoss);
-		Pair(175, "Antenna mismatch", -link.AntennaLoss);
+		Pair(175, "Antenna match + pair loss", -link.AntennaLoss - link.EfficiencyLoss);
 		Pair(200, "Polarization", -link.TiltLoss);
 		if (link.Clutter == GRAY_RadioCover.AUTO_RX)
 			Pair(225, GRAY_RadioCover.Label(link.AutoCover), -link.CoverLoss);
@@ -536,6 +536,7 @@ class GRAY_RadioPlot
 		Box(16, 445, 488, 1, RULE);
 		Text(18, 461, "LIMITING FACTOR", MUTED, 14, 1);
 		Text(18, 481, link.Reason, GOLD, 19, 1);
+		Text(310, 482, "RX  " + link.Sensitivity.ToString(-1, 0) + " dBm", BLUE);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -766,6 +767,88 @@ class GRAY_RadioPlot
 		Box(16, 477, 488, 1, RULE);
 		Text(18, 486, string.Format("%1 points   /   %2 m step", path.Segments + 1, path.Step.ToString(-1, 1)), MUTED);
 		Text(245, 486, string.Format("Scans %1   /   Last %2", reads, Duration(ms)), MUTED);
+	}
+	//------------------------------------------------------------------------------------------------
+	void Signal(GRAY_RadioSignal lab, string saved)
+	{
+		if (!Begin(GRAY_RadioSignal.PANEL, 518))
+			return;
+		GRAY_RadioResponse env = lab.Envelope;
+		GRAY_RadioSignalMeter meter = lab.Meter;
+		Text(18, 10, "RADIO   /   SIGNAL LAB", GOLD, 17, 1);
+		string route = "Preview only";
+		if (lab.Armed)
+			route = "Live FX armed";
+		if (lab.Live)
+			route = "Live radio";
+		Text(230, 11, route, BLUE, 16, 1);
+		Text(394, 11, saved, OPEN, 15);
+		string selected = GRAY_RadioTimbre.Name(lab.Selected());
+		if (lab.Choice == 3)
+			selected = "Auto / " + selected;
+		Text(18, 43, selected + "   /   " + GRAY_RadioSignal.Mode(lab.Digital), WHITE, 19, 1);
+		Text(326, 45, "Preview   " + GRAY_RadioSignal.Stimulus(lab.Input), MUTED);
+		string path = "No path";
+		if (lab.Valid)
+			path = "Path Q  " + lab.Prediction.ToString(-1, 2);
+		if (lab.Native >= 0)
+			path += "    Native  " + lab.Native.ToString(-1, 2);
+		Text(18, 73, path, WHITE);
+		Text(326, 73, string.Format("Fade   %1 dB", lab.Budget), MUTED);
+		GRAY_RadioTrial row = lab.Selection;
+		if (lab.Valid && row)
+			Text(18, 97, string.Format("TX  %1 dBm     Pair loss  %2 dB     RX  %3 dBm", row.Power.ToString(-1, 1), row.EfficiencyLoss.ToString(-1, 1), row.Sensitivity.ToString(-1, 0)), MUTED);
+		else
+			Text(18, 97, "Waiting for a measured link", MUTED);
+		Box(16, 126, 488, 1, RULE);
+
+		string state = lab.Status;
+		int color = GOLD;
+		if (lab.Samples > 0 || lab.Live)
+		{
+			state = GRAY_RadioTimbre.Name(env.Profile) + "  /  " + GRAY_RadioSignal.Mode(env.Digital) + "  /  " + lab.Status;
+			color = OPEN;
+			if (!env.Open || env.Gap)
+				color = CLOSED;
+			if (lab.Gate() == "Bypass")
+				color = GOLD;
+			Text(408, 137, lab.Gate(), color, 17, 1);
+		}
+		Text(18, 137, state, WHITE, 16, 1);
+		Text(18, 167, "Signal Q   " + env.Input.ToString(-1, 2), BLUE, 16, 1);
+		Text(163, 167, "Speech   " + env.Voice.ToString(-1, 2), OPEN, 16, 1);
+		Text(328, 167, "Last 2.4 s   /   25 ms", MUTED, 15);
+		Box(18, 197, 480, 90, 0xFF15222B);
+		if (lab.Samples >= 2 && lab.Gate() != "Bypass")
+		{
+			LineDrawCommand q = Stroke(BLUE, 2);
+			LineDrawCommand voice = Stroke(OPEN, 2);
+			for (int i = 0; i < lab.Samples; i++)
+			{
+				int index = (lab.Cursor + GRAY_RadioSignal.HISTORY - lab.Samples + i) % GRAY_RadioSignal.HISTORY;
+				float x = 21 + (GRAY_RadioSignal.HISTORY - lab.Samples + i) * 5;
+				q.m_Vertices.Insert(x);
+				q.m_Vertices.Insert(282 - 80 * lab.Trace[index]);
+				voice.m_Vertices.Insert(x);
+				voice.m_Vertices.Insert(282 - 80 * lab.Gain[index]);
+			}
+		}
+		else if (lab.Live)
+			Text(35, 226, "Native levels   /   Waiting for one measured call", WHITE);
+		else
+		{
+			Text(35, 213, "Signal lab   /   Play signal or Compare radios", WHITE, 17, 1);
+			Text(35, 247, "Use Two dips to compare weak links.", MUTED);
+		}
+		Text(18, 298, string.Format("Hiss  x%1    Clip mix  %2    Opens  %3    Closes  %4", env.Noise.ToString(-1, 2), env.Clip.ToString(-1, 2), env.Opens, env.Closes), WHITE);
+		Text(18, 325, string.Format("Gaps  %1    Lost  %2 ms    Missed ticks  %3", env.Gaps, env.LostMs, meter.LostTicks), MUTED);
+		Box(16, 355, 488, 1, RULE);
+		Text(18, 366, string.Format("Calls  %1     Peak  %2     Overlaps  %3", meter.Active, meter.MaxActive, meter.Overlaps), GOLD, 17, 1);
+		Text(18, 394, string.Format("Writes  %1    Skipped  %2    Failed  %3    EQ sets  %4", meter.Writes, meter.Skipped, meter.Failed, meter.Changes), WHITE);
+		Text(18, 422, string.Format("Frame ms    Avg  %1    P95  %2    Max  %3", meter.Mean().ToString(-1, 2), meter.P95(), meter.Peak), WHITE);
+		Text(18, 451, string.Format("Control peak  %1 ms    /    %2 frames", meter.PeakWork, meter.Frames), MUTED);
+		Text(18, 482, "Radio conditions  /  Power, antenna pair and sensitivity", BLUE, 15);
+		m_Canvas.SetDrawCommands(m_aCommands);
 	}
 }
 #endif

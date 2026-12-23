@@ -185,7 +185,7 @@ class GRAY_RadioStudy
 	// User-triggered local snapshots contain no identities, coordinates, keys or audio.
 	void Export(GRAY_RadioPath path, float now, float nativeQ, int kind)
 	{
-		string filename = "$profile:RadioPropagation.csv";
+		string filename = "$profile:RadioHardware.csv";
 		bool header = !FileIO.FileExists(filename);
 		FileHandle file = FileIO.OpenFile(filename, FileMode.APPEND);
 		if (!file)
@@ -195,7 +195,7 @@ class GRAY_RadioStudy
 		}
 
 		if (header)
-			file.WriteLine("session_s,model,mhz,distance_m,intervals,tx_agl_m,rx_agl_m,budget_db,tx_dbm,rx_preset,antenna,tilt,cover,reflection,noise_dbm,rival_dbm,rx_keyed,free_db,hybrid_db,single_db,deygout_db,bullington_db,reflection_db,antenna_db,tilt_db,cover_db,received_dbm,margin_db,reverse_db,native_q");
+			file.WriteLine("session_s,model,mhz,distance_m,intervals,tx_agl_m,rx_agl_m,budget_db,tx_dbm,rx_preset,antenna,tilt,cover,reflection,noise_dbm,rival_dbm,rx_keyed,free_db,hybrid_db,single_db,deygout_db,bullington_db,reflection_db,antenna_db,tilt_db,cover_db,received_dbm,margin_db,reverse_db,native_q,efficiency_loss_db,sensitivity_dbm");
 		int steps = 1;
 		if (kind == 2)
 			steps = 181;
@@ -213,7 +213,7 @@ class GRAY_RadioStudy
 			line += string.Format(",%1,%2,%3,%4,%5,%6,%7,", Link.Fade, Link.AntennaLoss, Link.TiltLoss, Link.CoverLoss, Link.Received, Link.Margin, Link.Reverse);
 			if (nativeQ >= 0 && steps == 1)
 				line += nativeQ.ToString();
-			file.WriteLine(line);
+			file.WriteLine(line + string.Format(",%1,%2", Link.EfficiencyLoss, Link.Sensitivity));
 		}
 		file.Close();
 		path.Tune(previous);

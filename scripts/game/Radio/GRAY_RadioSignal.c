@@ -1,0 +1,465 @@
+#ifdef ENABLE_DIAG
+// The signal lab owns only the diagnostic preview event and an explicitly
+// armed normal radio FX comparison. It never creates a live radio stream.
+class GRAY_RadioSignal
+{
+	static const int PANEL = 11;
+	static const int HISTORY = 96;
+	static const int DIPS = 4;
+	static const int PREVIEW_MS = 2100;
+	ref GRAY_RadioResponse Envelope = new GRAY_RadioResponse();
+	ref GRAY_RadioSignalMeter Meter = new GRAY_RadioSignalMeter();
+	float Trace[HISTORY];
+	float Gain[HISTORY];
+	protected int m_aTime[HISTORY];
+	protected float m_aNoise[HISTORY];
+	protected float m_aClip[HISTORY];
+	protected bool m_aOpen[HISTORY];
+	protected bool m_aGap[HISTORY];
+	int Cursor;
+	int Samples;
+	int Choice;
+	bool Digital;
+	bool Armed;
+	bool Playing;
+	bool Live;
+	int Input;
+	int Budget;
+	float Prediction;
+	float Native = -1;
+	bool Valid;
+	GRAY_RadioTrial Selection;
+	string Status = "Select Play signal";
+	protected ref GRAY_RadioSignalBus m_Air;
+	protected ref GRAY_RadioSignalBus m_Demo;
+	protected BaseTransceiver m_Dial;
+	protected int m_iHardware;
+	protected int m_iLastTick;
+	protected int m_iStarted;
+	protected int m_iSequence;
+	protected int m_iInput;
+	protected int m_iProfile;
+	protected bool m_bDigital;
+	protected bool m_bSecond;
+	protected float m_fFrozen;
+	protected float m_fNext;
+	protected bool m_bOverlap;
+	protected bool m_bFault;
+	protected ref GRAY_RadioTrial m_Latest;
+	protected ref GRAY_RadioTrial m_CurrentPath = new GRAY_RadioTrial();
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_RadioSignal()
+	{
+		m_Air = new GRAY_RadioSignalBus(true, Meter);
+		m_Demo = new GRAY_RadioSignalBus(false, Meter);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string Stimulus(int index)
+	{
+		string labels[5] = {"Path", "Clear", "Weak", "Fringe", "Two dips"};
+		return labels[index];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string Mode(bool digital)
+	{
+		if (digital)
+			return "Digital";
+		return "Analog FM";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Selected()
+	{
+		if (Choice == 3 && m_Dial)
+			return m_iHardware;
+		return GRAY_RadioResponse.Family(Choice);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Current()
+	{
+		if (m_Air.Tone >= 0)
+			return m_Air.Tone;
+		return GRAY_RadioTimbre.STOCK;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Clear()
+	{
+		Armed = false;
+		Live = false;
+		Playing = false;
+		m_iSequence = 0;
+		m_Air.Restore();
+		m_Demo.Restore();
+		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_ARM, 0);
+	}
+
+	// Reuse the normal 4 Hz geometry scan on a moving link. Never use the
+	// diagnostic frequency override or history selection to alter live speech.
+	void Track(GRAY_RadioTrial latest, GRAY_RadioExperiment link, GRAY_RadioPath path, int setup)
+	{
+		m_Latest = null;
+		if (!latest || latest.State != "Ready" || Math.AbsFloat(latest.KHz * 0.001 - link.MHz) > 0.001)
+			return;
+		m_CurrentPath.Compare(link, path, setup);
+		if (m_CurrentPath.State == "Ready")
+			m_Latest = latest;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Begin(int profile, bool digital)
+	{
+		Envelope.Start(profile, digital);
+		m_bOverlap = false;
+		m_iStarted = System.GetTickCount();
+		m_iLastTick = m_iStarted;
+		Cursor = 0;
+		Samples = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step(float q, int ms)
+	{
+		Envelope.Tick(q, ms);
+		Trace[Cursor] = Envelope.Input;
+		Gain[Cursor] = Envelope.Voice;
+		m_aTime[Cursor] = Envelope.Elapsed;
+		m_aNoise[Cursor] = Envelope.Noise;
+		m_aClip[Cursor] = Envelope.Clip;
+		m_aOpen[Cursor] = Envelope.Open;
+		m_aGap[Cursor] = Envelope.Gap;
+		Cursor = (Cursor + 1) % HISTORY;
+		Samples = Math.Min(Samples + 1, HISTORY);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Fail(GRAY_RadioTrials trials)
+	{
+		trials.Stop();
+		Clear();
+		m_bFault = true;
+		Status = "Audio control failed";
+		GRAY_VoiceLog.Warn("receiver.signal", Status);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StartSample(GRAY_RadioTrials trials, IEntity body)
+	{
+		int profile = m_iProfile;
+		if (m_iSequence > 0)
+		{
+			int order[3] = {GRAY_RadioResponse.CLASSIC, GRAY_RadioResponse.PATROL, GRAY_RadioResponse.MODERN};
+			profile = order[m_iSequence - 1];
+		}
+		Begin(profile, m_bDigital);
+		float q = m_fFrozen;
+		if (m_iInput == DIPS)
+			q = GRAY_RadioResponse.Sweep(0);
+		Step(q, 0);
+		// The event's native Q is fixed at launch. During a sweep, reserve
+		// headroom for the external noise envelope by using an intermediate Q.
+		float carrier = q;
+		if (m_iInput == DIPS)
+			carrier = 0.40;
+		if (m_bDigital)
+			carrier = 1;
+		// The engine can refuse an event whose voice and noise both start
+		// at zero. A stationary closed gate needs no audio handle at all.
+		bool audible = Envelope.Open || m_iInput == DIPS;
+		if (!audible)
+		{
+			trials.Stop();
+			trials.Peak = 0;
+			trials.Result = "Squelch closed";
+		}
+		else if (!AudioSystem.PlayEventInitialize(GRAY_RadioTrials.RECEIVER) || !m_Demo.Apply(Envelope))
+		{
+			Fail(trials);
+			return;
+		}
+		if (audible)
+		{
+			trials.PreviewSound(body, carrier, !m_bSecond, m_bSecond, "Signal", false, profile, Meter);
+			if (!trials.HasSound())
+			{
+				Fail(trials);
+				return;
+			}
+			Meter.Changes++;
+		}
+		Meter.PreviewCount++;
+		Playing = true;
+		Status = Stimulus(m_iInput);
+		if (m_iSequence > 0)
+			Status += string.Format("   %1/3", m_iSequence);
+	}
+
+	// Called only at the panel rate. Freeze comparison conditions once.
+	void Configure(GRAY_RadioTrials trials, IEntity body, GRAY_RadioTrial row, bool available)
+	{
+		Choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FAMILY);
+		Digital = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_DIGITAL) == 1;
+		Input = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_INPUT);
+		int budgets[3] = {86, 82, 92};
+		Budget = budgets[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FADE)];
+		Selection = row;
+		Valid = row && row.State == "Ready";
+		Prediction = 0;
+		Native = -1;
+		if (Valid)
+		{
+			Prediction = GRAY_RadioReceiver.Graded(row, Budget);
+			Native = row.Native;
+		}
+		if (!available || m_bFault)
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_ARM, 0);
+		Armed = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_ARM);
+		bool compare = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_FAMILIES);
+		if (!compare && !DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_SIGNAL_PLAY))
+			return;
+		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_FAMILIES, 0);
+		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_SIGNAL_PLAY, 0);
+		if (Armed || Live || m_bFault)
+		{
+			Status = "Disarm live FX first";
+			return;
+		}
+		if (!Valid && !Input)
+		{
+			Status = "No path available";
+			return;
+		}
+		trials.Stop();
+		m_iSequence = 0;
+		if (compare)
+			m_iSequence = 1;
+		m_iInput = Input;
+		m_iProfile = Selected();
+		m_bDigital = Digital;
+		m_bSecond = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_SWAP);
+		float levels[5] = {Prediction, 1, 0.30, 0.10, 1};
+		m_fFrozen = levels[Input];
+		StartSample(trials, body);
+	}
+
+	// Only one normal effects bus exists. Keep the first profile on overlap
+	// and return its modulation controls to unity until one call remains.
+	protected void Receive(GRAY_RadioTrials trials, GRAY_RadioTrial row, float now)
+	{
+		int count = 0;
+		foreach (GRAY_RadioTrial other : trials.Starts)
+		{
+			if (now - other.Last < 150)
+				count++;
+		}
+		Meter.Count(count);
+		if (!row || now - row.Last >= 150 || !row.Dial)
+			return;
+		if (row.Dial != m_Dial)
+		{
+			m_Dial = row.Dial;
+			m_iHardware = GRAY_RadioResponse.Device(m_Dial);
+		}
+		if (!Armed)
+			return;
+		if (!Live)
+		{
+			Begin(Selected(), Digital);
+			Live = true;
+			m_bOverlap = false;
+		}
+		if (count > 1 || trials.UntrackedUntil > now || row.State != "Ready")
+		{
+			if (!m_bOverlap)
+			{
+				Envelope.Input = row.CurrentQ;
+				Envelope.Open = false;
+				Envelope.Gap = false;
+				Envelope.Voice = 1;
+				Envelope.Noise = 1;
+				Envelope.Clip = 1;
+				if (!m_Air.Apply(Envelope))
+					Fail(trials);
+			}
+			m_bOverlap = true;
+			Status = "Native fallback";
+			return;
+		}
+		if (m_bOverlap)
+		{
+			Begin(Envelope.Profile, Envelope.Digital);
+			m_bOverlap = false;
+		}
+		GRAY_RadioTrial link = row;
+		if (row == m_Latest)
+			link = m_CurrentPath;
+		float q = GRAY_RadioReceiver.GradedAt(link, Budget, row.CurrentQ);
+		Status = "Live link";
+		Advance(trials, m_Air, q, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Advance(GRAY_RadioTrials trials, GRAY_RadioSignalBus bus, float q, bool sweep)
+	{
+		int delta = System.GetTickCount(m_iLastTick);
+		if (Playing)
+			delta = Math.Min(delta, PREVIEW_MS - Envelope.Elapsed);
+		if (delta < GRAY_RadioResponse.STEP && Samples > 0)
+			return;
+		if (delta < GRAY_RadioResponse.STEP)
+		{
+			Step(q, 0);
+		}
+		else
+		{
+			int steps = delta / GRAY_RadioResponse.STEP;
+			m_iLastTick += steps * GRAY_RadioResponse.STEP;
+			if (steps > 8)
+			{
+				Meter.LostTicks += steps - 8;
+				Envelope.Elapsed += (steps - 8) * GRAY_RadioResponse.STEP;
+				steps = 8;
+			}
+			for (int i = 0; i < steps; i++)
+			{
+				if (sweep)
+					q = GRAY_RadioResponse.Sweep(Envelope.Elapsed + GRAY_RadioResponse.STEP);
+				Step(q, GRAY_RadioResponse.STEP);
+			}
+		}
+		if (Playing && !trials.HasSound())
+			return;
+		if (!bus.Apply(Envelope))
+			Fail(trials);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Update(GRAY_RadioTrials trials, IEntity body, float now)
+	{
+		Meter.Frame();
+		if (m_bFault)
+			return;
+		if (Armed && (GRAY_SpectatorVoice.Active(body) || !DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_ARM) || DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_HOLD) || DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_PANEL) != PANEL))
+		{
+			Clear();
+			Status = "Disarmed";
+		}
+		if (Armed && Playing)
+		{
+			trials.Stop();
+			Playing = false;
+			m_iSequence = 0;
+			m_Demo.Restore();
+		}
+		if (Playing)
+		{
+			if (System.GetTickCount(m_iStarted) >= 2700)
+			{
+				Playing = false;
+				if (!m_Demo.Restore())
+				{
+					Fail(trials);
+					return;
+				}
+				if (m_iSequence && m_iSequence < 3)
+				{
+					m_iSequence++;
+					StartSample(trials, body);
+				}
+				else
+					Status = "Last   " + Stimulus(m_iInput);
+			}
+			else if (Envelope.Elapsed < PREVIEW_MS)
+				Advance(trials, m_Demo, m_fFrozen, m_iInput == DIPS);
+		}
+
+		if (now < m_fNext)
+			return;
+		m_fNext = now + GRAY_RadioResponse.STEP;
+		GRAY_RadioTrial row = trials.LastObserved;
+		if (Live && (!Armed || !row || !row.Dial || now - row.Last >= 150))
+		{
+			Live = false;
+			if (!m_Air.Restore())
+				Fail(trials);
+			else
+				Status = "Call ended";
+		}
+		if ((row && now - row.Last < 150) || Meter.Active > 0)
+			Receive(trials, row, now);
+	}
+	//------------------------------------------------------------------------------------------------
+	protected bool ExportTrace(float now, string tone, string mode)
+	{
+		if (!Samples || m_bOverlap)
+			return true;
+		string path = "$profile:RadioSignalTrace.csv";
+		bool header = !FileIO.FileExists(path);
+		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
+		if (!file)
+			return false;
+		if (header)
+			file.WriteLine("session_s,profile,mode,elapsed_ms,input_q,voice,noise,clip,open,dropout");
+		string prefix = string.Format("%1,%2,%3,", now * 0.001, tone, mode);
+		for (int i = 0; i < Samples; i++)
+		{
+			int k = (Cursor + HISTORY - Samples + i) % HISTORY;
+			file.WriteLine(prefix + string.Format("%1,%2,%3,%4,%5,%6,%7", m_aTime[k], Trace[k], Gain[k], m_aNoise[k], m_aClip[k], m_aOpen[k], m_aGap[k]));
+		}
+		file.Close();
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string Gate()
+	{
+		if (m_bOverlap)
+			return "Bypass";
+		if (!Samples)
+			return "Idle";
+		return Envelope.State();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string Export(float now)
+	{
+		string path = "$profile:RadioSignals.csv";
+		bool header = !FileIO.FileExists(path);
+		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
+		if (!file)
+			return "Write failed";
+		if (header)
+		{
+			string keys = "session_s,selected,selected_mode,armed,live,playing,active_profile,active_mode,status,valid,predicted_q,native_q,fade_db,tx_dbm,pair_loss_db,sensitivity_dbm,noise_dbm";
+			keys += ",input_q,gate,voice,noise,clip,opens,closes,drops,loss_ms,write_ok,write_failed,write_skipped,control_updates,profile_sets,previews,active,peak_active,overlaps";
+			file.WriteLine(keys + ",frames,mean_ms,p95_ms_cap100,peak_ms,control_ms,max_control_ms,missed_ticks");
+		}
+		string tone = "None";
+		string mode = "None";
+		if (Samples > 0 || Live)
+		{
+			tone = GRAY_RadioTimbre.Name(Envelope.Profile);
+			mode = Mode(Envelope.Digital);
+		}
+		string line = string.Format("%1,%2,%3,%4,%5,%6,", now * 0.001, GRAY_RadioTimbre.Name(Selected()), Mode(Digital), Armed, Live, Playing);
+		line += string.Format("%1,%2,%3,%4,%5,%6,", tone, mode, Status, Valid, Prediction, Native);
+		if (Valid && Selection)
+			line += string.Format("%1,%2,%3,%4,%5,", Budget, Selection.Power, Selection.EfficiencyLoss, Selection.Sensitivity, Selection.NoiseFloor);
+		else
+			line += Budget.ToString() + ",,,,,";
+		line += string.Format("%1,%2,%3,%4,%5,", Envelope.Input, Gate(), Envelope.Voice, Envelope.Noise, Envelope.Clip);
+		line += string.Format("%1,%2,%3,%4,", Envelope.Opens, Envelope.Closes, Envelope.Gaps, Envelope.LostMs);
+		line += string.Format("%1,%2,%3,%4,%5,%6,", Meter.Writes, Meter.Failed, Meter.Skipped, Meter.Controls, Meter.Changes, Meter.PreviewCount);
+		line += string.Format("%1,%2,%3,%4,%5,", Meter.Active, Meter.MaxActive, Meter.Overlaps, Meter.Frames, Meter.Mean());
+		file.WriteLine(line + string.Format("%1,%2,%3,%4,%5", Meter.P95(), Meter.Peak, Meter.WorkMs, Meter.PeakWork, Meter.LostTicks));
+		file.Close();
+		if (!ExportTrace(now, tone, mode))
+			return "Trace failed";
+		return "Saved";
+	}
+}
+#endif

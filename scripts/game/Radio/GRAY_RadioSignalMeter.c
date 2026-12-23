@@ -1,0 +1,163 @@
+#ifdef ENABLE_DIAG
+// All counters cover the current signal panel session. Times below are frame
+// intervals observed by the listener script, not the audio thread's CPU time.
+class GRAY_RadioSignalMeter
+{
+	int Frames;
+	int Peak;
+	int Writes;
+	int Failed;
+	int Skipped;
+	int Controls;
+	int Active;
+	int MaxActive;
+	int Overlaps;
+	int Changes;
+	int PreviewCount;
+	int LostTicks;
+	int WorkMs;
+	int PeakWork;
+	protected int m_iPrevious;
+	protected int m_iSum;
+	protected int m_aHistogram[101];
+
+	//------------------------------------------------------------------------------------------------
+	void Frame()
+	{
+		int tick = System.GetTickCount();
+		if (m_iPrevious)
+		{
+			int delta = Math.Max(0, System.GetTickCount(m_iPrevious));
+			Frames++;
+			m_iSum += delta;
+			Peak = Math.Max(Peak, delta);
+			int bin = Math.Min(delta, 100);
+			m_aHistogram[bin] = m_aHistogram[bin] + 1;
+		}
+		m_iPrevious = tick;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float Mean()
+	{
+		return m_iSum / Math.Max(1.0, Frames);
+	}
+
+	int P95()
+	{
+		int sum = 0;
+		for (int i = 0; i <= 100; i++)
+		{
+			sum += m_aHistogram[i];
+			if (sum * 100 >= Frames * 95)
+				return i;
+		}
+		return 100;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Count(int count)
+	{
+		if (count > 1 && Active < 2)
+			Overlaps++;
+		Active = count;
+		MaxActive = Math.Max(MaxActive, count);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Work(int start)
+	{
+		int ms = System.GetTickCount(start);
+		WorkMs += ms;
+		PeakWork = Math.Max(PeakWork, ms);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Record(bool success)
+	{
+		if (success)
+			Writes++;
+		else
+			Failed++;
+		return success;
+	}
+}
+
+// Only the normal radio FX branch consumes the live controls. The preview
+// controls point to separate variables. Inactive buses always return to unity.
+class GRAY_RadioSignalBus
+{
+	int Tone = -1;
+	protected bool m_bAir;
+	protected string m_sPrefix;
+	protected ResourceName m_Resource;
+	protected float m_aValue[3];
+	protected ref GRAY_RadioSignalMeter m_Meter;
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_RadioSignalBus(bool air, GRAY_RadioSignalMeter meter)
+	{
+		m_bAir = air;
+		m_Meter = meter;
+		m_sPrefix = "GRAY_Demo";
+		m_Resource = GRAY_RadioTrials.METER;
+		if (air)
+		{
+			m_sPrefix = "GRAY_Air";
+			m_Resource = GRAY_RadioTimbre.AIR;
+		}
+		for (int i = 0; i < 3; i++)
+			m_aValue[i] = 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Set(int i, string suffix, float value)
+	{
+		// Always write a true zero and exact unity. Coalesce small ramp changes.
+		if (m_aValue[i] == value || (value > 0 && value != 1 && m_aValue[i] > 0 && Math.AbsFloat(value - m_aValue[i]) < 0.01))
+		{
+			m_Meter.Skipped++;
+			return true;
+		}
+		if (!m_Meter.Record(AudioSystem.SetVariableByName(m_sPrefix + suffix, value, m_Resource)))
+			return false;
+		m_aValue[i] = value;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Apply(GRAY_RadioResponse response)
+	{
+		if (m_bAir && Tone != response.Profile)
+		{
+			Tone = response.Profile;
+			if (!GRAY_RadioTimbre.Apply(Tone, true, m_Meter))
+				return false;
+			m_Meter.Changes++;
+		}
+		m_Meter.Controls++;
+		return Set(0, "Voice", response.Voice) && Set(1, "Noise", response.Noise) && Set(2, "Clip", response.Clip);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Restore()
+	{
+		bool ok = Set(0, "Voice", 1);
+		ok = Set(1, "Noise", 1) && ok;
+		ok = Set(2, "Clip", 1) && ok;
+		if (m_bAir && Tone >= 0)
+		{
+			if (GRAY_RadioTimbre.Apply(GRAY_RadioTimbre.STOCK, true, m_Meter))
+			{
+				Tone = -1;
+				m_Meter.Changes++;
+			}
+			else
+				ok = false;
+		}
+		if (!ok)
+			GRAY_VoiceLog.Warn("receiver.restore", "Receiver controls could not be restored");
+		return ok;
+	}
+}
+#endif

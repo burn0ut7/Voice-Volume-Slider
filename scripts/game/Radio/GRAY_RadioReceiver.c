@@ -56,11 +56,20 @@ class GRAY_RadioReceiver
 	// scales that baseline. A free-space link never gets two distance fades.
 	static float Graded(GRAY_RadioTrial row, int budget)
 	{
+		return GradedAt(row, budget, row.Native);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float GradedAt(GRAY_RadioTrial row, int budget, float nativeQ)
+	{
 		float margin = row.Uncontested + (budget - 82);
 		float clear = Fade(margin + row.Terrain);
 		if (row.Keyed || clear <= 0)
 			return 0;
-		return Gate(row.Preview(clear) * Math.Min(1, Fade(margin) / clear));
+		float ceiling = clear;
+		if (nativeQ >= 0)
+			ceiling = Math.Min(ceiling, nativeQ);
+		return Gate(ceiling * Math.Min(1, Fade(margin) / clear));
 	}
 
 	//------------------------------------------------------------------------------------------------

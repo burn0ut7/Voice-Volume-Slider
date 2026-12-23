@@ -85,6 +85,9 @@ class GRAY_RadioExperiment
 	int Tx;
 	int Rx;
 	int Antenna;
+	int Efficiency;
+	int ReceiverFloor;
+	float EfficiencyLoss;
 	int Tilt;
 	int Clutter;
 	int AutoCover;
@@ -125,6 +128,8 @@ class GRAY_RadioExperiment
 	//------------------------------------------------------------------------------------------------
 	int Configure()
 	{
+		Efficiency = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_EFFICIENCY);
+		ReceiverFloor = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_SENSITIVITY);
 		Tx = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_POWER);
 		Rx = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RETURN);
 		Antenna = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_AERIAL);
@@ -134,7 +139,12 @@ class GRAY_RadioExperiment
 		Rival = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RIVAL);
 		Noise = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_NOISE);
 		Duplex = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_DUPLEX);
-		return Tx + 4 * Rx + 16 * Antenna + 64 * Tilt + 256 * Clutter + 2048 * Reflection + 8192 * Rival + 65536 * Noise + 262144 * Duplex;
+		// Preserve older setup IDs. The fifth noise preset cannot share
+		// the duplex bit used by the original four-preset encoding.
+		int floorId = 65536 * Noise;
+		if (Noise == 4)
+			floorId = 8388608;
+		return Tx + 4 * Rx + 16 * Antenna + 64 * Tilt + 256 * Clutter + 2048 * Reflection + 8192 * Rival + floorId + 262144 * Duplex + 524288 * Efficiency + 2097152 * ReceiverFloor;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -194,10 +204,16 @@ class GRAY_RadioExperiment
 				CoverLoss = losses[2];
 		}
 		Fade = ReflectionGain(path);
-		Gain = Fade - AntennaLoss - TiltLoss - CoverLoss;
+		// Combined TX and RX antenna efficiency, in addition to detuning.
+		float pairLoss[4] = {0, 0.9691, 3.0103, 6.0206};
+		EfficiencyLoss = pairLoss[Efficiency];
+		Gain = Fade - AntennaLoss - EfficiencyLoss - TiltLoss - CoverLoss;
 		Received = Power + Gain - PathLoss;
 		NoiseFloor = -110 + 10 * Noise;
-		Sensitivity = -100;
+		if (Noise == 4)
+			NoiseFloor = -122;
+		float floors[4] = {-100, -94, -106, -112};
+		Sensitivity = floors[ReceiverFloor];
 		Reserve = 130 - budget;
 		Threshold = Math.Max(Sensitivity, NoiseFloor + 10) + Reserve;
 		float carriers[5] = {-200, -85, -70, -55, -40};
@@ -206,7 +222,9 @@ class GRAY_RadioExperiment
 		Margin = ModelMargin(PathLoss);
 		Reverse = powers[Rx] + Gain - PathLoss - Threshold;
 		Reason = "Link budget";
-		if (Noise)
+		if (Sensitivity > NoiseFloor + 10)
+			Reason = "RX sensitivity";
+		else if (Noise || ReceiverFloor)
 			Reason = "Noise floor";
 		if (Rival && Capture - 6 < Received - Threshold)
 			Reason = "Co-channel";

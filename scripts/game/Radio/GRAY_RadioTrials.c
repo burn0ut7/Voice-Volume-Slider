@@ -14,6 +14,7 @@ class GRAY_RadioTrial
 	int RxHeight;
 	int KHz;
 	float Native = -1;
+	float CurrentQ;
 	float First;
 	int StartEQ = -1;
 	float Last;
@@ -31,6 +32,8 @@ class GRAY_RadioTrial
 	float CoverLoss;
 	float Power;
 	float NoiseFloor;
+	float EfficiencyLoss;
+	float Sensitivity;
 	float MarginA;
 	float MarginB;
 	float QualityA;
@@ -57,6 +60,8 @@ class GRAY_RadioTrial
 		CoverLoss = link.CoverLoss;
 		Power = link.Power;
 		NoiseFloor = link.NoiseFloor;
+		EfficiencyLoss = link.EfficiencyLoss;
+		Sensitivity = link.Sensitivity;
 		Keyed = link.Duplex;
 		MarginA = link.BudgetMargin(PathLoss, 82);
 		MarginB = link.BudgetMargin(PathLoss, 92);
@@ -94,6 +99,8 @@ class GRAY_RadioTrials
 	protected int m_iStarted;
 	protected int m_iUntimed;
 	ref array<ref GRAY_RadioTrial> Starts = {};
+	GRAY_RadioTrial LastObserved;
+	float UntrackedUntil;
 	int Pending;
 	int Dropped;
 	int MaxQueue;
@@ -115,6 +122,8 @@ class GRAY_RadioTrials
 				if (now - row.Last >= 150)
 					break;
 				row.Last = now;
+				row.CurrentQ = nativeQ;
+				LastObserved = row;
 				row.Count++;
 				return;
 			}
@@ -122,6 +131,8 @@ class GRAY_RadioTrials
 		if (Pending >= LIMIT || m_iUntimed >= HISTORY)
 		{
 			Dropped++;
+			UntrackedUntil = now + 150;
+			LastObserved = null;
 			return;
 		}
 		if (Starts.Count() == HISTORY)
@@ -135,10 +146,12 @@ class GRAY_RadioTrials
 		first.Sender = sender;
 		first.KHz = khz;
 		first.Native = nativeQ;
+		first.CurrentQ = nativeQ;
 		first.Queue = ++Pending;
 		MaxQueue = Math.Max(MaxQueue, Pending);
 		m_iUntimed++;
 		Starts.Insert(first);
+		LastObserved = first;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -333,7 +346,7 @@ class GRAY_RadioTrials
 	//------------------------------------------------------------------------------------------------
 	// Speech gains precede receiver noise, so a weak voice can sink into
 	// static. A closed gate must skip the event, even at native quality zero.
-	void PreviewSound(IEntity body, float q, float first, float second, string label, bool stock = false, int profile = 0)
+	void PreviewSound(IEntity body, float q, float first, float second, string label, bool stock = false, int profile = 0, GRAY_RadioSignalMeter meter = null)
 	{
 		Stop();
 		Peak = 0;
@@ -350,7 +363,7 @@ class GRAY_RadioTrials
 			m_Handle = AudioSystem.PlayEvent(SAMPLE, "GRAY_RADIO_SAMPLE", mat, names, values);
 		else
 		{
-			if (!AudioSystem.PlayEventInitialize(RECEIVER) || !GRAY_RadioTimbre.Apply(profile, false))
+			if (!AudioSystem.PlayEventInitialize(RECEIVER) || !GRAY_RadioTimbre.Apply(profile, false, meter))
 			{
 				Result = "Filter unavailable";
 				return;
@@ -358,7 +371,7 @@ class GRAY_RadioTrials
 			// At equal input the covering call measured 6 dB louder.
 			// Trim it before the shared clipper so swapping is a fairer test.
 			second *= 0.47;
-			if (!AudioSystem.SetVariableByName("GRAY_Phrase1", first, METER) || !AudioSystem.SetVariableByName("GRAY_Phrase2", second, METER))
+			if (!GRAY_RadioTimbre.Write("GRAY_Phrase1", first, METER, meter) || !GRAY_RadioTimbre.Write("GRAY_Phrase2", second, METER, meter))
 			{
 				Result = "Gain unavailable";
 				return;
