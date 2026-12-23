@@ -704,10 +704,15 @@ AudioClass {
   }
  }
  filters {
-  FilterClass "1910806" {
-   id 1910806
-   name "Microphone overload"
+  FilterClass : "{8FE58EF9914F1AAA}Relay/Microphone/Input.conf" {
+   id 1900054
    version 5
+   parent "{8FE58EF9914F1AAA}Relay/Microphone/Input.conf"
+  }
+  FilterClass : "{A479E55F0C459CB5}Relay/Microphone/Overload.conf" {
+   id 1910806
+   version 5
+   parent "{A479E55F0C459CB5}Relay/Microphone/Overload.conf"
    ins {
     ConnectionsClass "con:0" {
      id 0
@@ -726,63 +731,31 @@ AudioClass {
     1 0
    }
    wetDry 0
-   volume_dB -3
-   DSPObject DistortionDSPTypeClass dsp {
-    distortionType HardClipper
-    drive 35
-   }
   }
-  FilterClass "1900054" {
-   id 1900054
-   name "Radio low cut"
+  FilterClass : "{6F954E1555348E40}Relay/Microphone/Grain.conf" {
+   id 1910810
    version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType HighPass
-    fc 390
-    Q 0.87
-   }
+   parent "{6F954E1555348E40}Relay/Microphone/Grain.conf"
   }
-  FilterClass "1901078" {
-   id 1901078
-   name "Radio peak control"
+  FilterClass : "{3C3BAF0DE831B997}Relay/Microphone/Breakup.conf" {
+   id 1910811
    version 5
-   pi {
-    3 0
-   }
-   DSPObject CompressorDSPTypeClass dsp {
-    threshold -22
-    ratio 6
-    attack 2
-    release 145
-   }
+   parent "{3C3BAF0DE831B997}Relay/Microphone/Breakup.conf"
   }
-  FilterClass "1902102" {
-   id 1902102
-   name "Radio high cut"
-   version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    fc 2250
-    Q 0.8
-   }
-  }
-  FilterClass "1500182" {
+  FilterClass : "{E5A4A9B4CED6B02A}Relay/Microphone/Resonance.conf" {
    id 1500182
-   name "Radio"
    version 5
-   pi {
-    3 0
-   }
-   DSPObject BiquadDSPTypeClass dsp {
-    biquadType BandPass
-    fc 910
-    Q 0.96
-   }
+   parent "{E5A4A9B4CED6B02A}Relay/Microphone/Resonance.conf"
+  }
+  FilterClass : "{A9C082343F224FCD}Relay/Microphone/Compressor.conf" {
+   id 1901078
+   version 5
+   parent "{A9C082343F224FCD}Relay/Microphone/Compressor.conf"
+  }
+  FilterClass : "{97217CB0934BB26D}Relay/Microphone/Output.conf" {
+   id 1902102
+   version 5
+   parent "{97217CB0934BB26D}Relay/Microphone/Output.conf"
   }
   FilterClass {
    id 342038
@@ -980,8 +953,8 @@ AudioClass {
     ConnectionsClass "con:3" {
      id 3
      links {
-      ConnectionClass "1500182:65" {
-       id 1500182
+      ConnectionClass "1910810:65" {
+       id 1910810
        port 65
       }
      }
@@ -989,14 +962,32 @@ AudioClass {
     ConnectionsClass "con:4" {
      id 4
      links {
-      ConnectionClass "1901078:65" {
-       id 1901078
+      ConnectionClass "1910811:65" {
+       id 1910811
        port 65
       }
      }
     }
     ConnectionsClass "con:5" {
      id 5
+     links {
+      ConnectionClass "1500182:65" {
+       id 1500182
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:6" {
+     id 6
+     links {
+      ConnectionClass "1901078:65" {
+       id 1901078
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:7" {
+     id 7
      links {
       ConnectionClass "1902102:65" {
        id 1902102
@@ -1006,9 +997,9 @@ AudioClass {
     }
    }
    pi {
-    62 0
+    254 0
    }
-   ports 5
+   ports 7
   }
   FilterChainClass {
    id 399383

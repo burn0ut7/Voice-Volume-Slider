@@ -1,0 +1,1294 @@
+AudioClass {
+ signals {
+  SignalClass {
+   id 8205
+   name "Signal 8"
+   tl -5509.449 -259.186
+   res "{8ADF06C43E0C76FC}Sounds/Vehicles/_SharedData/WaterInteractions/Vehicles_WaterInteractions.sig"
+   inputsport {
+    1 15
+   }
+   outputsport {
+    3 6 8 11
+   }
+   inputvalues {
+    0 0
+   }
+   inputvaluesmin {
+    -1.5 0
+   }
+   inputvaluesmax {
+    1.5 1
+   }
+   path "{8ADF06C43E0C76FC}Sounds/Vehicles/_SharedData/WaterInteractions/Vehicles_WaterInteractions.sig"
+  }
+  SignalClass {
+   id 15373
+   name "Signal Occlusion"
+   tl -5506 -677.857
+   res "{486BCE6E22132793}Sounds/_SharedData/Signals/Vehicles/Vehicles_Occlusion_OutsideVehicleSourceNoCabinAttenuation.sig"
+   inputsport {
+    45 55 57 101 110 115
+   }
+   outputsport {
+    47 67
+   }
+   inputvalues {
+    0 0 0 0 0 0
+   }
+   inputvaluesmin {
+    0 0 0 0 0 0
+   }
+   inputvaluesmax {
+    1 1 1 10000 10000 1
+   }
+   path "{486BCE6E22132793}Sounds/_SharedData/Signals/Vehicles/Vehicles_Occlusion_OutsideVehicleSourceNoCabinAttenuation.sig"
+  }
+  SignalClass {
+   id 52237
+   name "Signal Reverb"
+   tl -4352 -448
+   res "{76CBB40EF7F227B6}Sounds/_SharedData/Signals/Reverb/Reverb_Base.sig"
+   inputsport {
+    1 35 40 112 139
+   }
+   outputsport {
+    34 39 105 107 106 110
+   }
+   inputvalues {
+    40 1 1 16000 16000
+   }
+   inputvaluesmin {
+    0 0 0 0 0
+   }
+   inputvaluesmax {
+    100 1 1 16000 16000
+   }
+   path "{76CBB40EF7F227B6}Sounds/_SharedData/Signals/Reverb/Reverb_Base.sig"
+  }
+  SignalClass {
+   id 53261
+   name "Signal Spatiality"
+   tl -4992 -848
+   res "{7B73D2ADA6A4AAD7}Sounds/_SharedData/Signals/Vehicles/Vehicles_Engine_Spatiality.sig"
+   inputsport {
+    13
+   }
+   outputsport {
+    7 9 12
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+   path "{7B73D2ADA6A4AAD7}Sounds/_SharedData/Signals/Vehicles/Vehicles_Engine_Spatiality.sig"
+  }
+ }
+ filters {
+  FilterClass {
+   id 12310
+   name "Filter Under Water"
+   version 5
+   tl -4992.194 -400.25
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8205
+       port 11
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    fc 660
+   }
+  }
+ }
+ sounds {
+  SoundClass {
+   id 3081
+   name "SOUND_SINKING_LP"
+   version 5
+   tl -4784.444 -314.444
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8205
+       port 3
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 5138
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   outState 2059
+   outStatePort 70663
+  }
+  SoundClass {
+   id 10249
+   name "SOUND_LEAKING_LP"
+   version 5
+   tl -4786.722 16.944
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8205
+       port 6
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 11282
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   outState 2059
+   outStatePort 70663
+  }
+  SoundClass {
+   id 25609
+   name "SOUND_VEHICLE_IMPACT_WATER_BIG"
+   version 5
+   tl -4786.369 478.634
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 24594
+       port 65
+      }
+     }
+    }
+   }
+   priority 80
+   outState 2059
+   outStatePort 18439
+   speedOfSoundSimulation 1
+   varName "Played183"
+   varResource "{1A7D3B090A77E135}EventMeters.conf"
+  }
+  SoundClass {
+   id 32777
+   name "SOUND_VEHICLE_IMPACT_WATER_SMALL"
+   version 5
+   tl -4788.803 1075.934
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 31762
+       port 65
+      }
+     }
+    }
+   }
+   priority 80
+   outState 2059
+   outStatePort 18439
+   speedOfSoundSimulation 1
+   varName "Played184"
+   varResource "{1A7D3B090A77E135}EventMeters.conf"
+  }
+  SoundClass {
+   id 37897
+   name "SOUND_VEHICLE_IMPACT_WATER_MEDIUM"
+   version 5
+   tl -4785.489 787.422
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 36882
+       port 65
+      }
+     }
+    }
+   }
+   priority 80
+   outState 2059
+   outStatePort 18439
+   speedOfSoundSimulation 1
+   varName "Played185"
+   varResource "{1A7D3B090A77E135}EventMeters.conf"
+  }
+ }
+ mixers {
+  MixerClass {
+   id 2059
+   name "OutputState"
+   version 4
+   tl -4096 -256
+   res "{B764D803219C775E}Sounds/FinalMix.afm"
+   ins {
+    ConnectionsClass connections {
+     id 18439
+     links {
+      ConnectionClass connection {
+       id 25609
+       port 65
+      }
+      ConnectionClass connection {
+       id 32777
+       port 65
+      }
+      ConnectionClass connection {
+       id 37897
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 70663
+     links {
+      ConnectionClass connection {
+       id 3081
+       port 65
+      }
+      ConnectionClass connection {
+       id 10249
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 152583
+    }
+    ConnectionsClass connections {
+     id 300039
+     links {
+      ConnectionClass connection {
+       id 51229
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 301063
+     links {
+      ConnectionClass connection {
+       id 49181
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 302087
+     links {
+      ConnectionClass connection {
+       id 50205
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    939698816 0
+   }
+   path "{B764D803219C775E}Sounds/FinalMix.afm"
+   inputs {
+    "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "Music" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb_OBSOLETE" "VON_Reverb" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "UI" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large" "WPN_TravelingProjectile" "Dialog_Delay_Exterior" "SFX_Reverb_InCabin"
+   }
+  }
+ }
+ shaders {
+  ShaderClass {
+   id 5138
+   name "Shader 5"
+   version 5
+   tl -4991 -315
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 6172
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 22549
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 12310
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 1028
+       port 65
+      }
+      ConnectionClass connection {
+       id 19460
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    23 0
+   }
+  }
+  ShaderClass {
+   id 11282
+   name "Shader 5"
+   version 5
+   tl -4993.278 16.389
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 6172
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 22549
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 9220
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass {
+   id 24594
+   name "Shader Water Impact Big"
+   version 5
+   tl -4993.953 479.086
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 27676
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 29715
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 28693
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 26628
+       port 65
+      }
+      ConnectionClass connection {
+       id 23556
+       port 65
+      }
+      ConnectionClass connection {
+       id 39940
+       port 65
+      }
+      ConnectionClass connection {
+       id 43012
+       port 65
+      }
+      ConnectionClass connection {
+       id 44036
+       port 65
+      }
+      ConnectionClass connection {
+       id 45060
+       port 65
+      }
+      ConnectionClass connection {
+       id 47108
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass {
+   id 31762
+   name "Shader Water Impact Small"
+   version 5
+   tl -4996.387 1076.386
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 27676
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 34835
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 28693
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 30724
+       port 65
+      }
+      ConnectionClass connection {
+       id 33796
+       port 65
+      }
+      ConnectionClass connection {
+       id 48132
+       port 65
+      }
+      ConnectionClass connection {
+       id 45060
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass {
+   id 36882
+   name "Shader Water Impact Medium"
+   version 5
+   tl -4993.073 787.874
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 27676
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 29715
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 28693
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 41988
+       port 65
+      }
+      ConnectionClass connection {
+       id 40964
+       port 65
+      }
+      ConnectionClass connection {
+       id 45060
+       port 65
+      }
+      ConnectionClass connection {
+       id 47108
+       port 65
+      }
+      ConnectionClass connection {
+       id 48132
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+ }
+ amplitudes {
+  AmplitudeClass : "{B8DF212957DF97E8}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-50LUFS_to_-45LUFS.conf" {
+   id 7187
+   version 5
+   tl -4992 -640
+   parent "{B8DF212957DF97E8}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-50LUFS_to_-45LUFS.conf"
+  }
+  AmplitudeClass : "{6AF012E167B3F145}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-25LUFS_to_-20LUFS.conf" {
+   id 29715
+   version 5
+   tl -4991.545 336.909
+   parent "{6AF012E167B3F145}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-25LUFS_to_-20LUFS.conf"
+  }
+  AmplitudeClass : "{BA1F5E72DA797274}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-30LUFS_to_-25LUFS.conf" {
+   id 34835
+   version 5
+   tl -4996.528 1001.805
+   parent "{BA1F5E72DA797274}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-30LUFS_to_-25LUFS.conf"
+  }
+ }
+ frequency {
+  FrequencyClass : "{0005FE42A6D80399}Sounds/_SharedData/Configs/Frequency/_SharedData/Frequency_DynamicUpdate.conf" {
+   id 22549
+   version 5
+   tl -4992 -560
+   parent "{0005FE42A6D80399}Sounds/_SharedData/Configs/Frequency/_SharedData/Frequency_DynamicUpdate.conf"
+   ins {
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 15373
+       port 67
+      }
+     }
+    }
+   }
+   pi {
+    16 0
+   }
+   pu {
+    16 0
+   }
+  }
+  FrequencyClass : "{CA912C59A9267045}Sounds/_SharedData/Configs/Frequency/_SharedData/Frequency_Base.conf" {
+   id 28693
+   version 5
+   tl -4991.97 406.64
+   parent "{CA912C59A9267045}Sounds/_SharedData/Configs/Frequency/_SharedData/Frequency_Base.conf"
+   ins {
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 15373
+       port 67
+      }
+     }
+    }
+   }
+   pi {
+    16 0
+   }
+  }
+ }
+ banks_local {
+  BankLocalClass {
+   id 1028
+   name "Sinking"
+   version 7
+   tl -5219.889 -315.111
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8205
+       port 8
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   Volume -10
+   "Loop count" 255
+   "Infinite loop" 1
+   "Termination Fade Out" 1000
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{BE3E595843E78495}Sounds/Vehicles/_SharedData/WaterInteractions/Samples/Vehicle_Sinking_LP.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 9220
+   name "Leaking"
+   version 7
+   tl -5214.222 12.889
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8205
+       port 8
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   Volume -8
+   "Loop count" 255
+   "Infinite loop" 1
+   "Termination Fade Out" 1000
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{FD4450E8D7CECF87}Sounds/Vehicles/_SharedData/WaterInteractions/Samples/Vehicle_Leaking_LP.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 19460
+   name "Creak"
+   version 7
+   tl -5218.889 -228.889
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8205
+       port 8
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   Volume -12
+   Pitch -20
+   "Loop count" 255
+   "Infinite loop" 1
+   "Termination Fade Out" 1000
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{C23E8BAF1E4E0B88}Sounds/Structures/_ShaderData/Stress/Creak/Metal/Structures_Stress_Creak_Metal_Small1_2.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 23556
+   name "Water Splash Medium"
+   version 7
+   tl -5219.083 520.003
+   Volume 5
+   Pitch -2
+   Silence 200
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{671893BF2A49094E}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Medium_WaterSplash_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{FE062A2637AE38DE}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Medium_WaterSplash_02.wav"
+     Index 1
+    }
+   }
+  }
+  BankLocalClass {
+   id 26628
+   name "Water Splash Small"
+   version 7
+   tl -5221.524 352.743
+   Volume 4
+   Pitch -2
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{421B064D78829E80}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{DB05BFD46565AF10}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{AC0FD75C91C74060}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 30724
+   name "Water Splash Small"
+   version 7
+   tl -5219.958 1037.043
+   Volume 3
+   Pitch 2
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{421B064D78829E80}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{DB05BFD46565AF10}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{AC0FD75C91C74060}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 33796
+   name "Water Splash Medium"
+   version 7
+   tl -5220.267 1117.303
+   Pitch 1
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{671893BF2A49094E}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Medium_WaterSplash_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{FE062A2637AE38DE}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Medium_WaterSplash_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{890C42AEC30CD7AE}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Medium_WaterSplash_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 39940
+   name "Water Splash Medium"
+   version 7
+   tl -5218.75 603.75
+   Volume 6
+   Pitch -2
+   Silence 1100
+   "Fade in time" 100
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{890C42AEC30CD7AE}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Medium_WaterSplash_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 40964
+   name "Water Splash Medium"
+   version 7
+   tl -5219.726 837.415
+   Volume 2
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{671893BF2A49094E}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Medium_WaterSplash_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{FE062A2637AE38DE}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Medium_WaterSplash_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{890C42AEC30CD7AE}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Medium_WaterSplash_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 41988
+   name "Water Splash Small"
+   version 7
+   tl -5219.417 757.155
+   Volume 4
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{421B064D78829E80}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{DB05BFD46565AF10}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{AC0FD75C91C74060}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 43012
+   name "Water Splash Small"
+   version 7
+   tl -5218 436.429
+   Volume -2
+   Pitch -6
+   Silence 1600
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{421B064D78829E80}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{DB05BFD46565AF10}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{AC0FD75C91C74060}Sounds/Explosions/_SharedData/Debris/Debris_Generic_Small_WaterSplash_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 44036
+   name "Damper"
+   version 7
+   tl -5594.083 681.333
+   Volume -8
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{0A0CC0FD3EB65682}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_1.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{9312796423516712}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_2.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{E41811ECD7F38862}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_3.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{E3DFEBBDB17532A1}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_4.wav"
+     Index 3
+    }
+    AudioBankSampleClass Sample {
+     Filename "{94D5833545D7DDD1}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_5.wav"
+     Index 4
+    }
+    AudioBankSampleClass Sample {
+     Filename "{0DCB3AAC5830EC41}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_6.wav"
+     Index 5
+    }
+   }
+  }
+  BankLocalClass {
+   id 45060
+   name "Crash Bottom"
+   version 7
+   tl -5590.667 844.25
+   Volume 3
+   Silence 250
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{A3BD463671F54D0F}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Bottom_5.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{3D6405FE0A94C65C}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Bottom_1.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{A47ABC671773F7CC}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Bottom_2.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{D370D4EFE3D118BC}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Bottom_3.wav"
+     Index 3
+    }
+    AudioBankSampleClass Sample {
+     Filename "{D4B72EBE8557A27F}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Bottom_4.wav"
+     Index 4
+    }
+   }
+  }
+  BankLocalClass {
+   id 47108
+   name "Truck Body"
+   version 7
+   tl -5591.25 922.5
+   Volume 3
+   Pitch 1
+   Silence 800
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{61F4FAAF68E53720}Sounds/Vehicles/_SharedData/Crashes/Truck/Samples/Crash_Truck_Body_Stress_1.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{F8EA4336750206B0}Sounds/Vehicles/_SharedData/Crashes/Truck/Samples/Crash_Truck_Body_Stress_2.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{8FE02BBE81A0E9C0}Sounds/Vehicles/_SharedData/Crashes/Truck/Samples/Crash_Truck_Body_Stress_3.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{8827D1EFE7265303}Sounds/Vehicles/_SharedData/Crashes/Truck/Samples/Crash_Truck_Body_Stress_4.wav"
+     Index 3
+    }
+    AudioBankSampleClass Sample {
+     Filename "{FF2DB9671384BC73}Sounds/Vehicles/_SharedData/Crashes/Truck/Samples/Crash_Truck_Body_Stress_5.wav"
+     Index 4
+    }
+   }
+  }
+  BankLocalClass {
+   id 48132
+   name "Damper"
+   version 7
+   tl -5591.25 766.25
+   Volume -11
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{0A0CC0FD3EB65682}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_1.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{9312796423516712}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_2.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{E41811ECD7F38862}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_3.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{E3DFEBBDB17532A1}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_4.wav"
+     Index 3
+    }
+    AudioBankSampleClass Sample {
+     Filename "{94D5833545D7DDD1}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_5.wav"
+     Index 4
+    }
+    AudioBankSampleClass Sample {
+     Filename "{0DCB3AAC5830EC41}Sounds/Vehicles/Wheeled/Ural4320/Samples/Dampers/Ural4320_Damper_Impact_6.wav"
+     Index 5
+    }
+   }
+  }
+ }
+ spatialities {
+  SpatialityClass : "{68C6E66C2A370788}Sounds/_SharedData/Configs/Spatiality/Spatiality_Signal_Update.conf" {
+   id 6172
+   version 5
+   tl -4992 -720
+   parent "{68C6E66C2A370788}Sounds/_SharedData/Configs/Spatiality/Spatiality_Signal_Update.conf"
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 53261
+       port 12
+      }
+     }
+    }
+   }
+   pi + {
+    0
+   }
+  }
+  SpatialityClass : "{038C933301E74503}Sounds/_SharedData/Configs/Spatiality/Vehicles/Spatiality_Vehicles_Water_Impact.conf" {
+   id 27676
+   version 5
+   tl -4990.75 265.259
+   parent "{038C933301E74503}Sounds/_SharedData/Configs/Spatiality/Vehicles/Spatiality_Vehicles_Water_Impact.conf"
+  }
+ }
+ auxOuts {
+  AuxOutClass {
+   id 49181
+   name "AuxOut Reverb INT Medium"
+   version 5
+   tl -4350.479 -129.521
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 3081
+       port 5
+      }
+      ConnectionClass connection {
+       id 10249
+       port 5
+      }
+      ConnectionClass connection {
+       id 25609
+       port 5
+      }
+      ConnectionClass connection {
+       id 32777
+       port 5
+      }
+      ConnectionClass connection {
+       id 37897
+       port 5
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 52237
+       port 106
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 52237
+       port 39
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+   pu {
+    6 0
+   }
+   OSPort 301063
+  }
+  AuxOutClass {
+   id 50205
+   name "AuxOut Revverb INT Large"
+   version 5
+   tl -4350.479 -1.521
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 3081
+       port 5
+      }
+      ConnectionClass connection {
+       id 10249
+       port 5
+      }
+      ConnectionClass connection {
+       id 25609
+       port 5
+      }
+      ConnectionClass connection {
+       id 32777
+       port 5
+      }
+      ConnectionClass connection {
+       id 37897
+       port 5
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 52237
+       port 110
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 52237
+       port 39
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+   pu {
+    6 0
+   }
+   OSPort 302087
+  }
+  AuxOutClass {
+   id 51229
+   name "AuxOut Reverb INT Small"
+   version 5
+   tl -4352 -256
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 3081
+       port 5
+      }
+      ConnectionClass connection {
+       id 10249
+       port 5
+      }
+      ConnectionClass connection {
+       id 25609
+       port 5
+      }
+      ConnectionClass connection {
+       id 32777
+       port 5
+      }
+      ConnectionClass connection {
+       id 37897
+       port 5
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 52237
+       port 107
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 52237
+       port 39
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+   pu {
+    6 0
+   }
+   OSPort 300039
+  }
+ }
+ version 1
+}

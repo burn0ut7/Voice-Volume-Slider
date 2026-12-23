@@ -36,7 +36,8 @@ class GRAY_MotorPickup
 {
 	static const ResourceName GLOBALS = "{A60F08955792B575}Sounds/_SharedData/Variables/GlobalVariables.conf";
 	protected float m_NextSample, m_NextBump, m_LastVertical, m_LastCheck;
-	protected IEntity m_Ride;
+	protected IEntity m_Chassis;
+	protected float m_BumpExposure, m_LastSpeed;
 	protected int m_Bump = -1;
 	protected int m_Last = -1;
 
@@ -70,7 +71,7 @@ class GRAY_MotorPickup
 			if (spin < 0.22)
 				return -1;
 			float speed = Math.AbsFloat(heli.GetSpeedKmh());
-			strength = exposure * spin * spin * (0.76 + Math.Min(speed / 450, 0.24));
+			strength = exposure * spin * (0.92 + Math.Min(speed / 450, 0.24));
 			if (speed > 20)
 				return sounds.High;
 			return sounds.Idle;
@@ -105,7 +106,9 @@ class GRAY_MotorPickup
 		// The native engine meter is shared, so use it only to trim an
 		// independently verified running vehicle, never to select one.
 		float heard = Math.Clamp(AudioSystem.GetVariableValue("Vehicles_Engine", GLOBALS) * 6, 0, 1);
-		strength = exposure * (0.40 + rev * 0.30 + load * 0.18) * (0.76 + heard * 0.24);
+		// Low idle fundamentals lose more energy through the radio filter.
+		// Compensate before distance and cabin loss so distant motors still fade.
+		strength = exposure * (0.73 + rev * 0.27 + load * 0.14) * (0.82 + heard * 0.18);
 		if (rev > 0.68)
 			return sounds.High;
 		if (rev > 0.22)
@@ -115,9 +118,9 @@ class GRAY_MotorPickup
 
 	protected void Bump(float now, array<int> codes)
 	{
-		if (!m_Ride || m_Bump < 0 || now - m_LastCheck < 75)
+		if (!m_Chassis || now - m_LastCheck < 75)
 			return;
-		Physics physics = m_Ride.GetPhysics();
+		Physics physics = m_Chassis.GetPhysics();
 		if (!physics)
 			return;
 		vector velocity = physics.GetVelocity();
@@ -125,10 +128,30 @@ class GRAY_MotorPickup
 		float elapsed = now - m_LastCheck;
 		m_LastVertical = velocity[1];
 		m_LastCheck = now;
-		if (elapsed > 160 || now < m_NextBump || change < 0.68 || velocity.LengthSq() < 5)
+		float speed = velocity.Length();
+		float loss = m_LastSpeed - speed;
+		m_LastSpeed = speed;
+		if (elapsed > 160)
+			return;
+
+		// Ordinary braking and turns should never sound like a collision.
+		// Require a rapid loss of speed, including vertical landings.
+		if (loss >= 3.2 && loss >= elapsed * 0.032 && GRAY_CombatFallback.Active)
+		{
+			int hit = 103; // Car body
+			if (m_Chassis.FindComponent(VehicleHelicopterSimulation))
+				hit = 106;
+			else if (m_Bump == 144)
+				hit = 99;
+			int impact = Math.ClampInt(Math.Round((26 + loss * 3) * m_BumpExposure), 1, 63);
+			GRAY_CombatFallback.Active.ChassisImpact(hit, impact, now);
+			m_NextBump = now + 340;
+			return;
+		}
+		if (now < m_NextBump || m_Bump < 0 || change < 0.68 || speed < 2.24)
 			return;
 		// One real chassis jolt, never a periodic rattle.
-		int step = Math.ClampInt(Math.Round(change * 12), 8, 36);
+		int step = Math.ClampInt(Math.Round(change * 14 * m_BumpExposure), 4, 36);
 		codes.Insert((m_Bump + 1) | (step << 16));
 		m_NextBump = now + 340;
 	}
@@ -136,7 +159,7 @@ class GRAY_MotorPickup
 	int Stop()
 	{
 		m_NextSample = 0;
-		m_Ride = null;
+		m_Chassis = null;
 		m_Bump = -1;
 		if (m_Last < 0)
 			return 0;
@@ -151,18 +174,15 @@ class GRAY_MotorPickup
 			return;
 		if (now < m_NextSample)
 		{
-			if (m_Ride && m_Bump >= 0 && now - m_LastCheck >= 75 && CompartmentAccessComponent.GetVehicleIn(body) == m_Ride)
+			if (m_Chassis && now - m_LastCheck >= 75 && vector.DistanceSq(body.GetOrigin(), m_Chassis.GetOrigin()) < 144)
 				Bump(now, codes);
 			return;
 		}
 		m_NextSample = now + 400;
 		IEntity ride = CompartmentAccessComponent.GetVehicleIn(body);
-		if (ride != m_Ride)
-		{
-			m_Ride = ride;
-			m_Bump = -1;
-			m_NextBump = now + 160;
-		}
+		IEntity chassis = ride;
+		int bump = -1;
+		m_BumpExposure = 1;
 		float best;
 		int chosen = -1;
 		if (ride)
@@ -175,12 +195,12 @@ class GRAY_MotorPickup
 				profile = GRAY_MotorSounds.Fallback(ride);
 			if (profile)
 			{
-				m_Bump = profile.Bump;
+				bump = profile.Bump;
 				float coverage = Math.Clamp(AudioSystem.GetVariableValue("GCurrVehicleCoverage", GLOBALS), 0, 1);
 				chosen = Motor(ride, profile, 0.96 - coverage * 0.36, best);
 			}
 		}
-		else
+		// A quiet or parked ride must not mask a louder source outside.
 		{
 			vector pos = body.GetOrigin();
 			foreach (SCR_VehicleSoundComponent source : SCR_VehicleSoundComponent.GRAY_Sources)
@@ -188,25 +208,42 @@ class GRAY_MotorPickup
 				if (!source)
 					continue;
 				IEntity vehicle = source.GetOwner();
-				if (!vehicle)
+				if (!vehicle || vehicle == ride)
 					continue;
 				float sq = vector.DistanceSq(pos, vehicle.GetOrigin());
 				if (sq >= 900)
 					continue;
-				float radius = 12;
+				float radius = 16;
 				if (vehicle.FindComponent(VehicleHelicopterSimulation))
 					radius = 30;
 				if (sq >= radius * radius)
 					continue;
 				float strength;
-				int candidate = Motor(vehicle, source.GRAY_Profile(), 1 - Math.Sqrt(sq) / radius, strength);
+				float exposure = 1 - Math.Sqrt(sq) / radius;
+				if (ride)
+					exposure *= 0.55;
+				GRAY_MotorSounds nearby = source.GRAY_Profile();
+				int candidate = Motor(vehicle, nearby, exposure, strength);
 				if (strength > best)
 				{
 					best = strength;
 					chosen = candidate;
+					if (!ride && nearby)
+					{
+						chassis = vehicle;
+						bump = nearby.Bump;
+						m_BumpExposure = exposure;
+					}
 				}
 			}
 		}
+		if (chassis != m_Chassis)
+		{
+			m_Chassis = chassis;
+			m_LastCheck = now - 200;
+			m_NextBump = now + 160;
+		}
+		m_Bump = bump;
 		if (chosen < 0 || best < 0.055)
 		{
 			if (m_Last >= 0)

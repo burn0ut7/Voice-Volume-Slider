@@ -47,7 +47,7 @@ modded class SCR_VoNComponent
 		if (!endpoint || endpoint.m_bRack != rack)
 			return null;
 		if (!device.GetParent() && !Replication.IsServer())
-			body.AddChild(device, -1, EAddChildFlags.AUTO_TRANSFORM);
+			endpoint.AttachTo(body);
 		if (device.GetParent() != body)
 			return null;
 		return BaseRadioComponent.Cast(device.FindComponent(BaseRadioComponent));

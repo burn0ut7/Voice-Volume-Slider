@@ -39,6 +39,7 @@ class GRAY_EventPickup
 			case GRAY_RelayRouting.PASSES: return 0.095;
 			case GRAY_RelayRouting.STRIKES: return 0.050;
 			case GRAY_RelayRouting.CRASHES: return 0.075;
+			case GRAY_RelayRouting.SPLASH: return 0.035;
 			case GRAY_RelayRouting.STRUCTURES: return 0.24;
 			case GRAY_RelayRouting.FLYBYS: return 0.045;
 		}
@@ -143,6 +144,8 @@ class GRAY_EventPickup
 				scale = level / 0.90;
 			else if (kind == GRAY_RelayRouting.CRASHES)
 				scale = Math.Sqrt(level / 0.36);
+			else if (kind == GRAY_RelayRouting.SPLASH)
+				scale = Math.Sqrt(level / 0.27);
 			else if (kind == GRAY_RelayRouting.STRUCTURES)
 				scale = level / 0.48;
 			int step = Math.Clamp(Math.Round(63 * scale), 1, 63);
@@ -273,7 +276,7 @@ class GRAY_EventReturn
 	// The sender's attenuated peak drives clipping independently of listening volume.
 	protected float MicOverload(int step)
 	{
-		return Math.Clamp((step - 9.0) / 36.0, 0.0, 1.0);
+		return Math.Clamp(step / 32.0, 0.0, 1.0);
 	}
 
 	void Apply(GRAY_EventCatalog catalog, int code, IEntity body, float now, float receiverGain = 1)
@@ -333,11 +336,20 @@ class GRAY_EventReturn
 		float amplitude = (step / 63.0) * 0.70 * Math.RandomFloat(0.92, 1.08);
 		if (motor)
 		{
-			amplitude = (0.063 + step * 0.0023) * Math.RandomFloat(0.95, 1.05);
-			overload *= 0.12;
+			amplitude = (0.15 + step * 0.0078) * Math.RandomFloat(0.92, 1.08);
 		}
 		else if (catalog.Kind[i] == GRAY_RelayRouting.BUMP)
-			amplitude *= 0.52;
+			amplitude *= 0.95;
+		else if (catalog.Kind[i] == GRAY_RelayRouting.SPLASH)
+		{
+			amplitude *= 1.9;
+		}
+		else if (catalog.Kind[i] == GRAY_RelayRouting.CRASHES || catalog.Events[i] == "SOUND_VEHICLE_DESTRUCTION")
+		{
+			// Short body strikes and vehicle destruction were buried by
+			// the radio bandpass. Lift moderate hits, retaining the peak cap.
+			amplitude *= 1.75;
+		}
 		else if (catalog.Kind[i] == GRAY_RelayRouting.BLASTS)
 			amplitude *= 1.0 + 0.45 * Math.Clamp((step - 32.0) / 31.0, 0.0, 1.0);
 
@@ -368,9 +380,17 @@ class GRAY_EventReturn
 				break;
 			case GRAY_RelayRouting.CRASHES:
 				names.Insert("CollisionDM");
-				values.Insert(2000 + step * 140);
+				// Native banks have different light / medium / heavy thresholds.
+				float damage = step * Math.RandomFloat(1000, 1100);
+				if (i >= 100 && i <= 103)
+					damage *= 0.18;
+				else if (i >= 104 && i <= 111)
+					damage *= 1.35;
+				values.Insert(damage);
 				names.Insert("ImpactSurface");
-				values.Insert(9000);
+				// The relay has no material ID. Use the hard-contact bank.
+				// 9000 is the native silence/flesh boundary.
+				values.Insert(1000);
 				break;
 			case GRAY_RelayRouting.STRUCTURES:
 				names.Insert("EntitySize");
@@ -432,6 +452,18 @@ class GRAY_EventReturn
 			{
 				if (!audible || now >= m_MotorUntil)
 					Drop(key);
+				else if (GetGame().GetCameraManager())
+				{
+					// The return shader has a distance curve. Keep its origin
+					// on the receiver even while they drive away from the start.
+					CameraBase camera = GetGame().GetCameraManager().CurrentCamera();
+					if (camera)
+					{
+						vector transform[4];
+						camera.GetWorldTransform(transform);
+						AudioSystem.SetSoundTransformation(m_Active.Get(key), transform);
+					}
+				}
 				continue;
 			}
 			if (!audible || now > m_Started.Get(key) + 8000 || (now > m_Started.Get(key) + 250 && !AudioSystem.IsSoundPlayed(m_Active.Get(key))))

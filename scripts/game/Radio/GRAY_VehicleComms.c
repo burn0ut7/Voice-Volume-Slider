@@ -146,6 +146,19 @@ class GRAY_VehicleEndpoint : ScriptComponent
 	[Attribute("0", UIWidgets.CheckBox, "Rack instead of intercom")]
 	bool m_bRack;
 
+	// Server spawns and replica arrivals both carry world coordinates.
+	// Anchor to the wearer before parenting, then convert to local once.
+	void AttachTo(IEntity body)
+	{
+		IEntity device = GetOwner();
+		if (!body || !device || device.GetParent())
+			return;
+		vector anchor[4];
+		body.GetWorldTransform(anchor);
+		device.SetWorldTransform(anchor);
+		body.AddChild(device, -1, EAddChildFlags.AUTO_TRANSFORM | EAddChildFlags.RECALC_LOCAL_TRANSFORM);
+	}
+
 	static string ChannelName(int frequency)
 	{
 		return "CH" + (frequency - BASE + 1).ToString();
@@ -353,7 +366,7 @@ modded class SCR_PlayerController
 				tx.SetRange(Math.ClampInt(range, 1, 65504));
 			tx.SetMuteState(false);
 		}
-		body.AddChild(item, -1, EAddChildFlags.AUTO_TRANSFORM);
+		endpoint.AttachTo(body);
 		if (item.GetParent() == body)
 			return radio;
 		GRAY_VoiceLog.Warn("vehicle.attach", prefab, GetPlayerId());

@@ -19,6 +19,9 @@ class GRAY_EventCatalog
 		LoadPasses();
 		LoadStrikes();
 		LoadCrashes();
+		Register(183, GRAY_RelayRouting.SPLASH, "{38872E3143B367EC}Relay/Sounds/Vehicles/_SharedData/WaterInteractions/Vehicles_WaterInteractions.acp", "SOUND_VEHICLE_IMPACT_WATER_BIG");
+		Register(184, GRAY_RelayRouting.SPLASH, "{38872E3143B367EC}Relay/Sounds/Vehicles/_SharedData/WaterInteractions/Vehicles_WaterInteractions.acp", "SOUND_VEHICLE_IMPACT_WATER_SMALL");
+		Register(185, GRAY_RelayRouting.SPLASH, "{38872E3143B367EC}Relay/Sounds/Vehicles/_SharedData/WaterInteractions/Vehicles_WaterInteractions.acp", "SOUND_VEHICLE_IMPACT_WATER_MEDIUM");
 		LoadStructures();
 		LoadFlybys();
 		GRAY_MotorSounds.Load(this);
