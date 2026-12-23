@@ -62,15 +62,6 @@ AudioClass {
    tl 233.541 -105.973
    ins {
     ConnectionsClass connections {
-     id 0
-     links {
-      ConnectionClass connection {
-       id 10268
-       port 65
-      }
-     }
-    }
-    ConnectionsClass connections {
      id 1
      links {
       ConnectionClass connection {
@@ -99,8 +90,9 @@ AudioClass {
     }
    }
    pi {
-    7 0
+    6 0
    }
+   ITD 0
   }
  }
  amplitudes {
@@ -341,6 +333,30 @@ AudioClass {
   }
  }
  buses {
+  BusClass "2000007" {
+   id 2000007
+   name "Radio mono 2000007"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2052
+       port 65
+      }
+      ConnectionClass connection {
+       id 13316
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
   BusClass "1500167" {
    id 1500167
    name "Radio return 0"
@@ -385,12 +401,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass connection {
-       id 2052
-       port 65
-      }
-      ConnectionClass connection {
-       id 13316
+      ConnectionClass "2000007:65" {
+       id 2000007
        port 65
       }
      }

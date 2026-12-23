@@ -748,6 +748,26 @@ AudioClass {
   }
  }
  buses {
+  BusClass "2000007" {
+   id 2000007
+   name "Radio mono 2000007"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "101382:65" {
+       id 101382
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
   BusClass "1500167" {
    id 1500167
    name "Radio return 0"
@@ -792,8 +812,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "101382:65" {
-       id 101382
+      ConnectionClass "2000007:65" {
+       id 2000007
        port 65
       }
      }
@@ -807,6 +827,38 @@ AudioClass {
    }
    channels "2"
    channelVolume 1
+  }
+  BusClass "2001031" {
+   id 2001031
+   name "Radio mono 2001031"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "123908:65" {
+       id 123908
+       port 65
+      }
+      ConnectionClass "126980:65" {
+       id 126980
+       port 65
+      }
+      ConnectionClass "133124:65" {
+       id 133124
+       port 65
+      }
+      ConnectionClass "129028:65" {
+       id 129028
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
   }
   BusClass "1501191" {
    id 1501191
@@ -852,20 +904,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "123908:65" {
-       id 123908
-       port 65
-      }
-      ConnectionClass "126980:65" {
-       id 126980
-       port 65
-      }
-      ConnectionClass "133124:65" {
-       id 133124
-       port 65
-      }
-      ConnectionClass "129028:65" {
-       id 129028
+      ConnectionClass "2001031:65" {
+       id 2001031
        port 65
       }
      }
@@ -879,6 +919,38 @@ AudioClass {
    }
    channels "2"
    channelVolume 1
+  }
+  BusClass "2002055" {
+   id 2002055
+   name "Radio mono 2002055"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "137220:65" {
+       id 137220
+       port 65
+      }
+      ConnectionClass "139268:65" {
+       id 139268
+       port 65
+      }
+      ConnectionClass "140292:65" {
+       id 140292
+       port 65
+      }
+      ConnectionClass "141316:65" {
+       id 141316
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
   }
   BusClass "1502215" {
    id 1502215
@@ -924,20 +996,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "137220:65" {
-       id 137220
-       port 65
-      }
-      ConnectionClass "139268:65" {
-       id 139268
-       port 65
-      }
-      ConnectionClass "140292:65" {
-       id 140292
-       port 65
-      }
-      ConnectionClass "141316:65" {
-       id 141316
+      ConnectionClass "2002055:65" {
+       id 2002055
        port 65
       }
      }
@@ -951,6 +1011,26 @@ AudioClass {
    }
    channels "2"
    channelVolume 1
+  }
+  BusClass "2003079" {
+   id 2003079
+   name "Radio mono 2003079"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "61446:65" {
+       id 61446
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
   }
   BusClass "1503239" {
    id 1503239
@@ -996,8 +1076,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "61446:65" {
-       id 61446
+      ConnectionClass "2003079:65" {
+       id 2003079
        port 65
       }
      }
@@ -1011,6 +1091,26 @@ AudioClass {
    }
    channels "2"
    channelVolume 1
+  }
+  BusClass "2004103" {
+   id 2004103
+   name "Radio mono 2004103"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "164868:65" {
+       id 164868
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
   }
   BusClass "1504263" {
    id 1504263
@@ -1056,8 +1156,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "164868:65" {
-       id 164868
+      ConnectionClass "2004103:65" {
+       id 2004103
        port 65
       }
      }
@@ -1071,6 +1171,38 @@ AudioClass {
    }
    channels "2"
    channelVolume 1
+  }
+  BusClass "2005127" {
+   id 2005127
+   name "Radio mono 2005127"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "169988:65" {
+       id 169988
+       port 65
+      }
+      ConnectionClass "171012:65" {
+       id 171012
+       port 65
+      }
+      ConnectionClass "167940:65" {
+       id 167940
+       port 65
+      }
+      ConnectionClass "166916:65" {
+       id 166916
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
   }
   BusClass "1505287" {
    id 1505287
@@ -1116,20 +1248,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "169988:65" {
-       id 169988
-       port 65
-      }
-      ConnectionClass "171012:65" {
-       id 171012
-       port 65
-      }
-      ConnectionClass "167940:65" {
-       id 167940
-       port 65
-      }
-      ConnectionClass "166916:65" {
-       id 166916
+      ConnectionClass "2005127:65" {
+       id 2005127
        port 65
       }
      }
@@ -1143,6 +1263,30 @@ AudioClass {
    }
    channels "2"
    channelVolume 1
+  }
+  BusClass "2006151" {
+   id 2006151
+   name "Radio mono 2006151"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "174084:65" {
+       id 174084
+       port 65
+      }
+      ConnectionClass "175108:65" {
+       id 175108
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
   }
   BusClass "1506311" {
    id 1506311
@@ -1188,12 +1332,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "174084:65" {
-       id 174084
-       port 65
-      }
-      ConnectionClass "175108:65" {
-       id 175108
+      ConnectionClass "2006151:65" {
+       id 2006151
        port 65
       }
      }
@@ -1506,15 +1646,6 @@ AudioClass {
    version 5
    tl 235.159 604.508
    ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "36892:65" {
-       id 36892
-       port 65
-      }
-     }
-    }
     ConnectionsClass "con:1" {
      id 1
      links {
@@ -1553,8 +1684,9 @@ AudioClass {
     }
    }
    pi {
-    23 0
+    22 0
    }
+   ITD 0
   }
   ShaderClass "121874" {
    id 121874
@@ -1562,15 +1694,6 @@ AudioClass {
    version 5
    tl 224 1929
    ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "125980:65" {
-       id 125980
-       port 65
-      }
-     }
-    }
     ConnectionsClass "con:1" {
      id 1
      links {
@@ -1600,8 +1723,9 @@ AudioClass {
     }
    }
    pi {
-    7 0
+    6 0
    }
+   ITD 0
   }
   ShaderClass "138258" {
    id 138258
@@ -1609,15 +1733,6 @@ AudioClass {
    version 5
    tl 224 2672
    ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "36892:65" {
-       id 36892
-       port 65
-      }
-     }
-    }
     ConnectionsClass "con:1" {
      id 1
      links {
@@ -1647,8 +1762,9 @@ AudioClass {
     }
    }
    pi {
-    7 0
+    6 0
    }
+   ITD 0
   }
   ShaderClass "147474" {
    id 147474
@@ -1656,15 +1772,6 @@ AudioClass {
    version 5
    tl 240 1296
    ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "36892:65" {
-       id 36892
-       port 65
-      }
-     }
-    }
     ConnectionsClass "con:1" {
      id 1
      links {
@@ -1694,8 +1801,9 @@ AudioClass {
     }
    }
    pi {
-    7 0
+    6 0
    }
+   ITD 0
   }
   ShaderClass "162834" {
    id 162834
@@ -1703,15 +1811,6 @@ AudioClass {
    version 5
    tl 225.584 3519.508
    ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "36892:65" {
-       id 36892
-       port 65
-      }
-     }
-    }
     ConnectionsClass "con:1" {
      id 1
      links {
@@ -1741,8 +1840,9 @@ AudioClass {
     }
    }
    pi {
-    7 0
+    6 0
    }
+   ITD 0
   }
   ShaderClass "165906" {
    id 165906
@@ -1750,15 +1850,6 @@ AudioClass {
    version 5
    tl 233.119 3029.669
    ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "36892:65" {
-       id 36892
-       port 65
-      }
-     }
-    }
     ConnectionsClass "con:1" {
      id 1
      links {
@@ -1788,8 +1879,9 @@ AudioClass {
     }
    }
    pi {
-    7 0
+    6 0
    }
+   ITD 0
   }
   ShaderClass "172050" {
    id 172050
@@ -1797,15 +1889,6 @@ AudioClass {
    version 5
    tl 226.373 3682.072
    ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "36892:65" {
-       id 36892
-       port 65
-      }
-     }
-    }
     ConnectionsClass "con:1" {
      id 1
      links {
@@ -1835,8 +1918,9 @@ AudioClass {
     }
    }
    pi {
-    7 0
+    6 0
    }
+   ITD 0
   }
  }
  amplitudes {

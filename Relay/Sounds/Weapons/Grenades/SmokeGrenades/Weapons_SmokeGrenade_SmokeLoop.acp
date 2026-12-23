@@ -215,15 +215,6 @@ AudioClass {
    tl 500 48.333
    ins {
     ConnectionsClass connections {
-     id 0
-     links {
-      ConnectionClass connection {
-       id 13340
-       port 65
-      }
-     }
-    }
-    ConnectionsClass connections {
      id 1
      links {
       ConnectionClass connection {
@@ -252,8 +243,9 @@ AudioClass {
     }
    }
    pi {
-    23 0
+    22 0
    }
+   ITD 0
   }
  }
  amplitudes {
@@ -439,8 +431,8 @@ AudioClass {
    }
    DSPObject BiquadDSPTypeClass dsp {
     biquadType HighPass
-    fc 390
-    Q 0.87
+    fc 155
+    Q 0.94
    }
   }
   FilterClass "1901078" {
@@ -478,12 +470,36 @@ AudioClass {
    }
    DSPObject BiquadDSPTypeClass dsp {
     biquadType BandPass
-    fc 910
-    Q 0.96
+    fc 540
+    Q 0.72
    }
   }
  }
  buses {
+  BusClass "2000007" {
+   id 2000007
+   name "Radio mono 2000007"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2052
+       port 65
+      }
+      ConnectionClass connection {
+       id 21508
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
   BusClass "1500167" {
    id 1500167
    name "Radio return 0"
@@ -528,12 +544,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass connection {
-       id 2052
-       port 65
-      }
-      ConnectionClass connection {
-       id 21508
+      ConnectionClass "2000007:65" {
+       id 2000007
        port 65
       }
      }

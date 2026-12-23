@@ -275,13 +275,22 @@ class GRAY_EventReturn
 		if (!Pool.Reserve(this, key, code, now))
 			return;
 		vector mat[4];
-		body.GetWorldTransform(mat);
-		mat[3] = mat[3] + Vector(4, 1.6, 0);
+		// Keep the event at the listener. Only the transceiver sets its stereo balance.
+		CameraBase listener;
+		if (GetGame().GetCameraManager())
+			listener = GetGame().GetCameraManager().CurrentCamera();
+		if (listener)
+			listener.GetWorldTransform(mat);
+		else
+			body.GetWorldTransform(mat);
 		AudioSystem.PlayEventInitialize(catalog.Files[i]);
 		array<string> names = {"RelayEventGain", "GRAY_ReturnLeft", "GRAY_ReturnRight", "GRAY_MicOverload"};
 		int step = code >> 16;
 		// Channel gain is a power control. Keep ambient effects behind speech.
 		float eventGain = step * receiverGain / 63.0;
+		// Give only strong blasts extra headroom, up to +3.2 dB before ear routing.
+		if (catalog.Kind[i] == GRAY_RelayRouting.BLASTS)
+			eventGain *= 1.0 + 0.45 * Math.Clamp((step - 32.0) / 31.0, 0.0, 1.0);
 		eventGain = eventGain * eventGain * 0.36;
 		float left = 1;
 		float right = 1;
@@ -317,19 +326,6 @@ class GRAY_EventReturn
 				break;
 		}
 		AudioHandle h = AudioSystem.PlayEvent(catalog.Files[i], catalog.Events[i], mat, names, values);
-		// The source meter already includes distance. Quiet sounds can fail the
-		// receiver's audibility check at four metres. Retry once near the listener
-		// with the same radio gain.
-		if (h == AudioHandle.Invalid && GetGame().GetCameraManager())
-		{
-			CameraBase listener = GetGame().GetCameraManager().CurrentCamera();
-			if (listener)
-			{
-				listener.GetWorldTransform(mat);
-				mat[3] = mat[3] + mat[2] * 0.25;
-				h = AudioSystem.PlayEvent(catalog.Files[i], catalog.Events[i], mat, names, values);
-			}
-		}
 #ifdef GRAY_RELAY_TRACE
 		PrintFormat("EventReturn key=%1 name=%2 valid=%3", i, catalog.Events[i], h != AudioHandle.Invalid);
 #endif
