@@ -56,10 +56,25 @@ FrameWidgetClass {
       OffsetBottom -34
      }
      Color 1 1 1 1
-     Text "50 m"
+     Text "40 m"
      "Font Size" 19
      "Min Font Size" 13
      "Horizontal Alignment" Right
+    }
+    TextWidgetClass "{7856A48F370ADD34}" {
+     Name "SpokenLanguage"
+     Slot FrameWidgetSlot "{7856A48F370ADFF0}" {
+      OffsetLeft 90
+      OffsetTop 8
+      OffsetRight -214
+      OffsetBottom -34
+     }
+     Color 0.96 0.77 0.28 1
+     "Horizontal Alignment" Center
+     "Vertical Alignment" Center
+     Text ""
+     "Font Size" 17
+     "Min Font Size" 13
     }
     ImageWidgetClass "{7856A48F370ADC5A}" {
      Name "LeftEarFill"

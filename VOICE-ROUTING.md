@@ -2,10 +2,10 @@
 
 ## Player controls
 
-* Hold T and scroll to select Direct off, Quiet, Low, Normal, Raised, Loud or Yell. The HUD shows the range and eases the level over 155 ms. The animation never delays the audio control.
-* In the VoN menu, highlight a radio entry and use left Ctrl and the wheel or left shoulder with D-pad up/down. Without a highlighted radio the active entry is used. Levels are keyed by frequency in kHz for the local controller session. Two radios tuned to the same frequency share a setting.
+* Hold T and scroll to select Quiet, Low, Normal, Raised, Loud or Yell. The HUD shows the range and eases the level over 155 ms. The animation never delays the audio control.
+* In the VoN menu, highlight a radio entry and use left Ctrl and the wheel or left shoulder with D-pad up/down. Without a highlighted radio the active entry is used. Levels are keyed by frequency in kHz for the local controller session. Two radios tuned to the same frequency share a setting. Only a volume or ear adjustment opens the radio HUD. For 2.2 seconds it follows retuning on that transceiver, including the saved volume and ear selection. Hovering leaves the preview alone.
 * In the same menu press T or the right shoulder button to cycle Both → Left → Right → Both. The HUD highlights the active L and R indicators on each routing or volume change. Each frequency remembers its own ear choice for the current controller session. The key can be rebound under Cycle radio ear. Direct speech keeps its positional sound.
-* Press left Ctrl + L to cycle spoken languages. In the Faction Manager add language names to each SCR_Faction under Voice Slider - Babel. For a translator, give the character's GRAY_BabelComponent a complete list such as English and German. The first nonempty name is the default. Exact spelling matters. Empty unit lists inherit the faction. Unconfigured listeners or speakers stay clear. The server computes the next valid language.
+* Press left Ctrl + L to cycle spoken languages. In the Faction Manager add language names to each SCR_Faction under Voice Slider - Babel. For a translator, give the character's GRAY_BabelComponent a complete list such as English and German. The first nonempty name is the default. Exact spelling matters. Empty unit lists inherit the faction. Unconfigured listeners or speakers stay clear. The server computes the next valid language. During transmission the direct HUD centers the language between the mode and range. It clears when the engine ends transmission. A disabled Babel component or an empty effective language list leaves the middle blank. Radio adjustments temporarily use this space for L and R.
 
 ## Direct speech
 
@@ -18,7 +18,7 @@
 | Loud | 80 m | 1.15 | 1.2 |
 | Yell | 100 m | 1.25 | 1.2 |
 
-The character prefab owns these profiles. The direct shader keeps its amplitude range flat through 125 m. Script computes distance gain every 75 ms, holding the close level through the smaller of 3 m and 60% of the radius. Beyond that it multiplies the close gain by the remaining fraction of the fade raised to the profile exponent. The signal converter uses steps of 0.05, so the last fraction of a fade can round to silence before the cutoff. Off and the cutoff always give zero. Radio volume is separate. Vanilla spatial positioning, occlusion and the server's maximum speech delivery radius still apply.
+The character prefab owns these profiles. The direct shader keeps its amplitude range flat through 125 m. Script computes distance gain every 75 ms, holding the close level through the smaller of 3 m and 60% of the radius. Beyond that it multiplies the close gain by the remaining fraction of the fade raised to the profile exponent. The signal converter uses steps of 0.05, so the last fraction of a fade can round to silence before the cutoff. Scrolling down stops at 5 m. Direct speech reaches zero at the selected cutoff. Radio mute remains independent. Radio volume is separate. Vanilla spatial positioning, occlusion and the server's maximum speech delivery radius still apply.
 
 One per-character marker carries both gain and language state in either vehicle state. The ten Babel filters operate on the voice stream before direct and radio volume. A listener who knows the spoken language hears the dry path. An unknown language uses the existing low-pitched delayed and modulated effect. Babel requires the sender's replicated character. It cannot reliably identify an out-of-replication speaker. This is a gameplay effect and provides no confidentiality.
 
@@ -39,7 +39,7 @@ The baseline is 065a68e. Restorable archives contain a SHA-256 manifest, the sep
 * Slider-Integration.txt and the HUD capture cover graph initialization for all 144 entries, overlap gain 0.5 → 0 → 0.5 → 1, language selection and an actual projectile crack and hit. This run predates the final close-range tuning and profile labels.
 * Slider-Integrated-Network.txt records one radio transmission that began 1 m away. The listener saw English change to German while near. Direct gain was 1 and radio gain 0.5. After teleport, the sender logged its new location about 13.1 km away and the listener lost the body. The immediate server read still showed the old position. Four samples showed zero radio gain before recovery to 0.5. Seven filtered playback handles were valid. This run predates the six-level tuning. These readings measure control state, not captured microphone audio. The local server reported missing BI backend identity during connection. Both clients completed the test.
 * Slider-Gain77.txt measures the earlier three-level tuning with a fixed stock breath sample in place of the microphone in a copy of the direct graph. The test fed simulated distances through the production profile code. At 1 m the post-gain peaks were 0.02490, 0.02878 and 0.03211. Quiet at 3 m measured 0.02488. Quiet at 5 m measured 0.02034. Off and all three cutoff distances measured zero. Slider-Static.py checks all 104 gain and language marker combinations plus unowned values.
-* Slider-Gain78.txt repeats the meter check on the final six settings. The default was 40 m. At 1 m the measured peaks rose from 0.02491 through 0.02730, 0.02872, 0.02938 and 0.03085 to 0.03225. Quiet measured 0.02490 at 3 m and 0.01701 at 4 m. Off and every configured cutoff measured zero. Slider-Yell-100m.png records the six-segment HUD.
+* Slider-Gain78.txt covers the six settings before the Off position was removed. The default was 40 m. At 1 m the measured peaks rose from 0.02491 through 0.02730, 0.02872, 0.02938 and 0.03085 to 0.03225. Quiet measured 0.02490 at 3 m and 0.01701 at 4 m. Off and every configured cutoff measured zero. Slider-Yell-100m.png records the six-segment HUD.
 * Ear-Results.txt records two passes through 32 MHz left at 80%, 41 MHz right at 50%, 32 MHz left at 80%, then both ears at 80%. The test used a fixed sample and combat replays. It checked native mixer input variables. Ear-HUD-right.png shows the right ear highlighted. Physical headphone separation and live simultaneous radio inputs still need a listening check.
 * Still for listening tests are subjective intelligibility, different live frequencies overlapping, unreplicated Babel, release transients, repeated respawn and performance on a populated server. The native per-stream limitation remains.
 
@@ -78,7 +78,12 @@ For actual group delivery, use dedicated tuned transceivers for each audience an
 
 Babel and this slider both need the character VoN Filename and the same carrier signal. Keep them separate during evaluation. For integration use one graph and one owner encoding gain and language together. Test vehicle transitions and any competing signal writers first. An engine-provided per-stream input keyed by sender ID or a server recipient filter would remove the main limitations.
 
-## Evidence and multiplayer acceptance
+## Current HUD checks
+
+* Language-Minimum-Verified.txt records simulated transmission in Workbench. English and German appeared while speaking. Idle, disabled and unconfigured cases cleared the field. The six profile cutoffs measured zero and scrolling below Quiet stayed at 5 m.
+* Language-Radio-HUD.txt records passive frequency changes with the preview closed, a volume adjustment opening it, and updates to 32.025 MHz at 100% and 32.000 MHz at 70%. The preview expired on schedule despite a refresh after 1.5 seconds. These checks supplied frequencies directly to the HUD tracking code.
+
+## Earlier evidence and multiplayer acceptance
 
 Workbench loaded the slider test world in edit mode, reloaded scripts and resolved the controller component, audio project and all four profile distances. Reload also logged an unrelated reference to the unloaded Babel world and a PacejkaPlotTool leak. Offline checks covered all 42 signal intervals in float32, six unmarked/foreign inputs, audio connections and the distance recovery model. Subsequent two-client testing used a separate local addon and a direct-output amplitude meter on the receiving client.
 

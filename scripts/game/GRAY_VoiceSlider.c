@@ -15,7 +15,10 @@ class Gray_VoiceSlider : ScriptComponent
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
 	protected int m_Applied = 10;
 	protected int m_LastFrequency;
+	protected int m_HudFrequency;
+	protected BaseTransceiver m_AdjustedRadio;
 	protected IEntity m_Listener;
+	protected string m_HudLanguage;
 
 	override protected void OnPostInit(IEntity owner)
 	{
@@ -50,6 +53,8 @@ class Gray_VoiceSlider : ScriptComponent
 		if (now >= m_NextMix)
 		{
 			m_NextMix = now + 75;
+			if (m_AdjustedRadio)
+				TrackTuning(m_AdjustedRadio.GetFrequency());
 			UpdateRadio(now);
 			RefreshMix(body);
 		}
@@ -75,9 +80,7 @@ class Gray_VoiceSlider : ScriptComponent
 
 		if (input.GetActionTriggered("GRAY_RadioRoutingAction"))
 		{
-			SCR_VONController von = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
-			if (von)
-				CycleEar(von.GRAY_TargetFrequency());
+			CycleEar(AdjustmentTarget());
 			return;
 		}
 
@@ -116,9 +119,18 @@ class Gray_VoiceSlider : ScriptComponent
 		if (GetOwner() != GetGame().GetPlayerController())
 			return;
 
+		AdjustFrequency(AdjustmentTarget(), delta);
+	}
+
+	protected int AdjustmentTarget()
+	{
 		SCR_VONController von = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
-		if (von)
-			AdjustFrequency(von.GRAY_TargetFrequency(), delta);
+		if (!von)
+			return 0;
+		m_AdjustedRadio = von.GRAY_TargetTransceiver();
+		if (!m_AdjustedRadio)
+			return 0;
+		return m_AdjustedRadio.GetFrequency();
 	}
 
 	GRAY_EarRouting RadioEar(int frequency)
@@ -170,11 +182,34 @@ class Gray_VoiceSlider : ScriptComponent
 			m_LastFrequency = frequency;
 		UpdateRadio(GetGame().GetWorld().GetWorldTime());
 
+		m_HudFrequency = frequency;
+		ShowFrequency(frequency, false);
+	}
+
+	// Only follow the radio the player adjusted. Hover never selects a preview.
+	protected void TrackTuning(int frequency)
+	{
+		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
+		if (!display || !display.IsRadioPreview())
+		{
+			m_AdjustedRadio = null;
+			return;
+		}
+		if (frequency <= 0 || frequency == m_HudFrequency)
+			return;
+
+		m_HudFrequency = frequency;
+		ShowFrequency(frequency, true);
+	}
+
+	protected void ShowFrequency(int frequency, bool refresh)
+	{
 		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
 		int level = RadioLevel(frequency);
-		float mhz = frequency * 0.001;
+		int whole = frequency / 1000;
+		string mhz = whole.ToString() + "." + (frequency % 1000).ToString(3);
 		if (display)
-			display.ShowLevel(mhz.ToString(3, 1) + " MHz", level, 10, (level * 10).ToString() + "%", RadioEar(frequency));
+			display.ShowLevel(mhz + " MHz", level, 10, (level * 10).ToString() + "%", RadioEar(frequency), true, refresh);
 	}
 
 	// The receiver provides a frequency even without a replicated speaker.
@@ -275,6 +310,12 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 
 		GRAY_BabelComponent local = GRAY_BabelComponent.Cast(listener.FindComponent(GRAY_BabelComponent));
+		SCR_VoNComponent mic = SCR_VoNComponent.Cast(listener.FindComponent(SCR_VoNComponent));
+		string speaking;
+		if (local && mic && mic.IsTransmiting())
+			speaking = local.GRAY_Spoken();
+		UpdateLanguageHud(speaking, mic);
+
 		array<string> known;
 		if (local)
 			known = local.GRAY_Languages();
@@ -304,8 +345,21 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 	}
 
+	protected void UpdateLanguageHud(string language, SCR_VoNComponent mic = null)
+	{
+		if (language == m_HudLanguage)
+			return;
+
+		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
+		if (display && display.ShowLanguage(language, mic))
+			m_HudLanguage = language;
+	}
+
 	protected void ReleaseMix()
 	{
+		if (!m_HudLanguage.IsEmpty())
+			UpdateLanguageHud(string.Empty);
+		m_HudLanguage = string.Empty;
 		foreach (int id, GRAY_SpeakerGain entry : m_Speakers)
 			entry.Release();
 
@@ -313,6 +367,8 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Listener = null;
 		m_Receiving.Clear();
 		m_LastFrequency = 0;
+		m_HudFrequency = 0;
+		m_AdjustedRadio = null;
 		ApplyEar(GRAY_EarRouting.CENTER);
 		ApplyRadio(10);
 	}

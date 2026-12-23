@@ -53,14 +53,20 @@ class GRAY_BabelComponentClass : ScriptComponentClass
 
 class GRAY_BabelComponent : ScriptComponent
 {
+	[Attribute("1", UIWidgets.CheckBox, "Enable Babel for this character", category: "Voice Slider - Babel")]
+	protected bool m_bGRAYEnabled;
+
 	[Attribute("", UIWidgets.Auto, "Optional unit language list. Empty inherits the faction.", category: "Voice Slider - Babel")]
 	protected ref array<string> m_aGRAYLanguages;
 
-	[RplProp(onRplName: "GRAY_ShowLanguage")]
+	[RplProp()]
 	protected string m_sGRAYLanguage;
 
 	array<string> GRAY_Languages()
 	{
+		if (!m_bGRAYEnabled)
+			return null;
+
 		if (m_aGRAYLanguages && !m_aGRAYLanguages.IsEmpty())
 			return m_aGRAYLanguages;
 
@@ -88,10 +94,7 @@ class GRAY_BabelComponent : ScriptComponent
 
 		string current = GRAY_Spoken();
 		if (current.IsEmpty() || current == GRAY_Language.Resolve(GRAY_Languages(), current, true))
-		{
-			GRAY_ShowLanguage();
 			return;
-		}
 
 		if (Replication.IsServer())
 			GRAY_RequestLanguage();
@@ -112,16 +115,5 @@ class GRAY_BabelComponent : ScriptComponent
 
 		m_sGRAYLanguage = next;
 		Replication.BumpMe();
-		GRAY_ShowLanguage();
-	}
-
-	protected void GRAY_ShowLanguage()
-	{
-		PlayerController pc = GetGame().GetPlayerController();
-		if (!pc || pc.GetControlledEntity() != GetOwner())
-			return;
-		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
-		if (display)
-			display.ShowLanguage(GRAY_Spoken());
 	}
 }

@@ -5,7 +5,7 @@ modded class SCR_VoNComponent
 	protected ref array<ref GRAY_Voice> m_aVoices;
 
 	[RplProp()]
-	protected int m_iVoiceIndex = 3; // 40 m in Character_Base
+	protected int m_iVoiceIndex = 2; // 40 m in Character_Base
 
 	int GetVoiceIndexBounds()
 	{
@@ -50,15 +50,20 @@ modded class SCR_VoNComponent
 
 		m_iVoiceIndex = index;
 		Rpc(RPC_SetVoiceIndex, index);
+		ShowDirectLevel();
+	}
+
+	void ShowDirectLevel(bool transient = true)
+	{
+		int index = GetVoiceIndex();
+		if (!GetVoice())
+			return;
 		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
 		if (!display)
 			return;
 
 		string label = m_aVoices[index].GetDistance().ToString() + " m";
-		if (m_aVoices[index].GetDistance() <= 0)
-			label = "OFF";
-
-		display.ShowLevel(m_aVoices[index].GetMode(), index, GetVoiceIndexBounds(), label);
+		display.ShowLevel(m_aVoices[index].GetMode(), index + 1, m_aVoices.Count(), label, GRAY_EarRouting.CENTER, transient);
 	}
 
 	float GRAY_Gain(vector listener, vector source)
