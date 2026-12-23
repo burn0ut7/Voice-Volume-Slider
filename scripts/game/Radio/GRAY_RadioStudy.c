@@ -136,10 +136,10 @@ class GRAY_RadioStudy
 				continue;
 			}
 			vector pos = m_vCenter + Vector(col, 0, row) * (Radius / 12.0);
-			m_Cell.Sample(world, m_vCenter, pos, m_iCap);
+			m_Cell.Sample(world, m_vCenter, pos, m_iCap, Link.Reflection != 0);
 			m_Cell.Analyze(m_vCenter[1], m_Cell.Ground[m_Cell.Segments] + m_fReceiver);
 			m_Cell.Tune(Link.MHz);
-			Link.Evaluate(m_Cell, Link.MHz, Link.Budget, Link.Model);
+			Link.Evaluate(m_Cell, Link.MHz, Link.Budget, Link.Model, true);
 			Grid.Insert(Link.Margin);
 			if (Link.Margin >= 3)
 				Reachable++;

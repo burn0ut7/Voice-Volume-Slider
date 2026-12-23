@@ -1,4 +1,84 @@
 #ifdef ENABLE_DIAG
+// A local RX sample. Each native callback owns only its result so a late
+// completion cannot retune a held path or write into a different session.
+class GRAY_RadioCover : InteriorRequestCallback
+{
+	static const int AUTO_RX = 5;
+	static const int PENDING = 0;
+	static const int OUTSIDE = 1;
+	static const int ROOM = 2;
+	static const int ROOF = 3;
+	static const int EXPOSED = 4;
+	static const int UNKNOWN = 5;
+	int State;
+
+	//------------------------------------------------------------------------------------------------
+	void Probe(IEntity body, vector antenna)
+	{
+		ChimeraWorld world = ChimeraWorld.CastFrom(body.GetWorld());
+		if (!world)
+		{
+			State = UNKNOWN;
+			return;
+		}
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
+		if (access)
+		{
+			BaseCompartmentSlot seat = access.GetCompartment();
+			if (seat && seat.GetOccupant() == body && seat.GetVehicle())
+			{
+				State = EXPOSED;
+				if (!seat.IsOccupantTurnedOut() && HasRoof(body, seat))
+					State = ROOF;
+				return;
+			}
+		}
+		SoundWorld sound = world.GetSoundWorld();
+		if (!sound)
+		{
+			State = UNKNOWN;
+			return;
+		}
+		sound.CalculateInterirorAt(antenna, this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool HasRoof(IEntity body, BaseCompartmentSlot seat)
+	{
+		TraceParam ray = new TraceParam();
+		ray.Start = seat.GetPosition() + Vector(0, 0.7, 0);
+		ray.End = ray.Start + Vector(0, 2, 0);
+		ray.Flags = TraceFlags.ENTS;
+		ray.LayerMask = EPhysicsLayerPresets.Projectile;
+		ray.Exclude = body;
+		body.GetWorld().TraceMove(ray, null);
+		IEntity hit = ray.TraceEnt;
+		IEntity vehicle = seat.GetVehicle();
+		while (hit)
+		{
+			if (hit == vehicle)
+				return true;
+			hit = hit.GetParent();
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnCompleted(float interior, float roomSize)
+	{
+		State = OUTSIDE;
+		if (interior >= 0.5)
+			State = ROOM;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string Label(int state)
+	{
+		string names[6] = {"Pending", "Outdoors", "Room", "Vehicle roof", "Exposed seat", "Unavailable"};
+		return "Auto RX   /   " + names[state];
+	}
+}
+
 // All settings below are hypothetical. Nothing here changes native delivery or audio.
 class GRAY_RadioExperiment
 {
@@ -7,6 +87,7 @@ class GRAY_RadioExperiment
 	int Antenna;
 	int Tilt;
 	int Clutter;
+	int AutoCover;
 	int Reflection;
 	int Rival;
 	int Noise;
@@ -82,7 +163,7 @@ class GRAY_RadioExperiment
 	//------------------------------------------------------------------------------------------------
 	// Path must already be tuned. A 1 W pair on quiet, ideal equipment
 	// recovers the original adjustable 82/92/102 dB gameplay budgets.
-	void Evaluate(GRAY_RadioPath path, float mhz, int budget, int model)
+	void Evaluate(GRAY_RadioPath path, float mhz, int budget, int model, bool survey = false)
 	{
 		MHz = mhz;
 		Budget = budget;
@@ -101,7 +182,17 @@ class GRAY_RadioExperiment
 		float tilt[4] = {0, 3.01, 6.02, 18};
 		TiltLoss = tilt[Tilt];
 		float losses[5] = {0, 4, 8, 14, 24};
-		CoverLoss = losses[Clutter];
+		if (Clutter != GRAY_RadioCover.AUTO_RX)
+			CoverLoss = losses[Clutter];
+		else
+		{
+			// A local cabin or room says nothing about virtual grid receivers.
+			CoverLoss = 0;
+			if (!survey && AutoCover == GRAY_RadioCover.ROOM)
+				CoverLoss = losses[3];
+			if (!survey && AutoCover == GRAY_RadioCover.ROOF)
+				CoverLoss = losses[2];
+		}
 		Fade = ReflectionGain(path);
 		Gain = Fade - AntennaLoss - TiltLoss - CoverLoss;
 		Received = Power + Gain - PathLoss;

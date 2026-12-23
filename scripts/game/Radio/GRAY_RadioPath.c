@@ -9,10 +9,8 @@ class GRAY_RadioPath
 	protected int m_iLimit;
 	protected float m_fDominant;
 	protected float m_fRelief;
-	protected float m_fLeftGeometry;
-	protected float m_fRightGeometry;
-	protected float m_fLeftWeight;
-	protected float m_fRightWeight;
+	protected float m_fPairHeight;
+	protected int m_iOtherPeak;
 	protected float m_fBull;
 	protected float m_fSubTX;
 	protected float m_fSubRX;
@@ -49,7 +47,7 @@ class GRAY_RadioPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Sample(BaseWorld world, vector start, vector end, int limit)
+	void Sample(BaseWorld world, vector start, vector end, int limit, bool measureSpread = true)
 	{
 		start[1] = 0;
 		end[1] = 0;
@@ -65,7 +63,9 @@ class GRAY_RadioPath
 			vector pos = vector.Lerp(start, end, i * 1.0 / Segments);
 			Ground.Insert(world.GetSurfaceY(pos[0], pos[2]));
 		}
-		MeasureTerrain();
+		Roughness = 0;
+		if (measureSpread)
+			MeasureTerrain();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -126,8 +126,18 @@ class GRAY_RadioPath
 
 		Primary = 0;
 		Secondary = 0;
-		m_fLeftWeight = 0;
-		m_fRightWeight = 0;
+		m_fRelief = 0;
+		m_fPairHeight = 0;
+		m_iOtherPeak = 0;
+		float peak;
+		float valley;
+		int peakIndex;
+		int valleyIndex;
+		int firstEdge;
+		int secondEdge;
+		int split;
+		float groundStart = Ground[0];
+		float groundRise = Ground[Segments] - groundStart;
 		for (int i = 1; i < Segments; i++)
 		{
 			float ground = Ground[i];
@@ -145,13 +155,38 @@ class GRAY_RadioPath
 			}
 			float t = i * 1.0 / Segments;
 			float height = ground - Math.Lerp(tx, rx, t);
+			float relief = ground - (groundStart + t * groundRise);
+			if (relief > m_fRelief)
+				m_fRelief = relief;
+
+			// Measure the deepest valley between two obstructions above
+			// the direct ray. A higher peak completes every earlier dip,
+			// so only one running peak and its lowest trough are needed.
+			if (height < valley)
+			{
+				valley = Math.Max(0, height);
+				valleyIndex = i;
+			}
+			if (height > valley + m_fPairHeight && peak > valley + m_fPairHeight)
+			{
+				m_fPairHeight = Math.Min(peak, height) - valley;
+				firstEdge = peakIndex;
+				secondEdge = i;
+				split = valleyIndex;
+			}
+			if (height > peak)
+			{
+				peak = height;
+				peakIndex = i;
+				valley = peak;
+			}
+
 			float geometry = height * Math.Sqrt(2.0 / (Step * i * (1.0 - t)));
 			if (!Primary || geometry > m_fDominant)
 			{
 				m_fDominant = geometry;
 				Primary = i;
 				Clearance = -height;
-				m_fRelief = ground - Math.Lerp(Ground[0], Ground[Segments], t);
 			}
 		}
 
@@ -172,15 +207,9 @@ class GRAY_RadioPath
 			m_fSubRX = Subpath(Primary, Segments, Ground[Primary], rx);
 		}
 
-		// One extra obstruction at most. Adjacent samples on a broad crest
-		// should not be charged as if they were two separate hills.
-		if (Clearance >= 0 || TxHorizon == RxHorizon)
-			return;
-
-		if (TxHorizon < Primary)
-			m_fLeftWeight = CheckHorizon(TxHorizon, 0, Primary, tx, Ground[Primary], m_fLeftGeometry);
-		if (RxHorizon > Primary)
-			m_fRightWeight = CheckHorizon(RxHorizon, Primary, Segments, Ground[Primary], rx, m_fRightGeometry);
+		m_iOtherPeak = firstEdge;
+		if (Primary < split)
+			m_iOtherPeak = secondEdge;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -195,35 +224,6 @@ class GRAY_RadioPath
 				best = Math.Max(best, height * Math.Sqrt(2.0 / (Step * (j - first) * (1.0 - t))));
 		}
 		return best;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected float CheckHorizon(int index, int first, int last, float low, float high, out float geometry)
-	{
-		float t = (index - first) * 1.0 / (last - first);
-		float height = Ground[index] - Math.Lerp(low, high, t);
-		if (height <= 0)
-			return 0;
-
-		int a = Math.Min(index, Primary);
-		int b = Math.Max(index, Primary);
-		float dip;
-		for (int i = a + 1; i < b; i++)
-		{
-			float chord = Math.Lerp(Ground[a], Ground[b], (i - a) * 1.0 / (b - a));
-			dip = Math.Max(dip, chord - Ground[i]);
-		}
-		geometry = height * Math.Sqrt(2.0 / (Step * (index - first) * (1.0 - t)));
-		return Math.Clamp((dip - 1) / 4, 0, 1);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected float SecondaryLoss(float geometry, float weight)
-	{
-		if (weight <= 0)
-			return 0;
-
-		return Math.Min(8.0, 0.5 * KnifeLoss(geometry / Math.Sqrt(Wavelength))) * weight;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -266,17 +266,16 @@ class GRAY_RadioPath
 			Deygout += KnifeLoss(m_fSubRX / Math.Sqrt(Wavelength));
 		float knife = KnifeLoss(m_fBull / Math.Sqrt(Wavelength));
 		Bullington = knife + (1 - Math.Pow(2.7182818, -knife / 6.0)) * (10 + 0.00002 * Step * Segments);
-		// Rank by actual contribution. A barely separated shoulder can have
-		// higher normalized height than a distant ridge but much less loss.
-		float left = SecondaryLoss(m_fLeftGeometry, m_fLeftWeight);
-		float right = SecondaryLoss(m_fRightGeometry, m_fRightWeight);
-		Extra = Math.Max(left, right);
+		Extra = 0;
 		Secondary = 0;
-		if (Extra > 0)
+		if (m_fPairHeight > 1)
 		{
-			Secondary = TxHorizon;
-			if (right > left)
-				Secondary = RxHorizon;
+			// Equivalent equal peaks at 1/4 and 3/4 span. Relative to
+			// the near antenna-to-far peak ray the rise is 2/3 depth.
+			float vPair = m_fPairHeight * Math.Sqrt(16.0 / (3.0 * Step * Segments * Wavelength));
+			float weight = Math.Clamp((m_fPairHeight - 1) / 4, 0, 1);
+			Extra = Math.Min(8.0, 0.5 * KnifeLoss(vPair)) * weight;
+			Secondary = m_iOtherPeak;
 		}
 
 		// Game tuning, not ITM. Fade out the false knife edge over smooth ground.

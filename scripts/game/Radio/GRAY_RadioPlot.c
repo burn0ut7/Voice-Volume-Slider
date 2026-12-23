@@ -246,7 +246,10 @@ class GRAY_RadioPlot
 		Pair(150, "Terrain", path.Free - link.PathLoss);
 		Pair(175, "Antenna mismatch", -link.AntennaLoss);
 		Pair(200, "Polarization", -link.TiltLoss);
-		Pair(225, "Obstruction preset", -link.CoverLoss);
+		if (link.Clutter == GRAY_RadioCover.AUTO_RX)
+			Pair(225, GRAY_RadioCover.Label(link.AutoCover), -link.CoverLoss);
+		else
+			Pair(225, "Obstruction preset", -link.CoverLoss);
 		Pair(250, "Ground reflection", link.Fade);
 		Box(16, 277, 488, 1, RULE);
 		Pair(283, "Received power", link.Received, "dBm", BLUE);
@@ -255,6 +258,11 @@ class GRAY_RadioPlot
 		Pair(358, "Required power incl. reserve", link.Threshold, "dBm");
 		if (link.Rival)
 			Pair(383, "Carrier advantage   /   need 6 dB", link.Capture);
+		else
+		{
+			Text(18, 383, "Squelch opens / closes", MUTED);
+			Text(310, 383, "+3 dB / below 0 dB", WHITE, 17, 1);
+		}
 		Pair(410, "Return margin   /   no rival", link.Reverse);
 		Box(16, 445, 488, 1, RULE);
 		Text(18, 461, "LIMITING FACTOR", MUTED, 14, 1);
@@ -314,7 +322,10 @@ class GRAY_RadioPlot
 	//------------------------------------------------------------------------------------------------
 	protected void Coverage(GRAY_RadioStudy study)
 	{
-		Text(18, 108, "NORTH UP    /    POTENTIAL MARGIN", MUTED, 15, 1);
+		if (study.Link.Clutter == GRAY_RadioCover.AUTO_RX)
+			Text(18, 108, "NORTH UP    /    MARGIN WITHOUT LOCAL RX COVER", MUTED, 15, 1);
+		else
+			Text(18, 108, "NORTH UP    /    POTENTIAL MARGIN", MUTED, 15, 1);
 		Box(18, 144, 325, 325, 0xFF091014);
 		foreach (int i, float margin : study.Grid)
 		{

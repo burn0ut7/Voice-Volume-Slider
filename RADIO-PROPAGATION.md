@@ -32,13 +32,22 @@ Coverage and sweep report potential margin, including any selected rival. A keye
 
 ### Radio conditions
 
-These are controlled experiments. They do not inspect radio hardware, nearby structures or other talkers.
+Only Auto RX samples the local environment. The remaining presets are controlled experiments. They do not inspect radio hardware or other talkers.
 
 * **TX power / Return power** independently select 1, 0.1, 5 or 25 W. The return prediction uses the same path and noise floor without the rival. Compare 25 W outbound and 1 W return to expose a one-way link.
 * **Antenna match** applies a single link penalty of 10 log₁₀(1 + ((MHz − center) / 12)²) dB or zero for Flat. **Polarization** applies 0, 3.01, 6.02 or 18 dB of loss. The crossed setting is deliberately bounded.
-* **Obstruction** assigns 0, 4, 8, 14 or 24 dB of extra loss. Brush, cabin, building and hull labels are placeholders for sensitivity testing.
+* **Obstruction** assigns 0, 4, 8, 14 or 24 dB of extra loss. Brush, cabin, building and hull losses are placeholders for sensitivity testing. Select **Auto RX** to follow the listener through an occupied vehicle or building. See the receiver test below.
 * **Ground reflection** adds one phase-inverted ray over a flat plane using local endpoint heights. Moderate and Strong use amplitudes 0.45 and 0.7 before distance, clearance and terrain-spread damping. A blocked direct ray disables it. No surface materials, ray casts or multiple reflections are inferred.
 * **Noise floor** sets a receiver threshold of max(−100 dBm, floor + 10 dB) plus a gameplay reserve of 130 − budget dB. At default settings this reduces to budget minus path loss for the margin. A **Rival at RX** also requires a 6 dB carrier advantage. The tighter constraint wins. **Receiver PTT** tests half-duplex blocking without keying a microphone.
+
+### Testing automatic receiver cover
+
+Use **Source → Look ahead**, **Panel → Receiver** and **Radio conditions → Obstruction → Auto RX**. Walk indoors, leave the building and enter a vehicle. Watch the Auto RX row change. Enable Hold after reaching a point of interest, then compare with None to isolate the penalty. Releasing Hold resumes sampling. Squelch has memory. At +1.4 dB an already open link remains open, but a fresh decision stays closed until +3 dB.
+
+* On foot, the game’s `SoundWorld.CalculateInterirorAt` samples the receiver antenna. An interior value of 0.5 or above selects 14 dB. This is a room classification, not a wall count. The native function name has that spelling.
+* In a vehicle, the occupied compartment takes precedence. A 2 m upward projectile trace starts 0.7 m above the seat point and excludes the character. A hit belonging to the vehicle or its child selects 8 dB. A turned-out occupant or exposed seat gets zero. This does not distinguish fabric, glass or armor.
+* Auto RX samples only the physical receiver, normally up to twice per second. Pending or unavailable results show no assumed loss. Snapshot and band export reject an unresolved sample. A completed reading freezes with Hold. A new held reading away from the original listener reports unavailable. For virtual coverage receivers, the local penalty is omitted. A manual preset still applies to every grid cell.
+* In the CSV, `cover=5` means Auto RX. Read `cover_db` for the applied loss. The same local obstruction is included for the return transmission. Existing native Q and voice playback stay unchanged.
 
 ### Saving data
 
@@ -102,9 +111,9 @@ The loss columns are Enforce model outputs at the test coordinates. Moving one c
 
 All five rows start with [ITU-R P.525](https://www.itu.int/rec/R-REC-P.525/en) free-space loss. Single edge adds the dominant [P.526](https://www.itu.int/rec/R-REC-P.526/en) knife edge selected by normalized obstruction. Hybrid borrows the idea of [independent terminal horizons](https://github.com/NTIA/itm/blob/master/src/FindHorizons.cpp) and [terrain spread](https://github.com/NTIA/itm/blob/master/src/ComputeDeltaH.cpp) from NTIA. It is a game approximation with no ITM dependency or claim of physical calibration.
 
-* To avoid charging flat ground as a ridge, the first edge ramps from zero to full weight over 0–3 m of height above the line joining the ground endpoints.
-* If the direct ray is blocked, each distinct horizon is tested on its own antenna-to-primary subpath. The strongest additional contribution wins. Each candidate is half its knife-edge loss capped at 8 dB, weighted from zero to full over a 1–5 m valley below the chord joining the peaks. A single plateau contributes only once.
-* Comparing candidates after weighting matters. An earlier version picked the higher normalized obstruction before weighting and lost 4.4 dB of predicted attenuation on the second 5 km path below.
+* The first knife-edge loss ramps from zero to full weight as the maximum relief above the line connecting ground endpoints grows from 0 to 3 m. Taking profile-wide relief avoids a jump when two almost equal obstructions trade places.
+* For each sample, consider the highest obstruction above the ray on each side. Separation is the smaller of those two heights minus the trough height, with negative heights clipped to zero. Use the largest separation along the link. This distinguishes separated hills from a continuous plateau. A single pass tracks the highest crest and the lowest point after it. Once a higher crest has been reached, none of the earlier troughs can produce a greater separation.
+* The second contribution approximates two equal crests at one-quarter and three-quarters of the span. For separation H, horizontal span D and wavelength λ in metres, the equivalent knife parameter is H × √(16 / (3 D λ)). Half the knife loss is capped at 8 dB and ramped from zero to full over 1–5 m of separation. The marker shows a sampled crest on the other side of the selected valley. The terminal horizons remain available for inspection and the Bullington comparison.
 
 **Alternative terrain calculations.** The [Deygout comparison](https://www.xirio-online.com/web/help/en/deygout.htm) adds at most one positive obstruction on each side of the principal edge, with no recursive search beyond that. The [Bullington comparison](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I%21%21PDF-E.pdf#page=31) intersects the two terminal horizons for a blocked ray, uses the dominant normalized obstruction otherwise, then applies the §4.5.1 correction. It assumes a planar path and omits the delta-Bullington smooth-earth calculation. Both are bounded comparisons.
 
@@ -119,7 +128,7 @@ All five rows start with [ITU-R P.525](https://www.itu.int/rec/R-REC-P.525/en) f
 
 Hybrid distinguishes the separated crests from a broad plateau by 5.57 dB before rounding. Single edge misses the second ridge. The two new alternatives differ by less than 0.15 dB between those cases and both penalize the flat low-antenna link. That makes them useful stress tests. Keep Hybrid as the current gameplay candidate.
 
-**Everon sampling experiment.** The same five-model evaluator ran at 46 MHz on four lines running east from the indicated X and Z. Each terminal uses terrain plus 1.5 m. All four terrain columns are extra losses in dB at 128 intervals. Timings cover 250 full evaluations per batch including native terrain reads, sorting, geometry, tuning and the receiver calculation.
+**Earlier Everon sampling experiment (commit `bd1a201`).** The same five-model evaluator ran at 46 MHz on four lines running east from the indicated X and Z. Each terminal uses terrain plus 1.5 m. All four terrain columns are extra losses in dB at 128 intervals. Timings cover 250 full evaluations per batch including native terrain reads, sorting, geometry, tuning and the receiver calculation.
 
 | Start X, Z | Length | Single | Hybrid | Deygout | Bullington | Batch ms, 64 / 128 / 256 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -132,7 +141,7 @@ Keep 128 as the starting cap. Hybrid changed by at most 0.46 dB when moving from
 
 On the first 5 km route, 20,000 cached retunes with receiver evaluation took 25 ms, 100 complete 181-channel sweeps took 26 ms and one 1 km half-width coverage grid took 34 ms in a tight test loop. The live grid splits that work over frames. The test batches are warm repeats measured with a millisecond clock on one Workbench machine. They do not measure rendering, export I/O, microphone processing or multiplayer fan-out.
 
-### Receiver and frequency checks
+### Earlier receiver and frequency checks (commit `bd1a201`)
 
 * Held 5 km Everon ridge, 1.5 m offsets, 82 dB, 1 W, Hybrid. Margin at 32, 46, 46.2 and 68 MHz was −18.51, −23.23, −23.28 and −28.32 dB. Adjacent channels differed by 0.056 dB. The band spanned 9.81 dB. In a 1 km half-width grid centered on the same TX, the percentage at or above +3 dB was 100% for Free space, 91.0% for Single edge, 85.3% for Hybrid, 62.5% for Deygout and 53.5% for Bullington. This is a sensitivity comparison at one site, independent of native range and delivery.
 * Same path, 102 dB, 25 W out and 1 W back, 54 MHz antenna match. Peak margin moved to 48.8 MHz. At 54 MHz the forward margin was +8.67 dB, the return −5.31 dB. Introducing a −55 dBm rival at RX took the forward margin to −14.33 dB. Removing it and keying the receiver preserved +8.67 dB potential but closed the gate.
@@ -140,11 +149,69 @@ On the first 5 km route, 20,000 cached retunes with receiver evaluation took 25 
 
 **Live controls.** On the 3.5 km pin path with a 102 dB budget, the 46 MHz margin was −4.4 dB with handheld offsets. Holding the link and raising both offsets to 30 m changed it to −0.4 dB. Retuning to 32 MHz gave +4.5 dB and simulated open squelch. The scan counter stayed at two. These readings used the actual body origins at the pin and destination, so the endpoint heights differed slightly from the synthetic offsets in the table. The fixture drove native menu values in Play. The rendered plot, compact, hidden, waiting and Off states were checked. Live two-peer microphone reception and manual menu navigation remain unverified.
 
-## Limits and next tests
+## Motion and load trials
 
-Only the selected listener link is tracked at up to 4 Hz. Coverage is a separate panel-only scan. Horizontal motion of at least 1 m or a segment limit change resamples the profile. Height changes over 0.1 m rebuild geometry from cached terrain. Retuning reuses both. At 5 km the default interval is 39 m and narrow ridges can be missed. No automatic building, forest, vehicle, diffraction around objects, ground material, weather, curvature or relay classification is included.
+These results supersede the earlier Hybrid estimates above. The baseline was `bd1a201`. The temporary test addon used the real path and receiver classes in embedded Play on Everon. Each route has 481 receiver positions one metre apart, with both antennas at sampled ground + 1.5 m, 46 MHz, 1 W, no additional conditions. Every route ran with 64, 128 and 256 interval caps for 11,544 evaluations per implementation. The physical receiver positions were calculated, without driving a character across the island.
 
-1. Compare two-peer callback history with isolated direct links, including weak speech, overlap, missing bodies, and a real relay. Record actual audibility separately. A missing callback cannot distinguish silence from failed delivery.
-2. Test path motion and frame-time tails with many distinct senders before enabling continuous listener evaluation. The warm isolated timings cannot establish a server capacity. Keep the grid and band sweep out of that loop.
-3. Trial measured cover and antenna state one variable at a time, beginning with cabin versus open ground and a stationary ridge crossing. Keep manual overrides for comparison. Leave reflection opt-in until transitions are convincing.
-4. Verify per-stream control upstream of the shared radio bus with simultaneous weak and clear speakers. Preserve native reach and avoid double attenuation. Leave the predictions observational until that experiment succeeds.
+For A–E, start with the stated eastward offset and vary receiver Z from −240 to +240 m relative to TX. For F–H, vary the eastward offset itself by −240 to +240 m. The first four routes use a 92 dB budget and the others 82 dB. Table values use the 128 cap. Start each route with fresh squelch.
+
+| Route | TX X, Z | East offset | Earlier max step | Revised max step |
+| --- | --- | ---: | ---: | ---: |
+| A | 1600, 5400 | 5000 m | 1.47 | 0.01 |
+| B | 4000, 8400 | 5000 m | 3.51 | 0.02 |
+| C | 4500, 6000 | 2000 m | 3.20 | 0.29 |
+| D | 5900, 4600 | 3500 m | 3.06 | 0.58 |
+| E | 2200, 5400 | 1000 m | 1.53 | 1.05 |
+| F | 3680, 7350 | 1200 m | 1.19 | 0.33 |
+| G | 5890, 7100 | 1000 m | 3.83 | 0.21 |
+| H | 6260, 4100 | 850 m | 1.51 | 1.15 |
+
+At 128 intervals the earlier second-edge calculation produced seven steps above 3 dB and 23 above 1 dB in 3,840 adjacent pairs. The revised calculation produced zero above 3 dB and three above 1 dB. The 99th percentile fell from 0.588 to 0.346 dB. The largest 128 versus 256 discrepancy fell from 3.80 to 1.45 dB. The one-pass calculation matched a two-pass implementation on all exported Hybrid losses and gate decisions. It preserves the 5.57 dB twin-crest distinction without time filtering or movement lag.
+
+The price is a change to some individual paths. Mean absolute difference was 0.82 dB, with 30 different gate states in 3,848 readings. On F the gate closed 20 m later, on G 10 m earlier. Both had one closure in each version. The earlier model’s discontinuities did not produce extra gate chatter in these particular runs. Deygout exceeded 3 dB on 122 steps. Single edge and Bullington had no steps above 1 dB but still miss the twin-crest distinction.
+
+### Multiple senders
+
+One virtual listener and up to 128 distinct transmitters. A golden-angle pattern distributed paths of roughly 0.5–4.7 km. Each moving batch shifted the listener 2 m and retuned all senders. The cached blocks held the listener fixed. Each run used 1,200 consecutive frame callbacks, two 100-frame blocks per condition in opposite orders. Excluded the first five and last frame per block to compare steady-state cost and the following interval. Times are measured with the millisecond system clock, so individual sub-millisecond results are quantized. Means below cover 188 frames per row.
+
+| Paths updated that frame | Full profile mean | Full p95 | Full max | Without spread mean |
+| --- | ---: | ---: | ---: | ---: |
+| 4 | 0.23 ms | 1 ms | 1 ms | 0.20 ms |
+| 16 | 1.03 ms | 1 ms | 2 ms | 0.81 ms |
+| 64 | 4.14 ms | 5 ms | 5 ms | 3.17 ms |
+| 128 | 8.22 ms | 9 ms | 10 ms | 6.43 ms |
+| 128 cached | 0.22 ms | 1 ms | 1 ms | 0.22 ms |
+
+Coverage now skips sorting terrain residuals when reflection is off. The profile retains the measurement. The active listener still tracks just one selected link. These tests isolate geometry and receiver cost and exclude audio routing, replication and UI. They are not a multiplayer capacity claim.
+
+**Burst versus distributed refresh.** A separate 1,800-frame run used 20 cycles per strategy and link count. Each cycle refreshed every link once, either on one frame or as evenly as possible across 15 frames. The script recorded and the analysis checked each actual frame’s scan count. Both strategies skipped the optional terrain spread calculation. These are simulated update schedules. Fifteen frames is 250 ms only at 60 fps.
+
+| Links | Scans per strategy | Peak jobs, burst / split | Peak ms, burst / split | Total ms, burst / split |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | 320 | 16 / 2 | 1 / 1 | 19 / 14 |
+| 64 | 1,280 | 64 / 5 | 5 / 1 | 74 / 78 |
+| 128 | 2,560 | 128 / 9 | 13 / 1 | 156 / 157 |
+
+Favor a time-based refresh queue for any future multi-link listener. Prioritize a newly audible sender, distribute subsequent refreshes, and measure the age of the oldest queued geometry. Splitting work reduces peaks at the cost of stale samples. Current diagnostics do not add a per-player queue or scan all players.
+
+### Receiver cover evidence
+
+The stock FarmHouse_E_1L01, LAV-25 and open M151A2 were temporarily spawned in the isolated test world. The farmhouse was elevated to separate interior geometry from terrain. Three passes compared the native audio callback with a 14 m upward trace. The two perpendicular 25-point lines were sampled at 1.6 m above the house origin. The upper control line was at 10 m. Positions include repeated points and boundaries.
+
+| Sample | Readings | Overhead hits | Nonzero native interior |
+| --- | ---: | ---: | ---: |
+| Two farmhouse lines | 150 | 87 | 75 |
+| Above roof | 75 | 0 | 0 |
+| LAV seats | 27 | 27 | 0 |
+| 8 m beside seats | 27 | 0 | 0 |
+
+All 279 callbacks returned. A roof and an acoustic room describe different things. Neither measures radio absorption. In Play the same held farmhouse path showed +1.40 dB with Auto RX and +15.40 dB with obstruction disabled. The M151A2 passenger seat received no cabin penalty, the LAV seat received 8 dB and dismount cleared it. An unavailable held receiver produced no snapshot row. Comparing the full grid with Auto RX and None changed zero cells, with 344 out of 624 virtual receivers reaching +3 dB in both cases. The local link's header did change, as intended.
+
+### Limits and next tests
+
+The local link is tracked at up to 4 Hz. A one-metre horizontal movement or a segment limit change triggers a terrain scan. Height changes over 0.1 m rebuild geometry from cached terrain. Retuning reuses both. With a 39 m step at 5 km, narrow ridges can be missed. Conversely, a small dip in a broad slope can count as a second crest. On the earlier 5 km look-ahead example the revised model found an extra 3.3 dB shoulder. Profile markers are sampled locations, not a reconstructed wave path.
+
+1. Compare two-peer callback history with isolated direct links, including weak speech, overlap, missing bodies and a real relay. Record actual audibility separately. Silence and failed delivery can both produce a blank callback window.
+2. Verify independent control upstream of the shared audio bus with simultaneous clear and weak speakers. Preserve native reach and avoid double attenuation. Actual VoN stays unchanged.
+3. Test material-specific differences, moving vehicles, windows and doors before changing any default. Auto RX ignores individual walls, vehicle materials, foliage and transmitter cover. It does not attempt to detect a rack’s external antenna. Keep reflection optional. No curvature or weather model is active.
+4. With real traffic, check time-to-first-prediction, frame-time tails and stale-link age while tracking only active talkers. Repeat on lower frame rates before setting a general work budget.

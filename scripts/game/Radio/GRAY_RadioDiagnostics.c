@@ -34,6 +34,8 @@ class GRAY_RadioDiagnostics
 	protected ref GRAY_RadioPath m_Path = new GRAY_RadioPath();
 	protected ref GRAY_RadioPlot m_Plot = new GRAY_RadioPlot();
 	protected ref GRAY_RadioStudy m_Study = new GRAY_RadioStudy();
+	protected ref GRAY_RadioCover m_CoverRequest;
+	protected float m_fCoverDue;
 	protected int m_iSetup;
 	protected bool m_bCallback;
 	protected int m_iMode;
@@ -81,7 +83,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RETURN, "", "Return power", conditions, "1 W,0.1 W,5 W,25 W");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_AERIAL, "", "Antenna match", conditions, "Flat,38 MHz,46 MHz,54 MHz");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TILT, "", "Polarization", conditions, "Aligned,45 deg,60 deg,Crossed");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_COVER, "", "Obstruction", conditions, "None,Brush 4 dB,Cabin 8 dB,Building 14 dB,Hull 24 dB");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_COVER, "", "Obstruction", conditions, "None,Brush 4 dB,Cabin 8 dB,Building 14 dB,Hull 24 dB,Auto RX");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_BOUNCE, "", "Ground reflection", conditions, "Off,Moderate,Strong");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_NOISE, "", "Noise floor (dBm)", conditions, "-110,-100,-90,-80");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RIVAL, "", "Rival at RX (dBm)", conditions, "None,-85,-70,-55,-40");
@@ -149,6 +151,7 @@ class GRAY_RadioDiagnostics
 		{
 			m_iMode = mode;
 			m_Study.Reset();
+			ResetCover();
 			m_bCallback = false;
 			m_iSender = 0;
 			m_iKHz = 0;
@@ -240,6 +243,57 @@ class GRAY_RadioDiagnostics
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void ResetCover()
+	{
+		m_CoverRequest = null;
+		m_Study.Link.AutoCover = GRAY_RadioCover.PENDING;
+		m_fCoverDue = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ProbeCover(IEntity body, float now, bool receiverChanged)
+	{
+		GRAY_RadioExperiment link = m_Study.Link;
+		if (link.Clutter != GRAY_RadioCover.AUTO_RX)
+		{
+			ResetCover();
+			return;
+		}
+
+		// A held path keeps the completed reading. Do not attach a new
+		// vehicle or room to a receiver we have since walked away from.
+		if (m_bHeld && receiverChanged)
+			ResetCover();
+		if (m_CoverRequest)
+		{
+			if (m_CoverRequest.State == GRAY_RadioCover.PENDING && now < m_fCoverDue + 500)
+				return;
+			link.AutoCover = m_CoverRequest.State;
+			if (link.AutoCover == GRAY_RadioCover.PENDING)
+				link.AutoCover = GRAY_RadioCover.UNKNOWN;
+			m_CoverRequest = null;
+		}
+		if (m_bHeld && link.AutoCover != GRAY_RadioCover.PENDING)
+			return;
+		if (m_bHeld && vector.DistanceSq(body.GetOrigin(), m_vEnd) >= 1)
+		{
+			link.AutoCover = GRAY_RadioCover.UNKNOWN;
+			return;
+		}
+		if (now < m_fCoverDue && !m_bHeld)
+			return;
+
+		m_fCoverDue = now + 500;
+		m_CoverRequest = new GRAY_RadioCover();
+		m_CoverRequest.Probe(body, m_Path.Listener);
+		if (m_CoverRequest.State != GRAY_RadioCover.PENDING)
+		{
+			link.AutoCover = m_CoverRequest.State;
+			m_CoverRequest = null;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Measure(IEntity body, float now)
 	{
 		int panel = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_PANEL);
@@ -275,6 +329,7 @@ class GRAY_RadioDiagnostics
 				if (previous != m_sSource || m_bValid || m_bDirty || save)
 					m_Plot.Status(m_sSource, panel, m_Study.ExportState);
 				m_bCallback = false;
+				ResetCover();
 				m_bValid = false;
 				m_bDirty = false;
 				m_bOpen = false;
@@ -302,11 +357,15 @@ class GRAY_RadioDiagnostics
 			tx = m_Path.Ground[0];
 		tx += heights[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_TX)];
 		float rx = m_vEnd[1] + heights[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RX)];
-		bool moved = sampled || Math.AbsFloat(tx - m_Path.Source[1]) > 0.1 || Math.AbsFloat(rx - m_Path.Listener[1]) > 0.1;
+		bool receiverChanged = Math.AbsFloat(rx - m_Path.Listener[1]) > 0.1;
+		bool moved = sampled || Math.AbsFloat(tx - m_Path.Source[1]) > 0.1 || receiverChanged;
 		if (moved)
 			m_Path.Analyze(tx, rx);
 
 		int setup = m_Study.Link.Configure();
+		int previousCover = m_Study.Link.AutoCover;
+		ProbeCover(body, now, receiverChanged);
+		bool coverChanged = previousCover != m_Study.Link.AutoCover;
 		bool changed = mhz != m_fMHz || budget != m_iBudget || model != m_iModel || setup != m_iSetup;
 		m_iSetup = setup;
 		if (moved || mhz != m_fMHz)
@@ -322,10 +381,16 @@ class GRAY_RadioDiagnostics
 		if (sampled)
 			m_iLastMs = elapsed;
 		if (save == 1 || save == 2)
-			m_Study.Export(m_Path, now, nativeQ, save);
+		{
+			int cover = m_Study.Link.AutoCover;
+			if (m_Study.Link.Clutter == GRAY_RadioCover.AUTO_RX && (cover == GRAY_RadioCover.PENDING || cover == GRAY_RadioCover.UNKNOWN))
+				m_Study.ExportState = "No RX sample";
+			else
+				m_Study.Export(m_Path, now, nativeQ, save);
+		}
 		int radii[4] = {1000, 500, 2000, 5000};
 		int radius = radii[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RADIUS)];
-		bool update = changed || moved || switched || !m_bValid;
+		bool update = changed || moved || switched || !m_bValid || coverChanged;
 		if (panel == 7 && (update || radius != m_Study.Radius))
 		{
 			m_Study.StartGrid(m_Path, rx - m_vEnd[1], limit, radius);
