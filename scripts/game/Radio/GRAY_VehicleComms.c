@@ -11,8 +11,11 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0", UIWidgets.CheckBox, "Allow cargo seats on intercom as well as crew")]
 	bool PassengerIntercom;
 
-	[Attribute("6", UIWidgets.Slider, "Number of intercom channels", "1 6 1")]
-	int Channels;
+	[Attribute("{832B3141D5C522A9}Prefabs/Radio_VoiceIntercom.et", UIWidgets.ResourcePickerThumbnail, "Intercom prefab with one transceiver and six channels", "et")]
+	ResourceName IntercomRadio;
+
+	[Attribute("0", UIWidgets.EditBox, "Intercom range override in metres. Zero uses the selected radio.")]
+	int IntercomRange;
 
 	[Attribute("1", UIWidgets.Slider, "Initial intercom channel", "1 6 1")]
 	int InitialChannel;
@@ -26,7 +29,13 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0", UIWidgets.EditBox, "Initial rack frequency in kHz. Zero uses the faction frequency.")]
 	int RackFrequency;
 
-	[Attribute("20000", UIWidgets.EditBox, "Rack transmit range in metres")]
+	[Attribute("0", UIWidgets.EditBox, "Second rack frequency in kHz. Zero chooses a distinct model preset.")]
+	int RackSecondFrequency;
+
+	[Attribute("{AF764BDE995E8727}Prefabs/Radio_VoiceRack.et", UIWidgets.ResourcePickerThumbnail, "Rack endpoint prefab (VoiceRack, VoiceANPRC68 or VoiceR148)", "et")]
+	ResourceName RackRadio;
+
+	[Attribute("0", UIWidgets.EditBox, "Rack range override in metres. Zero uses the selected radio.")]
 	int RackRange;
 
 	[Attribute("0", UIWidgets.CheckBox, "Allow an exterior intercom connection at assigned interaction points")]
@@ -38,7 +47,7 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("3", UIWidgets.Slider, "Maximum distance from the connection point in metres", "1 10 0.5")]
 	float CableLength;
 
-	protected int m_Tuned;
+	protected ref array<int> m_Tuned = {};
 	protected string m_Network;
 
 	string IntercomKey()
@@ -60,22 +69,39 @@ class GRAY_VehicleComms : ScriptComponent
 		return null;
 	}
 
-	// A rack has one dial. A newly connected seat reads the stored setting.
-	int RackDial(SCR_Faction faction, int change = 0)
+	// Each transceiver has its own shared setting. Secondary dials start
+	// on the radio model's preset, not a second copy of the faction net.
+	int RackDial(string key, int index, BaseTransceiver tx, int first, int change = 0)
 	{
-		string key = faction.GetFactionRadioEncryptionKey();
-		if (key != m_Network || !m_Tuned)
+		if (key != m_Network)
 		{
 			m_Network = key;
-			m_Tuned = RackFrequency;
-			if (m_Tuned <= 0)
-				m_Tuned = faction.GetFactionRadioFrequency();
-			if (m_Tuned <= 0)
-				m_Tuned = 32000;
+			m_Tuned.Clear();
 		}
-		else if (change > 0)
-			m_Tuned = change;
-		return Math.ClampInt(m_Tuned, 1, 999999);
+		if (index >= m_Tuned.Count())
+			m_Tuned.Resize(index + 1);
+		int wanted = m_Tuned[index];
+		if (change > 0)
+			wanted = change;
+		if (!wanted && index == 0)
+		{
+			wanted = RackFrequency;
+			if (wanted <= 0)
+				wanted = first;
+		}
+		bool initial = wanted <= 0;
+		if (index == 1 && initial)
+			wanted = RackSecondFrequency;
+		if (wanted < tx.GetMinFrequency() || wanted > tx.GetMaxFrequency())
+			wanted = tx.GetFrequency();
+		if (index == 1 && initial && RackSecondFrequency <= 0 && wanted == m_Tuned[0])
+		{
+			wanted = tx.GetMinFrequency();
+			if (wanted == m_Tuned[0])
+				wanted = tx.GetMaxFrequency();
+		}
+		m_Tuned[index] = wanted;
+		return wanted;
 	}
 
 	static GRAY_VehicleComms Connected(IEntity body, out bool cargo)
@@ -115,11 +141,15 @@ class GRAY_VehicleEndpointClass : ScriptComponentClass
 class GRAY_VehicleEndpoint : ScriptComponent
 {
 	static const int BASE = 710000;
-	static const ResourceName HEADSET = "{832B3141D5C522A9}prefabs/Radio_VoiceIntercom.et";
-	static const ResourceName RACK = "{AF764BDE995E8727}prefabs/Radio_VoiceRack.et";
+	static const int CHANNELS = 6;
 
 	[Attribute("0", UIWidgets.CheckBox, "Rack instead of intercom")]
 	bool m_bRack;
+
+	static string ChannelName(int frequency)
+	{
+		return "CH" + (frequency - BASE + 1).ToString();
+	}
 
 	static GRAY_VehicleEndpoint From(BaseTransceiver tx)
 	{
@@ -168,7 +198,7 @@ modded class SCR_PlayerController
 	protected GRAY_VehicleComms m_GRAYStation;
 	protected BaseRadioComponent m_GRAYHeadset;
 	protected BaseRadioComponent m_GRAYRack;
-	protected int m_GRAYLastDial;
+	protected ref array<int> m_GRAYLastDial = {};
 	protected UserActionContext m_GRAYExternalIC;
 	protected UserActionContext m_GRAYExternalRack;
 	protected bool m_GRAYOutside;
@@ -264,7 +294,7 @@ modded class SCR_PlayerController
 		GRAY_CheckStation();
 	}
 
-	protected BaseRadioComponent GRAY_IssueRadio(IEntity body, ResourceName prefab, string key, int frequency, int range)
+	protected BaseRadioComponent GRAY_IssueRadio(IEntity body, ResourceName prefab, string key, int frequency, int range, bool rack)
 	{
 		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(body.FindComponent(InventoryStorageManagerComponent));
 		if (!inventory || key.IsEmpty())
@@ -272,21 +302,56 @@ modded class SCR_PlayerController
 		EntitySpawnParams params = new EntitySpawnParams();
 		params.TransformMode = ETransformMode.WORLD;
 		params.Transform[3] = body.GetOrigin();
-		IEntity item = GetGame().SpawnEntityPrefab(Resource.Load(prefab), body.GetWorld(), params);
+		// Use the light vehicle version for supported stock radio selections.
+		if (rack && prefab == "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et")
+			prefab = "{96BD2D219F010201}Prefabs/Radio_VoiceANPRC68.et";
+		if (rack && prefab == "{E1A5D4B878AA8980}Prefabs/Items/Equipment/Radios/Radio_R148.et")
+			prefab = "{96BD2D219F010202}Prefabs/Radio_VoiceR148.et";
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+		{
+			m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 3000;
+			return null;
+		}
+		IEntity item = GetGame().SpawnEntityPrefab(resource, body.GetWorld(), params);
 		if (!item)
 			return null;
 		BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
-		if (radio && radio.TransceiversCount() == 1)
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
+		bool valid = radio && endpoint && endpoint.m_bRack == rack && radio.TransceiversCount() > 0;
+		if (valid && !rack)
 		{
-			radio.SetEncryptionKey(key);
-			radio.SetPower(true);
-			BaseTransceiver tx = radio.GetTransceiver(0);
-			tx.SetFrequency(frequency);
-			tx.SetRange(Math.ClampInt(range, 1, 65504));
-			tx.SetMuteState(false);
-			if (inventory.TryInsertItem(item))
-				return radio;
+			BaseTransceiver headset = radio.GetTransceiver(0);
+			valid = radio.TransceiversCount() == 1 && headset && headset.GetMinFrequency() == GRAY_VehicleEndpoint.BASE
+				&& headset.GetMaxFrequency() == GRAY_VehicleEndpoint.BASE + GRAY_VehicleEndpoint.CHANNELS - 1 && headset.GetFrequencyResolution() == 1;
 		}
+		if (!valid)
+		{
+			PrintFormat("Voice Slider requires a matching vehicle endpoint on %1", prefab, LogLevel.WARNING);
+			m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 30000;
+			SCR_EntityHelper.DeleteEntityAndChildren(item);
+			return null;
+		}
+		radio.SetEncryptionKey(key);
+		radio.SetPower(true);
+		if (rack)
+			m_GRAYLastDial.Resize(radio.TransceiversCount());
+		for (int i = 0; i < radio.TransceiversCount(); i++)
+		{
+			BaseTransceiver tx = radio.GetTransceiver(i);
+			if (rack)
+			{
+				tx.SetFrequency(m_GRAYStation.RackDial(key, i, tx, frequency));
+				m_GRAYLastDial[i] = tx.GetFrequency();
+			}
+			else
+				tx.SetFrequency(frequency);
+			if (range > 0)
+				tx.SetRange(Math.ClampInt(range, 1, 65504));
+			tx.SetMuteState(false);
+		}
+		if (inventory.TryInsertItem(item))
+			return radio;
 		m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 3000;
 		SCR_EntityHelper.DeleteEntityAndChildren(item);
 		return null;
@@ -322,7 +387,7 @@ modded class SCR_PlayerController
 		m_GRAYExternalIC = null;
 		m_GRAYExternalRack = null;
 		m_GRAYRetry = 0;
-		m_GRAYLastDial = 0;
+		m_GRAYLastDial.Clear();
 	}
 
 	protected void GRAY_CheckStation()
@@ -361,15 +426,8 @@ modded class SCR_PlayerController
 		}
 		if (headset && !m_GRAYHeadset && now >= m_GRAYRetry)
 		{
-			int channel = Math.ClampInt(station.InitialChannel, 1, station.Channels);
-			m_GRAYHeadset = GRAY_IssueRadio(body, GRAY_VehicleEndpoint.HEADSET, station.IntercomKey(), GRAY_VehicleEndpoint.BASE + channel - 1, 60);
-		}
-		if (m_GRAYHeadset)
-		{
-			BaseTransceiver ic = m_GRAYHeadset.GetTransceiver(0);
-			int channelIndex = ic.GetFrequency() - GRAY_VehicleEndpoint.BASE;
-			if (channelIndex < 0 || channelIndex >= station.Channels)
-				ic.SetFrequency(GRAY_VehicleEndpoint.BASE);
+			int channel = Math.ClampInt(station.InitialChannel, 1, GRAY_VehicleEndpoint.CHANNELS);
+			m_GRAYHeadset = GRAY_IssueRadio(body, station.IntercomRadio, station.IntercomKey(), GRAY_VehicleEndpoint.BASE + channel - 1, station.IntercomRange, false);
 		}
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
 		if (mic)
@@ -393,17 +451,20 @@ modded class SCR_PlayerController
 		{
 			if (now < m_GRAYRetry)
 				return;
-			m_GRAYLastDial = station.RackDial(faction);
-			m_GRAYRack = GRAY_IssueRadio(body, GRAY_VehicleEndpoint.RACK, faction.GetFactionRadioEncryptionKey(), m_GRAYLastDial, station.RackRange);
+			m_GRAYRack = GRAY_IssueRadio(body, station.RackRadio, faction.GetFactionRadioEncryptionKey(), faction.GetFactionRadioFrequency(), station.RackRange, true);
 			return;
 		}
-		BaseTransceiver tx = m_GRAYRack.GetTransceiver(0);
-		int current = tx.GetFrequency();
-		int changed;
-		if (current != m_GRAYLastDial)
-			changed = current;
-		m_GRAYLastDial = station.RackDial(faction, changed);
-		if (current != m_GRAYLastDial)
-			tx.SetFrequency(m_GRAYLastDial);
+		for (int i = 0; i < m_GRAYRack.TransceiversCount(); i++)
+		{
+			BaseTransceiver tx = m_GRAYRack.GetTransceiver(i);
+			int current = tx.GetFrequency();
+			int changed = 0;
+			if (current != m_GRAYLastDial[i])
+				changed = current;
+			int dial = station.RackDial(m_GRAYRack.GetEncryptionKey(), i, tx, current, changed);
+			if (current != dial)
+				tx.SetFrequency(dial);
+			m_GRAYLastDial[i] = tx.GetFrequency();
+		}
 	}
 }

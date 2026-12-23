@@ -8,14 +8,19 @@ Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compar
 | --- | --- | --- |
 | Intercom / Rack | Both on | Enable each service independently |
 | PassengerIntercom / PassengerRack | Both off | Include cargo seats for that service. Crew means pilot, driver and turret slots |
-| Channels / InitialChannel | 6 / 1 | One intercom entry with 1–6 selectable channels |
-| RackFrequency / RackRange | 0 / 20000 | Initial frequency in kHz, range in metres. Zero frequency uses the vehicle faction frequency, then 32000 if unspecified |
+| IntercomRadio / InitialChannel | VoiceIntercom / 1 | Exactly one G-menu entry with CH1 through CH6. InitialChannel selects the starting channel |
+| IntercomRange | 0 | Use the prefab range (60 m) or specify a positive override in metres |
+| RackRadio | VoiceRack | One dial at 20 km by default. AN/PRC-68 and R-148 each provide two independent dials at 1.3 km |
+| RackRange | 0 | Use each transceiver’s preset range or specify a positive override in metres |
+| RackFrequency / RackSecondFrequency | 0 / 0 | Initial frequencies in kHz. Zero uses the faction net on the first dial and a distinct preset on the second. Out-of-band values fall back to the model preset |
 | ExternalIntercom / ExternalRack | Both off | Permit the matching action outside the vehicle |
 | CableLength | 3 m | Disconnect beyond the attached point, checked every 250 ms |
 
-The vehicle replication ID determines the intercom key. Matching channel numbers on different vehicles do not link them. The rack uses the vehicle faction, falling back to the operator's affiliation on unassigned vehicles. Its dial is shared across seats and remains set after everyone exits. Each operator has a native radio endpoint. There is no exclusive transmit lock. Stock faction transmission restrictions still apply to the rack.
+The vehicle replication ID determines the intercom key. Matching channel numbers on different vehicles do not link them. The rack uses the vehicle faction, falling back to the operator's affiliation on unassigned vehicles. Each dial is shared across seats and remains set after everyone exits. Each operator has a native radio endpoint. There is no exclusive transmit lock. Stock faction transmission restrictions still apply to the rack.
 
-**Controls.** Open the normal G menu. Tune Intercom to the same channel as the other users. T uses a powered headset, including when the selected radio is a handheld or rack. Caps Lock transmits on the selected entry. The engine uses one transmitter at a time. Switching the headset off restores proximity speech. While it is powered the character's proximity copy is suppressed, including during external radio PTT. Entry alone never opens the mic. The rack follows normal group tuning and uses 100 kHz fine adjustments.
+**Controls.** Open the normal G menu. Tune Intercom to the same channel as the other users. T uses a powered headset, including when the selected radio is a handheld or rack. Caps Lock transmits on the selected entry. The engine uses one transmitter at a time. Switching the headset off restores proximity speech. While it is powered the character's proximity copy is suppressed, including during external radio PTT. Entry alone never opens the mic. The default rack uses 100 kHz fine adjustments. The two stock models use their native 200 kHz steps. Intercom uses momentary T even on a double tap. Caps Lock takes priority on overlap. Release Caps Lock while holding T to return to intercom.
+
+For RackRadio choose Radio_VoiceRack.et, the stock Radio_ANPRC68.et or Radio_R148.et, or a compatible custom rack. Stock selections use the corresponding lightweight Voice Slider prefab so they do not add loadout weight. For custom versions derive from a matching Voice Slider radio and retain GRAY_VehicleEndpoint. Intercom requires one transceiver with 710000–710005 kHz at 1 kHz steps. These internal frequencies display as CH1–CH6.
 
 ### Exterior actions
 

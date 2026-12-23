@@ -73,7 +73,7 @@ modded class SCR_VONEntryRadio
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
 		if (!endpoint || endpoint.m_bRack)
 		{
-			if (endpoint)
+			if (endpoint && m_RadioTransceiver.GetFrequencyResolution() == 1)
 				modifier *= 100;
 			super.AdjustEntryModif(modifier);
 			return;
@@ -83,8 +83,9 @@ modded class SCR_VONEntryRadio
 		if (!station)
 			return;
 		int index = m_RadioTransceiver.GetFrequency() - GRAY_VehicleEndpoint.BASE;
-		index = Math.ClampInt(index + modifier, 0, station.Channels - 1);
+		index = Math.ClampInt(index + modifier, 0, GRAY_VehicleEndpoint.CHANNELS - 1);
 		m_iFrequency = GRAY_VehicleEndpoint.BASE + index;
+		m_sText = GRAY_VehicleEndpoint.ChannelName(m_iFrequency);
 		if (modifier != 0 && IsUsable())
 			m_RadioTransceiver.SetFrequency(m_iFrequency);
 	}
@@ -103,9 +104,31 @@ modded class SCR_VONEntryRadio
 			else
 			{
 				SetChannelText("Intercom");
-				SetFrequencyTextOverwrite("Channel " + (m_iFrequency - GRAY_VehicleEndpoint.BASE + 1).ToString());
+				SetFrequencyTextOverwrite(GRAY_VehicleEndpoint.ChannelName(m_iFrequency));
 			}
 		}
 		super.Update();
+		if (endpoint && !endpoint.m_bRack)
+		{
+			SCR_VONEntryComponent row = SCR_VONEntryComponent.Cast(m_EntryComponent);
+			if (row)
+				row.SetTransceiverText(string.Empty);
+		}
+	}
+}
+
+// Native transmit/receive overlays format the raw kHz value independently
+// of the G menu. Keep all stock state, timing and visibility decisions.
+modded class SCR_VonDisplay
+{
+	override protected bool UpdateTransmission(TransmissionData data, BaseTransceiver radioTransceiver, int frequency, bool IsReceiving)
+	{
+		bool shown = super.UpdateTransmission(data, radioTransceiver, frequency, IsReceiving);
+		if (!shown || data.m_bIsAdditional || !data.m_Widgets)
+			return shown;
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioTransceiver);
+		if (endpoint && !endpoint.m_bRack && data.m_Widgets.m_wFrequency)
+			data.m_Widgets.m_wFrequency.SetText(GRAY_VehicleEndpoint.ChannelName(frequency));
+		return shown;
 	}
 }

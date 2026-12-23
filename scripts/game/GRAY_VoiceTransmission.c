@@ -1,5 +1,8 @@
 modded class SCR_VONController
 {
+	protected bool m_GRAYDirectHeld;
+	protected bool m_GRAYRadioHeld;
+
 	// Keep the native DIRECT press/release lifecycle and the selected external
 	// radio. Only the physical transmitter for this press changes.
 	protected BaseTransceiver GRAY_IntercomTx()
@@ -19,19 +22,84 @@ modded class SCR_VONController
 		return null;
 	}
 
-	// The engine accepts one active transmitter. Give the radio priority
-	// while Caps Lock is held and restore a still-held direct press on release.
+	// Intercom is momentary. Ignore the native double-tap latch only while
+	// connected and track which key actually owns capture across overlaps.
+	override protected void ActionVONProximityToggle(float value, EActionTrigger reason = EActionTrigger.UP)
+	{
+		if (!m_VONComp || !m_VONComp.GRAY_OnIntercom())
+			super.ActionVONProximityToggle(value, reason);
+	}
+
+	override protected void ActionVONProximity(float value, EActionTrigger reason = EActionTrigger.UP)
+	{
+		if (m_VONComp && m_VONComp.GRAY_OnIntercom())
+		{
+			m_GRAYDirectHeld = reason != EActionTrigger.UP;
+			if (m_GRAYRadioHeld)
+				return;
+			if (!m_GRAYDirectHeld)
+			{
+				if (m_eVONType == EVONTransmitType.DIRECT)
+					DeactivateVON();
+				return;
+			}
+		}
+		super.ActionVONProximity(value, reason);
+	}
+
+	protected bool GRAY_DirectStillHeld()
+	{
+		return m_GRAYDirectHeld && m_InputManager && m_InputManager.IsActionActive(ACTION_DIRECT);
+	}
+
 	override protected void ActionVONBroadcast(float value, EActionTrigger reason = EActionTrigger.UP)
 	{
-		bool resume = reason == EActionTrigger.UP && m_bIsActive && m_eVONType != EVONTransmitType.DIRECT
-			&& m_VONComp && m_VONComp.GRAY_OnIntercom() && m_InputManager && m_InputManager.IsActionActive(ACTION_DIRECT);
-		super.ActionVONBroadcast(value, reason);
-		if (resume && !m_bIsActive && !m_bIsDisabled && !m_bIsPauseDisabled && GRAY_IntercomTx())
+		if (!m_VONComp || !m_VONComp.GRAY_OnIntercom())
+		{
+			super.ActionVONBroadcast(value, reason);
+			return;
+		}
+		if (reason != EActionTrigger.UP)
+		{
+			// A disabled channel normally falls back to proximity. Do not
+			// start an untracked intercom press on a failed radio request.
+			if (m_eLifeState != ECharacterLifeState.ALIVE || (m_ActiveEntry && !m_ActiveEntry.IsUsable()))
+				return;
+			super.ActionVONBroadcast(value, reason);
+			m_GRAYRadioHeld = m_bIsActive && m_eVONType != EVONTransmitType.DIRECT;
+			if (!m_GRAYRadioHeld && !m_GRAYDirectHeld && m_bIsActive)
+				DeactivateVON();
+			if (!m_GRAYRadioHeld && m_GRAYDirectHeld)
+				m_sActiveHoldAction = ACTION_DIRECT;
+			return;
+		}
+		if (!m_GRAYRadioHeld)
+			return;
+		m_GRAYRadioHeld = false;
+		DeactivateVON();
+		if (GRAY_DirectStillHeld()
+			&& !m_bIsDisabled && !m_bIsPauseDisabled && GRAY_IntercomTx())
 			super.ActionVONProximity(1, EActionTrigger.DOWN);
+	}
+
+	override void Update(float timeSlice)
+	{
+		super.Update(timeSlice);
+		if (!m_GRAYRadioHeld && !m_GRAYDirectHeld)
+			return;
+		if (!m_bIsActive || !m_VONComp || !m_VONComp.GRAY_OnIntercom() || m_bIsDisabled || m_bIsPauseDisabled || m_bIsUnconscious)
+		{
+			GRAY_StopForRouteChange();
+			return;
+		}
+		if (m_GRAYRadioHeld && m_GRAYDirectHeld && !m_InputManager.IsActionActive(ACTION_DIRECT))
+			m_GRAYDirectHeld = false;
 	}
 
 	void GRAY_StopForRouteChange()
 	{
+		m_GRAYRadioHeld = false;
+		m_GRAYDirectHeld = false;
 		if (m_bIsActive || m_bIsToggledDirect || m_bIsLongRangeToggled)
 			ResetVON();
 	}
