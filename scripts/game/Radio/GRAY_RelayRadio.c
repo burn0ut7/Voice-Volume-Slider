@@ -459,13 +459,18 @@ modded class SCR_PlayerController
 
 	// Voice callbacks continue to drive the speech mix. Effect playback has
 	// its own short-lived routes created only on delivery of actual sounds.
-	void RelayReceive(int id, BaseTransceiver channel, int freq)
+	void RelayReceive(int id, BaseTransceiver channel, int freq, float quality = 0)
 	{
 		if (!channel || !channel.GetRadio() || !channel.GetRadio().IsPowered() || channel.GetFrequency() != freq || channel.IsMuted() || this != GetGame().GetPlayerController() || id == GetPlayerId())
 			return;
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (slider)
+		{
+#ifdef ENABLE_DIAG
+			slider.GRAY_ObserveRadio(id, channel, freq, quality);
+#endif
 			slider.ReceiveFrequency(channel, id, channel.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
+		}
 	}
 
 	protected GRAY_HeardRadio EffectRoute(int id, BaseTransceiver channel, int freq)
@@ -617,6 +622,6 @@ modded class SCR_VoNComponent
 		super.OnReceive(playerId, isSenderEditor, receiver, frequency, quality);
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (pc && receiver && !isSenderEditor)
-			pc.RelayReceive(playerId, receiver, frequency);
+			pc.RelayReceive(playerId, receiver, frequency, quality);
 	}
 }

@@ -72,6 +72,16 @@ class Gray_VoiceSlider : ScriptComponent
 	protected int m_HudFrequency;
 	protected BaseTransceiver m_AdjustedRadio;
 	protected IEntity m_Listener;
+#ifdef ENABLE_DIAG
+	protected ref GRAY_RadioDiagnostics m_RadioDiagnostics;
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_ObserveRadio(int sender, BaseTransceiver dial, int frequency, float quality)
+	{
+		if (m_RadioDiagnostics)
+			m_RadioDiagnostics.Observe(sender, dial, frequency, quality);
+	}
+#endif
 
 	override protected void OnPostInit(IEntity owner)
 	{
@@ -112,6 +122,11 @@ class Gray_VoiceSlider : ScriptComponent
 			ReadInput(input, body);
 
 		float now = GetGame().GetWorld().GetWorldTime();
+#ifdef ENABLE_DIAG
+		if (!m_RadioDiagnostics)
+			m_RadioDiagnostics = new GRAY_RadioDiagnostics();
+		m_RadioDiagnostics.Update(body, now);
+#endif
 		if (now >= m_NextMix)
 		{
 			m_NextMix = now + 75;
@@ -674,6 +689,13 @@ class Gray_VoiceSlider : ScriptComponent
 
 	protected void ReleaseMix()
 	{
+#ifdef ENABLE_DIAG
+		if (m_RadioDiagnostics)
+		{
+			m_RadioDiagnostics.Close();
+			m_RadioDiagnostics = null;
+		}
+#endif
 		foreach (int id, GRAY_SpeakerGain entry : m_Speakers)
 			entry.Release();
 
