@@ -42,6 +42,7 @@ class Gray_VoiceSlider : ScriptComponent
 		{
 			ReleaseMix();
 			m_Listener = body;
+			m_Applied = -1;
 			m_NextMix = 0;
 		}
 
@@ -250,17 +251,19 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_Receiving.IsEmpty())
 			level = RadioLevel(m_LastFrequency);
 
-		ApplyEar(ear);
-		ApplyRadio(level);
+		ApplyRadio(level, ear);
 	}
 
-	protected void ApplyEar(GRAY_EarRouting ear)
+	// The stereo bus uses channel gains. Feed each ear its final level.
+	protected void ApplyRadio(int level, GRAY_EarRouting ear)
 	{
-		if (m_AppliedEar == ear)
+		if (level == m_Applied && ear == m_AppliedEar)
 			return;
 
-		float left = 1;
-		float right = 1;
+		// A 0.5 channel value measured about 0.71 of full amplitude.
+		float gain = level * 0.1;
+		float left = gain * gain;
+		float right = left;
 		if (ear == GRAY_EarRouting.LEFT)
 			right = 0;
 		else if (ear == GRAY_EarRouting.RIGHT)
@@ -273,23 +276,11 @@ class Gray_VoiceSlider : ScriptComponent
 			if (!AudioSystem.SetVariableByName("GRAY_RadioLeft", left, VARIABLES))
 				return;
 		}
-
-		if (AudioSystem.SetVariableByName("GRAY_RadioRight", right, VARIABLES))
-			m_AppliedEar = ear;
-	}
-
-	protected void ApplyRadio(int level)
-	{
-		if (level == m_Applied)
+		if (!AudioSystem.SetVariableByName("GRAY_RadioRight", right, VARIABLES))
 			return;
-		if (!AudioSystem.SetVariableByName("GRAY_RadioGain", level * 0.1, VARIABLES))
-		{
-			if (!AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp"))
-				return;
-			if (!AudioSystem.SetVariableByName("GRAY_RadioGain", level * 0.1, VARIABLES))
-				return;
-		}
+
 		m_Applied = level;
+		m_AppliedEar = ear;
 	}
 
 	// Poll even while inaudible. A silent stream may never reach OnReceive.
@@ -369,8 +360,7 @@ class Gray_VoiceSlider : ScriptComponent
 		m_LastFrequency = 0;
 		m_HudFrequency = 0;
 		m_AdjustedRadio = null;
-		ApplyEar(GRAY_EarRouting.CENTER);
-		ApplyRadio(10);
+		ApplyRadio(10, GRAY_EarRouting.CENTER);
 	}
 
 	override void OnDelete(IEntity owner)

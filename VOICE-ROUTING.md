@@ -24,7 +24,7 @@ One per-character marker carries both gain and language state in either vehicle 
 
 ## Radio and nearby events
 
-The slider uses received frequency even when a body is missing. Reforger exposes one shared voice gain in this graph. During simultaneous reception the lowest level among frequencies heard in the previous 250 ms wins. This avoids one channel turning up a muted channel, but also turns down the other speaker during overlap. A change of receiving frequency can briefly retain the previous gain until the callback. Native mute, power, encryption and direct speech settings are left alone.
+The slider uses received frequency even when a body is missing. Radio speech shares one stereo bus. Its left and right channel controls receive the squared slider fraction for enabled ears and zero for disabled ears. A channel input of 0.25 measured about half the full output amplitude. During simultaneous reception the lowest level among frequencies heard in the previous 250 ms wins. This avoids one channel turning up a muted channel, but also turns down the other speaker during overlap. A change of receiving frequency can briefly retain the previous gain until the callback. Native mute, power, encryption and direct speech settings are left alone.
 
 When overlapping frequencies have different ear settings, shared radio speech plays in both ears until only one route remains. Each relayed combat event receives its own left and right gains when playback starts. Changing the ear affects subsequent events.
 
@@ -78,6 +78,10 @@ For actual group delivery, use dedicated tuned transceivers for each audience an
 
 Babel and this slider both need the character VoN Filename and the same carrier signal. Keep them separate during evaluation. For integration use one graph and one owner encoding gain and language together. Test vehicle transitions and any competing signal writers first. An engine-provided per-stream input keyed by sender ID or a server recipient filter would remove the main limitations.
 
+## Peer Tool stereo checks
+
+Meter87 used a stock voice sample in a copy of the radio graph with direct playback disconnected. The variable, bus and shader sections matched production. The test used the production controls and supplied receive frequencies in script. On the Workbench host and connected peer, the 50% setting measured 51.1% and 48.8% of full amplitude. Mute measured zero on both. Switching from 32 MHz at 100% in both ears to 41 MHz at 10% in the left ear and back restored each setting. The amplitude meter combines both channels. A live microphone and headphones are still needed to verify physical left and right orientation.
+
 ## Current HUD checks
 
 * Language-Minimum-Verified.txt records simulated transmission in Workbench. English and German appeared while speaking. Idle, disabled and unconfigured cases cleared the field. The six profile cutoffs measured zero and scrolling below Quiet stayed at 5 m.
@@ -113,7 +117,7 @@ On Everon the server measured 13,111.8 m separation and reported 50,000 m radio 
 
 The older a38168b receive hook wrote a shared ChannelVolume on every event. Its lookup returned unity for a null receiver. A direct event could therefore reset an ongoing radio mix. Only listener controls and lifecycle cleanup write the new shared radio gain. This is a single listener setting across channels.
 
-In embedded Play a generated steady source through the radio processing chain stayed at unity with variable node 92175 despite correct script readback. Node 93214 tracked the requested changes on the same bus. Preserve this tested reference and its live update flag. The engine reason for the difference is unknown. Both shaders have a parallel silent startup sample so zero does not require shutting off reception.
+In embedded Play a generated steady source through the radio processing chain stayed at unity with variable node 92175 despite correct script readback. Node 93214 tracked the requested changes on the same bus. This result applied to the earlier mono bus. The current stereo bus uses live inputs 2 and 3 with variable nodes 104478 and 105502. The legacy GRAY_RadioGain variable remains available for old meter projects and does not control stereo playback. The engine reason for the difference is unknown. Both shaders have a parallel silent startup sample so zero does not require shutting off reception.
 
 With a copy of the slider variable config and test-only meters, the isolated radio branch measured zero on startup, 0.054-0.057 at half gain, zero again and 0.079-0.083 at full gain. A second mix with a parallel unattenuated voice path stayed around 0.055 during both zero windows, matching the unchanged reference. These are engine meter readings, not linear PCM samples. The two-client overlap retest placed players about 2 m apart. During one radio transmission the listener heard both paths, then nearby speech alone, then both again. The receiver reported gain zero and native mute off during the middle interval. Combined output stayed active for all 90 readings in the three windows ending during mute. This confirms continued voice alongside the listening report. The combined meter cannot independently quantify radio leakage. In the approach test the receiver started logging before placement completed. The first two readings were at 1 m. The remaining distances went from 150 m to 2 m and back to 150 m. Radio gain read 0.5 throughout those changes and reached 1 only at the scheduled nine-second change. The listener heard the increase but could not distinguish the direct contribution. The meter covers the combined output, so this confirms control stability only.
 
