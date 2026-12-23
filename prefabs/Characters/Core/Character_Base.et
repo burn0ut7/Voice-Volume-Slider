@@ -9,13 +9,13 @@ SCR_ChimeraCharacter {
     GRAY_Voice "{69610744A475CF75}" {
      m_fDistance 5
      m_fSoundFalloffPower 1.2
-     m_fVolumeMultiplier 0.75
+     m_fVolumeMultiplier 0.30
      m_sMode "QUIET"
     }
     GRAY_Voice "{D2F4B31865A2BD34}" {
      m_fDistance 20
      m_fSoundFalloffPower 1.2
-     m_fVolumeMultiplier 0.9
+     m_fVolumeMultiplier 0.60
      m_sMode "LOW"
     }
     GRAY_Voice "{69610744A4E7C883}" {

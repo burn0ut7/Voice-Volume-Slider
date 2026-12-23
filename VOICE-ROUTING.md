@@ -11,12 +11,14 @@
 
 | Mode | Maximum range | Gain through 3 m | Falloff exponent |
 | --- | ---: | ---: | ---: |
-| Quiet | 5 m | 0.75 | 1.2 |
-| Low | 20 m | 0.90 | 1.2 |
+| Quiet | 5 m | 0.30 | 1.2 |
+| Low | 20 m | 0.60 | 1.2 |
 | Normal (default) | 40 m | 1.00 | 1.2 |
 | Raised | 60 m | 1.05 | 1.2 |
 | Loud | 80 m | 1.15 | 1.2 |
 | Yell | 100 m | 1.25 | 1.2 |
+
+The gain column lists mixer inputs. In the Range88 Workbench check a stock voice sample at simulated 1 m measured 55%, 78%, 100% and 112% of the Normal peak for Quiet, Low, Normal and Yell. Quiet held through 3 m and fell to 39% of close Normal at 4 m. Normal measured 71% at 20 m, 45% at 30 m and 22% at 38 m. Yell measured 74% at 50 m, 50% at 75 m and 22% at 95 m. All four measured zero at their cutoffs.
 
 The character prefab owns these profiles. The direct shader keeps its amplitude range flat through 125 m. Script computes distance gain every 75 ms, holding the close level through the smaller of 3 m and 60% of the radius. Beyond that it multiplies the close gain by the remaining fraction of the fade raised to the profile exponent. The signal converter uses steps of 0.05, so the last fraction of a fade can round to silence before the cutoff. Scrolling down stops at 5 m. Direct speech reaches zero at the selected cutoff. Radio mute remains independent. Radio volume is separate. Vanilla spatial positioning, occlusion and the server's maximum speech delivery radius still apply.
 
