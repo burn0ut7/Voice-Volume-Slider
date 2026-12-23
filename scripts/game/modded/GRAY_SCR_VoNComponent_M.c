@@ -83,21 +83,31 @@ modded class SCR_VoNComponent
 		if (!profile || profile.GetDistance() <= 0)
 			return 0;
 
-		return GRAY_DistanceGain(vector.Distance(listener, source), profile.GetDistance(), profile.GetSoundFalloffPower(), profile.GetVolumeMultiplier(), profile.GetNearDistance());
+		return GRAY_DistanceGain(vector.Distance(listener, source), profile.GetDistance(), profile.GetSoundFalloffPower(), profile.GetVolumeMultiplier(), profile.GetNearDistance(), profile.GetBodyAllowance());
 	}
 
-	static float GRAY_DistanceGain(float distance, float radius, float exponent, float volume, float near = 0)
+	static float GRAY_DistanceGain(float distance, float radius, float exponent, float volume, float near = 0, float bodyAllowance = 0)
 	{
+		// Character origins sit inside the bodies. Whisper measures the gap between them.
+		distance -= bodyAllowance;
 		if (radius <= 0 || distance >= radius || volume <= 0)
 			return 0;
 
-		// Use inverse distance for speech and the steeper inverse square for whisper.
 		// The mixer takes power, so square the final amplitude below.
 		if (near <= 0)
 			near = radius / 7.0;
 		near = Math.Min(near, radius * 0.9);
 		if (distance <= near)
 			return Math.Min(volume, 1.25);
+
+		// At arm's length an inverse-distance drop followed by a second fade
+		// makes small movements too loud or too quiet. Use a single smooth fade.
+		if (bodyAllowance > 0)
+		{
+			float remaining = (radius - distance) / (radius - near);
+			float fade = remaining * remaining * (3 - 2 * remaining);
+			return Math.Min(volume * fade * fade, 1.25);
+		}
 
 		float ratio = near / distance;
 		float amplitude = ratio;

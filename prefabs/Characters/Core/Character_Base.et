@@ -8,9 +8,9 @@ SCR_ChimeraCharacter {
    m_aVoices {
     GRAY_Voice "{D2F4B31865A2BD37}" {
      m_fDistance 1
-     m_fNearDistance 0.6
-     m_fSoundFalloffPower 2
-     m_fVolumeMultiplier 0.05
+     m_fNearDistance 0.65
+     m_fBodyAllowance 0.5
+     m_fVolumeMultiplier 0.125
      m_sMode "WHISPER"
     }
     GRAY_Voice "{69610744A475CF75}" {

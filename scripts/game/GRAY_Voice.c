@@ -7,6 +7,9 @@ class GRAY_Voice
 	[Attribute("0", UIWidgets.Auto, "Full-level radius in metres. Zero scales with range.", params: "0 inf")]
 	protected float m_fNearDistance;
 
+	[Attribute("0", UIWidgets.Auto, "Combined body depth in metres for close speech. Positive values use a smooth fade from the near distance to the cutoff.", params: "0 1")]
+	protected float m_fBodyAllowance;
+
 	[Attribute("1", UIWidgets.Auto, "Amplitude exponent beyond the full-level radius. Higher values fade faster.", params: "0.01 inf")]
 	protected float m_fSoundFalloffPower;
 
@@ -34,6 +37,11 @@ class GRAY_Voice
 	float GetNearDistance()
 	{
 		return m_fNearDistance;
+	}
+
+	float GetBodyAllowance()
+	{
+		return m_fBodyAllowance;
 	}
 
 	float GetSoundFalloffPower()

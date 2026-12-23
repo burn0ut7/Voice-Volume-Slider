@@ -83,7 +83,7 @@ voice.GRAY_TuneSpectator(1, 4200000); // Optional, second channel in kHz
 
 | Mode | Cutoff | Full level through | Close mixer power |
 | --- | ---: | ---: | ---: |
-| Whisper | 1 m | 0.60 m | 0.05 |
+| Whisper | 1 m gap | 0.65 m gap | 0.125 |
 | Quiet | 5 m | 1.50 m | 0.30 |
 | Low | 20 m | 3.33 m | 0.60 |
 | Normal (default) | 40 m | 5.83 m | 1.00 |
@@ -93,7 +93,9 @@ voice.GRAY_TuneSpectator(1, 4200000); // Optional, second channel in kHz
 
 The reference is ACRE2 [selectable B](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_core/XEH_preInit.sqf#L72), its [distance table](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterPosition.cpp#L18) and [slider scale](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_gui/fnc_setVoiceCurveLevel.sqf). The table follows a capped inverse square with a reference distance of 8.33 m before scaling, then ends at 150 units. We use the midpoint scale of 0.7 for Normal and 1.3 for Yell. The character prefab specifies the other near distances to keep short-range speech usable. The seven HUD cutoffs take precedence over ACRE2's longer tail.
 
-The listener samples every 75 ms. Beyond the full-level radius, Quiet through Yell use inverse distance in amplitude (exponent 1). Whisper retains inverse square (exponent 2). The earlier inverse-square prototype made Yell hard to hear by 40–50 m. The last 10% of the range adds a smooth fade to zero. The direct shader stays flat through 125 m. Spatial positioning, occlusion and the server delivery radius still apply. Whisper keeps an empty HUD bar.
+The listener samples every 75 ms. Beyond the full-level radius, Quiet through Yell use inverse distance in amplitude (exponent 1). The earlier inverse-square prototype made Yell hard to hear by 40–50 m. The last 10% of the range adds a smooth fade to zero. The direct shader stays flat through 125 m. Spatial positioning, occlusion and the server delivery radius still apply. Whisper keeps an empty HUD bar.
+
+Whisper alone estimates the gap between characters by subtracting a fixed 0.5 m from the distance between their origins. It keeps its close level through 1.15 m between origins, then fades smoothly to silence at 1.50 m. This approximates body depth without tracking head poses. The 1 m HUD label describes the estimated gap. A positive m_fBodyAllowance opts a profile into this single fade instead of the distance exponent and end taper.
 
 The marker retains 26 power levels with extra resolution at low volumes. Both direct gain stages use the square root of each power value. Keep the signal, script and graph together. A single stage measured zero at 35 m on Normal and 75 m on Yell. Rounding can still silence the final fraction before the cutoff.
 
