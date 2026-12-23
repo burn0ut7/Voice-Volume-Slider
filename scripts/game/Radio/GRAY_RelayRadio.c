@@ -330,7 +330,7 @@ modded class SCR_PlayerController
 	protected void RpcAsk_Relay(int press, RplId radioId, int index, int a, int b, int c, int d)
 	{
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (!press || press != m_ServerPress || now >= m_UsedUntil || !GetControlledEntity() || a == 0)
+		if (!press || press != m_ServerPress || now >= m_UsedUntil || !GetControlledEntity() || a == 0 || GRAY_SpectatorVoice.Active(GetControlledEntity()))
 			return;
 		if (!s_RelayCatalog)
 			s_RelayCatalog = new GRAY_EventCatalog();
@@ -463,7 +463,7 @@ modded class SCR_VoNComponent
 	{
 		super.OnCapture(transmitter);
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (pc)
+		if (pc && !GRAY_IsSpectator())
 			pc.RelayCapture(transmitter);
 	}
 

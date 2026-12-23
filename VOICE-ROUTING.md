@@ -1,5 +1,22 @@
 # Integrated Voice Volume Slider
 
+## Spectator radio for integrating modes
+
+Nothing opts in automatically. A mode owns eligibility, the controlled character, movement and transitions. Use the character's existing SCR_VoNComponent. The server calls the following after inventory is ready.
+
+```c
+SCR_VoNComponent voice = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
+if (!voice || !voice.GRAY_EnableSpectator(body))
+    return; // Do not enter spectator play if equipment failed.
+voice.GRAY_TuneSpectator(1, 4200000); // Optional, second channel in kHz
+```
+
+* Before releasing or reusing the body, call `voice.GRAY_DisableSpectator()` on the server. Enable separately on a replacement. Repeated enable keeps the original device. If it leaves inventory, the server removes it and keeps speech locked until explicit disable. Disable and enable again to replace it.
+* `GRAY_IsSpectator()` is replicated with the body. `GRAY_SpectatorRadio()` resolves the issued radio when available. Normal radio PTT works after selecting its entry. For custom input, call `GRAY_BeginSpectatorTransmission(index)` on the local SCR_VONController on press and `GRAY_EndSpectatorTransmission()` on release. Begin returns false if unavailable. The addon adds no spectator keybind.
+* Channel indices start at zero. Defaults are 1000000, 2000000 and 3000000 kHz, each tunable from 1 through 999999999 kHz in 1 kHz steps. Range is 65504 m. Pass a derived Radio_VoiceSpectator.et prefab as the second enable argument for additional transceivers or different defaults. Reserve the GRAY_SPECTATOR radio key for this group. All spectators share it, so tuning is for organization, not access control.
+* Spectators can transmit only on their issued radio. The controller uses the server-issued group during activation without changing server settings or faction membership. The listener mix silences their proximity copy and bypasses Babel between spectators. Living speech keeps distance, Babel and player levels. Normal equipment stays in place, including reception. Spectator PTT does not forward combat sounds.
+* This is gameplay routing on matching clients. The native engine can still send proximity packets. Outside body replication, isolation relies on dedicated radio equipment and its key. Do not use this as a confidentiality guarantee.
+
 ## Listener volume
 
 * In **Players**, use Voice beside another player's name for a linked direct and radio level. The slider runs from 0% to 200% in steps of five. Type a whole percentage in the value field and press Enter or leave the field to apply it. The maximum is 500%. The slider stays at the right edge above 200%. Invalid input restores the previous value. At 100% the saved override is removed. High boosts can clip loud speech.

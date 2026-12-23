@@ -1,0 +1,45 @@
+GenericEntity : "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "GRAY_SPECTATOR"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{5A6C8885A4D45664}" {
+     ChannelFrequency 1000000
+     "Transmitting Range" 65504
+     "Min tunable frequency" 1
+     "Max tunable frequency" 999999999
+     "Frequency resolution" 1
+    }
+    RadioTransceiver "{5A8E721FD75D0F5F}" {
+     ChannelFrequency 2000000
+     "Transmitting Range" 65504
+     "Min tunable frequency" 1
+     "Max tunable frequency" 999999999
+     "Frequency resolution" 1
+    }
+    RadioTransceiver "{AC07FFB61D2913CC}" {
+     ChannelFrequency 3000000
+     "Transmitting Range" 65504
+     "Min tunable frequency" 1
+     "Max tunable frequency" 999999999
+     "Frequency resolution" 1
+    }
+   }
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "Spectator radio"
+     Description "Spectator voice channels"
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0
+     SizeSetupStrategy Manual
+     ItemVolume 0
+    }
+   }
+  }
+ }
+}

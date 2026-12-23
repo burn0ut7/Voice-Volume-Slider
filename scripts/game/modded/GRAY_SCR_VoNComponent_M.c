@@ -68,6 +68,9 @@ modded class SCR_VoNComponent
 
 	float GRAY_Gain(vector listener, vector source)
 	{
+		if (GRAY_IsSpectator())
+			return 0;
+
 		GRAY_Voice profile = GetVoice();
 		if (!profile || profile.GetDistance() <= 0)
 			return 0;

@@ -77,7 +77,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if (input.GetActionTriggered("GRAY_CycleLanguage"))
 		{
 			GRAY_BabelComponent speaker = GRAY_BabelComponent.Cast(body.FindComponent(GRAY_BabelComponent));
-			if (speaker)
+			if (speaker && !GRAY_SpectatorVoice.Active(body))
 				speaker.GRAY_CycleLanguage();
 			return;
 		}
@@ -100,7 +100,7 @@ class Gray_VoiceSlider : ScriptComponent
 				return;
 
 			SCR_VoNComponent voice = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
-			if (voice)
+			if (voice && !voice.GRAY_IsSpectator())
 			{
 				if (up)
 					voice.ChangeVoiceIndex(1);
@@ -344,7 +344,8 @@ class Gray_VoiceSlider : ScriptComponent
 		GRAY_BabelComponent local = GRAY_BabelComponent.Cast(listener.FindComponent(GRAY_BabelComponent));
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(listener.FindComponent(SCR_VoNComponent));
 		string speaking;
-		if (local && mic && mic.IsTransmiting())
+		bool observing = mic && mic.GRAY_IsSpectator();
+		if (local && mic && !observing && mic.IsTransmiting())
 			speaking = local.GRAY_Spoken();
 		UpdateLanguageHud(speaking, mic);
 
@@ -372,7 +373,10 @@ class Gray_VoiceSlider : ScriptComponent
 			entry.Percent = PlayerPercent(playerId);
 			entry.Gain = entry.Speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin());
 			GRAY_BabelComponent babel = GRAY_BabelComponent.Cast(body.FindComponent(GRAY_BabelComponent));
-			entry.Unknown = babel && GRAY_Language.Unknown(known, babel.GRAY_Spoken());
+			bool spectator = entry.Speaker.GRAY_IsSpectator();
+			if (spectator && !observing)
+				entry.Percent = 0;
+			entry.Unknown = !spectator && babel && GRAY_Language.Unknown(known, babel.GRAY_Spoken());
 			if (entry.Gain <= 0 && !entry.Unknown && entry.Percent == 100)
 				entry.Release();
 		}
