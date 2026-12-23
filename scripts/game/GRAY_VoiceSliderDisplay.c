@@ -65,23 +65,16 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		}
 		for (int i = 0; i < 10; i++)
 		{
-			Widget track = root.FindAnyWidget("Track" + i);
-			if (track)
-				track.SetVisible(maximum > 0 && maximum != 6);
 			Widget bar = root.FindAnyWidget("Bar" + i);
 			if (bar)
-				bar.SetVisible(maximum > 0 && maximum != 6);
+				bar.SetVisible(maximum == 10);
 			if (i >= 6)
 				continue;
-			Widget directTrack = root.FindAnyWidget("DirectTrack" + i);
 			Widget directBar = root.FindAnyWidget("DirectBar" + i);
-			if (directTrack && directBar)
-			{
-				directTrack.SetVisible(maximum == 6);
-				directBar.SetVisible(maximum == 6);
-			}
+			if (directBar)
+				directBar.SetVisible(maximum == 6 && level > 0);
 		}
-		if (maximum == 0)
+		if (maximum == 0 || (maximum == 6 && level == 0))
 			m_From = 0;
 		AnimateLevel();
 		if (!refresh)

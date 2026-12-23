@@ -5,7 +5,7 @@ modded class SCR_VoNComponent
 	protected ref array<ref GRAY_Voice> m_aVoices;
 
 	[RplProp()]
-	protected int m_iVoiceIndex = 2; // 40 m in Character_Base
+	protected int m_iVoiceIndex = 3; // 40 m in Character_Base
 
 	int GetVoiceIndexBounds()
 	{
@@ -71,7 +71,7 @@ modded class SCR_VoNComponent
 				spoken = babel.GRAY_Spoken();
 		}
 		string label = m_aVoices[index].GetDistance().ToString() + " m";
-		display.ShowLevel(m_aVoices[index].GetMode(), index + 1, m_aVoices.Count(), label, GRAY_EarRouting.CENTER, false, spoken);
+		display.ShowLevel(m_aVoices[index].GetMode(), index, GetVoiceIndexBounds(), label, GRAY_EarRouting.CENTER, false, spoken);
 	}
 
 	float GRAY_Gain(vector listener, vector source)

@@ -1,7 +1,7 @@
 [BaseContainerProps()]
 class GRAY_Voice
 {
-	[Attribute("10", uiwidget: UIWidgets.Auto, "Direct speech cutoff in metres.", params: "5 inf")]
+	[Attribute("10", uiwidget: UIWidgets.Auto, "Direct speech cutoff in metres.", params: "1 inf")]
 	protected float m_fDistance;
 
 	[Attribute("1.5", UIWidgets.Auto, "Distance exponent after the near zone. Higher values fade faster.", params: "0.01 inf")]
@@ -20,7 +20,7 @@ class GRAY_Voice
 
 	float GetDistance()
 	{
-		return Math.Max(5.0, m_fDistance);
+		return Math.Max(1.0, m_fDistance);
 	}
 
 	float GetVolumeMultiplier()

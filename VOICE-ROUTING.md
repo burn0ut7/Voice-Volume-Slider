@@ -58,15 +58,16 @@ voice.GRAY_TuneSpectator(1, 4200000); // Optional, second channel in kHz
 
 ## Player controls
 
-* Hold T and scroll to select Quiet, Low, Normal, Raised, Loud or Yell. The HUD shows the range and eases the level over 155 ms. The animation never delays the audio control.
+* Hold T and scroll to select Whisper, Quiet, Low, Normal, Raised, Loud or Yell. The HUD shows the range and eases the level over 155 ms. The animation never delays the audio control.
 * In the VoN menu, highlight a radio entry and use left Ctrl and the wheel or left shoulder with D-pad up/down. Without a highlighted radio the active entry is used. Levels are keyed by frequency in kHz for the local controller session. Two radios tuned to the same frequency share a setting. Only a volume or ear adjustment opens the radio HUD. For 2.2 seconds it follows retuning on that transceiver, including the saved volume and ear selection. Hovering leaves the preview alone.
 * In the same menu press T or the right shoulder button to cycle Both → Left → Right → Both. The HUD highlights the active L and R indicators on each routing or volume change. Each frequency remembers its own ear choice for the current controller session. The key can be rebound under Cycle radio ear. Direct speech keeps its positional sound.
 * Hold T and tap Left Shift to cycle spoken languages. T also activates direct speech by default. Rebind Cycle spoken language under Voice Volume Slider to change it. In the Faction Manager add language names to each SCR_Faction under Voice Slider - Babel. For a translator, give the character's GRAY_BabelComponent a complete list such as English and German. The first nonempty name is the default. Exact spelling matters. Empty unit lists inherit the faction. Unconfigured listeners or speakers stay clear. The server computes the next valid language. Changing language or direct volume previews the spoken language between the mode and range for 2.2 seconds. Speaking alone leaves the HUD hidden. Listening always uses every known language. A disabled Babel component or an empty effective language list leaves the middle blank. Radio adjustments temporarily use this space for L and R.
 
 ## Direct speech
 
-| Mode | Maximum range | Gain through 3 m | Falloff exponent |
+| Mode | Maximum range | Close gain | Falloff exponent |
 | --- | ---: | ---: | ---: |
+| Whisper | 1 m | 0.05 | 0.2 |
 | Quiet | 5 m | 0.30 | 1.2 |
 | Low | 20 m | 0.60 | 1.2 |
 | Normal (default) | 40 m | 1.00 | 1.2 |
@@ -76,7 +77,7 @@ voice.GRAY_TuneSpectator(1, 4200000); // Optional, second channel in kHz
 
 The gain column lists mixer inputs. In the Range88 Workbench check a stock voice sample at simulated 1 m measured 55%, 78%, 100% and 112% of the Normal peak for Quiet, Low, Normal and Yell. Quiet held through 3 m and fell to 39% of close Normal at 4 m. Normal measured 71% at 20 m, 45% at 30 m and 22% at 38 m. Yell measured 74% at 50 m, 50% at 75 m and 22% at 95 m. All four measured zero at their cutoffs.
 
-The character prefab owns these profiles. The direct shader keeps its amplitude range flat through 125 m. Script computes distance gain every 75 ms, holding the close level through the smaller of 3 m and 60% of the radius. Beyond that it multiplies the close gain by the remaining fraction of the fade raised to the profile exponent. The signal converter uses steps of 0.05, so the last fraction of a fade can round to silence before the cutoff. Scrolling down stops at 5 m. Direct speech reaches zero at the selected cutoff. Radio mute remains independent. Radio volume is separate. Vanilla spatial positioning, occlusion and the server's maximum speech delivery radius still apply.
+The character prefab owns these profiles. The direct shader keeps its amplitude range flat through 125 m. Script computes distance gain every 75 ms, holding the close level through the smaller of 3 m and 60% of the radius. Beyond that it multiplies the close gain by the remaining fraction of the fade raised to the profile exponent. The signal converter uses steps of 0.05, so the last fraction of a fade can round to silence before the cutoff. Whisper uses the lowest nonzero gain step and shows no filled segments. Quiet through Yell fill one to six segments. Direct speech reaches zero at the selected cutoff. Radio mute remains independent. Radio volume is separate. Vanilla spatial positioning, occlusion and the server's maximum speech delivery radius still apply.
 
 One per-character marker carries both gain and language state in either vehicle state. The ten Babel filters operate on the voice stream before direct and radio volume. A listener who knows the spoken language hears the dry path. For unknown speech the native chain selects upper speech frequencies, applies fixed 3640 Hz amplitude modulation, retains the lower sideband and restores level. The previous sweeping flangers, rhythmic gating and delay taps are removed. Babel requires the sender's replicated character. It cannot reliably identify an out-of-replication speaker. This is a gameplay effect and provides no confidentiality.
 
