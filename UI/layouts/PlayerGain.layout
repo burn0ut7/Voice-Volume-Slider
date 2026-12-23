@@ -1,0 +1,76 @@
+SizeLayoutWidgetClass {
+ Name "GRAY_PlayerGain"
+ Slot LayoutSlot {
+  VerticalAlign 1
+  Padding 6 0 6 0
+ }
+ AllowWidthOverride 1
+ WidthOverride 194
+ AllowHeightOverride 1
+ HeightOverride 32
+ {
+  HorizontalLayoutWidgetClass "{BC17FBC97B92F141}" {
+   Name "Voice"
+   Slot AlignableSlot {
+    HorizontalAlign 3
+    VerticalAlign 3
+   }
+   {
+    TextWidgetClass "{BC17FBC97B92F142}" {
+     Name "Caption"
+     Slot LayoutSlot {
+      VerticalAlign 1
+      Padding 0 0 6 0
+     }
+     Text "Voice"
+     "Font Size" 14
+    }
+    SliderWidgetClass "{BC17FBC97B92F143}" {
+     Name "Gain"
+     Slot LayoutSlot {
+      SizeMode Fill
+      VerticalAlign 1
+     }
+     Color 0.761 0.392 0.078 1
+     Size 10 14
+     components {
+      SCR_EventHandlerComponent "{BC17FBC97B92F144}" {
+      }
+     }
+    }
+    SizeLayoutWidgetClass "{BC17FBC97B92F145}" {
+     Name "Percent"
+     Slot LayoutSlot {
+      Padding 9 0 0 0
+      VerticalAlign 3
+     }
+     AllowWidthOverride 1
+     WidthOverride 32
+     {
+      EditBoxWidgetClass "{BC17FBC97B92F146}" {
+       Name "Value"
+       Slot AlignableSlot {
+        HorizontalAlign 3
+        VerticalAlign 3
+       }
+       components {
+        SCR_EventHandlerComponent "{BC17FBC97B92F147}" {
+        }
+       }
+       style blank
+       "Font Size" 16
+      }
+     }
+    }
+    TextWidgetClass "{BC17FBC97B92F148}" {
+     Name "Unit"
+     Slot LayoutSlot {
+      VerticalAlign 1
+     }
+     Text "%"
+     "Font Size" 14
+    }
+   }
+  }
+ }
+}

@@ -13,7 +13,9 @@ class Gray_VoiceSlider : ScriptComponent
 	protected ref map<int, float> m_Receiving = new map<int, float>();
 	protected ref map<int, GRAY_EarRouting> m_Ears = new map<int, GRAY_EarRouting>();
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
-	protected int m_Applied = 10;
+	protected float m_Applied = 10;
+	protected int m_DirectMaster = -1;
+	protected ref map<int, float> m_RemoteUntil = new map<int, float>();
 	protected int m_LastFrequency;
 	protected int m_HudFrequency;
 	protected BaseTransceiver m_AdjustedRadio;
@@ -56,15 +58,16 @@ class Gray_VoiceSlider : ScriptComponent
 			m_NextMix = now + 75;
 			if (m_AdjustedRadio)
 				TrackTuning(m_AdjustedRadio.GetFrequency());
-			UpdateRadio(now);
+			UpdateDirectMaster();
 			RefreshMix(body);
+			UpdateRadio(now);
 		}
 
 		// The game refreshes vehicle state between distance samples.
 		// Reassert only audible markers each frame, including before first speech.
 		foreach (int id, GRAY_SpeakerGain remote : m_Speakers)
 		{
-			if ((remote.Gain > 0 || remote.Unknown) && remote.Body && remote.Body != body)
+			if ((remote.Gain > 0 || remote.Unknown || remote.Percent != 100) && remote.Body && remote.Body != body)
 				remote.Apply();
 		}
 	}
@@ -214,7 +217,7 @@ class Gray_VoiceSlider : ScriptComponent
 	}
 
 	// The receiver provides a frequency even without a replicated speaker.
-	void ReceiveFrequency(int frequency)
+	void ReceiveFrequency(int frequency, int sender = 0)
 	{
 		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
 			return;
@@ -222,6 +225,8 @@ class Gray_VoiceSlider : ScriptComponent
 		float now = GetGame().GetWorld().GetWorldTime();
 		m_LastFrequency = frequency;
 		m_Receiving.Set(frequency, now + 250);
+		if (sender > 0)
+			m_RemoteUntil.Set(sender, now + 250);
 		UpdateRadio(now);
 	}
 
@@ -251,11 +256,47 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_Receiving.IsEmpty())
 			level = RadioLevel(m_LastFrequency);
 
-		ApplyRadio(level, ear);
+		// A remote speaker without a character has no per-stream marker.
+		// Never turn down an unrelated simultaneous talker on the shared bus.
+		int count;
+		int single;
+		for (int j = m_RemoteUntil.Count() - 1; j >= 0; j--)
+		{
+			int sender = m_RemoteUntil.GetKey(j);
+			if (now >= m_RemoteUntil.Get(sender))
+				m_RemoteUntil.Remove(sender);
+			else
+			{
+				count++;
+				single = sender;
+			}
+		}
+		float scaled = level * GRAY_ListenerSettings.Get().Radio * 0.01;
+		if (count == 1 && !m_Speakers.Contains(single))
+			scaled *= PlayerPercent(single) * 0.01;
+		ApplyRadio(scaled, ear);
+	}
+
+	int PlayerPercent(int id)
+	{
+		SCR_BaseGameMode mode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
+		if (!mode || id <= 0)
+			return 100;
+		return mode.GRAY_PlayerLevel(id);
+	}
+
+	protected void UpdateDirectMaster()
+	{
+		int direct = GRAY_ListenerSettings.Get().Direct;
+		if (direct == m_DirectMaster)
+			return;
+		float gain = direct * 0.01;
+		if (AudioSystem.SetVariableByName("GRAY_DirectMaster", gain * gain, VARIABLES))
+			m_DirectMaster = direct;
 	}
 
 	// The stereo bus uses channel gains. Feed each ear its final level.
-	protected void ApplyRadio(int level, GRAY_EarRouting ear)
+	protected void ApplyRadio(float level, GRAY_EarRouting ear)
 	{
 		if (level == m_Applied && ear == m_AppliedEar)
 			return;
@@ -328,10 +369,11 @@ class Gray_VoiceSlider : ScriptComponent
 				m_Speakers.Set(playerId, entry);
 			}
 
+			entry.Percent = PlayerPercent(playerId);
 			entry.Gain = entry.Speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin());
 			GRAY_BabelComponent babel = GRAY_BabelComponent.Cast(body.FindComponent(GRAY_BabelComponent));
 			entry.Unknown = babel && GRAY_Language.Unknown(known, babel.GRAY_Spoken());
-			if (entry.Gain <= 0 && !entry.Unknown)
+			if (entry.Gain <= 0 && !entry.Unknown && entry.Percent == 100)
 				entry.Release();
 		}
 	}
@@ -357,6 +399,10 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Speakers.Clear();
 		m_Listener = null;
 		m_Receiving.Clear();
+		m_RemoteUntil.Clear();
+		if (m_DirectMaster >= 0 && m_DirectMaster != 100)
+			AudioSystem.SetVariableByName("GRAY_DirectMaster", 1, VARIABLES);
+		m_DirectMaster = -1;
 		m_LastFrequency = 0;
 		m_HudFrequency = 0;
 		m_AdjustedRadio = null;

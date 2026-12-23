@@ -1,0 +1,40 @@
+VerticalLayoutWidgetClass {
+ Name "VoiceMix"
+ Slot LayoutSlot {
+  Padding 0 0 0 0
+ }
+ {
+  ButtonWidgetClass "{BC17FBC97B92F110}" : "{4A41296C0E9A889F}UI/layouts/WidgetLibrary/WLib_Slider.layout" {
+   Name "GRAY_Direct"
+   Slot LayoutSlot "{BC17FBC97B92F120}" {
+    Padding 4 4 4 4
+   }
+   components {
+    SCR_SliderComponent "{548294960C7399D9}" {
+     m_sLabel "Direct speech"
+     m_sLabelLayout "{F003823FF141983C}UI/layouts/Menus/SettingsMenu/CustomWidgets/SettingsLabel.layout"
+     m_sFormatText "%1%"
+     m_bRoundValue 1
+     m_fShownValueMultiplier 100
+     m_fStep 0.05
+    }
+   }
+  }
+  ButtonWidgetClass "{BC17FBC97B92F111}" : "{4A41296C0E9A889F}UI/layouts/WidgetLibrary/WLib_Slider.layout" {
+   Name "GRAY_Radio"
+   Slot LayoutSlot "{BC17FBC97B92F121}" {
+    Padding 4 4 4 4
+   }
+   components {
+    SCR_SliderComponent "{548294960C7399D9}" {
+     m_sLabel "Radio speech"
+     m_sLabelLayout "{F003823FF141983C}UI/layouts/Menus/SettingsMenu/CustomWidgets/SettingsLabel.layout"
+     m_sFormatText "%1%"
+     m_bRoundValue 1
+     m_fShownValueMultiplier 100
+     m_fStep 0.05
+    }
+   }
+  }
+ }
+}

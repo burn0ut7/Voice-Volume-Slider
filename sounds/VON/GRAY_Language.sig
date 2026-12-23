@@ -27,14 +27,14 @@ AudioSignalResClass {
    Default 0
    Intervals {
     IOPItemOpConvertorRange "0" {
-     min 0.00496
-     max 0.00754
-     "out" 1.00
+     min 0.0054014921
+     max 0.0085130930
+     "out" 1.000000
     }
     IOPItemOpConvertorRange "1" {
-     min 0.99246
-     max 0.99504
-     "out" 1.00
+     min 0.9914854765
+     max 0.9945970774
+     "out" 1.000000
     }
    }
   }

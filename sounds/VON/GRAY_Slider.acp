@@ -1,5 +1,27 @@
 AudioClass {
  signals {
+  SignalClass "106509" {
+   id 106509
+   name "Player volume"
+   tl -1120 -1408
+   res "{BC17FBC97B92F103}sounds/VON/GRAY_PlayerLevel.sig"
+   inputsport {
+    1
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+   path "{BC17FBC97B92F103}sounds/VON/GRAY_PlayerLevel.sig"
+  }
   SignalClass "92173" {
    id 92173
    name "Speaker gain"
@@ -742,6 +764,14 @@ AudioClass {
   }
  }
  vars {
+  VariableClass "107550" {
+   id 107550
+   name "Direct master"
+   version 5
+   tl -320 -620
+   varName "GRAY_DirectMaster"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
   VariableClass "104478" {
    id 104478
    name "Radio Left"
@@ -872,6 +902,102 @@ AudioClass {
   }
  }
  buses {
+  BusClass "109575" {
+   id 109575
+   name "Direct listener level"
+   version 7
+   tl -128 -768
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "106509:4" {
+       id 106509
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "92174:65" {
+       id 92174
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "110599" {
+   id 110599
+   name "Direct master"
+   version 7
+   tl -128 -768
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "107550:65" {
+       id 107550
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "109575:65" {
+       id 109575
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "111623" {
+   id 111623
+   name "Radio listener level"
+   version 7
+   tl -128 -768
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "106509:4" {
+       id 106509
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "50183:65" {
+       id 50183
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
   BusClass "50183" {
    id 50183
    name "Bus Voice + Noise"
@@ -1041,8 +1167,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "50183:65" {
-       id 50183
+      ConnectionClass "111623:65" {
+       id 111623
        port 65
       }
      }
@@ -1191,8 +1317,8 @@ AudioClass {
        id 92176
        port 65
       }
-      ConnectionClass "92174:65" {
-       id 92174
+      ConnectionClass "110599:65" {
+       id 110599
        port 65
       }
      }

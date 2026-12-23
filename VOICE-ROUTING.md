@@ -1,5 +1,13 @@
 # Integrated Voice Volume Slider
 
+## Listener volume
+
+* In **Players**, use Voice beside another player's name for a linked direct and radio level. The slider runs from 0% to 200% in steps of five. Type a whole percentage in the value field and press Enter or leave the field to apply it. The maximum is 500%. The slider stays at the right edge above 200%. Invalid input restores the previous value. At 100% the saved override is removed. High boosts can clip loud speech.
+* In **Settings → Audio**, Voice chat volume keeps its engine binding. Direct speech and Radio speech underneath are independent local multipliers from 0% to 100%. Radio speech also scales combat sounds relayed through the radio. Frequency levels and ear choices still apply separately. Native mute and block remain available.
+* The local profile saves VoiceSlider.json with master levels and player overrides. After successful player audit the server derives a lookup key from the two halves of the Bohemia identity and replicates the roster on the game mode. This allows the same client profile to recall the speaker on another server running this addon. Keys are pseudonymous and linkable. A missing identity or Peer Tool name-based substitute only gets a session setting. No listener preferences are transmitted.
+* With a replicated character, the existing vehicle marker carries distance, language and the listener's player level. The low ten bits of the scaled marker hold 256 plus the percentage. The radio and direct paths each decode this per stream before applying their respective master gain. No per-frame preference RPCs are needed. Clients and server must run matching versions.
+* Beyond character replication, the receiver can identify the sender in the radio callback but has only a shared stereo output. One distant talker gets the individual level there. If two senders overlap in the 250 ms receive window, the shared adjustment is suspended to avoid applying one person's gain to everyone. A distant player at 0% can then be audible. Use native mute for a guaranteed player block. Direct range, occlusion, ear routing and native privacy rules still apply.
+
 ## Player controls
 
 * Hold T and scroll to select Quiet, Low, Normal, Raised, Loud or Yell. The HUD shows the range and eases the level over 155 ms. The animation never delays the audio control.
@@ -79,6 +87,10 @@ The generated VoNComponent API exposes capture, communication method, transmit r
 For actual group delivery, use dedicated tuned transceivers for each audience and enforce membership where the server controls radio configuration. Preserve native power, range and key checks. Keep the direct path in the design even during radio transmission. Frequency separation alone is not access control. A universal frequency plus a client mixer cannot guarantee selective delivery or reliable individual filtering beyond character replication. Do not force every character to replicate just for voice.
 
 Babel and this slider both need the character VoN Filename and the same carrier signal. Keep them separate during evaluation. For integration use one graph and one owner encoding gain and language together. Test vehicle transitions and any competing signal writers first. An engine-provided per-stream input keyed by sender ID or a server recipient filter would remove the main limitations.
+
+## Listener checks
+
+The listener snapshot includes meter logs and disabled fixtures. Mix90 used a stock voice sample in the same audio buses with manual marker inputs. Both paths measured zero at 0%, approximately half at 50%, twice at 200% and five times at 500%. Direct and Radio each muted only their own path. Pair93 played simultaneous radio samples with independent meters and then exercised the shared fallback with a simulated missing sender. Roster91 used a test identity in the live Players menu and reloaded a separate test file. A 375% preference followed that identity from player 2 to 72 while a replacement in slot 2 received 100%. Audio94 exercised native slider events and persisted 75% and 35%. Offline validation checked all 52,104 combinations of distance level, language flag, vehicle state and listener setting. Live account migration between authenticated servers and simultaneous distant microphone streams remain unverified.
 
 ## Peer Tool stereo checks
 

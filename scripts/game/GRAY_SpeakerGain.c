@@ -4,6 +4,7 @@ class GRAY_SpeakerGain
 {
 	IEntity Body;
 	float Gain;
+	int Percent = 100;
 	bool Unknown;
 	SCR_VoNComponent Speaker;
 	protected SignalsManagerComponent m_Signals;
@@ -19,14 +20,15 @@ class GRAY_SpeakerGain
 			m_Signal = m_Signals.AddOrFindSignal("IsInPlayerVehicle");
 	}
 
-	static float Encode(float gain, bool unknown, bool vehicle)
+	static float Encode(float gain, bool unknown, bool vehicle, int percent = 100)
 	{
-		float offset = 0.002 + Math.Round(Math.Clamp(gain, 0, 1.25) * 20) * 0.0001;
+		// Integer slots and a binary scale keep every percentage exact in float32.
+		int slot = 16 + Math.Round(Math.Clamp(gain, 0, 1.25) * 20);
 		if (unknown)
-			offset += 0.003;
+			slot += 28;
 		if (vehicle)
-			return 1 - offset;
-		return offset;
+			slot = 8191 - slot;
+		return (slot * 1024 + 256 + Math.ClampInt(percent, 0, 500)) / 8388608.0;
 	}
 
 	void Apply()
@@ -42,7 +44,7 @@ class GRAY_SpeakerGain
 		}
 
 		// GRAY_SpeakerGain.sig decodes 26 steps in either vehicle state.
-		m_Marker = Encode(Gain, Unknown, value > 0.5);
+		m_Marker = Encode(Gain, Unknown, value > 0.5, Percent);
 
 		if (value != m_Marker)
 			m_Signals.SetSignalValue(m_Signal, m_Marker);
