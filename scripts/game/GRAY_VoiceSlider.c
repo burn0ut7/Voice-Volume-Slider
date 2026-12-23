@@ -6,6 +6,30 @@ class GRAY_TransceiverMix
 	int Level = 10;
 	GRAY_EarRouting Ear = GRAY_EarRouting.CENTER;
 	float Until;
+
+	// One small history per physical dial, only updated for spectator speech.
+	protected int m_GapSender, m_GapCount;
+	protected float m_LastReceive, m_WindowStart;
+
+	void ObserveSpectator(int sender, float now, bool overlap, bool replicated)
+	{
+		float gap = now - m_LastReceive;
+		m_LastReceive = now;
+		if (sender != m_GapSender || now - m_WindowStart >= 10000 || gap < 0 || gap > 900)
+		{
+			m_GapSender = sender;
+			m_WindowStart = now;
+			m_GapCount = 0;
+			return;
+		}
+
+		// These are callback gaps. Silence detection and natural pauses also cause them.
+		if (gap < 250)
+			return;
+		m_GapCount++;
+		if (m_GapCount == 4)
+			GRAY_VoiceLog.Warn("spectator.gaps", string.Format("Four short receive gaps within 10 s. Last=%1 ms, dial=%2, overlap=%3, body=%4", Math.Round(gap), Level, overlap, replicated), sender);
+	}
 }
 
 [ComponentEditorProps(category: "GameScripted/", description: "Local voice and radio mix")]
@@ -26,6 +50,8 @@ class Gray_VoiceSlider : ScriptComponent
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
 	protected float m_Applied = 10;
 	protected int m_CleanRadio = -1;
+	protected static const int CLEAN_HOLD_MS = 750;
+	protected float m_NextRouteCheck;
 	protected float m_SpectatorUntil;
 	protected float m_OrdinaryUntil;
 	protected int m_DirectMaster = -1;
@@ -81,6 +107,8 @@ class Gray_VoiceSlider : ScriptComponent
 			UpdateDirectMaster();
 			RefreshMix(body);
 			UpdateRadio(now);
+			if (m_CleanRadio == 1 && now >= m_NextRouteCheck)
+				CheckSpectatorRoute(now);
 		}
 
 		// The game refreshes vehicle state between distance samples.
@@ -275,11 +303,16 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 
 		float now = GetGame().GetWorld().GetWorldTime();
+		m_LastDial = DialMix(dial);
 		if (spectator)
-			m_SpectatorUntil = now + 250;
+		{
+			// Hold only the filter selection. Never extend sender gain, mute or ear state.
+			m_SpectatorUntil = now + CLEAN_HOLD_MS;
+			if (sender > 0)
+				m_LastDial.ObserveSpectator(sender, now, now < m_OrdinaryUntil, m_Speakers.Contains(sender));
+		}
 		else
 			m_OrdinaryUntil = now + 250;
-		m_LastDial = DialMix(dial);
 		m_LastDial.Frequency = dial.GetFrequency();
 		m_LastDial.Until = now + 250;
 		if (sender > 0)
@@ -297,18 +330,53 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_CleanRadio == target)
 			return;
 		m_CleanRadio = -1;
-		if (!AudioSystem.SetVariableByName("GRAY_RadioFX", 1 - target, RADIO_ROUTE))
+		string enable = "GRAY_RadioFX";
+		string disable = "GRAY_RadioClean";
+		if (clean)
 		{
-			if (!AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp") || !AudioSystem.SetVariableByName("GRAY_RadioFX", 1 - target, RADIO_ROUTE))
+			enable = "GRAY_RadioClean";
+			disable = "GRAY_RadioFX";
+		}
+		// Enable first so a failed write cannot silence both branches.
+		if (!AudioSystem.SetVariableByName(enable, 1, RADIO_ROUTE))
+		{
+			if (!AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp") || !AudioSystem.SetVariableByName(enable, 1, RADIO_ROUTE))
 			{
-				GRAY_VoiceLog.Warn("audio.mixer", "GRAY_RadioFX unavailable after graph initialization.");
+				GRAY_VoiceLog.Warn("audio.mixer", enable + " unavailable after graph initialization.");
 				return;
 			}
 		}
-		if (AudioSystem.SetVariableByName("GRAY_RadioClean", target, RADIO_ROUTE))
+		if (AudioSystem.SetVariableByName(disable, 0, RADIO_ROUTE))
 			m_CleanRadio = target;
 		else
-			GRAY_VoiceLog.Warn("audio.mixer", "GRAY_RadioClean unavailable.");
+			GRAY_VoiceLog.Warn("audio.mixer", disable + " unavailable.");
+	}
+
+	// Local only. A graph reload can reset variables while our cached selections survive.
+	protected void CheckSpectatorRoute(float now)
+	{
+		m_NextRouteCheck = now + 1000;
+		float clean = AudioSystem.GetVariableValue("GRAY_RadioClean", RADIO_ROUTE);
+		float fx = AudioSystem.GetVariableValue("GRAY_RadioFX", RADIO_ROUTE);
+		if (clean != 1 || fx != 0)
+		{
+			m_CleanRadio = -1;
+			SetCleanRadio(true);
+			GRAY_VoiceLog.Warn("spectator.route", string.Format("Unexpected mixer state clean=%1 fx=%2. Reapplied=%3", clean, fx, m_CleanRadio == 1));
+		}
+
+		if (m_Applied < 0)
+			return;
+		float left = AudioSystem.GetVariableValue("GRAY_RadioLeft", VARIABLES);
+		float right = AudioSystem.GetVariableValue("GRAY_RadioRight", VARIABLES);
+		float expectedLeft, expectedRight;
+		RadioChannels(m_Applied, m_AppliedEar, expectedLeft, expectedRight);
+		if (Math.AbsFloat(left - expectedLeft) < 0.00001 && Math.AbsFloat(right - expectedRight) < 0.00001)
+			return;
+		float level = m_Applied;
+		m_Applied = -1;
+		ApplyRadio(level, m_AppliedEar);
+		GRAY_VoiceLog.Warn("spectator.gain", string.Format("Unexpected stereo gain %1/%2, expected %3/%4. Reapplied=%5", left, right, expectedLeft, expectedRight, m_Applied >= 0));
 	}
 
 	// The radio voice bus is shared. Avoid packet-order volume flutter on overlap.
@@ -392,20 +460,26 @@ class Gray_VoiceSlider : ScriptComponent
 			GRAY_VoiceLog.Warn("audio.direct", "GRAY_DirectMaster still unavailable after 14 mixer updates.");
 	}
 
+	protected void RadioChannels(float level, GRAY_EarRouting ear, out float left, out float right)
+	{
+		// A 0.5 channel value measured about 0.71 of full amplitude.
+		float gain = level * 0.1;
+		left = gain * gain;
+		right = left;
+		if (ear == GRAY_EarRouting.LEFT)
+			right = 0;
+		else if (ear == GRAY_EarRouting.RIGHT)
+			left = 0;
+	}
+
 	// The stereo bus uses channel gains. Feed each ear its final level.
 	protected void ApplyRadio(float level, GRAY_EarRouting ear)
 	{
 		if (level == m_Applied && ear == m_AppliedEar)
 			return;
 
-		// A 0.5 channel value measured about 0.71 of full amplitude.
-		float gain = level * 0.1;
-		float left = gain * gain;
-		float right = left;
-		if (ear == GRAY_EarRouting.LEFT)
-			right = 0;
-		else if (ear == GRAY_EarRouting.RIGHT)
-			left = 0;
+		float left, right;
+		RadioChannels(level, ear, left, right);
 
 		if (!AudioSystem.SetVariableByName("GRAY_RadioLeft", left, VARIABLES))
 		{
@@ -487,6 +561,7 @@ class Gray_VoiceSlider : ScriptComponent
 			entry.Release();
 
 		m_Speakers.Clear();
+		m_NextRouteCheck = 0;
 		m_SpectatorUntil = 0;
 		m_OrdinaryUntil = 0;
 		if (m_Listener)
