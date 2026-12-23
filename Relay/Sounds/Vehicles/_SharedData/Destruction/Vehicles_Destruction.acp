@@ -3849,7 +3849,7 @@ AudioClass {
    }
    Volume 4
    Pitch -0.2
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -4854,7 +4854,7 @@ AudioClass {
     1 0
    }
    Volume 18
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -4891,7 +4891,7 @@ AudioClass {
     1 0
    }
    Volume 13
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -5332,7 +5332,7 @@ AudioClass {
     1 0
    }
    Volume -2
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -5547,6 +5547,7 @@ AudioClass {
    version 7
    tl -1280 3584
    Volume -9
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{417EC96EA9809178}Sounds/Vehicles/_SharedData/Wheels/Samples/Puncture/Samples/Tires_Puncture_1.wav"

@@ -2651,7 +2651,7 @@ AudioClass {
     35 0
    }
    Volume 1
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 334
    Resampler FIR_4
    "Disable streaming" 1
@@ -2707,7 +2707,7 @@ AudioClass {
     35 0
    }
    Volume 6
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 334
    Resampler FIR_4
    "Disable streaming" 1
@@ -2826,7 +2826,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.3
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -2975,7 +2975,7 @@ AudioClass {
    }
    Volume 12.71
    "Volume variance" 0.5
-   "Pitch variance" 0.35
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -3078,7 +3078,7 @@ AudioClass {
     35 0
    }
    Pitch -1
-   "Pitch variance" 0.2
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3176,7 +3176,7 @@ AudioClass {
     35 0
    }
    Volume 1
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 334
    Resampler FIR_4
    "Disable streaming" 1
@@ -3269,7 +3269,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.2
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3329,7 +3329,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.2
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3768,6 +3768,7 @@ AudioClass {
    Volume -12.5
    Pitch -8
    Resampler FIR_4
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{DFE8C21CF2CA5872}Sounds/Weapons/_SharedData/AddLayers/AddLayer_FarShot_Airy_01.wav"
@@ -3811,7 +3812,7 @@ AudioClass {
     33 0
    }
    Volume 9
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -3852,7 +3853,7 @@ AudioClass {
    pi {
     33 0
    }
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    "Termination Fade Out" 334
    Resampler FIR_4
    Samples {
@@ -3894,7 +3895,7 @@ AudioClass {
     33 0
    }
    Volume 3
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -4280,7 +4281,7 @@ AudioClass {
    }
    Volume -5
    Pitch -3
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade out function" SCurve
    "Disable streaming" 1
@@ -4355,7 +4356,7 @@ AudioClass {
    }
    Volume 12.5
    Pitch -3
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade out function" SCurve
    "Disable streaming" 1

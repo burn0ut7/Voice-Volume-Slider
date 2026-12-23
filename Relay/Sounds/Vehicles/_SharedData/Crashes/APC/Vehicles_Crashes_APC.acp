@@ -1355,6 +1355,7 @@ AudioClass {
    version 7
    tl -721.557 1606.018
    "Termination Fade Out" 150
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{8E660B124DEF9303}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Character_1.wav"
@@ -1552,6 +1553,7 @@ AudioClass {
    Volume -6
    "Termination Fade Out" 300
    "Fade out function" SCurve
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{0CAB8A81F875E723}Sounds/Vehicles/Wheeled/Ural4320/Samples/Stress/Ural4320_StopCreak_1.wav"

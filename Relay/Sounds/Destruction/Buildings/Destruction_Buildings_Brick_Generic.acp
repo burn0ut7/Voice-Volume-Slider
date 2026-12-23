@@ -1228,7 +1228,7 @@ AudioClass {
    pi {
     2 0
    }
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    "Termination Fade Out" 300
    Silence 200
    "Fade in time" 600
@@ -1477,7 +1477,7 @@ AudioClass {
    pi {
     18 0
    }
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    "Termination Fade Out" 400
    Silence 275
    "Fade in time" 600

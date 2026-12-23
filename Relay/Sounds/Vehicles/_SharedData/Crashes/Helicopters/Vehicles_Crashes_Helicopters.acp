@@ -2025,6 +2025,7 @@ AudioClass {
    }
    Volume -20
    "Fade in time" 100
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Crash_Car_Concrete_1.wav" {
      Filename "{6F310FAD09399130}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Concrete_1.wav"
@@ -2078,6 +2079,7 @@ AudioClass {
    }
    Volume -20
    "Fade in time" 100
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Crash_Car_Stone_1.wav" {
      Filename "{EA7976D5C19211D6}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Stone_1.wav"
@@ -2131,6 +2133,7 @@ AudioClass {
    }
    Volume -20
    "Fade in time" 100
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Crash_Car_Wood_1.wav" {
      Filename "{332853BE3CC17B81}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Wood_1.wav"
@@ -2184,6 +2187,7 @@ AudioClass {
    }
    Volume -20
    "Fade in time" 100
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Crash_Car_Debris_Dirt_1.wav" {
      Filename "{91C1A0D2F7F88925}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Debris_Dirt_1.wav"
@@ -2220,6 +2224,7 @@ AudioClass {
    Volume -1
    Selection FirstRandomAndSequence
    Silence 30
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Vehicles_Crash_Car_Transient_Heavy_1.wav" {
      Filename "{316E6999892BE843}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Vehicles_Crash_Car_Transient_Heavy_1.wav"
@@ -2304,6 +2309,7 @@ AudioClass {
    version 7
    tl -595.494 1650.055
    Volume 4
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Crash_Car_Character_1.wav" {
      Filename "{8E660B124DEF9303}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Character_1.wav"
@@ -2521,6 +2527,7 @@ AudioClass {
    Selection FirstRandomAndSequence
    Silence 30
    "Fade in time" 80
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Vehicles_Helicopter_Crash_Body_1.wav" {
      Filename "{429839320340ECC6}Sounds/Vehicles/_SharedData/Crashes/Helicopters/Samples/Vehicles_Helicopter_Crash_Body_1.wav"
@@ -2565,6 +2572,7 @@ AudioClass {
    "Infinite loop" 1
    "Termination Fade Out" 1000
    "Fade in time" 1000
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Vehicles_Helicopter_RotorWash_Wind_LP.wav" {
      Filename "{C2AF4811EDBECAB8}Sounds/Vehicles/_SharedData/RotorWash/Vehicles_Helicopter_RotorWash_Wind_LP.wav"
@@ -2598,6 +2606,7 @@ AudioClass {
    "Infinite loop" 1
    "Termination Fade Out" 1000
    "Fade in time" 1000
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Vehicles_Helicopter_RotorWash_Dirt_LP.wav" {
      Filename "{BACE6A4AB93AAB54}Sounds/Vehicles/_SharedData/RotorWash/Vehicles_Helicopter_RotorWash_Dirt_LP.wav"
@@ -2631,6 +2640,7 @@ AudioClass {
    "Infinite loop" 1
    "Termination Fade Out" 1000
    "Fade in time" 1000
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Vehicles_Helicopter_RotorWash_Water_LP.wav" {
      Filename "{8A5CC800A7F3069B}Sounds/Vehicles/_SharedData/RotorWash/Vehicles_Helicopter_RotorWash_Water_LP.wav"
@@ -2664,6 +2674,7 @@ AudioClass {
    "Infinite loop" 1
    "Termination Fade Out" 1000
    "Fade in time" 1000
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Vehicles_Helicopter_RotorWash_Foliage_LP.wav" {
      Filename "{765962D26D487F2F}Sounds/Vehicles/_SharedData/RotorWash/Vehicles_Helicopter_RotorWash_Foliage_LP.wav"
@@ -2697,6 +2708,7 @@ AudioClass {
    "Infinite loop" 1
    "Termination Fade Out" 1000
    "Fade in time" 1000
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Vehicles_Helicopter_RotorWash_Debris_INT_LP.wav" {
      Filename "{21BE4E6A0A223771}Sounds/Vehicles/_SharedData/RotorWash/Vehicles_Helicopter_RotorWash_Debris_INT_LP.wav"
@@ -2769,6 +2781,7 @@ AudioClass {
     1 0
    }
    Volume -4
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Vehicles_Helicopter_RotorMain_Destroyed_Whoosh.wav" {
      Filename "{A9DEF94A32B85345}Sounds/Vehicles/_SharedData/Destruction/Samples/Vehicles_Helicopter_RotorMain_Destroyed_Whoosh.wav"
@@ -2945,6 +2958,7 @@ AudioClass {
    Volume -10
    Pitch 6
    Silence 100
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Vehicles_Helicopter_RotorMain_Destroyed_Whoosh.wav" {
      Filename "{A9DEF94A32B85345}Sounds/Vehicles/_SharedData/Destruction/Samples/Vehicles_Helicopter_RotorMain_Destroyed_Whoosh.wav"
@@ -3068,6 +3082,7 @@ AudioClass {
    }
    Volume 6
    Silence 20
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Vehicles_Helicopter_Crash_Interior_Impact_1.wav" {
      Filename "{25D1D9868FC58120}Sounds/Vehicles/_SharedData/Crashes/Helicopters/Samples/Vehicles_Helicopter_Crash_Interior_Impact_1.wav"

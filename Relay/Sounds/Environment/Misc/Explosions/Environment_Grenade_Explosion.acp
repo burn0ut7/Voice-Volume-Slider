@@ -4290,7 +4290,7 @@ AudioClass {
    }
    Volume 3
    Pitch 2
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -4799,6 +4799,7 @@ AudioClass {
    Pitch 3
    Resampler FIR_4
    "Disable streaming" 1
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{7FE2C328FD9C764F}Sounds/Explosions/_SharedData/Tails/Explosions_BaseTail_Default_Houses_Close_01.wav"
@@ -5221,7 +5222,7 @@ AudioClass {
    }
    Volume 6
    Pitch 0.5
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -5269,7 +5270,7 @@ AudioClass {
    tl -1410.166 37.111
    Volume -3
    "Volume variance" 2
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Disable streaming" 1
    Samples {
     AudioBankSampleClass Sample {
@@ -5310,7 +5311,7 @@ AudioClass {
    }
    Volume 5
    Pitch 0.5
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -5475,7 +5476,7 @@ AudioClass {
    }
    Volume 16
    Pitch 2
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -5513,7 +5514,7 @@ AudioClass {
    }
    Volume 11
    Pitch 2
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -5784,7 +5785,7 @@ AudioClass {
    }
    Volume -2
    Pitch 2
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {

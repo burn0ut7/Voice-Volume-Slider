@@ -3583,7 +3583,7 @@ AudioClass {
     35 0
    }
    Pitch -1
-   "Pitch variance" 0.2
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3643,7 +3643,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.2
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3703,7 +3703,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.2
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3763,7 +3763,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.3
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -4107,7 +4107,7 @@ AudioClass {
    }
    Volume -3
    Pitch -1
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{284144828987083E}Sounds/Weapons/_SharedData/AddLayers/AddLayer_UrbanSlapBack_Generic_Far_01.wav"
@@ -4246,6 +4246,7 @@ AudioClass {
    Volume 12
    "Termination Fade Out" 750
    Resampler FIR_4
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{BACA90E00CEE95AC}Sounds/Weapons/HeavyWeapons/M242/Samples/Weapons_M242_LeadIn.wav"
@@ -4595,7 +4596,7 @@ AudioClass {
    }
    Volume -3
    Pitch -6
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade out function" SCurve
    "Disable streaming" 1
@@ -4670,7 +4671,7 @@ AudioClass {
    }
    Volume 13.5
    Pitch -3
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade out function" SCurve
    "Disable streaming" 1
@@ -4718,6 +4719,7 @@ AudioClass {
    }
    Volume -60
    Pitch 2.282
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{9EE6DA2F4D811245}Sounds/Weapons/HeavyWeapons/M242/Samples/Weapons_M242_PreTransient_01.wav"
@@ -4757,7 +4759,7 @@ AudioClass {
     33 0
    }
    Volume 2.5
-   "Pitch variance" 0.1
+   "Pitch variance" 0.65
    "Fade in time" 50
    Samples {
     AudioBankSampleClass Sample {
@@ -4786,6 +4788,7 @@ AudioClass {
    }
    Volume 5
    "Termination Fade Out" 750
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{F4CFCCBC0D1CDE5F}Sounds/Weapons/HeavyWeapons/M242/Samples/Weapons_M242_Turret_Rattle_01.wav"
@@ -4830,7 +4833,7 @@ AudioClass {
    }
    Volume 13
    Pitch -2
-   "Pitch variance" 0.333
+   "Pitch variance" 0.65
    "Termination Fade Out" 750
    Resampler FIR_4
    "Disable streaming" 1
@@ -4902,7 +4905,7 @@ AudioClass {
     33 0
    }
    Volume 11.407
-   "Pitch variance" 0.1
+   "Pitch variance" 0.65
    "Termination Fade Out" 750
    Resampler FIR_4
    "Fade out function" SCurve
@@ -4950,7 +4953,7 @@ AudioClass {
     33 0
    }
    Volume 19
-   "Pitch variance" 0.2
+   "Pitch variance" 0.65
    "Termination Fade Out" 750
    Resampler FIR_4
    Samples {
@@ -4996,6 +4999,7 @@ AudioClass {
     33 0
    }
    Volume 18.5
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{EC9D881E877294DC}Sounds/Weapons/_SharedData/Calibre/25mm/Weapons_25mm_Transient_FP_01.wav"
@@ -5051,7 +5055,7 @@ AudioClass {
     33 0
    }
    Volume 15
-   "Pitch variance" 0.3
+   "Pitch variance" 0.65
    Silence 34
    Samples {
     AudioBankSampleClass Sample {
@@ -5096,7 +5100,7 @@ AudioClass {
     33 0
    }
    Volume 15
-   "Pitch variance" 0.3
+   "Pitch variance" 0.65
    Silence 34
    Samples {
     AudioBankSampleClass Sample {
@@ -5429,6 +5433,7 @@ AudioClass {
    Pitch 3
    Resampler FIR_4
    "Disable streaming" 1
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{7FE2C328FD9C764F}Sounds/Explosions/_SharedData/Tails/Explosions_BaseTail_Default_Houses_Close_01.wav"
@@ -5584,7 +5589,7 @@ AudioClass {
    Volume 6.373
    "Volume variance" 2
    Pitch 6.542
-   "Pitch variance" 0.3
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {

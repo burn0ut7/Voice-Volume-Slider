@@ -1226,6 +1226,7 @@ AudioClass {
    }
    Volume -20
    "Fade in time" 100
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{6F310FAD09399130}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Concrete_1.wav"
@@ -1279,6 +1280,7 @@ AudioClass {
    }
    Volume -20
    "Fade in time" 100
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{EA7976D5C19211D6}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Stone_1.wav"
@@ -1332,6 +1334,7 @@ AudioClass {
    }
    Volume -20
    "Fade in time" 100
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{332853BE3CC17B81}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Wood_1.wav"
@@ -1385,6 +1388,7 @@ AudioClass {
    }
    Volume -20
    "Fade in time" 100
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{91C1A0D2F7F88925}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Debris_Dirt_1.wav"
@@ -1406,6 +1410,7 @@ AudioClass {
    tl -590.139 -246.318
    Volume -2
    Selection FirstRandomAndSequence
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{316E6999892BE843}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Vehicles_Crash_Car_Transient_Heavy_1.wav"
@@ -1493,6 +1498,7 @@ AudioClass {
    version 7
    tl -585.436 1850.272
    Volume -3
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{8E660B124DEF9303}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Character_1.wav"
@@ -1727,6 +1733,7 @@ AudioClass {
    version 7
    tl -594.361 856.216
    Volume 5
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{3D6405FE0A94C65C}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Bottom_1.wav"
@@ -1770,6 +1777,7 @@ AudioClass {
    }
    Volume 8
    Selection FirstRandomAndSequence
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{738DA3BC5499DF6D}Sounds/Vehicles/_SharedData/Crashes/Truck/Samples/Crash_Truck_Transient_1.wav"
@@ -1828,7 +1836,7 @@ AudioClass {
    Volume -2
    "Volume variance" 2
    Pitch -0.5
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    Selection FirstRandomAndSequence
    Silence 50
    Samples {
@@ -1916,6 +1924,7 @@ AudioClass {
    Volume -8
    "Termination Fade Out" 300
    "Fade out function" SCurve
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{0CAB8A81F875E723}Sounds/Vehicles/Wheeled/Ural4320/Samples/Stress/Ural4320_StopCreak_1.wav"

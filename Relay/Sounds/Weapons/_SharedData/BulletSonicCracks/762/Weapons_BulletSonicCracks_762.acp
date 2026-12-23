@@ -2541,7 +2541,7 @@ AudioClass {
    }
    Volume 9.4
    "Volume variance" 0.5
-   "Pitch variance" 0.6
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade in function" SCurve
    "Disable streaming" 1

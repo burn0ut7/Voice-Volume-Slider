@@ -3332,7 +3332,7 @@ AudioClass {
     35 0
    }
    Volume 1
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 334
    Resampler FIR_4
    "Disable streaming" 1
@@ -3388,7 +3388,7 @@ AudioClass {
     35 0
    }
    Volume 6
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 334
    Resampler FIR_4
    "Disable streaming" 1
@@ -3507,7 +3507,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.3
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3621,7 +3621,7 @@ AudioClass {
     33 0
    }
    Volume 1
-   "Pitch variance" 0.3
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade in function" SCurve
    "Disable streaming" 1
@@ -3788,7 +3788,7 @@ AudioClass {
     35 0
    }
    Pitch -1
-   "Pitch variance" 0.2
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3842,7 +3842,7 @@ AudioClass {
    Volume -7
    "Volume variance" 0.5
    Pitch -3.5
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade in function" SCurve
    "Fade in time" 5
@@ -3898,7 +3898,7 @@ AudioClass {
     35 0
    }
    Volume 1
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 334
    Resampler FIR_4
    "Disable streaming" 1
@@ -4029,7 +4029,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.2
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -4089,7 +4089,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.2
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -4631,6 +4631,7 @@ AudioClass {
    Volume -6.75
    Resampler FIR_4
    "Disable streaming" 1
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{66B7E97C488E2AAA}Sounds/Weapons/_SharedData/AddLayers/AddLayer_M60_Close_01.wav"
@@ -4665,6 +4666,7 @@ AudioClass {
     1 0
    }
    "Disable streaming" 1
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{A6C31AFE72540E33}Sounds/Weapons/Machineguns/M60/Samples/M60_BoltSnap.wav"
@@ -5038,7 +5040,7 @@ AudioClass {
     33 0
    }
    Volume -4
-   "Pitch variance" 0.3
+   "Pitch variance" 0.65
    Resampler FIR_4
    Sustain 100
    "Fade out time" 150
@@ -5171,7 +5173,7 @@ AudioClass {
    }
    Volume -7
    Pitch 1
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade out function" SCurve
    "Disable streaming" 1
@@ -5246,7 +5248,7 @@ AudioClass {
    }
    Volume 11.5
    Pitch 1
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade out function" SCurve
    "Disable streaming" 1

@@ -3403,7 +3403,7 @@ AudioClass {
    tl -3040.385 2040.316
    Volume 2
    Pitch -0.5
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Metal_Stick_01.wav" {
      Filename "{AA13647F51796562}Sounds/Weapons/_SharedData/BulletHits/samples/Metal_Stick_01.wav"
@@ -6317,6 +6317,7 @@ AudioClass {
    version 7
    tl -3040.385 5498.811
    Volume 12
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Weapons_BulletHit_Body_Titanium_Plate_01_High.wav" {
      Filename "{7F79B47E92BA3DAE}Sounds/Weapons/_SharedData/BulletHits/samples/BallisticProtection/Weapons_BulletHit_Body_Titanium_Plate_01_High.wav"
@@ -6350,6 +6351,7 @@ AudioClass {
    version 7
    tl -3040.385 5572.806
    Volume 12
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Weapons_BulletHit_Helmet_SSh68_01_High.wav" {
      Filename "{4AE3D45D88483737}Sounds/Weapons/_SharedData/BulletHits/samples/BallisticProtection/Weapons_BulletHit_Helmet_SSh68_01_High.wav"
@@ -6397,6 +6399,7 @@ AudioClass {
     32 0
    }
    Volume 16.2
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Weapons_BulletHit_Helmet_SSh68_01_Low.wav" {
      Filename "{7D44D2563D84F5D2}Sounds/Weapons/_SharedData/BulletHits/samples/BallisticProtection/Weapons_BulletHit_Helmet_SSh68_01_Low.wav"
@@ -6444,6 +6447,7 @@ AudioClass {
     32 0
    }
    Volume 9
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Weapons_BulletHit_Body_Titanium_Plate_01_Low.wav" {
      Filename "{53E386AEF9FED78B}Sounds/Weapons/_SharedData/BulletHits/samples/BallisticProtection/Weapons_BulletHit_Body_Titanium_Plate_01_Low.wav"
@@ -6727,6 +6731,7 @@ AudioClass {
    Volume 6.5
    Pitch 24
    Resampler FIR_4
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Melee_SurfaceLayer_Metal_01.wav" {
      Filename "{95579A54EBFD9735}Sounds/Weapons/_SharedData/Melee/Samples/SurfaceLayers/Melee_SurfaceLayer_Metal_01.wav"
@@ -6837,6 +6842,7 @@ AudioClass {
    Pitch 20
    Resampler FIR_4
    Offset 30
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Melee_SurfaceLayer_Metal_01.wav" {
      Filename "{95579A54EBFD9735}Sounds/Weapons/_SharedData/Melee/Samples/SurfaceLayers/Melee_SurfaceLayer_Metal_01.wav"
@@ -7002,6 +7008,7 @@ AudioClass {
    tl -2976 -2688
    Volume 5.4
    "Fade in time" 100
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Weapons_M242_Turret_Rattle_01.wav" {
      Filename "{F4CFCCBC0D1CDE5F}Sounds/Weapons/HeavyWeapons/M242/Samples/Weapons_M242_Turret_Rattle_01.wav"
@@ -7112,7 +7119,7 @@ AudioClass {
    version 7
    tl -2464 -1168
    Volume 17
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Fade in function" SCurve
    Samples {
     AudioBankSampleClass "Weapons_BulletHits_InCabin_25mm_01.wav" {
@@ -7362,7 +7369,7 @@ AudioClass {
    version 7
    tl -2976 -2128
    Volume 17
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Fade in function" SCurve
    Sustain 50
    "Fade out time" 150
@@ -7441,7 +7448,7 @@ AudioClass {
    version 7
    tl -2976 -2928
    Volume 17
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    Offset 20
    "Fade in time" 100
    Samples {
@@ -7483,7 +7490,7 @@ AudioClass {
    version 7
    tl -2976 -2752
    Volume 14.135
-   "Pitch variance" 0.2
+   "Pitch variance" 0.65
    Offset 10
    "Fade in time" 100
    Samples {
@@ -7519,7 +7526,7 @@ AudioClass {
    version 7
    tl -2976 -2816
    Volume 17.15
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    Offset 20
    "Fade in time" 100
    Samples {
@@ -7608,6 +7615,7 @@ AudioClass {
    "Fade in time" 25
    "Fade out function" SCurve
    "Fade out time" 750
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "UI_Field_Manual_Turn_Page_01.wav" {
      Filename "{5398EC2249E05BB0}Sounds/UI/Samples/FieldManual/UI_Field_Manual_Turn_Page_01.wav"

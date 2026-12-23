@@ -4035,7 +4035,7 @@ AudioClass {
    }
    Volume -7
    Pitch 1.3
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade out function" SCurve
    "Disable streaming" 1
@@ -4101,7 +4101,7 @@ AudioClass {
    }
    Volume 11.5
    Pitch 1.3
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade out function" SCurve
    "Disable streaming" 1

@@ -4155,6 +4155,7 @@ AudioClass {
    version 7
    tl -240 -2096
    Volume -16
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Destruction_Multiphase_Metal_Generator_Repair_01.wav" {
      Filename "{06D8CF79FBCA46D1}Sounds/Destruction/Multiphase/Samples/MetalGenerator/Destruction_Multiphase_Metal_Generator_Repair_01.wav"
@@ -5255,6 +5256,7 @@ AudioClass {
    tl -240 -4112
    Volume -8
    "Volume variance" 1
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "Water_Hydrant_01.wav" {
      Filename "{108009327D93DBFC}Sounds/Particles/Environment/Water_Hydrant/Water_Hydrant_01.wav"

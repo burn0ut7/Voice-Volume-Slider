@@ -286,19 +286,23 @@ class GRAY_EventReturn
 		AudioSystem.PlayEventInitialize(catalog.Files[i]);
 		array<string> names = {"RelayEventGain", "GRAY_ReturnLeft", "GRAY_ReturnRight", "GRAY_MicOverload"};
 		int step = code >> 16;
-		// Channel gain is a power control. Keep ambient effects behind speech.
-		float eventGain = step * receiverGain / 63.0;
-		// Give only strong blasts extra headroom, up to +3.2 dB before ear routing.
+		// Vary each playback once, before receiver settings and ear routing.
+		// Even consecutive impacts at the same encoded peak can sound different.
+		float overload = MicOverload(step) * Math.RandomFloat(0.88, 1.0);
+		float amplitude = (step / 63.0) * 0.70 * Math.RandomFloat(0.92, 1.08);
 		if (catalog.Kind[i] == GRAY_RelayRouting.BLASTS)
-			eventGain *= 1.0 + 0.45 * Math.Clamp((step - 32.0) / 31.0, 0.0, 1.0);
-		eventGain = eventGain * eventGain * 0.36;
+			amplitude *= 1.0 + 0.45 * Math.Clamp((step - 32.0) / 31.0, 0.0, 1.0);
+
+		// Limit the source, never the player's selected gain. The bus takes power.
+		float eventGain = Math.Min(amplitude, 0.96) * receiverGain;
+		eventGain *= eventGain;
 		float left = 1;
 		float right = 1;
 		if (Ear == GRAY_EarRouting.RIGHT)
 			left = 0;
 		if (Ear == GRAY_EarRouting.LEFT)
 			right = 0;
-		array<float> values = {eventGain, left, right, MicOverload(step)};
+		array<float> values = {eventGain, left, right, overload};
 		// Native sample selection needs signals the event meter cannot export.
 		// Use representative values and retain the measured event gain.
 		switch (catalog.Kind[i])

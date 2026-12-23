@@ -1044,6 +1044,7 @@ AudioClass {
    tl -580.563 1125.797
    Volume -4
    "Volume variance" 2
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{3D6405FE0A94C65C}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Bottom_1.wav"
@@ -1072,6 +1073,7 @@ AudioClass {
    version 7
    tl -583.223 1930.158
    Volume -18
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{8E660B124DEF9303}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/Crash_Car_Character_1.wav"
@@ -1108,6 +1110,7 @@ AudioClass {
    Volume -24
    Pitch -1
    Silence 250
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{E566C64E36519BCE}Sounds/Destruction/Multiphase/Samples/Break_WoodSolid/Destruction_Multiphase_Break_Wood_Solid_Large_Debris_1.wav"
@@ -1144,6 +1147,7 @@ AudioClass {
    Volume -24
    Pitch 2
    Silence 250
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{6C0787AD7A29F23B}Sounds/Destruction/Multiphase/Samples/Rock/Destruction_Multiphase_Rock_ImpactRubble_01.wav"
@@ -1188,6 +1192,7 @@ AudioClass {
    Volume -24
    Pitch -1
    Silence 250
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{CB4DF12964775336}Sounds/Weapons/_SharedData/BulletHits/samples/Stone_debris_01.wav"
@@ -1223,6 +1228,7 @@ AudioClass {
    }
    Volume -24
    Silence 300
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{917B9DC12C420F09}Sounds/Weapons/_SharedData/BulletHits/samples/Concrete_debris_02.wav"
@@ -1259,6 +1265,7 @@ AudioClass {
    Volume -24
    Pitch 3
    Silence 250
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass "UAZ469_Wheel_Debris_Dirt_1.wav" {
      Filename "{F44E90C119C5BC15}Sounds/Vehicles/_SharedData/Crashes/Cars/Samples/UAZ469_Wheel_Debris_Dirt_1.wav"

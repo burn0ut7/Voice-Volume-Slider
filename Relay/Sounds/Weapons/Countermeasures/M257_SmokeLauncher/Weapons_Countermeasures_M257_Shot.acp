@@ -2797,7 +2797,7 @@ AudioClass {
     35 0
    }
    Volume 1
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 334
    Resampler FIR_4
    "Disable streaming" 1
@@ -2853,7 +2853,7 @@ AudioClass {
     35 0
    }
    Volume 6
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 334
    Resampler FIR_4
    "Disable streaming" 1
@@ -2972,7 +2972,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.3
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3186,7 +3186,7 @@ AudioClass {
     35 0
    }
    Pitch -1
-   "Pitch variance" 0.2
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3246,7 +3246,7 @@ AudioClass {
     35 0
    }
    Volume 1
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 334
    Resampler FIR_4
    "Disable streaming" 1
@@ -3337,7 +3337,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.2
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3397,7 +3397,7 @@ AudioClass {
     35 0
    }
    "Volume variance" 0.2
-   "Pitch variance" 0.5
+   "Pitch variance" 0.65
    "Termination Fade Out" 47
    Resampler FIR_4
    "Disable streaming" 1
@@ -3924,6 +3924,7 @@ AudioClass {
    Silence 50
    "Fade in time" 10
    "Disable streaming" 1
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{28130330A0F45F9E}Sounds/Weapons/Countermeasures/M257_SmokeLauncher/Samples/Weapons_Countermeasures_M257_InCabin_Shot_01.wav"
@@ -4275,7 +4276,7 @@ AudioClass {
    }
    Volume -6.4
    Pitch -0.5
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade out function" SCurve
    "Disable streaming" 1
@@ -4344,7 +4345,7 @@ AudioClass {
    }
    Volume 11.5
    Pitch -0.5
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Fade out function" SCurve
    "Disable streaming" 1
@@ -4384,7 +4385,7 @@ AudioClass {
    Volume 6.057
    "Volume variance" 0.5
    Pitch 8
-   "Pitch variance" 0.3
+   "Pitch variance" 0.65
    Resampler FIR_4
    "Disable streaming" 1
    Samples {
@@ -4457,7 +4458,7 @@ AudioClass {
    Volume -0.614
    "Volume variance" 0.7
    Pitch -16
-   "Pitch variance" 0.4
+   "Pitch variance" 0.65
    Silence 25
    Sustain 80
    "Fade out function" SCurve
@@ -4499,7 +4500,7 @@ AudioClass {
    Volume 6.135
    "Volume variance" 0.5
    Pitch 8
-   "Pitch variance" 0.3
+   "Pitch variance" 0.65
    Resampler FIR_4
    Silence 50
    "Disable streaming" 1
@@ -4532,6 +4533,7 @@ AudioClass {
    tl 640 -1920
    Volume 0.756
    "Termination Fade Out" 750
+   "Pitch variance" 0.65
    Samples {
     AudioBankSampleClass Sample {
      Filename "{F4CFCCBC0D1CDE5F}Sounds/Weapons/HeavyWeapons/M242/Samples/Weapons_M242_Turret_Rattle_01.wav"
