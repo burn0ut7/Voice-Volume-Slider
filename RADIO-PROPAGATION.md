@@ -81,6 +81,12 @@ Ghidra on the dedicated server binary (SHA-256 prefix `38944c818993237b`) indica
 
 The 1.9.0.42 client (SHA-256 prefix `3a157961087761b1`) appears to cache a stream per speaker in `1402a1e90`. The stream constructor resolves TransmissionQuality at offset 0x50. In `1402a2ad0`, packet processing reaches `1407ee060` and `1407ee780`, which write the incoming quality to that audio source and cache it at 0x68. A later dispatch through `1402a42a0` receives the same value. This suggests the receive notification is late for changing that packet. The generated VoNComponent interface exposes no corresponding stream-quality setter. The existing per-body marker in GRAY_SpeakerGain has other owners and lacks a body outside replication. Leave native routing, the marker and the shared bus intact while testing independent controls.
 
+### What can exercise native voice
+
+In this build the generated VoNComponent exposes capture, communication method, transmitter selection, editor connection and callbacks. The generated VoNSystem and VonRadioMessage declarations supply no script input for recorded samples. `SoundEventPriority` is specifically documented for AI communication events. Installed `SCR_AISoundHandling` uses it to send event names and signal values.
+
+Ghidra on the same game binary maps that binding through `14029ffb0` and `1402a4b20` to `1402a4810`. The implementation serializes the event name, priority, queue flag and pairs of signal identifiers and values. It provides no evidence that an arbitrary audio clip can be fed through the microphone decoder that way. Use a known event to test local processing or AI delivery separately. Require real peer voice before drawing conclusions about per-speaker quality, missing bodies, overlapping speech and actual audibility.
+
 ## Measurements
 
 Embedded Play on Everon in GraySliderIntegration with VoiceVolumeSliderDev, no GC or ACE dependencies. Two powered stock AN/PRC-68s exchanged ScriptedRadioMessage instances. Each row tested 38, 46, 46.2 and 54 MHz. A separate 54 MHz transmit / 38 MHz receive control never delivered. Quality was read from OnDelivery, not captured voice.
