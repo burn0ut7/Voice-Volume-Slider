@@ -192,7 +192,7 @@ class GRAY_VehicleEndpoint : ScriptComponent
 }
 
 // Bind to the controlled character's native seat events. Only connected
-// occupants need a periodic check for dropped items, retuning or lost seats.
+// occupants need a periodic check for retuning, cable distance or lost seats.
 modded class SCR_PlayerController
 {
 	protected GRAY_VehicleComms m_GRAYStation;
@@ -296,8 +296,7 @@ modded class SCR_PlayerController
 
 	protected BaseRadioComponent GRAY_IssueRadio(IEntity body, ResourceName prefab, string key, int frequency, int range, bool rack)
 	{
-		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(body.FindComponent(InventoryStorageManagerComponent));
-		if (!inventory || key.IsEmpty())
+		if (key.IsEmpty())
 			return null;
 		EntitySpawnParams params = new EntitySpawnParams();
 		params.TransformMode = ETransformMode.WORLD;
@@ -318,7 +317,7 @@ modded class SCR_PlayerController
 			return null;
 		BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
-		bool valid = radio && endpoint && endpoint.m_bRack == rack && radio.TransceiversCount() > 0;
+		bool valid = radio && !item.FindComponent(InventoryItemComponent) && item.FindComponent(RplComponent) && endpoint && endpoint.m_bRack == rack && radio.TransceiversCount() > 0;
 		if (valid && !rack)
 		{
 			BaseTransceiver headset = radio.GetTransceiver(0);
@@ -350,7 +349,8 @@ modded class SCR_PlayerController
 				tx.SetRange(Math.ClampInt(range, 1, 65504));
 			tx.SetMuteState(false);
 		}
-		if (inventory.TryInsertItem(item))
+		body.AddChild(item, -1, EAddChildFlags.AUTO_TRANSFORM);
+		if (item.GetParent() == body)
 			return radio;
 		m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 3000;
 		SCR_EntityHelper.DeleteEntityAndChildren(item);
@@ -374,6 +374,7 @@ modded class SCR_PlayerController
 			SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
 			if (mic)
 			{
+				mic.GRAY_PublishRadios(null, null);
 				mic.GRAY_SetIntercom(false);
 				mic.GRAY_SetExternal(null, false);
 			}
@@ -445,6 +446,8 @@ modded class SCR_PlayerController
 			GRAY_Revoke(m_GRAYRack);
 			m_GRAYRack = null;
 		}
+		if (mic)
+			mic.GRAY_PublishRadios(m_GRAYHeadset, m_GRAYRack);
 		if (!faction)
 			return;
 		if (!m_GRAYRack)
@@ -452,6 +455,8 @@ modded class SCR_PlayerController
 			if (now < m_GRAYRetry)
 				return;
 			m_GRAYRack = GRAY_IssueRadio(body, station.RackRadio, faction.GetFactionRadioEncryptionKey(), faction.GetFactionRadioFrequency(), station.RackRange, true);
+			if (mic)
+				mic.GRAY_PublishRadios(m_GRAYHeadset, m_GRAYRack);
 			return;
 		}
 		for (int i = 0; i < m_GRAYRack.TransceiversCount(); i++)

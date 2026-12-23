@@ -376,6 +376,9 @@ class Gray_VoiceSlider : ScriptComponent
 
 		GRAY_BabelComponent local = GRAY_BabelComponent.Cast(listener.FindComponent(GRAY_BabelComponent));
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(listener.FindComponent(SCR_VoNComponent));
+		SCR_VONController control = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
+		if (control)
+			control.GRAY_SyncVehicleEntries(mic, listener);
 		bool observing = mic && mic.GRAY_IsSpectator();
 		array<string> known;
 		if (local)
@@ -419,7 +422,15 @@ class Gray_VoiceSlider : ScriptComponent
 		m_SpectatorUntil = 0;
 		m_OrdinaryUntil = 0;
 		if (m_Listener)
+		{
 			SetCleanRadio(false);
+			if (GetOwner())
+			{
+				SCR_VONController control = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
+				if (control)
+					control.GRAY_SyncVehicleEntries(null, null);
+			}
+		}
 		m_Listener = null;
 		m_Receiving.Clear();
 		m_RemoteUntil.Clear();

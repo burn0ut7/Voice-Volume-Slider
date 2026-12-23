@@ -1,21 +1,34 @@
-GenericEntity : "{E1A5D4B878AA8980}Prefabs/Items/Equipment/Radios/Radio_R148.et" {
+GenericEntity {
  ID "508AB2013EEE1E00"
  components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "GRAY_UNASSIGNED"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{5A6C8885A4D45664}" {
+     ChannelFrequency 38000
+     "Transmitting Range" 1300
+     "Min tunable frequency" 38000
+     "Max tunable frequency" 54000
+     "Frequency resolution" 200
+    }
+    RadioTransceiver "{5A8E721FD75D0F5F}" {
+     ChannelFrequency 42000
+     "Transmitting Range" 1300
+     "Min tunable frequency" 38000
+     "Max tunable frequency" 54000
+     "Frequency resolution" 200
+    }
+   }
+  }
   GRAY_VehicleEndpoint "{AA51DA11CDB08001}" {
    m_bRack 1
   }
-  InventoryItemComponent "{5222EB4D0C73006B}" {
-   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
-    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
-     Name "Rack R148"
-     Description "Vehicle rack"
-    }
-    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
-     Weight 0
-     SizeSetupStrategy Manual
-     ItemVolume 0
-    }
-   }
+  RplComponent "{1DBC1490AC9A11D3}" {
+   "Rpl State Override" Runtime
+   "Parent Node From Parent Entity" 0
+  }
+  Hierarchy "{1DBC1490AC9A11D4}" {
   }
  }
 }

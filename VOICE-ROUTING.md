@@ -2,7 +2,7 @@
 
 ## Vehicle communications
 
-Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compartments. Vehicles without the component keep their normal voice behavior. The server issues temporary inventory radios to eligible players and removes those items when access ends. Characters need working radio inventory storage and the standard Voice Slider character and controller components.
+Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compartments. Vehicles without the component keep their normal voice behavior. The server attaches radio components to eligible characters and removes them when access ends. These devices have no inventory item, mesh, pickup action or equipment slot. The local controller adds the transceivers directly to G and skips the stock empty segment on vehicle menus. Personal radios keep normal inventory behavior.
 
 | Component setting | Default | Effect |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ The vehicle replication ID determines the intercom key. Matching channel numbers
 
 **Controls.** Open the normal G menu. Tune Intercom to the same channel as the other users. T uses a powered headset, including when the selected radio is a handheld or rack. Caps Lock transmits on the selected entry. The engine uses one transmitter at a time. Switching the headset off restores proximity speech. While it is powered the character's proximity copy is suppressed, including during external radio PTT. Entry alone never opens the mic. The default rack uses 100 kHz fine adjustments. The two stock models use their native 200 kHz steps. Intercom uses momentary T even on a double tap. Caps Lock takes priority on overlap. Release Caps Lock while holding T to return to intercom.
 
-For RackRadio choose Radio_VoiceRack.et, the stock Radio_ANPRC68.et or Radio_R148.et, or a compatible custom rack. Stock selections use the corresponding lightweight Voice Slider prefab so they do not add loadout weight. For custom versions derive from a matching Voice Slider radio and retain GRAY_VehicleEndpoint. Intercom requires one transceiver with 710000–710005 kHz at 1 kHz steps. These internal frequencies display as CH1–CH6.
+For RackRadio choose Radio_VoiceRack.et, the stock Radio_ANPRC68.et or Radio_R148.et, or a compatible custom rack. Stock selections map to radio-only prefabs with the corresponding tuning limits and range. Custom endpoints must have replication and hierarchy components and no InventoryItemComponent. For custom versions derive from a matching Voice Slider radio and retain GRAY_VehicleEndpoint. Intercom requires one transceiver with 710000–710005 kHz at 1 kHz steps. These internal frequencies display as CH1–CH6.
 
 ### Exterior actions
 

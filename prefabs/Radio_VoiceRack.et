@@ -1,4 +1,4 @@
-GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+GenericEntity {
  ID "508AB2013EEE1E00"
  components {
   BaseRadioComponent "{5A30BAE7673C63CA}" {
@@ -14,24 +14,14 @@ GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
     }
    }
   }
-  MeshObject "{5A30BAE7673C63D1}" {
-   Object "{1B8B5484D7F21A41}Assets/Items/Equipment/Radios/Radio_ANPRC68/Radio_ANPRC68_01.xob"
-  }
   GRAY_VehicleEndpoint "{AA51DA11CDB08001}" {
    m_bRack 1
   }
-  InventoryItemComponent "{5222EB4D0C73006B}" {
-   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
-    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
-     Name "Vehicle rack"
-     Description "Vehicle rack"
-    }
-    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
-     Weight 0
-     SizeSetupStrategy Manual
-     ItemVolume 0
-    }
-   }
+  RplComponent "{1DBC1490AC9A11D3}" {
+   "Rpl State Override" Runtime
+   "Parent Node From Parent Entity" 0
+  }
+  Hierarchy "{1DBC1490AC9A11D4}" {
   }
  }
 }
