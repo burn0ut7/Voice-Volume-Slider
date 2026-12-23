@@ -10,6 +10,8 @@ class GRAY_SpeakerGain
 	protected SignalsManagerComponent m_Signals;
 	protected int m_Signal = -1;
 	protected float m_Marker = -1;
+	protected float m_LastGain = -1;
+	protected int m_GainSlot;
 
 	void GRAY_SpeakerGain(IEntity body, SCR_VoNComponent speaker)
 	{
@@ -22,10 +24,41 @@ class GRAY_SpeakerGain
 			GRAY_VoiceLog.Warn("voice.signal", "Character missing IsInPlayerVehicle signal. Check character prefab.", GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(body));
 	}
 
+	// The 26 existing marker slots are shared with Babel and player volume.
+	// The signal sends the square root of each power level to two serial buses.
+	protected static const ref array<float> LEVELS = {
+		0, 0.000016, 0.000030, 0.000056, 0.0001, 0.00018, 0.00032,
+		0.00056, 0.001, 0.0018, 0.003, 0.0056, 0.01, 0.018, 0.03,
+		0.05, 0.08, 0.125, 0.20, 0.30, 0.45, 0.60, 1, 1.05, 1.15, 1.25
+	};
+
+	protected static int GainIndex(float gain)
+	{
+		if (gain <= 0)
+			return 0;
+
+		int low = 0;
+		int high = LEVELS.Count() - 1;
+		while (low < high)
+		{
+			int mid = (low + high) / 2;
+			if (gain * 2 < LEVELS[mid] + LEVELS[mid + 1])
+				high = mid;
+			else
+				low = mid + 1;
+		}
+		return low;
+	}
+
 	static float Encode(float gain, bool unknown, bool vehicle, int percent = 100)
 	{
 		// Integer slots and a binary scale keep every percentage exact in float32.
-		int slot = 16 + Math.Round(Math.Clamp(gain, 0, 1.25) * 20);
+		return EncodeSlot(GainIndex(gain), unknown, vehicle, percent);
+	}
+
+	protected static float EncodeSlot(int index, bool unknown, bool vehicle, int percent)
+	{
+		int slot = 16 + index;
 		if (unknown)
 			slot += 28;
 		if (vehicle)
@@ -46,7 +79,12 @@ class GRAY_SpeakerGain
 		}
 
 		// GRAY_SpeakerGain.sig decodes 26 steps in either vehicle state.
-		m_Marker = Encode(Gain, Unknown, value > 0.5, Percent);
+		if (m_LastGain != Gain)
+		{
+			m_LastGain = Gain;
+			m_GainSlot = GainIndex(Gain);
+		}
+		m_Marker = EncodeSlot(m_GainSlot, Unknown, value > 0.5, Percent);
 
 		if (value != m_Marker)
 			m_Signals.SetSignalValue(m_Signal, m_Marker);

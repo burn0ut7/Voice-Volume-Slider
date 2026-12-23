@@ -1171,11 +1171,11 @@ AudioClass {
     1 0
    }
   }
-  BusClass "92174" {
-   id 92174
-   name "Direct speaker gain"
+  BusClass "132150" {
+   id 132150
+   name "Direct distance stage 1"
    version 7
-   tl -128 -768
+   tl -324 -768
    ins {
     ConnectionsClass "con:0" {
      id 0
@@ -1191,6 +1191,38 @@ AudioClass {
      links {
       ConnectionClass "84999:65" {
        id 84999
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "92174" {
+   id 92174
+   name "Direct distance stage 2"
+   version 7
+   tl -128 -768
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "92173:4" {
+       id 92173
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "132150:65" {
+       id 132150
        port 65
       }
      }

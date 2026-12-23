@@ -81,19 +81,23 @@ voice.GRAY_TuneSpectator(1, 4200000); // Optional, second channel in kHz
 
 ## Direct speech
 
-| Mode | Maximum range | Close gain | Falloff exponent |
+| Mode | Cutoff | Full level through | Close mixer power |
 | --- | ---: | ---: | ---: |
-| Whisper | 1 m | 0.05 | 0.2 |
-| Quiet | 5 m | 0.30 | 1.2 |
-| Low | 20 m | 0.60 | 1.2 |
-| Normal (default) | 40 m | 1.00 | 1.2 |
-| Raised | 60 m | 1.05 | 1.2 |
-| Loud | 80 m | 1.15 | 1.2 |
-| Yell | 100 m | 1.25 | 1.2 |
+| Whisper | 1 m | 0.60 m | 0.05 |
+| Quiet | 5 m | 1.50 m | 0.30 |
+| Low | 20 m | 3.33 m | 0.60 |
+| Normal (default) | 40 m | 5.83 m | 1.00 |
+| Raised | 60 m | 7.50 m | 1.05 |
+| Loud | 80 m | 9.17 m | 1.15 |
+| Yell | 100 m | 10.83 m | 1.25 |
 
-The gain column lists mixer inputs. In the Range88 Workbench check a stock voice sample at simulated 1 m measured 55%, 78%, 100% and 112% of the Normal peak for Quiet, Low, Normal and Yell. Quiet held through 3 m and fell to 39% of close Normal at 4 m. Normal measured 71% at 20 m, 45% at 30 m and 22% at 38 m. Yell measured 74% at 50 m, 50% at 75 m and 22% at 95 m. All four measured zero at their cutoffs.
+The reference is ACRE2 [selectable B](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_core/XEH_preInit.sqf#L72), its [distance table](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterPosition.cpp#L18) and [slider scale](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_gui/fnc_setVoiceCurveLevel.sqf). The table follows a capped inverse square with a reference distance of 8.33 m before scaling, then ends at 150 units. We use the midpoint scale of 0.7 for Normal and 1.3 for Yell. The character prefab specifies the other near distances to keep short-range speech usable. The seven HUD cutoffs take precedence over ACRE2's longer tail.
 
-The character prefab owns these profiles. The direct shader keeps its amplitude range flat through 125 m. Script computes distance gain every 75 ms, holding the close level through the smaller of 3 m and 60% of the radius. Beyond that it multiplies the close gain by the remaining fraction of the fade raised to the profile exponent. The signal converter uses steps of 0.05, so the last fraction of a fade can round to silence before the cutoff. Whisper uses the lowest nonzero gain step and leaves the bar empty. Quiet through Yell fill a continuous bar in six steps. Radio volume uses the same bar in ten steps. Direct speech reaches zero at the selected cutoff. Radio mute remains independent. Radio volume is separate. Vanilla spatial positioning, occlusion and the server's maximum speech delivery radius still apply.
+The listener samples every 75 ms. Beyond the full-level radius, amplitude scales by (near / distance) raised to the profile exponent, 2 by default. The last 10% of the range adds a smooth fade to zero. The direct shader stays flat through 125 m. Spatial positioning, occlusion and the server delivery radius still apply. Whisper keeps an empty HUD bar.
+
+The marker retains 26 power levels with extra resolution at low volumes. Both direct gain stages use the square root of each power value. Keep the signal, script and graph together. A single stage measured zero at 35 m on Normal and 75 m on Yell. Rounding can still silence the final fraction before the cutoff.
+
+Range138 used a stock speech sample with simulated distances in Workbench. Normal peak amplitude relative to 1 m measured 35.6% at 10 m, 7.6% at 20 m, 5.5% at 25 m, 4.3% at 30 m, 2.4% at 35 m and 1% at 38 m. All seven modes measured zero at their cutoffs. These are signal measurements, not perceived loudness. The previous curve predicted 59% at 25 m.
 
 One per-character marker carries both gain and language state in either vehicle state. The ten Babel filters operate on the voice stream before direct and radio volume. A listener who knows the spoken language hears the dry path. For unknown speech the native chain selects upper speech frequencies, applies fixed 3640 Hz amplitude modulation, retains the lower sideband and restores level. The previous sweeping flangers, rhythmic gating and delay taps are removed. Babel requires the sender's replicated character. It cannot reliably identify an out-of-replication speaker. This is a gameplay effect and provides no confidentiality.
 

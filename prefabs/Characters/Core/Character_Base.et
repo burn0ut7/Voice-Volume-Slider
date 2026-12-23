@@ -8,43 +8,50 @@ SCR_ChimeraCharacter {
    m_aVoices {
     GRAY_Voice "{D2F4B31865A2BD37}" {
      m_fDistance 1
-     m_fSoundFalloffPower 0.2
+     m_fNearDistance 0.6
+     m_fSoundFalloffPower 2
      m_fVolumeMultiplier 0.05
      m_sMode "WHISPER"
     }
     GRAY_Voice "{69610744A475CF75}" {
      m_fDistance 5
-     m_fSoundFalloffPower 1.2
+     m_fNearDistance 1.5
+     m_fSoundFalloffPower 2
      m_fVolumeMultiplier 0.30
      m_sMode "QUIET"
     }
     GRAY_Voice "{D2F4B31865A2BD34}" {
      m_fDistance 20
-     m_fSoundFalloffPower 1.2
+     m_fNearDistance 3.333333
+     m_fSoundFalloffPower 2
      m_fVolumeMultiplier 0.60
      m_sMode "LOW"
     }
     GRAY_Voice "{69610744A4E7C883}" {
      m_fDistance 40
-     m_fSoundFalloffPower 1.2
+     m_fNearDistance 5.833333
+     m_fSoundFalloffPower 2
      m_fVolumeMultiplier 1
      m_sMode "NORMAL"
     }
     GRAY_Voice "{D2F4B31865A2BD35}" {
      m_fDistance 60
-     m_fSoundFalloffPower 1.2
+     m_fNearDistance 7.5
+     m_fSoundFalloffPower 2
      m_fVolumeMultiplier 1.05
      m_sMode "RAISED"
     }
     GRAY_Voice "{D2F4B31865A2BD36}" {
      m_fDistance 80
-     m_fSoundFalloffPower 1.2
+     m_fNearDistance 9.166667
+     m_fSoundFalloffPower 2
      m_fVolumeMultiplier 1.15
      m_sMode "LOUD"
     }
     GRAY_Voice "{69610744A4D3B9A2}" {
      m_fDistance 100
-     m_fSoundFalloffPower 1.2
+     m_fNearDistance 10.833333
+     m_fSoundFalloffPower 2
      m_fVolumeMultiplier 1.25
      m_sMode "YELL"
     }

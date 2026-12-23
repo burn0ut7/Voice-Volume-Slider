@@ -83,17 +83,33 @@ modded class SCR_VoNComponent
 		if (!profile || profile.GetDistance() <= 0)
 			return 0;
 
-		return GRAY_DistanceGain(vector.Distance(listener, source), profile.GetDistance(), profile.GetSoundFalloffPower(), profile.GetVolumeMultiplier());
+		return GRAY_DistanceGain(vector.Distance(listener, source), profile.GetDistance(), profile.GetSoundFalloffPower(), profile.GetVolumeMultiplier(), profile.GetNearDistance());
 	}
 
-	static float GRAY_DistanceGain(float distance, float radius, float exponent, float volume)
+	static float GRAY_DistanceGain(float distance, float radius, float exponent, float volume, float near = 0)
 	{
 		if (radius <= 0 || distance >= radius || volume <= 0)
 			return 0;
 
-		// Keep speech clear close to the source, then fade to hard silence.
-		float near = Math.Min(3.0, radius * 0.60);
-		float t = Math.Clamp((distance - near) / (radius - near), 0, 1);
-		return Math.Clamp(Math.Pow(1 - t, Math.Max(exponent, 0.01)) * volume, 0, 1.25);
+		// ACRE2 selectable B uses a capped inverse square in amplitude.
+		// Our audio bus expects power, so square the attenuation once more.
+		if (near <= 0)
+			near = radius / 7.0;
+		near = Math.Min(near, radius * 0.9);
+		if (distance <= near)
+			return Math.Min(volume, 1.25);
+
+		float ratio = near / distance;
+		float amplitude = ratio * ratio;
+		if (exponent != 2)
+			amplitude = Math.Pow(ratio, Math.Max(exponent, 0.01));
+
+		// Ease the remaining tail to zero at the HUD distance.
+		if (distance > radius * 0.9)
+		{
+			float t = (radius - distance) * 10 / radius;
+			amplitude *= t * t * (3 - 2 * t);
+		}
+		return Math.Min(volume * amplitude * amplitude, 1.25);
 	}
 }

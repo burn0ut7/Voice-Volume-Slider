@@ -4,7 +4,10 @@ class GRAY_Voice
 	[Attribute("10", uiwidget: UIWidgets.Auto, "Direct speech cutoff in metres.", params: "1 inf")]
 	protected float m_fDistance;
 
-	[Attribute("1.5", UIWidgets.Auto, "Distance exponent after the near zone. Higher values fade faster.", params: "0.01 inf")]
+	[Attribute("0", UIWidgets.Auto, "Full-level radius in metres. Zero scales with range.", params: "0 inf")]
+	protected float m_fNearDistance;
+
+	[Attribute("2", UIWidgets.Auto, "Amplitude exponent beyond the full-level radius. Higher values fade faster.", params: "0.01 inf")]
 	protected float m_fSoundFalloffPower;
 
 	[Attribute("1", uiwidget: UIWidgets.Auto, "Close speech gain, 1 is normal.", params: "0 1.25")]
@@ -26,6 +29,11 @@ class GRAY_Voice
 	float GetVolumeMultiplier()
 	{
 		return m_fVolumeMultiplier;
+	}
+
+	float GetNearDistance()
+	{
+		return m_fNearDistance;
 	}
 
 	float GetSoundFalloffPower()
