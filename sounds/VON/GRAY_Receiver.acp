@@ -1,5 +1,45 @@
 AudioClass {
  vars {
+  VariableClass "204830" {
+   id 204830
+   name "GRAY_DemoHP"
+   version 5
+   tl -1456 -640
+   varName "GRAY_DemoHP"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "205854" {
+   id 205854
+   name "GRAY_DemoHPQ"
+   version 5
+   tl -1456 -536
+   varName "GRAY_DemoHPQ"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "206878" {
+   id 206878
+   name "GRAY_DemoLP"
+   version 5
+   tl -1456 -320
+   varName "GRAY_DemoLP"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "207902" {
+   id 207902
+   name "GRAY_DemoLPQ"
+   version 5
+   tl -1456 -216
+   varName "GRAY_DemoLPQ"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "208926" {
+   id 208926
+   name "GRAY_DemoTrim"
+   version 5
+   tl -1456 0
+   varName "GRAY_DemoTrim"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
   VariableClass "104478" {
    id 104478
    name "Preview voice 1"
@@ -74,8 +114,31 @@ AudioClass {
    name "Filter HP"
    version 5
    tl -512 -512
+   ins {
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "204830:65" {
+       id 204830
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "205854:65" {
+       id 205854
+       port 65
+      }
+     }
+    }
+   }
    pi {
-    1 0
+    13 0
+   }
+   pu {
+    12 0
    }
    volume_dB 2
    DSPObject BiquadDSPTypeClass dsp {
@@ -102,8 +165,31 @@ AudioClass {
    name "Filter LP"
    version 5
    tl -512 -352
+   ins {
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "206878:65" {
+       id 206878
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "207902:65" {
+       id 207902
+       port 65
+      }
+     }
+    }
+   }
    pi {
-    1 0
+    13 0
+   }
+   pu {
+    12 0
    }
    volume_dB 2
    DSPObject BiquadDSPTypeClass dsp {
@@ -306,6 +392,15 @@ AudioClass {
    version 7
    tl -32 -256
    ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "208926:65" {
+       id 208926
+       port 65
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -316,8 +411,12 @@ AudioClass {
      }
     }
    }
-   volume 0.224
-   volume_dB -13
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
   }
  }
  generators {

@@ -15,6 +15,7 @@ class GRAY_RadioTrial
 	int KHz;
 	float Native = -1;
 	float First;
+	int StartEQ = -1;
 	float Last;
 	float Delay = -1;
 	float Tick = -1;
@@ -102,7 +103,7 @@ class GRAY_RadioTrials
 	float Peak;
 
 	//------------------------------------------------------------------------------------------------
-	void Observe(int sender, int khz, float nativeQ, float now, BaseTransceiver dial = null)
+	void Observe(int sender, int khz, float nativeQ, float now, BaseTransceiver dial = null, int profile = -1)
 	{
 		for (int i = Starts.Count() - 1; i >= 0; i--)
 		{
@@ -127,6 +128,7 @@ class GRAY_RadioTrials
 			Starts.RemoveOrdered(0);
 		GRAY_RadioTrial first = new GRAY_RadioTrial();
 		first.Dial = dial;
+		first.StartEQ = profile;
 		first.First = now;
 		first.Last = now;
 		first.Count = 1;
@@ -253,6 +255,12 @@ class GRAY_RadioTrials
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool HasSound()
+	{
+		return m_Handle != AudioHandle.Invalid;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Monitor()
 	{
 		if (m_Handle == AudioHandle.Invalid)
@@ -325,7 +333,7 @@ class GRAY_RadioTrials
 	//------------------------------------------------------------------------------------------------
 	// Speech gains precede receiver noise, so a weak voice can sink into
 	// static. A closed gate must skip the event, even at native quality zero.
-	void PreviewSound(IEntity body, float q, float first, float second, string label, bool stock = false)
+	void PreviewSound(IEntity body, float q, float first, float second, string label, bool stock = false, int profile = 0)
 	{
 		Stop();
 		Peak = 0;
@@ -342,8 +350,11 @@ class GRAY_RadioTrials
 			m_Handle = AudioSystem.PlayEvent(SAMPLE, "GRAY_RADIO_SAMPLE", mat, names, values);
 		else
 		{
-			// Only this diagnostic graph consumes these two variables.
-			AudioSystem.PlayEventInitialize(RECEIVER);
+			if (!AudioSystem.PlayEventInitialize(RECEIVER) || !GRAY_RadioTimbre.Apply(profile, false))
+			{
+				Result = "Filter unavailable";
+				return;
+			}
 			// At equal input the covering call measured 6 dB louder.
 			// Trim it before the shared clipper so swapping is a fairer test.
 			second *= 0.47;

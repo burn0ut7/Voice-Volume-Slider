@@ -576,8 +576,31 @@ AudioClass {
    name "Filter HP"
    version 5
    tl -512 -512
+   ins {
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "204830:65" {
+       id 204830
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "205854:65" {
+       id 205854
+       port 65
+      }
+     }
+    }
+   }
    pi {
-    1 0
+    13 0
+   }
+   pu {
+    12 0
    }
    volume_dB 2
    DSPObject BiquadDSPTypeClass dsp {
@@ -591,8 +614,31 @@ AudioClass {
    name "Filter LP"
    version 5
    tl -512 -352
+   ins {
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "206878:65" {
+       id 206878
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "207902:65" {
+       id 207902
+       port 65
+      }
+     }
+    }
+   }
    pi {
-    1 0
+    13 0
+   }
+   pu {
+    12 0
    }
    volume_dB 2
    DSPObject BiquadDSPTypeClass dsp {
@@ -805,6 +851,38 @@ AudioClass {
   }
  }
  vars {
+  VariableClass "204830" {
+   id 204830
+   name "GRAY_AirHP"
+   version 5
+   tl -1456 -640
+   varName "GRAY_AirHP"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
+  VariableClass "205854" {
+   id 205854
+   name "GRAY_AirHPQ"
+   version 5
+   tl -1456 -536
+   varName "GRAY_AirHPQ"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
+  VariableClass "206878" {
+   id 206878
+   name "GRAY_AirLP"
+   version 5
+   tl -1456 -320
+   varName "GRAY_AirLP"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
+  VariableClass "207902" {
+   id 207902
+   name "GRAY_AirLPQ"
+   version 5
+   tl -1456 -216
+   varName "GRAY_AirLPQ"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
   VariableClass "131102" {
    id 131102
    name "Radio Clean"

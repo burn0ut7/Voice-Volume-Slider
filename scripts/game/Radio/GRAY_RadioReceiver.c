@@ -9,6 +9,8 @@ class GRAY_RadioReceiver
 	static const int SUBTRACT = 2;
 	static const int CAPTURE = 3;
 	static const int MIX = 4;
+	int Tone;
+	ref GRAY_RadioTimbre EQ = new GRAY_RadioTimbre();
 	int Budget;
 	int Rule;
 	int Rival;
@@ -81,6 +83,7 @@ class GRAY_RadioReceiver
 	//------------------------------------------------------------------------------------------------
 	void Configure()
 	{
+		Tone = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_TONE);
 		int values[3] = {86, 82, 92};
 		Budget = values[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FADE)];
 		Rule = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RULE);
@@ -175,13 +178,13 @@ class GRAY_RadioReceiver
 			first = RivalVoice;
 			second = Voice;
 		}
-		trials.PreviewSound(body, Output, first, second, Label(Rule));
+		trials.PreviewSound(body, Output, first, second, GRAY_RadioTimbre.Name(Tone) + " / " + Label(Rule), false, Tone);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	string Export(GRAY_RadioTrials trials, GRAY_RadioTrial row, float now)
 	{
-		string filename = "$profile:RadioReceiver.csv";
+		string filename = "$profile:RadioReceiverEQ.csv";
 		bool header = !FileIO.FileExists(filename);
 		FileHandle file = FileIO.OpenFile(filename, FileMode.APPEND);
 		if (!file)
@@ -190,7 +193,7 @@ class GRAY_RadioReceiver
 		{
 			string fields = "export_s,khz,native_q,model,setup,segments,distance_m,loss_db,terrain_db,rx_dbm,cover_db,keyed,fade_budget,margin_db";
 			fields += ",source,lead_db,pair_ms,other_q,solo,strict,subtract,capture,rule,output_q,mask,swap,voice_gain,rival_gain";
-			file.WriteLine(fields + ",first_wait_ms,tick_wait_ms,work_ms,peak_queue,max_wait_ms,max_work_ms,dropped,first_ms,cap,tx_height_index,rx_height_index");
+			file.WriteLine(fields + ",first_wait_ms,tick_wait_ms,work_ms,peak_queue,max_wait_ms,max_work_ms,dropped,first_ms,cap,tx_height_index,rx_height_index,selected_preview_eq,live_eq_at_export,live_eq_at_start");
 		}
 		string line = string.Format("%1,%2,%3,%4,%5,%6,%7,", now * 0.001, row.KHz, row.Native, row.Model, row.Setup, row.Segments, row.Distance);
 		line += string.Format("%1,%2,%3,%4,%5,%6,%7,", row.PathLoss, row.Terrain, row.Received, row.CoverLoss, row.Keyed, Budget, Margin);
@@ -200,7 +203,10 @@ class GRAY_RadioReceiver
 		line += string.Format(",%1,%2,%3,%4,%5,%6,", Overlap, Other, Solo, Strict, Difference, Capture);
 		line += string.Format("%1,%2,%3,%4,%5,%6,", Label(Rule), Output, Mask, Swap, Voice, RivalVoice);
 		line += string.Format("%1,%2,%3,%4,%5,%6,%7", row.Delay, row.Tick, row.Cost, trials.MaxQueue, trials.MaxWait, trials.Slowest, trials.Dropped);
-		file.WriteLine(line + string.Format(",%1,%2,%3,%4", row.First, row.SegmentCap, row.TxHeight, row.RxHeight));
+		string start;
+		if (row.StartEQ >= 0)
+			start = GRAY_RadioTimbre.Name(row.StartEQ);
+		file.WriteLine(line + string.Format(",%1,%2,%3,%4", row.First, row.SegmentCap, row.TxHeight, row.RxHeight) + "," + GRAY_RadioTimbre.Name(Tone) + "," + EQ.Status() + "," + start);
 		file.Close();
 		return "Saved";
 	}

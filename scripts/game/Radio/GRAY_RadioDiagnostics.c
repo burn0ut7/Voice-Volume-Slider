@@ -38,7 +38,10 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_PAIR,
 	GRAY_RADIO_MASK,
 	GRAY_RADIO_SWAP,
-	GRAY_RADIO_AUDITION
+	GRAY_RADIO_AUDITION,
+	GRAY_RADIO_TONE,
+	GRAY_RADIO_COMPARE,
+	GRAY_RADIO_LIVE_EQ
 }
 
 // Local diagnostics. Only a manual listening test starts a separate sound.
@@ -53,6 +56,9 @@ class GRAY_RadioDiagnostics
 	protected ref GRAY_RadioCover m_CoverRequest;
 	protected float m_fCoverDue;
 	protected int m_iSetup;
+	protected ref GRAY_RadioReceiver m_Sequence;
+	protected int m_iNextTone;
+	protected int m_iPlayedAt;
 	protected bool m_bCallback;
 	protected int m_iMode;
 	protected int m_iSender;
@@ -107,6 +113,9 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RULE, "", "Play rule", receiver, "Solo,9 dB open,Subtract,Capture,Both voices");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MASK, "", "Speech", receiver, "Mask weak,Full level");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SWAP, "", "Swap phrases", receiver);
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TONE, "", "Sound", receiver, "Lab,Field FM,Patrol,Stock EQ");
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_COMPARE, "", "Compare all", receiver);
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_LIVE_EQ, "", "Live filter", receiver, "Original,Match sound,Cycle calls");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_AUDITION, "", "Play preview", receiver);
 		string conditions = "Radio conditions";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_CONDITIONS, conditions, menu);
@@ -127,6 +136,11 @@ class GRAY_RadioDiagnostics
 	{
 		if (m_Trials)
 			m_Trials.Stop();
+		m_Receiver.EQ.Reset();
+		m_Sequence = null;
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_LIVE_EQ);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_COMPARE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_TONE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_AUDITION);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_SWAP);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_MASK);
@@ -179,8 +193,9 @@ class GRAY_RadioDiagnostics
 
 		float now = GetGame().GetWorld().GetWorldTime();
 		m_Traffic.Observe(sender, frequency, quality, now);
+		m_Receiver.EQ.Observe(now);
 		if (m_Trials && IsTrial(m_iPanel))
-			m_Trials.Observe(sender, frequency, quality, now, dial);
+			m_Trials.Observe(sender, frequency, quality, now, dial, m_Receiver.EQ.Current());
 		if (m_iSender != sender || m_iKHz != frequency || now >= m_fExpires)
 			m_bOpen = false;
 		if (m_iSender != sender || m_iKHz != frequency || m_fQuality != quality)
@@ -198,6 +213,10 @@ class GRAY_RadioDiagnostics
 		int mode = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODE);
 		if (mode != m_iMode)
 		{
+			if (m_iMode == 2)
+				m_Receiver.EQ.Reset();
+			m_Sequence = null;
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_COMPARE, 0);
 			m_iMode = mode;
 			if (m_Trials)
 				m_Trials.Stop();
@@ -226,6 +245,10 @@ class GRAY_RadioDiagnostics
 		}
 		if (!mode)
 		{
+			if (DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_LIVE_EQ))
+				m_Receiver.EQ.Reset();
+			if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_COMPARE))
+				DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_COMPARE, 0);
 			if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_AUDITION))
 				DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_AUDITION, 0);
 			if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_PLAY))
@@ -401,6 +424,46 @@ class GRAY_RadioDiagnostics
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Freeze the input mix once. A changing link must not bias later takes.
+	protected void Audition(IEntity body, bool ready)
+	{
+		bool compare = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_COMPARE);
+		if (compare || DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_AUDITION))
+		{
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_COMPARE, 0);
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_AUDITION, 0);
+			m_Sequence = null;
+			m_Trials.Stop();
+			if (!ready)
+			{
+				m_Trials.Result = "No prediction";
+				return;
+			}
+			if (!compare || m_Receiver.Output <= 0)
+			{
+				m_Receiver.Play(m_Trials, body);
+				return;
+			}
+			m_Sequence = new GRAY_RadioReceiver();
+			m_Sequence.Rule = m_Receiver.Rule;
+			m_Sequence.Swap = m_Receiver.Swap;
+			m_Sequence.Output = m_Receiver.Output;
+			m_Sequence.Voice = m_Receiver.Voice;
+			m_Sequence.RivalVoice = m_Receiver.RivalVoice;
+			m_iNextTone = 0;
+		}
+
+		if (!m_Sequence || (m_iNextTone && System.GetTickCount(m_iPlayedAt) < 2650))
+			return;
+		m_Sequence.Tone = GRAY_RadioTimbre.Order(m_iNextTone);
+		m_Sequence.Play(m_Trials, body);
+		m_iPlayedAt = System.GetTickCount();
+		m_iNextTone++;
+		if (m_iNextTone >= 4 || !m_Trials.HasSound())
+			m_Sequence = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void FinishTraffic(IEntity body, float now, string reason, int save, bool valid)
 	{
 		if (m_Traffic)
@@ -425,14 +488,7 @@ class GRAY_RadioDiagnostics
 			bool ready = row && row.State == "Ready";
 			if (ready)
 				m_Receiver.Resolve(row, m_Trials.Competitor(row));
-			if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_AUDITION))
-			{
-				DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_AUDITION, 0);
-				if (ready)
-					m_Receiver.Play(m_Trials, body);
-				else
-					m_Trials.Result = "No prediction";
-			}
+			Audition(body, ready);
 			if (save == 6)
 			{
 				m_Study.ExportState = "No prediction";
@@ -489,8 +545,11 @@ class GRAY_RadioDiagnostics
 		}
 		if (IsTrial(panel) && !m_Trials)
 			m_Trials = new GRAY_RadioTrials();
+		m_Receiver.EQ.Update(panel == GRAY_RadioReceiver.PANEL && m_iMode == 2 && !hold, DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_TONE), now);
 		if (panel != GRAY_RadioReceiver.PANEL)
 		{
+			m_Sequence = null;
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_COMPARE, 0);
 			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_AUDITION, 0);
 			if (save == 6)
 				m_Study.ExportState = "Use RX lab";

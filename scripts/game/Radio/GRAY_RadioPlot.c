@@ -111,6 +111,7 @@ class GRAY_RadioPlot
 		if (held)
 			title += "   /   HOLD";
 		Text(18, 44, title, WHITE, 18, 1);
+		string tone = "Selected   " + GRAY_RadioTimbre.Name(receiver.Tone) + "     /     " + receiver.EQ.Status();
 		if (!row || row.State != "Ready")
 		{
 			string reason = "Look ahead or move away from the pin.";
@@ -122,7 +123,8 @@ class GRAY_RadioPlot
 			Text(18, 146, "Use Look ahead to set up a virtual path.", MUTED);
 			Text(18, 178, "Use Listening test > Received start to review a burst.", MUTED);
 			Text(18, 256, "Receiver lab > Play preview uses local AI speech.", BLUE);
-			Text(18, 292, "Live radio audio stays unchanged.", MUTED);
+			Text(18, 292, tone, GOLD, 17, 1);
+			Text(18, 329, "Cycle calls   /   Leave 2 seconds between calls.", MUTED);
 			m_Canvas.SetDrawCommands(m_aCommands);
 			return;
 		}
@@ -163,19 +165,21 @@ class GRAY_RadioPlot
 		Text(18, 347, string.Format("Output Q   %1      Voice   %2      Rival   %3", receiver.Output.ToString(-1, 3), receiver.Voice.ToString(-1, 2), receiver.RivalVoice.ToString(-1, 2)), WHITE);
 		string result = "Receiver lab > Play preview";
 		if (trials.Result != "")
-			result = "Last    /    " + trials.Result;
+			result = "Last preview    /    " + trials.Result;
 		Text(18, 375, result, MUTED);
 		Box(16, 410, 488, 1, RULE);
 		if (live)
 		{
 			Text(18, 425, string.Format("Max wait   %1 ms     /     Max work   %2", Math.Round(trials.MaxWait), Duration(trials.Slowest)), WHITE);
 			Text(18, 455, string.Format("Queued   %1     /     Peak   %2     /     Skipped   %3", trials.Pending, trials.MaxQueue, trials.Dropped), MUTED);
-			Text(18, 482, "Listening test > Received start selects the burst.", MUTED, 15);
+			if (row.StartEQ >= 0)
+				tone = "Start   " + GRAY_RadioTimbre.Name(row.StartEQ) + "     /     " + receiver.EQ.Status();
+			Text(18, 482, tone, GOLD, 16, 1);
 		}
 		else
 		{
-			Text(18, 427, "Choose Both voices to hear both calls.", WHITE);
-			Text(18, 457, "Local AI only. Live radio audio stays unchanged.", MUTED);
+			Text(18, 427, tone, GOLD, 17, 1);
+			Text(18, 457, "Compare all   /   Stock, Lab, Field FM, Patrol", MUTED);
 		}
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}

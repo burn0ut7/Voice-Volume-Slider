@@ -1,6 +1,6 @@
 # Radio propagation experiment
 
-This is a local diagnostic in builds with `ENABLE_DIAG`. It predicts direct-path loss independently of native reception. Only **Play sample** and **Play preview** start local sounds. Live speech, channels, reach, recipients and network traffic stay unchanged.
+This local diagnostic is available with `ENABLE_DIAG`. It predicts direct-path loss independently of native reception. **Play sample**, **Play preview** and **Compare all** play local AI speech on request. **Live filter** defaults to Original and can opt this listener into a shared radio EQ comparison. Reach, recipients, tuning and network traffic stay unchanged.
 
 ## Try it
 
@@ -79,7 +79,55 @@ Select **Source → Look ahead**, **Panel → Receiver lab** and **Hold path**. 
 * Set **Rival / lead → +6 dB** for a target twice the amplitude of a competitor. Switch to **Tie**, then **+12 dB**. The four rows compare the selected signal. **9 dB open** subtracts 6 dB from the power lead and uses the existing +3 dB fresh gate. **Subtract** tests an ACRE-inspired quality difference for the stronger carrier. **Capture** fades the selected voice with a smoothstep from zero through a 12 dB lead. All three suppress the selected voice in a tie. **Both voices** mixes two AI calls in proportion to their relative amplitude. It is a listening control. Its output Q follows the stronger quality. Gains below the bars are the voice weights before phrase calibration.
 * **Speech → Mask weak** attenuates words relative to the receiver noise below Q 0.65. **Full level** bypasses that extra fade. **Swap phrases** swaps the voices, keeping the same model. Use **Radio conditions** as the rival source to reuse its fixed carrier. Test lead, observed pair and fixed carrier are mutually exclusive.
 * To compare real inputs, select **Last receive** with Hold off and **Rival / lead → RX overlap**. Choose a start in **Listening test → Received start**. The budget and play controls reevaluate the frozen observation. If several other speakers qualify, only the strongest received power is used. Pairing requires the same receiving transceiver, kHz, model, settings, antenna heights, cap and cover loss. Two callback spans must intersect. A 150 ms gap starts a new observation on either listening panel. The shorter gap rule is independent of the 1.5 s path display. Overlap is an estimate, vulnerable to jitter, very short pauses and dropped callbacks. A missing body, an unresolved start or a lost dial cannot supply an observed rival.
-* **CSV contents → Receiver lab → Save CSV now** appends the selected prediction to `$profile:RadioReceiver.csv`. Capture a row per setting. A blank lead means no pair, a positive lead favors the selected signal. A missing native Q or unavailable timing is −1. `first_ms` is the start's world time, zero for virtual paths. Queue and cost maxima span the current source session. Work is the elapsed whole milliseconds for one path measurement. Exports hold predictions, not audio or votes. They include no player identifiers.
+* **CSV contents → Receiver lab → Save CSV now** appends the selected prediction to `$profile:RadioReceiverEQ.csv`. Capture a row per setting. A blank lead means no pair, a positive lead favors the selected signal. A missing native Q or unavailable timing is −1. `first_ms` is the start's world time, zero for virtual paths. Queue and cost maxima span the current source session. Work is the elapsed whole milliseconds for one path measurement. The last three fields hold the selected preview setting, live status at export and EQ at receive start. An empty start EQ is unavailable. The earlier RadioReceiver.csv stays separate. They include no player identifiers.
+
+### Four-way tone comparison
+
+**Sound** selects the preset for **Play preview**. Toggle **Compare all** to hear Stock EQ, Lab, Field FM and Patrol, about 2.75 seconds apart. The sequence copies the chosen rule, gains, phrase and predicted quality once. **Last preview** names the take. **Selected** is the single-preview setting. Another preview, a panel change or switching source cancels the sequence.
+
+To compare a real caller, choose **Last receive**, **Receiver lab** and release **Hold path**. Use a normal handheld on a private channel. **Live filter → Match sound** applies only the selected EQ on this listener's shared radio effects path. **Cycle calls** starts on Stock EQ. Transmit the same short sentence four times with two seconds between transmissions. The panel shows **On air** while receiving, then **Next**. A call needs at least 300 ms of eligible callbacks and a 1 s gap to count. Short taps repeat the preset. Longer interruptions can split a call. Overlapping callers share the filter and count together. After four calls, or when leaving the panel, holding or switching source, the original EQ returns. **Start** is the filter at the selected receive observation. The diagnostic writes numeric `ToneCall` markers during this cycle. Recording requires an external local recorder.
+
+| Order | Preset | HP / LP in Hz | HP / LP Q | AI trim | Purpose |
+|---|---|---|---|---|---|
+| 1 | Stock EQ | 1200 / 3600 | 2 / 1.8 | 0.192 | Original live passband |
+| 2 | Lab | 750 / 4000 | 0.97 / 2 | 0.224 | ACRE-inspired band |
+| 3 | Field FM | 350 / 3200 | 0.75 / 0.8 | 0.213 | More low speech energy |
+| 4 | Patrol | 500 / 3350 | 0.95 / 1.2 | 0.196 | Intermediate emphasis |
+
+Only the existing high-pass and low-pass controls change on live speech. A live Stock EQ call and a Stock EQ preview still have different sources, noise, gain and clipping. Native per-stream quality, channel selection, eligibility and direct speech processing remain with the game and existing mixer. The lab's fade, rival, mask and terrain results drive the AI preview only. The scripts do not create per-speaker filter chains. The manual recording helper lives outside the addon.
+
+### Tone measurements
+
+A local Everon Play run captured 24 AI events through the Workbench output with the same gain, two stock phrases, four filters and three quality inputs. Clear levels spanned 0.59 dB per phrase. Mean short-time objective intelligibility (STOI) against the corresponding clean phrase is exploratory. The two phrases have different delivery and the weakest events are close to ambient noise.
+
+| Tone | Clear Q 1 | Q 0.30 | Q 0.10 | Clear energy from 300 to 750 Hz, move / cover |
+|---|---:|---:|---:|---:|
+| Stock EQ | .817 | .708 | .508 | 6% / 2% |
+| Lab | .876 | .762 | .508 | 39% / 15% |
+| Field FM | .943 | .806 | .512 | 69% / 38% |
+| Patrol | .919 | .758 | .567 | 65% / 33% |
+
+The [Utah VHF Society analog FM comparison](https://utahvhfs.org/dstar_codec_behavior.html) has more low-frequency voice energy than Stock EQ. [25th Infantry Division recordings](https://www.25thida.org/audio/) also include field noise and recording artifacts. Different microphones, words and playback hardware preclude a single target curve. Start with Patrol for a balance of voice body and consonant detail. Try Field FM first when intelligibility is the priority. Keep the original live EQ until caller tests justify a change.
+
+For game trials use Auto frequency, Hybrid with 128 cached intervals, 1.5 m handhelds, 1 W, flat antenna response and the 86 dB graded fade under the native ceiling. Use Solo without a competitor. For a paired preview compare Capture over a 0–12 dB advantage against Both voices. Keep additional losses and ground reflection off for this control. Only change one setting at a time. In embedded Play 400 direct filter assignments took 1 ms total with no failed writes. This measures control updates at millisecond timer resolution. It excludes audio processing and network cost. The 4 Hz panel skips writes for unchanged settings.
+
+### Receiver families to try next
+
+Keep one propagation model. Treat the radio, its speaker or headset, and its mode as separate choices. Use the receiving transceiver to choose a local voice response. Use the actual channel for reach and tuning. A clearer speaker should never extend native range.
+
+The game archive under `Prefabs/Items/Equipment/Radios` gives the AN/PRC-68 and R-148 two 1,300 m transceivers each, with 32–68 and 38–54 MHz bands respectively. The AN/PRC-77, R-107M and RF-10 inherit the 2,000 m deployable channel and define another 2,000 m channel. Use native per-dial data, including inherited values. Do not assign more watts or better audio simply because an item is larger.
+
+| Candidate | High pass / Q | Low pass / Q | First trial |
+|---|---|---|---|
+| Patrol | 500 Hz / 0.95 | 3350 Hz / 1.2 | General handheld and unknown radio |
+| Classic | 625 Hz / 1.0 | 2950 Hz / 1.10 | Narrow speaker option |
+| Modern | 375 Hz / 0.79 | 3700 Hz / 0.85 | Clearer headset option |
+
+These are voicing hypotheses. Only Patrol has run live out of these three. The Classic and Modern sketches adjust the nominal filter responses of a single recorded Patrol call offline. They cannot recover lost information. The shared source makes it possible to compare the same words and delivery. Compare analog hiss and a digital dropout as separate weak-link behaviors. Select these by operating mode only when known. For background see the [USFA radio communications guide, p. 30 of the PDF](https://www.usfa.fema.gov/downloads/pdf/publications/voice_radio_communications_guide_for_the_fire_service.pdf#page=30).
+
+Cache a profile ID on the existing dial mix at creation or when the endpoint changes. Alias similar radio variants to one family. Apply a changed EQ once at the first eligible receive and hold it through overlap. The current stereo effects bus cannot give simultaneous radios independent EQ. Keep the first active filter until all overlapping calls clear, then allow a different family. Test both arrival orders and monitor filter writes, level changes, lost syllables and frame-time percentiles before enabling automatic selection. Preserve spectator, clean and intercom routes. Never infer a remote microphone model from the receiving radio.
+
+Four calls from a Peer Tool client reached Workbench on Everon at 46 MHz and 252.6 m with native Q 0.962. The panel returned to original EQ after four. A local process-tree recording also picked up transmitter feedback. The release matched the bundled Slider click. Evaluate a 15 dB reduction on that cue independently and isolate client output in the next test. Do not treat that click as receiver squelch. No automatic family mapping, custom digital codec, live terrain attenuation or recording code ships in this prototype.
 
 ### Why these voices sound different
 
