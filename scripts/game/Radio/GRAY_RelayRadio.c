@@ -122,7 +122,7 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 {
 	int Sender;
 	int A, B, C, D;
-	ref array<int> Delivered = {};
+	ref set<int> Delivered = new set<int>();
 
 	//------------------------------------------------------------------------------------------------
 	override void OnDelivery(BaseTransceiver receiver, int freq, float quality)
@@ -179,15 +179,15 @@ modded class SCR_PlayerController
 	// Read-only resource strings and flags are shared across controllers.
 	protected static ref GRAY_EventCatalog s_RelayCatalog;
 	protected ref GRAY_EventPickup m_LocalPickup;
-	protected ref array<int> m_Codes = {};
-	protected ref map<int, ref GRAY_HeardRadio> m_Heard = new map<int, ref GRAY_HeardRadio>();
+	protected ref array<int> m_Codes;
+	protected ref map<int, ref GRAY_HeardRadio> m_Heard;
 	protected BaseTransceiver m_Sending;
 	protected SCR_VONController m_RelayControl;
 	protected float m_LastCapture, m_NextPoll, m_UsedUntil;
-	protected ref GRAY_RelayPool m_ListenerPool = new GRAY_RelayPool();
-	protected ref GRAY_RelayBatch m_Packet = new GRAY_RelayBatch();
-	protected ref GRAY_RelayBudget m_Outgoing = new GRAY_RelayBudget();
-	protected ref GRAY_RelayBudget m_Admitted = new GRAY_RelayBudget();
+	protected ref GRAY_RelayPool m_ListenerPool;
+	protected ref GRAY_RelayBatch m_Packet;
+	protected ref GRAY_RelayBudget m_Outgoing;
+	protected ref GRAY_RelayBudget m_Admitted;
 
 	// Capture ticks also fire during silence. Ask the server for changes in
 	// voice activity only for this radio press. The owner still checks PTT on every poll.
@@ -201,7 +201,8 @@ modded class SCR_PlayerController
 		m_LocalPress = 0;
 		m_CanSample = false;
 		m_Sending = null;
-		m_Codes.Clear();
+		if (m_Codes)
+			m_Codes.Clear();
 		m_NextPoll = 0;
 		if (press > 0 && this == GetGame().GetPlayerController())
 			Rpc(RpcAsk_RelayPress, -press);
@@ -290,6 +291,13 @@ modded class SCR_PlayerController
 			return;
 		if (!s_RelayCatalog)
 			s_RelayCatalog = new GRAY_EventCatalog();
+		// Only the local transmitter needs the capture buffers.
+		if (!m_Outgoing)
+		{
+			m_Codes = {};
+			m_Packet = new GRAY_RelayBatch();
+			m_Outgoing = new GRAY_RelayBudget();
+		}
 		if (!m_LocalPickup)
 			m_LocalPickup = new GRAY_EventPickup(s_RelayCatalog);
 		if (now < m_NextPoll)
@@ -354,7 +362,11 @@ modded class SCR_PlayerController
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
 		if (endpoint && (!endpoint.m_bRack || !endpoint.Allowed(GetControlledEntity())))
 			return;
-		if (!tx || !m_Admitted.Admit(now, GRAY_RelayBatch.Count(a, b, c, d)))
+		if (!tx)
+			return;
+		if (!m_Admitted)
+			m_Admitted = new GRAY_RelayBudget();
+		if (!m_Admitted.Admit(now, GRAY_RelayBatch.Count(a, b, c, d)))
 			return;
 
 		GRAY_RelayMessage msg = new GRAY_RelayMessage();
@@ -371,6 +383,12 @@ modded class SCR_PlayerController
 	{
 		if (!channel || !channel.GetRadio() || !channel.GetRadio().IsPowered() || channel.GetFrequency() != freq || channel.IsMuted() || this != GetGame().GetPlayerController() || id == GetPlayerId())
 			return;
+		// Only a listener that actually receives a transmission needs a pool.
+		if (!m_Heard)
+		{
+			m_Heard = new map<int, ref GRAY_HeardRadio>();
+			m_ListenerPool = new GRAY_RelayPool();
+		}
 		GRAY_HeardRadio route = m_Heard.Get(id);
 		if (!route)
 		{
@@ -411,6 +429,8 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
 	protected void RpcDo_Relay(int id, int freq, int a, int b, int c, int d)
 	{
+		if (!m_Heard)
+			return;
 		GRAY_HeardRadio route = m_Heard.Get(id);
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (!route || route.Frequency != freq || !route.Audible(now) || this != GetGame().GetPlayerController())
@@ -446,12 +466,17 @@ modded class SCR_PlayerController
 
 	override void OnControlledEntityChanged(IEntity from, IEntity to)
 	{
-		GetGame().GetCallqueue().Remove(CheckRelay);
-		foreach (int id, GRAY_HeardRadio route : m_Heard)
-			route.Output.Tick(0, false);
-		m_Heard.Clear();
-		EndRelayPress();
-		GetGame().GetCallqueue().Remove(CheckRelayVoice);
+		if (m_Heard)
+		{
+			GetGame().GetCallqueue().Remove(CheckRelay);
+			foreach (int id, GRAY_HeardRadio route : m_Heard)
+				route.Output.Tick(0, false);
+			m_Heard.Clear();
+		}
+		if (m_LocalPress)
+			EndRelayPress();
+		if (m_ReportedVoice)
+			GetGame().GetCallqueue().Remove(CheckRelayVoice);
 		m_ServerPress = 0;
 		m_ReportedVoice = false;
 		m_LocalPickup = null;

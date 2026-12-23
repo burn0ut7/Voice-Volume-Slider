@@ -17,11 +17,11 @@ class Gray_VoiceSlider : ScriptComponent
 {
 	protected static const ResourceName RADIO_ROUTE = "{91BA4B9699FD772E}sounds/VON/GRAY_RadioRoute.conf";
 	protected static const ResourceName VARIABLES = "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf";
-	protected ref map<int, ref GRAY_SpeakerGain> m_Speakers = new map<int, ref GRAY_SpeakerGain>();
-	protected ref array<int> m_Players = {};
+	protected ref map<int, ref GRAY_SpeakerGain> m_Speakers;
+	protected ref array<int> m_Players;
 	protected float m_NextMix;
 	protected static const ResourceName CONFIRM = "{684B53D2F63BA9C1}sounds/VON/GRAY_EarConfirm.acp";
-	protected ref array<ref GRAY_TransceiverMix> m_Dials = {};
+	protected ref array<ref GRAY_TransceiverMix> m_Dials;
 	protected GRAY_TransceiverMix m_LastDial;
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
 	protected float m_Applied = 10;
@@ -29,7 +29,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected float m_SpectatorUntil;
 	protected float m_OrdinaryUntil;
 	protected int m_DirectMaster = -1;
-	protected ref map<int, float> m_RemoteUntil = new map<int, float>();
+	protected ref map<int, float> m_RemoteUntil;
 	protected int m_HudFrequency;
 	protected BaseTransceiver m_AdjustedRadio;
 	protected IEntity m_Listener;
@@ -37,8 +37,15 @@ class Gray_VoiceSlider : ScriptComponent
 	override protected void OnPostInit(IEntity owner)
 	{
 		super.OnPostInit(owner);
-		if (!System.IsConsoleApp())
-			GetGame().GetCallqueue().CallLater(UpdateSlider, 0, true);
+		// Dedicated controllers own no listener, UI or per-frame mixer state.
+		if (System.IsConsoleApp())
+			return;
+
+		m_Speakers = new map<int, ref GRAY_SpeakerGain>();
+		m_Players = {};
+		m_Dials = {};
+		m_RemoteUntil = new map<int, float>();
+		GetGame().GetCallqueue().CallLater(UpdateSlider, 0, true);
 	}
 
 	protected void UpdateSlider()
@@ -491,8 +498,11 @@ class Gray_VoiceSlider : ScriptComponent
 
 	override void OnDelete(IEntity owner)
 	{
-		GetGame().GetCallqueue().Remove(UpdateSlider);
-		ReleaseMix();
+		if (m_Speakers)
+		{
+			GetGame().GetCallqueue().Remove(UpdateSlider);
+			ReleaseMix();
+		}
 		super.OnDelete(owner);
 	}
 }
