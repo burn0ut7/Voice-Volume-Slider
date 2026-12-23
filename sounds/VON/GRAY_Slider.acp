@@ -739,6 +739,22 @@ AudioClass {
   }
  }
  vars {
+  VariableClass "131102" {
+   id 131102
+   name "Radio Clean"
+   version 5
+   tl -620 -230
+   varName "GRAY_RadioClean"
+   varResource "{91BA4B9699FD772E}sounds/VON/GRAY_RadioRoute.conf"
+  }
+  VariableClass "130078" {
+   id 130078
+   name "Radio FX"
+   version 5
+   tl -620 -100
+   varName "GRAY_RadioFX"
+   varResource "{91BA4B9699FD772E}sounds/VON/GRAY_RadioRoute.conf"
+  }
   VariableClass "107550" {
    id 107550
    name "Direct master"
@@ -834,6 +850,8 @@ AudioClass {
      }
     }
    }
+   varName "GRAY_RadioFX"
+   varResource "{91BA4B9699FD772E}sounds/VON/GRAY_RadioRoute.conf"
    outState 13323
    outStatePort 77831
   }
@@ -877,6 +895,72 @@ AudioClass {
   }
  }
  buses {
+  BusClass "132103" {
+   id 132103
+   name "Radio Clean"
+   version 7
+   tl -400 -230
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "131102:65" {
+       id 131102
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "26641:65" {
+       id 26641
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   varLocName "VONAmplitude"
+   varLocalResource "{27F15E80D6E36E07}Sounds/_SharedData/LocalVariables/LocalVariables_VON.conf"
+  }
+  BusClass "131079" {
+   id 131079
+   name "Radio FX"
+   version 7
+   tl -400 -100
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "130078:65" {
+       id 130078
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "50183:65" {
+       id 50183
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
   BusClass "109575" {
    id 109575
    name "Direct listener level"
@@ -959,8 +1043,12 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "50183:65" {
-       id 50183
+      ConnectionClass "131079:65" {
+       id 131079
+       port 65
+      }
+      ConnectionClass "132103:65" {
+       id 132103
        port 65
       }
      }

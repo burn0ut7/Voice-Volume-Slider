@@ -5,6 +5,7 @@ class Gray_VoiceSliderClass : ScriptComponentClass
 
 class Gray_VoiceSlider : ScriptComponent
 {
+	protected static const ResourceName RADIO_ROUTE = "{91BA4B9699FD772E}sounds/VON/GRAY_RadioRoute.conf";
 	protected static const ResourceName VARIABLES = "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf";
 	protected ref map<int, ref GRAY_SpeakerGain> m_Speakers = new map<int, ref GRAY_SpeakerGain>();
 	protected ref array<int> m_Players = {};
@@ -14,6 +15,9 @@ class Gray_VoiceSlider : ScriptComponent
 	protected ref map<int, GRAY_EarRouting> m_Ears = new map<int, GRAY_EarRouting>();
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
 	protected float m_Applied = 10;
+	protected int m_CleanRadio = -1;
+	protected float m_SpectatorUntil;
+	protected float m_OrdinaryUntil;
 	protected int m_DirectMaster = -1;
 	protected ref map<int, float> m_RemoteUntil = new map<int, float>();
 	protected int m_LastFrequency;
@@ -217,12 +221,16 @@ class Gray_VoiceSlider : ScriptComponent
 	}
 
 	// The receiver provides a frequency even without a replicated speaker.
-	void ReceiveFrequency(int frequency, int sender = 0)
+	void ReceiveFrequency(int frequency, int sender = 0, bool spectator = false)
 	{
 		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
 			return;
 
 		float now = GetGame().GetWorld().GetWorldTime();
+		if (spectator)
+			m_SpectatorUntil = now + 250;
+		else
+			m_OrdinaryUntil = now + 250;
 		m_LastFrequency = frequency;
 		m_Receiving.Set(frequency, now + 250);
 		if (sender > 0)
@@ -230,9 +238,31 @@ class Gray_VoiceSlider : ScriptComponent
 		UpdateRadio(now);
 	}
 
+	// Prime the clean route before the first spectator packet. The shared
+	// stereo bus gives clean speech priority if both radio types overlap.
+	protected void SetCleanRadio(bool clean)
+	{
+		int target = 0;
+		if (clean)
+			target = 1;
+		if (m_CleanRadio == target)
+			return;
+		m_CleanRadio = -1;
+		if (!AudioSystem.SetVariableByName("GRAY_RadioFX", 1 - target, RADIO_ROUTE))
+		{
+			if (!AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp"))
+				return;
+			if (!AudioSystem.SetVariableByName("GRAY_RadioFX", 1 - target, RADIO_ROUTE))
+				return;
+		}
+		if (AudioSystem.SetVariableByName("GRAY_RadioClean", target, RADIO_ROUTE))
+			m_CleanRadio = target;
+	}
+
 	// The radio voice bus is shared. Avoid packet-order volume flutter on overlap.
 	protected void UpdateRadio(float now)
 	{
+		SetCleanRadio(GRAY_SpectatorVoice.Active(m_Listener) && (now < m_SpectatorUntil || now >= m_OrdinaryUntil));
 		int level = 10;
 		GRAY_EarRouting ear = RadioEar(m_LastFrequency);
 		bool haveActive;
@@ -401,6 +431,10 @@ class Gray_VoiceSlider : ScriptComponent
 			entry.Release();
 
 		m_Speakers.Clear();
+		m_SpectatorUntil = 0;
+		m_OrdinaryUntil = 0;
+		if (m_Listener)
+			SetCleanRadio(false);
 		m_Listener = null;
 		m_Receiving.Clear();
 		m_RemoteUntil.Clear();

@@ -384,7 +384,7 @@ modded class SCR_PlayerController
 		route.Until = GetGame().GetWorld().GetWorldTime() + 160;
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (slider)
-			slider.ReceiveFrequency(freq, id);
+			slider.ReceiveFrequency(freq, id, channel.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
 	}
 
 	void ForwardRelay(int id, int freq, int a, int b, int c, int d)
