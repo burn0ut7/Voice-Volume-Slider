@@ -6,6 +6,9 @@ Search the affected machine's console.log for `[VoiceSlider]` around the inciden
 
 | Warning | What to check |
 | --- | --- |
+| `relay.meters` | Some effect meters failed to resolve on three consecutive retry checks. Verify EventMeters.conf and optional audio packs on the transmitting client. |
+| `relay.playback` | Three playback attempts on one receiving route returned invalid handles without an intervening success. Quiet requests below 0.01 power do not count. Check the last event and index against the loaded sound project and audio voice limits. |
+| `relay.catalog` | Optional pack event IDs do not extend the local catalog in order. Verify matching pack versions and load order. |
 | `relay.busy` | At least 4,096 recipient deliveries of effect batches in one game-second window across all senders. Compare server frame time and outbound traffic. This is a load indicator, not a packet count or a delivery cap. |
 | `relay.limited` / `relay.invalid` | Server dropped background effects at the per-sender budget or rejected malformed event codes. Check versions on both ends. These warnings do not indicate dropped voice. |
 | `spectator.gaps` | Four gaps of 250 to 900 ms in one 10-second window on the same dial from the same speaker. Compare with the reported cutout time. Natural pauses and silence detection can produce the same pattern. |

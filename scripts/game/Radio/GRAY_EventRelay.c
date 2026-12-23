@@ -53,6 +53,7 @@ class GRAY_EventPickup
 	protected const float ATTACK_LEVEL = 0.0085;
 	protected const float IMPACT_LEVEL = 0.055;
 	protected float m_RetryAt;
+	protected int m_MissingChecks;
 	protected ref array<float> m_Previous = {};
 	protected ref array<float> m_Peak = {};
 	protected ref array<float> m_Minimum = {};
@@ -114,6 +115,7 @@ class GRAY_EventPickup
 	void Poll(float now, array<int> messages)
 	{
 		messages.Clear();
+		int missing;
 		bool retry = now >= m_RetryAt;
 		if (retry)
 			m_RetryAt = now + 1000;
@@ -122,7 +124,11 @@ class GRAY_EventPickup
 			if (retry && m_Ids[i] < 0)
 				m_Ids[i] = AudioSystem.GetVariableIDByName("Played" + i, GRAY_EventCatalog.METERS);
 			if (m_Ids[i] < 0)
+			{
+				if (retry)
+					missing++;
 				continue;
+			}
 			float level = AudioSystem.GetVariableByID(m_Ids[i], GRAY_EventCatalog.METERS);
 			if (level < ATTACK_LEVEL && m_Peak[i] == 0 && m_Release[i] == 0)
 				continue;
@@ -194,6 +200,18 @@ class GRAY_EventPickup
 			if (kind == GRAY_RelayRouting.SHOTS)
 				m_Release[i] = now + 48;
 		}
+
+		if (!retry)
+			return;
+		if (!missing)
+		{
+			m_MissingChecks = 0;
+			return;
+		}
+
+		m_MissingChecks++;
+		if (m_MissingChecks == 3)
+			GRAY_VoiceLog.Warn("relay.meters", string.Format("%1 of %2 event meters unavailable after three checks. Check EventMeters.conf and audio packs.", missing, m_SourceCatalog.Keys.Count()));
 	}
 }
 
@@ -277,6 +295,7 @@ class GRAY_EventReturn
 	ref GRAY_RelayPool Pool;
 	GRAY_EarRouting Ear;
 	protected int m_NextShot;
+	protected int m_PlayFailures;
 	// One continuous motor per transmitting player, sharing the ordinary pool.
 	protected static const int MOTOR_KEY = 1;
 	protected int m_MotorIndex, m_MotorStep;
@@ -495,11 +514,9 @@ class GRAY_EventReturn
 				break;
 		}
 		AudioHandle h = AudioSystem.PlayEvent(catalog.Files[i], catalog.Events[i], mat, names, values);
-#ifdef GRAY_RELAY_TRACE
-		PrintFormat("EventReturn key=%1 name=%2 valid=%3", i, catalog.Events[i], h != AudioHandle.Invalid);
-#endif
 		if (h != AudioHandle.Invalid)
 		{
+			m_PlayFailures = 0;
 			if (motor)
 			{
 				m_MotorIndex = i;
@@ -512,7 +529,19 @@ class GRAY_EventReturn
 			m_Active.Set(key, h);
 		}
 		else
+		{
+			// Very quiet returns can be culled normally by the engine.
+			if (eventGain >= 0.01)
+			{
+				m_PlayFailures++;
+				if (m_PlayFailures == 3)
+				{
+					GRAY_VoiceLog.Warn("relay.playback", string.Format("Three audible playback requests failed. Last event=%1 index=%2 step=%3. Check audio resources and voice limits.", catalog.Events[i], i, step));
+					m_PlayFailures = 0;
+				}
+			}
 			Drop(key);
+		}
 	}
 
 	void Drop(int i)
