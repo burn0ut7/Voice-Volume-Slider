@@ -1,0 +1,29 @@
+FrameWidgetClass {
+ Name "RadioProfile"
+ "Z Order" 10
+ "Ignore Cursor" 1
+ {
+  CanvasWidgetClass "{BA216D83093A1141}" {
+   Name "Profile"
+   Slot FrameWidgetSlot "{BA216D83093A1142}" {
+    Anchor 1 0 1 0
+    OffsetLeft -540
+    OffsetTop 68
+    OffsetRight 20
+    OffsetBottom -588
+   }
+   "Ignore Cursor" 1
+   SizeInUnits 520 520
+   Clear 1
+   ClearColor 0 0 0 0
+   FontProperties {
+    FontProperties "{BA216D83093A1143}" {
+     Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+    }
+    FontProperties "{BA216D83093A1144}" {
+     Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt"
+    }
+   }
+  }
+ }
+}
