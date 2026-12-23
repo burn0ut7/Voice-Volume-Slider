@@ -136,7 +136,7 @@ class GRAY_MotorPickup
 		float speed = velocity.Length();
 		float loss = m_LastSpeed - speed;
 		m_LastSpeed = speed;
-		if (elapsed > 160)
+		if (elapsed > 160 || m_BumpExposure <= 0)
 			return;
 
 		// Ordinary braking and turns should never sound like a collision.
@@ -156,7 +156,9 @@ class GRAY_MotorPickup
 		if (now < m_NextBump || m_Bump < 0 || change < 0.68 || speed < 2.24)
 			return;
 		// One real chassis jolt, never a periodic rattle.
-		int step = Math.ClampInt(Math.Round(change * 14 * m_BumpExposure), 4, 36);
+		int step = Math.ClampInt(Math.Round(Math.Min(change * 14, 36) * m_BumpExposure), 0, 36);
+		if (!step)
+			return;
 		codes.Insert((m_Bump + 1) | (step << 16));
 		m_NextBump = now + 340;
 	}
@@ -212,19 +214,18 @@ class GRAY_MotorPickup
 				if (!vehicle || vehicle == ride)
 					continue;
 				float sq = vector.DistanceSq(pos, vehicle.GetOrigin());
-				if (sq >= 900)
-					continue;
-				float radius = 16;
-				if (vehicle.FindComponent(VehicleHelicopterSimulation))
-					radius = 30;
-				if (sq >= radius * radius)
+				if (sq >= GRAY_RadioExposure.MAX_DISTANCE * GRAY_RadioExposure.MAX_DISTANCE)
 					continue;
 				float strength, nearbyMotion;
-				float exposure = 1 - Math.Sqrt(sq) / radius;
+				GRAY_MotorSounds nearby = source.GRAY_Profile();
+				int candidate = Motor(vehicle, nearby, 1, strength, nearbyMotion);
+				if (candidate < 0)
+					continue;
+				float distance = Math.Sqrt(sq);
+				float exposure = GRAY_RadioExposure.MotorGain(distance, strength);
 				if (ride)
 					exposure *= 0.55;
-				GRAY_MotorSounds nearby = source.GRAY_Profile();
-				int candidate = Motor(vehicle, nearby, exposure, strength, nearbyMotion);
+				strength *= exposure;
 				if (strength > best)
 				{
 					best = strength;
@@ -234,7 +235,7 @@ class GRAY_MotorPickup
 					{
 						chassis = vehicle;
 						bump = nearby.Bump;
-						m_BumpExposure = exposure;
+						m_BumpExposure = GRAY_RadioExposure.DistanceGain(distance, 12);
 					}
 				}
 			}
@@ -251,7 +252,8 @@ class GRAY_MotorPickup
 
 	protected void ReportMotor(int chosen, float best, float motion, array<int> codes)
 	{
-		if (chosen < 0 || best < 0.055)
+		// Fade the last audible take before native playback drops a step-2 sound.
+		if (chosen < 0 || best < 0.05)
 		{
 			// Step 1 with motion marks a natural shutdown. The server
 			// sends step 1 without motion on radio release.

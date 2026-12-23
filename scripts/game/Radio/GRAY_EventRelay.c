@@ -18,10 +18,40 @@ class GRAY_EventCode
 	}
 }
 
+// Position is available for vehicle simulation and muzzle callbacks.
+// Native one-shots already include game attenuation in their measured peak.
+class GRAY_RadioExposure
+{
+	static const float MAX_DISTANCE = 50;
+	static const float BLAST_ONSET = 0.065;
+
+	static float Ramp(float value)
+	{
+		float t = Math.Clamp(value, 0, 1);
+		return t * t * (3 - 2 * t);
+	}
+
+	static float DistanceGain(float distance, float radius)
+	{
+		return Ramp((radius - distance) / (radius - 5));
+	}
+
+	static float MotorGain(float distance, float strength)
+	{
+		float radius = 30 + 20 * Ramp((strength - 0.60) / 0.40);
+		return DistanceGain(distance, radius);
+	}
+
+	static float AttackGain(float level, float onset)
+	{
+		return Ramp((level - onset) / (onset * 1.5));
+	}
+}
+
 class GRAY_EventPickup
 {
 	protected const float ATTACK_LEVEL = 0.0085;
-	protected const float IMPACT_LEVEL = 0.105;
+	protected const float IMPACT_LEVEL = 0.055;
 	protected float m_RetryAt;
 	protected ref array<float> m_Previous = {};
 	protected ref array<float> m_Peak = {};
@@ -37,7 +67,7 @@ class GRAY_EventPickup
 		switch (kind)
 		{
 			case GRAY_RelayRouting.SHOTS: return IMPACT_LEVEL;
-			case GRAY_RelayRouting.BLASTS: return 0.19;
+			case GRAY_RelayRouting.BLASTS: return GRAY_RadioExposure.BLAST_ONSET;
 			case GRAY_RelayRouting.PASSES: return 0.095;
 			case GRAY_RelayRouting.STRIKES: return 0.050;
 			case GRAY_RelayRouting.CRASHES: return 0.075;
@@ -141,7 +171,7 @@ class GRAY_EventPickup
 			m_Peak[i] = 0;
 			float scale = level / 0.14;
 			if (kind == GRAY_RelayRouting.SHOTS)
-				scale = (level - 0.055) / 0.24;
+				scale = level / 0.295;
 			else if (kind == GRAY_RelayRouting.BLASTS)
 				scale = level / 0.90;
 			else if (kind == GRAY_RelayRouting.CRASHES)
@@ -150,7 +180,11 @@ class GRAY_EventPickup
 				scale = Math.Sqrt(level / 0.27);
 			else if (kind == GRAY_RelayRouting.STRUCTURES)
 				scale = level / 0.48;
-			int step = Math.Clamp(Math.Round(63 * scale), 1, 63);
+			// Fade weak attacks into the noise floor without reducing strong peaks.
+			scale *= GRAY_RadioExposure.AttackGain(level, m_Minimum[i]);
+			int step = Math.ClampInt(Math.Round(63 * scale), 0, 63);
+			if (!step)
+				continue;
 			messages.Insert((i + 1) | (step << 16));
 			m_Valley[i] = 0;
 			m_Refresh[i] = now + 650;
@@ -338,7 +372,7 @@ class GRAY_EventReturn
 			if (m_Active.Contains(key))
 			{
 				m_MotorUntil = now + 950;
-				if (i == m_MotorIndex && Math.AbsInt(step - m_MotorStep) <= 5 && Math.AbsFloat(motion - m_Motion) < 0.13 && now < m_RefreshAt)
+				if (i == m_MotorIndex && Math.AbsInt(step - m_MotorStep) <= Math.Min(5, step * 0.12) && Math.AbsFloat(motion - m_Motion) < 0.13 && now < m_RefreshAt)
 					return;
 				// Crossfade consecutive takes, including adjacent RPM banks.
 				// At most one outgoing take can coexist with the current motor.
@@ -381,7 +415,7 @@ class GRAY_EventReturn
 		float amplitude = (step / 63.0) * 0.70 * Math.RandomFloat(0.92, 1.08);
 		if (motor)
 		{
-			amplitude = (0.15 + step * 0.0078) * Math.RandomFloat(0.92, 1.08);
+			amplitude = (0.15 * Math.Min(1.0, step / 36.0) + step * 0.0078) * Math.RandomFloat(0.92, 1.08);
 		}
 		else if (catalog.Kind[i] == GRAY_RelayRouting.BUMP)
 			amplitude *= 0.95;

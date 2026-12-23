@@ -29,6 +29,7 @@ class GRAY_CombatFallback
 	protected float m_ShotAt, m_BlastAt, m_LastShot, m_LastBlast;
 	protected bool m_BlastReady;
 	protected bool m_ImpactReady;
+	protected const int GENERIC_IMPACT = 100;
 	protected int m_Impact;
 	protected float m_ImpactAt, m_LastImpact;
 
@@ -86,18 +87,18 @@ class GRAY_CombatFallback
 			return;
 		float distance = vector.Distance(source.GetOrigin(), m_Body.GetOrigin());
 		int index = 25;
-		float radius = 38;
+		float radius = GRAY_RadioExposure.MAX_DISTANCE;
 		float strength = 0.87;
 		if (muzzle.IsMuzzleSuppressed())
 		{
 			index = 34;
-			radius = 9;
+			radius = 18;
 			strength = 0.38;
 		}
 		if (distance >= radius)
 			return;
-		int step = Math.ClampInt(Math.Round(63 * strength * (1 - distance / radius)), 1, 63);
-		if (step < 6 || step <= (m_Shot >> 16))
+		int step = Math.ClampInt(Math.Round(63 * strength * GRAY_RadioExposure.DistanceGain(distance, radius)), 1, 63);
+		if (step < 2 || step <= (m_Shot >> 16))
 			return;
 		if (!m_Shot)
 			m_ShotAt = GetGame().GetWorld().GetWorldTime();
@@ -130,9 +131,11 @@ class GRAY_CombatFallback
 		float impact = ImpactMeter();
 		if (impact < 0.06)
 			m_ImpactReady = true;
-		if (m_ImpactReady && impact >= 0.16 && !m_Impact)
+		if (impact >= 0.16 && ((m_ImpactReady && !m_Impact) || GRAY_EventCode.Index(m_Impact) == GENERIC_IMPACT))
 		{
-			ChassisImpact(100, Math.ClampInt(Math.Round(impact * 80), 1, 63), now);
+			int strength = Math.Round(impact * 80 * GRAY_RadioExposure.AttackGain(impact, 0.16));
+			if (strength > (m_Impact >> 16))
+				ChassisImpact(GENERIC_IMPACT, Math.ClampInt(strength, 1, 63), now);
 		}
 		if (m_Impact && now >= m_ImpactAt + 110)
 		{
@@ -147,11 +150,17 @@ class GRAY_CombatFallback
 		float level = ExplosionMeter();
 		if (level < 0.055)
 			m_BlastReady = true;
-		if (m_BlastReady && level >= 0.19 && !m_Blast)
+		// Track the rising peak during the existing propagation delay.
+		if ((m_BlastReady || m_Blast) && level >= GRAY_RadioExposure.BLAST_ONSET)
 		{
-			m_BlastAt = now;
-			m_BlastReady = false;
-			m_Blast = 37 | (Math.ClampInt(Math.Round(level * 70), 1, 63) << 16);
+			int peak = Math.Round(level * 70 * GRAY_RadioExposure.AttackGain(level, GRAY_RadioExposure.BLAST_ONSET));
+			if (peak > (m_Blast >> 16))
+			{
+				if (!m_Blast)
+					m_BlastAt = now;
+				m_BlastReady = false;
+				m_Blast = 37 | (Math.ClampInt(peak, 1, 63) << 16);
+			}
 		}
 		if (m_Blast && now >= m_BlastAt + 100)
 		{
