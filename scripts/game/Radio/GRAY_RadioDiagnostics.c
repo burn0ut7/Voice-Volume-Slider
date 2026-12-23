@@ -34,6 +34,7 @@ class GRAY_RadioDiagnostics
 	protected ref GRAY_RadioPath m_Path = new GRAY_RadioPath();
 	protected ref GRAY_RadioPlot m_Plot = new GRAY_RadioPlot();
 	protected ref GRAY_RadioStudy m_Study = new GRAY_RadioStudy();
+	protected ref GRAY_RadioTraffic m_Traffic;
 	protected ref GRAY_RadioCover m_CoverRequest;
 	protected float m_fCoverDue;
 	protected int m_iSetup;
@@ -73,9 +74,9 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TX, "", "TX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RX, "", "RX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DETAIL, "", "Terrain segments", menu, "128,64,256");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage,Reception");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RADIUS, "", "Coverage radius (m)", menu, "1000,500,2000,5000");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SAVE, "", "Save CSV now", menu);
 		string conditions = "Radio conditions";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_CONDITIONS, conditions, menu);
@@ -132,6 +133,7 @@ class GRAY_RadioDiagnostics
 			return;
 
 		float now = GetGame().GetWorld().GetWorldTime();
+		m_Traffic.Observe(sender, frequency, quality, now);
 		if (m_iSender != sender || m_iKHz != frequency || now >= m_fExpires)
 			m_bOpen = false;
 		if (m_iSender != sender || m_iKHz != frequency || m_fQuality != quality)
@@ -150,6 +152,9 @@ class GRAY_RadioDiagnostics
 		if (mode != m_iMode)
 		{
 			m_iMode = mode;
+			m_Traffic = null;
+			if (mode == 2)
+				m_Traffic = new GRAY_RadioTraffic();
 			m_Study.Reset();
 			ResetCover();
 			m_bCallback = false;
@@ -191,12 +196,15 @@ class GRAY_RadioDiagnostics
 	//------------------------------------------------------------------------------------------------
 	protected void Present()
 	{
+		if (m_iPanel == 8)
+			return;
 		m_Plot.Show(m_Path, m_sSource, m_Study, m_bHeld, m_iPanel, m_iLastMs);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool Locate(IEntity body, float now)
+	protected bool Locate(IEntity body, float now, out string reason)
 	{
+		reason = "";
 		m_vEnd = body.GetOrigin();
 		m_vStart = m_vPin;
 		m_sSource = "PIN";
@@ -205,6 +213,7 @@ class GRAY_RadioDiagnostics
 			if (!m_iSender || now >= m_fExpires)
 			{
 				m_sSource = "Waiting for radio";
+				reason = "Expired";
 				return false;
 			}
 			m_sSource = string.Format("RX #%1   %2 MHz   Native Q %3", m_iSender, m_iKHz * 0.001, m_fQuality.ToString(-1, 3));
@@ -212,6 +221,7 @@ class GRAY_RadioDiagnostics
 			if (!sender)
 			{
 				m_sSource += "    No body";
+				reason = "No body";
 				return false;
 			}
 			m_vStart = sender.GetOrigin();
@@ -239,6 +249,7 @@ class GRAY_RadioDiagnostics
 			return true;
 
 		m_sSource += "    Under 2 m";
+		reason = "Under 2 m";
 		return false;
 	}
 
@@ -294,6 +305,21 @@ class GRAY_RadioDiagnostics
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void FinishTraffic(float now, string reason, int save)
+	{
+		if (m_Traffic)
+			m_Traffic.Finish(now, m_iSender, m_iKHz, reason, m_Study.Link);
+		if (save == 4)
+		{
+			m_Study.ExportState = "No traffic";
+			if (m_Traffic)
+				m_Study.ExportState = m_Traffic.Export(now);
+		}
+		if (m_iPanel == 8)
+			m_Plot.Reception(m_Traffic, now, m_bHeld, m_Study.ExportState);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Measure(IEntity body, float now)
 	{
 		int panel = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_PANEL);
@@ -319,21 +345,23 @@ class GRAY_RadioDiagnostics
 		if (hold != m_bHeld || panel != m_iPanel)
 			m_bDirty = true;
 		m_iPanel = panel;
+		string reason;
 		if (!hold || !m_bValid)
 		{
 			string previous = m_sSource;
-			if (!Locate(body, now))
+			if (!Locate(body, now, reason))
 			{
-				if (save && save != 3)
+				if (save == 1 || save == 2)
 					m_Study.ExportState = "No path";
-				if (previous != m_sSource || m_bValid || m_bDirty || save)
+				m_bHeld = false;
+				FinishTraffic(now, reason, save);
+				if (panel != 8 && (previous != m_sSource || m_bValid || m_bDirty || save))
 					m_Plot.Status(m_sSource, panel, m_Study.ExportState);
 				m_bCallback = false;
 				ResetCover();
 				m_bValid = false;
 				m_bDirty = false;
 				m_bOpen = false;
-				m_bHeld = false;
 				return;
 			}
 		}
@@ -380,14 +408,22 @@ class GRAY_RadioDiagnostics
 		m_Study.History(now, nativeQ, elapsed, sampled, m_Path.Distance, m_bHeld);
 		if (sampled)
 			m_iLastMs = elapsed;
+		int cover = m_Study.Link.AutoCover;
+		bool unresolved = m_Study.Link.Clutter == GRAY_RadioCover.AUTO_RX && (cover == GRAY_RadioCover.PENDING || cover == GRAY_RadioCover.UNKNOWN);
 		if (save == 1 || save == 2)
 		{
-			int cover = m_Study.Link.AutoCover;
-			if (m_Study.Link.Clutter == GRAY_RadioCover.AUTO_RX && (cover == GRAY_RadioCover.PENDING || cover == GRAY_RadioCover.UNKNOWN))
+			if (unresolved)
 				m_Study.ExportState = "No RX sample";
 			else
 				m_Study.Export(m_Path, now, nativeQ, save);
 		}
+		if (hold)
+			reason = "Held";
+		else if (unresolved)
+			reason = "No cover";
+		else if (nativeQ < 0)
+			reason = "Test MHz";
+		FinishTraffic(now, reason, save);
 		int radii[4] = {1000, 500, 2000, 5000};
 		int radius = radii[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RADIUS)];
 		bool update = changed || moved || switched || !m_bValid || coverChanged;

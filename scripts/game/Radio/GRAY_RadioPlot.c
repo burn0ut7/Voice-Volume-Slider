@@ -82,6 +82,69 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void Reception(GRAY_RadioTraffic traffic, float now, bool held, string exportState)
+	{
+		if (!Begin(8, 416))
+			return;
+		Text(18, 13, "RADIO   /   RECEPTION", GOLD, 17, 1);
+		Text(382, 14, exportState, BLUE, 15);
+		if (!traffic || !traffic.Count)
+		{
+			string prompt = "Waiting for a radio transmission";
+			if (!traffic)
+				prompt = "Set Source to Last receive";
+			Text(18, 137, prompt, WHITE, 22, 1);
+			Text(18, 181, "Native quality appears even without a sender body.", MUTED);
+			Text(18, 207, "Only the most recent link gets a prediction.", MUTED);
+			m_Canvas.SetDrawCommands(m_aCommands);
+			return;
+		}
+
+		Text(18, 44, "Callbacks   " + traffic.Callbacks.ToString(), WHITE, 16, 1);
+		Text(196, 44, "Paired   " + traffic.Paired.ToString(), OPEN, 16, 1);
+		Text(348, 44, "No body   " + traffic.NoBody.ToString(), GOLD, 16, 1);
+		Box(16, 73, 488, 1, RULE);
+		Text(18, 84, "AGE", MUTED, 14, 1);
+		Text(90, 84, "FROM", MUTED, 14, 1);
+		Text(154, 84, "MHz", MUTED, 14, 1);
+		Text(225, 84, "N", MUTED, 14, 1);
+		Text(274, 84, "NATIVE", MUTED, 14, 1);
+		Text(374, 84, "PREDICTED", MUTED, 14, 1);
+		int rows = Math.Min(8, traffic.Count);
+		for (int i = 0; i < rows; i++)
+		{
+			GRAY_RadioReception row = traffic.Recent(i);
+			int y = 109 + i * 28;
+			float age = (now - row.Last) * 0.001;
+			string stamp = age.ToString(-1, 1) + "s";
+			if (age >= 100)
+				stamp = ">99s";
+			if (row.Links > 1)
+				Box(9, y + 2, 3, 20, BLUE);
+			Text(18, y, stamp, MUTED);
+			Text(90, y, "#" + row.Sender.ToString());
+			Text(154, y, (row.KHz * 0.001).ToString(-1, 1));
+			Text(225, y, row.Count.ToString());
+			Text(274, y, (row.Sum / row.Count).ToString(-1, 3), GOLD, 17, 1);
+			if (row.Predicted < 0)
+				Text(374, y, row.Status, MUTED);
+			else if (row.Open)
+				Text(374, y, row.Predicted.ToString(-1, 3), OPEN, 17, 1);
+			else
+				Text(374, y, "Closed", CLOSED, 16, 1);
+		}
+		Box(16, 341, 488, 1, RULE);
+		Text(18, 351, "N = callbacks per tick    /    Native = mean quality", MUTED, 15);
+		if (held)
+			Text(18, 378, "Hold is on. Reception sampling paused.", GOLD, 16, 1);
+		else if (traffic.Overflow)
+			Text(18, 378, "Over 16 links per tick. Skipped " + traffic.Overflow.ToString(), CLOSED);
+		else
+			Text(18, 378, "Blue marks multiple links in one tick.", BLUE, 15);
+		m_Canvas.SetDrawCommands(m_aCommands);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Status(string message, int panel, string exportState)
 	{
 		if (!Begin(panel, 48))
