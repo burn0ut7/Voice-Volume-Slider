@@ -31,7 +31,14 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_SAMPLE,
 	GRAY_RADIO_PLAY,
 	GRAY_RADIO_PREFERENCE,
-	GRAY_RADIO_RATE
+	GRAY_RADIO_RATE,
+	GRAY_RADIO_RECEIVER,
+	GRAY_RADIO_FADE,
+	GRAY_RADIO_RULE,
+	GRAY_RADIO_PAIR,
+	GRAY_RADIO_MASK,
+	GRAY_RADIO_SWAP,
+	GRAY_RADIO_AUDITION
 }
 
 // Local diagnostics. Only a manual listening test starts a separate sound.
@@ -42,6 +49,7 @@ class GRAY_RadioDiagnostics
 	protected ref GRAY_RadioStudy m_Study = new GRAY_RadioStudy();
 	protected ref GRAY_RadioTraffic m_Traffic;
 	protected ref GRAY_RadioTrials m_Trials;
+	protected ref GRAY_RadioReceiver m_Receiver = new GRAY_RadioReceiver();
 	protected ref GRAY_RadioCover m_CoverRequest;
 	protected float m_fCoverDue;
 	protected int m_iSetup;
@@ -81,9 +89,9 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TX, "", "TX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RX, "", "RX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DETAIL, "", "Terrain segments", menu, "128,64,256");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage,Reception,Listening test");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage,Reception,Listening test,Receiver lab");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RADIUS, "", "Coverage radius (m)", menu, "1000,500,2000,5000");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception,Listening test");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception,Listening test,Receiver lab");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SAVE, "", "Save CSV now", menu);
 		string trials = "Listening test";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_TRIALS, trials, menu);
@@ -92,6 +100,14 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_PLAY, "", "Play sample", trials);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PREFERENCE, "", "Preference", trials, "A,B,Tie,Neither,Clear vote");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_RATE, "", "Record choice", trials);
+		string receiver = "Receiver lab";
+		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_RECEIVER, receiver, menu);
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FADE, "", "Fade budget (dB)", receiver, "86,82,92");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PAIR, "", "Rival / lead", receiver, "RX overlap,Radio conditions,-6 dB,Tie,+3 dB,+6 dB,+12 dB,+24 dB");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RULE, "", "Play rule", receiver, "Solo,9 dB open,Subtract,Capture,Both voices");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MASK, "", "Speech", receiver, "Mask weak,Full level");
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SWAP, "", "Swap phrases", receiver);
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_AUDITION, "", "Play preview", receiver);
 		string conditions = "Radio conditions";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_CONDITIONS, conditions, menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_POWER, "", "TX power", conditions, "1 W,0.1 W,5 W,25 W");
@@ -111,6 +127,13 @@ class GRAY_RadioDiagnostics
 	{
 		if (m_Trials)
 			m_Trials.Stop();
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_AUDITION);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_SWAP);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_MASK);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_RULE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_PAIR);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FADE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_RECEIVER);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_RATE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_PREFERENCE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_PLAY);
@@ -156,8 +179,8 @@ class GRAY_RadioDiagnostics
 
 		float now = GetGame().GetWorld().GetWorldTime();
 		m_Traffic.Observe(sender, frequency, quality, now);
-		if (m_Trials && m_iPanel == GRAY_RadioTrials.PANEL)
-			m_Trials.Observe(sender, frequency, quality, now);
+		if (m_Trials && IsTrial(m_iPanel))
+			m_Trials.Observe(sender, frequency, quality, now, dial);
 		if (m_iSender != sender || m_iKHz != frequency || now >= m_fExpires)
 			m_bOpen = false;
 		if (m_iSender != sender || m_iKHz != frequency || m_fQuality != quality)
@@ -179,6 +202,7 @@ class GRAY_RadioDiagnostics
 			if (m_Trials)
 				m_Trials.Stop();
 			m_Trials = null;
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_AUDITION, 0);
 			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_PLAY, 0);
 			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_RATE, 0);
 			m_Traffic = null;
@@ -202,6 +226,8 @@ class GRAY_RadioDiagnostics
 		}
 		if (!mode)
 		{
+			if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_AUDITION))
+				DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_AUDITION, 0);
 			if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_PLAY))
 				DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_PLAY, 0);
 			if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_RATE))
@@ -232,9 +258,15 @@ class GRAY_RadioDiagnostics
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool IsTrial(int panel)
+	{
+		return panel == GRAY_RadioTrials.PANEL || panel == GRAY_RadioReceiver.PANEL;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Present()
 	{
-		if (m_iPanel == 8 || m_iPanel == GRAY_RadioTrials.PANEL)
+		if (m_iPanel == 8 || IsTrial(m_iPanel))
 			return;
 		m_Plot.Show(m_Path, m_sSource, m_Study, m_bHeld, m_iPanel, m_iLastMs);
 	}
@@ -383,10 +415,33 @@ class GRAY_RadioDiagnostics
 			m_Plot.Reception(m_Traffic, now, m_bHeld, m_Study.ExportState);
 		if (m_Trials)
 			m_Trials.MarkTick(now);
-		if (m_iPanel != GRAY_RadioTrials.PANEL)
+		if (!IsTrial(m_iPanel))
 			return;
 		bool live = m_iMode == 2;
 		GRAY_RadioTrial row = m_Trials.Select(live, valid, m_Study.Link, m_Path, m_iSetup);
+		if (m_iPanel == GRAY_RadioReceiver.PANEL)
+		{
+			m_Receiver.Configure();
+			bool ready = row && row.State == "Ready";
+			if (ready)
+				m_Receiver.Resolve(row, m_Trials.Competitor(row));
+			if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_AUDITION))
+			{
+				DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_AUDITION, 0);
+				if (ready)
+					m_Receiver.Play(m_Trials, body);
+				else
+					m_Trials.Result = "No prediction";
+			}
+			if (save == 6)
+			{
+				m_Study.ExportState = "No prediction";
+				if (ready)
+					m_Study.ExportState = m_Receiver.Export(m_Trials, row, now);
+			}
+			m_Plot.Receiver(m_Trials, row, m_Receiver, live, m_bHeld, m_Study.ExportState);
+			return;
+		}
 		int sample = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_SAMPLE);
 		if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_PLAY))
 		{
@@ -426,15 +481,22 @@ class GRAY_RadioDiagnostics
 		if (save == 3)
 			m_Study.ExportHistory(now);
 		bool switched = panel != m_iPanel;
-		if (panel == GRAY_RadioTrials.PANEL)
+		if (switched && m_Trials)
 		{
-			if (!m_Trials)
-				m_Trials = new GRAY_RadioTrials();
+			m_Trials.Stop();
+			m_Trials.Result = "";
+			m_Trials.Peak = 0;
 		}
-		else
+		if (IsTrial(panel) && !m_Trials)
+			m_Trials = new GRAY_RadioTrials();
+		if (panel != GRAY_RadioReceiver.PANEL)
 		{
-			if (switched && m_Trials)
-				m_Trials.Stop();
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_AUDITION, 0);
+			if (save == 6)
+				m_Study.ExportState = "Use RX lab";
+		}
+		if (panel != GRAY_RadioTrials.PANEL)
+		{
 			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_PLAY, 0);
 			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_RATE, 0);
 			if (save == 5)
@@ -453,7 +515,7 @@ class GRAY_RadioDiagnostics
 					m_Study.ExportState = "No path";
 				m_bHeld = false;
 				FinishTraffic(body, now, reason, save, false);
-				if (panel != 8 && panel != GRAY_RadioTrials.PANEL && (previous != m_sSource || m_bValid || m_bDirty || save))
+				if (panel != 8 && !IsTrial(panel) && (previous != m_sSource || m_bValid || m_bDirty || save))
 					m_Plot.Status(m_sSource, panel, m_Study.ExportState);
 				m_bCallback = false;
 				ResetCover();

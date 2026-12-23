@@ -1,0 +1,430 @@
+AudioClass {
+ vars {
+  VariableClass "104478" {
+   id 104478
+   name "Preview voice 1"
+   version 5
+   tl -768 -778
+   varName "GRAY_Phrase1"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "105502" {
+   id 105502
+   name "Preview voice 2"
+   version 5
+   tl -768 -666
+   varName "GRAY_Phrase2"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+ }
+ signals {
+  SignalClass "30733" {
+   id 30733
+   name "Signal 1"
+   tl -768 -512
+   res "{CF1F9C4B120DE5F8}Sounds/VON/Von.sig"
+   inputsport {
+    1
+   }
+   outputsport {
+    5 8 12
+   }
+   inputvalues {
+    1
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+   path "{CF1F9C4B120DE5F8}Sounds/VON/Von.sig"
+  }
+ }
+ filters {
+  FilterClass "33814" {
+   id 33814
+   name "Filter Bitcrusher"
+   version 5
+   tl -512 -592
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "30733:5" {
+       id 30733
+       port 5
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   DSPObject BitCrusherDSPTypeClass dsp {
+    bitMask "11010101"
+   }
+  }
+  FilterClass "63510" {
+   id 63510
+   name "Filter HP"
+   version 5
+   tl -512 -512
+   pi {
+    1 0
+   }
+   volume_dB 2
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType HighPass
+    fc 750
+    Q 0.97
+   }
+  }
+  FilterClass "88086" {
+   id 88086
+   name "Filter Clipper"
+   version 5
+   tl -512 -432
+   pi {
+    1 0
+   }
+   DSPObject DistortionDSPTypeClass dsp {
+    distortionType HardClipper
+    drive 11
+   }
+  }
+  FilterClass "64534" {
+   id 64534
+   name "Filter LP"
+   version 5
+   tl -512 -352
+   pi {
+    1 0
+   }
+   volume_dB 2
+   DSPObject BiquadDSPTypeClass dsp {
+    fc 4000
+    Q 2
+   }
+  }
+ }
+ filter_chain {
+  FilterChainClass "32791" {
+   id 32791
+   name "FilterChain"
+   version 5
+   tl -256 -416
+   ctl 0 -21
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "33814:65" {
+       id 33814
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "63510:65" {
+       id 63510
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "88086:65" {
+       id 88086
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:4" {
+     id 4
+     links {
+      ConnectionClass "64534:65" {
+       id 64534
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    30 0
+   }
+   ports 4
+  }
+ }
+ sounds {
+  SoundClass "27657" {
+   id 27657
+   name "GRAY_RECEIVER"
+   version 5
+   tl 256 -256
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "46098:65" {
+       id 46098
+       port 65
+      }
+     }
+    }
+   }
+   varName "GRAY_SampleLevel"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+   outState 13323
+   outStatePort 77831
+  }
+ }
+ buses {
+  BusClass "107527" {
+   id 107527
+   name "Phrase 1"
+   version 7
+   tl -512 -778
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "104478:65" {
+       id 104478
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "26641:65" {
+       id 26641
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "108551" {
+   id 108551
+   name "Phrase 2"
+   version 7
+   tl -512 -666
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "105502:65" {
+       id 105502
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "112657:65" {
+       id 112657
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "50183" {
+   id 50183
+   name "Bus Voice + Noise"
+   version 7
+   tl -256 -256
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "30733:12" {
+       id 30733
+       port 12
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "32791:65" {
+       id 32791
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "107527:65" {
+       id 107527
+       port 65
+      }
+      ConnectionClass "108551:65" {
+       id 108551
+       port 65
+      }
+      ConnectionClass "36869:65" {
+       id 36869
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "109575" {
+   id 109575
+   name "Preview trim"
+   version 7
+   tl -32 -256
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "50183:65" {
+       id 50183
+       port 65
+      }
+     }
+    }
+   }
+   volume 0.224
+   volume_dB -13
+  }
+ }
+ generators {
+  GeneratorClass "36869" {
+   id 36869
+   name "Generator Noise"
+   version 6
+   tl -512 -256
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "30733:8" {
+       id 30733
+       port 8
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    2 0
+   }
+   function PinkNoise
+   volume 0.2
+   volume_dB -14
+   time 2070
+   infinite 0
+  }
+ }
+ mixers {
+  MixerClass "13323" {
+   id 13323
+   name "OutputState"
+   version 4
+   tl 768 -768
+   res "{B764D803219C775E}Sounds/FinalMix.afm"
+   ins {
+    ConnectionsClass "con:77831" {
+     id 77831
+     links {
+      ConnectionClass "27657:65" {
+       id 27657
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    36864 24
+   }
+   path "{B764D803219C775E}Sounds/FinalMix.afm"
+   inputs {
+    "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb_OBSOLETE" "VON_Reverb_Small" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large" "WPN_TravelingProjectile" "Dialog_Delay_Exterior" "SFX_Reverb_InCabin" "VON_Reverb_Medium" "VON_Reverb_Large"
+   }
+  }
+ }
+ shaders {
+  ShaderClass "46098" {
+   id 46098
+   name "Shader Radio"
+   version 5
+   tl 112 -256
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "109575:65" {
+       id 109575
+       port 65
+      }
+     }
+    }
+   }
+  }
+ }
+ banks_local {
+  BankLocalClass "112657" {
+   id 112657
+   name "Stock covering call"
+   version 7
+   tl -768 -656
+   Samples {
+    AudioBankSampleClass "CP_ACTIONS_COVERING_S3_V1.wav" {
+     Filename "{3317D52B13363DE2}Sounds/RadioProtocol/Samples/Eng/Male1/Actions/Covering/CP_ACTIONS_COVERING_S3_V1.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "26641" {
+   id 26641
+   name "Stock voice reference"
+   version 7
+   tl -768 -768
+   Samples {
+    AudioBankSampleClass "CP_MOVE_ENGAGE_CONTACTS_S1_P1_V1.wav" {
+     Filename "{58CF99D7A33CCD2D}Sounds/RadioProtocol/Samples/Eng/Male1/Movement/Move/CP_MOVE_ENGAGE_CONTACTS_S1_P1_V1.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+ }
+ version 1
+}

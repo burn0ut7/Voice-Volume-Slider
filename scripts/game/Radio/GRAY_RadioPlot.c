@@ -82,6 +82,105 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void RuleBar(float y, int rule, int selected, float q)
+	{
+		int color = WHITE;
+		if (rule == selected)
+			color = BLUE;
+		Text(18, y, GRAY_RadioReceiver.Label(rule), color, 17, 1);
+		Box(130, y + 6, 269, 8, RULE);
+		if (q > 0)
+		{
+			Box(130, y + 6, 269 * q, 8, color);
+			Text(424, y, q.ToString(-1, 3), color, 17, 1);
+		}
+		else
+			Text(424, y, "Closed", CLOSED, 17, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Receiver(GRAY_RadioTrials trials, GRAY_RadioTrial row, GRAY_RadioReceiver receiver, bool live, bool held, string saved)
+	{
+		if (!Begin(GRAY_RadioReceiver.PANEL, 514))
+			return;
+		Text(18, 12, "RADIO   /   RECEIVER LAB", GOLD, 17, 1);
+		Text(383, 13, saved, BLUE, 15);
+		string title = "Virtual path";
+		if (live)
+			title = "Received start";
+		if (held)
+			title += "   /   HOLD";
+		Text(18, 44, title, WHITE, 18, 1);
+		if (!row || row.State != "Ready")
+		{
+			string reason = "Look ahead or move away from the pin.";
+			if (live)
+				reason = "Waiting for a received start.";
+			if (row)
+				reason = row.State + "   /   No prediction";
+			Text(18, 102, reason, WHITE, 20, 1);
+			Text(18, 146, "Use Look ahead to set up a virtual path.", MUTED);
+			Text(18, 178, "Use Listening test > Received start to review a burst.", MUTED);
+			Text(18, 256, "Receiver lab > Play preview uses local AI speech.", BLUE);
+			Text(18, 292, "Live radio audio stays unchanged.", MUTED);
+			m_Canvas.SetDrawCommands(m_aCommands);
+			return;
+		}
+		string info = string.Format("%1 MHz    /    %2 m", (row.KHz * 0.001).ToString(-1, 1), Math.Round(row.Distance));
+		Text(262, 44, info, WHITE, 18, 1);
+		Text(18, 76, string.Format("%1    /    %2 dB terrain    /    %3 dB budget", row.Model, row.Terrain.ToString(-1, 1), receiver.Budget), MUTED);
+		Text(18, 100, string.Format("Margin   %1 dB", receiver.Margin.ToString(-1, 1)), WHITE, 16, 1);
+		string ceiling = "Uncapped";
+		if (live)
+			ceiling = "Native   " + row.Native.ToString(-1, 3);
+		if (row.Keyed)
+			ceiling = "RX keyed";
+		Text(178, 100, ceiling, GOLD, 16, 1);
+		Text(354, 100, row.Received.ToString(-1, 1) + " dBm", WHITE, 16, 1);
+		Box(16, 132, 488, 1, RULE);
+		string pair = receiver.Source;
+		if (receiver.Paired)
+		{
+			pair += string.Format("    /    Lead   %1 dB    /    Rival Q   %2", receiver.Gap.ToString(-1, 1), receiver.Other.ToString(-1, 3));
+			if (receiver.Overlap > 0)
+				pair += "   /   Overlap ~" + Math.Round(receiver.Overlap).ToString() + " ms";
+		}
+		else
+			pair += "    /    Set Rival to Tie or +6 dB";
+		Text(18, 144, pair, GOLD, 16, 1);
+		RuleBar(178, 0, receiver.Rule, receiver.Solo);
+		RuleBar(209, 1, receiver.Rule, receiver.Strict);
+		RuleBar(240, 2, receiver.Rule, receiver.Difference);
+		RuleBar(271, 3, receiver.Rule, receiver.Capture);
+		Box(16, 305, 488, 1, RULE);
+		string mask = "Full level";
+		if (receiver.Mask)
+			mask = "Mask weak";
+		string phrase = "Move up";
+		if (receiver.Swap)
+			phrase = "Cover";
+		Text(18, 318, GRAY_RadioReceiver.Label(receiver.Rule) + "    /    " + mask + "    /    " + phrase, BLUE, 18, 1);
+		Text(18, 347, string.Format("Output Q   %1      Voice   %2      Rival   %3", receiver.Output.ToString(-1, 3), receiver.Voice.ToString(-1, 2), receiver.RivalVoice.ToString(-1, 2)), WHITE);
+		string result = "Receiver lab > Play preview";
+		if (trials.Result != "")
+			result = "Last    /    " + trials.Result;
+		Text(18, 375, result, MUTED);
+		Box(16, 410, 488, 1, RULE);
+		if (live)
+		{
+			Text(18, 425, string.Format("Max wait   %1 ms     /     Max work   %2", Math.Round(trials.MaxWait), Duration(trials.Slowest)), WHITE);
+			Text(18, 455, string.Format("Queued   %1     /     Peak   %2     /     Skipped   %3", trials.Pending, trials.MaxQueue, trials.Dropped), MUTED);
+			Text(18, 482, "Listening test > Received start selects the burst.", MUTED, 15);
+		}
+		else
+		{
+			Text(18, 427, "Choose Both voices to hear both calls.", WHITE);
+			Text(18, 457, "Local AI only. Live radio audio stays unchanged.", MUTED);
+		}
+		m_Canvas.SetDrawCommands(m_aCommands);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Listening(GRAY_RadioTrials trials, GRAY_RadioTrial row, bool live, bool held, int sample, string saved)
 	{
 		if (!Begin(GRAY_RadioTrials.PANEL, 480))

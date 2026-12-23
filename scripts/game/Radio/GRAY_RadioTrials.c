@@ -4,6 +4,14 @@
 class GRAY_RadioTrial
 {
 	int Sender;
+	BaseTransceiver Dial;
+	float Received;
+	float Carrier = -200;
+	int SegmentCap;
+	float Uncontested;
+	float Terrain;
+	int TxHeight;
+	int RxHeight;
 	int KHz;
 	float Native = -1;
 	float First;
@@ -36,8 +44,15 @@ class GRAY_RadioTrial
 		Model = GRAY_RadioExperiment.Name(link.Model);
 		Setup = setup;
 		Segments = path.Segments;
+		SegmentCap = GRAY_RadioDiagnostics.Limit();
 		Distance = path.Distance;
 		PathLoss = link.PathLoss;
+		Terrain = Math.Max(0, PathLoss - path.Free);
+		Received = link.Received;
+		Carrier = link.RivalPower;
+		Uncontested = Received - link.Threshold + (82 - link.Budget);
+		TxHeight = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_TX);
+		RxHeight = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RX);
 		CoverLoss = link.CoverLoss;
 		Power = link.Power;
 		NoiseFloor = link.NoiseFloor;
@@ -67,6 +82,7 @@ class GRAY_RadioTrials
 	static const int HISTORY = 32;
 	static const int LIMIT = 16;
 	static const ResourceName SAMPLE = "{B774882597167832}sounds/VON/GRAY_RadioSample.acp";
+	static const ResourceName RECEIVER = "{B774882597167835}sounds/VON/GRAY_Receiver.acp";
 	static const ResourceName METER = "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf";
 	protected ref GRAY_RadioExperiment m_Link = new GRAY_RadioExperiment();
 	protected ref GRAY_RadioPath m_Path = new GRAY_RadioPath();
@@ -80,18 +96,22 @@ class GRAY_RadioTrials
 	int Pending;
 	int Dropped;
 	int MaxQueue;
+	float MaxWait;
+	int Slowest;
 	string Result;
 	float Peak;
 
 	//------------------------------------------------------------------------------------------------
-	void Observe(int sender, int khz, float nativeQ, float now)
+	void Observe(int sender, int khz, float nativeQ, float now, BaseTransceiver dial = null)
 	{
 		for (int i = Starts.Count() - 1; i >= 0; i--)
 		{
 			GRAY_RadioTrial row = Starts[i];
-			if (row.Sender == sender && row.KHz == khz)
+			if (row.Sender == sender && row.KHz == khz && row.Dial == dial)
 			{
-				if (now - row.Last >= 1500)
+				// Typical callbacks are about 20 ms apart. Split a pause before
+				// using first/last callback times to estimate overlap.
+				if (now - row.Last >= 150)
 					break;
 				row.Last = now;
 				row.Count++;
@@ -106,6 +126,7 @@ class GRAY_RadioTrials
 		if (Starts.Count() == HISTORY)
 			Starts.RemoveOrdered(0);
 		GRAY_RadioTrial first = new GRAY_RadioTrial();
+		first.Dial = dial;
 		first.First = now;
 		first.Last = now;
 		first.Count = 1;
@@ -140,20 +161,25 @@ class GRAY_RadioTrials
 		GRAY_RadioTrial row = Starts[Starts.Count() - Pending];
 		Pending--;
 		row.Delay = now - row.First;
+		MaxWait = Math.Max(MaxWait, row.Delay);
 		if (row.Delay >= 1500)
 		{
 			row.State = "Expired";
 			return;
 		}
-		int start = System.GetTickCount();
 		IEntity speaker = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
 		if (!speaker)
 		{
 			row.State = "No body";
 			return;
 		}
-		vector tx = speaker.GetOrigin();
-		vector rx = body.GetOrigin();
+		MeasureStart(row, body.GetWorld(), speaker.GetOrigin(), body.GetOrigin(), cover);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void MeasureStart(GRAY_RadioTrial row, BaseWorld world, vector tx, vector rx, int cover)
+	{
+		int start = System.GetTickCount();
 		vector delta = tx - rx;
 		delta[1] = 0;
 		if (delta.LengthSq() < 4)
@@ -163,13 +189,38 @@ class GRAY_RadioTrials
 		}
 		int setup = m_Link.Configure();
 		m_Link.AutoCover = cover;
-		m_Path.Sample(body.GetWorld(), tx, rx, GRAY_RadioDiagnostics.Limit(), m_Link.Reflection != 0);
+		m_Path.Sample(world, tx, rx, GRAY_RadioDiagnostics.Limit(), m_Link.Reflection != 0);
 		m_Path.Analyze(tx[1] + GRAY_RadioDiagnostics.TxHeight(), rx[1] + GRAY_RadioDiagnostics.RxHeight());
 		float mhz = row.KHz * 0.001;
 		m_Path.Tune(mhz);
 		m_Link.Evaluate(m_Path, mhz, 82, DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODEL));
 		row.Compare(m_Link, m_Path, setup);
 		row.Cost = System.GetTickCount(start);
+		Slowest = Math.Max(Slowest, row.Cost);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Require an overlapping callback window on the very same receiving
+	// transceiver. Do not use the 1.5 s retention tail as evidence of overlap.
+	GRAY_RadioTrial Competitor(GRAY_RadioTrial row)
+	{
+		if (!row || !row.Dial || row.State != "Ready")
+			return null;
+		GRAY_RadioTrial best;
+		foreach (GRAY_RadioTrial other : Starts)
+		{
+			if (other.Sender == row.Sender || other.Dial != row.Dial || other.KHz != row.KHz || other.State != "Ready")
+				continue;
+			if (other.Model != row.Model || other.Setup != row.Setup || other.TxHeight != row.TxHeight || other.RxHeight != row.RxHeight)
+				continue;
+			if (other.CoverLoss != row.CoverLoss || other.SegmentCap != row.SegmentCap)
+				continue;
+			if (Math.Min(other.Last, row.Last) <= Math.Max(other.First, row.First))
+				continue;
+			if (!best || other.Received > best.Received)
+				best = other;
+		}
+		return best;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -263,20 +314,53 @@ class GRAY_RadioTrials
 			}
 			q = row.Native;
 		}
+		PreviewSound(body, q, 1, 0, labels[choice], true);
+		if (m_Handle != AudioHandle.Invalid)
+		{
+			m_Playing = row;
+			m_iChoice = choice;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Speech gains precede receiver noise, so a weak voice can sink into
+	// static. A closed gate must skip the event, even at native quality zero.
+	void PreviewSound(IEntity body, float q, float first, float second, string label, bool stock = false)
+	{
+		Stop();
+		Peak = 0;
+		if (first + second <= 0)
+		{
+			Result = label + "   /   closed";
+			return;
+		}
 		vector mat[4];
 		body.GetWorldTransform(mat);
 		array<string> names = {"TransmissionQuality"};
 		array<float> values = {q};
-		m_Handle = AudioSystem.PlayEvent(SAMPLE, "GRAY_RADIO_SAMPLE", mat, names, values);
+		if (stock)
+			m_Handle = AudioSystem.PlayEvent(SAMPLE, "GRAY_RADIO_SAMPLE", mat, names, values);
+		else
+		{
+			// Only this diagnostic graph consumes these two variables.
+			AudioSystem.PlayEventInitialize(RECEIVER);
+			// At equal input the covering call measured 6 dB louder.
+			// Trim it before the shared clipper so swapping is a fairer test.
+			second *= 0.47;
+			if (!AudioSystem.SetVariableByName("GRAY_Phrase1", first, METER) || !AudioSystem.SetVariableByName("GRAY_Phrase2", second, METER))
+			{
+				Result = "Gain unavailable";
+				return;
+			}
+			m_Handle = AudioSystem.PlayEvent(RECEIVER, "GRAY_RECEIVER", mat, names, values);
+		}
 		if (m_Handle == AudioHandle.Invalid)
 		{
 			Result = "Playback failed";
 			return;
 		}
 		m_iStarted = System.GetTickCount();
-		Result = labels[choice] + "   Q " + q.ToString(-1, 3);
-		m_Playing = row;
-		m_iChoice = choice;
+		Result = label + "   Q " + q.ToString(-1, 3);
 	}
 
 	//------------------------------------------------------------------------------------------------
