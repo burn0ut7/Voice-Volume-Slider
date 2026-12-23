@@ -216,6 +216,7 @@ class GRAY_RelayPool
 class GRAY_EventReturn
 {
 	ref GRAY_RelayPool Pool;
+	GRAY_EarRouting Ear;
 	protected int m_NextShot;
 
 	void ApplyBatch(GRAY_EventCatalog catalog, int a, int b, int c, int d, IEntity body, float now, float gain)
@@ -251,10 +252,16 @@ class GRAY_EventReturn
 		body.GetWorldTransform(mat);
 		mat[3] = mat[3] + Vector(4, 1.6, 0);
 		AudioSystem.PlayEventInitialize(catalog.Files[i]);
-		array<string> names = {"RelayEventGain"};
+		array<string> names = {"RelayEventGain", "GRAY_ReturnLeft", "GRAY_ReturnRight"};
 		int step = code >> 16;
 		float eventGain = step * receiverGain / 63.0;
-		array<float> values = {eventGain};
+		float left = 1;
+		float right = 1;
+		if (Ear == GRAY_EarRouting.RIGHT)
+			left = 0;
+		if (Ear == GRAY_EarRouting.LEFT)
+			right = 0;
+		array<float> values = {eventGain, left, right};
 		// Native sample selection needs signals the event meter cannot export.
 		// Use representative values and retain the measured event gain.
 		switch (catalog.Kind[i])

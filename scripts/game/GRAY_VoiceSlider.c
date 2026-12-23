@@ -11,6 +11,8 @@ class Gray_VoiceSlider : ScriptComponent
 	protected float m_NextMix;
 	protected ref map<int, int> m_Levels = new map<int, int>();
 	protected ref map<int, float> m_Receiving = new map<int, float>();
+	protected ref map<int, GRAY_EarRouting> m_Ears = new map<int, GRAY_EarRouting>();
+	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
 	protected int m_Applied = 10;
 	protected int m_LastFrequency;
 	protected IEntity m_Listener;
@@ -27,7 +29,7 @@ class Gray_VoiceSlider : ScriptComponent
 		PlayerController controller = GetGame().GetPlayerController();
 		if (!controller || controller != GetOwner() || !controller.GetControlledEntity())
 		{
-			if (m_Listener || !m_Receiving.IsEmpty() || m_Applied != 10 || !m_Speakers.IsEmpty())
+			if (m_Listener || !m_Receiving.IsEmpty() || m_Applied != 10 || m_AppliedEar != GRAY_EarRouting.CENTER || !m_Speakers.IsEmpty())
 				ReleaseMix();
 			return;
 		}
@@ -71,6 +73,14 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		}
 
+		if (input.GetActionTriggered("GRAY_RadioRoutingAction"))
+		{
+			SCR_VONController von = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
+			if (von)
+				CycleEar(von.GRAY_TargetFrequency());
+			return;
+		}
+
 		float wheel = input.GetActionValue("GRAY_RadioVolumeAction");
 		if (wheel > 0 || input.GetActionTriggered("GRAY_RadioVolumeUp"))
 			AdjustRadio(1);
@@ -111,6 +121,35 @@ class Gray_VoiceSlider : ScriptComponent
 			AdjustFrequency(von.GRAY_TargetFrequency(), delta);
 	}
 
+	GRAY_EarRouting RadioEar(int frequency)
+	{
+		if (m_Ears.Contains(frequency))
+			return m_Ears.Get(frequency);
+
+		return GRAY_EarRouting.CENTER;
+	}
+
+	void CycleEar(int frequency)
+	{
+		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
+			return;
+
+		switch (RadioEar(frequency))
+		{
+			case GRAY_EarRouting.CENTER:
+				m_Ears.Set(frequency, GRAY_EarRouting.LEFT);
+				break;
+			case GRAY_EarRouting.LEFT:
+				m_Ears.Set(frequency, GRAY_EarRouting.RIGHT);
+				break;
+			default:
+				m_Ears.Remove(frequency);
+				break;
+		}
+
+		PreviewFrequency(frequency);
+	}
+
 	void AdjustFrequency(int frequency, int delta)
 	{
 		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
@@ -122,14 +161,20 @@ class Gray_VoiceSlider : ScriptComponent
 		else
 			m_Levels.Set(frequency, level);
 
+		PreviewFrequency(frequency);
+	}
+
+	protected void PreviewFrequency(int frequency)
+	{
 		if (m_Receiving.IsEmpty())
 			m_LastFrequency = frequency;
 		UpdateRadio(GetGame().GetWorld().GetWorldTime());
 
 		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
+		int level = RadioLevel(frequency);
 		float mhz = frequency * 0.001;
 		if (display)
-			display.ShowLevel(mhz.ToString(3, 1) + " MHz", level, 10, (level * 10).ToString() + "%");
+			display.ShowLevel(mhz.ToString(3, 1) + " MHz", level, 10, (level * 10).ToString() + "%", RadioEar(frequency));
 	}
 
 	// The receiver provides a frequency even without a replicated speaker.
@@ -148,18 +193,54 @@ class Gray_VoiceSlider : ScriptComponent
 	protected void UpdateRadio(float now)
 	{
 		int level = 10;
+		GRAY_EarRouting ear = RadioEar(m_LastFrequency);
+		bool haveActive;
 		for (int i = m_Receiving.Count() - 1; i >= 0; --i)
 		{
 			int freq = m_Receiving.GetKey(i);
 			if (now >= m_Receiving.Get(freq))
 				m_Receiving.Remove(freq);
 			else
+			{
 				level = Math.Min(level, RadioLevel(freq));
+				// A single shared voice bus cannot pan two simultaneous streams
+				// independently. Keep a stable centre until the overlap ends.
+				if (!haveActive)
+					ear = RadioEar(freq);
+				else if (ear != RadioEar(freq))
+					ear = GRAY_EarRouting.CENTER;
+				haveActive = true;
+			}
 		}
 		if (m_Receiving.IsEmpty())
 			level = RadioLevel(m_LastFrequency);
 
+		ApplyEar(ear);
 		ApplyRadio(level);
+	}
+
+	protected void ApplyEar(GRAY_EarRouting ear)
+	{
+		if (m_AppliedEar == ear)
+			return;
+
+		float left = 1;
+		float right = 1;
+		if (ear == GRAY_EarRouting.LEFT)
+			right = 0;
+		else if (ear == GRAY_EarRouting.RIGHT)
+			left = 0;
+
+		if (!AudioSystem.SetVariableByName("GRAY_RadioLeft", left, VARIABLES))
+		{
+			if (!AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp"))
+				return;
+			if (!AudioSystem.SetVariableByName("GRAY_RadioLeft", left, VARIABLES))
+				return;
+		}
+
+		if (AudioSystem.SetVariableByName("GRAY_RadioRight", right, VARIABLES))
+			m_AppliedEar = ear;
 	}
 
 	protected void ApplyRadio(int level)
@@ -232,6 +313,7 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Listener = null;
 		m_Receiving.Clear();
 		m_LastFrequency = 0;
+		ApplyEar(GRAY_EarRouting.CENTER);
 		ApplyRadio(10);
 	}
 

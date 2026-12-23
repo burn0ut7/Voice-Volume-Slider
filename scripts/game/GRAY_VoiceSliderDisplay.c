@@ -22,7 +22,7 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		ShowLevel("LANGUAGE", 0, 0, language);
 	}
 
-	void ShowLevel(string mode, int level, int maximum, string value)
+	void ShowLevel(string mode, int level, int maximum, string value, GRAY_EarRouting ear = GRAY_EarRouting.CENTER)
 	{
 		Widget root = GetRootWidget();
 		if (!root)
@@ -34,6 +34,8 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 
 		label.SetText(mode);
 		caption.SetText(value);
+		ShowEar(root, "Left", maximum == 10, ear != GRAY_EarRouting.RIGHT);
+		ShowEar(root, "Right", maximum == 10, ear != GRAY_EarRouting.LEFT);
 		int segments = 10;
 		if (maximum == 6)
 			segments = 6;
@@ -72,6 +74,26 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 			m_From = 0;
 		AnimateLevel();
 		queue.CallLater(Hide, 2200);
+	}
+
+	protected void ShowEar(Widget root, string side, bool radio, bool active)
+	{
+		Widget fill = root.FindAnyWidget(side + "EarFill");
+		TextWidget label = TextWidget.Cast(root.FindAnyWidget(side + "Ear"));
+		if (!fill || !label)
+			return;
+		fill.SetVisible(radio);
+		label.SetVisible(radio);
+		if (active)
+		{
+			fill.SetColor(Color(0.96, 0.77, 0.28, 1));
+			label.SetColor(Color(0.02, 0.02, 0.02, 1));
+		}
+		else
+		{
+			fill.SetColor(Color(1, 1, 1, 0.12));
+			label.SetColor(Color(0.8, 0.8, 0.8, 1));
+		}
 	}
 
 	protected void AnimateLevel()

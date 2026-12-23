@@ -1,5 +1,45 @@
 AudioClass {
  signals {
+  SignalClass "1810221" {
+   id 1810221
+   name "GRAY_ReturnLeft"
+   res "{D2F4B31865A2BD40}sounds/VON/GRAY_ReturnLeft.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    1
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+  }
+  SignalClass "1810222" {
+   id 1810222
+   name "GRAY_ReturnRight"
+   res "{D2F4B31865A2BD41}sounds/VON/GRAY_ReturnRight.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    1
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+  }
   SignalClass "1501709" {
    id 1501709
    name "RelayEventGain"
@@ -1397,6 +1437,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1420,11 +1478,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1501191" {
    id 1501191
@@ -1449,6 +1509,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1460,11 +1538,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1502215" {
    id 1502215
@@ -1489,6 +1569,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1504,11 +1602,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1503239" {
    id 1503239
@@ -1533,6 +1633,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1544,11 +1662,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1504263" {
    id 1504263
@@ -1573,6 +1693,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1588,11 +1726,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1505287" {
    id 1505287
@@ -1617,6 +1757,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1628,11 +1786,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1506311" {
    id 1506311
@@ -1657,6 +1817,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1668,11 +1846,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1507335" {
    id 1507335
@@ -1697,6 +1877,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1716,11 +1914,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1508359" {
    id 1508359
@@ -1745,6 +1945,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1756,11 +1974,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1509383" {
    id 1509383
@@ -1785,6 +2005,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1796,11 +2034,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1510407" {
    id 1510407
@@ -1825,6 +2065,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1836,11 +2094,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass "1511431" {
    id 1511431
@@ -1865,6 +2125,24 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -1876,11 +2154,13 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    1022 0
    }
    pu {
     1 0
    }
+   channels "2"
+   channelVolume 1
   }
   BusClass {
    id 168967

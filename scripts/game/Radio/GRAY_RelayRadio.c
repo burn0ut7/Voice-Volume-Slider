@@ -415,6 +415,9 @@ modded class SCR_PlayerController
 			return;
 		if (!s_RelayCatalog)
 			s_RelayCatalog = new GRAY_EventCatalog();
+		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
+		if (slider)
+			route.Output.Ear = slider.RadioEar(freq);
 		route.Output.ApplyBatch(s_RelayCatalog, a, b, c, d, GetControlledEntity(), now, receiveGain);
 	}
 
