@@ -82,17 +82,18 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Status(string message, int panel)
+	void Status(string message, int panel, string exportState)
 	{
 		if (!Begin(panel, 48))
 			return;
 		Text(16, 13, "RADIO", GOLD, 16, 1);
-		Text(90, 13, message);
+		Text(82, 13, message, WHITE, 15);
+		Text(403, 13, exportState, BLUE, 14);
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Show(GRAY_RadioPath path, string source, float mhz, int budget, int model, bool opened, bool held, int panel, int ms, int reads)
+	void Show(GRAY_RadioPath path, string source, GRAY_RadioStudy study, bool held, int panel, int ms)
 	{
 		float height = 520;
 		if (panel == 1)
@@ -100,32 +101,252 @@ class GRAY_RadioPlot
 		if (!Begin(panel, height))
 			return;
 
-		float margin = budget - path.Loss(model);
+		GRAY_RadioExperiment link = study.Link;
+		float margin = link.Margin;
 		string state = "CLOSED";
 		int color = CLOSED;
-		if (opened)
+		if (link.Open)
 		{
 			color = OPEN;
-			state = "OPEN   Q " + Math.Clamp(margin / 18.0, 0, 1).ToString(-1, 2);
+			state = "OPEN   Q " + link.Quality.ToString(-1, 2);
 		}
+		if (link.Duplex)
+			state = "RX KEYED";
 		Box(0, 0, 4, 94, color);
 		Text(18, 10, source, MUTED, 15, 1);
 		if (held)
 			Text(447, 10, "HOLD", GOLD, 15, 1);
-		Text(18, 29, mhz.ToString(-1, 1) + " MHz", WHITE, 24, 1);
+		if (study.ExportState != "")
+			Text(325, 10, study.ExportState, BLUE, 14);
+		Text(18, 29, link.MHz.ToString(-1, 1) + " MHz", WHITE, 24, 1);
 		Text(160, 29, Math.Round(path.Distance).ToString() + " m", WHITE, 24, 1);
 		Text(334, 29, state, color, 24, 1);
-		string names[3] = {"Hybrid", "Single edge", "Free space"};
-		Text(18, 64, names[model] + "    /    " + path.Mechanism);
-		Text(274, 64, "Budget " + budget.ToString() + " dB", MUTED);
+		Text(18, 64, GRAY_RadioExperiment.Name(link.Model) + "    /    " + path.Mechanism);
+		Text(274, 64, "Base " + link.Budget.ToString() + " dB", MUTED);
 		Text(384, 64, "Margin " + margin.ToString(-1, 1) + " dB");
 		if (panel == 0)
 		{
 			Profile(path, color);
-			Compare(path, budget, model);
-			Details(path, ms, reads);
+			Compare(path, link, 265, 3);
+			Details(path, ms, study.TerrainReads);
 		}
+		else if (panel == 3)
+			Models(path, study);
+		else if (panel == 4)
+			Sweep(study);
+		else if (panel == 5)
+			Receiver(path, link);
+		else if (panel == 6)
+			History(study);
+		else if (panel == 7)
+			Coverage(study);
 		m_Canvas.SetDrawCommands(m_aCommands);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Models(GRAY_RadioPath path, GRAY_RadioStudy study)
+	{
+		Compare(path, study.Link, 104, 5);
+		Box(16, 260, 488, 1, RULE);
+		Text(18, 276, "ATTENUATION ABOVE FREE SPACE", MUTED, 14, 1);
+		float maximum = Math.Max(20, Math.Max(path.Deygout, Math.Max(path.Hybrid, path.Bullington)));
+		for (int i = 0; i < 5; i++)
+		{
+			int y = 309 + 31 * i;
+			int tint = BLUE;
+			if (i == study.Link.Model)
+				tint = GOLD;
+			Text(18, y, GRAY_RadioExperiment.Name(i));
+			Box(135, y + 5, 302, 9, RULE);
+			float amount = path.Loss(i) - path.Free;
+			if (amount > 0)
+				Box(135, y + 5, 302 * amount / maximum, 9, tint);
+			Text(450, y, amount.ToString(-1, 1));
+		}
+		Text(18, 480, string.Format("Same path   /   %1 points   /   %2 m step", path.Segments + 1, path.Step.ToString(-1, 1)), MUTED);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Sweep(GRAY_RadioStudy study)
+	{
+		if (study.Sweep.Count() != 181)
+			return;
+		float low = study.Sweep[0];
+		float high = low;
+		int best;
+		foreach (int i, float value : study.Sweep)
+		{
+			low = Math.Min(low, value);
+			if (value > high)
+			{
+				high = value;
+				best = i;
+			}
+		}
+		float bottom = Math.Floor(low - 1);
+		float top = Math.Ceil(high + 1);
+		float scale = 188 / (top - bottom);
+		Text(18, 105, "PREDICTED MARGIN     /     dB", MUTED, 15, 1);
+		Box(55, 140, 432, 188, 0xFF0B1117);
+		for (int j = 0; j <= 4; j++)
+		{
+			int y = 140 + 47 * j;
+			Box(55, y, 432, 1, RULE);
+			Text(10, y - 9, (top - j * 0.25 * (top - bottom)).ToString(-1, 1), MUTED, 14);
+		}
+		for (int j = 0; j <= 6; j++)
+		{
+			Box(55 + 72 * j, 140, 1, 188, RULE);
+			Text(47 + 72 * j, 334, (32 + 6 * j).ToString(), MUTED, 15);
+		}
+		if (bottom <= 3 && top >= 3)
+			Box(55, 140 + (top - 3) * scale, 432, 1, GOLD);
+		LineDrawCommand line = Stroke(BLUE, 2);
+		foreach (int i, float value : study.Sweep)
+		{
+			line.m_Vertices.Insert(55 + 2.4 * i);
+			line.m_Vertices.Insert(140 + (top - value) * scale);
+		}
+		if (study.Link.MHz >= 32 && study.Link.MHz <= 68)
+		{
+			float selected = 55 + 12 * (study.Link.MHz - 32);
+			Box(selected, 140, 1, 188, WHITE);
+			Box(selected - 4, 136 + (top - study.Link.Margin) * scale, 8, 8, WHITE);
+		}
+		Text(18, 368, "Peak", MUTED);
+		Text(135, 368, string.Format("%1 dB at %2 MHz", high.ToString(-1, 2), (32 + best * 0.2).ToString(-1, 1)), BLUE, 18, 1);
+		Text(18, 398, "Spread", MUTED);
+		Text(135, 398, (high - low).ToString(-1, 2) + " dB");
+		Text(18, 428, "Open threshold", MUTED);
+		Text(135, 428, "+3 dB", GOLD);
+		Box(16, 464, 488, 1, RULE);
+		Text(18, 480, string.Format("32-68 MHz    /    181 channels    /    200 kHz step    /    %1", Duration(study.SweepMs)), MUTED);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string Duration(int ms)
+	{
+		if (ms <= 0)
+			return "<1 ms";
+		return ms.ToString() + " ms";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Pair(int y, string label, float amount, string units = "dB", int color = WHITE)
+	{
+		Text(18, y, label, MUTED);
+		Text(310, y, amount.ToString(-1, 2) + " " + units, color, 17, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Receiver(GRAY_RadioPath path, GRAY_RadioExperiment link)
+	{
+		Pair(100, "Transmitter", link.Power, "dBm");
+		Pair(125, "Free space", -path.Free);
+		Pair(150, "Terrain", path.Free - link.PathLoss);
+		Pair(175, "Antenna mismatch", -link.AntennaLoss);
+		Pair(200, "Polarization", -link.TiltLoss);
+		Pair(225, "Obstruction preset", -link.CoverLoss);
+		Pair(250, "Ground reflection", link.Fade);
+		Box(16, 277, 488, 1, RULE);
+		Pair(283, "Received power", link.Received, "dBm", BLUE);
+		Pair(308, "Noise floor", link.NoiseFloor, "dBm");
+		Pair(333, "Gameplay reserve", link.Reserve);
+		Pair(358, "Required power incl. reserve", link.Threshold, "dBm");
+		if (link.Rival)
+			Pair(383, "Carrier advantage   /   need 6 dB", link.Capture);
+		Pair(410, "Return margin   /   no rival", link.Reverse);
+		Box(16, 445, 488, 1, RULE);
+		Text(18, 461, "LIMITING FACTOR", MUTED, 14, 1);
+		Text(18, 481, link.Reason, GOLD, 19, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void History(GRAY_RadioStudy study)
+	{
+		int count = study.Readings.Count();
+		if (count < 1)
+			return;
+		GRAY_RadioReading latest = study.At(count - 1);
+		float now = latest.Time;
+		float low = latest.Margin;
+		float high = low;
+		Text(18, 108, "QUALITY    /    LAST 30 s", MUTED, 15, 1);
+		Text(305, 108, "Predicted", OPEN);
+		Text(420, 108, "Native", GOLD);
+		Box(50, 150, 444, 165, 0xFF0B1117);
+		for (int i = 0; i < 3; i++)
+		{
+			Text(16, 141 + 82 * i, (1.0 - i * 0.5).ToString(-1, 1), MUTED);
+			Box(50, 150 + 82 * i, 444, 1, RULE);
+		}
+		int seen;
+		for (int i = 0; i < count; i++)
+		{
+			GRAY_RadioReading entry = study.At(i);
+			float age = now - entry.Time;
+			if (age > 30000)
+				continue;
+			low = Math.Min(low, entry.Margin);
+			high = Math.Max(high, entry.Margin);
+			float x = 494 - 444 * age / 30000;
+			Box(x - 2, 148 + 164 * (1 - entry.Clarity), 4, 4, OPEN);
+			if (entry.Native >= 0)
+			{
+				Box(x - 2, 148 + 164 * (1 - entry.Native), 4, 4, GOLD);
+				seen++;
+			}
+		}
+		Text(48, 322, "-30 s", MUTED);
+		Text(252, 322, "-15 s", MUTED);
+		Text(464, 322, "Now", MUTED);
+		Text(18, 361, "Native sample windows", MUTED);
+		Text(322, 361, seen.ToString(), GOLD);
+		Text(18, 390, "Terrain scans / reuses", MUTED);
+		Text(322, 390, string.Format("%1 / %2", study.TerrainReads, study.Reuse));
+		Text(18, 419, "Peak link calculation", MUTED);
+		Text(322, 419, Duration(study.PeakMs));
+		Text(18, 448, "Margin range on plot", MUTED);
+		Text(322, 448, string.Format("%1 to %2 dB", low.ToString(-1, 1), high.ToString(-1, 1)));
+		Text(18, 485, "4 Hz target   /   Missing callback windows stay blank", MUTED);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Coverage(GRAY_RadioStudy study)
+	{
+		Text(18, 108, "NORTH UP    /    POTENTIAL MARGIN", MUTED, 15, 1);
+		Box(18, 144, 325, 325, 0xFF091014);
+		foreach (int i, float margin : study.Grid)
+		{
+			int color = 0xFF313941;
+			if (margin >= 15)
+				color = 0xFF46D395;
+			else if (margin >= 3)
+				color = 0xFFFFCE60;
+			else if (margin >= 0)
+				color = 0xFFF47C57;
+			if (i == 312)
+				color = WHITE;
+			int col = i % 25;
+			int row = i / 25;
+			Box(18 + col * 13, 144 + row * 13, 12, 12, color);
+		}
+		Text(362, 150, "TX center", WHITE, 17, 1);
+		Text(362, 183, "15+ dB", OPEN);
+		Text(362, 209, "3 to 15 dB", GOLD);
+		Text(362, 235, "0 to 3 dB", CLOSED);
+		Text(362, 261, "Below 0 dB", MUTED);
+		Text(362, 321, "Half-width", MUTED);
+		Text(362, 342, study.Radius.ToString() + " m");
+		Text(362, 379, "Cell spacing", MUTED);
+		Text(362, 400, (study.Radius / 12.0).ToString(-1, 1) + " m");
+		if (!study.Scanning)
+		{
+			Text(362, 437, "At least +3 dB", MUTED);
+			float percent = 100.0 * study.Reachable / (study.Grid.Count() - 1);
+			Text(362, 456, percent.ToString(-1, 1) + "%", OPEN, 18, 1);
+		}
+		Text(18, 484, string.Format("%1 / 625 cells    /    4 per frame    /    %2 accumulated", study.Grid.Count(), Duration(study.GridMs)), MUTED);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -212,28 +433,30 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Compare(GRAY_RadioPath path, int budget, int model)
+	protected void Compare(GRAY_RadioPath path, GRAY_RadioExperiment link, int top, int rows)
 	{
-		Text(18, 265, "MODEL", MUTED, 14, 1);
-		Text(165, 265, "TERRAIN", MUTED, 14, 1);
-		Text(285, 265, "LOSS", MUTED, 14, 1);
-		Text(406, 265, "MARGIN", MUTED, 14, 1);
-		string labels[3] = {"Hybrid", "Single edge", "Free space"};
-		for (int i = 0; i < 3; i++)
+		Text(18, top, "MODEL", MUTED, 14, 1);
+		Text(165, top, "TERRAIN", MUTED, 14, 1);
+		Text(285, top, "PATH LOSS", MUTED, 14, 1);
+		Text(406, top, "MARGIN", MUTED, 14, 1);
+		for (int row = 0; row < rows; row++)
 		{
-			int y = 286 + 25 * i;
+			int i = row;
+			if (rows == 3 && row == 1 && link.Model > 2)
+				i = link.Model;
+			int y = top + 21 + 25 * row;
 			float loss = path.Loss(i);
 			int tint = WHITE;
-			if (model == i)
+			if (link.Model == i)
 			{
 				Box(12, y - 1, 496, 24, 0xFF383325);
 				Box(12, y - 1, 3, 24, GOLD);
 				tint = GOLD;
 			}
-			Text(22, y, labels[i], tint, 17, 1);
+			Text(22, y, GRAY_RadioExperiment.Name(i), tint, 17, 1);
 			Text(165, y, (loss - path.Free).ToString(-1, 1) + " dB");
 			Text(285, y, loss.ToString(-1, 1) + " dB");
-			Text(406, y, (budget - loss).ToString(-1, 1) + " dB");
+			Text(406, y, link.ModelMargin(loss).ToString(-1, 1) + " dB");
 		}
 	}
 
@@ -261,11 +484,8 @@ class GRAY_RadioPlot
 			Text(410, 446, path.Extra.ToString(-1, 1) + " dB");
 		}
 		Box(16, 477, 488, 1, RULE);
-		string cost = "<1 ms";
-		if (ms > 0)
-			cost = ms.ToString() + " ms";
 		Text(18, 486, string.Format("%1 points   /   %2 m step", path.Segments + 1, path.Step.ToString(-1, 1)), MUTED);
-		Text(245, 486, string.Format("Scans %1   /   Last %2", reads, cost), MUTED);
+		Text(245, 486, string.Format("Scans %1   /   Last %2", reads, Duration(ms)), MUTED);
 	}
 }
 #endif

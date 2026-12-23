@@ -13,6 +13,9 @@ class GRAY_RadioPath
 	protected float m_fRightGeometry;
 	protected float m_fLeftWeight;
 	protected float m_fRightWeight;
+	protected float m_fBull;
+	protected float m_fSubTX;
+	protected float m_fSubRX;
 	int Segments;
 	float Step;
 	float Roughness;
@@ -32,6 +35,8 @@ class GRAY_RadioPath
 	float Single;
 	float Extra;
 	float Hybrid;
+	float Deygout;
+	float Bullington;
 	string Mechanism;
 
 	//------------------------------------------------------------------------------------------------
@@ -150,6 +155,23 @@ class GRAY_RadioPath
 			}
 		}
 
+		// Flat-earth Bullington point where the terminal horizon rays meet.
+		m_fBull = m_fDominant;
+		m_fSubTX = 0;
+		m_fSubRX = 0;
+		if (Clearance < 0)
+		{
+			float x = (rx - tx + rxSlope * Segments) / (txSlope + rxSlope);
+			if (x > 0 && x < Segments)
+			{
+				float t = x / Segments;
+				float rise = tx + x * txSlope - Math.Lerp(tx, rx, t);
+				m_fBull = rise * Math.Sqrt(2.0 / (Step * x * (1.0 - t)));
+			}
+			m_fSubTX = Subpath(0, Primary, tx, Ground[Primary]);
+			m_fSubRX = Subpath(Primary, Segments, Ground[Primary], rx);
+		}
+
 		// One extra obstruction at most. Adjacent samples on a broad crest
 		// should not be charged as if they were two separate hills.
 		if (Clearance >= 0 || TxHorizon == RxHorizon)
@@ -159,6 +181,20 @@ class GRAY_RadioPath
 			m_fLeftWeight = CheckHorizon(TxHorizon, 0, Primary, tx, Ground[Primary], m_fLeftGeometry);
 		if (RxHorizon > Primary)
 			m_fRightWeight = CheckHorizon(RxHorizon, Primary, Segments, Ground[Primary], rx, m_fRightGeometry);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float Subpath(int first, int last, float low, float high)
+	{
+		float best;
+		for (int j = first + 1; j < last; j++)
+		{
+			float t = (j - first) * 1.0 / (last - first);
+			float height = Ground[j] - Math.Lerp(low, high, t);
+			if (height > 0)
+				best = Math.Max(best, height * Math.Sqrt(2.0 / (Step * (j - first) * (1.0 - t))));
+		}
+		return best;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -207,6 +243,10 @@ class GRAY_RadioPath
 			return Free + Single;
 		if (model == 2)
 			return Free;
+		if (model == 3)
+			return Free + Deygout;
+		if (model == 4)
+			return Free + Bullington;
 		return Free + Hybrid;
 	}
 
@@ -218,6 +258,14 @@ class GRAY_RadioPath
 		float v = m_fDominant / Math.Sqrt(Wavelength);
 		FresnelRatio = -v / Math.Sqrt(2.0);
 		Single = KnifeLoss(v);
+		// One subdivision of each obstructed leg. No unbounded recursion.
+		Deygout = Single;
+		if (m_fSubTX > 0)
+			Deygout += KnifeLoss(m_fSubTX / Math.Sqrt(Wavelength));
+		if (m_fSubRX > 0)
+			Deygout += KnifeLoss(m_fSubRX / Math.Sqrt(Wavelength));
+		float knife = KnifeLoss(m_fBull / Math.Sqrt(Wavelength));
+		Bullington = knife + (1 - Math.Pow(2.7182818, -knife / 6.0)) * (10 + 0.00002 * Step * Segments);
 		// Rank by actual contribution. A barely separated shoulder can have
 		// higher normalized height than a distant ridge but much less loss.
 		float left = SecondaryLoss(m_fLeftGeometry, m_fLeftWeight);
