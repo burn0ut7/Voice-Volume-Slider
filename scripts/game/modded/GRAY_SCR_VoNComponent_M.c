@@ -76,7 +76,7 @@ modded class SCR_VoNComponent
 
 	float GRAY_Gain(vector listener, vector source)
 	{
-		if (GRAY_IsSpectator())
+		if (GRAY_IsSpectator() || GRAY_OnIntercom())
 			return 0;
 
 		GRAY_Voice profile = GetVoice();

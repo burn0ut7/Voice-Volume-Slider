@@ -215,8 +215,12 @@ class Gray_VoiceSlider : ScriptComponent
 		int level = RadioLevel(frequency);
 		int whole = frequency / 1000;
 		string mhz = whole.ToString() + "." + (frequency % 1000).ToString(3);
+		string label = mhz + " MHz";
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_AdjustedRadio);
+		if (endpoint && !endpoint.m_bRack)
+			label = "Intercom " + (frequency - GRAY_VehicleEndpoint.BASE + 1).ToString();
 		if (display)
-			display.ShowLevel(mhz + " MHz", level, 10, (level * 10).ToString() + "%", RadioEar(frequency), refresh);
+			display.ShowLevel(label, level, 10, (level * 10).ToString() + "%", RadioEar(frequency), refresh);
 	}
 
 	// The receiver provides a frequency even without a replicated speaker.

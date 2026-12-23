@@ -1,5 +1,30 @@
 # Integrated Voice Volume Slider
 
+## Vehicle communications
+
+Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compartments. Vehicles without the component keep their normal voice behavior. The server issues temporary inventory radios to eligible players and removes those items when access ends. Characters need working radio inventory storage and the standard Voice Slider character and controller components.
+
+| Component setting | Default | Effect |
+| --- | --- | --- |
+| Intercom / Rack | Both on | Enable each service independently |
+| PassengerIntercom / PassengerRack | Both off | Include cargo seats for that service. Crew means pilot, driver and turret slots |
+| Channels / InitialChannel | 6 / 1 | One intercom entry with 1–6 selectable channels |
+| RackFrequency / RackRange | 0 / 20000 | Initial frequency in kHz, range in metres. Zero frequency uses the vehicle faction frequency, then 32000 if unspecified |
+| ExternalIntercom / ExternalRack | Both off | Permit the matching action outside the vehicle |
+| CableLength | 3 m | Disconnect beyond the attached point, checked every 250 ms |
+
+The vehicle replication ID determines the intercom key. Matching channel numbers on different vehicles do not link them. The rack uses the vehicle faction, falling back to the operator's affiliation on unassigned vehicles. Its dial is shared across seats and remains set after everyone exits. Each operator has a native radio endpoint. There is no exclusive transmit lock. Stock faction transmission restrictions still apply to the rack.
+
+**Controls.** Open the normal G menu. Tune Intercom to the same channel as the other users. T uses a powered headset, including when the selected radio is a handheld or rack. Caps Lock transmits on the selected entry. The engine uses one transmitter at a time. Switching the headset off restores proximity speech. While it is powered the character's proximity copy is suppressed, including during external radio PTT. Entry alone never opens the mic. The rack follows normal group tuning and uses 100 kHz fine adjustments.
+
+### Exterior actions
+
+On the vehicle's existing ActionsManagerComponent, add **GRAY_ExternalRadioAction** under additionalActions. Assign its ParentContextList to one or more exterior interaction contexts. Leave **m_bRack** off for intercom. Add a second instance with **m_bRack** on for the rack. Each instance can have different points. Enable the matching external settings on GRAY_VehicleComms. The integration example uses M998 contexts `door_l01`, `door_r01` and `cargo` (rear trunk). Choose the actual contexts on each vehicle. The trunk does not have to be open.
+
+Use the same action to disconnect. The server requires a controlled character on foot within 2.5 m or the configured cable length, whichever is shorter. Each connection follows its own nearest assigned point. Walking away, boarding or changing vehicles releases access. Exterior access is available to any nearby eligible player, regardless of passenger permissions. Keep external rack access disabled where the vehicle radio must remain private.
+
+Design references include the ACRE2 [vehicle intercom](https://acre2.idi-systems.com/wiki/user/vehicle-intercom) and [vehicle racks](https://acre2.idi-systems.com/wiki/user/vehicle-racks). This implementation uses Reforger inventory, seat events and native VoN.
+
 ## Spectator radio for integrating modes
 
 Nothing opts in automatically. A mode owns eligibility, the controlled character, movement and transitions. Use the character's existing SCR_VoNComponent. The server calls the following after inventory is ready.

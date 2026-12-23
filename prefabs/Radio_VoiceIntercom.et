@@ -1,0 +1,37 @@
+GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "GRAY_UNASSIGNED"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{5A6C8885A4D45664}" {
+     ChannelFrequency 710000
+     "Transmitting Range" 60
+     "Min tunable frequency" 710000
+     "Max tunable frequency" 710005
+     "Frequency resolution" 1
+    }
+   }
+  }
+  MeshObject "{5A30BAE7673C63D1}" {
+   Object "{1B8B5484D7F21A41}Assets/Items/Equipment/Radios/Radio_ANPRC68/Radio_ANPRC68_01.xob"
+  }
+  GRAY_VehicleEndpoint "{AA51DA11CDB08001}" {
+   m_bRack 0
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "Intercom"
+     Description "Intercom"
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0
+     SizeSetupStrategy Manual
+     ItemVolume 0
+    }
+   }
+  }
+ }
+}

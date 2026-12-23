@@ -351,6 +351,9 @@ modded class SCR_PlayerController
 			return;
 
 		BaseTransceiver tx = radio.GetTransceiver(index);
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
+		if (endpoint && (!endpoint.m_bRack || !endpoint.Allowed(GetControlledEntity())))
+			return;
 		if (!tx || !m_Admitted.Admit(now, GRAY_RelayBatch.Count(a, b, c, d)))
 			return;
 
@@ -463,7 +466,8 @@ modded class SCR_VoNComponent
 	{
 		super.OnCapture(transmitter);
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (pc && !GRAY_IsSpectator())
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(transmitter);
+		if (pc && !GRAY_IsSpectator() && (!endpoint || endpoint.m_bRack))
 			pc.RelayCapture(transmitter);
 	}
 
