@@ -10,9 +10,9 @@ class GRAY_EventCatalog
 
 	void GRAY_EventCatalog()
 	{
-		Kind.Resize(144);
-		Files.Resize(144);
-		Events.Resize(144);
+		Kind.Resize(190);
+		Files.Resize(190);
+		Events.Resize(190);
 
 		LoadShots();
 		LoadBlasts();
@@ -21,12 +21,40 @@ class GRAY_EventCatalog
 		LoadCrashes();
 		LoadStructures();
 		LoadFlybys();
+		GRAY_MotorSounds.Load(this);
+		LoadPackAudio();
+	}
 
+	// Optional audio companion addons append deterministic IDs on every peer.
+	protected void LoadPackAudio()
+	{
+	}
+
+	protected void Extend(int id, int kind, ResourceName file, string eventName)
+	{
+		if (id != Events.Count() || id >= 65535)
+		{
+			GRAY_VoiceLog.Warn("relay.catalog", "Incompatible audio pack. Check dependencies and load order.");
+			return;
+		}
+		Kind.Insert(kind);
+		Files.Insert(file);
+		Events.Insert(eventName);
+		if (kind != GRAY_RelayRouting.MOTOR)
+			Keys.Insert(id);
 	}
 
 	bool Accepts(int id)
 	{
 		return id >= 0 && id < Events.Count() && !Events[id].IsEmpty();
+	}
+
+	// Continuous vehicle audio comes from simulation state, not attack meters.
+	void Motor(int id, int kind, string eventName)
+	{
+		Kind[id] = kind;
+		Files[id] = GRAY_MotorSounds.FILE;
+		Events[id] = eventName;
 	}
 
 	private void Register(int id, int kind, ResourceName file, string eventName)

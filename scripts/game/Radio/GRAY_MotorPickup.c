@@ -1,0 +1,223 @@
+// The game has no nearby sound-project registry. Track only locally instantiated
+// vehicle audio components. No world queries or dedicated server sampling.
+modded class SCR_VehicleSoundComponent
+{
+	static ref set<SCR_VehicleSoundComponent> GRAY_Sources = new set<SCR_VehicleSoundComponent>();
+	protected ref GRAY_MotorSounds m_GRAYMotor;
+	protected bool m_GRAYResolved;
+
+	override protected void OnPostInit(IEntity owner)
+	{
+		super.OnPostInit(owner);
+		if (!System.IsConsoleApp() && GetGame().InPlayMode())
+			GRAY_Sources.Insert(this);
+	}
+
+	void ~SCR_VehicleSoundComponent()
+	{
+		if (GRAY_Sources)
+			GRAY_Sources.RemoveItem(this);
+	}
+
+	GRAY_MotorSounds GRAY_Profile()
+	{
+		if (!m_GRAYResolved)
+		{
+			m_GRAYResolved = true;
+			m_GRAYMotor = GRAY_MotorSounds.Resolve(GetComponentSource(GetOwner()));
+			if (!m_GRAYMotor)
+				m_GRAYMotor = GRAY_MotorSounds.Fallback(GetOwner());
+		}
+		return m_GRAYMotor;
+	}
+}
+
+class GRAY_MotorPickup
+{
+	static const ResourceName GLOBALS = "{A60F08955792B575}Sounds/_SharedData/Variables/GlobalVariables.conf";
+	protected float m_NextSample, m_NextBump, m_LastVertical, m_LastCheck;
+	protected IEntity m_Ride;
+	protected int m_Bump = -1;
+	protected int m_Last = -1;
+
+	// Idle and revving samples are different recordings of the same engine.
+	protected int Motor(IEntity vehicle, GRAY_MotorSounds sounds, float exposure, out float strength)
+	{
+		strength = 0;
+		if (!sounds)
+			return -1;
+		VehicleHelicopterSimulation heli = VehicleHelicopterSimulation.Cast(vehicle.FindComponent(VehicleHelicopterSimulation));
+		if (heli && heli.RotorCount() > 0)
+		{
+			float target = heli.RotorGetRPMTarget(0);
+			float rpm = Math.AbsFloat(heli.RotorGetRPM(0));
+			// Proxy vehicles can publish the audio RPM before their local
+			// physics rotor advances. Read the same signal as the native rotor.
+			SignalsManagerComponent signals = SignalsManagerComponent.Cast(vehicle.FindComponent(SignalsManagerComponent));
+			float spin;
+			if (signals)
+			{
+				int raw = signals.FindSignal("MainRotorRPM");
+				if (raw >= 0)
+					rpm = Math.Max(rpm, Math.AbsFloat(signals.GetSignalValue(raw)));
+				int scaled = signals.FindSignal("MainRotorRPMScaled");
+				if (scaled >= 0)
+					spin = signals.GetSignalValue(scaled);
+			}
+			if (target > 0)
+				spin = Math.Max(spin, rpm / target);
+			spin = Math.Clamp(spin, 0, 1);
+			if (spin < 0.22)
+				return -1;
+			float speed = Math.AbsFloat(heli.GetSpeedKmh());
+			strength = exposure * spin * spin * (0.76 + Math.Min(speed / 450, 0.24));
+			if (speed > 20)
+				return sounds.High;
+			return sounds.Idle;
+		}
+
+		VehicleWheeledSimulation car = VehicleWheeledSimulation.Cast(vehicle.FindComponent(VehicleWheeledSimulation));
+		if (!car)
+		{
+			VehicleFixedWingSimulation aircraft = VehicleFixedWingSimulation.Cast(vehicle.FindComponent(VehicleFixedWingSimulation));
+			if (aircraft)
+			{
+				if (!aircraft.EngineIsOn())
+					return -1;
+				float throttle = Math.Clamp(aircraft.GetThrottle(), 0, 1);
+				return Engine(sounds, exposure, throttle, 0, 1, throttle, strength);
+			}
+			VehicleTrackedSimulation tracks = VehicleTrackedSimulation.Cast(vehicle.FindComponent(VehicleTrackedSimulation));
+			if (!tracks || !tracks.EngineIsOn() || tracks.EngineGetRPM() <= 0)
+				return -1;
+			return Engine(sounds, exposure, tracks.EngineGetRPM(), tracks.EngineGetRPMIdle(), tracks.EngineGetRPMMax(), tracks.EngineGetLoad(), strength);
+		}
+		if (!car.EngineIsOn() || car.EngineGetRPM() <= 0)
+			return -1;
+
+		return Engine(sounds, exposure, car.EngineGetRPM(), car.EngineGetRPMIdle(), car.EngineGetRPMMax(), car.EngineGetLoad(), strength);
+	}
+
+	protected int Engine(GRAY_MotorSounds sounds, float exposure, float rpm, float idle, float limit, float torque, out float strength)
+	{
+		float rev = Math.Clamp((rpm - idle) / Math.Max(1, limit - idle), 0, 1);
+		float load = Math.Clamp(Math.AbsFloat(torque), 0, 1);
+		// The native engine meter is shared, so use it only to trim an
+		// independently verified running vehicle, never to select one.
+		float heard = Math.Clamp(AudioSystem.GetVariableValue("Vehicles_Engine", GLOBALS) * 6, 0, 1);
+		strength = exposure * (0.40 + rev * 0.30 + load * 0.18) * (0.76 + heard * 0.24);
+		if (rev > 0.68)
+			return sounds.High;
+		if (rev > 0.22)
+			return sounds.Cruise;
+		return sounds.Idle;
+	}
+
+	protected void Bump(float now, array<int> codes)
+	{
+		if (!m_Ride || m_Bump < 0 || now - m_LastCheck < 75)
+			return;
+		Physics physics = m_Ride.GetPhysics();
+		if (!physics)
+			return;
+		vector velocity = physics.GetVelocity();
+		float change = Math.AbsFloat(velocity[1] - m_LastVertical);
+		float elapsed = now - m_LastCheck;
+		m_LastVertical = velocity[1];
+		m_LastCheck = now;
+		if (elapsed > 160 || now < m_NextBump || change < 0.68 || velocity.LengthSq() < 5)
+			return;
+		// One real chassis jolt, never a periodic rattle.
+		int step = Math.ClampInt(Math.Round(change * 12), 8, 36);
+		codes.Insert((m_Bump + 1) | (step << 16));
+		m_NextBump = now + 340;
+	}
+
+	int Stop()
+	{
+		m_NextSample = 0;
+		m_Ride = null;
+		m_Bump = -1;
+		if (m_Last < 0)
+			return 0;
+		int code = (m_Last + 1) | (1 << 16);
+		m_Last = -1;
+		return code;
+	}
+
+	void Poll(IEntity body, float now, array<int> codes)
+	{
+		if (!body)
+			return;
+		if (now < m_NextSample)
+		{
+			if (m_Ride && m_Bump >= 0 && now - m_LastCheck >= 75 && CompartmentAccessComponent.GetVehicleIn(body) == m_Ride)
+				Bump(now, codes);
+			return;
+		}
+		m_NextSample = now + 400;
+		IEntity ride = CompartmentAccessComponent.GetVehicleIn(body);
+		if (ride != m_Ride)
+		{
+			m_Ride = ride;
+			m_Bump = -1;
+			m_NextBump = now + 160;
+		}
+		float best;
+		int chosen = -1;
+		if (ride)
+		{
+			SCR_VehicleSoundComponent audio = SCR_VehicleSoundComponent.Cast(ride.FindComponent(SCR_VehicleSoundComponent));
+			GRAY_MotorSounds profile;
+			if (audio)
+				profile = audio.GRAY_Profile();
+			else
+				profile = GRAY_MotorSounds.Fallback(ride);
+			if (profile)
+			{
+				m_Bump = profile.Bump;
+				float coverage = Math.Clamp(AudioSystem.GetVariableValue("GCurrVehicleCoverage", GLOBALS), 0, 1);
+				chosen = Motor(ride, profile, 0.96 - coverage * 0.36, best);
+			}
+		}
+		else
+		{
+			vector pos = body.GetOrigin();
+			foreach (SCR_VehicleSoundComponent source : SCR_VehicleSoundComponent.GRAY_Sources)
+			{
+				if (!source)
+					continue;
+				IEntity vehicle = source.GetOwner();
+				if (!vehicle)
+					continue;
+				float sq = vector.DistanceSq(pos, vehicle.GetOrigin());
+				if (sq >= 900)
+					continue;
+				float radius = 12;
+				if (vehicle.FindComponent(VehicleHelicopterSimulation))
+					radius = 30;
+				if (sq >= radius * radius)
+					continue;
+				float strength;
+				int candidate = Motor(vehicle, source.GRAY_Profile(), 1 - Math.Sqrt(sq) / radius, strength);
+				if (strength > best)
+				{
+					best = strength;
+					chosen = candidate;
+				}
+			}
+		}
+		if (chosen < 0 || best < 0.055)
+		{
+			if (m_Last >= 0)
+			{
+				codes.Insert((m_Last + 1) | (1 << 16));
+				m_Last = -1;
+			}
+			return;
+		}
+		m_Last = chosen;
+		int level = Math.ClampInt(Math.Round(best * 60), 2, 63);
+		codes.Insert((chosen + 1) | (level << 16));
+	}
+}

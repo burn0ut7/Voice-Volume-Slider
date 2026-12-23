@@ -1,0 +1,7414 @@
+AudioClass {
+ sounds {
+  SoundClass {
+   id 2100000
+   name "GRAY_APC_COMPRESS"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100001
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100010
+   name "GRAY_MilitaryCar_COMPRESS"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100011
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100020
+   name "GRAY_CivilianCar_COMPRESS"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100021
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100030
+   name "GRAY_Vehicles_BRDM2_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100031
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100040
+   name "GRAY_Vehicles_BRDM2_Engine_RPM3"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100041
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100050
+   name "GRAY_Vehicles_BRDM2_Engine_RPM5"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100051
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100060
+   name "GRAY_BTR70_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100061
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100070
+   name "GRAY_BTR70_Engine_RPM3"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100071
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100080
+   name "GRAY_BTR70_Engine_RPM5"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100081
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100090
+   name "GRAY_Vehicles_LAV25_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100091
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100100
+   name "GRAY_Vehicles_LAV25_Engine_RPM3"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100101
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100110
+   name "GRAY_Vehicles_LAV25_Engine_RPM5"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100111
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100120
+   name "GRAY_Vehicles_M151A2_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100121
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100130
+   name "GRAY_Vehicles_M151A2_Engine_RPM3"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100131
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100140
+   name "GRAY_Vehicles_M151A2_Engine_RPM6"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100141
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100150
+   name "GRAY_M939_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100151
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100160
+   name "GRAY_M939_Engine_RPM3"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100161
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100170
+   name "GRAY_M939_Engine_RPM5"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100171
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100180
+   name "GRAY_M998_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100181
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100190
+   name "GRAY_M998_Engine_RPM3"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100191
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100200
+   name "GRAY_M998_Engine_RPM6"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100201
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100210
+   name "GRAY_S105_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100211
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100220
+   name "GRAY_S105_Engine_RPM3"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100221
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100230
+   name "GRAY_S105_Engine_RPM6"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100231
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100240
+   name "GRAY_Vehicles_S1203_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100241
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100250
+   name "GRAY_Vehicles_S1203_Engine_RPM3"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100251
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100260
+   name "GRAY_Vehicles_S1203_Engine_RPM6"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100261
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100270
+   name "GRAY_Vehicles_T601_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100271
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100280
+   name "GRAY_Vehicles_T601_Engine_RPM5"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100281
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100290
+   name "GRAY_Vehicles_T601_Engine_RPM9"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100291
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100300
+   name "GRAY_UAZ469_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100301
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100310
+   name "GRAY_UAZ469_Engine_RPM3"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100311
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100320
+   name "GRAY_UAZ469_Engine_RPM6"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100321
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100330
+   name "GRAY_Ural4320_Engine_RPM_0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100331
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100340
+   name "GRAY_Ural4320_Engine_RPM_2"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100341
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100350
+   name "GRAY_Ural4320_Engine_RPM_4"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100351
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100360
+   name "GRAY_Vehicles_V2101_Engine_RPM0"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100361
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100370
+   name "GRAY_Vehicles_V2101_Engine_RPM3"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100371
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100380
+   name "GRAY_Vehicles_V2101_Engine_RPM6"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100381
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100420
+   name "GRAY_Vehicles_Mi_8MT_MainRotor_OffLoad_LP"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100421
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100430
+   name "GRAY_Vehicles_Mi_8MT_MainRotor_OnLoad_LP"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100431
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100440
+   name "GRAY_Vehicles_UH1H_MainRotor_OffLoad_LP"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100441
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 2100450
+   name "GRAY_Vehicles_UH1H_MainRotor_OnLoad_LP"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100451
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   bypassVolumeTest 1
+   outState 1035
+   outStatePort 77831
+  }
+ }
+ mixers {
+  MixerClass {
+   id 1035
+   name "OutputState 1"
+   version 4
+   tl 781.064 -105.452
+   res "{B764D803219C775E}Sounds/FinalMix.afm"
+   ins {
+    ConnectionsClass "con:77831" {
+     id 77831
+     links {
+      ConnectionClass "2100000:65" {
+       id 2100000
+       port 65
+      }
+      ConnectionClass "2100010:65" {
+       id 2100010
+       port 65
+      }
+      ConnectionClass "2100020:65" {
+       id 2100020
+       port 65
+      }
+      ConnectionClass "2100030:65" {
+       id 2100030
+       port 65
+      }
+      ConnectionClass "2100040:65" {
+       id 2100040
+       port 65
+      }
+      ConnectionClass "2100050:65" {
+       id 2100050
+       port 65
+      }
+      ConnectionClass "2100060:65" {
+       id 2100060
+       port 65
+      }
+      ConnectionClass "2100070:65" {
+       id 2100070
+       port 65
+      }
+      ConnectionClass "2100080:65" {
+       id 2100080
+       port 65
+      }
+      ConnectionClass "2100090:65" {
+       id 2100090
+       port 65
+      }
+      ConnectionClass "2100100:65" {
+       id 2100100
+       port 65
+      }
+      ConnectionClass "2100110:65" {
+       id 2100110
+       port 65
+      }
+      ConnectionClass "2100120:65" {
+       id 2100120
+       port 65
+      }
+      ConnectionClass "2100130:65" {
+       id 2100130
+       port 65
+      }
+      ConnectionClass "2100140:65" {
+       id 2100140
+       port 65
+      }
+      ConnectionClass "2100150:65" {
+       id 2100150
+       port 65
+      }
+      ConnectionClass "2100160:65" {
+       id 2100160
+       port 65
+      }
+      ConnectionClass "2100170:65" {
+       id 2100170
+       port 65
+      }
+      ConnectionClass "2100180:65" {
+       id 2100180
+       port 65
+      }
+      ConnectionClass "2100190:65" {
+       id 2100190
+       port 65
+      }
+      ConnectionClass "2100200:65" {
+       id 2100200
+       port 65
+      }
+      ConnectionClass "2100210:65" {
+       id 2100210
+       port 65
+      }
+      ConnectionClass "2100220:65" {
+       id 2100220
+       port 65
+      }
+      ConnectionClass "2100230:65" {
+       id 2100230
+       port 65
+      }
+      ConnectionClass "2100240:65" {
+       id 2100240
+       port 65
+      }
+      ConnectionClass "2100250:65" {
+       id 2100250
+       port 65
+      }
+      ConnectionClass "2100260:65" {
+       id 2100260
+       port 65
+      }
+      ConnectionClass "2100270:65" {
+       id 2100270
+       port 65
+      }
+      ConnectionClass "2100280:65" {
+       id 2100280
+       port 65
+      }
+      ConnectionClass "2100290:65" {
+       id 2100290
+       port 65
+      }
+      ConnectionClass "2100300:65" {
+       id 2100300
+       port 65
+      }
+      ConnectionClass "2100310:65" {
+       id 2100310
+       port 65
+      }
+      ConnectionClass "2100320:65" {
+       id 2100320
+       port 65
+      }
+      ConnectionClass "2100330:65" {
+       id 2100330
+       port 65
+      }
+      ConnectionClass "2100340:65" {
+       id 2100340
+       port 65
+      }
+      ConnectionClass "2100350:65" {
+       id 2100350
+       port 65
+      }
+      ConnectionClass "2100360:65" {
+       id 2100360
+       port 65
+      }
+      ConnectionClass "2100370:65" {
+       id 2100370
+       port 65
+      }
+      ConnectionClass "2100380:65" {
+       id 2100380
+       port 65
+      }
+      ConnectionClass "2100420:65" {
+       id 2100420
+       port 65
+      }
+      ConnectionClass "2100430:65" {
+       id 2100430
+       port 65
+      }
+      ConnectionClass "2100440:65" {
+       id 2100440
+       port 65
+      }
+      ConnectionClass "2100450:65" {
+       id 2100450
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    4096 0
+   }
+   path "{B764D803219C775E}Sounds/FinalMix.afm"
+   inputs {
+    "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb_OBSOLETE" "VON_Reverb_Small" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large" "WPN_TravelingProjectile" "Dialog_Delay_Exterior" "SFX_Reverb_InCabin" "VON_Reverb_Medium" "VON_Reverb_Large"
+   }
+  }
+ }
+ shaders {
+  ShaderClass {
+   id 2100001
+   name "APC_COMPRESS"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100004:65" {
+       id 2100004
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100011
+   name "MilitaryCar_COMPRESS"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100014:65" {
+       id 2100014
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100021
+   name "CivilianCar_COMPRESS"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100024:65" {
+       id 2100024
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100031
+   name "Vehicles_BRDM2_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100034:65" {
+       id 2100034
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100041
+   name "Vehicles_BRDM2_Engine_RPM3"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100044:65" {
+       id 2100044
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100051
+   name "Vehicles_BRDM2_Engine_RPM5"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100054:65" {
+       id 2100054
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100061
+   name "BTR70_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100064:65" {
+       id 2100064
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100071
+   name "BTR70_Engine_RPM3"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100074:65" {
+       id 2100074
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100081
+   name "BTR70_Engine_RPM5"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100084:65" {
+       id 2100084
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100091
+   name "Vehicles_LAV25_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100094:65" {
+       id 2100094
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100101
+   name "Vehicles_LAV25_Engine_RPM3"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100104:65" {
+       id 2100104
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100111
+   name "Vehicles_LAV25_Engine_RPM5"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100114:65" {
+       id 2100114
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100121
+   name "Vehicles_M151A2_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100124:65" {
+       id 2100124
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100131
+   name "Vehicles_M151A2_Engine_RPM3"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100134:65" {
+       id 2100134
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100141
+   name "Vehicles_M151A2_Engine_RPM6"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100144:65" {
+       id 2100144
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100151
+   name "M939_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100154:65" {
+       id 2100154
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100161
+   name "M939_Engine_RPM3"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100164:65" {
+       id 2100164
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100171
+   name "M939_Engine_RPM5"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100174:65" {
+       id 2100174
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100181
+   name "M998_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100184:65" {
+       id 2100184
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100191
+   name "M998_Engine_RPM3"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100194:65" {
+       id 2100194
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100201
+   name "M998_Engine_RPM6"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100204:65" {
+       id 2100204
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100211
+   name "S105_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100214:65" {
+       id 2100214
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100221
+   name "S105_Engine_RPM3"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100224:65" {
+       id 2100224
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100231
+   name "S105_Engine_RPM6"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100234:65" {
+       id 2100234
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100241
+   name "Vehicles_S1203_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100244:65" {
+       id 2100244
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100251
+   name "Vehicles_S1203_Engine_RPM3"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100254:65" {
+       id 2100254
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100261
+   name "Vehicles_S1203_Engine_RPM6"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100264:65" {
+       id 2100264
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100271
+   name "Vehicles_T601_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100274:65" {
+       id 2100274
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100281
+   name "Vehicles_T601_Engine_RPM5"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100284:65" {
+       id 2100284
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100291
+   name "Vehicles_T601_Engine_RPM9"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100294:65" {
+       id 2100294
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100301
+   name "UAZ469_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100304:65" {
+       id 2100304
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100311
+   name "UAZ469_Engine_RPM3"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100314:65" {
+       id 2100314
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100321
+   name "UAZ469_Engine_RPM6"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100324:65" {
+       id 2100324
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100331
+   name "Ural4320_Engine_RPM_0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100334:65" {
+       id 2100334
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100341
+   name "Ural4320_Engine_RPM_2"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100344:65" {
+       id 2100344
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100351
+   name "Ural4320_Engine_RPM_4"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100354:65" {
+       id 2100354
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100361
+   name "Vehicles_V2101_Engine_RPM0"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100364:65" {
+       id 2100364
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100371
+   name "Vehicles_V2101_Engine_RPM3"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100374:65" {
+       id 2100374
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100381
+   name "Vehicles_V2101_Engine_RPM6"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100384:65" {
+       id 2100384
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100421
+   name "Vehicles_Mi_8MT_MainRotor_OffLoad_LP"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100424:65" {
+       id 2100424
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100431
+   name "Vehicles_Mi_8MT_MainRotor_OnLoad_LP"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100434:65" {
+       id 2100434
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100441
+   name "Vehicles_UH1H_MainRotor_OffLoad_LP"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100444:65" {
+       id 2100444
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+  ShaderClass {
+   id 2100451
+   name "Vehicles_UH1H_MainRotor_OnLoad_LP"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100454:65" {
+       id 2100454
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    6 0
+   }
+   ITD 0
+  }
+ }
+ amplitudes {
+  AmplitudeClass {
+   id 7187
+   name "Amplitude 32"
+   version 5
+   tl 228.755 -185.933
+   curve "1/r"
+   innerRange 3
+   outerRange 80
+   slopeFactor 3
+  }
+ }
+ frequency {
+  FrequencyClass {
+   id 4117
+   name "Frequency 152"
+   version 5
+   tl 228.755 -369.669
+   enableDistanceAtt 1
+   type LowPass
+   innerRange 7
+   outerRange 50
+   cutOffMin 6300
+  }
+ }
+ banks_local {
+  BankLocalClass {
+   id 2100002
+   name "APC_COMPRESS"
+   version 7
+   tl 0 0
+   Volume -10
+   "Pitch variance" 0.24
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{21880292FA114A5D}Sounds/Vehicles/_SharedData/Dampers/Samples/Truck/Vehicles_Dampers_Truck_Compress_8.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{29C00C61519A8518}Sounds/Vehicles/_SharedData/Dampers/Samples/Truck/Vehicles_Dampers_Truck_Compress_1.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{2E07F630371C3FDB}Sounds/Vehicles/_SharedData/Dampers/Samples/Truck/Vehicles_Dampers_Truck_Compress_6.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{590D9EB8C3BED0AB}Sounds/Vehicles/_SharedData/Dampers/Samples/Truck/Vehicles_Dampers_Truck_Compress_7.wav"
+     Index 3
+    }
+    AudioBankSampleClass Sample {
+     Filename "{B0DEB5F84C7DB488}Sounds/Vehicles/_SharedData/Dampers/Samples/Truck/Vehicles_Dampers_Truck_Compress_2.wav"
+     Index 4
+    }
+    AudioBankSampleClass Sample {
+     Filename "{B7194FA92AFB0E4B}Sounds/Vehicles/_SharedData/Dampers/Samples/Truck/Vehicles_Dampers_Truck_Compress_5.wav"
+     Index 5
+    }
+    AudioBankSampleClass Sample {
+     Filename "{C0132721DE59E13B}Sounds/Vehicles/_SharedData/Dampers/Samples/Truck/Vehicles_Dampers_Truck_Compress_4.wav"
+     Index 6
+    }
+    AudioBankSampleClass Sample {
+     Filename "{C7D4DD70B8DF5BF8}Sounds/Vehicles/_SharedData/Dampers/Samples/Truck/Vehicles_Dampers_Truck_Compress_3.wav"
+     Index 7
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100012
+   name "MilitaryCar_COMPRESS"
+   version 7
+   tl 0 -80
+   Volume -10
+   "Pitch variance" 0.24
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{21E6C9DC8B935DA3}Sounds/Vehicles/_SharedData/Dampers/Samples/MilitaryCar/Vehicles_Dampers_MilitaryCar_Compress_6.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{2621338DED15E760}Sounds/Vehicles/_SharedData/Dampers/Samples/MilitaryCar/Vehicles_Dampers_MilitaryCar_Compress_1.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{2E693D7E469E2825}Sounds/Vehicles/_SharedData/Dampers/Samples/MilitaryCar/Vehicles_Dampers_MilitaryCar_Compress_8.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{56ECA1547F31B2D3}Sounds/Vehicles/_SharedData/Dampers/Samples/MilitaryCar/Vehicles_Dampers_MilitaryCar_Compress_7.wav"
+     Index 3
+    }
+    AudioBankSampleClass Sample {
+     Filename "{B8F8704596746C33}Sounds/Vehicles/_SharedData/Dampers/Samples/MilitaryCar/Vehicles_Dampers_MilitaryCar_Compress_5.wav"
+     Index 4
+    }
+    AudioBankSampleClass Sample {
+     Filename "{BF3F8A14F0F2D6F0}Sounds/Vehicles/_SharedData/Dampers/Samples/MilitaryCar/Vehicles_Dampers_MilitaryCar_Compress_2.wav"
+     Index 5
+    }
+    AudioBankSampleClass Sample {
+     Filename "{C835E29C04503980}Sounds/Vehicles/_SharedData/Dampers/Samples/MilitaryCar/Vehicles_Dampers_MilitaryCar_Compress_3.wav"
+     Index 6
+    }
+    AudioBankSampleClass Sample {
+     Filename "{CFF218CD62D68343}Sounds/Vehicles/_SharedData/Dampers/Samples/MilitaryCar/Vehicles_Dampers_MilitaryCar_Compress_4.wav"
+     Index 7
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100022
+   name "CivilianCar_COMPRESS"
+   version 7
+   tl 0 -160
+   Volume -10
+   "Pitch variance" 0.24
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{29722815FA72B574}Sounds/Vehicles/_SharedData/Dampers/Samples/CivilianCar/Vehicles_Dampers_CivilianCar_Compress_3.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{2EB5D2449CF40FB7}Sounds/Vehicles/_SharedData/Dampers/Samples/CivilianCar/Vehicles_Dampers_CivilianCar_Compress_4.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{59BFBACC6856E0C7}Sounds/Vehicles/_SharedData/Dampers/Samples/CivilianCar/Vehicles_Dampers_CivilianCar_Compress_5.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{5E78409D0ED05A04}Sounds/Vehicles/_SharedData/Dampers/Samples/CivilianCar/Vehicles_Dampers_CivilianCar_Compress_2.wav"
+     Index 3
+    }
+    AudioBankSampleClass Sample {
+     Filename "{B7AB6BDD81133E27}Sounds/Vehicles/_SharedData/Dampers/Samples/CivilianCar/Vehicles_Dampers_CivilianCar_Compress_7.wav"
+     Index 4
+    }
+    AudioBankSampleClass Sample {
+     Filename "{C0A1035575B1D157}Sounds/Vehicles/_SharedData/Dampers/Samples/CivilianCar/Vehicles_Dampers_CivilianCar_Compress_6.wav"
+     Index 5
+    }
+    AudioBankSampleClass Sample {
+     Filename "{C766F90413376B94}Sounds/Vehicles/_SharedData/Dampers/Samples/CivilianCar/Vehicles_Dampers_CivilianCar_Compress_1.wav"
+     Index 6
+    }
+    AudioBankSampleClass Sample {
+     Filename "{CF2EF7F7B8BCA4D1}Sounds/Vehicles/_SharedData/Dampers/Samples/CivilianCar/Vehicles_Dampers_CivilianCar_Compress_8.wav"
+     Index 7
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100032
+   name "Vehicles_BRDM2_Engine_RPM0"
+   version 7
+   tl 0 -240
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{F14F56EDE0DDFF96}Sounds/Vehicles/Wheeled/BRDM2/Samples/Engine/Vehicles_BRDM2_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100042
+   name "Vehicles_BRDM2_Engine_RPM3"
+   version 7
+   tl 0 -320
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{6851EF74FD3ACE06}Sounds/Vehicles/Wheeled/BRDM2/Samples/Engine/Vehicles_BRDM2_Engine_RPM3.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100052
+   name "Vehicles_BRDM2_Engine_RPM5"
+   version 7
+   tl 0 -400
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{189C7DAD6F1E9BB9}Sounds/Vehicles/Wheeled/BRDM2/Samples/Engine/Vehicles_BRDM2_Engine_RPM5.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100062
+   name "BTR70_Engine_RPM0"
+   version 7
+   tl 0 -480
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{19A7FE3A08CEF2B6}Sounds/Vehicles/Wheeled/BTR70/Samples/Engine/BTR70_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100072
+   name "BTR70_Engine_RPM3"
+   version 7
+   tl 0 -560
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{80B947A31529C326}Sounds/Vehicles/Wheeled/BTR70/Samples/Engine/BTR70_Engine_RPM3.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100082
+   name "BTR70_Engine_RPM5"
+   version 7
+   tl 0 -640
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{F074D57A870D9695}Sounds/Vehicles/Wheeled/BTR70/Samples/Engine/BTR70_Engine_RPM5.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100092
+   name "Vehicles_LAV25_Engine_RPM0"
+   version 7
+   tl 0 -720
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{218802B307B1036D}Sounds/Vehicles/Wheeled/LAV25/Samples/Engine/Vehicles_LAV25_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100102
+   name "Vehicles_LAV25_Engine_RPM3"
+   version 7
+   tl 0 -800
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{B896BB2A1A5632FD}Sounds/Vehicles/Wheeled/LAV25/Samples/Engine/Vehicles_LAV25_Engine_RPM3.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100112
+   name "Vehicles_LAV25_Engine_RPM5"
+   version 7
+   tl 0 -880
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{C85B29F38872674E}Sounds/Vehicles/Wheeled/LAV25/Samples/Engine/Vehicles_LAV25_Engine_RPM5.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100122
+   name "Vehicles_M151A2_Engine_RPM0"
+   version 7
+   tl 0 -960
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{D4D3B3963233B6A4}Sounds/Vehicles/Wheeled/M151A2/Samples/Engine/Vehicles_M151A2_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100132
+   name "Vehicles_M151A2_Engine_RPM3"
+   version 7
+   tl 0 -1040
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{4DCD0A0F2FD48734}Sounds/Vehicles/Wheeled/M151A2/Samples/Engine/Vehicles_M151A2_Engine_RPM3.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100142
+   name "Vehicles_M151A2_Engine_RPM6"
+   version 7
+   tl 0 -1120
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{A41E214FA017E317}Sounds/Vehicles/Wheeled/M151A2/Samples/Engine/Vehicles_M151A2_Engine_RPM6.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100152
+   name "M939_Engine_RPM0"
+   version 7
+   tl 0 -1200
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{E14934EFABA15D55}Sounds/Vehicles/Wheeled/M923A1/Samples/Engine/M939_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100162
+   name "M939_Engine_RPM3"
+   version 7
+   tl 0 -1280
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{78578D76B6466CC5}Sounds/Vehicles/Wheeled/M923A1/Samples/Engine/M939_Engine_RPM3.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100172
+   name "M939_Engine_RPM5"
+   version 7
+   tl 0 -1360
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{089A1FAF24623976}Sounds/Vehicles/Wheeled/M923A1/Samples/Engine/M939_Engine_RPM5.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100182
+   name "M998_Engine_RPM0"
+   version 7
+   tl 0 -1440
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{2BA31CA266B16197}Sounds/Vehicles/Wheeled/M998/Samples/Engine/M998_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100192
+   name "M998_Engine_RPM3"
+   version 7
+   tl 0 -1520
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{B2BDA53B7B565007}Sounds/Vehicles/Wheeled/M998/Samples/Engine/M998_Engine_RPM3.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100202
+   name "M998_Engine_RPM6"
+   version 7
+   tl 0 -1600
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{0CBBF4F04BE9BE1F}Sounds/Vehicles/Wheeled/M998/Samples/Engine/M998_Engine_RPM6.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100212
+   name "S105_Engine_RPM0"
+   version 7
+   tl 0 -1680
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{83350BD5E6CB9A0F}Sounds/Vehicles/Wheeled/S105/Samples/Engine/S105_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100222
+   name "S105_Engine_RPM3"
+   version 7
+   tl 0 -1760
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{1A2BB24CFB2CAB9F}Sounds/Vehicles/Wheeled/S105/Samples/Engine/S105_Engine_RPM3.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100232
+   name "S105_Engine_RPM6"
+   version 7
+   tl 0 -1840
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{F3F8990C74EFCFBC}Sounds/Vehicles/Wheeled/S105/Samples/Engine/S105_Engine_RPM6.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100242
+   name "Vehicles_S1203_Engine_RPM0"
+   version 7
+   tl 0 -1920
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{113672908175666C}Sounds/Vehicles/Wheeled/S1203/Samples/Engine/Vehicles_S1203_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100252
+   name "Vehicles_S1203_Engine_RPM3"
+   version 7
+   tl 0 -2000
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{8828CB099C9257FC}Sounds/Vehicles/Wheeled/S1203/Samples/Engine/Vehicles_S1203_Engine_RPM3.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100262
+   name "Vehicles_S1203_Engine_RPM6"
+   version 7
+   tl 0 -2080
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{7D8D23A06CEE41CD}Sounds/Vehicles/Wheeled/S1203/Samples/Engine/Vehicles_S1203_Engine_RPM6.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100272
+   name "Vehicles_T601_Engine_RPM0"
+   version 7
+   tl 0 -2160
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{BBCB010EA8228B5D}Sounds/Vehicles/Wheeled/T601/Samples/Engine/Vehicles_T601_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100282
+   name "Vehicles_T601_Engine_RPM5"
+   version 7
+   tl 0 -2240
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{52182A4E27E1EF7E}Sounds/Vehicles/Wheeled/T601/Samples/Engine/Vehicles_T601_Engine_RPM5.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100292
+   name "Vehicles_T601_Engine_RPM9"
+   version 7
+   tl 0 -2320
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{B3830FFD03A94418}Sounds/Vehicles/Wheeled/T601/Samples/Engine/Vehicles_T601_Engine_RPM9.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100302
+   name "UAZ469_Engine_RPM0"
+   version 7
+   tl 0 -2400
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{13394D48A8A1D295}Sounds/Vehicles/Wheeled/UAZ469/Samples/Engine/UAZ469_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100312
+   name "UAZ469_Engine_RPM3"
+   version 7
+   tl 0 -2480
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{8A27F4D1B546E305}Sounds/Vehicles/Wheeled/UAZ469/Samples/Engine/UAZ469_Engine_RPM3.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100322
+   name "UAZ469_Engine_RPM6"
+   version 7
+   tl 0 -2560
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{63F4DF913A858726}Sounds/Vehicles/Wheeled/UAZ469/Samples/Engine/UAZ469_Engine_RPM6.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100332
+   name "Ural4320_Engine_RPM_0"
+   version 7
+   tl 0 -2640
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{7370CD6AD9B6FF87}Sounds/Vehicles/Wheeled/Ural4320/Samples/Engine/Ural4320_Engine_RPM_0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100342
+   name "Ural4320_Engine_RPM_2"
+   version 7
+   tl 0 -2720
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{9D641C7B30F32167}Sounds/Vehicles/Wheeled/Ural4320/Samples/Engine/Ural4320_Engine_RPM_2.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100352
+   name "Ural4320_Engine_RPM_4"
+   version 7
+   tl 0 -2800
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{EDA98EA2A2D774D4}Sounds/Vehicles/Wheeled/Ural4320/Samples/Engine/Ural4320_Engine_RPM_4.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100362
+   name "Vehicles_V2101_Engine_RPM0"
+   version 7
+   tl 0 -2880
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{659B1C26A5EEE189}Sounds/Vehicles/Wheeled/V2101/Samples/Engine/Vehicles_V2101_Engine_RPM0.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100372
+   name "Vehicles_V2101_Engine_RPM3"
+   version 7
+   tl 0 -2960
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{FC85A5BFB809D019}Sounds/Vehicles/Wheeled/V2101/Samples/Engine/Vehicles_V2101_Engine_RPM3.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100382
+   name "Vehicles_V2101_Engine_RPM6"
+   version 7
+   tl 0 -3040
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{15568EFF37CAB43A}Sounds/Vehicles/Wheeled/V2101/Samples/Engine/Vehicles_V2101_Engine_RPM6.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100422
+   name "Vehicles_Mi_8MT_MainRotor_OffLoad_LP"
+   version 7
+   tl 0 -3360
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{CA7FDBB3FDD21DD8}Sounds/Vehicles/Helicopters/Mi-8MT/Samples/Vehicles_Mi-8MT_MainRotor_OffLoad_LP.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100432
+   name "Vehicles_Mi_8MT_MainRotor_OnLoad_LP"
+   version 7
+   tl 0 -3440
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{E5EE910EE9983BBC}Sounds/Vehicles/Helicopters/Mi-8MT/Samples/Vehicles_Mi-8MT_MainRotor_OnLoad_LP.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100442
+   name "Vehicles_UH1H_MainRotor_OffLoad_LP"
+   version 7
+   tl 0 -3520
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{50969D03BAC82B1F}Sounds/Vehicles/Helicopters/UH1H/Samples/Vehicles_UH1H_MainRotor_OffLoad_LP.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 2100452
+   name "Vehicles_UH1H_MainRotor_OnLoad_LP"
+   version 7
+   tl 0 -3600
+   Volume -10
+   "Pitch variance" 0.24
+   "Loop count" 255
+   "Infinite loop" 1
+   "Fade in time" 65
+   "Termination Fade Out" 45
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{E7CA64282EC3B7B6}Sounds/Vehicles/Helicopters/UH1H/Samples/Vehicles_UH1H_MainRotor_OnLoad_LP.wav"
+    }
+   }
+  }
+ }
+ spatialities {
+  SpatialityClass {
+   id 10268
+   name "Spatiality 71"
+   version 5
+   tl 228.755 -271.032
+   spatialFactor 1
+  }
+ }
+ version 1
+ filter_chain {
+  FilterChainClass "1903127" {
+   id 1903127
+   name "Radio microphone"
+   version 5
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1900054:65" {
+       id 1900054
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1910806:65" {
+       id 1910806
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1500182:65" {
+       id 1500182
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:4" {
+     id 4
+     links {
+      ConnectionClass "1901078:65" {
+       id 1901078
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:5" {
+     id 5
+     links {
+      ConnectionClass "1902102:65" {
+       id 1902102
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    62 0
+   }
+   ports 5
+  }
+ }
+ filters {
+  FilterClass "1910806" {
+   id 1910806
+   name "Microphone overload"
+   version 5
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1910029:4" {
+       id 1910029
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   volume_dB -3
+   DSPObject DistortionDSPTypeClass dsp {
+    distortionType HardClipper
+    drive 35
+   }
+  }
+  FilterClass "1900054" {
+   id 1900054
+   name "Radio low cut"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType HighPass
+    fc 190
+    Q 0.87
+   }
+  }
+  FilterClass "1901078" {
+   id 1901078
+   name "Radio peak control"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject CompressorDSPTypeClass dsp {
+    threshold -22
+    ratio 6
+    attack 2
+    release 145
+   }
+  }
+  FilterClass "1902102" {
+   id 1902102
+   name "Radio high cut"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    fc 2250
+    Q 0.8
+   }
+  }
+  FilterClass "1500182" {
+   id 1500182
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 610
+    Q 0.96
+   }
+  }
+ }
+ buses {
+  BusClass "2100003" {
+   id 2100003
+   name "Radio mono 2100003"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100002
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100004" {
+   id 2100004
+   name "Return APC_COMPRESS"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100003:65" {
+       id 2100003
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100013" {
+   id 2100013
+   name "Radio mono 2100013"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100012
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100014" {
+   id 2100014
+   name "Return MilitaryCar_COMPRESS"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100013:65" {
+       id 2100013
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100023" {
+   id 2100023
+   name "Radio mono 2100023"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100022
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100024" {
+   id 2100024
+   name "Return CivilianCar_COMPRESS"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100023:65" {
+       id 2100023
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100033" {
+   id 2100033
+   name "Radio mono 2100033"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100032
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100034" {
+   id 2100034
+   name "Return Vehicles_BRDM2_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100033:65" {
+       id 2100033
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100043" {
+   id 2100043
+   name "Radio mono 2100043"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100042
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100044" {
+   id 2100044
+   name "Return Vehicles_BRDM2_Engine_RPM3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100043:65" {
+       id 2100043
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100053" {
+   id 2100053
+   name "Radio mono 2100053"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100052
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100054" {
+   id 2100054
+   name "Return Vehicles_BRDM2_Engine_RPM5"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100053:65" {
+       id 2100053
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100063" {
+   id 2100063
+   name "Radio mono 2100063"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100062
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100064" {
+   id 2100064
+   name "Return BTR70_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100063:65" {
+       id 2100063
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100073" {
+   id 2100073
+   name "Radio mono 2100073"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100072
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100074" {
+   id 2100074
+   name "Return BTR70_Engine_RPM3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100073:65" {
+       id 2100073
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100083" {
+   id 2100083
+   name "Radio mono 2100083"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100082
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100084" {
+   id 2100084
+   name "Return BTR70_Engine_RPM5"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100083:65" {
+       id 2100083
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100093" {
+   id 2100093
+   name "Radio mono 2100093"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100092
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100094" {
+   id 2100094
+   name "Return Vehicles_LAV25_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100093:65" {
+       id 2100093
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100103" {
+   id 2100103
+   name "Radio mono 2100103"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100102
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100104" {
+   id 2100104
+   name "Return Vehicles_LAV25_Engine_RPM3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100103:65" {
+       id 2100103
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100113" {
+   id 2100113
+   name "Radio mono 2100113"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100112
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100114" {
+   id 2100114
+   name "Return Vehicles_LAV25_Engine_RPM5"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100113:65" {
+       id 2100113
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100123" {
+   id 2100123
+   name "Radio mono 2100123"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100122
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100124" {
+   id 2100124
+   name "Return Vehicles_M151A2_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100123:65" {
+       id 2100123
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100133" {
+   id 2100133
+   name "Radio mono 2100133"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100132
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100134" {
+   id 2100134
+   name "Return Vehicles_M151A2_Engine_RPM3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100133:65" {
+       id 2100133
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100143" {
+   id 2100143
+   name "Radio mono 2100143"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100142
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100144" {
+   id 2100144
+   name "Return Vehicles_M151A2_Engine_RPM6"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100143:65" {
+       id 2100143
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100153" {
+   id 2100153
+   name "Radio mono 2100153"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100152
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100154" {
+   id 2100154
+   name "Return M939_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100153:65" {
+       id 2100153
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100163" {
+   id 2100163
+   name "Radio mono 2100163"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100162
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100164" {
+   id 2100164
+   name "Return M939_Engine_RPM3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100163:65" {
+       id 2100163
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100173" {
+   id 2100173
+   name "Radio mono 2100173"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100172
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100174" {
+   id 2100174
+   name "Return M939_Engine_RPM5"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100173:65" {
+       id 2100173
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100183" {
+   id 2100183
+   name "Radio mono 2100183"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100182
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100184" {
+   id 2100184
+   name "Return M998_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100183:65" {
+       id 2100183
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100193" {
+   id 2100193
+   name "Radio mono 2100193"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100192
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100194" {
+   id 2100194
+   name "Return M998_Engine_RPM3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100193:65" {
+       id 2100193
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100203" {
+   id 2100203
+   name "Radio mono 2100203"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100202
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100204" {
+   id 2100204
+   name "Return M998_Engine_RPM6"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100203:65" {
+       id 2100203
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100213" {
+   id 2100213
+   name "Radio mono 2100213"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100212
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100214" {
+   id 2100214
+   name "Return S105_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100213:65" {
+       id 2100213
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100223" {
+   id 2100223
+   name "Radio mono 2100223"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100222
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100224" {
+   id 2100224
+   name "Return S105_Engine_RPM3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100223:65" {
+       id 2100223
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100233" {
+   id 2100233
+   name "Radio mono 2100233"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100232
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100234" {
+   id 2100234
+   name "Return S105_Engine_RPM6"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100233:65" {
+       id 2100233
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100243" {
+   id 2100243
+   name "Radio mono 2100243"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100242
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100244" {
+   id 2100244
+   name "Return Vehicles_S1203_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100243:65" {
+       id 2100243
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100253" {
+   id 2100253
+   name "Radio mono 2100253"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100252
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100254" {
+   id 2100254
+   name "Return Vehicles_S1203_Engine_RPM3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100253:65" {
+       id 2100253
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100263" {
+   id 2100263
+   name "Radio mono 2100263"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100262
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100264" {
+   id 2100264
+   name "Return Vehicles_S1203_Engine_RPM6"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100263:65" {
+       id 2100263
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100273" {
+   id 2100273
+   name "Radio mono 2100273"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100272
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100274" {
+   id 2100274
+   name "Return Vehicles_T601_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100273:65" {
+       id 2100273
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100283" {
+   id 2100283
+   name "Radio mono 2100283"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100282
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100284" {
+   id 2100284
+   name "Return Vehicles_T601_Engine_RPM5"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100283:65" {
+       id 2100283
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100293" {
+   id 2100293
+   name "Radio mono 2100293"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100292
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100294" {
+   id 2100294
+   name "Return Vehicles_T601_Engine_RPM9"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100293:65" {
+       id 2100293
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100303" {
+   id 2100303
+   name "Radio mono 2100303"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100302
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100304" {
+   id 2100304
+   name "Return UAZ469_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100303:65" {
+       id 2100303
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100313" {
+   id 2100313
+   name "Radio mono 2100313"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100312
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100314" {
+   id 2100314
+   name "Return UAZ469_Engine_RPM3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100313:65" {
+       id 2100313
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100323" {
+   id 2100323
+   name "Radio mono 2100323"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100322
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100324" {
+   id 2100324
+   name "Return UAZ469_Engine_RPM6"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100323:65" {
+       id 2100323
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100333" {
+   id 2100333
+   name "Radio mono 2100333"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100332
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100334" {
+   id 2100334
+   name "Return Ural4320_Engine_RPM_0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100333:65" {
+       id 2100333
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100343" {
+   id 2100343
+   name "Radio mono 2100343"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100342
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100344" {
+   id 2100344
+   name "Return Ural4320_Engine_RPM_2"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100343:65" {
+       id 2100343
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100353" {
+   id 2100353
+   name "Radio mono 2100353"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100352
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100354" {
+   id 2100354
+   name "Return Ural4320_Engine_RPM_4"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100353:65" {
+       id 2100353
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100363" {
+   id 2100363
+   name "Radio mono 2100363"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100362
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100364" {
+   id 2100364
+   name "Return Vehicles_V2101_Engine_RPM0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100363:65" {
+       id 2100363
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100373" {
+   id 2100373
+   name "Radio mono 2100373"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100372
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100374" {
+   id 2100374
+   name "Return Vehicles_V2101_Engine_RPM3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100373:65" {
+       id 2100373
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100383" {
+   id 2100383
+   name "Radio mono 2100383"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100382
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100384" {
+   id 2100384
+   name "Return Vehicles_V2101_Engine_RPM6"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100383:65" {
+       id 2100383
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100423" {
+   id 2100423
+   name "Radio mono 2100423"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100422
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100424" {
+   id 2100424
+   name "Return Vehicles_Mi_8MT_MainRotor_OffLoad_LP"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100423:65" {
+       id 2100423
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100433" {
+   id 2100433
+   name "Radio mono 2100433"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100432
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100434" {
+   id 2100434
+   name "Return Vehicles_Mi_8MT_MainRotor_OnLoad_LP"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100433:65" {
+       id 2100433
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100443" {
+   id 2100443
+   name "Radio mono 2100443"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100442
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100444" {
+   id 2100444
+   name "Return Vehicles_UH1H_MainRotor_OffLoad_LP"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100443:65" {
+       id 2100443
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "2100453" {
+   id 2100453
+   name "Radio mono 2100453"
+   version 7
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2100452
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   channels "1"
+  }
+  BusClass "2100454" {
+   id 2100454
+   name "Return Vehicles_UH1H_MainRotor_OnLoad_LP"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1903127:65" {
+       id 1903127
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1810221:4" {
+       id 1810221
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "1810222:4" {
+       id 1810222
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2100453:65" {
+       id 2100453
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1022 0
+   }
+   pu {
+    1 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+ }
+ signals {
+  SignalClass "1910029" {
+   id 1910029
+   name "GRAY_MicOverload"
+   res "{71AF204CDA0E892D}sounds/VON/GRAY_MicOverload.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+  }
+  SignalClass "1810221" {
+   id 1810221
+   name "GRAY_ReturnLeft"
+   res "{D2F4B31865A2BD40}sounds/VON/GRAY_ReturnLeft.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    1
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+  }
+  SignalClass "1810222" {
+   id 1810222
+   name "GRAY_ReturnRight"
+   res "{D2F4B31865A2BD41}sounds/VON/GRAY_ReturnRight.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    1
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+  }
+  SignalClass "1501709" {
+   id 1501709
+   name "RelayEventGain"
+   res "{721EFCFE420652CB}RelayEventGain.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    1
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+  }
+ }
+}

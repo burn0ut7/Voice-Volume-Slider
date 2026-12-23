@@ -201,6 +201,8 @@ modded class SCR_PlayerController
 	// Read-only resource strings and flags are shared across controllers.
 	protected static ref GRAY_EventCatalog s_RelayCatalog;
 	protected ref GRAY_EventPickup m_LocalPickup;
+	protected ref GRAY_MotorPickup m_MotorPickup;
+	protected ref GRAY_CombatFallback m_CombatFallback;
 	protected ref array<int> m_Codes;
 	protected ref map<int, ref GRAY_HeardRadio> m_Heard;
 	protected BaseTransceiver m_Sending;
@@ -219,6 +221,18 @@ modded class SCR_PlayerController
 	{
 		GetGame().GetCallqueue().Remove(CheckRelayPress);
 		int press = m_LocalPress;
+		if (m_CombatFallback)
+			m_CombatFallback.End();
+		if (m_MotorPickup)
+		{
+			int stop = m_MotorPickup.Stop();
+			if (press > 0 && stop && m_Sending && m_Sending.GetRadio() && this == GetGame().GetPlayerController())
+			{
+				m_Codes.Clear();
+				m_Codes.Insert(stop);
+				SendRelay(m_Sending, GetGame().GetWorld().GetWorldTime());
+			}
+		}
 		m_LocalPress = 0;
 		m_Sending = null;
 		if (m_Codes)
@@ -279,6 +293,9 @@ modded class SCR_PlayerController
 			if (m_PressSerial <= 0)
 				m_PressSerial = 1;
 			m_LocalPress = m_PressSerial;
+			if (!m_CombatFallback)
+				m_CombatFallback = new GRAY_CombatFallback();
+			m_CombatFallback.Begin(GetControlledEntity());
 			GetGame().GetCallqueue().CallLater(CheckRelayPress, 16, true);
 			Rpc(RpcAsk_RelayPress, m_LocalPress);
 		}
@@ -298,6 +315,16 @@ modded class SCR_PlayerController
 		if (!m_LocalPickup)
 			m_LocalPickup = new GRAY_EventPickup(s_RelayCatalog);
 		m_LocalPickup.Poll(now, m_Codes);
+		if (m_CombatFallback)
+			m_CombatFallback.Poll(s_RelayCatalog, now, m_Codes);
+		if (!m_MotorPickup)
+			m_MotorPickup = new GRAY_MotorPickup();
+		m_MotorPickup.Poll(GetControlledEntity(), now, m_Codes);
+		SendRelay(tx, now);
+	}
+
+	protected void SendRelay(notnull BaseTransceiver tx, float now)
+	{
 		if (m_Codes.IsEmpty())
 			return;
 
@@ -476,7 +503,16 @@ modded class SCR_PlayerController
 		{
 			GRAY_HeardRadio route = m_Heard.GetElement(i);
 			bool active = listening && route.Audible();
-			route.Output.Tick(now, active && RelayGain(route.Channel, m_Heard.GetKey(i)) > 0);
+			float level;
+			if (active)
+				level = RelayGain(route.Channel, m_Heard.GetKey(i));
+			if (level > 0 && route.Output.HasMotor())
+			{
+				Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
+				if (slider)
+					route.Output.CheckMotorMix(level, slider.RadioEar(route.Channel));
+			}
+			route.Output.Tick(now, active && level > 0);
 			if (!active || !route.Output.Playing())
 				m_Heard.Remove(m_Heard.GetKey(i));
 		}
@@ -497,6 +533,7 @@ modded class SCR_PlayerController
 			EndRelayPress();
 		m_ServerPress = 0;
 		m_LocalPickup = null;
+		m_MotorPickup = null;
 		m_RelayControl = null;
 		super.OnControlledEntityChanged(from, to);
 	}

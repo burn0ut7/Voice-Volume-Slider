@@ -7,4 +7,6 @@ class GRAY_RelayRouting
 	static const int CRASHES = 5;
 	static const int STRUCTURES = 6;
 	static const int FLYBYS = 7;
+	static const int MOTOR = 8;
+	static const int BUMP = 9;
 }

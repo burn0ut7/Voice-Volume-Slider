@@ -238,6 +238,22 @@ class GRAY_EventReturn
 	ref GRAY_RelayPool Pool;
 	GRAY_EarRouting Ear;
 	protected int m_NextShot;
+	// One continuous motor per transmitting player, sharing the ordinary pool.
+	protected static const int MOTOR_KEY = 1;
+	protected int m_MotorIndex, m_MotorStep;
+	protected float m_MotorUntil, m_MotorGain;
+	protected GRAY_EarRouting m_MotorEar;
+
+	bool HasMotor()
+	{
+		return m_MotorUntil > 0;
+	}
+
+	void CheckMotorMix(float gain, GRAY_EarRouting ear)
+	{
+		if (gain != m_MotorGain || ear != m_MotorEar)
+			Drop(MOTOR_KEY);
+	}
 
 	void ApplyBatch(GRAY_EventCatalog catalog, int a, int b, int c, int d, IEntity body, float now, float gain)
 	{
@@ -268,11 +284,37 @@ class GRAY_EventReturn
 		int i = GRAY_EventCode.Index(code);
 		if (receiverGain <= 0)
 			return;
-		m_NextShot--;
-		int key = m_NextShot;
+		int step = code >> 16;
+		bool motor = catalog.Kind[i] == GRAY_RelayRouting.MOTOR;
+		int key;
+		if (motor)
+		{
+			key = MOTOR_KEY;
+			if (step == 1)
+			{
+				Drop(key);
+				return;
+			}
+			// Refresh the lease without replaying the attack on every packet.
+			if (HasMotor() && i == m_MotorIndex && Math.AbsInt(step - m_MotorStep) <= 5 && receiverGain == m_MotorGain && Ear == m_MotorEar)
+			{
+				m_MotorUntil = now + 950;
+				return;
+			}
+			if (HasMotor())
+				Drop(key);
+		}
+		else
+		{
+			m_NextShot--;
+			key = m_NextShot;
+		}
 		if (!Pool)
 			Pool = new GRAY_RelayPool();
-		if (!Pool.Reserve(this, key, code, now))
+		int priorityCode = code;
+		if (motor)
+			priorityCode = 2 << 16;
+		if (!Pool.Reserve(this, key, priorityCode, now))
 			return;
 		vector mat[4];
 		// Keep the event at the listener. Only the transceiver sets its stereo balance.
@@ -285,12 +327,18 @@ class GRAY_EventReturn
 			body.GetWorldTransform(mat);
 		AudioSystem.PlayEventInitialize(catalog.Files[i]);
 		array<string> names = {"RelayEventGain", "GRAY_ReturnLeft", "GRAY_ReturnRight", "GRAY_MicOverload"};
-		int step = code >> 16;
 		// Vary each playback once, before receiver settings and ear routing.
 		// Even consecutive impacts at the same encoded peak can sound different.
 		float overload = MicOverload(step) * Math.RandomFloat(0.88, 1.0);
 		float amplitude = (step / 63.0) * 0.70 * Math.RandomFloat(0.92, 1.08);
-		if (catalog.Kind[i] == GRAY_RelayRouting.BLASTS)
+		if (motor)
+		{
+			amplitude = (0.063 + step * 0.0023) * Math.RandomFloat(0.95, 1.05);
+			overload *= 0.12;
+		}
+		else if (catalog.Kind[i] == GRAY_RelayRouting.BUMP)
+			amplitude *= 0.52;
+		else if (catalog.Kind[i] == GRAY_RelayRouting.BLASTS)
 			amplitude *= 1.0 + 0.45 * Math.Clamp((step - 32.0) / 31.0, 0.0, 1.0);
 
 		// Limit the source, never the player's selected gain. The bus takes power.
@@ -335,6 +383,14 @@ class GRAY_EventReturn
 #endif
 		if (h != AudioHandle.Invalid)
 		{
+			if (motor)
+			{
+				m_MotorIndex = i;
+				m_MotorStep = step;
+				m_MotorUntil = now + 950;
+				m_MotorGain = receiverGain;
+				m_MotorEar = Ear;
+			}
 			m_Started.Set(key, now);
 			m_Active.Set(key, h);
 		}
@@ -344,12 +400,17 @@ class GRAY_EventReturn
 
 	void Drop(int i)
 	{
+		if (i == MOTOR_KEY)
+			m_MotorUntil = 0;
 		if (Pool)
 			Pool.Release(this, i);
 		if (m_Active.Contains(i))
 		{
 			AudioHandle h = m_Active.Get(i);
-			AudioSystem.TerminateSound(h);
+			if (i == MOTOR_KEY)
+				AudioSystem.TerminateSoundFadeOut(h, true, 0.045);
+			else
+				AudioSystem.TerminateSound(h);
 			m_Active.Remove(i);
 		}
 		m_Started.Remove(i);
@@ -365,6 +426,14 @@ class GRAY_EventReturn
 		for (int p = m_Active.Count()-1; p >= 0; --p)
 		{
 			int key = m_Active.GetKey(p);
+			// IsSoundPlayed returns false on live looping event handles.
+			// Explicit stop and the radio lease own their lifetime.
+			if (key == MOTOR_KEY)
+			{
+				if (!audible || now >= m_MotorUntil)
+					Drop(key);
+				continue;
+			}
 			if (!audible || now > m_Started.Get(key) + 8000 || (now > m_Started.Get(key) + 250 && !AudioSystem.IsSoundPlayed(m_Active.Get(key))))
 				Drop(key);
 		}

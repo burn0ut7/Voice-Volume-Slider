@@ -737,7 +737,7 @@ AudioClass {
    }
    DSPObject BiquadDSPTypeClass dsp {
     biquadType HighPass
-    fc 390
+    fc 245
     Q 0.87
    }
   }
@@ -776,7 +776,7 @@ AudioClass {
    }
    DSPObject BiquadDSPTypeClass dsp {
     biquadType BandPass
-    fc 910
+    fc 720
     Q 0.96
    }
   }
