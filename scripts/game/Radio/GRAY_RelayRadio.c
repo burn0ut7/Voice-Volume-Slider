@@ -238,7 +238,7 @@ modded class SCR_PlayerController
 	protected void CheckRelayPress()
 	{
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (!m_LocalPress || this != GetGame().GetPlayerController() || !m_Sending || !m_RelayControl || !m_RelayControl.RelayRadioActive(m_Sending))
+		if (!m_LocalPress || !GRAY_Features.Enabled(GRAY_Features.RADIO_BACKGROUND_SOUNDS) || this != GetGame().GetPlayerController() || !m_Sending || !m_RelayControl || !m_RelayControl.RelayRadioActive(m_Sending))
 		{
 			EndRelayPress();
 			return;
@@ -256,6 +256,8 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void RpcAsk_RelayPress(int press)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.RADIO_BACKGROUND_SOUNDS))
+			return;
 		if (press == 0 || (press < 0 && press != -m_ServerPress))
 			return;
 		// A separate unreliable stop can arrive after this reliable release
@@ -270,6 +272,8 @@ modded class SCR_PlayerController
 
 	void RelayCapture(BaseTransceiver tx)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.RADIO_BACKGROUND_SOUNDS))
+			return;
 		if (this != GetGame().GetPlayerController())
 			return;
 		if (!m_RelayControl)
@@ -350,6 +354,8 @@ modded class SCR_PlayerController
 
 	protected void DeliverRelay(int press, RplId radioId, int index, int a, int b, int c, int d)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.RADIO_BACKGROUND_SOUNDS))
+			return;
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (!press || press != m_ServerPress || !GetControlledEntity() || a == 0 || GRAY_SpectatorVoice.Active(GetControlledEntity()))
 			return;
@@ -471,12 +477,14 @@ modded class SCR_PlayerController
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (!slider)
 			return 1;
-		return slider.RadioLevel(channel) * 0.1 * GRAY_ListenerSettings.Get().Radio * 0.01 * slider.PlayerPercent(sender) * 0.01;
+		return slider.RadioLevel(channel) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01 * slider.PlayerPercent(sender) * 0.01;
 	}
 
 	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
 	protected void RpcDo_Relay(int id, RplId receiverId, int index, int freq, int a, int b, int c, int d)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.RADIO_BACKGROUND_SOUNDS))
+			return;
 		if (this != GetGame().GetPlayerController() || !GetControlledEntity() || id == GetPlayerId())
 			return;
 		RplComponent node = RplComponent.Cast(Replication.FindItem(receiverId));
@@ -514,7 +522,7 @@ modded class SCR_PlayerController
 	{
 		float now = GetGame().GetWorld().GetWorldTime();
 		// Let delivered one-shots finish across speech gaps. Release on mute or retune.
-		bool listening = this == GetGame().GetPlayerController() && GetControlledEntity();
+		bool listening = GRAY_Features.Enabled(GRAY_Features.RADIO_BACKGROUND_SOUNDS) && this == GetGame().GetPlayerController() && GetControlledEntity();
 		for (int i = m_Heard.Count()-1; i >= 0; --i)
 		{
 			GRAY_HeardRadio route = m_Heard.GetElement(i);

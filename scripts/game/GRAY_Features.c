@@ -1,0 +1,121 @@
+// One mission-wide policy. Clients never load the server's file or send policy RPCs.
+class GRAY_Features
+{
+	static const int RADIO_BACKGROUND_SOUNDS = 1;
+	static const int CUSTOM_VOICE_PROCESSING = 2;
+	static const int EAR_ROUTING = 4;
+	static const int VOLUME_CONTROLS = 8;
+	static const int SPEAKING_LEVELS = 16;
+	static const int TRANSCEIVER_VOLUME = 32;
+	static const int PLAYER_VOLUME = 64;
+	static const int DIRECT_MASTER_VOLUME = 128;
+	static const int RADIO_MASTER_VOLUME = 256;
+	static const int BABEL = 512;
+	static const int VEHICLE_INTERCOM = 1024;
+	static const int VEHICLE_RACKS = 2048;
+	static const int EXTERNAL_INTERCOM = 4096;
+	static const int EXTERNAL_RACKS = 8192;
+	static const int HUD = 16384;
+	static const int EAR_CONFIRMATION = 32768;
+	static const string FILE = "$profile:VoiceSliderServer.json";
+
+	// Bit order matches the constants above. Only disabled options need replication.
+	protected static const ref array<string> NAMES = {
+		"RadioBackgroundSounds",
+		"CustomVoiceProcessing",
+		"EarRouting",
+		"VolumeControls",
+		"SpeakingLevels",
+		"TransceiverVolume",
+		"PlayerVolume",
+		"DirectMasterVolume",
+		"RadioMasterVolume",
+		"Babel",
+		"VehicleIntercom",
+		"VehicleRacks",
+		"ExternalIntercom",
+		"ExternalRacks",
+		"HUD",
+		"EarConfirmation"
+	};
+
+	static bool Enabled(int feature)
+	{
+		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
+		return !mode || (mode.GRAY_DisabledFeatures() & feature) == 0;
+	}
+
+	static int Load(string path)
+	{
+		if (!FileIO.FileExists(path))
+		{
+			JsonSaveContext defaults = new JsonSaveContext();
+			foreach (string name : NAMES)
+				defaults.WriteValue(name, true);
+			if (!defaults.SaveToFile(path))
+				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using enabled defaults.");
+			return 0;
+		}
+
+		JsonLoadContext json = new JsonLoadContext(false);
+		if (!json.LoadFromFile(path))
+		{
+			GRAY_VoiceLog.Warn("settings.server-read", "Invalid VoiceSliderServer.json. Using enabled defaults.");
+			return 0;
+		}
+
+		int disabled;
+		foreach (int index, string option : NAMES)
+		{
+			bool enabled = true;
+			if (json.ReadValue(option, enabled) && !enabled)
+				disabled |= 1 << index;
+		}
+
+		if (disabled & VOLUME_CONTROLS)
+			disabled |= SPEAKING_LEVELS | TRANSCEIVER_VOLUME | PLAYER_VOLUME | DIRECT_MASTER_VOLUME | RADIO_MASTER_VOLUME;
+		if (disabled & CUSTOM_VOICE_PROCESSING)
+			disabled |= SPEAKING_LEVELS;
+		if (disabled & EAR_ROUTING)
+			disabled |= EAR_CONFIRMATION;
+		if (disabled & VEHICLE_INTERCOM)
+			disabled |= EXTERNAL_INTERCOM;
+		if (disabled & VEHICLE_RACKS)
+			disabled |= EXTERNAL_RACKS;
+		return disabled;
+	}
+}
+
+modded class SCR_BaseGameMode
+{
+	// Weak reference follows game-mode lifetime. Avoid a native lookup per
+	// speaker, vehicle or input sample.
+	protected static SCR_BaseGameMode s_GRAYFeatureOwner;
+
+	static SCR_BaseGameMode GRAY_FeatureOwner()
+	{
+		return s_GRAYFeatureOwner;
+	}
+
+	[RplProp()]
+	protected int m_GRAYDisabledFeatures;
+
+	int GRAY_DisabledFeatures()
+	{
+		return m_GRAYDisabledFeatures;
+	}
+
+	override void EOnInit(IEntity owner)
+	{
+		super.EOnInit(owner);
+		if (SCR_Global.IsEditMode())
+			return;
+		s_GRAYFeatureOwner = this;
+		if (!Replication.IsServer())
+			return;
+
+		m_GRAYDisabledFeatures = GRAY_Features.Load(GRAY_Features.FILE);
+		if (m_GRAYDisabledFeatures)
+			Replication.BumpMe();
+	}
+}

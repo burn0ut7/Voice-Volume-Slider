@@ -104,6 +104,26 @@ class GRAY_VehicleComms : ScriptComponent
 		return wanted;
 	}
 
+	bool AllowsIntercom()
+	{
+		return Intercom && GRAY_Features.Enabled(GRAY_Features.VEHICLE_INTERCOM);
+	}
+
+	bool AllowsRack()
+	{
+		return Rack && GRAY_Features.Enabled(GRAY_Features.VEHICLE_RACKS);
+	}
+
+	bool AllowsExternalIntercom()
+	{
+		return ExternalIntercom && AllowsIntercom() && GRAY_Features.Enabled(GRAY_Features.EXTERNAL_INTERCOM);
+	}
+
+	bool AllowsExternalRack()
+	{
+		return ExternalRack && AllowsRack() && GRAY_Features.Enabled(GRAY_Features.EXTERNAL_RACKS);
+	}
+
 	static GRAY_VehicleComms Connected(IEntity body, out bool cargo)
 	{
 		GRAY_VehicleComms station = Find(body, cargo);
@@ -193,14 +213,14 @@ class GRAY_VehicleEndpoint : ScriptComponent
 			return false;
 		if (mic.GRAY_ExternalStation() == vehicle)
 		{
-			if (m_bRack && (!vehicle.ExternalRack || !mic.GRAY_ExternalRack()))
+			if (m_bRack && (!vehicle.AllowsExternalRack() || !mic.GRAY_ExternalRack()))
 				return false;
-			if (!m_bRack && !vehicle.ExternalIntercom)
+			if (!m_bRack && !vehicle.AllowsExternalIntercom())
 				return false;
 		}
 		if (m_bRack)
-			return vehicle.Rack && (!cargo || vehicle.PassengerRack);
-		return mic.GRAY_OnIntercom() && vehicle.Intercom && (!cargo || vehicle.PassengerIntercom) && radio.GetEncryptionKey() == vehicle.IntercomKey();
+			return vehicle.AllowsRack() && (!cargo || vehicle.PassengerRack);
+		return mic.GRAY_OnIntercom() && vehicle.AllowsIntercom() && (!cargo || vehicle.PassengerIntercom) && radio.GetEncryptionKey() == vehicle.IntercomKey();
 	}
 }
 
@@ -222,7 +242,7 @@ modded class SCR_PlayerController
 		IEntity body = GetControlledEntity();
 		if (!Replication.IsServer() || !body || !station || !point || GRAY_SpectatorVoice.Active(body) || CompartmentAccessComponent.GetVehicleIn(body))
 			return;
-		if ((rack && !station.ExternalRack) || (!rack && !station.ExternalIntercom))
+		if ((rack && !station.AllowsExternalRack()) || (!rack && !station.AllowsExternalIntercom()))
 			return;
 		if (vector.Distance(body.GetOrigin(), point.GetOrigin()) > station.CableLength)
 			return;
@@ -266,7 +286,7 @@ modded class SCR_PlayerController
 			}
 		}
 		GRAY_LeaveStation(from);
-		if (!to)
+		if (!to || (!GRAY_Features.Enabled(GRAY_Features.VEHICLE_INTERCOM) && !GRAY_Features.Enabled(GRAY_Features.VEHICLE_RACKS)))
 			return;
 		access = SCR_CompartmentAccessComponent.Cast(to.FindComponent(SCR_CompartmentAccessComponent));
 		if (!access)
@@ -297,7 +317,7 @@ modded class SCR_PlayerController
 		bool cargo;
 		IEntity body = GetControlledEntity();
 		GRAY_VehicleComms station = GRAY_VehicleComms.Find(body, cargo);
-		if (!station || GRAY_SpectatorVoice.Active(body))
+		if (!station || (!station.AllowsIntercom() && !station.AllowsRack()) || GRAY_SpectatorVoice.Active(body))
 			return;
 		if (station != m_GRAYStation)
 			GRAY_LeaveStation(body);
@@ -417,9 +437,9 @@ modded class SCR_PlayerController
 		if (body && m_GRAYOutside && m_GRAYStation && !CompartmentAccessComponent.GetVehicleIn(body))
 		{
 			station = m_GRAYStation;
-			if (m_GRAYExternalIC && (!station.Intercom || !station.ExternalIntercom || vector.Distance(body.GetOrigin(), m_GRAYExternalIC.GetOrigin()) > station.CableLength))
+			if (m_GRAYExternalIC && (!station.AllowsExternalIntercom() || vector.Distance(body.GetOrigin(), m_GRAYExternalIC.GetOrigin()) > station.CableLength))
 				m_GRAYExternalIC = null;
-			if (m_GRAYExternalRack && (!station.Rack || !station.ExternalRack || vector.Distance(body.GetOrigin(), m_GRAYExternalRack.GetOrigin()) > station.CableLength))
+			if (m_GRAYExternalRack && (!station.AllowsExternalRack() || vector.Distance(body.GetOrigin(), m_GRAYExternalRack.GetOrigin()) > station.CableLength))
 				m_GRAYExternalRack = null;
 			if (!m_GRAYExternalIC && !m_GRAYExternalRack)
 				station = null;
@@ -430,8 +450,8 @@ modded class SCR_PlayerController
 			GRAY_LeaveStation(body);
 			return;
 		}
-		bool headset = station.Intercom && (!cargo || station.PassengerIntercom);
-		bool rack = station.Rack && (!cargo || station.PassengerRack);
+		bool headset = station.AllowsIntercom() && (!cargo || station.PassengerIntercom);
+		bool rack = station.AllowsRack() && (!cargo || station.PassengerRack);
 		if (m_GRAYOutside)
 		{
 			headset = m_GRAYExternalIC != null;

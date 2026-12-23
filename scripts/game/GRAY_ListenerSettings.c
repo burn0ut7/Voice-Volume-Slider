@@ -48,6 +48,13 @@ class GRAY_ListenerSettings
 		}
 	}
 
+	int RadioPercent()
+	{
+		if (!GRAY_Features.Enabled(GRAY_Features.RADIO_MASTER_VOLUME))
+			return 100;
+		return Radio;
+	}
+
 	int Level(string key)
 	{
 		if (!key.IsEmpty() && m_Levels.Contains(key))
@@ -116,7 +123,7 @@ modded class SCR_BaseGameMode
 	override void OnPlayerAuditSuccess(int iPlayerID)
 	{
 		super.OnPlayerAuditSuccess(iPlayerID);
-		if (!Replication.IsServer())
+		if (!Replication.IsServer() || !GRAY_Features.Enabled(GRAY_Features.PLAYER_VOLUME))
 			return;
 		string uid = SCR_PlayerIdentityUtils.GetPlayerIdentityId(iPlayerID);
 		GRAY_RegisterIdentity(iPlayerID, uid);
@@ -124,7 +131,7 @@ modded class SCR_BaseGameMode
 
 	protected void GRAY_RegisterIdentity(int iPlayerID, string uid)
 	{
-		if (!Replication.IsServer() || uid.Length() != 36 || uid == "00000000-0000-0000-0000-000000000000" || uid.StartsWith("00bbbddd-"))
+		if (!Replication.IsServer() || !GRAY_Features.Enabled(GRAY_Features.PLAYER_VOLUME) || uid.Length() != 36 || uid == "00000000-0000-0000-0000-000000000000" || uid.StartsWith("00bbbddd-"))
 			return;
 
 		uid.ToLower();
@@ -166,6 +173,8 @@ modded class SCR_BaseGameMode
 
 	int GRAY_PlayerLevel(int id)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.PLAYER_VOLUME))
+			return 100;
 		if (m_GRAYSession.Contains(id))
 			return m_GRAYSession.Get(id);
 		return GRAY_ListenerSettings.Get().Level(m_GRAYKeys.Get(id));
@@ -173,7 +182,7 @@ modded class SCR_BaseGameMode
 
 	void GRAY_SetPlayerLevel(int id, int level)
 	{
-		if (!GetGame().GetPlayerManager().IsPlayerConnected(id))
+		if (!GRAY_Features.Enabled(GRAY_Features.PLAYER_VOLUME) || !GetGame().GetPlayerManager().IsPlayerConnected(id))
 			return;
 		level = Math.ClampInt(level, 0, 500);
 		if (!GRAY_CanRemember(id))

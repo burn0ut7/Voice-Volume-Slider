@@ -23,7 +23,7 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 
 	void ShowLevel(string mode, int level, int maximum, string value, GRAY_EarRouting ear = GRAY_EarRouting.CENTER, bool refresh = false, string spoken = "")
 	{
-		if (refresh && !IsRadioPreview())
+		if (!GRAY_Features.Enabled(GRAY_Features.HUD) || (refresh && !IsRadioPreview()))
 			return;
 		Widget root = GetRootWidget();
 		if (!root)
@@ -41,10 +41,16 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		}
 		m_LevelVisible = true;
 		label.SetText(mode);
-		caption.SetText(value);
 		bool radio = maximum == 10;
-		ShowEar(root, "Left", radio, ear != GRAY_EarRouting.RIGHT);
-		ShowEar(root, "Right", radio, ear != GRAY_EarRouting.LEFT);
+		if (radio && !GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+		{
+			value = "";
+			maximum = 0;
+		}
+		caption.SetText(value);
+		bool ears = radio && GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING);
+		ShowEar(root, "Left", ears, ear != GRAY_EarRouting.RIGHT);
+		ShowEar(root, "Right", ears, ear != GRAY_EarRouting.LEFT);
 		if (m_Radio != radio || maximum <= 0 || (!radio && level == 0))
 			m_Value = 0;
 		m_Radio = radio;

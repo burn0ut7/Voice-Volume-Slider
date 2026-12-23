@@ -40,8 +40,8 @@ class GRAY_ExternalRadioAction : ScriptedUserAction
 		if (!user || !m_Station || CompartmentAccessComponent.GetVehicleIn(user) || GRAY_SpectatorVoice.Active(user))
 			return false;
 		if (m_bRack)
-			return m_Station.Rack && m_Station.ExternalRack;
-		return m_Station.Intercom && m_Station.ExternalIntercom;
+			return m_Station.AllowsExternalRack();
+		return m_Station.AllowsExternalIntercom();
 	}
 
 	protected UserActionContext NearestPoint(IEntity user)

@@ -17,6 +17,8 @@ modded class SCR_VoNComponent
 
 	int GetVoiceIndex()
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.SPEAKING_LEVELS))
+			return Math.Min(3, GetVoiceIndexBounds());
 		return Math.Min(m_iVoiceIndex, GetVoiceIndexBounds());
 	}
 
@@ -32,6 +34,8 @@ modded class SCR_VoNComponent
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void RPC_SetVoiceIndex(int index)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.SPEAKING_LEVELS))
+			return;
 		if (index < 0 || index > GetVoiceIndexBounds() || !m_aVoices[index])
 			return;
 
@@ -41,6 +45,8 @@ modded class SCR_VoNComponent
 
 	void ChangeVoiceIndex(int change)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.SPEAKING_LEVELS))
+			return;
 		if (!GetVoice())
 			return;
 
@@ -71,6 +77,12 @@ modded class SCR_VoNComponent
 				spoken = babel.GRAY_Spoken();
 		}
 		string label = m_aVoices[index].GetDistance().ToString() + " m";
+		if (!GRAY_Features.Enabled(GRAY_Features.SPEAKING_LEVELS))
+		{
+			if (!spoken.IsEmpty())
+				display.ShowLevel("LANGUAGE", 0, 0, "", GRAY_EarRouting.CENTER, false, spoken);
+			return;
+		}
 		display.ShowLevel(m_aVoices[index].GetMode(), index, GetVoiceIndexBounds(), label, GRAY_EarRouting.CENTER, false, spoken);
 	}
 
@@ -83,6 +95,19 @@ modded class SCR_VoNComponent
 		if (!profile || profile.GetDistance() <= 0)
 			return 0;
 
+		// The prefab's native shader stays flat. Never release the gain marker
+		// for ordinary off-mode speech, or it would be silent at every range.
+		if (profile.GetVolumeMultiplier() <= 0)
+			return 0;
+		if (!GRAY_Features.Enabled(GRAY_Features.CUSTOM_VOICE_PROCESSING))
+		{
+			// Fixed approximation of the stock 1/r voice preset (1 to 68 m).
+			float distance = vector.Distance(listener, source);
+			if (distance >= 68)
+				return 0;
+			float fixedGain = Math.Min(1.0, 5.0 / Math.Max(1.0, distance));
+			return fixedGain * fixedGain;
+		}
 		return GRAY_DistanceGain(vector.Distance(listener, source), profile.GetDistance(), profile.GetSoundFalloffPower(), profile.GetVolumeMultiplier(), profile.GetNearDistance(), profile.GetBodyAllowance());
 	}
 

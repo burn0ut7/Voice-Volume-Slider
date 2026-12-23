@@ -1,5 +1,29 @@
 # Integrated Voice Volume Slider
 
+## Server feature switches
+
+The host creates `$profile:VoiceSliderServer.json` on first mission start. Edit the host's copy and restart the mission. The server replicates one integer with the game mode, including to late joiners. Use matching builds. Clients keep their own `VoiceSlider.json` preferences. Disabled controls ignore their saved values without deleting them.
+
+Every switch defaults to true. Missing options use the default. A file that cannot be loaded produces a rate-limited warning and uses defaults. A switch permits its feature where already configured. It never issues spectator radios, adds languages or installs vehicle equipment by itself.
+
+| Switch | Behavior when false |
+| --- | --- |
+| `RadioBackgroundSounds` | Stops pickup, server forwarding and playback of environmental events. Voice still works. |
+| `CustomVoiceProcessing` | Disables selectable voice profiles. Uses one fixed inverse-distance curve for ordinary direct speech, approximating the stock range with a 68 m cutoff. The shared audio graph stays installed for radio, isolation and the other independent settings. |
+| `VolumeControls` | Disables the five volume controls below together. Native game settings and mute remain available. |
+| `SpeakingLevels` | Locks speech to Normal on the standard prefab when custom processing is enabled. |
+| `TransceiverVolume` | Uses full dial level. |
+| `PlayerVolume` | Hides individual controls, skips the identity roster and uses 100% per speaker. |
+| `DirectMasterVolume` / `RadioMasterVolume` | Hides the respective Audio slider and uses 100%. |
+| `EarRouting` | Uses both ears and disables confirmation tones. |
+| `EarConfirmation` | Silences the ear-switch tone only. |
+| `Babel` | Bypasses language selection and scrambling. |
+| `VehicleIntercom` / `VehicleRacks` | Disables the respective equipment, including exterior access. |
+| `ExternalIntercom` / `ExternalRacks` | Disables exterior access only. |
+| `HUD` | Hides Slider's adjustment display. |
+
+Spectator support remains opt-in through the game mode. To leave only ear controls enabled among the radio adjustment controls, set `TransceiverVolume` to false and leave `EarRouting` enabled. To disable all Slider volume and ear adjustments, set both `VolumeControls` and `EarRouting` to false.
+
 ## Troubleshooting
 
 Search the affected machine's console.log for `[VoiceSlider]` around the incident time. Check the server for delivery and radio setup issues and the affected client for audio or preferences. A listen host uses the server label for both. Normal operation produces no periodic status messages.

@@ -23,6 +23,10 @@ modded class SCR_AudioSettingsSubMenu
 	override void OnTabCreate(Widget menuRoot, ResourceName buttonsLayout, int index)
 	{
 		super.OnTabCreate(menuRoot, buttonsLayout, index);
+		bool showDirect = GRAY_Features.Enabled(GRAY_Features.DIRECT_MASTER_VOLUME);
+		bool showRadio = GRAY_Features.Enabled(GRAY_Features.RADIO_MASTER_VOLUME);
+		if (!showDirect && !showRadio)
+			return;
 		Widget voice = m_wRoot.FindAnyWidget("VOIP");
 		if (!voice || m_wRoot.FindAnyWidget("VoiceMix"))
 			return;
@@ -49,6 +53,8 @@ modded class SCR_AudioSettingsSubMenu
 		if (!direct || !radio)
 			return;
 
+		panel.FindAnyWidget("GRAY_Direct").SetVisible(showDirect);
+		panel.FindAnyWidget("GRAY_Radio").SetVisible(showRadio);
 		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
 		direct.GRAY_BindListenerControl();
 		radio.GRAY_BindListenerControl();
@@ -72,7 +78,8 @@ modded class SCR_AudioSettingsSubMenu
 
 	override void OnTabHide()
 	{
-		GRAY_ListenerSettings.Get().Save();
+		if (m_wRoot && m_wRoot.FindAnyWidget("VoiceMix"))
+			GRAY_ListenerSettings.Get().Save();
 		super.OnTabHide();
 	}
 }
@@ -186,7 +193,7 @@ modded class SCR_PlayerListMenu
 	{
 		int count = m_aEntries.Count();
 		super.CreateEntry(id, editorDelegateManager);
-		if (m_aEntries.Count() <= count || IsLocalPlayer(id))
+		if (!GRAY_Features.Enabled(GRAY_Features.PLAYER_VOLUME) || m_aEntries.Count() <= count || IsLocalPlayer(id))
 			return;
 
 		SCR_PlayerListEntry entry = m_aEntries[count];

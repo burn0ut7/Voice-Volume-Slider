@@ -66,7 +66,7 @@ class GRAY_BabelComponent : ScriptComponent
 
 	array<string> GRAY_Languages()
 	{
-		if (!m_bGRAYEnabled)
+		if (!m_bGRAYEnabled || !GRAY_Features.Enabled(GRAY_Features.BABEL))
 			return null;
 
 		if (m_aGRAYLanguages && !m_aGRAYLanguages.IsEmpty())

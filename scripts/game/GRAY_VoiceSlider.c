@@ -130,7 +130,7 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		}
 
-		if (input.GetActionTriggered("GRAY_RadioRoutingAction"))
+		if (input.GetActionTriggered("GRAY_RadioRoutingAction") && GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING))
 		{
 			BaseTransceiver target = AdjustmentTarget();
 			if (target)
@@ -176,16 +176,22 @@ class Gray_VoiceSlider : ScriptComponent
 
 	int RadioLevel(notnull BaseTransceiver dial)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+			return 10;
 		return DialMix(dial).Level;
 	}
 
 	GRAY_EarRouting RadioEar(notnull BaseTransceiver dial)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING))
+			return GRAY_EarRouting.CENTER;
 		return DialMix(dial).Ear;
 	}
 
 	void AdjustRadio(int delta)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+			return;
 		BaseTransceiver target = AdjustmentTarget();
 		if (target)
 			AdjustFrequency(target, delta);
@@ -201,6 +207,8 @@ class Gray_VoiceSlider : ScriptComponent
 
 	void CycleEar(notnull BaseTransceiver dial)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING))
+			return;
 		if (dial.GetFrequency() <= 0 || GetOwner() != GetGame().GetPlayerController())
 			return;
 
@@ -219,7 +227,7 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 
 		PreviewFrequency(mix);
-		if (PlayEarConfirmation(mix.Ear) == AudioHandle.Invalid)
+		if (GRAY_Features.Enabled(GRAY_Features.EAR_CONFIRMATION) && PlayEarConfirmation(mix.Ear) == AudioHandle.Invalid)
 			GRAY_VoiceLog.Warn("audio.confirm", "Could not play ear confirmation.");
 	}
 
@@ -247,6 +255,8 @@ class Gray_VoiceSlider : ScriptComponent
 
 	void AdjustFrequency(notnull BaseTransceiver dial, int delta)
 	{
+		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+			return;
 		if (dial.GetFrequency() <= 0 || GetOwner() != GetGame().GetPlayerController())
 			return;
 
@@ -430,7 +440,11 @@ class Gray_VoiceSlider : ScriptComponent
 				single = sender;
 			}
 		}
-		float scaled = level * GRAY_ListenerSettings.Get().Radio * 0.01;
+		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+			level = 10;
+		if (!GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING))
+			ear = GRAY_EarRouting.CENTER;
+		float scaled = level * GRAY_ListenerSettings.Get().RadioPercent() * 0.01;
 		if (count == 1 && !m_Speakers.Contains(single))
 			scaled *= PlayerPercent(single) * 0.01;
 		ApplyRadio(scaled, ear);
@@ -446,7 +460,9 @@ class Gray_VoiceSlider : ScriptComponent
 
 	protected void UpdateDirectMaster()
 	{
-		int direct = GRAY_ListenerSettings.Get().Direct;
+		int direct = 100;
+		if (GRAY_Features.Enabled(GRAY_Features.DIRECT_MASTER_VOLUME))
+			direct = GRAY_ListenerSettings.Get().Direct;
 		if (direct == m_DirectMaster)
 			return;
 		float gain = direct * 0.01;
