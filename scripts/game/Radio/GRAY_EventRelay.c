@@ -355,12 +355,17 @@ class GRAY_EventReturn
 		m_Started.Remove(i);
 	}
 
+	bool Playing()
+	{
+		return !m_Active.IsEmpty();
+	}
+
 	void Tick(float now, bool audible)
 	{
 		for (int p = m_Active.Count()-1; p >= 0; --p)
 		{
 			int key = m_Active.GetKey(p);
-			if (!audible || now > m_Started.Get(key) + 8000)
+			if (!audible || now > m_Started.Get(key) + 8000 || (now > m_Started.Get(key) + 250 && !AudioSystem.IsSoundPlayed(m_Active.Get(key))))
 				Drop(key);
 		}
 	}

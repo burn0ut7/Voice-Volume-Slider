@@ -142,6 +142,33 @@ modded class SCR_VONController
 
 	protected string m_GRAYIntercomKey;
 
+	// Follow active radio PTT independently of microphone activity.
+	protected void SyncRelayPress()
+	{
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+		if (!pc || pc != GetGame().GetPlayerController())
+			return;
+		BaseTransceiver tx;
+		if (m_VONComp && m_bIsActive)
+			tx = m_VONComp.GetTransmitRadio();
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
+		if (endpoint && !endpoint.m_bRack)
+			tx = null;
+		pc.RelayCapture(tx);
+	}
+
+	override protected void DeactivateVON(EVONTransmitType transmitType = EVONTransmitType.NONE)
+	{
+		super.DeactivateVON(transmitType);
+		SyncRelayPress();
+	}
+
+	bool RelayRadioActive(BaseTransceiver tx)
+	{
+		return tx && m_bIsActive && !m_bIsDisabled && !m_bIsPauseDisabled && !m_bIsUnconscious && (m_eVONType == EVONTransmitType.CHANNEL || m_eVONType == EVONTransmitType.LONG_RANGE)
+			&& m_VONComp && !m_VONComp.GRAY_IsSpectator() && m_VONComp.GetCommMethod() == ECommMethod.SQUAD_RADIO && m_VONComp.GetTransmitRadio() == tx;
+	}
+
 	override protected bool ActivateVON(notnull SCR_VONEntry entry, EVONTransmitType transmitType = EVONTransmitType.NONE)
 	{
 		if (!GRAY_AllowedEntry(entry))
@@ -154,12 +181,19 @@ modded class SCR_VONController
 				m_GRAYIntercomKey = radioEntry.GetTransceiver().GetRadio().GetEncryptionKey();
 		}
 		if (m_GRAYIntercomKey.IsEmpty() && (!m_VONComp || !m_VONComp.GRAY_IsSpectator()))
-			return super.ActivateVON(entry, transmitType);
+		{
+			bool started = super.ActivateVON(entry, transmitType);
+			if (started)
+				SyncRelayPress();
+			return started;
+		}
 
 		string savedKey = m_sLocalEncryptionKey;
 		bool activated = super.ActivateVON(entry, transmitType);
 		m_GRAYIntercomKey = string.Empty;
 		m_sLocalEncryptionKey = savedKey;
+		if (activated)
+			SyncRelayPress();
 		return activated;
 	}
 

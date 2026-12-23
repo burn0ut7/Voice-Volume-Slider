@@ -146,7 +146,7 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 	//------------------------------------------------------------------------------------------------
 	override void OnDelivery(BaseTransceiver receiver, int freq, float quality)
 	{
-		if (!Replication.IsServer() || !receiver || !receiver.GetRadio())
+		if (!Replication.IsServer() || !receiver || !receiver.GetRadio() || receiver.IsMuted() || !receiver.GetRadio().IsPowered())
 			return;
 
 		IEntity root = receiver.GetRadio().GetOwner();
@@ -164,11 +164,22 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 		if (!pc)
 			return;
 
+		// Native radio delivery identifies the receiving dial even with no VoN packets.
+		BaseRadioComponent radio = receiver.GetRadio();
+		RplComponent node = RplComponent.Cast(radio.GetOwner().FindComponent(RplComponent));
+		if (!node || node.Id() == RplId.Invalid())
+			return;
+		int index;
+		while (index < radio.TransceiversCount() && radio.GetTransceiver(index) != receiver)
+			index++;
+		if (index >= radio.TransceiversCount())
+			return;
+
 		Delivered.Insert(id);
 		if (pc.AdmitRelayReturn(SentAt, GRAY_RelayBatch.Count(A, B, C, D)))
 		{
 			Forwarded++;
-			pc.ForwardRelay(Sender, freq, A, B, C, D);
+			pc.ForwardRelay(Sender, node.Id(), index, freq, A, B, C, D);
 		}
 	}
 }
@@ -177,23 +188,11 @@ class GRAY_HeardRadio
 {
 	BaseTransceiver Channel;
 	int Frequency;
-	float Until;
 	ref GRAY_EventReturn Output = new GRAY_EventReturn();
 
-	bool Audible(float now)
+	bool Audible()
 	{
-		return now < Until && Channel && Channel.GetRadio() && Channel.GetRadio().IsPowered() && !Channel.IsMuted() && Channel.GetFrequency() == Frequency;
-	}
-}
-
-// The engine can issue a final capture callback after release. Only the
-// stock controller owns the active flag and distinguishes radio from direct.
-modded class SCR_VONController
-{
-	bool RelayRadioActive(BaseTransceiver tx)
-	{
-		return tx && m_bIsActive && (m_eVONType == EVONTransmitType.CHANNEL || m_eVONType == EVONTransmitType.LONG_RANGE)
-			&& m_VONComp && m_VONComp.GetCommMethod() == ECommMethod.SQUAD_RADIO && m_VONComp.GetTransmitRadio() == tx;
+		return Channel && Channel.GetRadio() && Channel.GetRadio().IsPowered() && !Channel.IsMuted() && Channel.GetFrequency() == Frequency;
 	}
 }
 
@@ -206,24 +205,21 @@ modded class SCR_PlayerController
 	protected ref map<int, ref GRAY_HeardRadio> m_Heard;
 	protected BaseTransceiver m_Sending;
 	protected SCR_VONController m_RelayControl;
-	protected float m_LastCapture, m_UsedUntil;
+	protected SocialComponent m_RelaySocial;
 	protected ref GRAY_RelayPool m_ListenerPool;
 	protected ref GRAY_RelayBatch m_Packet;
 	protected ref GRAY_RelayBudget m_Outgoing;
 	protected ref GRAY_RelayBudget m_Admitted;
 	protected ref GRAY_RelayBudget m_ReturnBudget;
 
-	// Capture ticks also fire during silence. Ask the server for changes in
-	// voice activity only for this radio press. The owner still checks PTT on every poll.
+	// The press serial rejects late effect packets from a previous transmission.
 	protected int m_PressSerial, m_LocalPress, m_ServerPress;
-	protected bool m_CanSample, m_ReportedVoice;
 
 	protected void EndRelayPress()
 	{
 		GetGame().GetCallqueue().Remove(CheckRelayPress);
 		int press = m_LocalPress;
 		m_LocalPress = 0;
-		m_CanSample = false;
 		m_Sending = null;
 		if (m_Codes)
 			m_Codes.Clear();
@@ -234,15 +230,19 @@ modded class SCR_PlayerController
 	protected void CheckRelayPress()
 	{
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (!m_LocalPress || this != GetGame().GetPlayerController() || !m_Sending || !m_RelayControl || !m_RelayControl.RelayRadioActive(m_Sending) || now - m_LastCapture > 160)
+		if (!m_LocalPress || this != GetGame().GetPlayerController() || !m_Sending || !m_RelayControl || !m_RelayControl.RelayRadioActive(m_Sending))
 		{
 			EndRelayPress();
 			return;
 		}
 
 		// Sample independently of voice packet cadence so brief dips between shots survive.
-		if (m_CanSample && GetControlledEntity() && m_Sending.GetRadio() && m_Sending.GetRadio().IsPowered())
-			PollRelay(m_Sending, now);
+		if (!GetControlledEntity() || !m_Sending.GetRadio() || !m_Sending.GetRadio().IsPowered())
+		{
+			EndRelayPress();
+			return;
+		}
+		PollRelay(m_Sending, now);
 	}
 
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
@@ -250,46 +250,9 @@ modded class SCR_PlayerController
 	{
 		if (press == 0 || (press < 0 && press != -m_ServerPress))
 			return;
-		GetGame().GetCallqueue().Remove(CheckRelayVoice);
-		m_ReportedVoice = false;
-		m_UsedUntil = 0;
 		m_ServerPress = 0;
 		if (press > 0 && GetControlledEntity())
 			m_ServerPress = press;
-	}
-
-	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void RpcDo_RelayVoice(int press, bool active)
-	{
-		if (this != GetGame().GetPlayerController() || press != m_LocalPress || !m_LocalPress)
-			return;
-		m_CanSample = active;
-		if (active && m_LocalPickup)
-			m_LocalPickup.Resume(GetGame().GetWorld().GetWorldTime());
-	}
-
-	protected void ReportRelayVoice(bool active)
-	{
-		if (m_ReportedVoice == active || !m_ServerPress)
-			return;
-		m_ReportedVoice = active;
-		if (this == GetGame().GetPlayerController())
-			RpcDo_RelayVoice(m_ServerPress, active);
-		else
-			Rpc(RpcDo_RelayVoice, m_ServerPress, active);
-	}
-
-	protected void CheckRelayVoice()
-	{
-		if (!m_ServerPress || !m_ReportedVoice)
-			return;
-		float remaining = m_UsedUntil - GetGame().GetWorld().GetWorldTime();
-		if (remaining > 0)
-		{
-			GetGame().GetCallqueue().CallLater(CheckRelayVoice, Math.Ceil(remaining));
-			return;
-		}
-		ReportRelayVoice(false);
 	}
 
 	void RelayCapture(BaseTransceiver tx)
@@ -305,11 +268,12 @@ modded class SCR_PlayerController
 			return;
 		}
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (m_LocalPress && (tx != m_Sending || now - m_LastCapture > 160))
+		if (m_LocalPress && tx != m_Sending)
 			EndRelayPress();
-		m_LastCapture = now;
 		if (!m_LocalPress)
 		{
+			if (m_LocalPickup)
+				m_LocalPickup.Resume(now);
 			m_Sending = tx;
 			m_PressSerial++;
 			if (m_PressSerial <= 0)
@@ -352,23 +316,11 @@ modded class SCR_PlayerController
 		}
 	}
 
-	void RelayUsed()
-	{
-		if (!m_ServerPress || !GetControlledEntity())
-			return;
-		m_UsedUntil = GetGame().GetWorld().GetWorldTime() + 250;
-		if (!m_ReportedVoice)
-		{
-			ReportRelayVoice(true);
-			GetGame().GetCallqueue().CallLater(CheckRelayVoice, 250);
-		}
-	}
-
 	[RplRpc(RplChannel.Unreliable, RplRcver.Server)]
 	protected void RpcAsk_Relay(int press, RplId radioId, int index, int a, int b, int c, int d)
 	{
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (!press || press != m_ServerPress || now >= m_UsedUntil || !GetControlledEntity() || a == 0 || GRAY_SpectatorVoice.Active(GetControlledEntity()))
+		if (!press || press != m_ServerPress || !GetControlledEntity() || a == 0 || GRAY_SpectatorVoice.Active(GetControlledEntity()))
 			return;
 		if (!s_RelayCatalog)
 			s_RelayCatalog = new GRAY_EventCatalog();
@@ -417,10 +369,19 @@ modded class SCR_PlayerController
 		GRAY_VoiceLog.RelayTraffic(now, msg.Forwarded);
 	}
 
+	// Voice callbacks continue to drive the speech mix. Effect playback has
+	// its own short-lived routes created only on delivery of actual sounds.
 	void RelayReceive(int id, BaseTransceiver channel, int freq)
 	{
 		if (!channel || !channel.GetRadio() || !channel.GetRadio().IsPowered() || channel.GetFrequency() != freq || channel.IsMuted() || this != GetGame().GetPlayerController() || id == GetPlayerId())
 			return;
+		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
+		if (slider)
+			slider.ReceiveFrequency(channel, id, channel.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
+	}
+
+	protected GRAY_HeardRadio EffectRoute(int id, BaseTransceiver channel, int freq)
+	{
 		// Only a listener that actually receives a transmission needs a pool.
 		if (!m_Heard)
 		{
@@ -440,10 +401,7 @@ modded class SCR_PlayerController
 			route.Output.Tick(0, false);
 		route.Channel = channel;
 		route.Frequency = freq;
-		route.Until = GetGame().GetWorld().GetWorldTime() + 160;
-		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
-		if (slider)
-			slider.ReceiveFrequency(channel, id, channel.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
+		return route;
 	}
 
 	// Shared across talkers and frequencies on this listener. Drop excess
@@ -455,14 +413,14 @@ modded class SCR_PlayerController
 		return m_ReturnBudget.AdmitPaced(now, size, 24);
 	}
 
-	void ForwardRelay(int id, int freq, int a, int b, int c, int d)
+	void ForwardRelay(int id, RplId receiverId, int index, int freq, int a, int b, int c, int d)
 	{
 		if (!Replication.IsServer())
 			return;
 		if (this == GetGame().GetPlayerController())
-			RpcDo_Relay(id, freq, a, b, c, d);
+			RpcDo_Relay(id, receiverId, index, freq, a, b, c, d);
 		else
-			Rpc(RpcDo_Relay, id, freq, a, b, c, d);
+			Rpc(RpcDo_Relay, id, receiverId, index, freq, a, b, c, d);
 	}
 
 	protected float RelayGain(BaseTransceiver channel, int sender)
@@ -474,14 +432,30 @@ modded class SCR_PlayerController
 	}
 
 	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
-	protected void RpcDo_Relay(int id, int freq, int a, int b, int c, int d)
+	protected void RpcDo_Relay(int id, RplId receiverId, int index, int freq, int a, int b, int c, int d)
 	{
-		if (!m_Heard)
+		if (this != GetGame().GetPlayerController() || !GetControlledEntity() || id == GetPlayerId())
 			return;
-		GRAY_HeardRadio route = m_Heard.Get(id);
+		RplComponent node = RplComponent.Cast(Replication.FindItem(receiverId));
+		if (!node || !node.GetEntity())
+			return;
+		BaseRadioComponent radio = BaseRadioComponent.Cast(node.GetEntity().FindComponent(BaseRadioComponent));
+		if (!radio || !radio.IsPowered() || index < 0 || index >= radio.TransceiversCount())
+			return;
+		IEntity owner = radio.GetOwner();
+		while (owner && owner != GetControlledEntity())
+			owner = owner.GetParent();
+		if (!owner)
+			return;
+		BaseTransceiver channel = radio.GetTransceiver(index);
+		if (!channel || channel.IsMuted() || channel.GetFrequency() != freq)
+			return;
+		if (!m_RelaySocial)
+			m_RelaySocial = SocialComponent.Cast(FindComponent(SocialComponent));
+		if (m_RelaySocial && (m_RelaySocial.IsMuted(id) || m_RelaySocial.IsBlocked(id) || m_RelaySocial.IsRestricted(id, EUserInteraction.VoiceChat)))
+			return;
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (!route || route.Frequency != freq || !route.Audible(now) || this != GetGame().GetPlayerController())
-			return;
+		GRAY_HeardRadio route = EffectRoute(id, channel, freq);
 		float receiveGain = RelayGain(route.Channel, id);
 		if (receiveGain <= 0)
 			return;
@@ -496,15 +470,14 @@ modded class SCR_PlayerController
 	protected void CheckRelay()
 	{
 		float now = GetGame().GetWorld().GetWorldTime();
-		// Muting releases playback. Keep the reception timestamp until actual
-		// voice stops so a held channel cannot recreate this route every frame.
+		// Let delivered one-shots finish across speech gaps. Release on mute or retune.
 		bool listening = this == GetGame().GetPlayerController() && GetControlledEntity();
 		for (int i = m_Heard.Count()-1; i >= 0; --i)
 		{
 			GRAY_HeardRadio route = m_Heard.GetElement(i);
-			bool active = listening && route.Audible(now);
+			bool active = listening && route.Audible();
 			route.Output.Tick(now, active && RelayGain(route.Channel, m_Heard.GetKey(i)) > 0);
-			if (!active)
+			if (!active || !route.Output.Playing())
 				m_Heard.Remove(m_Heard.GetKey(i));
 		}
 		if (m_Heard.IsEmpty())
@@ -522,40 +495,15 @@ modded class SCR_PlayerController
 		}
 		if (m_LocalPress)
 			EndRelayPress();
-		if (m_ReportedVoice)
-			GetGame().GetCallqueue().Remove(CheckRelayVoice);
 		m_ServerPress = 0;
-		m_ReportedVoice = false;
 		m_LocalPickup = null;
 		m_RelayControl = null;
-		m_UsedUntil = 0;
 		super.OnControlledEntityChanged(from, to);
 	}
 }
 
 modded class SCR_VoNComponent
 {
-	//------------------------------------------------------------------------------------------------
-	override protected event void OnCapture(BaseTransceiver transmitter)
-	{
-		super.OnCapture(transmitter);
-		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(transmitter);
-		if (pc && !GRAY_IsSpectator() && (!endpoint || endpoint.m_bRack))
-			pc.RelayCapture(transmitter);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	override protected event void OnVoNUsed(int senderId)
-	{
-		super.OnVoNUsed(senderId);
-		if (!Replication.IsServer())
-			return;
-		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(senderId));
-		if (pc)
-			pc.RelayUsed();
-	}
-
 	//------------------------------------------------------------------------------------------------
 	override protected event void OnReceive(int playerId, bool isSenderEditor, BaseTransceiver receiver, int frequency, float quality)
 	{
