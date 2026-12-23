@@ -1,7 +1,7 @@
 class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 {
 	protected bool m_LevelVisible;
-	protected int m_Segments;
+	protected bool m_Radio;
 	protected float m_From;
 	protected float m_Value;
 	protected float m_Target;
@@ -18,7 +18,7 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 
 	bool IsRadioPreview()
 	{
-		return m_LevelVisible && m_Segments == 10;
+		return m_LevelVisible && m_Radio;
 	}
 
 	void ShowLevel(string mode, int level, int maximum, string value, GRAY_EarRouting ear = GRAY_EarRouting.CENTER, bool refresh = false, string spoken = "")
@@ -42,18 +42,16 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		m_LevelVisible = true;
 		label.SetText(mode);
 		caption.SetText(value);
-		ShowEar(root, "Left", maximum == 10, ear != GRAY_EarRouting.RIGHT);
-		ShowEar(root, "Right", maximum == 10, ear != GRAY_EarRouting.LEFT);
-		int segments = 10;
-		if (maximum == 6)
-			segments = 6;
-		if (m_Segments != segments)
+		bool radio = maximum == 10;
+		ShowEar(root, "Left", radio, ear != GRAY_EarRouting.RIGHT);
+		ShowEar(root, "Right", radio, ear != GRAY_EarRouting.LEFT);
+		if (m_Radio != radio || maximum <= 0 || (!radio && level == 0))
 			m_Value = 0;
-		m_Segments = segments;
+		m_Radio = radio;
 		m_From = m_Value;
 		m_Target = 0;
 		if (maximum > 0)
-			m_Target = Math.Clamp(1.0 * segments * level / maximum, 0, segments);
+			m_Target = Math.Clamp(1.0 * level / maximum, 0, 1);
 
 		m_Start = GetGame().GetWorld().GetWorldTime();
 		ScriptCallQueue queue = GetGame().GetCallqueue();
@@ -63,19 +61,6 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 			queue.Remove(Hide);
 			Show(true);
 		}
-		for (int i = 0; i < 10; i++)
-		{
-			Widget bar = root.FindAnyWidget("Bar" + i);
-			if (bar)
-				bar.SetVisible(maximum == 10);
-			if (i >= 6)
-				continue;
-			Widget directBar = root.FindAnyWidget("DirectBar" + i);
-			if (directBar)
-				directBar.SetVisible(maximum == 6 && level > 0);
-		}
-		if (maximum == 0 || (maximum == 6 && level == 0))
-			m_From = 0;
 		AnimateLevel();
 		if (!refresh)
 			queue.CallLater(Hide, 2200);
@@ -108,16 +93,13 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 			return;
 		float t = Math.Clamp((GetGame().GetWorld().GetWorldTime() - m_Start) / 155.0, 0, 1);
 		m_Value = m_Target + (m_From - m_Target) * Math.Pow(1 - t, 3);
-		string prefix = "Bar";
-		if (m_Segments == 6)
-			prefix = "DirectBar";
-		for (int i = 0; i < m_Segments; i++)
+		Widget fill = root.FindAnyWidget("LevelFill");
+		if (fill)
 		{
-			Widget bar = root.FindAnyWidget(prefix + i);
-			if (bar)
-				bar.SetOpacity(Math.Clamp(m_Value - i, 0, 1));
+			FrameSlot.SetSizeX(fill, 267.0 * m_Value);
+			fill.SetVisible(m_Value > 0);
 		}
-		if (t < 1)
+		if (t < 1 && m_From != m_Target)
 			GetGame().GetCallqueue().CallLater(AnimateLevel, 16);
 	}
 
