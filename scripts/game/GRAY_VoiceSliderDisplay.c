@@ -1,7 +1,6 @@
 class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 {
 	protected bool m_LevelVisible;
-	protected SCR_VoNComponent m_Speaking;
 	protected int m_Segments;
 	protected float m_From;
 	protected float m_Value;
@@ -17,36 +16,12 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		return GRAY_VoiceSliderDisplay.Cast(hud.FindInfoDisplay(GRAY_VoiceSliderDisplay));
 	}
 
-	bool ShowLanguage(string language, SCR_VoNComponent mic)
-	{
-		Widget root = GetRootWidget();
-		if (!root)
-			return false;
-		TextWidget caption = TextWidget.Cast(root.FindAnyWidget("SpokenLanguage"));
-		if (!caption)
-			return false;
-
-		caption.SetText(language);
-		m_Speaking = null;
-		if (!language.IsEmpty())
-			m_Speaking = mic;
-		caption.SetVisible(m_Speaking != null && m_Segments != 10);
-		if (!m_LevelVisible)
-		{
-			if (m_Speaking)
-				m_Speaking.ShowDirectLevel(false);
-			else
-				Show(false);
-		}
-		return true;
-	}
-
 	bool IsRadioPreview()
 	{
 		return m_LevelVisible && m_Segments == 10;
 	}
 
-	void ShowLevel(string mode, int level, int maximum, string value, GRAY_EarRouting ear = GRAY_EarRouting.CENTER, bool transient = true, bool refresh = false)
+	void ShowLevel(string mode, int level, int maximum, string value, GRAY_EarRouting ear = GRAY_EarRouting.CENTER, bool refresh = false, string spoken = "")
 	{
 		if (refresh && !IsRadioPreview())
 			return;
@@ -58,10 +33,13 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		if (!label || !caption)
 			return;
 
-		Widget language = root.FindAnyWidget("SpokenLanguage");
+		TextWidget language = TextWidget.Cast(root.FindAnyWidget("SpokenLanguage"));
 		if (language)
-			language.SetVisible(m_Speaking != null && maximum != 10);
-		m_LevelVisible = transient;
+		{
+			language.SetText(spoken);
+			language.SetVisible(!spoken.IsEmpty());
+		}
+		m_LevelVisible = true;
 		label.SetText(mode);
 		caption.SetText(value);
 		ShowEar(root, "Left", maximum == 10, ear != GRAY_EarRouting.RIGHT);
@@ -106,7 +84,7 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		if (maximum == 0)
 			m_From = 0;
 		AnimateLevel();
-		if (transient && !refresh)
+		if (!refresh)
 			queue.CallLater(Hide, 2200);
 	}
 
@@ -155,9 +133,6 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		m_LevelVisible = false;
 		if (!GetRootWidget())
 			return;
-		if (!m_Speaking)
-			Show(false, UIConstants.FADE_RATE_DEFAULT);
-		else if (m_Segments == 10)
-			m_Speaking.ShowDirectLevel(false);
+		Show(false, UIConstants.FADE_RATE_DEFAULT);
 	}
 }

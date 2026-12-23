@@ -24,7 +24,6 @@ class Gray_VoiceSlider : ScriptComponent
 	protected int m_HudFrequency;
 	protected BaseTransceiver m_AdjustedRadio;
 	protected IEntity m_Listener;
-	protected string m_HudLanguage;
 
 	override protected void OnPostInit(IEntity owner)
 	{
@@ -217,7 +216,7 @@ class Gray_VoiceSlider : ScriptComponent
 		int whole = frequency / 1000;
 		string mhz = whole.ToString() + "." + (frequency % 1000).ToString(3);
 		if (display)
-			display.ShowLevel(mhz + " MHz", level, 10, (level * 10).ToString() + "%", RadioEar(frequency), true, refresh);
+			display.ShowLevel(mhz + " MHz", level, 10, (level * 10).ToString() + "%", RadioEar(frequency), refresh);
 	}
 
 	// The receiver provides a frequency even without a replicated speaker.
@@ -373,12 +372,7 @@ class Gray_VoiceSlider : ScriptComponent
 
 		GRAY_BabelComponent local = GRAY_BabelComponent.Cast(listener.FindComponent(GRAY_BabelComponent));
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(listener.FindComponent(SCR_VoNComponent));
-		string speaking;
 		bool observing = mic && mic.GRAY_IsSpectator();
-		if (local && mic && !observing && mic.IsTransmiting())
-			speaking = local.GRAY_Spoken();
-		UpdateLanguageHud(speaking, mic);
-
 		array<string> known;
 		if (local)
 			known = local.GRAY_Languages();
@@ -412,21 +406,8 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 	}
 
-	protected void UpdateLanguageHud(string language, SCR_VoNComponent mic = null)
-	{
-		if (language == m_HudLanguage)
-			return;
-
-		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
-		if (display && display.ShowLanguage(language, mic))
-			m_HudLanguage = language;
-	}
-
 	protected void ReleaseMix()
 	{
-		if (!m_HudLanguage.IsEmpty())
-			UpdateLanguageHud(string.Empty);
-		m_HudLanguage = string.Empty;
 		foreach (int id, GRAY_SpeakerGain entry : m_Speakers)
 			entry.Release();
 

@@ -53,7 +53,7 @@ modded class SCR_VoNComponent
 		ShowDirectLevel();
 	}
 
-	void ShowDirectLevel(bool transient = true)
+	void ShowDirectLevel()
 	{
 		int index = GetVoiceIndex();
 		if (!GetVoice())
@@ -62,8 +62,16 @@ modded class SCR_VoNComponent
 		if (!display)
 			return;
 
+		string spoken;
+		PlayerController pc = GetGame().GetPlayerController();
+		if (pc && pc.GetControlledEntity())
+		{
+			GRAY_BabelComponent babel = GRAY_BabelComponent.Cast(pc.GetControlledEntity().FindComponent(GRAY_BabelComponent));
+			if (babel)
+				spoken = babel.GRAY_Spoken();
+		}
 		string label = m_aVoices[index].GetDistance().ToString() + " m";
-		display.ShowLevel(m_aVoices[index].GetMode(), index + 1, m_aVoices.Count(), label, GRAY_EarRouting.CENTER, transient);
+		display.ShowLevel(m_aVoices[index].GetMode(), index + 1, m_aVoices.Count(), label, GRAY_EarRouting.CENTER, false, spoken);
 	}
 
 	float GRAY_Gain(vector listener, vector source)

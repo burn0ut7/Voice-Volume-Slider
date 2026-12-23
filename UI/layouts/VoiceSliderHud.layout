@@ -23,17 +23,6 @@ FrameWidgetClass {
      Color 0.018 0.021 0.023 0.86
      Size 304 60
     }
-    ImageWidgetClass "{7856A48F370ADC02}" {
-     Name "Accent"
-     Slot FrameWidgetSlot "{7856A48F370ADEBE}" {
-      OffsetLeft 0
-      OffsetTop 0
-      OffsetRight -3
-      OffsetBottom -60
-     }
-     Color 0.96 0.77 0.28 1
-     Size 3 60
-    }
     TextWidgetClass "{7856A48F370ADC03}" {
      Name "Mode"
      Slot FrameWidgetSlot "{7856A48F370ADEBF}" {

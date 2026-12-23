@@ -59,7 +59,9 @@ class GRAY_BabelComponent : ScriptComponent
 	[Attribute("", UIWidgets.Auto, "Optional unit language list. Empty inherits the faction.", category: "Voice Slider - Babel")]
 	protected ref array<string> m_aGRAYLanguages;
 
-	[RplProp()]
+	protected bool m_bLanguagePreviewPending;
+
+	[RplProp(onRplName: "GRAY_LanguageChanged")]
 	protected string m_sGRAYLanguage;
 
 	array<string> GRAY_Languages()
@@ -96,6 +98,7 @@ class GRAY_BabelComponent : ScriptComponent
 		if (current.IsEmpty() || current == GRAY_Language.Resolve(GRAY_Languages(), current, true))
 			return;
 
+		m_bLanguagePreviewPending = true;
 		if (Replication.IsServer())
 			GRAY_RequestLanguage();
 		else
@@ -115,5 +118,20 @@ class GRAY_BabelComponent : ScriptComponent
 
 		m_sGRAYLanguage = next;
 		Replication.BumpMe();
+		GRAY_LanguageChanged();
+	}
+
+	// Initial replication and other players' changes must never open the HUD.
+	protected void GRAY_LanguageChanged()
+	{
+		if (!m_bLanguagePreviewPending)
+			return;
+		m_bLanguagePreviewPending = false;
+		PlayerController pc = GetGame().GetPlayerController();
+		if (!pc || pc.GetControlledEntity() != GetOwner())
+			return;
+		SCR_VoNComponent mic = SCR_VoNComponent.Cast(GetOwner().FindComponent(SCR_VoNComponent));
+		if (mic && !mic.GRAY_IsSpectator())
+			mic.ShowDirectLevel();
 	}
 }
