@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{65BE7787F86D2008}Sounds/_SharedData/Configs/Sound/Weapons/Sound_ProjectileExplosion.conf"
+ Configurations {
+  CONFResourceClass PC {
+  }
+  CONFResourceClass XBOX_ONE : PC {
+  }
+  CONFResourceClass XBOX_SERIES : PC {
+  }
+  CONFResourceClass PS4 : PC {
+  }
+  CONFResourceClass PS5 : PC {
+  }
+  CONFResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{3CFA99DB5C0DE6F3}Sounds/_SharedData/Configs/Sound/Weapons/Sound_Weapons_Shot_Mortar.conf"
+ Configurations {
+  CONFResourceClass PC {
+  }
+  CONFResourceClass XBOX_ONE : PC {
+  }
+  CONFResourceClass XBOX_SERIES : PC {
+  }
+  CONFResourceClass PS4 : PC {
+  }
+  CONFResourceClass PS5 : PC {
+  }
+  CONFResourceClass HEADLESS : PC {
+  }
+ }
+}

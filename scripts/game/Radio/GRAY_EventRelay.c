@@ -19,7 +19,7 @@ class GRAY_EventCode
 class GRAY_EventPickup
 {
 	protected const float ATTACK_LEVEL = 0.0085;
-	protected const float IMPACT_LEVEL = 0.20;
+	protected const float IMPACT_LEVEL = 0.105;
 	protected float m_RetryAt;
 	protected ref array<float> m_Previous = {};
 	protected ref array<float> m_Peak = {};
@@ -35,7 +35,7 @@ class GRAY_EventPickup
 		switch (kind)
 		{
 			case GRAY_RelayRouting.SHOTS: return IMPACT_LEVEL;
-			case GRAY_RelayRouting.BLASTS: return 0.57;
+			case GRAY_RelayRouting.BLASTS: return 0.19;
 			case GRAY_RelayRouting.PASSES: return 0.095;
 			case GRAY_RelayRouting.STRIKES: return 0.050;
 			case GRAY_RelayRouting.CRASHES: return 0.075;
@@ -138,9 +138,9 @@ class GRAY_EventPickup
 			m_Peak[i] = 0;
 			float scale = level / 0.14;
 			if (kind == GRAY_RelayRouting.SHOTS)
-				scale = (level - 0.15) / 0.135;
+				scale = (level - 0.055) / 0.24;
 			else if (kind == GRAY_RelayRouting.BLASTS)
-				scale = level / 0.95;
+				scale = level / 0.90;
 			else if (kind == GRAY_RelayRouting.CRASHES)
 				scale = Math.Sqrt(level / 0.36);
 			else if (kind == GRAY_RelayRouting.STRUCTURES)
@@ -254,6 +254,12 @@ class GRAY_EventReturn
 	protected ref map<int, AudioHandle> m_Active = new map<int, AudioHandle>();
 	protected ref map<int, float> m_Started = new map<int, float>();
 
+	// The sender's attenuated peak drives clipping independently of listening volume.
+	protected float MicOverload(int step)
+	{
+		return Math.Clamp((step - 9.0) / 36.0, 0.0, 1.0);
+	}
+
 	void Apply(GRAY_EventCatalog catalog, int code, IEntity body, float now, float receiverGain = 1)
 	{
 		if (!body || !GRAY_EventCode.Valid(catalog, code))
@@ -272,7 +278,7 @@ class GRAY_EventReturn
 		body.GetWorldTransform(mat);
 		mat[3] = mat[3] + Vector(4, 1.6, 0);
 		AudioSystem.PlayEventInitialize(catalog.Files[i]);
-		array<string> names = {"RelayEventGain", "GRAY_ReturnLeft", "GRAY_ReturnRight"};
+		array<string> names = {"RelayEventGain", "GRAY_ReturnLeft", "GRAY_ReturnRight", "GRAY_MicOverload"};
 		int step = code >> 16;
 		// Channel gain is a power control. Keep ambient effects behind speech.
 		float eventGain = step * receiverGain / 63.0;
@@ -283,7 +289,7 @@ class GRAY_EventReturn
 			left = 0;
 		if (Ear == GRAY_EarRouting.LEFT)
 			right = 0;
-		array<float> values = {eventGain, left, right};
+		array<float> values = {eventGain, left, right, MicOverload(step)};
 		// Native sample selection needs signals the event meter cannot export.
 		// Use representative values and retain the measured event gain.
 		switch (catalog.Kind[i])

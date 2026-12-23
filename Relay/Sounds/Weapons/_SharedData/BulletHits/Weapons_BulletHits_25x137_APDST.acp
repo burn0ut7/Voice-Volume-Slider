@@ -1,5 +1,25 @@
 AudioClass {
  signals {
+  SignalClass "1910029" {
+   id 1910029
+   name "GRAY_MicOverload"
+   res "{71AF204CDA0E892D}sounds/VON/GRAY_MicOverload.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+  }
   SignalClass "1810221" {
    id 1810221
    name "GRAY_ReturnLeft"
@@ -197,8 +217,8 @@ AudioClass {
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "1500182:65" {
-       id 1500182
+      ConnectionClass "1910806:65" {
+       id 1910806
        port 65
       }
      }
@@ -206,14 +226,23 @@ AudioClass {
     ConnectionsClass "con:3" {
      id 3
      links {
-      ConnectionClass "1901078:65" {
-       id 1901078
+      ConnectionClass "1500182:65" {
+       id 1500182
        port 65
       }
      }
     }
     ConnectionsClass "con:4" {
      id 4
+     links {
+      ConnectionClass "1901078:65" {
+       id 1901078
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:5" {
+     id 5
      links {
       ConnectionClass "1902102:65" {
        id 1902102
@@ -223,12 +252,40 @@ AudioClass {
     }
    }
    pi {
-    30 0
+    62 0
    }
-   ports 4
+   ports 5
   }
  }
  filters {
+  FilterClass "1910806" {
+   id 1910806
+   name "Microphone overload"
+   version 5
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1910029:4" {
+       id 1910029
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   volume_dB -3
+   DSPObject DistortionDSPTypeClass dsp {
+    distortionType HardClipper
+    drive 35
+   }
+  }
   FilterClass "1900054" {
    id 1900054
    name "Radio low cut"
@@ -238,8 +295,8 @@ AudioClass {
    }
    DSPObject BiquadDSPTypeClass dsp {
     biquadType HighPass
-    fc 560
-    Q 0.8
+    fc 390
+    Q 0.87
    }
   }
   FilterClass "1901078" {
@@ -250,10 +307,10 @@ AudioClass {
     3 0
    }
    DSPObject CompressorDSPTypeClass dsp {
-    threshold -16
-    ratio 3
-    attack 5
-    release 110
+    threshold -22
+    ratio 6
+    attack 2
+    release 145
    }
   }
   FilterClass "1902102" {
@@ -264,7 +321,7 @@ AudioClass {
     3 0
    }
    DSPObject BiquadDSPTypeClass dsp {
-    fc 2450
+    fc 2250
     Q 0.8
    }
   }
@@ -277,8 +334,8 @@ AudioClass {
    }
    DSPObject BiquadDSPTypeClass dsp {
     biquadType BandPass
-    fc 1150
-    Q 1.05
+    fc 910
+    Q 0.96
    }
   }
   FilterClass "334870" {
