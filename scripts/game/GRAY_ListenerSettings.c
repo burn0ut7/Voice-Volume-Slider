@@ -22,7 +22,10 @@ class GRAY_ListenerSettings
 
 		JsonLoadContext json = new JsonLoadContext(false);
 		if (!json.LoadFromFile(path))
+		{
+			GRAY_VoiceLog.Warn("settings.load", "Could not read listener preferences. Using defaults.");
 			return;
+		}
 
 		int value;
 		if (json.ReadValue("direct", value))
@@ -33,7 +36,10 @@ class GRAY_ListenerSettings
 		array<string> keys = {};
 		array<int> levels = {};
 		if (!json.ReadValue("players", keys) || !json.ReadValue("levels", levels) || keys.Count() != levels.Count())
+		{
+			GRAY_VoiceLog.Warn("settings.format", "Invalid player volume list. Ignoring individual gains.");
 			return;
+		}
 
 		foreach (int index, string key : keys)
 		{
@@ -83,7 +89,7 @@ class GRAY_ListenerSettings
 		json.WriteValue("players", keys);
 		json.WriteValue("levels", levels);
 		if (!json.SaveToFile(m_File))
-			Print("Voice Slider could not save listener preferences", LogLevel.WARNING);
+			GRAY_VoiceLog.Warn("settings.save", "Could not write listener preferences.");
 	}
 }
 

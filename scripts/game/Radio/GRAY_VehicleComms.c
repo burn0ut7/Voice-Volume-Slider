@@ -309,12 +309,16 @@ modded class SCR_PlayerController
 		Resource resource = Resource.Load(prefab);
 		if (!resource || !resource.IsValid())
 		{
+			GRAY_VoiceLog.Warn("vehicle.load", prefab, GetPlayerId());
 			m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 3000;
 			return null;
 		}
 		IEntity item = GetGame().SpawnEntityPrefab(resource, body.GetWorld(), params);
 		if (!item)
+		{
+			GRAY_VoiceLog.Warn("vehicle.spawn", prefab, GetPlayerId());
 			return null;
+		}
 		BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
 		bool valid = radio && !item.FindComponent(InventoryItemComponent) && item.FindComponent(RplComponent) && endpoint && endpoint.m_bRack == rack && radio.TransceiversCount() > 0;
@@ -326,7 +330,7 @@ modded class SCR_PlayerController
 		}
 		if (!valid)
 		{
-			PrintFormat("Voice Slider requires a matching vehicle endpoint on %1", prefab, LogLevel.WARNING);
+			GRAY_VoiceLog.Warn("vehicle.invalid-endpoint", prefab, GetPlayerId());
 			m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 30000;
 			SCR_EntityHelper.DeleteEntityAndChildren(item);
 			return null;
@@ -352,6 +356,7 @@ modded class SCR_PlayerController
 		body.AddChild(item, -1, EAddChildFlags.AUTO_TRANSFORM);
 		if (item.GetParent() == body)
 			return radio;
+		GRAY_VoiceLog.Warn("vehicle.attach", prefab, GetPlayerId());
 		m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 3000;
 		SCR_EntityHelper.DeleteEntityAndChildren(item);
 		return null;

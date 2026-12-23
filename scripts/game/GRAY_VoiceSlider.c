@@ -29,6 +29,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected float m_SpectatorUntil;
 	protected float m_OrdinaryUntil;
 	protected int m_DirectMaster = -1;
+	protected int m_DirectFailures;
 	protected ref map<int, float> m_RemoteUntil;
 	protected int m_HudFrequency;
 	protected BaseTransceiver m_AdjustedRadio;
@@ -190,7 +191,8 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 
 		PreviewFrequency(mix);
-		PlayEarConfirmation(mix.Ear);
+		if (PlayEarConfirmation(mix.Ear) == AudioHandle.Invalid)
+			GRAY_VoiceLog.Warn("audio.confirm", "Could not play ear confirmation.");
 	}
 
 	// A local two-channel event keeps confirmation independent of ongoing speech.
@@ -297,13 +299,16 @@ class Gray_VoiceSlider : ScriptComponent
 		m_CleanRadio = -1;
 		if (!AudioSystem.SetVariableByName("GRAY_RadioFX", 1 - target, RADIO_ROUTE))
 		{
-			if (!AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp"))
+			if (!AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp") || !AudioSystem.SetVariableByName("GRAY_RadioFX", 1 - target, RADIO_ROUTE))
+			{
+				GRAY_VoiceLog.Warn("audio.mixer", "GRAY_RadioFX unavailable after graph initialization.");
 				return;
-			if (!AudioSystem.SetVariableByName("GRAY_RadioFX", 1 - target, RADIO_ROUTE))
-				return;
+			}
 		}
 		if (AudioSystem.SetVariableByName("GRAY_RadioClean", target, RADIO_ROUTE))
 			m_CleanRadio = target;
+		else
+			GRAY_VoiceLog.Warn("audio.mixer", "GRAY_RadioClean unavailable.");
 	}
 
 	// The radio voice bus is shared. Avoid packet-order volume flutter on overlap.
@@ -378,7 +383,13 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		float gain = direct * 0.01;
 		if (AudioSystem.SetVariableByName("GRAY_DirectMaster", gain * gain, VARIABLES))
+		{
 			m_DirectMaster = direct;
+			m_DirectFailures = 0;
+		}
+		// A newly joined client can reach this update before the graph loads.
+		else if (++m_DirectFailures >= 14)
+			GRAY_VoiceLog.Warn("audio.direct", "GRAY_DirectMaster still unavailable after 14 mixer updates.");
 	}
 
 	// The stereo bus uses channel gains. Feed each ear its final level.
@@ -398,13 +409,17 @@ class Gray_VoiceSlider : ScriptComponent
 
 		if (!AudioSystem.SetVariableByName("GRAY_RadioLeft", left, VARIABLES))
 		{
-			if (!AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp"))
+			if (!AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp") || !AudioSystem.SetVariableByName("GRAY_RadioLeft", left, VARIABLES))
+			{
+				GRAY_VoiceLog.Warn("audio.mixer", "GRAY_RadioLeft unavailable after graph initialization.");
 				return;
-			if (!AudioSystem.SetVariableByName("GRAY_RadioLeft", left, VARIABLES))
-				return;
+			}
 		}
 		if (!AudioSystem.SetVariableByName("GRAY_RadioRight", right, VARIABLES))
+		{
+			GRAY_VoiceLog.Warn("audio.mixer", "GRAY_RadioRight unavailable.");
 			return;
+		}
 
 		m_Applied = level;
 		m_AppliedEar = ear;
@@ -490,6 +505,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_DirectMaster >= 0 && m_DirectMaster != 100)
 			AudioSystem.SetVariableByName("GRAY_DirectMaster", 1, VARIABLES);
 		m_DirectMaster = -1;
+		m_DirectFailures = 0;
 		m_LastDial = null;
 		m_HudFrequency = 0;
 		m_AdjustedRadio = null;

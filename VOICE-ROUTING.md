@@ -1,5 +1,19 @@
 # Integrated Voice Volume Slider
 
+## Troubleshooting
+
+Search the affected machine's console.log for `[VoiceSlider]` around the incident time. Check the server for delivery and radio setup issues and the affected client for audio or preferences. A listen host uses the server label for both. Normal operation produces no periodic status messages.
+
+| Warning | What to check |
+| --- | --- |
+| `relay.busy` | At least 4,096 recipient deliveries of effect batches in one game-second window across all senders. Compare server frame time and outbound traffic. This is a load indicator, not a packet count or a delivery cap. |
+| `relay.limited` / `relay.invalid` | Server dropped background effects at the per-sender budget or rejected malformed event codes. Check versions on both ends. These warnings do not indicate dropped voice. |
+| `vehicle.*` / `spectator.*` | Check the named prefab and the failing stage, including components, radio type, attachment or inventory support. |
+| `voice.signal` / `audio.*` | Check the character signals, loaded mixer graph or ear confirmation resource. Direct master warnings require 14 consecutive failed updates to allow for startup. |
+| `settings.*` | Check the local VoiceSlider.json file, format and write access. |
+
+Each issue prints at most once per 60 seconds per process. A later recurrence includes the number suppressed since the last line. Counts combine all players for that issue. The optional slot is the current session player number for the displayed occurrence. The logger sends no network messages and records no voice, radio keys, names or account IDs.
+
 ## Vehicle communications
 
 Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compartments. Vehicles without the component keep their normal voice behavior. The server attaches radio components to eligible characters and removes them when access ends. These devices have no inventory item, mesh, pickup action or equipment slot. The local controller adds the transceivers directly to G and skips the stock empty segment on vehicle menus. Personal radios keep normal inventory behavior.

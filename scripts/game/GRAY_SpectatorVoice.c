@@ -55,18 +55,25 @@ modded class SCR_VoNComponent
 		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(body.FindComponent(InventoryStorageManagerComponent));
 		Resource resource = Resource.Load(prefab);
 		if (!inventory || !resource || !resource.IsValid())
+		{
+			GRAY_VoiceLog.Warn("spectator.inventory-or-resource", prefab);
 			return false;
+		}
 
 		EntitySpawnParams params = new EntitySpawnParams();
 		params.TransformMode = ETransformMode.WORLD;
 		params.Transform[3] = body.GetOrigin();
 		IEntity item = GetGame().SpawnEntityPrefab(resource, body.GetWorld(), params);
 		if (!item)
+		{
+			GRAY_VoiceLog.Warn("spectator.spawn", prefab);
 			return false;
+		}
 		BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
 		RplComponent node = RplComponent.Cast(item.FindComponent(RplComponent));
 		if (!radio || !node || node.Id() == RplId.Invalid() || radio.TransceiversCount() < 1)
 		{
+			GRAY_VoiceLog.Warn("spectator.invalid-radio", prefab);
 			SCR_EntityHelper.DeleteEntityAndChildren(item);
 			return false;
 		}
@@ -76,6 +83,7 @@ modded class SCR_VoNComponent
 		radio.SetPower(true);
 		if (!inventory.TryInsertItem(item))
 		{
+			GRAY_VoiceLog.Warn("spectator.insert", prefab);
 			SCR_EntityHelper.DeleteEntityAndChildren(item);
 			return false;
 		}

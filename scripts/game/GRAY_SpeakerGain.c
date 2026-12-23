@@ -18,6 +18,8 @@ class GRAY_SpeakerGain
 		m_Signals = SignalsManagerComponent.Cast(body.FindComponent(SignalsManagerComponent));
 		if (m_Signals)
 			m_Signal = m_Signals.AddOrFindSignal("IsInPlayerVehicle");
+		if (m_Signal < 0)
+			GRAY_VoiceLog.Warn("voice.signal", "Character missing IsInPlayerVehicle signal. Check character prefab.", GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(body));
 	}
 
 	static float Encode(float gain, bool unknown, bool vehicle, int percent = 100)

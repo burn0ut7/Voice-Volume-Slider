@@ -343,7 +343,10 @@ modded class SCR_PlayerController
 		if (!s_RelayCatalog)
 			s_RelayCatalog = new GRAY_EventCatalog();
 		if (!GRAY_RelayBatch.Valid(s_RelayCatalog, a, b, c, d))
+		{
+			GRAY_VoiceLog.Warn("relay.invalid", "Rejected invalid effect batch. Check addon versions.", GetPlayerId());
 			return;
+		}
 		RplComponent node = RplComponent.Cast(Replication.FindItem(radioId));
 		if (!node || !node.GetEntity())
 			return;
@@ -367,7 +370,10 @@ modded class SCR_PlayerController
 		if (!m_Admitted)
 			m_Admitted = new GRAY_RelayBudget();
 		if (!m_Admitted.Admit(now, GRAY_RelayBatch.Count(a, b, c, d)))
+		{
+			GRAY_VoiceLog.Warn("relay.limited", "Dropped effects at the sender limit of 16 batches or 32 effects per second.", GetPlayerId());
 			return;
+		}
 
 		GRAY_RelayMessage msg = new GRAY_RelayMessage();
 		msg.Sender = GetPlayerId();
@@ -377,6 +383,7 @@ modded class SCR_PlayerController
 		msg.D = d;
 		msg.SetEncryptionKey(radio.GetEncryptionKey());
 		tx.BeginTransmission(msg);
+		GRAY_VoiceLog.RelayTraffic(now, msg.Delivered.Count());
 	}
 
 	void RelayReceive(int id, BaseTransceiver channel, int freq)
