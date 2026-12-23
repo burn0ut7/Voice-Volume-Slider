@@ -217,24 +217,39 @@ class GRAY_RadioExperiment
 	//------------------------------------------------------------------------------------------------
 	float ModelMargin(float loss)
 	{
-		float margin = Power + Gain - loss - Threshold;
+		return BudgetMargin(loss, Budget);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A larger budget relaxes sensitivity but cannot defeat a stronger co-channel signal.
+	float BudgetMargin(float loss, int budget)
+	{
+		float margin = Power + Gain - loss - Threshold + (budget - Budget);
 		if (Rival)
 			margin = Math.Min(margin, Power + Gain - loss - RivalPower - 6);
 		return margin;
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static float Clarity(float margin, bool wasOpen, bool keyed)
+	{
+		if (keyed || !CanReceive(margin, wasOpen))
+			return 0;
+		return Math.Clamp(margin / 18, 0, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool CanReceive(float margin, bool wasOpen)
+	{
+		return margin >= 3 || (wasOpen && margin >= 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Squelch(bool reset)
 	{
-		if (reset || !Open)
-			Open = Margin >= 3;
-		else
-			Open = Margin >= 0;
-		if (Duplex)
-			Open = false;
-		Quality = 0;
-		if (Open)
-			Quality = Math.Clamp(Margin / 18, 0, 1);
+		bool wasOpen = !reset && Open;
+		Open = !Duplex && CanReceive(Margin, wasOpen);
+		Quality = Clarity(Margin, wasOpen, Duplex);
 	}
 }
 #endif

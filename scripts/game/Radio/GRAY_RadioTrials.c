@@ -1,0 +1,336 @@
+#ifdef ENABLE_DIAG
+// One immutable comparison at the start of a received burst, or the current
+// virtual path. A fresh gate has no hysteresis from a previous transmission.
+class GRAY_RadioTrial
+{
+	int Sender;
+	int KHz;
+	float Native = -1;
+	float First;
+	float Last;
+	float Delay = -1;
+	float Tick = -1;
+	int Cost;
+	int Count;
+	int Queue;
+	string State = "Queued";
+	string Model;
+	int Setup;
+	int Segments;
+	float Distance;
+	float PathLoss;
+	float CoverLoss;
+	float Power;
+	float NoiseFloor;
+	float MarginA;
+	float MarginB;
+	float QualityA;
+	float QualityB;
+	bool Keyed;
+	int Plays;
+	string Verdict;
+
+	//------------------------------------------------------------------------------------------------
+	void Compare(GRAY_RadioExperiment link, GRAY_RadioPath path, int setup)
+	{
+		Model = GRAY_RadioExperiment.Name(link.Model);
+		Setup = setup;
+		Segments = path.Segments;
+		Distance = path.Distance;
+		PathLoss = link.PathLoss;
+		CoverLoss = link.CoverLoss;
+		Power = link.Power;
+		NoiseFloor = link.NoiseFloor;
+		Keyed = link.Duplex;
+		MarginA = link.BudgetMargin(PathLoss, 82);
+		MarginB = link.BudgetMargin(PathLoss, 92);
+		QualityA = GRAY_RadioExperiment.Clarity(MarginA, false, Keyed);
+		QualityB = GRAY_RadioExperiment.Clarity(MarginB, false, Keyed);
+		State = "Ready";
+		if (link.Clutter == GRAY_RadioCover.AUTO_RX && (link.AutoCover == GRAY_RadioCover.UNKNOWN || link.AutoCover == GRAY_RadioCover.PENDING))
+			State = "No cover";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Never improve an observed signal or multiply two distance fades.
+	float Preview(float quality)
+	{
+		if (Native >= 0)
+			return Math.Min(Native, quality);
+		return quality;
+	}
+}
+
+class GRAY_RadioTrials
+{
+	static const int PANEL = 9;
+	static const int HISTORY = 32;
+	static const int LIMIT = 16;
+	static const ResourceName SAMPLE = "{B774882597167832}sounds/VON/GRAY_RadioSample.acp";
+	static const ResourceName METER = "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf";
+	protected ref GRAY_RadioExperiment m_Link = new GRAY_RadioExperiment();
+	protected ref GRAY_RadioPath m_Path = new GRAY_RadioPath();
+	protected ref GRAY_RadioTrial m_Virtual = new GRAY_RadioTrial();
+	protected AudioHandle m_Handle = AudioHandle.Invalid;
+	protected GRAY_RadioTrial m_Playing;
+	protected int m_iChoice;
+	protected int m_iStarted;
+	protected int m_iUntimed;
+	ref array<ref GRAY_RadioTrial> Starts = {};
+	int Pending;
+	int Dropped;
+	int MaxQueue;
+	string Result;
+	float Peak;
+
+	//------------------------------------------------------------------------------------------------
+	void Observe(int sender, int khz, float nativeQ, float now)
+	{
+		for (int i = Starts.Count() - 1; i >= 0; i--)
+		{
+			GRAY_RadioTrial row = Starts[i];
+			if (row.Sender == sender && row.KHz == khz)
+			{
+				if (now - row.Last >= 1500)
+					break;
+				row.Last = now;
+				row.Count++;
+				return;
+			}
+		}
+		if (Pending >= LIMIT || m_iUntimed >= HISTORY)
+		{
+			Dropped++;
+			return;
+		}
+		if (Starts.Count() == HISTORY)
+			Starts.RemoveOrdered(0);
+		GRAY_RadioTrial first = new GRAY_RadioTrial();
+		first.First = now;
+		first.Last = now;
+		first.Count = 1;
+		first.Sender = sender;
+		first.KHz = khz;
+		first.Native = nativeQ;
+		first.Queue = ++Pending;
+		MaxQueue = Math.Max(MaxQueue, Pending);
+		m_iUntimed++;
+		Starts.Insert(first);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Compare against the actual diagnostic tick in the same run.
+	void MarkTick(float now)
+	{
+		while (m_iUntimed > 0)
+		{
+			GRAY_RadioTrial row = Starts[Starts.Count() - m_iUntimed];
+			row.Tick = now - row.First;
+			m_iUntimed--;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Dequeue one start per frame outside OnReceive. Use observed kHz even
+	// if a test frequency overrides the normal profile. No ongoing player scan.
+	void Advance(IEntity body, float now, int cover)
+	{
+		if (!Pending)
+			return;
+		GRAY_RadioTrial row = Starts[Starts.Count() - Pending];
+		Pending--;
+		row.Delay = now - row.First;
+		if (row.Delay >= 1500)
+		{
+			row.State = "Expired";
+			return;
+		}
+		int start = System.GetTickCount();
+		IEntity speaker = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
+		if (!speaker)
+		{
+			row.State = "No body";
+			return;
+		}
+		vector tx = speaker.GetOrigin();
+		vector rx = body.GetOrigin();
+		vector delta = tx - rx;
+		delta[1] = 0;
+		if (delta.LengthSq() < 4)
+		{
+			row.State = "Under 2 m";
+			return;
+		}
+		int setup = m_Link.Configure();
+		m_Link.AutoCover = cover;
+		m_Path.Sample(body.GetWorld(), tx, rx, GRAY_RadioDiagnostics.Limit(), m_Link.Reflection != 0);
+		m_Path.Analyze(tx[1] + GRAY_RadioDiagnostics.TxHeight(), rx[1] + GRAY_RadioDiagnostics.RxHeight());
+		float mhz = row.KHz * 0.001;
+		m_Path.Tune(mhz);
+		m_Link.Evaluate(m_Path, mhz, 82, DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODEL));
+		row.Compare(m_Link, m_Path, setup);
+		row.Cost = System.GetTickCount(start);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_RadioTrial Select(bool live, bool valid, GRAY_RadioExperiment link, GRAY_RadioPath path, int setup)
+	{
+		if (live)
+		{
+			int index = Starts.Count() - 1 - DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REVIEW);
+			if (index < 0)
+				return null;
+			return Starts[index];
+		}
+		if (!valid)
+			return null;
+		int khz = Math.Round(link.MHz * 1000);
+		if (m_Virtual.KHz != khz || m_Virtual.Setup != setup || m_Virtual.Model != GRAY_RadioExperiment.Name(link.Model) || m_Virtual.PathLoss != link.PathLoss || m_Virtual.MarginA != link.BudgetMargin(link.PathLoss, 82))
+			m_Virtual = new GRAY_RadioTrial();
+		m_Virtual.KHz = khz;
+		m_Virtual.Compare(link, path, setup);
+		return m_Virtual;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Stop()
+	{
+		if (m_Handle != AudioHandle.Invalid)
+			AudioSystem.TerminateSound(m_Handle);
+		m_Handle = AudioHandle.Invalid;
+		m_Playing = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Monitor()
+	{
+		if (m_Handle == AudioHandle.Invalid)
+			return;
+		// Ignore residual samples from a just-replaced preview.
+		int age = System.GetTickCount(m_iStarted);
+		if (age < 75)
+			return;
+		Peak = Math.Max(Peak, AudioSystem.GetVariableValue("GRAY_SampleLevel", METER));
+		if (Peak > 0 && m_Playing)
+		{
+			m_Playing.Plays |= 1 << m_iChoice;
+			m_Playing = null;
+		}
+		// This non-spatial event can meter throughout while IsSoundPlayed returns false.
+		// Both sources end on their own. Release the handle after the sample tail.
+		if (age >= 2500)
+		{
+			Stop();
+			if (Peak <= 0)
+				Result = "No meter output";
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Play(GRAY_RadioTrial row, IEntity body, int choice)
+	{
+		Stop();
+		Peak = 0;
+		Result = "No reading";
+		if (!row)
+			return;
+		float q = 1;
+		string labels[4] = {"A", "B", "Native", "Clear"};
+		if (choice < 2)
+		{
+			if (row.State != "Ready")
+			{
+				Result = row.State;
+				return;
+			}
+			float clarity = row.QualityA;
+			if (choice == 1)
+				clarity = row.QualityB;
+			if (clarity <= 0)
+			{
+				Result = labels[choice] + " closed   /   silent";
+				row.Plays |= 1 << choice;
+				return;
+			}
+			q = row.Preview(clarity);
+		}
+		else if (choice == 2)
+		{
+			if (row.Native < 0)
+			{
+				Result = "No native reading";
+				return;
+			}
+			q = row.Native;
+		}
+		vector mat[4];
+		body.GetWorldTransform(mat);
+		array<string> names = {"TransmissionQuality"};
+		array<float> values = {q};
+		m_Handle = AudioSystem.PlayEvent(SAMPLE, "GRAY_RADIO_SAMPLE", mat, names, values);
+		if (m_Handle == AudioHandle.Invalid)
+		{
+			Result = "Playback failed";
+			return;
+		}
+		m_iStarted = System.GetTickCount();
+		Result = labels[choice] + "   Q " + q.ToString(-1, 3);
+		m_Playing = row;
+		m_iChoice = choice;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Rate(GRAY_RadioTrial row)
+	{
+		if (!row || (row.Plays & 3) != 3)
+		{
+			Result = "Try A and B first";
+			return;
+		}
+		string choices[5] = {"A", "B", "Tie", "Neither", ""};
+		row.Verdict = choices[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_PREFERENCE)];
+		Result = "Choice set";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string Export(float now, bool live, GRAY_RadioTrial selected)
+	{
+		int count = 1;
+		if (live)
+			count = Starts.Count();
+		else if (!selected)
+			count = 0;
+		if (count == 0)
+			return "No trials";
+		string filename = "$profile:RadioTrials.csv";
+		bool header = !FileIO.FileExists(filename);
+		FileHandle file = FileIO.OpenFile(filename, FileMode.APPEND);
+		if (!file)
+			return "Write failed";
+		if (header)
+			file.WriteLine("export_s,live,age_ms,khz,callbacks,native_q,queue_depth,first_wait_ms,tick_wait_ms,scan_ms,status,model,setup,segments,distance_m,loss_db,keyed,margin_a_db,margin_b_db,raw_a,raw_b,preview_a,preview_b,played_mask,choice,dropped");
+		for (int i = 0; i < count; i++)
+		{
+			GRAY_RadioTrial row = selected;
+			if (live)
+				row = Starts[i];
+			string line = string.Format("%1,%2,", now * 0.001, live);
+			if (live)
+				line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,", now - row.First, row.KHz, row.Count, row.Native, row.Queue, row.Delay, row.Tick, row.Cost);
+			else
+				line += "," + row.KHz.ToString() + ",,,,,,,";
+			line += row.State + ",";
+			if (row.State == "Ready")
+			{
+				line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,", row.Model, row.Setup, row.Segments, row.Distance, row.PathLoss, row.Keyed, row.MarginA, row.MarginB);
+				line += string.Format("%1,%2,%3,%4,", row.QualityA, row.QualityB, row.Preview(row.QualityA), row.Preview(row.QualityB));
+			}
+			else
+				line += ",,,,,,,,,,,,";
+			file.WriteLine(line + string.Format("%1,%2,%3", row.Plays, row.Verdict, Dropped));
+		}
+		file.Close();
+		return "Saved   " + count.ToString();
+	}
+}
+#endif

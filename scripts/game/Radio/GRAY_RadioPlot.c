@@ -82,6 +82,109 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void Listening(GRAY_RadioTrials trials, GRAY_RadioTrial row, bool live, bool held, int sample, string saved)
+	{
+		if (!Begin(GRAY_RadioTrials.PANEL, 480))
+			return;
+		Text(18, 12, "RADIO   /   LISTENING TEST", GOLD, 17, 1);
+		Text(377, 13, saved, BLUE, 15);
+		string origin = "Virtual path";
+		if (live)
+			origin = "First callback";
+		if (held)
+			origin += "   /   HOLD";
+		Text(18, 44, origin, WHITE, 18, 1);
+		if (!row)
+		{
+			string prompt = "Aim at a path or move away from the pin.";
+			if (live)
+				prompt = "Select Latest and wait for a radio start.";
+			Text(18, 122, prompt, WHITE, 20, 1);
+			Text(18, 160, "For a virtual link, set Source to Look ahead.", MUTED);
+			Text(18, 212, "Use the Listening test menu to compare the same", MUTED);
+			Text(18, 236, "local voice sample at two receiver settings.", MUTED);
+			Text(18, 417, trials.Result, BLUE);
+			m_Canvas.SetDrawCommands(m_aCommands);
+			return;
+		}
+		string label = (row.KHz * 0.001).ToString(-1, 1) + " MHz";
+		if (live)
+			label = "#" + row.Sender.ToString() + "    /    " + label;
+		Text(232, 44, label, WHITE, 18, 1);
+		if (row.State == "Ready")
+			Text(18, 73, string.Format("%1    /    %2 m    /    %3 dB path loss", row.Model, Math.Round(row.Distance), row.PathLoss.ToString(-1, 1)), MUTED);
+		else
+			Text(18, 73, row.State + "    /    No prediction", GOLD);
+		if (row.Native >= 0)
+			Text(374, 74, "Native   " + row.Native.ToString(-1, 3), GOLD, 15, 1);
+		Box(16, 105, 488, 1, RULE);
+		Text(18, 115, "BUDGET", MUTED, 14, 1);
+		Text(147, 115, "MARGIN", MUTED, 14, 1);
+		Text(260, 115, "MODEL Q", MUTED, 14, 1);
+		Text(375, 115, "SAMPLE Q", MUTED, 14, 1);
+		TrialLine(142, "A    82 dB", row, row.MarginA, row.QualityA, sample == 0);
+		TrialLine(184, "B    92 dB", row, row.MarginB, row.QualityB, sample == 1);
+		if (live)
+		{
+			Text(18, 231, "Sample Q cannot exceed the first native reading.", MUTED, 15);
+			string speed = "Waiting for measurement";
+			if (row.Delay >= 0 && row.Tick >= 0)
+				speed = string.Format("First wait   %1 ms     /     Tick wait   %2 ms     /     Work   %3", Math.Round(row.Delay), Math.Round(row.Tick), Duration(row.Cost));
+			Text(18, 258, speed, WHITE, 16, 1);
+			Text(18, 283, string.Format("Starts   %1     /     Peak queue   %2     /     Skipped   %3", trials.Starts.Count(), trials.MaxQueue, trials.Dropped), MUTED, 15);
+		}
+		else
+		{
+			Text(18, 236, "Fresh squelch opens at +3 dB. Closed is silent.", MUTED);
+			if (held && row.State == "Ready")
+				Text(18, 269, string.Format("Cover   %1 dB     /     TX   %2 dBm     /     Noise   %3 dBm", row.CoverLoss, row.Power.ToString(-1, 1), row.NoiseFloor), WHITE);
+			else
+				Text(18, 269, "Hold the path before comparing samples.", MUTED);
+		}
+		Box(16, 312, 488, 1, RULE);
+		string names[4] = {"A   82 dB", "B   92 dB", "Native", "Clear"};
+		Text(18, 326, "Selected    /    " + names[sample], BLUE, 18, 1);
+		string vote = row.Verdict;
+		if (vote == "")
+			vote = "Unrated";
+		Text(347, 327, "Choice   " + vote, WHITE, 16, 1);
+		Text(18, 359, "Last action", MUTED, 15);
+		Text(119, 358, trials.Result);
+		Text(347, 359, "Peak   " + trials.Peak.ToString(-1, 4), MUTED, 15);
+		Text(18, 402, "Listening test menu   /   Play sample, then Record choice.", WHITE, 15);
+		Text(18, 431, "Save CSV now with Listening test selected.", MUTED, 15);
+		m_Canvas.SetDrawCommands(m_aCommands);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TrialLine(int y, string label, GRAY_RadioTrial row, float margin, float quality, bool selected)
+	{
+		if (selected)
+		{
+			Box(12, y - 4, 496, 36, 0xFF263A4A);
+			Box(12, y - 4, 3, 36, BLUE);
+		}
+		Text(22, y, label, WHITE, 19, 1);
+		if (row.State != "Ready")
+		{
+			Text(147, y, "Unavailable", MUTED, 18);
+			return;
+		}
+		Text(147, y, margin.ToString(-1, 1) + " dB", WHITE, 18);
+		if (quality <= 0)
+		{
+			string reason = "Closed";
+			if (row.Keyed)
+				reason = "Keyed";
+			Text(260, y, reason, CLOSED, 18, 1);
+			Text(375, y, "Silent", CLOSED, 18, 1);
+			return;
+		}
+		Text(260, y, quality.ToString(-1, 3), WHITE, 18);
+		Text(375, y, row.Preview(quality).ToString(-1, 3), OPEN, 19, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Reception(GRAY_RadioTraffic traffic, float now, bool held, string exportState)
 	{
 		if (!Begin(8, 416))

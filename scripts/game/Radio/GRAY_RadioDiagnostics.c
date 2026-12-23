@@ -25,16 +25,23 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_BOUNCE,
 	GRAY_RADIO_NOISE,
 	GRAY_RADIO_RIVAL,
-	GRAY_RADIO_DUPLEX
+	GRAY_RADIO_DUPLEX,
+	GRAY_RADIO_TRIALS,
+	GRAY_RADIO_REVIEW,
+	GRAY_RADIO_SAMPLE,
+	GRAY_RADIO_PLAY,
+	GRAY_RADIO_PREFERENCE,
+	GRAY_RADIO_RATE
 }
 
-// One diagnostic link on the local listener. No audio, radio or network writes.
+// Local diagnostics. Only a manual listening test starts a separate sound.
 class GRAY_RadioDiagnostics
 {
 	protected ref GRAY_RadioPath m_Path = new GRAY_RadioPath();
 	protected ref GRAY_RadioPlot m_Plot = new GRAY_RadioPlot();
 	protected ref GRAY_RadioStudy m_Study = new GRAY_RadioStudy();
 	protected ref GRAY_RadioTraffic m_Traffic;
+	protected ref GRAY_RadioTrials m_Trials;
 	protected ref GRAY_RadioCover m_CoverRequest;
 	protected float m_fCoverDue;
 	protected int m_iSetup;
@@ -74,10 +81,17 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TX, "", "TX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RX, "", "RX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DETAIL, "", "Terrain segments", menu, "128,64,256");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage,Reception");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage,Reception,Listening test");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RADIUS, "", "Coverage radius (m)", menu, "1000,500,2000,5000");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception,Listening test");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SAVE, "", "Save CSV now", menu);
+		string trials = "Listening test";
+		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_TRIALS, trials, menu);
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REVIEW, "", "Received start", trials, "Latest,Previous,2 back,3 back");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_SAMPLE, "", "Sample", trials, "A 82 dB,B 92 dB,Native,Clear");
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_PLAY, "", "Play sample", trials);
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PREFERENCE, "", "Preference", trials, "A,B,Tie,Neither,Clear vote");
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_RATE, "", "Record choice", trials);
 		string conditions = "Radio conditions";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_CONDITIONS, conditions, menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_POWER, "", "TX power", conditions, "1 W,0.1 W,5 W,25 W");
@@ -95,6 +109,14 @@ class GRAY_RadioDiagnostics
 	//------------------------------------------------------------------------------------------------
 	void Close()
 	{
+		if (m_Trials)
+			m_Trials.Stop();
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_RATE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_PREFERENCE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_PLAY);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_SAMPLE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REVIEW);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_TRIALS);
 		m_Plot.Close();
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_POWER);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_RETURN);
@@ -134,6 +156,8 @@ class GRAY_RadioDiagnostics
 
 		float now = GetGame().GetWorld().GetWorldTime();
 		m_Traffic.Observe(sender, frequency, quality, now);
+		if (m_Trials && m_iPanel == GRAY_RadioTrials.PANEL)
+			m_Trials.Observe(sender, frequency, quality, now);
 		if (m_iSender != sender || m_iKHz != frequency || now >= m_fExpires)
 			m_bOpen = false;
 		if (m_iSender != sender || m_iKHz != frequency || m_fQuality != quality)
@@ -152,6 +176,11 @@ class GRAY_RadioDiagnostics
 		if (mode != m_iMode)
 		{
 			m_iMode = mode;
+			if (m_Trials)
+				m_Trials.Stop();
+			m_Trials = null;
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_PLAY, 0);
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_RATE, 0);
 			m_Traffic = null;
 			if (mode == 2)
 				m_Traffic = new GRAY_RadioTraffic();
@@ -173,11 +202,20 @@ class GRAY_RadioDiagnostics
 		}
 		if (!mode)
 		{
+			if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_PLAY))
+				DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_PLAY, 0);
+			if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_RATE))
+				DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_RATE, 0);
 			if (DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_SAVE))
 				DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_SAVE, 0);
 			return;
 		}
 
+		if (m_Trials)
+		{
+			m_Trials.Monitor();
+			m_Trials.Advance(body, now, m_Study.Link.AutoCover);
+		}
 		if (now >= m_fNext)
 		{
 			m_fNext = now + 250;
@@ -196,7 +234,7 @@ class GRAY_RadioDiagnostics
 	//------------------------------------------------------------------------------------------------
 	protected void Present()
 	{
-		if (m_iPanel == 8)
+		if (m_iPanel == 8 || m_iPanel == GRAY_RadioTrials.PANEL)
 			return;
 		m_Plot.Show(m_Path, m_sSource, m_Study, m_bHeld, m_iPanel, m_iLastMs);
 	}
@@ -305,7 +343,33 @@ class GRAY_RadioDiagnostics
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void FinishTraffic(float now, string reason, int save)
+	static int Limit()
+	{
+		int limits[3] = {128, 64, 256};
+		return limits[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_DETAIL)];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float TxHeight()
+	{
+		return Height(DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_TX));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float RxHeight()
+	{
+		return Height(DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RX));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static float Height(int preset)
+	{
+		float heights[5] = {1.5, 0.5, 3, 10, 30};
+		return heights[preset];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FinishTraffic(IEntity body, float now, string reason, int save, bool valid)
 	{
 		if (m_Traffic)
 			m_Traffic.Finish(now, m_iSender, m_iKHz, reason, m_Study.Link);
@@ -317,6 +381,26 @@ class GRAY_RadioDiagnostics
 		}
 		if (m_iPanel == 8)
 			m_Plot.Reception(m_Traffic, now, m_bHeld, m_Study.ExportState);
+		if (m_Trials)
+			m_Trials.MarkTick(now);
+		if (m_iPanel != GRAY_RadioTrials.PANEL)
+			return;
+		bool live = m_iMode == 2;
+		GRAY_RadioTrial row = m_Trials.Select(live, valid, m_Study.Link, m_Path, m_iSetup);
+		int sample = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_SAMPLE);
+		if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_PLAY))
+		{
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_PLAY, 0);
+			m_Trials.Play(row, body, sample);
+		}
+		if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_RATE))
+		{
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_RATE, 0);
+			m_Trials.Rate(row);
+		}
+		if (save == 5)
+			m_Study.ExportState = m_Trials.Export(now, live, row);
+		m_Plot.Listening(m_Trials, row, live, m_bHeld, sample, m_Study.ExportState);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -342,6 +426,20 @@ class GRAY_RadioDiagnostics
 		if (save == 3)
 			m_Study.ExportHistory(now);
 		bool switched = panel != m_iPanel;
+		if (panel == GRAY_RadioTrials.PANEL)
+		{
+			if (!m_Trials)
+				m_Trials = new GRAY_RadioTrials();
+		}
+		else
+		{
+			if (switched && m_Trials)
+				m_Trials.Stop();
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_PLAY, 0);
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_RATE, 0);
+			if (save == 5)
+				m_Study.ExportState = "Use test panel";
+		}
 		if (hold != m_bHeld || panel != m_iPanel)
 			m_bDirty = true;
 		m_iPanel = panel;
@@ -354,8 +452,8 @@ class GRAY_RadioDiagnostics
 				if (save == 1 || save == 2)
 					m_Study.ExportState = "No path";
 				m_bHeld = false;
-				FinishTraffic(now, reason, save);
-				if (panel != 8 && (previous != m_sSource || m_bValid || m_bDirty || save))
+				FinishTraffic(body, now, reason, save, false);
+				if (panel != 8 && panel != GRAY_RadioTrials.PANEL && (previous != m_sSource || m_bValid || m_bDirty || save))
 					m_Plot.Status(m_sSource, panel, m_Study.ExportState);
 				m_bCallback = false;
 				ResetCover();
@@ -373,9 +471,7 @@ class GRAY_RadioDiagnostics
 			mhz = m_iKHz * 0.001;
 		int budget = 82 + 10 * DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_BUDGET);
 		int model = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODEL);
-		int limits[3] = {128, 64, 256};
-		int limit = limits[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_DETAIL)];
-		float heights[5] = {1.5, 0.5, 3, 10, 30};
+		int limit = Limit();
 		int start = System.GetTickCount();
 		bool sampled = m_Path.NeedsTerrain(m_vStart, m_vEnd, limit);
 		if (sampled)
@@ -383,8 +479,8 @@ class GRAY_RadioDiagnostics
 		float tx = m_vStart[1];
 		if (m_iMode == 3)
 			tx = m_Path.Ground[0];
-		tx += heights[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_TX)];
-		float rx = m_vEnd[1] + heights[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RX)];
+		tx += TxHeight();
+		float rx = m_vEnd[1] + RxHeight();
 		bool receiverChanged = Math.AbsFloat(rx - m_Path.Listener[1]) > 0.1;
 		bool moved = sampled || Math.AbsFloat(tx - m_Path.Source[1]) > 0.1 || receiverChanged;
 		if (moved)
@@ -423,7 +519,7 @@ class GRAY_RadioDiagnostics
 			reason = "No cover";
 		else if (nativeQ < 0)
 			reason = "Test MHz";
-		FinishTraffic(now, reason, save);
+		FinishTraffic(body, now, reason, save, true);
 		int radii[4] = {1000, 500, 2000, 5000};
 		int radius = radii[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RADIUS)];
 		bool update = changed || moved || switched || !m_bValid || coverChanged;

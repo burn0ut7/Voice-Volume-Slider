@@ -1,6 +1,6 @@
 # Radio propagation experiment
 
-This is a local diagnostic in builds with `ENABLE_DIAG`. It predicts direct-path loss independently of native reception. It changes no audio, channels, reach, recipient lists or network traffic.
+This is a local diagnostic in builds with `ENABLE_DIAG`. It predicts direct-path loss independently of native reception. Only **Play sample** starts a local sound. Live speech, channels, reach, recipients and network traffic stay unchanged.
 
 ## Try it
 
@@ -27,6 +27,7 @@ With a controlled character, open **GameCode → Radio propagation** in the engi
 | Receiver | Toggle one condition at a time | Read down from TX power through signed gains and losses to required RX power. Compare both directions and check the limiting factor. |
 | History | Change height, switch models or move past a crest | Green shows predicted clarity. Gold requires a fresh eligible callback at the observed frequency with both bodies resolved and Hold off. Blank means missing data. Series can span settings and different speakers. Peak calculation and scan counters cover the source session. The graph shows up to 30 s. |
 | Reception | Use Last receive with Test MHz on Auto and Hold off | The latest eight rows remain visible after speech ends. Compare native quality with the prediction, even if only one is available. |
+| Listening test | Hold a virtual path, or select Last receive before someone keys a radio | Compare a stock voice sample through two squelch settings. Check the first callback, the time to evaluate it and the actual quality used for playback. |
 | Coverage | Stop moving and compare models at one TX | Automatic hold, north up, TX at the white center. Each cell predicts a receiver above local terrain. Radius is half the width along each axis. Four cells per frame, 157 frames to finish. Percentage counts the 624 off-center cells at or above +3 dB. Header and world trace still describe the original link. |
 
 Coverage and sweep report potential margin, including any selected rival. A keyed receiver stays closed even with positive margin. Coverage is a sampled square, independent of native delivery range. It omits the time between frame slices from its accumulated calculation time. Leave Coverage to resume tracking unless Hold is enabled.
@@ -58,6 +59,17 @@ Each row groups one sender on one frequency between diagnostic ticks. The blue l
 
 The three totals count callbacks since source selection, including older rows that have rolled out of view. Paired counts callbacks in rows with a prediction, including closed links. No body covers only the selected link at measurement time. There is no body lookup for other links. There are at most 16 distinct sender and frequency pairs per tick. Extra callbacks on further pairs are counted as skipped. The receiver does no extra terrain work for this table. It cannot infer lost packets from silence or identify a relay hop from the sender ID alone.
 
+### Listening test
+
+1. Select **Source → Look ahead** and **Panel → Listening test**. Face a ridge, then enable **Hold path**. A and B always use 82 and 92 dB, regardless of the profile budget. The held panel shows the cover loss, TX power and noise floor. For an easy contrast, look for a path near 73 dB and add **Cabin 8 dB** under Radio conditions.
+2. Open the **Listening test** submenu. Choose **Sample → A 82 dB** and toggle **Play sample**. Repeat with **B 92 dB**. Both play the same English radio protocol phrase using a separate local event, stock VoN quality signal, speech filters and noise. A closed gate creates no sound. Clear uses Q 1 through the radio filters. Native uses an observed Q and is unavailable on virtual paths.
+3. Choose **Preference** and toggle **Record choice**. Each budget must first have produced meter output or deliberately closed. The choice belongs to that reading. Changing a virtual path or its conditions can clear the choice. Export before moving. To remove a choice, select **Clear vote** and record it.
+4. Select **CSV contents → Listening test** and toggle **Save CSV now** with this panel visible. A virtual export saves the current comparison. A live export includes up to 32 recent starts. **Record choice** by itself does not write a file.
+
+For live traffic, select **Last receive** and this panel before the call, with Hold off. Review **Latest**, **Previous**, **2 back** or **3 back** after the speakers finish. New starts move those relative positions. Entering another panel pauses new start collection. Changing source or replacing the listener clears the trial records. Listening uses the observed frequency and the model and conditions at evaluation time. The normal profile and world trace still follow the latest link, even when reviewing an older start. Native playback reproduces the measured quality on a reference phrase. No received speech is recorded or replayed.
+
+Both budgets make a fresh +3 dB gate decision. A larger budget can improve sensitivity but cannot overpower the configured rival. The preview uses the smaller of the first native reading and simulated clarity, avoiding a second multiplication by distance. This ceiling is experimental. When no body, cover sample or usable separation is available the A/B readings stay unavailable. Compare Native or Clear instead. A weak or noisy sample can have a larger peak than a clear sample.
+
 ### Saving data
 
 Select **CSV contents**, then toggle **Save CSV now**. The selection persists. The action resets after the next measurement and a short header message reports the export. Use a valid path for Snapshot or Band sweep. History can also be saved while waiting for the next packet. The files append under the active Workbench profile. No audio, player identity, encryption key or map coordinates are exported.
@@ -65,6 +77,7 @@ Select **CSV contents**, then toggle **Save CSV now**. The selection persists. T
 * `RadioPropagation.csv` contains one selected row or 181 rows for the band. Group a sweep by session time within a run. Terrain columns contain losses above free space. Add the signed reflection term and subtract the positive antenna, tilt and cover losses. The receiver preset, antenna, tilt, cover and reflection indices follow the menu order from zero. −200 dBm means no rival. Only a live, matching snapshot can have native Q.
 * `RadioHistory.csv` contains the preceding 120 valid readings at most, oldest first. Age is relative to export time. Includes held status, selected model, frequency, distance, budget, limiting factor, predicted margin, simulated gate and clarity, callback quality if available, cache use and calculation time. Gaps can extend the exported interval past 30 s. Save a snapshot alongside history for detailed settings.
 * `RadioReception.csv` stores the last 120 sender and channel rows, oldest first, even after the path expires. Window numbers join rows from the same nonempty tick within an export. First and last delays measure world time from the respective callbacks to that tick, excluding network latency. The export includes native minimum, mean and maximum, pairing status, optional model, margin, gate and clarity, and the cumulative skipped count. Player IDs appear only on screen. An empty table writes nothing.
+* `RadioTrials.csv` stores start timing, first native Q, callback count, queue depth at arrival, path loss, model, both margins, raw and capped qualities, plays and preference. First wait and tick wait run from the same callback to dequeue and to the next ordinary tick respectively. A pending time is −1. Work is measured separately in whole milliseconds. Unavailable predictions leave the numeric model columns empty. `played_mask` uses A = 1, B = 2, Native = 4 and Clear = 8. A deliberate closure counts as trying A or B. `setup` is the condition preset code from `GRAY_RadioExperiment.Configure`. Save a matching snapshot for the detailed settings. `dropped` counts overflow callbacks in the source session.
 * Repeated exports can overlap. Session time resets on restart. Use a fresh file per formal run or keep the run boundaries separately. Native Q and predicted clarity have different meanings. Do not treat their numerical difference as calibration error.
 
 ## Reading the profile
@@ -253,11 +266,41 @@ In a separate Workbench test two simultaneous local events used the same stock b
 
 Quality changes the noise and filtering as well as level. Never use Q 0 as a mute, infer clarity from meter strength or multiply two distance fades blindly. This calibration graph establishes separate local event inputs only. It does not demonstrate a supported per-stream quality setter for live VoN. Keep native reception unchanged where the body is unavailable.
 
+### Workbench listener with two simultaneous peers
+
+Two local Peer Tool clients keyed at 54 MHz for 850 ms, with the listener in Workbench at X 1600, Z 5400 on Everon. Both reported release. Each contributed 48 eligible callbacks, with both present in four consecutive Reception windows. The ordinary profile followed the most recent caller and paired only 48 of the 96 callbacks. The Listening test captured both starts, with no queue drops. Neither the new panel nor the test samples affect remote listeners.
+
+| Link | Path loss | Native Q | Raw A / B | Preview A / B | First wait | Ordinary tick |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| 657.63 m | 77.51 dB | 0.744 | 0.250 / 0.805 | 0.250 / 0.744 | 4.08 ms | 213.02 ms |
+| 101.09 m | 53.92 dB | 0.994 | 1 / 1 | 0.994 / 0.994 | 7.06 ms | 213.02 ms |
+
+The start queue accepts one new record per sender and frequency after at least 1.5 s without an eligible callback. It does no terrain work in the voice callback. Processing is FIFO with one additional path per listener frame and at most 16 pending starts. Ticks still refresh the normal link independently. This bounds new work but a long queue can be slower than the next tick. A synthetic same-frame burst of 18 unresolved senders retained 16, reported two skipped and took about 60 ms to reach the last one. The next tick took only 10 ms in that burst. A separate 48-start sequence retained the last 32. These are single-machine script timings. The elapsed scan cost rounded below 1 ms for both real links. The first wait excludes network latency, sound startup and the frame on which the table repaints.
+
+The local reference event produced peak readings of 0.0955, 0.1338, 0.1338 and 0.1509 for A, B, Native and Clear on the longer link. The meter remained active while `IsSoundPlayed` returned false, including after two seconds. Both sources are finite and the preview releases its handle at 2.5 s at the latest during normal updates. A separate held path with 8 dB cover gave +0.61 dB and silence for A, +10.61 dB and Q 0.589 for B. Early preference entry was rejected. Scripted preferences tested data flow only. There are no human listening scores yet.
+
+### Budget replay and interference
+
+On 16 eastward paths with 181 channels each, comparing both margins from one profile matched independent receiver evaluations in all 17,376 cases across six rival and duplex settings. In the 2,896 quiet cases, raising the budget opened 154 additional links. This checks consistency of the implementation. It does not calibrate receivers against physical radios.
+
+Replay of the revised routes E–H used 1,924 measured Hybrid losses at 46 MHz with 128 as the interval cap. Distance was recovered from the free-space term. The direct handheld approximation excluded 150 positions beyond 1,300 m. Each remaining position made a fresh gate decision with the native quality ceiling.
+
+| Budget | Closed | Open with lower quality | Unchanged at native ceiling |
+| ---: | ---: | ---: | ---: |
+| 82 | 382 | 340 | 1,052 |
+| 84 | 280 | 85 | 1,409 |
+| 86 | 168 | 70 | 1,536 |
+| 92 | 0 | 0 | 1,774 |
+
+These results depend on terrain and native range. At 92 dB this set loses all added terrain response. At 82 dB the response is concentrated near the range boundary. Keep both as listening controls. Next compare a gradual terrain penalty on otherwise usable links with an intermediate budget before selecting a default.
+
+[ACRE2's signal interface](https://github.com/IDI-Systems/acre2/blob/master/docs/wiki/frameworks/custom-signal-processing.md) separates signal percentage from received power. Its [PRC-152 receiver](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc152/radio/fnc_handleMultipleTransmissions.sqf) ranks transmissions, reduces the strongest by competing signals and applies radio-specific squelch. A sensitivity experiment on the simultaneous pair illustrates why the choice of scale matters. With our normalized clarity as input, subtracting the weak signal leaves 0.750 at 82 dB and only 0.195 at 92 dB. Applying the existing 6 dB carrier advantage rule to the same 23.59 dB power gap leaves 0.977 in both cases. These are simplified offline comparisons, before the native ceiling. Neither rule takes control of live speech.
+
 ### Limits and next tests
 
 The local link is tracked at up to 4 Hz. A one-metre horizontal movement or a segment limit change triggers a terrain scan. Height changes over 0.1 m rebuild geometry from cached terrain. Retuning reuses both. With a 39 m step at 5 km, narrow ridges can be missed. Conversely, a small dip in a broad slope can count as a second crest. On the earlier 5 km look-ahead example the revised model found an extra 3.3 dB shoulder. Profile markers are sampled locations, not a reconstructed wave path.
 
-1. Repeat the Peers test with two simultaneous remote speakers and a real relay. Record actual audibility separately. Silence and failed delivery can both produce a blank callback window.
-2. Compare the 82 and 92 dB settings on the same ridge with controlled listening. Verify separate live speaker control upstream of the shared bus before enabling effects. Preserve native reach and avoid double attenuation. Actual VoN stays unchanged.
+1. Collect listener choices on held clear, ridge and covered paths. Alternate which sample plays first. Separate clarity, willingness to accept a closure and ease of understanding the words.
+2. Repeat with more closely matched senders and a real relay. Test power-based capture against both voices remaining audible. Verify separate live speaker control upstream of the shared bus before enabling effects. Preserve native reach and leave missing-body traffic alone.
 3. Test material-specific differences, moving vehicles, windows and doors before changing any default. Auto RX ignores individual walls, vehicle materials, foliage and transmitter cover. It does not attempt to detect a rack’s external antenna. Keep reflection optional. No curvature or weather model is active.
-4. With real traffic, check time-to-first-prediction, frame-time tails and stale-link age while tracking only active talkers. Repeat on lower frame rates before setting a general work budget.
+4. Repeat start latency and frame-time measurements at lower frame rates with more speakers. Check the age of the oldest queued link before setting a general work budget.
