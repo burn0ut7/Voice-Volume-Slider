@@ -1,7 +1,7 @@
 GameProject {
- ID "VoiceVolumeSlider"
- GUID "647C19ACB69E7914"
- TITLE "Voice Volume Slider"
+ ID "VoiceVolumeSliderDev"
+ GUID "647C19ACB69E7915"
+ TITLE "Voice Volume Slider Dev"
  Dependencies {
   "58D0FB3206B6F859"
  }

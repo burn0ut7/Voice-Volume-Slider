@@ -6,6 +6,18 @@ class GRAY_SpeakerGain
 	float Gain;
 	int Percent = 100;
 	bool Unknown;
+	bool Spectator;
+	bool SeparateRadio;
+
+	bool NeedsMarker()
+	{
+		return Spectator || SeparateRadio || Gain > 0 || Unknown || Percent != 100;
+	}
+
+	bool HasMarker()
+	{
+		return m_Marker >= 0;
+	}
 	SCR_VoNComponent Speaker;
 	protected SignalsManagerComponent m_Signals;
 	protected int m_Signal = -1;
@@ -50,6 +62,12 @@ class GRAY_SpeakerGain
 		return low;
 	}
 
+	// The last part of a soft fade can already map to the graph's silent slot.
+	static bool Audible(float gain)
+	{
+		return GainIndex(gain) > 0;
+	}
+
 	static float Encode(float gain, bool unknown, bool vehicle, int percent = 100)
 	{
 		// Integer slots and a binary scale keep every percentage exact in float32.
@@ -84,7 +102,12 @@ class GRAY_SpeakerGain
 			m_LastGain = Gain;
 			m_GainSlot = GainIndex(Gain);
 		}
-		m_Marker = EncodeSlot(m_GainSlot, Unknown, value > 0.5, Percent);
+		// Slot 80 is outside both the direct and Babel ranges. Preserve the
+		// low bits for individual volume, including priority and exact mute.
+		if (Spectator)
+			m_Marker = EncodeSlot(64, false, value > 0.5, Percent);
+		else
+			m_Marker = EncodeSlot(m_GainSlot, Unknown, value > 0.5, Percent);
 
 		if (value != m_Marker)
 			m_Signals.SetSignalValue(m_Signal, m_Marker);

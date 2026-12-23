@@ -1,0 +1,25 @@
+Vehicle {
+ ID "5206D4E79715C115"
+ components {
+  GRAY_VehicleComms "{6C68C9E248D15FC1}" {
+   Intercom 0
+   AdditionalCrewSeats {
+    "Passenger_r01" "Passenger_m01"
+   }
+   RackRadio "{96BD2D219F010201}Prefabs/Radio_VoiceANPRC68.et"
+   RackRange 16000
+   ExternalRack 1
+  }
+  ActionsManagerComponent "{C97BE5489221AE18}" {
+   additionalActions {
+    GRAY_ExternalRadioAction "{6C68C9E248D15FC2}" {
+     ParentContextList {
+      "door_r01"
+     }
+     ActionTitle "Vehicle rack"
+     m_bRack 1
+    }
+   }
+  }
+ }
+}

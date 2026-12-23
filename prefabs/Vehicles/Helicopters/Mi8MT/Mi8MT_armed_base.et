@@ -1,0 +1,13 @@
+Vehicle {
+ ID "57DA6675519A417B"
+ components {
+  GRAY_VehicleComms "{6C68C9E248D15FC1}" {
+   Intercom 1
+   AdditionalCrewSeats {
+    "Passenger_m01"
+   }
+   RackRadio "{96BD2D219F010202}Prefabs/Radio_VoiceR148.et"
+   RackRange 16000
+  }
+ }
+}

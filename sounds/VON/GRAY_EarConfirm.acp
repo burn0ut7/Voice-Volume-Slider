@@ -37,6 +37,63 @@ AudioClass {
    outState 13323
    outStatePort 77831
   }
+  SoundClass "29705" {
+   id 29705
+   name "GRAY_RADIO_STOP"
+   version 5
+   tl 256 390
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "48146:65" {
+       id 48146
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "28681" {
+   id 28681
+   name "GRAY_RADIO_START"
+   version 5
+   tl 256 150
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "47122:65" {
+       id 47122
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "30729" {
+   id 30729
+   name "GRAY_RADIO_LOW"
+   version 5
+   tl 256 620
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "49170:65" {
+       id 49170
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
  }
  buses {
   BusClass "92270" {
@@ -82,6 +139,135 @@ AudioClass {
    channels "2"
    channelVolume 1
   }
+  BusClass "94318" {
+   id 94318
+   name "Confirmation ears"
+   version 7
+   tl -120 340
+   ins {
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "104478:65" {
+       id 104478
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "105502:65" {
+       id 105502
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "43012:65" {
+       id 43012
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    12 0
+   }
+   pu {
+    12 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "93294" {
+   id 93294
+   name "Confirmation ears"
+   version 7
+   tl -120 100
+   ins {
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "104478:65" {
+       id 104478
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "105502:65" {
+       id 105502
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "41988:65" {
+       id 41988
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    12 0
+   }
+   pu {
+    12 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "95342" {
+   id 95342
+   name "Confirmation ears"
+   version 7
+   tl -120 580
+   ins {
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "104478:65" {
+       id 104478
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "105502:65" {
+       id 105502
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "44036:65" {
+       id 44036
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    12 0
+   }
+   pu {
+    12 0
+   }
+   channels "2"
+   channelVolume 1
+  }
  }
  mixers {
   MixerClass "13323" {
@@ -96,6 +282,18 @@ AudioClass {
      links {
       ConnectionClass "27657:65" {
        id 27657
+       port 65
+      }
+      ConnectionClass "29705:65" {
+       id 29705
+       port 65
+      }
+      ConnectionClass "28681:65" {
+       id 28681
+       port 65
+      }
+      ConnectionClass "30729:65" {
+       id 30729
        port 65
       }
      }
@@ -128,6 +326,57 @@ AudioClass {
     }
    }
   }
+  ShaderClass "48146" {
+   id 48146
+   name "Shader Radio"
+   version 5
+   tl 0 390
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "94318:65" {
+       id 94318
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "47122" {
+   id 47122
+   name "Shader Radio"
+   version 5
+   tl 0 150
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "93294:65" {
+       id 93294
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "49170" {
+   id 49170
+   name "Shader Radio"
+   version 5
+   tl 0 620
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "95342:65" {
+       id 95342
+       port 65
+      }
+     }
+    }
+   }
+  }
  }
  banks_local {
   BankLocalClass "40964" {
@@ -139,6 +388,51 @@ AudioClass {
    Samples {
     AudioBankSampleClass "Radio_RogerBeep_A_1.wav" {
      Filename "{1DB01BC81F7F7038}Sounds/RadioProtocol/Samples/RogerBeep/Radio_RogerBeep_A_1.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "43012" {
+   id 43012
+   name "click_off"
+   version 7
+   tl -512 480
+   Volume 0
+   Samples {
+    AudioBankSampleClass "click_off.wav" {
+     Filename "{AE781D3247B34003}sounds/VON/RadioTones/click_off.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "41988" {
+   id 41988
+   name "beep_high"
+   version 7
+   tl -512 240
+   Volume 0
+   Samples {
+    AudioBankSampleClass "beep_high.wav" {
+     Filename "{AE781D3247B34001}sounds/VON/RadioTones/beep_high.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "44036" {
+   id 44036
+   name "beep_low"
+   version 7
+   tl -512 720
+   Volume 0
+   Samples {
+    AudioBankSampleClass "beep_low.wav" {
+     Filename "{AE781D3247B34002}sounds/VON/RadioTones/beep_low.wav"
      Probability 100
      Index 0
      SampleMetadata ""

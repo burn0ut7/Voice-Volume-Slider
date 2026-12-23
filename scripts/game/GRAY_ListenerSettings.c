@@ -6,6 +6,8 @@ class GRAY_ListenerSettings
 	protected ref map<string, int> m_Levels = new map<string, int>();
 	int Direct = 100;
 	int Radio = 100;
+	int Spectator = 100;
+	int RadioTones = GRAY_RadioToneMode.SLIDER;
 
 	static GRAY_ListenerSettings Get()
 	{
@@ -28,10 +30,14 @@ class GRAY_ListenerSettings
 		}
 
 		int value;
+		if (json.ReadValue("radioTones", value) && value >= GRAY_RadioToneMode.OFF && value <= GRAY_RadioToneMode.SLIDER)
+			RadioTones = value;
 		if (json.ReadValue("direct", value))
 			Direct = Math.ClampInt(value, 0, 100);
 		if (json.ReadValue("radio", value))
 			Radio = Math.ClampInt(value, 0, 100);
+		if (json.ReadValue("spectator", value))
+			Spectator = Math.ClampInt(value, 0, 100);
 
 		array<string> keys = {};
 		array<int> levels = {};
@@ -48,11 +54,25 @@ class GRAY_ListenerSettings
 		}
 	}
 
+	int DirectPercent()
+	{
+		if (!GRAY_Features.Enabled(GRAY_Features.DIRECT_MASTER_VOLUME))
+			return 100;
+		return Direct;
+	}
+
 	int RadioPercent()
 	{
 		if (!GRAY_Features.Enabled(GRAY_Features.RADIO_MASTER_VOLUME))
 			return 100;
 		return Radio;
+	}
+
+	int SpectatorPercent()
+	{
+		if (!GRAY_Features.Enabled(GRAY_Features.SPECTATOR_MASTER_VOLUME))
+			return 100;
+		return Spectator;
 	}
 
 	int Level(string key)
@@ -93,6 +113,8 @@ class GRAY_ListenerSettings
 		JsonSaveContext json = new JsonSaveContext();
 		json.WriteValue("direct", Direct);
 		json.WriteValue("radio", Radio);
+		json.WriteValue("spectator", Spectator);
+		json.WriteValue("radioTones", RadioTones);
 		json.WriteValue("players", keys);
 		json.WriteValue("levels", levels);
 		if (!json.SaveToFile(m_File))

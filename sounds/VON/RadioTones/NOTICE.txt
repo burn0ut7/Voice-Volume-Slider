@@ -1,0 +1,15 @@
+Voice Volume Slider radio confirmation recordings
+
+ACRE2 by IDI Systems and contributors, GPL v3. See ACRE2-LICENSE.txt.
+Source https://github.com/IDI-Systems/acre2/tree/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_sounds/sounds
+
+beep_high.wav = beep.b64
+beep_low.wav = beep-low.b64
+click_off.wav = mic_click_new_off.b64
+
+These are the complete, unmodified PCM WAV sources decoded from ACRE2.
+They also match ACE Anvil's ACE Radio files by acemod, copyright 2024.
+https://github.com/acemod/ACE-Anvil/tree/73a17e4e308c0037cae32fb24c5f0a418ea00dd0/addons/radio
+See ACE-Radio-notice.txt and ACE-Anvil-LICENSE.txt for ACE's GPL v2 or later terms.
+Voice Volume Slider is independent of both projects. Keep these notices and
+the unmodified sources with redistributions of the recordings.

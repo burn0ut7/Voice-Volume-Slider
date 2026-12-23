@@ -66,6 +66,72 @@ AudioClass {
    }
    path "{D2F4B31865A2BD31}sounds/VON/GRAY_Language.sig"
   }
+  SignalClass "151565" {
+   id 151565
+   name "Unmarked gate"
+   tl -850 -1540
+   res "{BC17FBC97B92F132}sounds/VON/GRAY_UnmarkedGate.sig"
+   inputsport {
+    1
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+   path "{BC17FBC97B92F132}sounds/VON/GRAY_UnmarkedGate.sig"
+  }
+  SignalClass "147469" {
+   id 147469
+   name "Spectator gate"
+   tl -850 -1720
+   res "{BC17FBC97B92F131}sounds/VON/GRAY_SpectatorGate.sig"
+   inputsport {
+    1
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+   path "{BC17FBC97B92F131}sounds/VON/GRAY_SpectatorGate.sig"
+  }
+  SignalClass "143373" {
+   id 143373
+   name "Radio gate"
+   tl -850 -1900
+   res "{BC17FBC97B92F130}sounds/VON/GRAY_RadioGate.sig"
+   inputsport {
+    1
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+   path "{BC17FBC97B92F130}sounds/VON/GRAY_RadioGate.sig"
+  }
   SignalClass "30733" {
    id 30733
    name "Signal 1"
@@ -747,6 +813,14 @@ AudioClass {
    varName "GRAY_RadioClean"
    varResource "{91BA4B9699FD772E}sounds/VON/GRAY_RadioRoute.conf"
   }
+  VariableClass "133150" {
+   id 133150
+   name "Radio confirmations"
+   version 5
+   tl -620 240
+   varName "GRAY_RadioTones"
+   varResource "{91BA4B9699FD772E}sounds/VON/GRAY_RadioRoute.conf"
+  }
   VariableClass "130078" {
    id 130078
    name "Radio FX"
@@ -761,6 +835,30 @@ AudioClass {
    version 5
    tl -320 -620
    varName "GRAY_DirectMaster"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
+  VariableClass "147486" {
+   id 147486
+   name "Unmarked master"
+   version 5
+   tl -480 -1540
+   varName "GRAY_UnmarkedMaster"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
+  VariableClass "143390" {
+   id 143390
+   name "Spectator master"
+   version 5
+   tl -480 -1720
+   varName "GRAY_SpectatorMaster"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
+  VariableClass "139294" {
+   id 139294
+   name "Radio master"
+   version 5
+   tl -480 -1900
+   varName "GRAY_RadioMaster"
    varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
   }
   VariableClass "104478" {
@@ -839,20 +937,13 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "40964:65" {
-       id 40964
-       port 65
-      }
-      ConnectionClass "41988:65" {
-       id 41988
+      ConnectionClass "134151:65" {
+       id 134151
        port 65
       }
      }
     }
    }
-   varName "GRAY_RadioFX"
-   varResource "{91BA4B9699FD772E}sounds/VON/GRAY_RadioRoute.conf"
-   outState 13323
    outStatePort 77831
   }
   SoundClass "49161" {
@@ -928,6 +1019,42 @@ AudioClass {
    }
    varLocName "VONAmplitude"
    varLocalResource "{27F15E80D6E36E07}Sounds/_SharedData/LocalVariables/LocalVariables_VON.conf"
+  }
+  BusClass "134151" {
+   id 134151
+   name "Radio confirmations"
+   version 7
+   tl -240 96
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "133150:65" {
+       id 133150
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "40964:65" {
+       id 40964
+       port 65
+      }
+      ConnectionClass "41988:65" {
+       id 41988
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
   }
   BusClass "131079" {
    id 131079
@@ -1235,6 +1362,198 @@ AudioClass {
     1 0
    }
   }
+  BusClass "143367" {
+   id 143367
+   name "Radio stream gate"
+   version 7
+   tl -650 -1900
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "143373:4" {
+       id 143373
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "111623:65" {
+       id 111623
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "144391" {
+   id 144391
+   name "Radio master"
+   version 7
+   tl -260 -1900
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "139294:65" {
+       id 139294
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "143367:65" {
+       id 143367
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "147463" {
+   id 147463
+   name "Spectator stream gate"
+   version 7
+   tl -650 -1720
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "147469:4" {
+       id 147469
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "111623:65" {
+       id 111623
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "148487" {
+   id 148487
+   name "Spectator master"
+   version 7
+   tl -260 -1720
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "143390:65" {
+       id 143390
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "147463:65" {
+       id 147463
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "151559" {
+   id 151559
+   name "Unmarked stream gate"
+   version 7
+   tl -650 -1540
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "151565:4" {
+       id 151565
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "111623:65" {
+       id 111623
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "152583" {
+   id 152583
+   name "Unmarked master"
+   version 7
+   tl -260 -1540
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "147486:65" {
+       id 147486
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "151559:65" {
+       id 151559
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
   BusClass "92270" {
    id 92270
    name "Listener radio gain"
@@ -1262,8 +1581,16 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "111623:65" {
-       id 111623
+      ConnectionClass "144391:65" {
+       id 144391
+       port 65
+      }
+      ConnectionClass "148487:65" {
+       id 148487
+       port 65
+      }
+      ConnectionClass "152583:65" {
+       id 152583
        port 65
       }
      }

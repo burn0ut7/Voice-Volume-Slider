@@ -142,7 +142,10 @@ modded class SCR_VONController
 
 	protected string m_GRAYIntercomKey;
 
+	protected BaseTransceiver m_GRAYToneDial;
+
 	// Follow active radio PTT independently of microphone activity.
+
 	protected void SyncRelayPress()
 	{
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
@@ -157,10 +160,39 @@ modded class SCR_VONController
 		pc.RelayCapture(tx);
 	}
 
+	// Only the actual broadcast input owns the pair. Channel selection,
+	// direct speech and scripted spectator activations bypass this handler.
+	override protected void SetVONBroadcast(bool activate, EVONTransmitType transmitType = EVONTransmitType.CHANNEL)
+	{
+		super.SetVONBroadcast(activate, transmitType);
+		if (!activate || !m_bIsActive || m_GRAYToneDial || !m_VONComp || m_VONComp.GRAY_IsSpectator())
+			return;
+		if (m_eVONType != EVONTransmitType.CHANNEL && m_eVONType != EVONTransmitType.LONG_RANGE)
+			return;
+
+		SCR_VONEntryRadio accepted = SCR_VONEntryRadio.Cast(GetEntryByTransmitType(m_eVONType));
+		if (!accepted)
+			return;
+		BaseTransceiver dial = accepted.GetTransceiver();
+		if (!dial || !dial.GetRadio() || dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
+			return;
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
+		if (endpoint && !endpoint.m_bRack)
+			return;
+		if (GRAY_RadioTonePlayer.Play(SCR_PlayerController.Cast(GetOwner()), dial, true))
+			m_GRAYToneDial = dial;
+	}
+
 	override protected void DeactivateVON(EVONTransmitType transmitType = EVONTransmitType.NONE)
 	{
 		super.DeactivateVON(transmitType);
 		SyncRelayPress();
+		// Native deactivation ignores releases for another key.
+		if (m_GRAYToneDial && (!m_bIsActive || m_eVONType == EVONTransmitType.DIRECT))
+		{
+			GRAY_RadioTonePlayer.Play(SCR_PlayerController.Cast(GetOwner()), m_GRAYToneDial, false);
+			m_GRAYToneDial = null;
+		}
 	}
 
 	bool RelayRadioActive(BaseTransceiver tx)

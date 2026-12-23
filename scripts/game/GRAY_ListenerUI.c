@@ -1,5 +1,5 @@
 // The stock change invoker supplies only the widget, while the stock handler
-// also expects a sound flag. Adapt just our two instances to the native event.
+// also expects a sound flag. Adapt just our listener controls to the native event.
 modded class SCR_SliderComponent
 {
 	void GRAY_BindListenerControl()
@@ -12,7 +12,7 @@ modded class SCR_SliderComponent
 
 	protected void GRAY_ListenerChanged(Widget widget)
 	{
-		OnValueChanged(widget, true);
+		OnValueChanged(widget, false);
 	}
 }
 
@@ -25,7 +25,9 @@ modded class SCR_AudioSettingsSubMenu
 		super.OnTabCreate(menuRoot, buttonsLayout, index);
 		bool showDirect = GRAY_Features.Enabled(GRAY_Features.DIRECT_MASTER_VOLUME);
 		bool showRadio = GRAY_Features.Enabled(GRAY_Features.RADIO_MASTER_VOLUME);
-		if (!showDirect && !showRadio)
+		bool showSpectator = GRAY_Features.Enabled(GRAY_Features.SPECTATOR_MASTER_VOLUME);
+		bool showTones = GRAY_Features.Enabled(GRAY_Features.RADIO_CONFIRMATION_TONES);
+		if (!showDirect && !showRadio && !showSpectator && !showTones)
 			return;
 		Widget voice = m_wRoot.FindAnyWidget("VOIP");
 		if (!voice || m_wRoot.FindAnyWidget("VoiceMix"))
@@ -50,18 +52,43 @@ modded class SCR_AudioSettingsSubMenu
 		panel.SetZOrder(voice.GetZOrder() + 1);
 		SCR_SliderComponent direct = SCR_SliderComponent.GetSliderComponent("GRAY_Direct", panel);
 		SCR_SliderComponent radio = SCR_SliderComponent.GetSliderComponent("GRAY_Radio", panel);
-		if (!direct || !radio)
+		SCR_SliderComponent spectator = SCR_SliderComponent.GetSliderComponent("GRAY_Spectator", panel);
+		if (!direct || !radio || !spectator)
 			return;
 
 		panel.FindAnyWidget("GRAY_Direct").SetVisible(showDirect);
 		panel.FindAnyWidget("GRAY_Radio").SetVisible(showRadio);
+		panel.FindAnyWidget("GRAY_Spectator").SetVisible(showSpectator);
 		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
+		SCR_ComboBoxComponent tones = SCR_ComboBoxComponent.Cast(panel.FindAnyWidget("GRAY_Tones").FindHandler(SCR_ComboBoxComponent));
+		panel.FindAnyWidget("GRAY_Tones").SetVisible(showTones);
+		if (showTones && tones)
+		{
+			tones.ClearAll();
+			tones.AddItem("Off", false);
+			tones.AddItem("Reforger", false);
+			tones.AddItem("Voice Volume Slider", false);
+			tones.SetCurrentItem(settings.RadioTones, false, false, false);
+			tones.m_OnChanged.Insert(GRAY_TonesChanged);
+		}
 		direct.GRAY_BindListenerControl();
 		radio.GRAY_BindListenerControl();
+		spectator.GRAY_BindListenerControl();
 		direct.SetValue(settings.Direct * 0.01, false);
 		radio.SetValue(settings.Radio * 0.01, false);
+		spectator.SetValue(settings.Spectator * 0.01, false);
 		direct.m_OnChanged.Insert(GRAY_DirectChanged);
 		radio.m_OnChanged.Insert(GRAY_RadioChanged);
+		spectator.m_OnChanged.Insert(GRAY_SpectatorChanged);
+	}
+
+	protected void GRAY_TonesChanged(SCR_ComboBoxComponent combo, int index)
+	{
+		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
+		if (index < GRAY_RadioToneMode.OFF || index > GRAY_RadioToneMode.SLIDER || settings.RadioTones == index)
+			return;
+		settings.RadioTones = index;
+		settings.QueueSave();
 	}
 
 	protected void GRAY_DirectChanged(SCR_SliderComponent slider, float value)
@@ -73,6 +100,12 @@ modded class SCR_AudioSettingsSubMenu
 	protected void GRAY_RadioChanged(SCR_SliderComponent slider, float value)
 	{
 		GRAY_ListenerSettings.Get().Radio = Math.ClampInt(Math.Round(value * 100), 0, 100);
+		GRAY_ListenerSettings.Get().QueueSave();
+	}
+
+	protected void GRAY_SpectatorChanged(SCR_SliderComponent slider, float value)
+	{
+		GRAY_ListenerSettings.Get().Spectator = Math.ClampInt(Math.Round(value * 100), 0, 100);
 		GRAY_ListenerSettings.Get().QueueSave();
 	}
 

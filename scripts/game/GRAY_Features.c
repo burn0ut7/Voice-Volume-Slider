@@ -17,6 +17,10 @@ class GRAY_Features
 	static const int EXTERNAL_RACKS = 8192;
 	static const int HUD = 16384;
 	static const int EAR_CONFIRMATION = 32768;
+	static const int MODDED_VEHICLES = 65536;
+	static const int SPECTATOR_MASTER_VOLUME = 131072;
+	static const int RADIO_CONFIRMATION_TONES = 262144;
+	static const int DEFAULT_BATCH_LIMIT = 64;
 	static const string FILE = "$profile:VoiceSliderServer.json";
 
 	// Bit order matches the constants above. Only disabled options need replication.
@@ -36,7 +40,10 @@ class GRAY_Features
 		"ExternalIntercom",
 		"ExternalRacks",
 		"HUD",
-		"EarConfirmation"
+		"EarConfirmation",
+		"ModdedVehicleProfiles",
+		"SpectatorMasterVolume",
+		"RadioConfirmationTones"
 	};
 
 	static bool Enabled(int feature)
@@ -47,33 +54,47 @@ class GRAY_Features
 
 	static int Load(string path)
 	{
+		int limit;
+		return LoadPolicy(path, limit);
+	}
+
+	static int LoadPolicy(string path, out int limit)
+	{
+		limit = DEFAULT_BATCH_LIMIT;
 		if (!FileIO.FileExists(path))
 		{
 			JsonSaveContext defaults = new JsonSaveContext();
-			foreach (string name : NAMES)
-				defaults.WriteValue(name, true);
+			foreach (int bit, string name : NAMES)
+				defaults.WriteValue(name, (1 << bit) != BABEL);
+			defaults.WriteValue("RadioBackgroundBatchesPerSecond", limit);
 			if (!defaults.SaveToFile(path))
-				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using enabled defaults.");
-			return 0;
+				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using defaults.");
+			return BABEL;
 		}
 
 		JsonLoadContext json = new JsonLoadContext(false);
 		if (!json.LoadFromFile(path))
 		{
-			GRAY_VoiceLog.Warn("settings.server-read", "Invalid VoiceSliderServer.json. Using enabled defaults.");
-			return 0;
+			GRAY_VoiceLog.Warn("settings.server-read", "Invalid VoiceSliderServer.json. Using defaults.");
+			return BABEL;
 		}
+
+		int configured;
+		if (json.ReadValue("RadioBackgroundBatchesPerSecond", configured))
+			limit = Math.ClampInt(configured, 16, 256);
 
 		int disabled;
 		foreach (int index, string option : NAMES)
 		{
-			bool enabled = true;
-			if (json.ReadValue(option, enabled) && !enabled)
+			bool enabled;
+			if (!json.ReadValue(option, enabled))
+				enabled = (1 << index) != BABEL;
+			if (!enabled)
 				disabled |= 1 << index;
 		}
 
 		if (disabled & VOLUME_CONTROLS)
-			disabled |= SPEAKING_LEVELS | TRANSCEIVER_VOLUME | PLAYER_VOLUME | DIRECT_MASTER_VOLUME | RADIO_MASTER_VOLUME;
+			disabled |= SPEAKING_LEVELS | TRANSCEIVER_VOLUME | PLAYER_VOLUME | DIRECT_MASTER_VOLUME | RADIO_MASTER_VOLUME | SPECTATOR_MASTER_VOLUME;
 		if (disabled & CUSTOM_VOICE_PROCESSING)
 			disabled |= SPEAKING_LEVELS;
 		if (disabled & EAR_ROUTING)
@@ -98,7 +119,18 @@ modded class SCR_BaseGameMode
 	}
 
 	[RplProp()]
-	protected int m_GRAYDisabledFeatures;
+	protected int m_GRAYDisabledFeatures = GRAY_Features.BABEL;
+
+	// One authority-only budget for the whole mission, before radio fan-out.
+	protected int m_GRAYBatchLimit = GRAY_Features.DEFAULT_BATCH_LIMIT;
+	protected ref GRAY_RelayDispatch m_GRAYServerBudget;
+
+	bool GRAY_AdmitBackgroundBatch(float now, GRAY_RelayBudget sender)
+	{
+		if (!m_GRAYServerBudget)
+			m_GRAYServerBudget = new GRAY_RelayDispatch();
+		return m_GRAYServerBudget.AdmitDispatch(now, m_GRAYBatchLimit, sender);
+	}
 
 	int GRAY_DisabledFeatures()
 	{
@@ -114,8 +146,8 @@ modded class SCR_BaseGameMode
 		if (!Replication.IsServer())
 			return;
 
-		m_GRAYDisabledFeatures = GRAY_Features.Load(GRAY_Features.FILE);
-		if (m_GRAYDisabledFeatures)
+		m_GRAYDisabledFeatures = GRAY_Features.LoadPolicy(GRAY_Features.FILE, m_GRAYBatchLimit);
+		if (m_GRAYDisabledFeatures != GRAY_Features.BABEL)
 			Replication.BumpMe();
 	}
 }

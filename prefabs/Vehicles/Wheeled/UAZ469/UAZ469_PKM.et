@@ -1,0 +1,12 @@
+Vehicle {
+ ID "BBCBA43A9778AE21"
+ components {
+  GRAY_VehicleComms "{6C68C9E248D15FC1}" {
+   Intercom 0
+   AdditionalCrewSeats {
+    "Passenger_r01"
+   }
+   RackRange 8000
+  }
+ }
+}

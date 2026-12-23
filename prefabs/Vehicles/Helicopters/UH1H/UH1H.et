@@ -1,0 +1,13 @@
+Vehicle {
+ ID "5DB688595BAB2FD7"
+ components {
+  GRAY_VehicleComms "{6C68C9E248D15FC1}" {
+   Intercom 1
+   AdditionalCrewSeats {
+    "Gunner_l" "Gunner_r"
+   }
+   RackRadio "{96BD2D219F010201}Prefabs/Radio_VoiceANPRC68.et"
+   RackRange 16000
+  }
+ }
+}

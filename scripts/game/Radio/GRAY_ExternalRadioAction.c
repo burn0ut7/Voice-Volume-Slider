@@ -4,11 +4,11 @@ class GRAY_ExternalRadioAction : ScriptedUserAction
 	[Attribute("0", UIWidgets.CheckBox, "Connect the rack instead of the intercom")]
 	protected bool m_bRack;
 
-	protected GRAY_VehicleComms m_Station;
+	protected GRAY_VehicleStation m_Station;
 
 	override void Init(IEntity pOwnerEntity, GenericComponent pManagerComponent)
 	{
-		m_Station = GRAY_VehicleComms.Cast(pOwnerEntity.FindComponent(GRAY_VehicleComms));
+		m_Station = GRAY_VehicleStation.Resolve(pOwnerEntity);
 	}
 
 	override bool GetActionNameScript(out string outName)

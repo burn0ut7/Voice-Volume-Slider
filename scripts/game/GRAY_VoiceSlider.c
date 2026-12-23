@@ -7,6 +7,11 @@ class GRAY_TransceiverMix
 	GRAY_EarRouting Ear = GRAY_EarRouting.CENTER;
 	float Until;
 
+	bool Active(float now)
+	{
+		return Dial && Until > now && Frequency == Dial.GetFrequency();
+	}
+
 	// One small history per physical dial, only updated for spectator speech.
 	protected int m_GapSender, m_GapCount;
 	protected float m_LastReceive, m_WindowStart;
@@ -43,6 +48,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected static const ResourceName VARIABLES = "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf";
 	protected ref map<int, ref GRAY_SpeakerGain> m_Speakers;
 	protected ref array<int> m_Players;
+	protected ref array<GRAY_SpeakerGain> m_MarkedSpeakers;
 	protected float m_NextMix;
 	protected static const ResourceName CONFIRM = "{684B53D2F63BA9C1}sounds/VON/GRAY_EarConfirm.acp";
 	protected ref array<ref GRAY_TransceiverMix> m_Dials;
@@ -50,11 +56,17 @@ class Gray_VoiceSlider : ScriptComponent
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
 	protected float m_Applied = 10;
 	protected int m_CleanRadio = -1;
+	protected int m_RadioTones = -1;
+	protected float m_NextToneCheck;
 	protected static const int CLEAN_HOLD_MS = 750;
 	protected float m_NextRouteCheck;
 	protected float m_SpectatorUntil;
 	protected float m_OrdinaryUntil;
 	protected int m_DirectMaster = -1;
+	protected int m_RadioMaster = -1;
+	protected int m_SpectatorMaster = -1;
+	protected int m_UnmarkedMaster = -1;
+	protected bool m_UnmarkedSpectator;
 	protected int m_DirectFailures;
 	protected ref map<int, float> m_RemoteUntil;
 	protected int m_HudFrequency;
@@ -70,6 +82,7 @@ class Gray_VoiceSlider : ScriptComponent
 
 		m_Speakers = new map<int, ref GRAY_SpeakerGain>();
 		m_Players = {};
+		m_MarkedSpeakers = {};
 		m_Dials = {};
 		m_RemoteUntil = new map<int, float>();
 		GetGame().GetCallqueue().CallLater(UpdateSlider, 0, true);
@@ -113,9 +126,9 @@ class Gray_VoiceSlider : ScriptComponent
 
 		// The game refreshes vehicle state between distance samples.
 		// Reassert only audible markers each frame, including before first speech.
-		foreach (int id, GRAY_SpeakerGain remote : m_Speakers)
+		foreach (GRAY_SpeakerGain remote : m_MarkedSpeakers)
 		{
-			if ((remote.Gain > 0 || remote.Unknown || remote.Percent != 100) && remote.Body && remote.Body != body)
+			if (remote && remote.Body && remote.Body != body)
 				remote.Apply();
 		}
 	}
@@ -138,10 +151,9 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		}
 
-		float wheel = input.GetActionValue("GRAY_RadioVolumeAction");
-		if (wheel > 0 || input.GetActionTriggered("GRAY_RadioVolumeUp"))
+		if (input.GetActionValue("GRAY_RadioVolumeUp") != 0)
 			AdjustRadio(1);
-		else if (wheel < 0 || input.GetActionTriggered("GRAY_RadioVolumeDown"))
+		else if (input.GetActionValue("GRAY_RadioVolumeDown") != 0)
 			AdjustRadio(-1);
 		else
 		{
@@ -227,18 +239,40 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 
 		PreviewFrequency(mix);
-		if (GRAY_Features.Enabled(GRAY_Features.EAR_CONFIRMATION) && PlayEarConfirmation(mix.Ear) == AudioHandle.Invalid)
+		if (!GRAY_SpectatorVoice.Active(m_Listener) && GRAY_Features.Enabled(GRAY_Features.EAR_CONFIRMATION) && PlayEarConfirmation(mix.Ear) == AudioHandle.Invalid)
 			GRAY_VoiceLog.Warn("audio.confirm", "Could not play ear confirmation.");
 	}
 
 	// A local two-channel event keeps confirmation independent of ongoing speech.
 	protected AudioHandle PlayEarConfirmation(GRAY_EarRouting ear)
 	{
+		return PlayFeedback("GRAY_EAR_CONFIRM", ear, 1);
+	}
+
+	AudioHandle GRAY_PlayTransmissionTone(BaseTransceiver dial, bool begin)
+	{
+		string eventName = "GRAY_RADIO_STOP";
+		if (begin)
+		{
+			BaseRadioComponent radio = dial.GetRadio();
+			if (!radio || radio.TransceiversCount() == 0)
+				return AudioHandle.Invalid;
+			if (radio.GetTransceiver(0) == dial)
+				eventName = "GRAY_RADIO_START";
+			else
+				eventName = "GRAY_RADIO_LOW";
+		}
+		float gain = RadioLevel(dial) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01;
+		return PlayFeedback(eventName, RadioEar(dial), gain * gain);
+	}
+
+	protected AudioHandle PlayFeedback(string eventName, GRAY_EarRouting ear, float gain)
+	{
 		if (!m_Listener)
 			return AudioHandle.Invalid;
 
-		float left = 1;
-		float right = 1;
+		float left = gain;
+		float right = gain;
 		if (ear == GRAY_EarRouting.RIGHT)
 			left = 0;
 		if (ear == GRAY_EarRouting.LEFT)
@@ -250,7 +284,7 @@ class Gray_VoiceSlider : ScriptComponent
 			return AudioHandle.Invalid;
 		if (!AudioSystem.SetVariableByName("GRAY_ConfirmRight", right, VARIABLES))
 			return AudioHandle.Invalid;
-		return AudioSystem.PlayEvent(CONFIRM, "GRAY_EAR_CONFIRM", mat);
+		return AudioSystem.PlayEvent(CONFIRM, eventName, mat);
 	}
 
 	void AdjustFrequency(notnull BaseTransceiver dial, int delta)
@@ -314,6 +348,11 @@ class Gray_VoiceSlider : ScriptComponent
 
 		float now = GetGame().GetWorld().GetWorldTime();
 		m_LastDial = DialMix(dial);
+		// Only a stream without a body marker needs the receive callback.
+		// The clean-filter hold is deliberately independent of this selection.
+		GRAY_SpeakerGain source = m_Speakers.Get(sender);
+		if (!source || !source.HasMarker())
+			m_UnmarkedSpectator = spectator;
 		if (spectator)
 		{
 			// Hold only the filter selection. Never extend sender gain, mute or ear state.
@@ -389,10 +428,42 @@ class Gray_VoiceSlider : ScriptComponent
 		GRAY_VoiceLog.Warn("spectator.gain", string.Format("Unexpected stereo gain %1/%2, expected %3/%4. Reapplied=%5", left, right, expectedLeft, expectedRight, m_Applied >= 0));
 	}
 
+	// The listener stays a spectator even while monitoring a filtered field radio.
+	// Gate both confirmation samples separately from voice and ear selection.
+	protected void SetRadioTones(bool observing, float now)
+	{
+		int target = 1;
+		if (observing)
+			target = 0;
+		if (!GRAY_Features.Enabled(GRAY_Features.RADIO_CONFIRMATION_TONES) || GRAY_ListenerSettings.Get().RadioTones != GRAY_RadioToneMode.REFORGER)
+			target = 0;
+		if (m_RadioTones == target)
+		{
+			if (target == 1 || now < m_NextToneCheck)
+				return;
+			m_NextToneCheck = now + 1000;
+			if (AudioSystem.GetVariableValue("GRAY_RadioTones", RADIO_ROUTE) == target)
+				return;
+		}
+
+		if (AudioSystem.SetVariableByName("GRAY_RadioTones", target, RADIO_ROUTE))
+		{
+			m_RadioTones = target;
+			m_NextToneCheck = now + 1000;
+		}
+		else
+		{
+			m_RadioTones = -1;
+			GRAY_VoiceLog.Warn("spectator.tones", "Radio confirmation mixer unavailable.");
+		}
+	}
+
 	// The radio voice bus is shared. Avoid packet-order volume flutter on overlap.
 	protected void UpdateRadio(float now)
 	{
-		SetCleanRadio(GRAY_SpectatorVoice.Active(m_Listener) && (now < m_SpectatorUntil || now >= m_OrdinaryUntil));
+		bool observing = GRAY_SpectatorVoice.Active(m_Listener);
+		SetCleanRadio(observing && (now < m_SpectatorUntil || now >= m_OrdinaryUntil));
+		SetRadioTones(observing, now);
 		int level = 10;
 		GRAY_EarRouting ear = GRAY_EarRouting.CENTER;
 		bool haveActive;
@@ -404,9 +475,7 @@ class Gray_VoiceSlider : ScriptComponent
 				m_Dials.Remove(i);
 				continue;
 			}
-			if (mix.Until <= now)
-				continue;
-			if (mix.Frequency != mix.Dial.GetFrequency())
+			if (!mix.Active(now))
 			{
 				mix.Until = 0;
 				continue;
@@ -444,7 +513,16 @@ class Gray_VoiceSlider : ScriptComponent
 			level = 10;
 		if (!GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING))
 			ear = GRAY_EarRouting.CENTER;
-		float scaled = level * GRAY_ListenerSettings.Get().RadioPercent() * 0.01;
+		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
+		int radio = settings.RadioPercent();
+		int spectator = settings.SpectatorPercent();
+		int unmarked = radio;
+		if (m_UnmarkedSpectator)
+			unmarked = spectator;
+		SetSpeechMaster("GRAY_RadioMaster", radio, m_RadioMaster);
+		SetSpeechMaster("GRAY_SpectatorMaster", spectator, m_SpectatorMaster);
+		SetSpeechMaster("GRAY_UnmarkedMaster", unmarked, m_UnmarkedMaster);
+		float scaled = level;
 		if (count == 1 && !m_Speakers.Contains(single))
 			scaled *= PlayerPercent(single) * 0.01;
 		ApplyRadio(scaled, ear);
@@ -458,11 +536,21 @@ class Gray_VoiceSlider : ScriptComponent
 		return mode.GRAY_PlayerLevel(id);
 	}
 
+	protected void SetSpeechMaster(string variable, int percent, inout int applied)
+	{
+		if (applied == percent)
+			return;
+
+		float gain = percent * 0.01;
+		if (AudioSystem.SetVariableByName(variable, gain * gain, VARIABLES))
+			applied = percent;
+		else if (m_DirectMaster >= 0)
+			GRAY_VoiceLog.Warn("audio.master", variable + " is unavailable.");
+	}
+
 	protected void UpdateDirectMaster()
 	{
-		int direct = 100;
-		if (GRAY_Features.Enabled(GRAY_Features.DIRECT_MASTER_VOLUME))
-			direct = GRAY_ListenerSettings.Get().Direct;
+		int direct = GRAY_ListenerSettings.Get().DirectPercent();
 		if (direct == m_DirectMaster)
 			return;
 		float gain = direct * 0.01;
@@ -519,6 +607,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected void RefreshMix(IEntity listener)
 	{
 		PlayerManager players = GetGame().GetPlayerManager();
+		m_MarkedSpeakers.Clear();
 		m_Players.Clear();
 		players.GetPlayers(m_Players);
 		for (int i = m_Speakers.Count() - 1; i >= 0; i--)
@@ -538,10 +627,14 @@ class Gray_VoiceSlider : ScriptComponent
 		if (control)
 			control.GRAY_SyncVehicleEntries(mic, listener);
 		bool observing = mic && mic.GRAY_IsSpectator();
+		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
+		bool separate = observing && settings.RadioPercent() != settings.SpectatorPercent();
 		array<string> known;
-		if (local)
+		if (local && !observing)
 			known = local.GRAY_Languages();
 
+		vector origin = listener.GetOrigin();
+		bool translate = known && !known.IsEmpty();
 		foreach (int playerId : m_Players)
 		{
 			IEntity body = players.GetPlayerControlledEntity(playerId);
@@ -560,13 +653,21 @@ class Gray_VoiceSlider : ScriptComponent
 			}
 
 			entry.Percent = PlayerPercent(playerId);
-			entry.Gain = entry.Speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin());
-			GRAY_BabelComponent babel = GRAY_BabelComponent.Cast(body.FindComponent(GRAY_BabelComponent));
+			entry.Gain = entry.Speaker.GRAY_Gain(origin, body.GetOrigin());
 			bool spectator = entry.Speaker.GRAY_IsSpectator();
+			entry.Spectator = spectator;
+			entry.SeparateRadio = separate;
 			if (spectator && !observing)
 				entry.Percent = 0;
-			entry.Unknown = !spectator && babel && GRAY_Language.Unknown(known, babel.GRAY_Spoken());
-			if (entry.Gain <= 0 && !entry.Unknown && entry.Percent == 100)
+			entry.Unknown = false;
+			if (translate && !spectator)
+			{
+				GRAY_BabelComponent babel = GRAY_BabelComponent.Cast(body.FindComponent(GRAY_BabelComponent));
+				entry.Unknown = babel && GRAY_Language.Unknown(known, babel.GRAY_Spoken());
+			}
+			if (entry.NeedsMarker())
+				m_MarkedSpeakers.Insert(entry);
+			else
 				entry.Release();
 		}
 	}
@@ -576,6 +677,7 @@ class Gray_VoiceSlider : ScriptComponent
 		foreach (int id, GRAY_SpeakerGain entry : m_Speakers)
 			entry.Release();
 
+		m_MarkedSpeakers.Clear();
 		m_Speakers.Clear();
 		m_NextRouteCheck = 0;
 		m_SpectatorUntil = 0;
@@ -583,6 +685,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_Listener)
 		{
 			SetCleanRadio(false);
+			SetRadioTones(false, 0);
 			if (GetOwner())
 			{
 				SCR_VONController control = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
@@ -596,6 +699,13 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_DirectMaster >= 0 && m_DirectMaster != 100)
 			AudioSystem.SetVariableByName("GRAY_DirectMaster", 1, VARIABLES);
 		m_DirectMaster = -1;
+		m_UnmarkedSpectator = false;
+		SetSpeechMaster("GRAY_RadioMaster", 100, m_RadioMaster);
+		SetSpeechMaster("GRAY_SpectatorMaster", 100, m_SpectatorMaster);
+		SetSpeechMaster("GRAY_UnmarkedMaster", 100, m_UnmarkedMaster);
+		m_RadioMaster = -1;
+		m_SpectatorMaster = -1;
+		m_UnmarkedMaster = -1;
 		m_DirectFailures = 0;
 		m_LastDial = null;
 		m_HudFrequency = 0;

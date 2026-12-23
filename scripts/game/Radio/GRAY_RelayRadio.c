@@ -85,16 +85,16 @@ class GRAY_RelayBudget
 	protected ref array<float> m_Times = {};
 	protected ref array<int> m_Counts = {};
 	protected int m_Total;
-	protected float m_Credit = 3;
+	protected float m_Credit = 8;
 	protected float m_RefillAt;
 
 	// Spread dense fire across the second. Allow a few simultaneous attacks
 	// but never delay events into a later transmission. Keep the rolling cap.
-	bool AdmitPaced(float now, int size, int batches, bool reserve = false)
+	bool AdmitPaced(float now, int size, int batches, bool reserve = false, int burst = 3)
 	{
 		float elapsed = Math.Max(0, now - m_RefillAt);
 		m_RefillAt = now;
-		m_Credit = Math.Min(3.0, m_Credit + elapsed * (batches - 2) * 0.001);
+		m_Credit = Math.Min(burst, m_Credit + elapsed * (batches - 2) * 0.001);
 		float cost = Math.Max(1.0, size * 0.5);
 		if (m_Credit < cost || !Admit(now, size, reserve, batches, batches * 2))
 			return false;
@@ -102,6 +102,10 @@ class GRAY_RelayBudget
 		m_Credit -= cost;
 		return true;
 	}
+
+	// Held on each sender's server-side ingress budget. Never store audio
+	// packets for later playback or keep references to disconnected players.
+	float LastDispatch = -2500;
 
 	// Leave the final two sends for loud attacks during a busy second.
 	bool AdmitCapture(float now, GRAY_RelayBatch packet)
@@ -131,6 +135,34 @@ class GRAY_RelayBudget
 		m_Times.Insert(now);
 		m_Counts.Insert(size);
 		m_Total += size;
+		return true;
+	}
+}
+
+// A single mission-wide limiter before native radio delivery. With a stable
+// callback order a plain first-come cap can starve later players indefinitely.
+// For the next 100 ms prefer senders waiting at least as long as the longest
+// recent rejection. Reset the preference when contention stops.
+class GRAY_RelayDispatch : GRAY_RelayBudget
+{
+	protected float m_WindowEnd, m_MinWait, m_LongestWait;
+
+	bool AdmitDispatch(float now, int limit, notnull GRAY_RelayBudget sender)
+	{
+		if (now >= m_WindowEnd)
+		{
+			m_WindowEnd = now + 100;
+			m_MinWait = m_LongestWait;
+			m_LongestWait = 0;
+		}
+
+		float wait = now - sender.LastDispatch;
+		if (wait < m_MinWait || !AdmitPaced(now, 1, limit, false, 8))
+		{
+			m_LongestWait = Math.Max(m_LongestWait, Math.Min(wait, 2500));
+			return false;
+		}
+		sender.LastDispatch = now;
 		return true;
 	}
 }
@@ -394,6 +426,13 @@ modded class SCR_PlayerController
 			return;
 		}
 
+		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
+		if (!mode || !mode.GRAY_AdmitBackgroundBatch(now, m_Admitted))
+		{
+			GRAY_VoiceLog.Warn("relay.capacity", "Server background sound budget reached. Excess effects dropped before radio delivery.");
+			return;
+		}
+
 		// The upper motion bits are only valid for motors. Remember the
 		// route, never an audience. Release still checks the radio and budget.
 		int motor = a;
@@ -472,6 +511,14 @@ modded class SCR_PlayerController
 			Rpc(RpcDo_Relay, id, receiverId, index, freq, a, b, c, d);
 	}
 
+	bool GRAY_IsVoiceBlocked(int id)
+	{
+		if (!m_RelaySocial)
+			m_RelaySocial = SocialComponent.Cast(FindComponent(SocialComponent));
+		return m_RelaySocial && (m_RelaySocial.IsMuted(id) || m_RelaySocial.IsBlocked(id) || m_RelaySocial.IsRestricted(id, EUserInteraction.VoiceChat));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected float RelayGain(BaseTransceiver channel, int sender)
 	{
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
@@ -501,15 +548,13 @@ modded class SCR_PlayerController
 		BaseTransceiver channel = radio.GetTransceiver(index);
 		if (!channel || channel.IsMuted() || channel.GetFrequency() != freq)
 			return;
-		if (!m_RelaySocial)
-			m_RelaySocial = SocialComponent.Cast(FindComponent(SocialComponent));
-		if (m_RelaySocial && (m_RelaySocial.IsMuted(id) || m_RelaySocial.IsBlocked(id) || m_RelaySocial.IsRestricted(id, EUserInteraction.VoiceChat)))
+		if (GRAY_IsVoiceBlocked(id))
 			return;
 		float now = GetGame().GetWorld().GetWorldTime();
-		GRAY_HeardRadio route = EffectRoute(id, channel, freq);
-		float receiveGain = RelayGain(route.Channel, id);
+		float receiveGain = RelayGain(channel, id);
 		if (receiveGain <= 0)
 			return;
+		GRAY_HeardRadio route = EffectRoute(id, channel, freq);
 		if (!s_RelayCatalog)
 			s_RelayCatalog = new GRAY_EventCatalog();
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));

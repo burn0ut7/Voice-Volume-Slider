@@ -6,7 +6,7 @@ modded class SCR_VoNComponent
 	[RplProp()]
 	protected bool m_GRAYRackOutside;
 
-	void GRAY_SetExternal(GRAY_VehicleComms station, bool rack)
+	void GRAY_SetExternal(GRAY_VehicleStation station, bool rack)
 	{
 		if (!Replication.IsServer())
 			return;
@@ -24,14 +24,14 @@ modded class SCR_VoNComponent
 		Replication.BumpMe();
 	}
 
-	GRAY_VehicleComms GRAY_ExternalStation()
+	GRAY_VehicleStation GRAY_ExternalStation()
 	{
 		if (m_GRAYOutsideId == RplId.Invalid())
 			return null;
 		RplComponent node = RplComponent.Cast(Replication.FindItem(m_GRAYOutsideId));
 		if (!node || !node.GetEntity())
 			return null;
-		return GRAY_VehicleComms.Cast(node.GetEntity().FindComponent(GRAY_VehicleComms));
+		return GRAY_VehicleStation.Resolve(node.GetEntity());
 	}
 
 	bool GRAY_ExternalRack()
@@ -79,7 +79,7 @@ modded class SCR_VONEntryRadio
 			return;
 		}
 		bool cargo;
-		GRAY_VehicleComms station = GRAY_VehicleComms.Connected(GetGame().GetPlayerController().GetControlledEntity(), cargo);
+		GRAY_VehicleStation station = GRAY_VehicleStation.Connected(GetGame().GetPlayerController().GetControlledEntity(), cargo);
 		if (!station)
 			return;
 		int index = m_RadioTransceiver.GetFrequency() - GRAY_VehicleEndpoint.BASE;
@@ -114,21 +114,5 @@ modded class SCR_VONEntryRadio
 			if (row)
 				row.SetTransceiverText(string.Empty);
 		}
-	}
-}
-
-// Native transmit/receive overlays format the raw kHz value independently
-// of the G menu. Keep all stock state, timing and visibility decisions.
-modded class SCR_VonDisplay
-{
-	override protected bool UpdateTransmission(TransmissionData data, BaseTransceiver radioTransceiver, int frequency, bool IsReceiving)
-	{
-		bool shown = super.UpdateTransmission(data, radioTransceiver, frequency, IsReceiving);
-		if (!shown || data.m_bIsAdditional || !data.m_Widgets)
-			return shown;
-		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioTransceiver);
-		if (endpoint && !endpoint.m_bRack && data.m_Widgets.m_wFrequency)
-			data.m_Widgets.m_wFrequency.SetText(GRAY_VehicleEndpoint.ChannelName(frequency));
-		return shown;
 	}
 }

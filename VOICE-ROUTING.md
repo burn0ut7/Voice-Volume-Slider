@@ -4,23 +4,26 @@
 
 The host creates `$profile:VoiceSliderServer.json` on first mission start. Edit the host's copy and restart the mission. The server replicates one integer with the game mode, including to late joiners. Use matching builds. Clients keep their own `VoiceSlider.json` preferences. Disabled controls ignore their saved values without deleting them.
 
-Every switch defaults to true. Missing options use the default. A file that cannot be loaded produces a rate-limited warning and uses defaults. A switch permits its feature where already configured. It never issues spectator radios, adds languages or installs vehicle equipment by itself.
+Babel defaults to false. All other switches default to true. Existing explicit values are preserved. Missing options use the default. A file that cannot be loaded produces a rate-limited warning and uses defaults. A switch permits its feature where already configured. It never issues spectator radios, adds languages or installs vehicle equipment by itself.
 
 | Switch | Behavior when false |
 | --- | --- |
-| `RadioBackgroundSounds` | Stops pickup, server forwarding and playback of environmental events. Voice still works. |
+| `RadioBackgroundSounds` | Stops pickup, server forwarding and playback of environmental events. Voice still works. The installed audio projects and static meter definitions remain. |
+| `RadioConfirmationTones` | Suppresses native and Slider transmission tones and hides their selector. Ear routing feedback has its own switch. |
 | `CustomVoiceProcessing` | Disables selectable voice profiles. Uses one fixed inverse-distance curve for ordinary direct speech, approximating the stock range with a 68 m cutoff. The shared audio graph stays installed for radio, isolation and the other independent settings. |
-| `VolumeControls` | Disables the five volume controls below together. Native game settings and mute remain available. |
+| `VolumeControls` | Disables the six volume controls below together. Native game settings and mute remain available. |
 | `SpeakingLevels` | Locks speech to Normal on the standard prefab when custom processing is enabled. |
 | `TransceiverVolume` | Uses full dial level. |
 | `PlayerVolume` | Hides individual controls, skips the identity roster and uses 100% per speaker. |
-| `DirectMasterVolume` / `RadioMasterVolume` | Hides the respective Audio slider and uses 100%. |
+| `DirectMasterVolume` / `RadioMasterVolume` / `SpectatorMasterVolume` | Hides the respective Audio slider and uses 100%. |
 | `EarRouting` | Uses both ears and disables confirmation tones. |
 | `EarConfirmation` | Silences the ear-switch tone only. |
 | `Babel` | Bypasses language selection and scrambling. |
 | `VehicleIntercom` / `VehicleRacks` | Disables the respective equipment, including exterior access. |
 | `ExternalIntercom` / `ExternalRacks` | Disables exterior access only. |
 | `HUD` | Hides Slider's adjustment display. |
+
+`RadioBackgroundBatchesPerSecond` is a server-only integer, default 64, clamped to 16–256. It limits relay dispatches across **all** channels before native radio delivery. Use `RadioBackgroundSounds: false` to disable them. Existing JSON files do not get new keys automatically. Missing keys use defaults.
 
 Spectator support remains opt-in through the game mode. To leave only ear controls enabled among the radio adjustment controls, set `TransceiverVolume` to false and leave `EarRouting` enabled. To disable all Slider volume and ear adjustments, set both `VolumeControls` and `EarRouting` to false.
 
@@ -33,7 +36,8 @@ Search the affected machine's console.log for `[VoiceSlider]` around the inciden
 | `relay.meters` | Some effect meters failed to resolve on three consecutive retry checks. Verify EventMeters.conf and optional audio packs on the transmitting client. |
 | `relay.playback` | Three playback attempts on one receiving route returned invalid handles without an intervening success. Quiet requests below 0.01 power do not count. Check the last event and index against the loaded sound project and audio voice limits. |
 | `relay.catalog` | Optional pack event IDs do not extend the local catalog in order. Verify matching pack versions and load order. |
-| `relay.busy` | At least 4,096 recipient deliveries of effect batches in one game-second window across all senders. Compare server frame time and outbound traffic. This is a load indicator, not a packet count or a delivery cap. |
+| `relay.capacity` | The shared dispatch budget dropped background effects. Compare with server frame times before increasing the limit. |
+| `relay.busy` | At least 2,048 recipient deliveries of effect batches in one game-second window across all senders. Compare server frame time and outbound traffic. This is a load indicator, not a packet count or a delivery cap. |
 | `relay.limited` / `relay.invalid` | Server dropped background effects at the per-sender budget or rejected malformed event codes. Check versions on both ends. These warnings do not indicate dropped voice. |
 | `spectator.gaps` | Four gaps of 250 to 900 ms in one 10-second window on the same dial from the same speaker. Compare with the reported cutout time. Natural pauses and silence detection can produce the same pattern. |
 | `spectator.route` / `spectator.gain` | The clean path or stereo gains differed from the selected mix. Check the observed values and whether the engine accepted the repair. |
@@ -45,11 +49,12 @@ Each issue prints at most once per 60 seconds per process. A later recurrence in
 
 ## Vehicle communications
 
-Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compartments. Vehicles without the component keep their normal voice behavior. The server attaches radio components to eligible characters and removes them when access ends. These devices have no inventory item, mesh, pickup action or equipment slot. The local controller adds the transceivers directly to G and skips the stock empty segment on vehicle menus. Personal radios keep normal inventory behavior.
+Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compartments. An explicit component takes priority over automatic profiles. Unmatched vehicles keep their normal voice behavior. The server attaches radio components to eligible characters and removes them when access ends. These devices have no inventory item, mesh, pickup action or equipment slot. The local controller adds the transceivers directly to G and skips the stock empty segment on vehicle menus. Personal radios keep normal inventory behavior.
 
 | Component setting | Default | Effect |
 | --- | --- | --- |
 | Intercom / Rack | Both on | Enable each service independently |
+| AdditionalCrewSeats | Empty | Exact, case-sensitive prefab compartment names counted as crew for both services |
 | PassengerIntercom / PassengerRack | Both off | Include cargo seats for that service. Crew means pilot, driver and turret slots |
 | IntercomRadio / InitialChannel | VoiceIntercom / 1 | Exactly one G-menu entry with CH1 through CH6. InitialChannel selects the starting channel |
 | IntercomRange | 0 | Use the prefab range (60 m) or specify a positive override in metres |
@@ -58,6 +63,42 @@ Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compar
 | RackFrequency / RackSecondFrequency | 0 / 0 | Initial frequencies in kHz. Zero uses the faction net on the first dial and a distinct preset on the second. Out-of-band values fall back to the model preset |
 | ExternalIntercom / ExternalRack | Both off | Permit the matching action outside the vehicle |
 | CableLength | 3 m | Disconnect beyond the attached point, checked every 250 ms |
+
+### Base-game equipment
+
+These gameplay presets approximate mounted radios. One dial uses VoiceRack. Two dials use the US AN/PRC-68 or Soviet R-148 tuning profile with a range override. The listed range is the transmit setting. Stock command relays remain in place.
+
+| Vehicle | Dials and range | Intercom | Extra crew beyond drivers, pilots and turret slots | Exterior |
+| --- | --- | --- | --- | --- |
+| M998, M997, M151A2, military UAZ-469 | 1 at 8 km | No | Front right | None |
+| M1025 | 1 at 8 km | Yes | Front right | None |
+| LAV-25 | 2 US at 12 km | Yes | Commander | Intercom at both rear doors |
+| BTR-70 | 1 at 12 km | Yes | None | None |
+| BRDM-2 | 1 at 12 km | Yes | Scout passenger | None |
+| Military UH-1H | 2 US at 16 km | Yes | Gunner seats | None |
+| Military Mi-8MT | 2 Soviet at 16 km | Yes | Center crew seat where fitted | None |
+| M923A1 and Ural-4320 command trucks | 2 US or Soviet at 16 km | No | Center and right cab | Rack at right cab door |
+
+The exterior connections use a 3 m cable. Anyone on foot who can reach a connection can use it, including opponents. Disable ExternalRacks or ExternalIntercom on the server to remove those actions. Ordinary troop seats, civilian vehicles and standard logistics trucks receive no new equipment. Variants inheriting a configured base inherit its equipment unless overridden.
+
+The [Army radio installation bulletin](https://www.scribd.com/document/683385670/TB-11-2300-478-30-1-RADIO-INSTAL) documents VRC-family vehicle mounts. A [1991 scout article](https://www.benning.army.mil/armor/eARMOR/content/issues/1991/MAR_APR/ArmorMarchApril1991web.pdf#page=5) recommends fitting HMMWV intercom. The M1025 headset is a gameplay choice. Other references include [BTR-70 communications](https://btrinfo.ru/sredstva-sviazi/), [US Army aviation radios](https://www.radiomanual.info/schemi/Surplus_Handbooks/Armor_communications-electronics_data_ST24-18-1_1973.pdf#page=54) and the [Mi-8MTV2 simulation manual](https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/249310/manuals/DCS_Mi-8MTV2_FlightManual_EN_A4.pdf#page=110).
+
+### Optional vehicle packs
+
+Set `"ModdedVehicleProfiles": false` in the server's VoiceSliderServer.json to disable automatic equipment. The default is enabled. The normal VehicleIntercom and VehicleRacks switches still apply. Explicit components and equipment inherited from base game presets keep working independently of this switch.
+
+Slider checks the occupied vehicle's loaded prefab and its ancestors against exact paths in GRAY_VehicleProfiles.c. The first match wins. The result, including a miss, is cached on that vehicle. No external prefab is loaded by name. Installing Slider does not require or install the vehicles. All Slider users get these defaults, including outside GC.
+
+| Preset | Examples | Equipment |
+| --- | --- | --- |
+| Armor | Abrams, Bradley, Stryker, M113, BMP, T-72, T-90, K-17 | Crew intercom and dual 12 km rack |
+| Helicopter | H-60, AH-6, AH-64, Chinook, Mi-24 | Crew intercom and dual 16 km rack |
+| Protected vehicle | JLTV, M-ATV, Tigr, K-4386 | Crew intercom and single 8 km rack |
+| Utility | Military Series III, RHIB, BM-21 | Single 8 km rack |
+
+These are gameplay presets. Crew access follows the provider's compartment types and named operator seats. Automatic profiles never add exterior connections. Those require verified interaction points on a dedicated prefab. A provider changing paths or seat names may need a new mapping. Manually equipped prefabs can opt out by clearing both service checkboxes.
+
+### Operating the equipment
 
 The vehicle replication ID determines the intercom key. Matching channel numbers on different vehicles do not link them. The rack uses the vehicle faction, falling back to the operator's affiliation on unassigned vehicles. Each dial is shared across seats and remains set after everyone exits. Each operator has a native radio endpoint. There is no exclusive transmit lock. Stock faction transmission restrictions still apply to the rack.
 
@@ -87,14 +128,16 @@ voice.GRAY_TuneSpectator(1, 4200000); // Optional, second channel in kHz
 * Before releasing or reusing the body, call `voice.GRAY_DisableSpectator()` on the server. Enable separately on a replacement. Repeated enable keeps the original device. If it leaves inventory, the server removes it and keeps speech locked until explicit disable. Disable and enable again to replace it.
 * `GRAY_IsSpectator()` is replicated with the body. `GRAY_SpectatorRadio()` resolves the issued radio when available. Normal radio PTT works after selecting its entry. For custom input, call `GRAY_BeginSpectatorTransmission(index)` on the local SCR_VONController on press and `GRAY_EndSpectatorTransmission()` on release. Begin returns false if unavailable. The addon adds no spectator keybind.
 * Channel indices start at zero. Defaults are 1000000, 2000000 and 3000000 kHz, each tunable from 1 through 999999999 kHz in 1 kHz steps. Range is 65504 m. Pass a derived Radio_VoiceSpectator.et prefab as the second enable argument for additional transceivers or different defaults. Reserve the GRAY_SPECTATOR radio key for this group. All spectators share it, so tuning is for organization, not access control.
-* Spectators can transmit only on their issued radio. The controller uses the server-issued group during activation without changing server settings or faction membership. The listener mix silences their proximity copy and bypasses Babel between spectators. Living speech keeps distance, Babel and player levels. Normal equipment stays in place, including reception. Spectator PTT does not forward combat sounds.
-* Spectator radio goes straight from the incoming voice stream to the non-spatial player level and stereo ear controls. It skips the voice effects, radio filters, noise and roger beep. Normal radio reception uses the original effects. The receiver has one shared stereo bus, so when both types overlap the clean route takes priority for both until 750 ms after the last spectator receive callback. This holds only the effect selection across pauses. Volume and ear arbitration still use 250 ms. While clean audio is selected, the listener checks four mixer values once per second and restores any drift, including intentional mute and single-ear settings. This adds no network traffic.
+* Spectators can transmit only on their issued radio. The controller uses the server-issued group during activation without changing server settings or faction membership. The listener mix silences their proximity copy and bypasses Babel between spectators. Spectators hear living speech with distance and player levels, always without Babel. Normal equipment stays in place, including reception. Spectator PTT does not forward combat sounds.
+* Spectator radio goes straight from the incoming voice stream to the non-spatial player level and stereo ear controls. It skips the voice effects, radio filters, noise and roger beep. Spectators hear no start or stop tones, including while monitoring a field radio. Leaving spectator restores the selected tone mode. Normal radio reception uses the original effects. The receiver has one shared stereo bus, so when both types overlap the clean route takes priority for both until 750 ms after the last spectator receive callback. This holds only the effect selection across pauses. Volume and ear arbitration still use 250 ms. While clean audio is selected, the listener checks four mixer values once per second and restores any drift, including intentional mute and single-ear settings. This adds no network traffic.
 * This is gameplay routing on matching clients. The native engine can still send proximity packets. Outside body replication, isolation relies on dedicated radio equipment and its key. Do not use this as a confidentiality guarantee.
 
 ## Listener volume
 
-* In **Players**, use Voice beside another player's name for a linked direct and radio level. The slider runs from 0% to 200% in steps of five. Type a whole percentage in the value field and press Enter or leave the field to apply it. The maximum is 500%. The slider stays at the right edge above 200%. Invalid input restores the previous value. At 100% the saved override is removed. High boosts can clip loud speech.
-* In **Settings → Audio**, Voice chat volume keeps its engine binding. Direct speech and Radio speech underneath are independent local multipliers from 0% to 100%. Radio speech also scales combat sounds relayed through the radio. Frequency levels and ear choices still apply separately. Native mute and block remain available.
+* In **Players**, use Voice beside another player's name for a linked direct, radio and spectator level. The slider runs from 0% to 200% in steps of five. Type a whole percentage in the value field and press Enter or leave the field to apply it. The maximum is 500%. The slider stays at the right edge above 200%. Invalid input restores the previous value. At 100% the saved override is removed. High boosts can clip loud speech.
+* **Audio → Radio Confirmation Tones** saves one listener preference. **Reforger** keeps the native roger beep. **Off** silences it. **Voice Volume Slider** (default for unset profiles) replaces it with the bundled ACRE2 high beep on the first transceiver, low beep on other transceivers and release click (see `sounds/VON/RadioTones/NOTICE.txt`), using the selected radio's volume and ear routing. Adjusting volume, selecting a dial, direct speech, intercom and spectator speech do not trigger Slider cues. Ear routing has its own confirmation setting.
+* Slider has no ACE dependency. In the GC pack, Core detects Slider and suppresses ACE Radio's separate channel and click-off sounds in the controller cache. The player's ACE preferences remain saved. Without Core, ACE controls its own independent sounds.
+* In **Settings → Audio**, Voice chat volume keeps its engine binding. **Direct Volume**, **Radio Volume** and **Spectator Volume** are local multipliers from 0% to 100% in 5% steps. Spectator Volume defaults to 100% and only controls speech sent through the spectator system. Listening to a living player while spectating still uses Direct Volume or Radio Volume. Radio Volume also scales combat sounds relayed through the radio. Frequency levels and ear choices still apply separately. Native mute and block remain available.
 * The local profile saves VoiceSlider.json with master levels and player overrides. After successful player audit the server derives a lookup key from the two halves of the Bohemia identity and replicates the roster on the game mode. This allows the same client profile to recall the speaker on another server running this addon. Keys are pseudonymous and linkable. A missing identity or Peer Tool name-based substitute only gets a session setting. No listener preferences are transmitted.
 * With a replicated character, the existing vehicle marker carries distance, language and the listener's player level. The low ten bits of the scaled marker hold 256 plus the percentage. The radio and direct paths each decode this per stream before applying their respective master gain. No per-frame preference RPCs are needed. Clients and server must run matching versions.
 * Beyond character replication, the receiver can identify the sender in the radio callback but has only a shared stereo output. One distant talker gets the individual level there. If two senders overlap in the 250 ms receive window, the shared adjustment is suspended to avoid applying one person's gain to everyone. A distant player at 0% can then be audible. Use native mute for a guaranteed player block. Direct range, occlusion, ear routing and native privacy rules still apply.
@@ -102,9 +145,16 @@ voice.GRAY_TuneSpectator(1, 4200000); // Optional, second channel in kHz
 ## Player controls
 
 * Hold T and scroll to select Whisper, Quiet, Low, Normal, Raised, Loud or Yell. The HUD shows the range and eases the level over 155 ms. The animation never delays the audio control.
+* Rebind all six actions in Settings > Controls > Voice Volume Slider. Direct volume uses T + wheel. Radio Volume Up and Down are separate actions. The binding preset on each input combination must match the menu entry, with a gamepad: prefix for controller inputs. A missing preset can leave a working shortcut displayed as unassigned.
 * In the VoN menu, highlight a radio entry and use left Ctrl and the wheel or left shoulder with D-pad up/down. Without a highlighted radio the active entry is used. Each transceiver keeps its own volume and ear setting across frequency changes. Two dials tuned to the same frequency retain separate settings. A replacement radio or a new character starts at full volume in both ears. Only a volume or ear adjustment opens the radio HUD. For 2.2 seconds it follows retuning on that transceiver, including the saved volume and ear selection. Hovering leaves the preview alone.
 * In the same menu press T or the right shoulder button to cycle Both → Left → Right → Both. The HUD highlights the active L and R indicators on each routing or volume change. Changing ears plays a short local radio beep in the selected ear or both ears. It uses a separate stereo event so changing a silent dial does not redirect another transmission. The key can be rebound under Cycle radio ear. Direct speech keeps its positional sound.
-* Hold T and tap Left Shift to cycle spoken languages. T also activates direct speech by default. Rebind Cycle spoken language under Voice Volume Slider to change it. In the Faction Manager add language names to each SCR_Faction under Voice Slider - Babel. For a translator, give the character's GRAY_BabelComponent a complete list such as English and German. The first nonempty name is the default. Exact spelling matters. Empty unit lists inherit the faction. Unconfigured listeners or speakers stay clear. The server computes the next valid language. Changing language or direct volume previews the spoken language between the mode and range for 2.2 seconds. Speaking alone leaves the HUD hidden. Listening always uses every known language. A disabled Babel component or an empty effective language list leaves the middle blank. Radio adjustments temporarily use this space for L and R.
+* Hold T and tap Left Shift to cycle spoken languages. T also activates direct speech by default. Rebind Cycle spoken language under Voice Volume Slider to change it. To opt in, set `"Babel": true` in VoiceSliderServer.json and restart the mission. In the Faction Manager add language names to each SCR_Faction under Voice Slider - Babel. On a character's GRAY_BabelComponent, a nonempty list replaces faction languages by default. Check **Add to faction languages** to extend them instead. A character adding German to an English faction starts in English and understands both. Duplicate entries are ignored. Spectators bypass Babel for both sending and listening. The first nonempty name is the default. Exact spelling matters. Empty unit lists inherit the faction. Unconfigured listeners or speakers stay clear. The server computes the next valid language. Changing language or direct volume previews the spoken language between the mode and range for 2.2 seconds. Speaking alone leaves the HUD hidden. Listening always uses every known language. A disabled Babel component or an empty effective language list leaves the middle blank. Radio adjustments temporarily use this space for L and R.
+
+## Incoming speech indicators
+
+The incoming VoN overlay checks the local mix before allocating a row or adding to the overflow count. Direct speech uses the speaker's selected profile, current separation and the audio graph's quantized zero-gain cutoff. Radio follows the actual receiving transceiver and can appear without a replicated character. The spectator key selects Spectator Volume. A spectator's direct copy never gets a row.
+
+Visible incoming rows are rechecked every 75 ms during speech and fade-out. The check runs locally. Native server UI restrictions and other mods can suppress additional rows. Outgoing capture and editor announcements retain their native behavior. This uses routing and gain state, not a microphone level or ambient noise threshold.
 
 ## Direct speech
 
@@ -149,13 +199,15 @@ The integration addon assigns player 1 English and player 2 German in the test w
 
 ## Radio and nearby events
 
+For replicated speakers the voice graph separates ordinary and spectator radio volume before stereo routing. Slot 80 in the existing speaker marker identifies spectator speech, with no direct or Babel contribution. The individual player level stays in the low bits. Unmarked streams share a fallback gain selected by the last unmarked reception's radio key. If a spectator and an ordinary radio speaker both lack replicated bodies and transmit together, the engine cannot provide independent gains for those two streams. The clean filter hold does not select the volume setting.
+
 The slider uses the receiving transceiver even when the sender has no replicated body. Radio speech shares one stereo bus. Its left and right channel controls receive the squared slider fraction for enabled ears and zero for disabled ears. A channel input of 0.25 measured about half the full output amplitude. During simultaneous reception the lowest level among transceivers heard in the previous 250 ms wins. This avoids one channel turning up a muted channel, but also turns down the other speaker during overlap. A change of receiving frequency can briefly retain the previous gain until the callback. Native mute, power, encryption and direct speech settings are left alone.
 
 When overlapping transceivers have different ear settings, shared radio speech plays in both ears until only one route remains. Each combat return folds the sample down to mono before applying the receiving transceiver left and right gains. Playback starts at the listener with shader positioning and interaural delay disabled. Changing the ear affects subsequent events.
 
 ### Vehicle background audio
 
-Only a keyed radio runs the local pickup. A seated transmitter uses their vehicle in any seat. Coverage from the game adjusts the level. The strongest running source wins. Outside motors retain full pickup through 5 m. Source strength before cabin loss sets a smooth 30�50 m fade radius using simulation state and, for engines, a small shared engine meter correction. While seated, outside sources are reduced to 55%. The receiver tapers idle compensation below step 36 so a weak signal can fade to silence. A client registry of local vehicle sound components supplies candidates every 400 ms during transmission. Dedicated servers never run this search. No voice audio, position or filename travels in the effect packet.
+Only a keyed radio runs the local pickup. A seated transmitter uses their vehicle in any seat. Coverage from the game adjusts the level. The strongest running source wins. Outside motors retain full pickup through 5 m. Source strength before cabin loss sets a smooth 30–50 m fade radius using simulation state and, for engines, a small shared engine meter correction. While seated, outside sources are reduced to 55%. The receiver tapers idle compensation below step 36 so a weak signal can fade to silence. A client registry of local vehicle sound components supplies candidates every 400 ms during transmission. Dedicated servers never run this search. No voice audio, position or filename travels in the effect packet.
 
 The vehicle sound component's Filenames property selects the bank. Thirteen stock engine projects and two rotor projects map to their own recordings. Variants that share a project inherit its profile. Unmapped vehicles with native simulation use a generic light, heavy, tracked or rotor bank. Fixed-wing engines use a generic engine scaled by throttle. Fully custom simulations and vehicles outside replication without a local source may be silent. Rotor speed, RPM, load, seat coverage and the shared engine meter approximate microphone level. For remote helicopters use the native MainRotorRPM and MainRotorRPMScaled signals alongside physics. A UH-1H proxy reported zero physical RPM while the audio signal read 324. Vertical velocity changes trigger suspension sounds for occupants and for a transmitter on foot within 12 m of the selected running ground vehicle. The meter is shared and cannot isolate individual seats. No random impacts are scheduled.
 
@@ -163,7 +215,7 @@ A sustained motor reserves one low-priority slot and allows one outgoing sound t
 
 The receiver overlaps adjacent RPM banks using a 500 ms bank attack and a 300 ms outgoing fade on acceleration or 450 ms on deceleration. The fade API takes milliseconds. The same bank uses a 360 ms outgoing fade during variation. A sustained note gets a new randomized offset, pitch and level on the first update after a 1.7-3.4 s timer. The approved microphone chain remains shared with combat audio. Engine shutdown requests an 800 ms fade. Releasing PTT cuts the outgoing layer and requests a 45 ms fade on the active sound. The server sends the stop through the last admitted transceiver on release, subject to ordinary radio checks and the listener budget. A 950 ms lease covers a lost stop or interrupted session.
 
-Jolt events have a 340 ms cooldown. Native crash and destruction meters take precedence. A sharp rise on Vehicles_Impacts or a sudden loss of chassis speed can supply a fallback collision after a 110 ms delay. The speed check requires a loss of at least 3.2 m/s and at least 32 m/s� over a sample of 75�160 ms. Native impacts suppress the pending fallback. Explosions_SubMix provides a similar fallback for blasts.
+Jolt events have a 340 ms cooldown. Native crash and destruction meters take precedence. A sharp rise on Vehicles_Impacts or a sudden loss of chassis speed can supply a fallback collision after a 110 ms delay. The speed check requires a loss of at least 3.2 m/s and at least 32 m/s² over a sample of 75–160 ms. Native impacts suppress the pending fallback. Explosions_SubMix provides a similar fallback for blasts.
 
 ### Combat audio
 
@@ -179,7 +231,7 @@ Custom projects inheriting the stock shot or explosion SoundClass configurations
 
 The transmitting client samples at a 16 ms target interval while the local controller has an active channel or long-range radio press, including microphone silence. Direct speech, intercom and spectator transmissions do not start pickup. Each press has a serial that the server checks before forwarding effects. The server validates ownership, power, rack access and budgets but cannot independently verify a physical keypress. The native radio message identifies the receiving radio and dial on delivery, so background effects do not require a recent voice callback. Speech mixing still follows actual VoN reception. Shot detection uses a dip and renewed rise in the game meter, so a burst can retrigger before its tail falls silent. Sounds sharing one meter can merge. Crash pickup starts at 0.075 and uses impact level to drive the replay force. Native events follow the attenuated game meter with a smooth ramp above onset. Explosions start at 0.065 and have no additional distance cap. Shared explosion pickup holds the highest level during the 100 ms detection window. Only fallback muzzle callbacks use a geometric fade to 50 m (18 m suppressed). Local suspension jolts fade to 12 m.
 
-Batches carry at most four events. The client and server separately limit a sender to 16 batches and 32 events in a rolling second. Before forwarding, the server caps each listener across all transmitters at 24 batches and 48 effects per rolling second. Both ends pace bursts and drop excess cues rather than queuing them. These caps affect combat effects only. Native radio delivery and eligibility checks still happen before the listener limit. The receiver checks the current native radio route, applies its own transceiver gain on playback and releases sounds on mute, power loss or retuning. Already delivered one-shots can finish after release. Nonzero slider changes affect the next transient. Keep the same build on all peers. Other mods overriding the same source audio projects can interfere with pickup. Do not load the old SliderPeerChecks diagnostic addon alongside this build.
+Batches carry at most four events. The client and server separately limit a sender to 16 batches and 32 events in a rolling second. The authority also limits native dispatches with an eight-batch burst and a rolling one-second cap. Under contention the next 100 ms favors senders that have waited longer. No effects queue for later. Before forwarding, the server caps each listener across all transmitters at 24 batches and 48 effects per rolling second. Both ends pace bursts and drop excess cues rather than queuing them. These caps affect combat effects only. Native radio delivery and eligibility checks happen after the shared dispatch limit and before the listener limit. Separate frequencies share this budget. A dropped engine stop falls back to the receiver timeout (950 ms from the last accepted motor update). The receiver checks the current native radio route, applies its own transceiver gain on playback and releases sounds on mute, power loss or retuning. Already delivered one-shots can finish after release. Nonzero slider changes affect the next transient. Keep the same build on all peers. Other mods overriding the same source audio projects can interfere with pickup. Do not load the old SliderPeerChecks diagnostic addon alongside this build.
 
 ## Verification on Reforger 1.9.0.42
 

@@ -8,6 +8,9 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("1", UIWidgets.CheckBox, "Issue an intercom headset to eligible occupants")]
 	bool Intercom;
 
+	[Attribute("", UIWidgets.Auto, "Exact compartment object names for cargo seats serving as crew, e.g. Passenger_r01 or Commander. Applies to both services.")]
+	ref array<string> AdditionalCrewSeats;
+
 	[Attribute("0", UIWidgets.CheckBox, "Allow cargo seats on intercom as well as crew")]
 	bool PassengerIntercom;
 
@@ -46,6 +49,97 @@ class GRAY_VehicleComms : ScriptComponent
 
 	[Attribute("3", UIWidgets.Slider, "Maximum distance from the connection point in metres", "1 10 0.5")]
 	float CableLength;
+}
+
+// Runtime state is shared by all operators of a single vehicle.
+class GRAY_VehicleStation
+{
+	protected IEntity m_Owner;
+	bool Automatic;
+	bool Intercom;
+	ref array<string> AdditionalCrewSeats;
+	bool PassengerIntercom;
+	ResourceName IntercomRadio;
+	int IntercomRange;
+	int InitialChannel;
+	bool Rack;
+	bool PassengerRack;
+	int RackFrequency;
+	int RackSecondFrequency;
+	ResourceName RackRadio;
+	int RackRange;
+	bool ExternalIntercom;
+	bool ExternalRack;
+	float CableLength;
+
+	//------------------------------------------------------------------------------------------------
+	void Configure(IEntity owner, notnull GRAY_VehicleComms settings)
+	{
+		m_Owner = owner;
+		Intercom = settings.Intercom;
+		AdditionalCrewSeats = settings.AdditionalCrewSeats;
+		PassengerIntercom = settings.PassengerIntercom;
+		IntercomRadio = settings.IntercomRadio;
+		IntercomRange = settings.IntercomRange;
+		InitialChannel = settings.InitialChannel;
+		Rack = settings.Rack;
+		PassengerRack = settings.PassengerRack;
+		RackFrequency = settings.RackFrequency;
+		RackSecondFrequency = settings.RackSecondFrequency;
+		RackRadio = settings.RackRadio;
+		RackRange = settings.RackRange;
+		ExternalIntercom = settings.ExternalIntercom;
+		ExternalRack = settings.ExternalRack;
+		CableLength = settings.CableLength;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ConfigureProfile(IEntity owner, string profile)
+	{
+		Automatic = true;
+		m_Owner = owner;
+		Intercom = profile != "LIGHT" && profile != "BOAT" && profile != "GRAD";
+		IntercomRadio = "{832B3141D5C522A9}Prefabs/Radio_VoiceIntercom.et";
+		InitialChannel = 1;
+		Rack = true;
+		RackRadio = "{AF764BDE995E8727}Prefabs/Radio_VoiceRack.et";
+		RackRange = 8000;
+		if (profile == "AIR_WEST" || profile == "ARMOR_WEST")
+			RackRadio = "{96BD2D219F010201}Prefabs/Radio_VoiceANPRC68.et";
+		if (profile == "AIR_EAST" || profile == "ARMOR_EAST")
+			RackRadio = "{96BD2D219F010202}Prefabs/Radio_VoiceR148.et";
+		if (profile == "AIR_WEST" || profile == "AIR_EAST")
+			RackRange = 16000;
+		else if (profile == "ARMOR_WEST" || profile == "ARMOR_EAST")
+			RackRange = 12000;
+
+		AdditionalCrewSeats = {};
+		if (profile == "TRUCK" || profile == "LIGHT" || profile == "TYPHOON" || profile == "GRAD")
+			AdditionalCrewSeats.Insert("Passenger_r01");
+		if (profile == "JLTV")
+			AdditionalCrewSeats.Insert("Passenger_R01");
+		if (profile == "TIGR")
+			AdditionalCrewSeats.Insert("CoDriverCompartment");
+		if (profile == "GRAD")
+			AdditionalCrewSeats.Insert("Passenger_m01");
+		if (Intercom)
+			AdditionalCrewSeats.Insert("Commander");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	IEntity GetOwner()
+	{
+		return m_Owner;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_VehicleStation Resolve(IEntity owner)
+	{
+		Vehicle vehicle = Vehicle.Cast(owner);
+		if (!vehicle)
+			return null;
+		return vehicle.GRAY_GetStation();
+	}
 
 	protected ref array<int> m_Tuned = {};
 	protected string m_Network;
@@ -124,9 +218,9 @@ class GRAY_VehicleComms : ScriptComponent
 		return ExternalRack && AllowsRack() && GRAY_Features.Enabled(GRAY_Features.EXTERNAL_RACKS);
 	}
 
-	static GRAY_VehicleComms Connected(IEntity body, out bool cargo)
+	static GRAY_VehicleStation Connected(IEntity body, out bool cargo)
 	{
-		GRAY_VehicleComms station = Find(body, cargo);
+		GRAY_VehicleStation station = Find(body, cargo);
 		if (station || !body)
 			return station;
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
@@ -135,7 +229,16 @@ class GRAY_VehicleComms : ScriptComponent
 		return null;
 	}
 
-	static GRAY_VehicleComms Find(IEntity body, out bool cargo)
+	// Use prefab names, not localized labels or seat order. Both endpoint
+	// issuance and transmit authorization resolve the same current seat.
+	bool IsCrew(notnull BaseCompartmentSlot seat)
+	{
+		if (seat.GetType() != ECompartmentType.CARGO)
+			return true;
+		return AdditionalCrewSeats && AdditionalCrewSeats.Contains(seat.GetCompartmentName());
+	}
+
+	static GRAY_VehicleStation Find(IEntity body, out bool cargo)
 	{
 		if (!body)
 			return null;
@@ -145,11 +248,13 @@ class GRAY_VehicleComms : ScriptComponent
 		BaseCompartmentSlot seat = access.GetCompartment();
 		if (!seat || seat.GetOccupant() != body)
 			return null;
-		cargo = seat.GetType() == ECompartmentType.CARGO;
 		IEntity vehicle = seat.GetVehicle();
 		if (!vehicle)
 			return null;
-		return GRAY_VehicleComms.Cast(vehicle.FindComponent(GRAY_VehicleComms));
+		GRAY_VehicleStation station = Resolve(vehicle);
+		if (station)
+			cargo = !station.IsCrew(seat);
+		return station;
 	}
 }
 
@@ -202,7 +307,7 @@ class GRAY_VehicleEndpoint : ScriptComponent
 	bool Allowed(IEntity body)
 	{
 		bool cargo;
-		GRAY_VehicleComms vehicle = GRAY_VehicleComms.Connected(body, cargo);
+		GRAY_VehicleStation vehicle = GRAY_VehicleStation.Connected(body, cargo);
 		if (!vehicle || !Attached(body) || GRAY_SpectatorVoice.Active(body))
 			return false;
 		BaseRadioComponent radio = BaseRadioComponent.Cast(GetOwner().FindComponent(BaseRadioComponent));
@@ -228,7 +333,7 @@ class GRAY_VehicleEndpoint : ScriptComponent
 // occupants need a periodic check for retuning, cable distance or lost seats.
 modded class SCR_PlayerController
 {
-	protected GRAY_VehicleComms m_GRAYStation;
+	protected GRAY_VehicleStation m_GRAYStation;
 	protected BaseRadioComponent m_GRAYHeadset;
 	protected BaseRadioComponent m_GRAYRack;
 	protected ref array<int> m_GRAYLastDial = {};
@@ -237,7 +342,7 @@ modded class SCR_PlayerController
 	protected bool m_GRAYOutside;
 	protected float m_GRAYRetry;
 
-	void GRAY_ConnectOutside(GRAY_VehicleComms station, UserActionContext point, bool rack)
+	void GRAY_ConnectOutside(GRAY_VehicleStation station, UserActionContext point, bool rack)
 	{
 		IEntity body = GetControlledEntity();
 		if (!Replication.IsServer() || !body || !station || !point || GRAY_SpectatorVoice.Active(body) || CompartmentAccessComponent.GetVehicleIn(body))
@@ -316,7 +421,7 @@ modded class SCR_PlayerController
 	{
 		bool cargo;
 		IEntity body = GetControlledEntity();
-		GRAY_VehicleComms station = GRAY_VehicleComms.Find(body, cargo);
+		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
 		if (!station || (!station.AllowsIntercom() && !station.AllowsRack()) || GRAY_SpectatorVoice.Active(body))
 			return;
 		if (station != m_GRAYStation)
@@ -350,6 +455,7 @@ modded class SCR_PlayerController
 		if (!item)
 		{
 			GRAY_VoiceLog.Warn("vehicle.spawn", prefab, GetPlayerId());
+			m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 3000;
 			return null;
 		}
 		BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
@@ -433,7 +539,7 @@ modded class SCR_PlayerController
 	{
 		IEntity body = GetControlledEntity();
 		bool cargo;
-		GRAY_VehicleComms station = GRAY_VehicleComms.Find(body, cargo);
+		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
 		if (body && m_GRAYOutside && m_GRAYStation && !CompartmentAccessComponent.GetVehicleIn(body))
 		{
 			station = m_GRAYStation;
@@ -456,6 +562,12 @@ modded class SCR_PlayerController
 		{
 			headset = m_GRAYExternalIC != null;
 			rack = m_GRAYExternalRack != null;
+		}
+		// Ordinary passengers need no repeating timer. Seat events re-evaluate access.
+		if (!headset && !rack)
+		{
+			GRAY_LeaveStation(body);
+			return;
 		}
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (m_GRAYHeadset && (!headset || !GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0)).Attached(body)))

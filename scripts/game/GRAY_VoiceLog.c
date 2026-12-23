@@ -50,7 +50,7 @@ class GRAY_VoiceLog
 		}
 		int previous = s_Deliveries;
 		s_Deliveries += recipients;
-		if (previous < 4096 && s_Deliveries >= 4096)
-			Warn("relay.busy", "At least 4096 recipient deliveries in one second. Check shared radio channel load.");
+		if (previous < 2048 && s_Deliveries >= 2048)
+			Warn("relay.busy", "At least 2048 recipient deliveries in one second. Check shared radio channel load.");
 	}
 }

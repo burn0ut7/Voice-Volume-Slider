@@ -9,8 +9,28 @@ modded class SCR_Faction
 	}
 }
 
+modded class SCR_BaseGameMode
+{
+	// Modes can exclude non-gameplay phases without changing the server policy.
+	bool GRAY_AllowsBabel(IEntity body)
+	{
+		return GRAY_Features.Enabled(GRAY_Features.BABEL) && !GRAY_SpectatorVoice.Active(body);
+	}
+}
+
 class GRAY_Language
 {
+	static void AppendUnique(notnull array<string> result, array<string> source)
+	{
+		if (!source)
+			return;
+		foreach (string language : source)
+		{
+			if (!language.IsEmpty() && !result.Contains(language))
+				result.Insert(language);
+		}
+	}
+
 	static string Resolve(array<string> languages, string selected, bool advance)
 	{
 		if (!languages)
@@ -56,9 +76,15 @@ class GRAY_BabelComponent : ScriptComponent
 	[Attribute("1", UIWidgets.CheckBox, "Enable Babel for this character", category: "Voice Slider - Babel")]
 	protected bool m_bGRAYEnabled;
 
-	[Attribute("", UIWidgets.Auto, "Optional unit language list. Empty inherits the faction.", category: "Voice Slider - Babel")]
+	[Attribute("", UIWidgets.Auto, "Empty inherits the faction. A list replaces faction languages unless Add to faction languages is checked.", category: "Voice Slider - Babel")]
 	protected ref array<string> m_aGRAYLanguages;
 
+	[Attribute("0", UIWidgets.CheckBox, "Add the character languages after the faction languages. Keep the faction default.", category: "Voice Slider - Babel")]
+	protected bool m_bAddToFactionLanguages;
+
+	// Both lists are prefab data. Only affiliation changes require a new merge.
+	protected SCR_Faction m_LanguageFaction;
+	protected ref array<string> m_CombinedLanguages;
 	protected bool m_bLanguagePreviewPending;
 
 	[RplProp(onRplName: "GRAY_LanguageChanged")]
@@ -66,21 +92,31 @@ class GRAY_BabelComponent : ScriptComponent
 
 	array<string> GRAY_Languages()
 	{
-		if (!m_bGRAYEnabled || !GRAY_Features.Enabled(GRAY_Features.BABEL))
+		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
+		if (!m_bGRAYEnabled || !mode || !mode.GRAY_AllowsBabel(GetOwner()))
 			return null;
 
-		if (m_aGRAYLanguages && !m_aGRAYLanguages.IsEmpty())
+		bool configured = m_aGRAYLanguages && !m_aGRAYLanguages.IsEmpty();
+		if (configured && !m_bAddToFactionLanguages)
 			return m_aGRAYLanguages;
 
 		FactionAffiliationComponent affiliation = FactionAffiliationComponent.Cast(GetOwner().FindComponent(FactionAffiliationComponent));
-		if (!affiliation)
-			return null;
-
-		SCR_Faction faction = SCR_Faction.Cast(affiliation.GetAffiliatedFaction());
+		SCR_Faction faction;
+		if (affiliation)
+			faction = SCR_Faction.Cast(affiliation.GetAffiliatedFaction());
 		if (!faction)
-			return null;
+			return m_aGRAYLanguages;
+		if (!configured)
+			return faction.GRAY_Languages();
 
-		return faction.GRAY_Languages();
+		if (!m_CombinedLanguages || m_LanguageFaction != faction)
+		{
+			m_LanguageFaction = faction;
+			m_CombinedLanguages = {};
+			GRAY_Language.AppendUnique(m_CombinedLanguages, faction.GRAY_Languages());
+			GRAY_Language.AppendUnique(m_CombinedLanguages, m_aGRAYLanguages);
+		}
+		return m_CombinedLanguages;
 	}
 
 	string GRAY_Spoken()

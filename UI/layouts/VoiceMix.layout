@@ -11,7 +11,7 @@ VerticalLayoutWidgetClass {
    }
    components {
     SCR_SliderComponent "{548294960C7399D9}" {
-     m_sLabel "Direct speech"
+     m_sLabel "Direct Volume"
      m_sLabelLayout "{F003823FF141983C}UI/layouts/Menus/SettingsMenu/CustomWidgets/SettingsLabel.layout"
      m_sFormatText "%1%"
      m_bRoundValue 1
@@ -27,12 +27,40 @@ VerticalLayoutWidgetClass {
    }
    components {
     SCR_SliderComponent "{548294960C7399D9}" {
-     m_sLabel "Radio speech"
+     m_sLabel "Radio Volume"
      m_sLabelLayout "{F003823FF141983C}UI/layouts/Menus/SettingsMenu/CustomWidgets/SettingsLabel.layout"
      m_sFormatText "%1%"
      m_bRoundValue 1
      m_fShownValueMultiplier 100
      m_fStep 0.05
+    }
+   }
+  }
+  ButtonWidgetClass "{BC17FBC97B92F112}" : "{4A41296C0E9A889F}UI/layouts/WidgetLibrary/WLib_Slider.layout" {
+   Name "GRAY_Spectator"
+   Slot LayoutSlot "{BC17FBC97B92F122}" {
+    Padding 4 4 4 4
+   }
+   components {
+    SCR_SliderComponent "{548294960C7399D9}" {
+     m_sLabel "Spectator Volume"
+     m_sLabelLayout "{F003823FF141983C}UI/layouts/Menus/SettingsMenu/CustomWidgets/SettingsLabel.layout"
+     m_sFormatText "%1%"
+     m_bRoundValue 1
+     m_fShownValueMultiplier 100
+     m_fStep 0.05
+    }
+   }
+  }
+  ButtonWidgetClass "{BC17FBC97B92F113}" : "{4B5AE6E64037FFB4}UI/layouts/WidgetLibrary/ComboBox/WLib_ComboBox.layout" {
+   Name "GRAY_Tones"
+   Slot LayoutSlot "{BC17FBC97B92F123}" {
+    Padding 4 4 4 4
+   }
+   components {
+    SCR_ComboBoxComponent "{546B1D464BC32853}" {
+     m_sLabel "Radio Confirmation Tones"
+     m_sLabelLayout "{F003823FF141983C}UI/layouts/Menus/SettingsMenu/CustomWidgets/SettingsLabel.layout"
     }
    }
   }

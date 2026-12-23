@@ -1,0 +1,175 @@
+// The native receive event precedes listener mixing. Filter only the HUD so
+// reception, radio arbitration and the local transmit indicator keep working.
+modded class Gray_VoiceSlider
+{
+	protected float m_GRAYNextAudioCheck;
+	protected bool m_GRAYVoiceMuted;
+
+	//------------------------------------------------------------------------------------------------
+	protected bool GRAY_MutedInAudioSettings(float now)
+	{
+		if (now < m_GRAYNextAudioCheck)
+			return m_GRAYVoiceMuted;
+
+		m_GRAYNextAudioCheck = now + 75;
+		m_GRAYVoiceMuted = false;
+		UserSettings settings = GetGame().GetEngineUserSettings();
+		if (settings)
+		{
+			BaseContainer audio = settings.GetModule("AudioSettings");
+			float level;
+			if (audio)
+				m_GRAYVoiceMuted = (audio.Get("Volume", level) && level <= 0) || (audio.Get("VolumeVoiceChat", level) && level <= 0);
+		}
+		return m_GRAYVoiceMuted;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_CanHear(int id, BaseTransceiver receiver, int frequency)
+	{
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+		if (!pc || pc != GetGame().GetPlayerController() || id <= 0 || id == pc.GetPlayerId())
+			return true;
+
+		IEntity listener = pc.GetControlledEntity();
+		if (!listener)
+			return false;
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (GRAY_MutedInAudioSettings(now) || PlayerPercent(id) <= 0 || pc.GRAY_IsVoiceBlocked(id))
+			return false;
+
+		IEntity body = GetGame().GetPlayerManager().GetPlayerControlledEntity(id);
+		return GRAY_AudibleRoute(listener, body, receiver, frequency, now);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool GRAY_AudibleRoute(notnull IEntity listener, IEntity body, BaseTransceiver receiver, int frequency, float now)
+	{
+		SCR_VoNComponent speaker;
+		if (body)
+			speaker = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
+
+		GRAY_ListenerSettings mix = GRAY_ListenerSettings.Get();
+		if (!receiver)
+		{
+			// A vanished radio must not turn its existing row into direct speech.
+			if (frequency > 0 || !speaker || mix.DirectPercent() <= 0)
+				return false;
+			return GRAY_SpeakerGain.Audible(speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin()));
+		}
+
+		BaseRadioComponent radio = receiver.GetRadio();
+		if (!radio || !radio.IsPowered() || receiver.IsMuted() || receiver.GetFrequency() != frequency)
+			return false;
+
+		// The receiving key still identifies the channel outside body replication.
+		if (radio.GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
+		{
+			if (!GRAY_SpectatorVoice.Active(listener) || mix.SpectatorPercent() <= 0)
+				return false;
+		}
+		else if ((speaker && speaker.GRAY_IsSpectator()) || mix.RadioPercent() <= 0)
+			return false;
+
+		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+			return true;
+
+		// Match the stereo mixer's minimum across live dials. Do not use the
+		// previous idle dial's cached gain for the first packet of a new call.
+		foreach (GRAY_TransceiverMix dial : m_Dials)
+		{
+			if (dial.Level <= 0 && (dial.Dial == receiver || dial.Active(now)))
+				return false;
+		}
+		return true;
+	}
+}
+
+// Native display stores its formatted frequency as a float, which rounds
+// the upper spectator channels. Keep exact kHz for eligibility checks.
+modded class TransmissionData
+{
+	int m_GRAYReceiveFrequency;
+}
+
+modded class SCR_VonDisplay
+{
+	protected Gray_VoiceSlider m_GRAYListenerMix;
+	protected float m_GRAYNextRowCheck;
+
+	//------------------------------------------------------------------------------------------------
+	// Check before allocation. Otherwise even a hidden talker occupies a slot
+	// and can increment the native additional-speaker counter.
+	override void OnReceive(int playerId, bool isSenderEditor, BaseTransceiver receiver, int frequency, float quality)
+	{
+		if (!isSenderEditor && m_PlayerController)
+		{
+			// Stock overflow promotion passes its rounded float back to OnReceive.
+			if (receiver && !m_aAdditionalSpeakers.IsEmpty())
+			{
+				TransmissionData first = m_aAdditionalSpeakers[0];
+				if (first.m_iPlayerID == playerId && first.m_RadioTransceiver == receiver && !first.m_bIsActive && first.m_fFrequency == frequency)
+					frequency = first.m_GRAYReceiveFrequency;
+			}
+			if (!m_GRAYListenerMix)
+				m_GRAYListenerMix = Gray_VoiceSlider.Cast(m_PlayerController.FindComponent(Gray_VoiceSlider));
+			if (m_GRAYListenerMix && !m_GRAYListenerMix.GRAY_CanHear(playerId, receiver, frequency))
+				return;
+		}
+
+		super.OnReceive(playerId, isSenderEditor, receiver, frequency, quality);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Native rows linger after callbacks stop. Recheck only current talkers,
+	// including overflow, and let the stock display remove and promote rows.
+	override void DisplayUpdate(IEntity owner, float timeSlice)
+	{
+		if (m_GRAYListenerMix && !m_aTransmissions.IsEmpty())
+		{
+			m_GRAYNextRowCheck -= timeSlice;
+			if (m_GRAYNextRowCheck <= 0)
+			{
+				m_GRAYNextRowCheck = 0.075;
+				foreach (TransmissionData row : m_aTransmissions)
+				{
+					if (row.m_bIsSenderEditor || (!row.m_bIsActive && !row.m_bVisible))
+						continue;
+					if (m_GRAYListenerMix.GRAY_CanHear(row.m_iPlayerID, row.m_RadioTransceiver, row.m_GRAYReceiveFrequency))
+						continue;
+
+					if (!row.m_bIsAdditional)
+						row.HideTransmission();
+					else
+					{
+						// The count widget belongs to every overflow speaker.
+						row.m_bIsActive = false;
+						row.m_bIsAnimating = false;
+						row.m_bVisible = false;
+					}
+				}
+			}
+		}
+		super.DisplayUpdate(owner, timeSlice);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected bool UpdateTransmission(TransmissionData data, BaseTransceiver radioTransceiver, int frequency, bool IsReceiving)
+	{
+		bool shown = super.UpdateTransmission(data, radioTransceiver, frequency, IsReceiving);
+		// Native overflow rows return before storing the channel. Keep it for
+		// the eligibility check and promotion back into a full row.
+		if (shown && IsReceiving)
+		{
+			data.m_GRAYReceiveFrequency = frequency;
+			if (data.m_bIsAdditional)
+				data.m_fFrequency = frequency;
+		}
+		if (!shown || data.m_bIsAdditional || !data.m_Widgets)
+			return shown;
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioTransceiver);
+		if (endpoint && !endpoint.m_bRack && data.m_Widgets.m_wFrequency)
+			data.m_Widgets.m_wFrequency.SetText(GRAY_VehicleEndpoint.ChannelName(frequency));
+		return shown;
+	}
+}
