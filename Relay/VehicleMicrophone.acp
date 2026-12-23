@@ -3064,12 +3064,29 @@ AudioClass {
    name "Vehicles_BRDM2_Engine_RPM0"
    version 7
    tl 0 -240
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3082,12 +3099,29 @@ AudioClass {
    name "Vehicles_BRDM2_Engine_RPM3"
    version 7
    tl 0 -320
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3100,12 +3134,29 @@ AudioClass {
    name "Vehicles_BRDM2_Engine_RPM5"
    version 7
    tl 0 -400
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3118,12 +3169,29 @@ AudioClass {
    name "BTR70_Engine_RPM0"
    version 7
    tl 0 -480
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3136,12 +3204,29 @@ AudioClass {
    name "BTR70_Engine_RPM3"
    version 7
    tl 0 -560
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3154,12 +3239,29 @@ AudioClass {
    name "BTR70_Engine_RPM5"
    version 7
    tl 0 -640
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3172,12 +3274,29 @@ AudioClass {
    name "Vehicles_LAV25_Engine_RPM0"
    version 7
    tl 0 -720
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3190,12 +3309,29 @@ AudioClass {
    name "Vehicles_LAV25_Engine_RPM3"
    version 7
    tl 0 -800
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3208,12 +3344,29 @@ AudioClass {
    name "Vehicles_LAV25_Engine_RPM5"
    version 7
    tl 0 -880
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3226,12 +3379,29 @@ AudioClass {
    name "Vehicles_M151A2_Engine_RPM0"
    version 7
    tl 0 -960
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3244,12 +3414,29 @@ AudioClass {
    name "Vehicles_M151A2_Engine_RPM3"
    version 7
    tl 0 -1040
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3262,12 +3449,29 @@ AudioClass {
    name "Vehicles_M151A2_Engine_RPM6"
    version 7
    tl 0 -1120
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3280,12 +3484,29 @@ AudioClass {
    name "M939_Engine_RPM0"
    version 7
    tl 0 -1200
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3298,12 +3519,29 @@ AudioClass {
    name "M939_Engine_RPM3"
    version 7
    tl 0 -1280
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3316,12 +3554,29 @@ AudioClass {
    name "M939_Engine_RPM5"
    version 7
    tl 0 -1360
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3334,12 +3589,29 @@ AudioClass {
    name "M998_Engine_RPM0"
    version 7
    tl 0 -1440
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3352,12 +3624,29 @@ AudioClass {
    name "M998_Engine_RPM3"
    version 7
    tl 0 -1520
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3370,12 +3659,29 @@ AudioClass {
    name "M998_Engine_RPM6"
    version 7
    tl 0 -1600
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3388,12 +3694,29 @@ AudioClass {
    name "S105_Engine_RPM0"
    version 7
    tl 0 -1680
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3406,12 +3729,29 @@ AudioClass {
    name "S105_Engine_RPM3"
    version 7
    tl 0 -1760
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3424,12 +3764,29 @@ AudioClass {
    name "S105_Engine_RPM6"
    version 7
    tl 0 -1840
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3442,12 +3799,29 @@ AudioClass {
    name "Vehicles_S1203_Engine_RPM0"
    version 7
    tl 0 -1920
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3460,12 +3834,29 @@ AudioClass {
    name "Vehicles_S1203_Engine_RPM3"
    version 7
    tl 0 -2000
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3478,12 +3869,29 @@ AudioClass {
    name "Vehicles_S1203_Engine_RPM6"
    version 7
    tl 0 -2080
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3496,12 +3904,29 @@ AudioClass {
    name "Vehicles_T601_Engine_RPM0"
    version 7
    tl 0 -2160
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3514,12 +3939,29 @@ AudioClass {
    name "Vehicles_T601_Engine_RPM5"
    version 7
    tl 0 -2240
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3532,12 +3974,29 @@ AudioClass {
    name "Vehicles_T601_Engine_RPM9"
    version 7
    tl 0 -2320
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3550,12 +4009,29 @@ AudioClass {
    name "UAZ469_Engine_RPM0"
    version 7
    tl 0 -2400
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3568,12 +4044,29 @@ AudioClass {
    name "UAZ469_Engine_RPM3"
    version 7
    tl 0 -2480
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3586,12 +4079,29 @@ AudioClass {
    name "UAZ469_Engine_RPM6"
    version 7
    tl 0 -2560
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3604,12 +4114,29 @@ AudioClass {
    name "Ural4320_Engine_RPM_0"
    version 7
    tl 0 -2640
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3622,12 +4149,29 @@ AudioClass {
    name "Ural4320_Engine_RPM_2"
    version 7
    tl 0 -2720
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3640,12 +4184,29 @@ AudioClass {
    name "Ural4320_Engine_RPM_4"
    version 7
    tl 0 -2800
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3658,12 +4219,29 @@ AudioClass {
    name "Vehicles_V2101_Engine_RPM0"
    version 7
    tl 0 -2880
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3676,12 +4254,29 @@ AudioClass {
    name "Vehicles_V2101_Engine_RPM3"
    version 7
    tl 0 -2960
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3694,12 +4289,29 @@ AudioClass {
    name "Vehicles_V2101_Engine_RPM6"
    version 7
    tl 0 -3040
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3712,12 +4324,29 @@ AudioClass {
    name "Vehicles_Mi_8MT_MainRotor_OffLoad_LP"
    version 7
    tl 0 -3360
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3730,12 +4359,29 @@ AudioClass {
    name "Vehicles_Mi_8MT_MainRotor_OnLoad_LP"
    version 7
    tl 0 -3440
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3748,12 +4394,29 @@ AudioClass {
    name "Vehicles_UH1H_MainRotor_OffLoad_LP"
    version 7
    tl 0 -3520
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -3766,12 +4429,29 @@ AudioClass {
    name "Vehicles_UH1H_MainRotor_OnLoad_LP"
    version 7
    tl 0 -3600
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 2101000
+       port 4
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
    Volume 0
-   "Pitch variance" 0.72
-   "Volume variance" 1.4
+   "Pitch variance" 0.16
+   "Volume variance" 0.5
    "Loop count" 255
    "Infinite loop" 1
-   "Fade in time" 65
+   "Random start offset" 1
+   "Fade in function" SCurve
+   "Fade in time" 500
+   "Fade out function" SCurve
    "Termination Fade Out" 45
    Samples {
     AudioBankSampleClass Sample {
@@ -7442,6 +8122,26 @@ AudioClass {
    }
    inputvaluesmax {
     1
+   }
+  }
+  SignalClass "2101000" {
+   id 2101000
+   name "GRAY_MotorPitch"
+   res "{870D203DF2B86087}Relay/MotorPitch.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    1
+   }
+   inputvaluesmin {
+    0.5
+   }
+   inputvaluesmax {
+    2
    }
   }
  }

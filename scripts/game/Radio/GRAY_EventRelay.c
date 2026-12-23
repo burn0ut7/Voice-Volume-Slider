@@ -1,10 +1,10 @@
 // Audio projects publish event levels. The return projects never publish them.
 class GRAY_EventCode
 {
-	// Low 16 bits hold a one-based catalog index. The high six encode gain.
+	// Low 16 bits hold a one-based catalog index. Bits 16-21 hold gain, 22-27 are motor motion.
 	static int Index(int code)
 	{
-		if (code <= 0 || code >= 4194304)
+		if (code <= 0 || code >= 268435456)
 			return -1;
 		return (code & 65535) - 1;
 	}
@@ -12,7 +12,9 @@ class GRAY_EventCode
 	static bool Valid(GRAY_EventCatalog catalog, int code)
 	{
 		int i = Index(code);
-		return catalog.Accepts(i) && (code >> 16) > 0;
+		if (!catalog.Accepts(i) || GRAY_RelayBatch.Rank(code) == 0)
+			return false;
+		return (code >> 22) == 0 || catalog.Kind[i] == GRAY_RelayRouting.MOTOR;
 	}
 }
 
@@ -245,7 +247,31 @@ class GRAY_EventReturn
 	protected static const int MOTOR_KEY = 1;
 	protected int m_MotorIndex, m_MotorStep;
 	protected float m_MotorUntil, m_MotorGain;
+	protected float m_RefreshAt, m_Motion;
 	protected GRAY_EarRouting m_MotorEar;
+	protected AudioHandle m_Tail = AudioHandle.Invalid;
+	protected float m_TailUntil;
+
+	protected void CutTail()
+	{
+		if (m_Tail != AudioHandle.Invalid)
+		{
+			AudioSystem.TerminateSound(m_Tail);
+			m_Tail = AudioHandle.Invalid;
+		}
+	}
+
+	protected void FadeMotor(float now, float durationMs)
+	{
+		CutTail();
+		if (m_Active.Contains(MOTOR_KEY))
+		{
+			m_Tail = m_Active.Get(MOTOR_KEY);
+			m_TailUntil = now + durationMs;
+			AudioSystem.TerminateSoundFadeOut(m_Tail, true, durationMs);
+			m_Active.Remove(MOTOR_KEY);
+		}
+	}
 
 	bool HasMotor()
 	{
@@ -287,7 +313,7 @@ class GRAY_EventReturn
 		int i = GRAY_EventCode.Index(code);
 		if (receiverGain <= 0)
 			return;
-		int step = code >> 16;
+		int step = GRAY_RelayBatch.Rank(code);
 		bool motor = catalog.Kind[i] == GRAY_RelayRouting.MOTOR;
 		int key;
 		if (motor)
@@ -295,17 +321,36 @@ class GRAY_EventReturn
 			key = MOTOR_KEY;
 			if (step == 1)
 			{
-				Drop(key);
+				if ((code >> 22) == 1 && m_Active.Contains(key))
+				{
+					FadeMotor(now, 800);
+					m_MotorUntil = m_TailUntil;
+				}
+				else
+					Drop(key);
 				return;
 			}
-			// Refresh the lease without replaying the attack on every packet.
-			if (HasMotor() && i == m_MotorIndex && Math.AbsInt(step - m_MotorStep) <= 5 && receiverGain == m_MotorGain && Ear == m_MotorEar)
+
+			int quantized = code >> 22;
+			float motion = Math.Max(0, quantized - 1) / 62.0;
+			if (HasMotor() && (receiverGain != m_MotorGain || Ear != m_MotorEar))
+				Drop(key);
+			if (m_Active.Contains(key))
 			{
 				m_MotorUntil = now + 950;
-				return;
+				if (i == m_MotorIndex && Math.AbsInt(step - m_MotorStep) <= 5 && Math.AbsFloat(motion - m_Motion) < 0.13 && now < m_RefreshAt)
+					return;
+				// Crossfade consecutive takes, including adjacent RPM banks.
+				// At most one outgoing take can coexist with the current motor.
+				float fade = 360;
+				if (motion < m_Motion)
+					fade = 450;
+				else if (motion > m_Motion)
+					fade = 300;
+				FadeMotor(now, fade);
 			}
-			if (HasMotor())
-				Drop(key);
+			m_Motion = motion;
+			m_RefreshAt = now + Math.RandomFloat(1700, 3400);
 		}
 		else
 		{
@@ -317,7 +362,7 @@ class GRAY_EventReturn
 		int priorityCode = code;
 		if (motor)
 			priorityCode = 2 << 16;
-		if (!Pool.Reserve(this, key, priorityCode, now))
+		if ((!motor || !HasMotor()) && !Pool.Reserve(this, key, priorityCode, now))
 			return;
 		vector mat[4];
 		// Keep the event at the listener. Only the transceiver sets its stereo balance.
@@ -363,6 +408,24 @@ class GRAY_EventReturn
 		if (Ear == GRAY_EarRouting.LEFT)
 			right = 0;
 		array<float> values = {eventGain, left, right, overload};
+		if (motor && catalog.Files[i] == GRAY_MotorSounds.FILE)
+		{
+			// A pitch multiplier follows revs within each recording's range.
+			float center = 0.5;
+			int bank;
+			if (i >= 186)
+			{
+				bank = (i - 186) % 2;
+				center = bank;
+			}
+			else if (i >= 147 && i <= 182)
+			{
+				bank = (i - 147) % 3;
+				center = bank * 0.46;
+			}
+			names.Insert("GRAY_MotorPitch");
+			values.Insert(1 + (m_Motion - center) * 0.18 + Math.RandomFloat(-0.027, 0.027));
+		}
 		// Native sample selection needs signals the event meter cannot export.
 		// Use representative values and retain the measured event gain.
 		switch (catalog.Kind[i])
@@ -421,14 +484,17 @@ class GRAY_EventReturn
 	void Drop(int i)
 	{
 		if (i == MOTOR_KEY)
+		{
+			CutTail();
 			m_MotorUntil = 0;
+		}
 		if (Pool)
 			Pool.Release(this, i);
 		if (m_Active.Contains(i))
 		{
 			AudioHandle h = m_Active.Get(i);
 			if (i == MOTOR_KEY)
-				AudioSystem.TerminateSoundFadeOut(h, true, 0.045);
+				AudioSystem.TerminateSoundFadeOut(h, true, 45);
 			else
 				AudioSystem.TerminateSound(h);
 			m_Active.Remove(i);
@@ -438,34 +504,36 @@ class GRAY_EventReturn
 
 	bool Playing()
 	{
-		return !m_Active.IsEmpty();
+		return HasMotor() || !m_Active.IsEmpty();
 	}
 
 	void Tick(float now, bool audible)
 	{
+		if (HasMotor())
+		{
+			if (now >= m_TailUntil)
+				CutTail();
+			if (!audible || now >= m_MotorUntil)
+				Drop(MOTOR_KEY);
+			else if (GetGame().GetCameraManager())
+			{
+				CameraBase camera = GetGame().GetCameraManager().CurrentCamera();
+				if (camera)
+				{
+					vector transform[4];
+					camera.GetWorldTransform(transform);
+					if (m_Active.Contains(MOTOR_KEY))
+						AudioSystem.SetSoundTransformation(m_Active.Get(MOTOR_KEY), transform);
+					if (m_Tail != AudioHandle.Invalid)
+						AudioSystem.SetSoundTransformation(m_Tail, transform);
+				}
+			}
+		}
 		for (int p = m_Active.Count()-1; p >= 0; --p)
 		{
 			int key = m_Active.GetKey(p);
-			// IsSoundPlayed returns false on live looping event handles.
-			// Explicit stop and the radio lease own their lifetime.
 			if (key == MOTOR_KEY)
-			{
-				if (!audible || now >= m_MotorUntil)
-					Drop(key);
-				else if (GetGame().GetCameraManager())
-				{
-					// The return shader has a distance curve. Keep its origin
-					// on the receiver even while they drive away from the start.
-					CameraBase camera = GetGame().GetCameraManager().CurrentCamera();
-					if (camera)
-					{
-						vector transform[4];
-						camera.GetWorldTransform(transform);
-						AudioSystem.SetSoundTransformation(m_Active.Get(key), transform);
-					}
-				}
 				continue;
-			}
 			if (!audible || now > m_Started.Get(key) + 8000 || (now > m_Started.Get(key) + 250 && !AudioSystem.IsSoundPlayed(m_Active.Get(key))))
 				Drop(key);
 		}

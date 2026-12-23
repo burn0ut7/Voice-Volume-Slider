@@ -42,9 +42,10 @@ class GRAY_MotorPickup
 	protected int m_Last = -1;
 
 	// Idle and revving samples are different recordings of the same engine.
-	protected int Motor(IEntity vehicle, GRAY_MotorSounds sounds, float exposure, out float strength)
+	protected int Motor(IEntity vehicle, GRAY_MotorSounds sounds, float exposure, out float strength, out float motion)
 	{
 		strength = 0;
+		motion = 0;
 		if (!sounds)
 			return -1;
 		VehicleHelicopterSimulation heli = VehicleHelicopterSimulation.Cast(vehicle.FindComponent(VehicleHelicopterSimulation));
@@ -72,6 +73,7 @@ class GRAY_MotorPickup
 				return -1;
 			float speed = Math.AbsFloat(heli.GetSpeedKmh());
 			strength = exposure * spin * (0.92 + Math.Min(speed / 450, 0.24));
+			motion = Math.Clamp(speed / 45, 0, 1) * spin;
 			if (speed > 20)
 				return sounds.High;
 			return sounds.Idle;
@@ -86,32 +88,35 @@ class GRAY_MotorPickup
 				if (!aircraft.EngineIsOn())
 					return -1;
 				float throttle = Math.Clamp(aircraft.GetThrottle(), 0, 1);
-				return Engine(sounds, exposure, throttle, 0, 1, throttle, strength);
+				return Engine(sounds, exposure, throttle, 0, 1, throttle, throttle, 0, strength, motion);
 			}
 			VehicleTrackedSimulation tracks = VehicleTrackedSimulation.Cast(vehicle.FindComponent(VehicleTrackedSimulation));
 			if (!tracks || !tracks.EngineIsOn() || tracks.EngineGetRPM() <= 0)
 				return -1;
-			return Engine(sounds, exposure, tracks.EngineGetRPM(), tracks.EngineGetRPMIdle(), tracks.EngineGetRPMMax(), tracks.EngineGetLoad(), strength);
+			return Engine(sounds, exposure, tracks.EngineGetRPM(), tracks.EngineGetRPMIdle(), tracks.EngineGetRPMMax(), tracks.EngineGetLoad(), 0, 0, strength, motion);
 		}
 		if (!car.EngineIsOn() || car.EngineGetRPM() <= 0)
 			return -1;
 
-		return Engine(sounds, exposure, car.EngineGetRPM(), car.EngineGetRPMIdle(), car.EngineGetRPMMax(), car.EngineGetLoad(), strength);
+		return Engine(sounds, exposure, car.EngineGetRPM(), car.EngineGetRPMIdle(), car.EngineGetRPMMax(), car.EngineGetLoad(), car.GetThrottle(), car.GetBrake(), strength, motion);
 	}
 
-	protected int Engine(GRAY_MotorSounds sounds, float exposure, float rpm, float idle, float limit, float torque, out float strength)
+	protected int Engine(GRAY_MotorSounds sounds, float exposure, float rpm, float idle, float limit, float torque, float throttle, float brake, out float strength, out float motion)
 	{
 		float rev = Math.Clamp((rpm - idle) / Math.Max(1, limit - idle), 0, 1);
 		float load = Math.Clamp(Math.AbsFloat(torque), 0, 1);
+		// RPM anchors the blend. Pedal and load move it slightly ahead of
+		// the next RPM reading, including lift-off under braking.
+		motion = Math.Clamp(rev + 0.09 * throttle + 0.055 * load - 0.13 * brake, 0, 1);
 		// The native engine meter is shared, so use it only to trim an
 		// independently verified running vehicle, never to select one.
 		float heard = Math.Clamp(AudioSystem.GetVariableValue("Vehicles_Engine", GLOBALS) * 6, 0, 1);
 		// Low idle fundamentals lose more energy through the radio filter.
 		// Compensate before distance and cabin loss so distant motors still fade.
 		strength = exposure * (0.73 + rev * 0.27 + load * 0.14) * (0.82 + heard * 0.18);
-		if (rev > 0.68)
+		if (motion > 0.68)
 			return sounds.High;
-		if (rev > 0.22)
+		if (motion > 0.22)
 			return sounds.Cruise;
 		return sounds.Idle;
 	}
@@ -156,16 +161,12 @@ class GRAY_MotorPickup
 		m_NextBump = now + 340;
 	}
 
-	int Stop()
+	void Stop()
 	{
 		m_NextSample = 0;
 		m_Chassis = null;
 		m_Bump = -1;
-		if (m_Last < 0)
-			return 0;
-		int code = (m_Last + 1) | (1 << 16);
 		m_Last = -1;
-		return code;
 	}
 
 	void Poll(IEntity body, float now, array<int> codes)
@@ -183,7 +184,7 @@ class GRAY_MotorPickup
 		IEntity chassis = ride;
 		int bump = -1;
 		m_BumpExposure = 1;
-		float best;
+		float best, motion;
 		int chosen = -1;
 		if (ride)
 		{
@@ -197,7 +198,7 @@ class GRAY_MotorPickup
 			{
 				bump = profile.Bump;
 				float coverage = Math.Clamp(AudioSystem.GetVariableValue("GCurrVehicleCoverage", GLOBALS), 0, 1);
-				chosen = Motor(ride, profile, 0.96 - coverage * 0.36, best);
+				chosen = Motor(ride, profile, 0.96 - coverage * 0.36, best, motion);
 			}
 		}
 		// A quiet or parked ride must not mask a louder source outside.
@@ -218,15 +219,16 @@ class GRAY_MotorPickup
 					radius = 30;
 				if (sq >= radius * radius)
 					continue;
-				float strength;
+				float strength, nearbyMotion;
 				float exposure = 1 - Math.Sqrt(sq) / radius;
 				if (ride)
 					exposure *= 0.55;
 				GRAY_MotorSounds nearby = source.GRAY_Profile();
-				int candidate = Motor(vehicle, nearby, exposure, strength);
+				int candidate = Motor(vehicle, nearby, exposure, strength, nearbyMotion);
 				if (strength > best)
 				{
 					best = strength;
+					motion = nearbyMotion;
 					chosen = candidate;
 					if (!ride && nearby)
 					{
@@ -244,17 +246,25 @@ class GRAY_MotorPickup
 			m_NextBump = now + 160;
 		}
 		m_Bump = bump;
+		ReportMotor(chosen, best, motion, codes);
+	}
+
+	protected void ReportMotor(int chosen, float best, float motion, array<int> codes)
+	{
 		if (chosen < 0 || best < 0.055)
 		{
+			// Step 1 with motion marks a natural shutdown. The server
+			// sends step 1 without motion on radio release.
 			if (m_Last >= 0)
 			{
-				codes.Insert((m_Last + 1) | (1 << 16));
+				codes.Insert((m_Last + 1) | (1 << 16) | (1 << 22));
 				m_Last = -1;
 			}
 			return;
 		}
 		m_Last = chosen;
 		int level = Math.ClampInt(Math.Round(best * 60), 2, 63);
-		codes.Insert((chosen + 1) | (level << 16));
+		int blend = 1 + Math.ClampInt(Math.Round(motion * 62), 0, 62);
+		codes.Insert((chosen + 1) | (level << 16) | (blend << 22));
 	}
 }

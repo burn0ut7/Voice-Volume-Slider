@@ -216,6 +216,8 @@ modded class SCR_PlayerController
 
 	// The press serial rejects late effect packets from a previous transmission.
 	protected int m_PressSerial, m_LocalPress, m_ServerPress;
+	protected RplId m_ServerMotorRadio;
+	protected int m_ServerMotorIndex, m_ServerMotorStop;
 
 	protected void EndRelayPress()
 	{
@@ -224,15 +226,7 @@ modded class SCR_PlayerController
 		if (m_CombatFallback)
 			m_CombatFallback.End();
 		if (m_MotorPickup)
-		{
-			int stop = m_MotorPickup.Stop();
-			if (press > 0 && stop && m_Sending && m_Sending.GetRadio() && this == GetGame().GetPlayerController())
-			{
-				m_Codes.Clear();
-				m_Codes.Insert(stop);
-				SendRelay(m_Sending, GetGame().GetWorld().GetWorldTime());
-			}
-		}
+			m_MotorPickup.Stop();
 		m_LocalPress = 0;
 		m_Sending = null;
 		if (m_Codes)
@@ -264,6 +258,11 @@ modded class SCR_PlayerController
 	{
 		if (press == 0 || (press < 0 && press != -m_ServerPress))
 			return;
+		// A separate unreliable stop can arrive after this reliable release
+		// and be rejected as stale. Close the last admitted loop here instead.
+		if (press < 0 && m_ServerMotorStop)
+			DeliverRelay(m_ServerPress, m_ServerMotorRadio, m_ServerMotorIndex, m_ServerMotorStop, 0, 0, 0);
+		m_ServerMotorStop = 0;
 		m_ServerPress = 0;
 		if (press > 0 && GetControlledEntity())
 			m_ServerPress = press;
@@ -346,6 +345,11 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Unreliable, RplRcver.Server)]
 	protected void RpcAsk_Relay(int press, RplId radioId, int index, int a, int b, int c, int d)
 	{
+		DeliverRelay(press, radioId, index, a, b, c, d);
+	}
+
+	protected void DeliverRelay(int press, RplId radioId, int index, int a, int b, int c, int d)
+	{
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (!press || press != m_ServerPress || !GetControlledEntity() || a == 0 || GRAY_SpectatorVoice.Active(GetControlledEntity()))
 			return;
@@ -384,6 +388,18 @@ modded class SCR_PlayerController
 			return;
 		}
 
+		// The upper motion bits are only valid for motors. Remember the
+		// route, never an audience. Release still checks the radio and budget.
+		int motor = a;
+		if (b > motor) motor = b;
+		if (c > motor) motor = c;
+		if (d > motor) motor = d;
+		if ((motor >> 22) > 0)
+		{
+			m_ServerMotorStop = (motor & 65535) | (1 << 16);
+			m_ServerMotorRadio = radioId;
+			m_ServerMotorIndex = index;
+		}
 		GRAY_RelayMessage msg = new GRAY_RelayMessage();
 		msg.Sender = GetPlayerId();
 		msg.SentAt = now;
@@ -532,6 +548,7 @@ modded class SCR_PlayerController
 		if (m_LocalPress)
 			EndRelayPress();
 		m_ServerPress = 0;
+		m_ServerMotorStop = 0;
 		m_LocalPickup = null;
 		m_MotorPickup = null;
 		m_RelayControl = null;
