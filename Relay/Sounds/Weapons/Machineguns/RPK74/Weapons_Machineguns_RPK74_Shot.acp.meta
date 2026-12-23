@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{87DD06037FE324C6}Relay/Sounds/Weapons/Machineguns/RPK74/Weapons_Machineguns_RPK74_Shot.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

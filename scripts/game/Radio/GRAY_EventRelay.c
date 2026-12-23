@@ -1,0 +1,332 @@
+// Audio projects publish event levels. The return projects never publish them.
+class GRAY_EventCode
+{
+	// Low 16 bits hold a one-based catalog index. The high six encode gain.
+	static int Index(int code)
+	{
+		if (code <= 0 || code >= 4194304)
+			return -1;
+		return (code & 65535) - 1;
+	}
+
+	static bool Valid(GRAY_EventCatalog catalog, int code)
+	{
+		int i = Index(code);
+		return catalog.Accepts(i) && (code >> 16) > 0;
+	}
+}
+
+class GRAY_EventPickup
+{
+	protected const float ATTACK_LEVEL = 0.0085;
+	protected const float IMPACT_LEVEL = 0.20;
+	protected float m_RetryAt;
+	protected ref array<float> m_Previous = {};
+	protected ref array<float> m_Peak = {};
+	protected ref array<float> m_Minimum = {};
+	protected ref array<int> m_Ids = {};
+	protected ref array<float> m_Release = {};
+	protected ref array<float> m_Refresh = {};
+	protected ref GRAY_EventCatalog m_SourceCatalog;
+
+	protected float Onset(int kind)
+	{
+		switch (kind)
+		{
+			case GRAY_RelayRouting.SHOTS: return IMPACT_LEVEL;
+			case GRAY_RelayRouting.BLASTS: return 0.57;
+			case GRAY_RelayRouting.PASSES: return 0.095;
+			case GRAY_RelayRouting.STRIKES: return 0.050;
+			case GRAY_RelayRouting.CRASHES: return 0.14;
+			case GRAY_RelayRouting.STRUCTURES: return 0.24;
+			case GRAY_RelayRouting.FLYBYS: return 0.045;
+		}
+		return ATTACK_LEVEL;
+	}
+
+	void GRAY_EventPickup(GRAY_EventCatalog catalog)
+	{
+		m_SourceCatalog = catalog;
+		int count = catalog.Events.Count();
+		m_Ids.Resize(count);
+		m_Minimum.Resize(count);
+		foreach (int i : catalog.Keys)
+		{
+			m_Ids[i] = AudioSystem.GetVariableIDByName("Played" + i, GRAY_EventCatalog.METERS);
+			m_Minimum[i] = Onset(catalog.Kind[i]);
+		}
+		m_Release.Resize(count);
+		m_Peak.Resize(count);
+		m_Previous.Resize(count);
+		m_Refresh.Resize(count);
+	}
+
+	// A fresh voice window must not replay a dying one-shot as a new impact.
+	// Cancel uncommitted attacks, keep only recent audible tails.
+	void Resume(float now)
+	{
+		foreach (int i : m_SourceCatalog.Keys)
+		{
+			m_Peak[i] = 0;
+			if (m_Release[i] == 0)
+				continue;
+			if (m_Previous[i] < ATTACK_LEVEL || now > m_Release[i] + 3000)
+				m_Release[i] = 0;
+		}
+	}
+
+	void Poll(float now, array<int> messages)
+	{
+		messages.Clear();
+		bool retry = now >= m_RetryAt;
+		if (retry)
+			m_RetryAt = now + 1000;
+		foreach (int i : m_SourceCatalog.Keys)
+		{
+			if (retry && m_Ids[i] < 0)
+				m_Ids[i] = AudioSystem.GetVariableIDByName("Played" + i, GRAY_EventCatalog.METERS);
+			if (m_Ids[i] < 0)
+				continue;
+			float level = AudioSystem.GetVariableByID(m_Ids[i], GRAY_EventCatalog.METERS);
+			if (level < ATTACK_LEVEL && m_Peak[i] == 0 && m_Release[i] == 0)
+				continue;
+			// A new attack can arrive while the previous sample's tail is still metered.
+			float previous = m_Previous[i];
+			m_Previous[i] = level;
+			if (m_Release[i] > 0 && now >= m_Refresh[i] && level > previous * 3)
+			{
+				bool afterGap = previous < ATTACK_LEVEL && now >= m_Release[i] - 235;
+				if (level >= 0.060 || (afterGap && level >= ATTACK_LEVEL))
+					m_Release[i] = 0;
+			}
+			bool pending = m_Peak[i] > 0;
+			if (pending)
+				level = Math.Max(level, m_Peak[i]);
+			if (level < ATTACK_LEVEL)
+			{
+				if (now >= m_Release[i])
+					m_Release[i] = 0;
+				continue;
+			}
+			// Use the authored player-shot route even when several simultaneous
+			// sounds change the aggregate level of the weapons bus.
+			int kind = m_SourceCatalog.Kind[i];
+			bool transient = kind == GRAY_RelayRouting.SHOTS || kind == GRAY_RelayRouting.PASSES || kind == GRAY_RelayRouting.STRIKES || kind == GRAY_RelayRouting.FLYBYS;
+			if (m_Release[i] != 0 || level < m_Minimum[i])
+				continue;
+			// Hold one poll for the attack. Keep a one-frame event if it ends meanwhile.
+			if (!pending && m_Release[i] == 0)
+			{
+				m_Peak[i] = level;
+				continue;
+			}
+			m_Peak[i] = 0;
+			float scale = level / 0.14;
+			if (kind == GRAY_RelayRouting.SHOTS)
+				scale = (level - 0.15) / 0.135;
+			else if (kind == GRAY_RelayRouting.BLASTS)
+				scale = level / 0.95;
+			else if (kind == GRAY_RelayRouting.CRASHES || kind == GRAY_RelayRouting.STRUCTURES)
+				scale = level / 0.48;
+			int step = Math.Clamp(Math.Round(63 * scale), 1, 63);
+			messages.Insert((i + 1) | (step << 16));
+			m_Refresh[i] = now + 650;
+			m_Release[i] = now + 335;
+			if (transient)
+				m_Release[i] = now + 65;
+		}
+	}
+}
+
+// All radio routes on this listener share a fixed number of playback handles.
+class GRAY_RelaySlot
+{
+	GRAY_EventReturn Owner;
+	int Key;
+	int Priority;
+	int Command;
+	float Started;
+
+	int Score(float now)
+	{
+		if (Key < 0 && now > Started + 350)
+			return 0;
+		return Priority;
+	}
+}
+
+class GRAY_RelayPool
+{
+	ref array<ref GRAY_RelaySlot> Slots = {};
+
+	bool Reserve(GRAY_EventReturn owner, int key, int command, float now)
+	{
+		int priority = GRAY_RelayBatch.Rank(command);
+		if (Slots.Count() >= 12)
+		{
+			int weakest = 0;
+			int matching = 0;
+			foreach (int i, GRAY_RelaySlot slot : Slots)
+			{
+				// A busy net may report the same nearby attack on several mics.
+				// Only limit exact simultaneous repeats when all slots are occupied.
+				if (key < 0 && slot.Key < 0 && slot.Owner != owner && slot.Command == command && now - slot.Started < 35)
+				{
+					matching++;
+					if (matching >= 2)
+						return false;
+				}
+				int candidate = slot.Score(now);
+				int current = Slots[weakest].Score(now);
+				if (candidate < current || (candidate == current && slot.Started < Slots[weakest].Started))
+					weakest = i;
+			}
+			GRAY_RelaySlot victim = Slots[weakest];
+			// Old one-shots may already be finished. Only protect recent attacks.
+			if (victim.Score(now) > priority)
+				return false;
+			if (victim.Owner)
+				victim.Owner.Drop(victim.Key);
+			else
+				Slots.Remove(weakest);
+		}
+		GRAY_RelaySlot next = new GRAY_RelaySlot();
+		next.Owner = owner;
+		next.Key = key;
+		next.Priority = priority;
+		next.Command = command;
+		next.Started = now;
+		Slots.Insert(next);
+		return true;
+	}
+
+	void Release(GRAY_EventReturn owner, int key)
+	{
+		foreach (int i, GRAY_RelaySlot slot : Slots)
+		{
+			if (slot.Owner == owner && slot.Key == key)
+			{
+				Slots.Remove(i);
+				return;
+			}
+		}
+	}
+}
+
+class GRAY_EventReturn
+{
+	ref GRAY_RelayPool Pool;
+	protected int m_NextShot;
+
+	void ApplyBatch(GRAY_EventCatalog catalog, int a, int b, int c, int d, IEntity body, float now, float gain)
+	{
+		if (!GRAY_RelayBatch.Valid(catalog, a, b, c, d))
+			return;
+		Apply(catalog, a, body, now, gain);
+		if (b != 0)
+			Apply(catalog, b, body, now, gain);
+		if (c != 0)
+			Apply(catalog, c, body, now, gain);
+		if (d != 0)
+			Apply(catalog, d, body, now, gain);
+	}
+	protected ref map<int, AudioHandle> m_Active = new map<int, AudioHandle>();
+	protected ref map<int, float> m_Started = new map<int, float>();
+
+	void Apply(GRAY_EventCatalog catalog, int code, IEntity body, float now, float receiverGain = 1)
+	{
+		if (!body || !GRAY_EventCode.Valid(catalog, code))
+			return;
+
+		int i = GRAY_EventCode.Index(code);
+		if (receiverGain <= 0)
+			return;
+		m_NextShot--;
+		int key = m_NextShot;
+		if (!Pool)
+			Pool = new GRAY_RelayPool();
+		if (!Pool.Reserve(this, key, code, now))
+			return;
+		vector mat[4];
+		body.GetWorldTransform(mat);
+		mat[3] = mat[3] + Vector(4, 1.6, 0);
+		AudioSystem.PlayEventInitialize(catalog.Files[i]);
+		array<string> names = {"RelayEventGain"};
+		int step = code >> 16;
+		float eventGain = step * receiverGain / 63.0;
+		array<float> values = {eventGain};
+		// Native sample selection needs signals the event meter cannot export.
+		// Use representative values and retain the measured event gain.
+		switch (catalog.Kind[i])
+		{
+			case GRAY_RelayRouting.PASSES:
+			case GRAY_RelayRouting.FLYBYS:
+				names.Insert("Speed");
+				values.Insert(800);
+				break;
+			case GRAY_RelayRouting.STRIKES:
+				names.Insert("Surface");
+				values.Insert(7310);
+				names.Insert("impactSpeed");
+				values.Insert(824.5);
+				break;
+			case GRAY_RelayRouting.CRASHES:
+				names.Insert("CollisionDM");
+				values.Insert(3000);
+				names.Insert("ImpactSurface");
+				values.Insert(9000);
+				break;
+			case GRAY_RelayRouting.STRUCTURES:
+				names.Insert("EntitySize");
+				values.Insert(40000);
+				break;
+		}
+		AudioHandle h = AudioSystem.PlayEvent(catalog.Files[i], catalog.Events[i], mat, names, values);
+		// The source meter already includes distance. Quiet sounds can fail the
+		// receiver's audibility check at four metres. Retry once near the listener
+		// with the same radio gain.
+		if (h == AudioHandle.Invalid && GetGame().GetCameraManager())
+		{
+			CameraBase listener = GetGame().GetCameraManager().CurrentCamera();
+			if (listener)
+			{
+				listener.GetWorldTransform(mat);
+				mat[3] = mat[3] + mat[2] * 0.25;
+				h = AudioSystem.PlayEvent(catalog.Files[i], catalog.Events[i], mat, names, values);
+			}
+		}
+#ifdef GRAY_RELAY_TRACE
+		PrintFormat("EventReturn key=%1 name=%2 valid=%3", i, catalog.Events[i], h != AudioHandle.Invalid);
+#endif
+		if (h != AudioHandle.Invalid)
+		{
+			m_Started.Set(key, now);
+			m_Active.Set(key, h);
+		}
+		else
+			Drop(key);
+	}
+
+	void Drop(int i)
+	{
+		if (Pool)
+			Pool.Release(this, i);
+		if (m_Active.Contains(i))
+		{
+			AudioHandle h = m_Active.Get(i);
+			AudioSystem.TerminateSound(h);
+			m_Active.Remove(i);
+		}
+		m_Started.Remove(i);
+	}
+
+	void Tick(float now, bool audible)
+	{
+		for (int p = m_Active.Count()-1; p >= 0; --p)
+		{
+			int key = m_Active.GetKey(p);
+			if (!audible || now > m_Started.Get(key) + 8000)
+				Drop(key);
+		}
+	}
+}

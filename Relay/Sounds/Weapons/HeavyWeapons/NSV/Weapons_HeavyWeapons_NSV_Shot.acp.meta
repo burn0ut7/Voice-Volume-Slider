@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{BE51C06145375706}Relay/Sounds/Weapons/HeavyWeapons/NSV/Weapons_HeavyWeapons_NSV_Shot.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

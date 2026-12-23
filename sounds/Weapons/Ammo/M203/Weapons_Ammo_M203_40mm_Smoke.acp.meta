@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{56B63C7C3F28632C}Sounds/Weapons/Ammo/M203/Weapons_Ammo_M203_40mm_Smoke.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -1,0 +1,2290 @@
+AudioClass {
+ signals {
+  SignalClass "1501709" {
+   id 1501709
+   name "RelayEventGain"
+   res "{721EFCFE420652CB}RelayEventGain.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    1
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+  }
+  SignalClass {
+   id 39949
+   name "RandomOffset"
+   tl -942.364 1446.028
+   res "{8892979EFCA49B59}Sounds/_SharedData/Signals/SimpleHelpers/RandomDelay.sig"
+   conns {
+    IOPConnectionClass iopConnection {
+     port 4
+     conn {
+      ConnectionsClass connections {
+       id 8
+       links {
+        ConnectionClass connection {
+         id 40972
+         port 1
+        }
+       }
+      }
+     }
+    }
+    IOPConnectionClass iopConnection {
+     port 5
+     conn {
+      ConnectionsClass connections {
+       id 8
+       links {
+        ConnectionClass connection {
+         id 40972
+         port 2
+        }
+       }
+      }
+     }
+    }
+   }
+   inputsport {
+    4 5
+   }
+   outputsport {
+    1
+   }
+   inputvalues {
+    0 0
+   }
+   inputvaluesmin {
+    0 0
+   }
+   inputvaluesmax {
+    100 100
+   }
+   path "{8892979EFCA49B59}Sounds/_SharedData/Signals/SimpleHelpers/RandomDelay.sig"
+  }
+  SignalClass {
+   id 41997
+   name "Signal 15"
+   tl -540.088 -164.517
+   res "{A45B14CDEA2D5DCD}Sounds/_SharedData/Signals/Props/Props_Occlusion.sig"
+   inputsport {
+    1 6 7 23 52 56
+   }
+   outputsport {
+    5 37
+   }
+   inputvalues {
+    0 0 0 0 1000 400
+   }
+   inputvaluesmin {
+    0 0 0 0 0 0
+   }
+   inputvaluesmax {
+    1 1 1 1 10000 10000
+   }
+   path "{A45B14CDEA2D5DCD}Sounds/_SharedData/Signals/Props/Props_Occlusion.sig"
+  }
+  SignalClass {
+   id 47117
+   name "Destruction_Buildings"
+   tl -942.364 315.614
+   res "{9D824C3C55396227}Sounds/Destruction/Buildings/Destruction_Buildings.sig"
+   inputsport {
+    1
+   }
+   outputsport {
+    2 4 7 9 11 16
+   }
+   inputvalues {
+    0.9
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    30000
+   }
+   path "{9D824C3C55396227}Sounds/Destruction/Buildings/Destruction_Buildings.sig"
+  }
+  SignalClass {
+   id 53261
+   name "RandomOffset"
+   tl -942.364 991.429
+   res "{BFE1F577A2682DDC}Sounds/_SharedData/Signals/SimpleHelpers/RandomDelay_2.sig"
+   conns {
+    IOPConnectionClass iopConnection {
+     port 4
+     conn {
+      ConnectionsClass connections {
+       id 8
+       links {
+        ConnectionClass connection {
+         id 52236
+         port 1
+        }
+       }
+      }
+     }
+    }
+    IOPConnectionClass iopConnection {
+     port 5
+     conn {
+      ConnectionsClass connections {
+       id 8
+       links {
+        ConnectionClass connection {
+         id 52236
+         port 2
+        }
+       }
+      }
+     }
+    }
+   }
+   inputsport {
+    4 5
+   }
+   outputsport {
+    1
+   }
+   inputvalues {
+    0 0
+   }
+   inputvaluesmin {
+    0 0
+   }
+   inputvaluesmax {
+    100 100
+   }
+   path "{BFE1F577A2682DDC}Sounds/_SharedData/Signals/SimpleHelpers/RandomDelay_2.sig"
+  }
+  SignalClass {
+   id 58381
+   name "Signal Reverb"
+   tl 106.217 17.863
+   res "{76CBB40EF7F227B6}Sounds/_SharedData/Signals/Reverb/Reverb_Base.sig"
+   inputsport {
+    1 35 40 112 139
+   }
+   outputsport {
+    34 39 105 107 106 110
+   }
+   inputvalues {
+    40 0 0 16000 16000
+   }
+   inputvaluesmin {
+    0 0 0 0 0
+   }
+   inputvaluesmax {
+    100 1 1 16000 16000
+   }
+   path "{76CBB40EF7F227B6}Sounds/_SharedData/Signals/Reverb/Reverb_Base.sig"
+  }
+ }
+ filters {
+  FilterClass "1500182" {
+   id 1500182
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass "1501206" {
+   id 1501206
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass "1502230" {
+   id 1502230
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass "1503254" {
+   id 1503254
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass "1504278" {
+   id 1504278
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass "1505302" {
+   id 1505302
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass "1506326" {
+   id 1506326
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass "1507350" {
+   id 1507350
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass "1508374" {
+   id 1508374
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass "1509398" {
+   id 1509398
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass : "{97BC39CCF73D06AA}Sounds/_SharedData/Configs/Filter/Destruction/Filter_Destruction_BuildingSizeBoost.conf" {
+   id 57366
+   version 5
+   tl -540.088 96
+   parent "{97BC39CCF73D06AA}Sounds/_SharedData/Configs/Filter/Destruction/Filter_Destruction_BuildingSizeBoost.conf"
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 16
+      }
+     }
+    }
+   }
+   pi +{
+   }
+  }
+ }
+ sounds {
+  SoundClass {
+   id 2057
+   name "SOUND_BUILDING_DESTRUCTION"
+   comment "When the building starts to sink"
+   version 5
+   tl -311.75 291
+   ctl 0 -21
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 11
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 6162
+       port 65
+      }
+      ConnectionClass connection {
+       id 11282
+       port 65
+      }
+      ConnectionClass connection {
+       id 10258
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    50 0
+   }
+   volume_dB 4
+   bypassVolumeTest 1
+   transformation Bone
+   static 1
+   Type Box
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 15369
+   name "SOUND_BUILDING_DESTRUCTION_END"
+   comment "For blending in once the building is almost submerged"
+   version 5
+   tl -311.75 1883.917
+   ctl 0 -21
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 11
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 23570
+       port 65
+      }
+      ConnectionClass connection {
+       id 20498
+       port 65
+      }
+      ConnectionClass connection {
+       id 19474
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    50 0
+   }
+   volume_dB 6
+   bypassVolumeTest 1
+   transformation Bone
+   static 1
+   Type Box
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 25609
+   name "SOUND_BUILDING_DESTRUCTION_BOUNCE"
+   comment "For when the building does a sudden stop during collapse"
+   version 5
+   tl -311.75 1268.758
+   ctl 0 -21
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 11
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 30738
+       port 65
+      }
+      ConnectionClass connection {
+       id 34834
+       port 65
+      }
+      ConnectionClass connection {
+       id 37906
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    50 0
+   }
+   volume_dB 4
+   bypassVolumeTest 1
+   transformation Bone
+   static 1
+   Type Box
+   outState 1035
+   outStatePort 77831
+  }
+  SoundClass {
+   id 50185
+   name "SOUND_BUILDING_DESTRUCTION_PRESTART"
+   comment "When the building starts to \"crack\""
+   version 5
+   tl -311.75 973.09
+   ctl 0 -21
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 11
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 49170
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    50 0
+   }
+   volume_dB 1
+   bypassVolumeTest 1
+   transformation Bone
+   static 1
+   Type Box
+   outState 1035
+   outStatePort 77831
+  }
+ }
+ mixers {
+  MixerClass {
+   id 1035
+   name "OutputState 1"
+   version 4
+   tl 106.217 315
+   res "{B764D803219C775E}Sounds/FinalMix.afm"
+   ins {
+    ConnectionsClass "con:77831" {
+     id 77831
+     links {
+      ConnectionClass "2057:65" {
+       id 2057
+       port 65
+      }
+      ConnectionClass "15369:65" {
+       id 15369
+       port 65
+      }
+      ConnectionClass "25609:65" {
+       id 25609
+       port 65
+      }
+      ConnectionClass "50185:65" {
+       id 50185
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    947945600 0
+   }
+   path "{B764D803219C775E}Sounds/FinalMix.afm"
+   inputs {
+    "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "Music" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb" "VON_Reverb" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "UI" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large" "WPN_TravelingProjectile" "Dialog_Delay_Exterior"
+   }
+  }
+ }
+ constants {
+  ConstantClass {
+   id 40972
+   name "Constant 40"
+   version 5
+   tl -1132.861 1446.028
+   "Constant values" {
+    IOPConstantsValueClass DELAY_MIN {
+     Key "DELAY_MIN"
+     Value 1000
+     Port 1
+    }
+    IOPConstantsValueClass DELAY_MAX {
+     Key "DELAY_MAX"
+     Value 4000
+     Port 2
+    }
+   }
+  }
+  ConstantClass {
+   id 52236
+   name "Constant 52"
+   version 5
+   tl -1132.861 991.429
+   "Constant values" {
+    IOPConstantsValueClass DELAY_MIN {
+     Key "DELAY_MIN"
+     Port 1
+    }
+    IOPConstantsValueClass DELAY_MAX {
+     Key "DELAY_MAX"
+     Value 4000
+     Port 2
+    }
+   }
+  }
+ }
+ shaders {
+  ShaderClass {
+   id 6162
+   name "VeryCloseLayer Shader"
+   version 5
+   tl -540.088 279
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8220
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 14355
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 9237
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1500167:65" {
+       id 1500167
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass {
+   id 10258
+   name "DebrisLayer Shader"
+   version 5
+   tl -540.088 512.5
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8220
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 13331
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 9237
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1501191:65" {
+       id 1501191
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass {
+   id 11282
+   name "BassLayer Shader"
+   version 5
+   tl -540.088 742.083
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8220
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 12307
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 9237
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 57366
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1502215:65" {
+       id 1502215
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    23 0
+   }
+  }
+  ShaderClass {
+   id 19474
+   name "BassLayerEnd Shader"
+   version 5
+   tl -540.088 2192.031
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8220
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 12307
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 9237
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 57366
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1503239:65" {
+       id 1503239
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    23 0
+   }
+  }
+  ShaderClass {
+   id 20498
+   name "DebrisLayer EndShader"
+   version 5
+   tl -540.088 2031.008
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8220
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 13331
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 9237
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1504263:65" {
+       id 1504263
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass {
+   id 23570
+   name "VeryCloseLayer Shader"
+   version 5
+   tl -540.088 1871.917
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8220
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 14355
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 9237
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1505287:65" {
+       id 1505287
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass {
+   id 30738
+   name "DebrisLayer Shader"
+   version 5
+   tl -540.088 1444.056
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8220
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 13331
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 9237
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1506311:65" {
+       id 1506311
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass {
+   id 34834
+   name "VeryCloseLayer Shader"
+   version 5
+   tl -540.088 1256.758
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8220
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 14355
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 9237
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1507335:65" {
+       id 1507335
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass {
+   id 37906
+   name "BassLayer Shader"
+   version 5
+   tl -540.088 1640.172
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8220
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 12307
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 9237
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 57366
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1508359:65" {
+       id 1508359
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    23 0
+   }
+  }
+  ShaderClass {
+   id 49170
+   name "PreStart Shader"
+   version 5
+   tl -540.088 961.09
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 8220
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 12307
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 9237
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 57366
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1509383:65" {
+       id 1509383
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    23 0
+   }
+  }
+ }
+ amplitudes {
+  AmplitudeClass {
+   id 12307
+   name "Bass Amplitude"
+   version 5
+   tl -540.088 680.833
+   curve "1/r"
+   innerRange 10
+   outerRange 450
+   slopeFactor 15
+  }
+  AmplitudeClass {
+   id 13331
+   name "Debris Amplitude"
+   version 5
+   tl -540.088 447.5
+   curve "1/r"
+   innerRange 14
+   outerRange 400
+   slopeFactor 15
+  }
+  AmplitudeClass {
+   id 14355
+   name "VeryClose Amplitude"
+   version 5
+   tl -540.088 218.75
+   curve "1/r"
+   innerRange 14
+   outerRange 90
+   slopeFactor 10
+  }
+ }
+ frequency {
+  FrequencyClass : "{CA912C59A9267045}Sounds/_SharedData/Configs/Frequency/_SharedData/Frequency_Base.conf" {
+   id 9237
+   version 5
+   tl -540.088 -240.156
+   parent "{CA912C59A9267045}Sounds/_SharedData/Configs/Frequency/_SharedData/Frequency_Base.conf"
+   ins {
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 41997
+       port 37
+      }
+     }
+    }
+   }
+   pi {
+    16 0
+   }
+  }
+ }
+ banks_local {
+  BankLocalClass {
+   id 3076
+   name "Collapse VeryClose"
+   version 7
+   tl -757.992 314
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   Volume 4
+   "Pitch variance" 2
+   "Termination Fade Out" 400
+   Silence 200
+   "Fade in time" 600
+   "Fade out function" SCurve
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{05386ACCF853E4B4}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Collapse_VeryCloseLayer_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 4100
+   name "Collapse Debris"
+   version 7
+   tl -757.992 564.5
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   Volume 2
+   "Pitch variance" 2
+   "Termination Fade Out" 400
+   Silence 200
+   "Fade in function" SCurve
+   "Fade in time" 600
+   "Fade out function" SCurve
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{6017EE39C2F634F7}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Collapse_DebrisLayer_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 5124
+   name "Collapse Bass"
+   version 7
+   tl -757.992 778.083
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   Volume -5
+   "Pitch variance" 0.6
+   "Termination Fade Out" 300
+   Silence 200
+   "Fade in time" 600
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{C93D1034B46F8451}Sounds/Destruction/Buildings/Samples/_SharedData/Bass/Destruction_Buildings_Collapse_BassLayer_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 17412
+   name "Debris End"
+   version 7
+   tl -757.992 2067.008
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   "Pitch variance" 2
+   "Termination Fade Out" 900
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{04DB2091D1FEE458}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_End_DebrisLayer_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 18436
+   name "Bass End"
+   version 7
+   tl -757.992 2228.031
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   Volume -5
+   "Pitch variance" 2
+   "Termination Fade Out" 900
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{F4A309C2E13B483B}Sounds/Destruction/Buildings/Samples/_SharedData/Bass/Destruction_Buildings_End_BassLayer_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 24580
+   name "VeryClose End"
+   version 7
+   tl -757.992 1907.917
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   Volume 4
+   "Pitch variance" 2
+   "Termination Fade Out" 900
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{AF3ABC62DCC079F5}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_End_VeryCloseLayer_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 28676
+   name "Start_Debris"
+   version 7
+   tl -757.992 477
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   Volume 6
+   "Pitch variance" 2
+   "Termination Fade Out" 300
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{663A0052FB68FDF1}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Start_DebrisLayer_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{FF24B9CBE68FCC61}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Start_DebrisLayer_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{882ED143122D2311}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Start_DebrisLayer_03.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{8FE92B1274AB99D2}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Start_DebrisLayer_04.wav"
+     Index 3
+    }
+   }
+  }
+  BankLocalClass {
+   id 31748
+   name "Bounce Debris"
+   version 7
+   tl -757.992 1407.306
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   Volume 2
+   "Volume variance" 3
+   "Pitch variance" 4
+   "Termination Fade Out" 300
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{1DF55F01C1FB861C}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Bounce_DebrisLayer_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{84EBE698DC1CB78C}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Bounce_DebrisLayer_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{F3E18E1028BE58FC}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Bounce_DebrisLayer_03.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{F42674414E38E23F}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Bounce_DebrisLayer_04.wav"
+     Index 3
+    }
+   }
+  }
+  BankLocalClass {
+   id 32772
+   name "Collapse Debris"
+   version 7
+   tl -757.992 1487.147
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 39949
+       port 1
+      }
+     }
+    }
+   }
+   pi {
+    18 0
+   }
+   Volume 2
+   "Pitch variance" 2
+   "Termination Fade Out" 400
+   Silence 275
+   "Fade in function" SCurve
+   "Fade in time" 480
+   "Fade out function" SCurve
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{6017EE39C2F634F7}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Collapse_DebrisLayer_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 35844
+   name "Collapse Bass"
+   version 7
+   tl -757.992 1697.172
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 39949
+       port 1
+      }
+     }
+    }
+   }
+   pi {
+    18 0
+   }
+   Volume -5
+   "Pitch variance" 0.6
+   "Termination Fade Out" 400
+   Silence 275
+   "Fade in function" SCurve
+   "Fade in time" 480
+   "Fade out function" SCurve
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{C93D1034B46F8451}Sounds/Destruction/Buildings/Samples/_SharedData/Bass/Destruction_Buildings_Collapse_BassLayer_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 36868
+   name "Collapse VeryClose"
+   version 7
+   tl -757.992 1280.758
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 39949
+       port 1
+      }
+     }
+    }
+   }
+   pi {
+    18 0
+   }
+   Volume 4
+   "Pitch variance" 2
+   "Termination Fade Out" 400
+   Silence 275
+   "Fade in function" SCurve
+   "Fade in time" 480
+   "Fade out function" SCurve
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{05386ACCF853E4B4}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_Collapse_VeryCloseLayer_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 38916
+   name "Bounce Bass"
+   version 7
+   tl -757.992 1607.556
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   Volume -6
+   "Volume variance" 2
+   "Pitch variance" 4
+   "Termination Fade Out" 300
+   Silence 75
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{786BD5D4C7B9232F}Sounds/Destruction/Buildings/Samples/_SharedData/Bass/Destruction_Buildings_Bounce_BassLayer_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{E1756C4DDA5E12BF}Sounds/Destruction/Buildings/Samples/_SharedData/Bass/Destruction_Buildings_Bounce_BassLayer_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{967F04C52EFCFDCF}Sounds/Destruction/Buildings/Samples/_SharedData/Bass/Destruction_Buildings_Bounce_BassLayer_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 48132
+   name "PreStart"
+   version 7
+   tl -757.992 997.09
+   ins {
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 47117
+       port 2
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 4
+     links {
+      ConnectionClass connection {
+       id 53261
+       port 1
+      }
+     }
+    }
+   }
+   pi {
+    18 0
+   }
+   "Pitch variance" 2
+   "Termination Fade Out" 400
+   "Fade in function" SCurve
+   "Fade in time" 600
+   "Fade out function" SCurve
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{12CF5865E8B5DA64}Sounds/Destruction/Buildings/Samples/Wood_Generic/Destruction_Buildings_Wood_Generic_PreStart.wav"
+    }
+   }
+  }
+ }
+ spatialities {
+  SpatialityClass : "{485733EA2C1F4C10}Sounds/_SharedData/Configs/Spatiality/Destruction/Spatiality_Destruction_Building_Generic.conf" {
+   id 8220
+   version 5
+   tl -540.088 -311.823
+   parent "{485733EA2C1F4C10}Sounds/_SharedData/Configs/Spatiality/Destruction/Spatiality_Destruction_Building_Generic.conf"
+  }
+ }
+ auxOuts {
+  AuxOutClass {
+   id 59421
+   name "AuxOut Rev Small"
+   version 5
+   tl 106.217 505.739
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 2057
+       port 5
+      }
+      ConnectionClass connection {
+       id 50185
+       port 5
+      }
+      ConnectionClass connection {
+       id 25609
+       port 5
+      }
+      ConnectionClass connection {
+       id 15369
+       port 5
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 58381
+       port 107
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 58381
+       port 39
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+   pu {
+    6 0
+   }
+   OSPort 300039
+  }
+  AuxOutClass {
+   id 60445
+   name "AuxOut Rev Medium"
+   version 5
+   tl 106.217 633.739
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 2057
+       port 5
+      }
+      ConnectionClass connection {
+       id 50185
+       port 5
+      }
+      ConnectionClass connection {
+       id 25609
+       port 5
+      }
+      ConnectionClass connection {
+       id 15369
+       port 5
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 58381
+       port 106
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 58381
+       port 39
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+   pu {
+    6 0
+   }
+   OSPort 301063
+  }
+  AuxOutClass {
+   id 61469
+   name "AuxOut Rev Large"
+   version 5
+   tl 106.217 761.739
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 2057
+       port 5
+      }
+      ConnectionClass connection {
+       id 50185
+       port 5
+      }
+      ConnectionClass connection {
+       id 25609
+       port 5
+      }
+      ConnectionClass connection {
+       id 15369
+       port 5
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 58381
+       port 110
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 58381
+       port 39
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+   pu {
+    6 0
+   }
+   OSPort 302087
+  }
+  AuxOutClass {
+   id 62493
+   name "AuxOut EXT"
+   version 5
+   tl 106.217 212.875
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 2057
+       port 5
+      }
+      ConnectionClass connection {
+       id 50185
+       port 5
+      }
+      ConnectionClass connection {
+       id 25609
+       port 5
+      }
+      ConnectionClass connection {
+       id 15369
+       port 5
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 58381
+       port 105
+      }
+     }
+    }
+   }
+   pi {
+    3 0
+   }
+   pu {
+    6 0
+   }
+   OSPort 197639
+  }
+ }
+ groups {
+  GroupClass {
+   id 21507
+   name "Main Collapse"
+   children {
+    12307 11282 6162 10258 3076 4100 13331 5124 2057 14355 28676
+   }
+   parent -1
+   Color 0.6 0.6 0.6 0.251
+  }
+  GroupClass {
+   id 22531
+   name "End"
+   children {
+    18436 19474 17412 20498 24580 23570 15369
+   }
+   parent -1
+   Color 0.6 0.6 0.6 0.251
+  }
+  GroupClass {
+   id 33795
+   name "Bounce (Building \"stops\" briefly during collapse"
+   children {
+    30738 32772 31748 34834 25609 35844 37906 36868 38916
+   }
+   parent -1
+   Color 0.6 0.6 0.6 0.251
+  }
+  GroupClass {
+   id 51203
+   name "PreStart"
+   children {
+    49170 50185 48132
+   }
+   parent -1
+   Color 0.6 0.6 0.6 0.251
+  }
+ }
+ version 1
+ buses {
+  BusClass "1500167" {
+   id 1500167
+   name "Radio return 0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1500182:65" {
+       id 1500182
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 3076
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "1501191" {
+   id 1501191
+   name "Radio return 1"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1501206:65" {
+       id 1501206
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 4100
+       port 65
+      }
+      ConnectionClass connection {
+       id 28676
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "1502215" {
+   id 1502215
+   name "Radio return 2"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1502230:65" {
+       id 1502230
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 5124
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "1503239" {
+   id 1503239
+   name "Radio return 3"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1503254:65" {
+       id 1503254
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 18436
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "1504263" {
+   id 1504263
+   name "Radio return 4"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1504278:65" {
+       id 1504278
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 17412
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "1505287" {
+   id 1505287
+   name "Radio return 5"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1505302:65" {
+       id 1505302
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 24580
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "1506311" {
+   id 1506311
+   name "Radio return 6"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1506326:65" {
+       id 1506326
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 32772
+       port 65
+      }
+      ConnectionClass connection {
+       id 31748
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "1507335" {
+   id 1507335
+   name "Radio return 7"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1507350:65" {
+       id 1507350
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 36868
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "1508359" {
+   id 1508359
+   name "Radio return 8"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1508374:65" {
+       id 1508374
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 35844
+       port 65
+      }
+      ConnectionClass connection {
+       id 38916
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "1509383" {
+   id 1509383
+   name "Radio return 9"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1509398:65" {
+       id 1509398
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 48132
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+ }
+}

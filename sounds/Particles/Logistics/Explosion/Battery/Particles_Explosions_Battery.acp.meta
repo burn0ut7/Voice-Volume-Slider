@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{052A30036C5EC8A5}Sounds/Particles/Logistics/Explosion/Battery/Particles_Explosions_Battery.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

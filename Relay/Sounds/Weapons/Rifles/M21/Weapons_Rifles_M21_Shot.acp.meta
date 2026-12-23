@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{2C39E92CBCE568F9}Relay/Sounds/Weapons/Rifles/M21/Weapons_Rifles_M21_Shot.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

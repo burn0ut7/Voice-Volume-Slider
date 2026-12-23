@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{57D3453899E4DABA}Relay/Sounds/Weapons/Explosives/Mine_PMN4/Weapons_Explosives_PMN4.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

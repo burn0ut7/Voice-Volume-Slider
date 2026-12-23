@@ -1,0 +1,355 @@
+AudioClass {
+ sounds {
+  SoundClass {
+   id 10249
+   name "SOUND_HIT"
+   version 5
+   tl 2013.766 -284.068
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 46098
+       port 65
+      }
+     }
+    }
+   }
+   volume_dB -8
+   priority 60
+   bypassVolumeTest 1
+   speedOfSoundSimulation 1
+   "Disable updating" 1
+   static 1
+   outState 21515
+   outStatePort 77831
+  }
+ }
+ mixers {
+  MixerClass {
+   id 21515
+   name "OutputState 21"
+   version 4
+   tl 2229.1 -403.984
+   res "{B764D803219C775E}Sounds/FinalMix.afm"
+   ins {
+    ConnectionsClass "con:77831" {
+     id 77831
+     links {
+      ConnectionClass "10249:65" {
+       id 10249
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    32
+   }
+   path "{B764D803219C775E}Sounds/FinalMix.afm"
+   inputs {
+    "ANM_Footsteps" "ANM_Voice" "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialogue" "Music" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb" "VON_Reverb" "Dialogue_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "UI" "ENV_AMB_3D_Reverb_Exterior"
+   }
+  }
+ }
+ constants {
+  ConstantClass {
+   id 86028
+   name "Constant 76"
+   version 5
+   tl 649.167 -146.25
+   "Constant values" {
+    IOPConstantsValueClass IOPConstantsValueClass {
+     Key "IOPConstantsValueClass"
+     Value 300
+     Port 1
+    }
+   }
+  }
+  ConstantClass {
+   id 87052
+   name "Constant 76"
+   version 5
+   tl 653.75 6.25
+   "Constant values" {
+    IOPConstantsValueClass IOPConstantsValueClass {
+     Key "IOPConstantsValueClass"
+     Value 550
+     Port 1
+    }
+   }
+  }
+ }
+ shaders {
+  ShaderClass {
+   id 46098
+   name "Shader_1 30"
+   version 5
+   tl 1704.434 -288.791
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 27676
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 30739
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 44053
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1500167:65" {
+       id 1500167
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7
+   }
+  }
+ }
+ amplitudes {
+  AmplitudeClass {
+   id 30739
+   name "Amplitude 32"
+   version 5
+   tl 1699.648 -368.751
+   curve "1/r"
+   innerRange 3
+   outerRange 80
+   slopeFactor 3
+  }
+ }
+ frequency {
+  FrequencyClass {
+   id 44053
+   name "Frequency 152"
+   version 5
+   tl 1699.648 -552.487
+   enableDistanceAtt 1
+   type LowPass
+   innerRange 7
+   outerRange 50
+   cutOffMin 6300
+  }
+ }
+ banks_local {
+  BankLocalClass {
+   id 73732
+   name "RocketHits_Default"
+   version 5
+   tl 884.666 -329.068
+   Volume 15
+   Pitch -1
+   "Pitch variance" 1
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{E70C7F01E67D163D}Sounds/Weapons/_SharedData/RocketHits/Samples/Rocket_Hit_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{7E12C698FB9A27AD}Sounds/Weapons/_SharedData/RocketHits/Samples/Rocket_Hit_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{0918AE100F38C8DD}Sounds/Weapons/_SharedData/RocketHits/Samples/Rocket_Hit_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 81924
+   name "RocketHits_Bounce_1"
+   version 5
+   tl 887.5 -193.75
+   ins {
+    ConnectionsClass connections {
+     id 5
+     links {
+      ConnectionClass connection {
+       id 86028
+       port 1
+      }
+     }
+    }
+   }
+   pi {
+    32
+   }
+   Volume -2
+   Pitch -1
+   "Pitch variance" 2
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{4DD7C91B683D86C3}Sounds/Weapons/_SharedData/RocketHits/Samples/Rocket_Hit_Additional_Layer_P1_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{A3C3180A81785823}Sounds/Weapons/_SharedData/RocketHits/Samples/Rocket_Hit_Additional_Layer_P1_03.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{D4C9708275DAB753}Sounds/Weapons/_SharedData/RocketHits/Samples/Rocket_Hit_Additional_Layer_P1_02.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 84996
+   name "RocketHits_Bounce_2"
+   version 5
+   tl 892.5 -41.25
+   ins {
+    ConnectionsClass connections {
+     id 5
+     links {
+      ConnectionClass connection {
+       id 87052
+       port 1
+      }
+     }
+    }
+   }
+   pi {
+    32
+   }
+   Volume -9
+   Pitch -2
+   "Pitch variance" 2
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{FF008BF0379FB55B}Sounds/Weapons/_SharedData/RocketHits/Samples/Rocket_Hit_Additional_Layer_P2_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{661E32692A7884CB}Sounds/Weapons/_SharedData/RocketHits/Samples/Rocket_Hit_Additional_Layer_P2_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{11145AE1DEDA6BBB}Sounds/Weapons/_SharedData/RocketHits/Samples/Rocket_Hit_Additional_Layer_P2_03.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{16D3A0B0B85CD178}Sounds/Weapons/_SharedData/RocketHits/Samples/Rocket_Hit_Additional_Layer_P2_04.wav"
+     Index 3
+    }
+   }
+  }
+ }
+ spatialities {
+  SpatialityClass {
+   id 27676
+   name "Spatiality 71"
+   version 5
+   tl 1699.648 -453.85
+   spatialFactor 1
+  }
+ }
+ version 1
+ filters {
+  FilterClass "1500182" {
+   id 1500182
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+ }
+ buses {
+  BusClass "1500167" {
+   id 1500167
+   name "Radio return 0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1500182:65" {
+       id 1500182
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 73732
+       port 65
+      }
+      ConnectionClass connection {
+       id 81924
+       port 65
+      }
+      ConnectionClass connection {
+       id 84996
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+ }
+ signals {
+  SignalClass "1501709" {
+   id 1501709
+   name "RelayEventGain"
+   res "{721EFCFE420652CB}RelayEventGain.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    1
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+  }
+ }
+}

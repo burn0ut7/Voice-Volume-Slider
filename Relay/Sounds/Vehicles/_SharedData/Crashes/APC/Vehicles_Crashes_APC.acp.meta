@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{DD56577B77C72001}Relay/Sounds/Vehicles/_SharedData/Crashes/APC/Vehicles_Crashes_APC.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

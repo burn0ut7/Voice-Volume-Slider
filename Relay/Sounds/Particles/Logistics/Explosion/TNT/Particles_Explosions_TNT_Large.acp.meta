@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{F2E5F6F464D5922D}Relay/Sounds/Particles/Logistics/Explosion/TNT/Particles_Explosions_TNT_Large.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{B7BF05D30D91A4ED}Relay/Sounds/Weapons/_SharedData/RocketHits/Weapons_UnderbarrelGrenadeHits.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -1,6 +1,10 @@
 class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 {
-	protected vector m_MaxSize;
+	protected int m_Segments;
+	protected float m_From;
+	protected float m_Value;
+	protected float m_Target;
+	protected float m_Start;
 
 	static GRAY_VoiceSliderDisplay GetInstance()
 	{
@@ -11,30 +15,88 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		return GRAY_VoiceSliderDisplay.Cast(hud.FindInfoDisplay(GRAY_VoiceSliderDisplay));
 	}
 
-	void ShowLevel(string label, int level, int maximum)
+	void ShowLanguage(string language)
 	{
-		if (!GetRootWidget() || maximum <= 0)
+		if (language.IsEmpty())
+			language = "Default";
+		ShowLevel("LANGUAGE", 0, 0, language);
+	}
+
+	void ShowLevel(string mode, int level, int maximum, string value)
+	{
+		Widget root = GetRootWidget();
+		if (!root)
+			return;
+		TextWidget label = TextWidget.Cast(root.FindAnyWidget("Mode"));
+		TextWidget caption = TextWidget.Cast(root.FindAnyWidget("RangeText"));
+		if (!label || !caption)
 			return;
 
-		ImageWidget slider = ImageWidget.Cast(GetRootWidget().FindAnyWidget("Slider"));
-		RichTextWidget caption = RichTextWidget.Cast(GetRootWidget().FindAnyWidget("RangeText"));
-		if (!slider || !caption)
-			return;
+		label.SetText(mode);
+		caption.SetText(value);
+		int segments = 10;
+		if (maximum == 6)
+			segments = 6;
+		if (m_Segments != segments)
+			m_Value = 0;
+		m_Segments = segments;
+		m_From = m_Value;
+		m_Target = 0;
+		if (maximum > 0)
+			m_Target = Math.Clamp(1.0 * segments * level / maximum, 0, segments);
 
-		if (m_MaxSize[0] <= 0)
-			m_MaxSize = slider.GetSize();
-
-		float t = Math.Clamp(1.0 * level / maximum, 0, 1);
-		slider.SetSize(m_MaxSize[0] * t, m_MaxSize[1]);
-		slider.SetColor(Color(t, 1 - t, 0, 1));
-		caption.SetText(label);
+		m_Start = GetGame().GetWorld().GetWorldTime();
+		ScriptCallQueue queue = GetGame().GetCallqueue();
+		queue.Remove(AnimateLevel);
+		queue.Remove(Hide);
 		Show(true);
-		GetGame().GetCallqueue().Remove(Hide);
-		GetGame().GetCallqueue().CallLater(Hide, 3000);
+		for (int i = 0; i < 10; i++)
+		{
+			Widget track = root.FindAnyWidget("Track" + i);
+			if (track)
+				track.SetVisible(maximum > 0 && maximum != 6);
+			Widget bar = root.FindAnyWidget("Bar" + i);
+			if (bar)
+				bar.SetVisible(maximum > 0 && maximum != 6);
+			if (i >= 6)
+				continue;
+			Widget directTrack = root.FindAnyWidget("DirectTrack" + i);
+			Widget directBar = root.FindAnyWidget("DirectBar" + i);
+			if (directTrack && directBar)
+			{
+				directTrack.SetVisible(maximum == 6);
+				directBar.SetVisible(maximum == 6);
+			}
+		}
+		if (maximum == 0)
+			m_From = 0;
+		AnimateLevel();
+		queue.CallLater(Hide, 2200);
+	}
+
+	protected void AnimateLevel()
+	{
+		Widget root = GetRootWidget();
+		if (!root)
+			return;
+		float t = Math.Clamp((GetGame().GetWorld().GetWorldTime() - m_Start) / 155.0, 0, 1);
+		m_Value = m_Target + (m_From - m_Target) * Math.Pow(1 - t, 3);
+		string prefix = "Bar";
+		if (m_Segments == 6)
+			prefix = "DirectBar";
+		for (int i = 0; i < m_Segments; i++)
+		{
+			Widget bar = root.FindAnyWidget(prefix + i);
+			if (bar)
+				bar.SetOpacity(Math.Clamp(m_Value - i, 0, 1));
+		}
+		if (t < 1)
+			GetGame().GetCallqueue().CallLater(AnimateLevel, 16);
 	}
 
 	void Hide()
 	{
-		Show(false, UIConstants.FADE_RATE_DEFAULT);
+		if (GetRootWidget())
+			Show(false, UIConstants.FADE_RATE_DEFAULT);
 	}
 }

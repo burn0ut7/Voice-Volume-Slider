@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{A6A56A568799DDA7}Relay/Sounds/Weapons/Rifles/AK-74/Weapons_Rifles_AK-74_Shot.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

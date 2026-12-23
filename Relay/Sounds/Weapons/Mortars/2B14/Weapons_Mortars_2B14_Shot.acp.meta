@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{E28AE11FD397CA23}Relay/Sounds/Weapons/Mortars/2B14/Weapons_Mortars_2B14_Shot.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -9,7 +9,11 @@ class Gray_VoiceSlider : ScriptComponent
 	protected ref map<int, ref GRAY_SpeakerGain> m_Speakers = new map<int, ref GRAY_SpeakerGain>();
 	protected ref array<int> m_Players = {};
 	protected float m_NextMix;
-	protected int m_RadioLevel = 10;
+	protected ref map<int, int> m_Levels = new map<int, int>();
+	protected ref map<int, float> m_Receiving = new map<int, float>();
+	protected int m_Applied = 10;
+	protected int m_LastFrequency;
+	protected IEntity m_Listener;
 
 	override protected void OnPostInit(IEntity owner)
 	{
@@ -23,12 +27,19 @@ class Gray_VoiceSlider : ScriptComponent
 		PlayerController controller = GetGame().GetPlayerController();
 		if (!controller || controller != GetOwner() || !controller.GetControlledEntity())
 		{
-			if (!m_Speakers.IsEmpty() || m_RadioLevel != 10)
+			if (m_Listener || !m_Receiving.IsEmpty() || m_Applied != 10 || !m_Speakers.IsEmpty())
 				ReleaseMix();
 			return;
 		}
 
 		IEntity body = controller.GetControlledEntity();
+		if (body != m_Listener)
+		{
+			ReleaseMix();
+			m_Listener = body;
+			m_NextMix = 0;
+		}
+
 		InputManager input = GetGame().GetInputManager();
 		if (input)
 			ReadInput(input, body);
@@ -36,7 +47,8 @@ class Gray_VoiceSlider : ScriptComponent
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (now >= m_NextMix)
 		{
-			m_NextMix = now + 100;
+			m_NextMix = now + 75;
+			UpdateRadio(now);
 			RefreshMix(body);
 		}
 
@@ -44,13 +56,21 @@ class Gray_VoiceSlider : ScriptComponent
 		// Reassert only audible markers each frame, including before first speech.
 		foreach (int id, GRAY_SpeakerGain remote : m_Speakers)
 		{
-			if (remote.Gain > 0 && remote.Body && remote.Body != body)
+			if ((remote.Gain > 0 || remote.Unknown) && remote.Body && remote.Body != body)
 				remote.Apply();
 		}
 	}
 
 	protected void ReadInput(InputManager input, IEntity body)
 	{
+		if (input.GetActionTriggered("GRAY_CycleLanguage"))
+		{
+			GRAY_BabelComponent speaker = GRAY_BabelComponent.Cast(body.FindComponent(GRAY_BabelComponent));
+			if (speaker)
+				speaker.GRAY_CycleLanguage();
+			return;
+		}
+
 		float wheel = input.GetActionValue("GRAY_RadioVolumeAction");
 		if (wheel > 0 || input.GetActionTriggered("GRAY_RadioVolumeUp"))
 			AdjustRadio(1);
@@ -73,13 +93,79 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 	}
 
+	int RadioLevel(int frequency)
+	{
+		if (m_Levels.Contains(frequency))
+			return m_Levels.Get(frequency);
+
+		return 10;
+	}
+
 	void AdjustRadio(int delta)
 	{
 		if (GetOwner() != GetGame().GetPlayerController())
 			return;
 
-		int level = Math.Clamp(m_RadioLevel + delta, 0, 10);
-		// Load the radio variable even when adjusting before the first packet.
+		SCR_VONController von = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
+		if (von)
+			AdjustFrequency(von.GRAY_TargetFrequency(), delta);
+	}
+
+	void AdjustFrequency(int frequency, int delta)
+	{
+		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
+			return;
+
+		int level = Math.ClampInt(RadioLevel(frequency) + delta, 0, 10);
+		if (level == 10)
+			m_Levels.Remove(frequency);
+		else
+			m_Levels.Set(frequency, level);
+
+		if (m_Receiving.IsEmpty())
+			m_LastFrequency = frequency;
+		UpdateRadio(GetGame().GetWorld().GetWorldTime());
+
+		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
+		float mhz = frequency * 0.001;
+		if (display)
+			display.ShowLevel(mhz.ToString(3, 1) + " MHz", level, 10, (level * 10).ToString() + "%");
+	}
+
+	// The receiver provides a frequency even without a replicated speaker.
+	void ReceiveFrequency(int frequency)
+	{
+		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
+			return;
+
+		float now = GetGame().GetWorld().GetWorldTime();
+		m_LastFrequency = frequency;
+		m_Receiving.Set(frequency, now + 250);
+		UpdateRadio(now);
+	}
+
+	// The radio voice bus is shared. Avoid packet-order volume flutter on overlap.
+	protected void UpdateRadio(float now)
+	{
+		int level = 10;
+		for (int i = m_Receiving.Count() - 1; i >= 0; --i)
+		{
+			int freq = m_Receiving.GetKey(i);
+			if (now >= m_Receiving.Get(freq))
+				m_Receiving.Remove(freq);
+			else
+				level = Math.Min(level, RadioLevel(freq));
+		}
+		if (m_Receiving.IsEmpty())
+			level = RadioLevel(m_LastFrequency);
+
+		ApplyRadio(level);
+	}
+
+	protected void ApplyRadio(int level)
+	{
+		if (level == m_Applied)
+			return;
 		if (!AudioSystem.SetVariableByName("GRAY_RadioGain", level * 0.1, VARIABLES))
 		{
 			if (!AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp"))
@@ -87,11 +173,7 @@ class Gray_VoiceSlider : ScriptComponent
 			if (!AudioSystem.SetVariableByName("GRAY_RadioGain", level * 0.1, VARIABLES))
 				return;
 		}
-
-		m_RadioLevel = level;
-		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
-		if (display)
-			display.ShowLevel("Radio " + (m_RadioLevel * 10).ToString() + "%", m_RadioLevel, 10);
+		m_Applied = level;
 	}
 
 	// Poll even while inaudible. A silent stream may never reach OnReceive.
@@ -111,6 +193,11 @@ class Gray_VoiceSlider : ScriptComponent
 			m_Speakers.Remove(id);
 		}
 
+		GRAY_BabelComponent local = GRAY_BabelComponent.Cast(listener.FindComponent(GRAY_BabelComponent));
+		array<string> known;
+		if (local)
+			known = local.GRAY_Languages();
+
 		foreach (int playerId : m_Players)
 		{
 			IEntity body = players.GetPlayerControlledEntity(playerId);
@@ -129,7 +216,9 @@ class Gray_VoiceSlider : ScriptComponent
 			}
 
 			entry.Gain = entry.Speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin());
-			if (entry.Gain <= 0)
+			GRAY_BabelComponent babel = GRAY_BabelComponent.Cast(body.FindComponent(GRAY_BabelComponent));
+			entry.Unknown = babel && GRAY_Language.Unknown(known, babel.GRAY_Spoken());
+			if (entry.Gain <= 0 && !entry.Unknown)
 				entry.Release();
 		}
 	}
@@ -140,11 +229,10 @@ class Gray_VoiceSlider : ScriptComponent
 			entry.Release();
 
 		m_Speakers.Clear();
-		if (m_RadioLevel != 10)
-		{
-			m_RadioLevel = 10;
-			AudioSystem.SetVariableByName("GRAY_RadioGain", 1, VARIABLES);
-		}
+		m_Listener = null;
+		m_Receiving.Clear();
+		m_LastFrequency = 0;
+		ApplyRadio(10);
 	}
 
 	override void OnDelete(IEntity owner)

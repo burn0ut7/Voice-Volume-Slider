@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{2421D15467D367E3}Relay/Sounds/Destruction/Buildings/Destruction_Buildings_Wood_Generic.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

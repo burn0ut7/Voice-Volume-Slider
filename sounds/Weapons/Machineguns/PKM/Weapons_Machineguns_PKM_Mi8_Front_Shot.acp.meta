@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{785CFBF79C197B6D}Sounds/Weapons/Machineguns/PKM/Weapons_Machineguns_PKM_Mi8_Front_Shot.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

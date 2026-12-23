@@ -1,6 +1,8 @@
 SCR_ChimeraCharacter {
  ID "520EC961A090B1EE"
  components {
+  GRAY_BabelComponent "{D2F4B31865A2BD33}" {
+  }
   SCR_VoNComponent "{520EA1D2F659C856}" {
    Filename "{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp"
    m_aVoices {
@@ -8,12 +10,40 @@ SCR_ChimeraCharacter {
      m_fDistance 0
     }
     GRAY_Voice "{69610744A475CF75}" {
+     m_fDistance 5
+     m_fSoundFalloffPower 1.2
+     m_fVolumeMultiplier 0.75
+     m_sMode "QUIET"
+    }
+    GRAY_Voice "{D2F4B31865A2BD34}" {
+     m_fDistance 20
+     m_fSoundFalloffPower 1.2
+     m_fVolumeMultiplier 0.9
+     m_sMode "LOW"
     }
     GRAY_Voice "{69610744A4E7C883}" {
-     m_fDistance 50
+     m_fDistance 40
+     m_fSoundFalloffPower 1.2
+     m_fVolumeMultiplier 1
+     m_sMode "NORMAL"
+    }
+    GRAY_Voice "{D2F4B31865A2BD35}" {
+     m_fDistance 60
+     m_fSoundFalloffPower 1.2
+     m_fVolumeMultiplier 1.05
+     m_sMode "RAISED"
+    }
+    GRAY_Voice "{D2F4B31865A2BD36}" {
+     m_fDistance 80
+     m_fSoundFalloffPower 1.2
+     m_fVolumeMultiplier 1.15
+     m_sMode "LOUD"
     }
     GRAY_Voice "{69610744A4D3B9A2}" {
      m_fDistance 100
+     m_fSoundFalloffPower 1.2
+     m_fVolumeMultiplier 1.25
+     m_sMode "YELL"
     }
    }
   }

@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{6256A86DEA9845A6}Relay/Sounds/Weapons/Machineguns/PKM/Weapons_Machineguns_PKM_Mi8_Aft_Shot.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

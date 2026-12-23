@@ -1,0 +1,209 @@
+AudioClass {
+ sounds {
+  SoundClass {
+   id 8201
+   name "SOUND_HIT"
+   version 5
+   tl 542.873 -101.25
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 6162
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   priority 60
+   outState 1035
+   outStatePort 9223
+   bypassVolumeTest 1
+   speedOfSoundSimulation 1
+   static 1
+   varName "Played95"
+   varResource "{1A7D3B090A77E135}EventMeters.conf"
+  }
+ }
+ mixers {
+  MixerClass {
+   id 1035
+   name "OutputState 1"
+   version 4
+   tl 781.064 -105.452
+   res "{B764D803219C775E}Sounds/FinalMix.afm"
+   ins {
+    ConnectionsClass connections {
+     id 9223
+     links {
+      ConnectionClass connection {
+       id 8201
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    8 0
+   }
+   path "{B764D803219C775E}Sounds/FinalMix.afm"
+   inputs {
+    "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialogue" "Music" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb" "VON_Reverb" "Dialogue_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "UI" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large"
+   }
+  }
+ }
+ shaders {
+  ShaderClass {
+   id 6162
+   name "Shader_1 30"
+   version 5
+   tl 233.541 -105.973
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 10268
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 7187
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 4117
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 2052
+       port 65
+      }
+      ConnectionClass connection {
+       id 13316
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+ }
+ amplitudes {
+  AmplitudeClass {
+   id 7187
+   name "Amplitude 32"
+   version 5
+   tl 228.755 -185.933
+   curve "1/r"
+   innerRange 3
+   outerRange 80
+   slopeFactor 3
+  }
+ }
+ frequency {
+  FrequencyClass {
+   id 4117
+   name "Frequency 152"
+   version 5
+   tl 228.755 -369.669
+   enableDistanceAtt 1
+   type LowPass
+   innerRange 7
+   outerRange 50
+   cutOffMin 6300
+  }
+ }
+ banks_local {
+  BankLocalClass {
+   id 2052
+   name "UnderbarrelGrenadeHits_Default"
+   version 7
+   tl 0 -80
+   Volume 15
+   Pitch 6
+   "Pitch variance" 3
+   Silence 50
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{847F5A9943188100}Sounds/Weapons/_SharedData/RocketHits/Samples/UnderbarrelGrenade_Hit_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{1D61E3005EFFB090}Sounds/Weapons/_SharedData/RocketHits/Samples/UnderbarrelGrenade_Hit_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{6A6B8B88AA5D5FE0}Sounds/Weapons/_SharedData/RocketHits/Samples/UnderbarrelGrenade_Hit_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 13316
+   name "Bullet Woosh Subsonic"
+   version 7
+   tl 0 -160
+   Volume 1
+   "Volume variance" 2
+   Pitch -3
+   "Pitch variance" 3
+   Resampler FIR_4
+   Silence 110
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{38059AA400432E74}Sounds/Weapons/_SharedData/BulletHits/samples/Weapons_BulletHits_PreWoosh_SubSonic_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{A11B233D1DA41FE4}Sounds/Weapons/_SharedData/BulletHits/samples/Weapons_BulletHits_PreWoosh_SubSonic_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{D6114BB5E906F094}Sounds/Weapons/_SharedData/BulletHits/samples/Weapons_BulletHits_PreWoosh_SubSonic_03.wav"
+     Index 2
+    }
+    AudioBankSampleClass Sample {
+     Filename "{D1D6B1E48F804A57}Sounds/Weapons/_SharedData/BulletHits/samples/Weapons_BulletHits_PreWoosh_SubSonic_04.wav"
+     Index 3
+    }
+    AudioBankSampleClass Sample {
+     Filename "{A6DCD96C7B22A527}Sounds/Weapons/_SharedData/BulletHits/samples/Weapons_BulletHits_PreWoosh_SubSonic_05.wav"
+     Index 4
+    }
+    AudioBankSampleClass Sample {
+     Filename "{3FC260F566C594B7}Sounds/Weapons/_SharedData/BulletHits/samples/Weapons_BulletHits_PreWoosh_SubSonic_06.wav"
+     Index 5
+    }
+   }
+  }
+ }
+ spatialities {
+  SpatialityClass {
+   id 10268
+   name "Spatiality 71"
+   version 5
+   tl 228.755 -271.032
+   spatialFactor 1
+  }
+ }
+ version 1
+}

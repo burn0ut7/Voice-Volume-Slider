@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{E3CD858C6F5C44AA}Sounds/Weapons/Machineguns/UK59/Weapons_Machineguns_UK59_Shot.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

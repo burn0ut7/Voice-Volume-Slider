@@ -1,0 +1,667 @@
+AudioClass {
+ signals {
+  SignalClass "1501709" {
+   id 1501709
+   name "RelayEventGain"
+   res "{721EFCFE420652CB}RelayEventGain.sig"
+   inputsport {
+    3
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    1
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+  }
+  SignalClass {
+   id 88077
+   name "Surface"
+   tl 1199.819 -642.041
+   res "{A7D67203F4146DC7}Sounds/_SharedData/Signals/OneSignal/Surface.sig"
+   inputsport {
+    1
+   }
+   outputsport {
+    2
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    10000
+   }
+   path "{A7D67203F4146DC7}Sounds/_SharedData/Signals/OneSignal/Surface.sig"
+  }
+ }
+ sounds {
+  SoundClass {
+   id 10249
+   name "SOUND_HIT"
+   version 5
+   tl 2013.766 -339.909
+   ins {
+    ConnectionsClass connections {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 46098
+       port 65
+      }
+      ConnectionClass connection {
+       id 108562
+       port 65
+      }
+     }
+    }
+   }
+   volume_dB 2
+   priority 60
+   speedOfSoundSimulation 1
+   static 1
+   outState 21515
+   outStatePort 77831
+  }
+ }
+ selectors {
+  SelectorClass {
+   id 89094
+   name "Surface Selector"
+   version 5
+   tl 1241.455 -124.545
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 88077
+       port 2
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 3592483
+     links {
+      ConnectionClass connection {
+       id 90116
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 4562977
+     links {
+      ConnectionClass connection {
+       id 93188
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 146352119
+     links {
+      ConnectionClass connection {
+       id 91140
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 149588851
+     links {
+      ConnectionClass connection {
+       id 92164
+       port 65
+      }
+     }
+    }
+   }
+   ports {
+    PortClass Concrete {
+     min -1
+     max 2000
+     default 1
+    }
+    PortClass Dirt {
+     min 2000
+     max 4000
+    }
+    PortClass Wood {
+     min 5000
+     max 6000
+    }
+    PortClass Metal {
+     min 6000
+     max 7000
+    }
+   }
+  }
+  SelectorClass {
+   id 105478
+   name "IsWater"
+   version 5
+   tl 1486.364 -339.909
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 88077
+       port 2
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 168128003
+     links {
+      ConnectionClass connection {
+       id 104452
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1833536924
+     links {
+      ConnectionClass connection {
+       id 89094
+       port 65
+      }
+      ConnectionClass connection {
+       id 73732
+       port 65
+      }
+     }
+    }
+   }
+   ports {
+    PortClass NoWater {
+     min -1
+     max 8000
+     default 1
+    }
+    PortClass Water {
+     min 8000
+     max 9000
+    }
+   }
+  }
+  SelectorClass {
+   id 107526
+   name "IsWater"
+   version 5
+   tl 1482 -168
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 88077
+       port 2
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 168128003
+     links {
+      ConnectionClass connection {
+       id 104452
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1833536924
+     links {
+      ConnectionClass connection {
+       id 101380
+       port 65
+      }
+      ConnectionClass connection {
+       id 89094
+       port 65
+      }
+     }
+    }
+   }
+   ports {
+    PortClass NoWater {
+     min -1
+     max 8000
+     default 1
+    }
+    PortClass Water {
+     min 8000
+     max 9000
+    }
+   }
+  }
+ }
+ mixers {
+  MixerClass {
+   id 21515
+   name "OutputState 21"
+   version 4
+   tl 2233.448 -315.909
+   res "{B764D803219C775E}Sounds/FinalMix.afm"
+   ins {
+    ConnectionsClass "con:77831" {
+     id 77831
+     links {
+      ConnectionClass "10249:65" {
+       id 10249
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    8 0
+   }
+   path "{B764D803219C775E}Sounds/FinalMix.afm"
+   inputs {
+    "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "Music" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb" "VON_Reverb" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "UI" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large"
+   }
+  }
+ }
+ shaders {
+  ShaderClass {
+   id 46098
+   name "Close Shader"
+   version 5
+   tl 1708 -351.909
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 27676
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 106515
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 44053
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1500167:65" {
+       id 1500167
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass {
+   id 108562
+   name "Far Shader"
+   version 5
+   tl 1708 -91.25
+   ins {
+    ConnectionsClass connections {
+     id 0
+     links {
+      ConnectionClass connection {
+       id 27676
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 1
+     links {
+      ConnectionClass connection {
+       id 30739
+       port 65
+      }
+     }
+    }
+    ConnectionsClass connections {
+     id 2
+     links {
+      ConnectionClass connection {
+       id 44053
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1501191:65" {
+       id 1501191
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+ }
+ amplitudes {
+  AmplitudeClass {
+   id 30739
+   name "Amplitude Far"
+   version 5
+   tl 1708 -156.001
+   curve Custom
+   AttenuationCurve {
+    CurvePoint "1" {
+     Shape Exponential
+     Modifier 0.5
+    }
+    CurvePoint "2" {
+     X 125
+     Y 0.12
+     Shape Exponential
+     Modifier 3
+    }
+    CurvePoint "3" {
+     X 350
+    }
+   }
+  }
+  AmplitudeClass {
+   id 106515
+   name "Amplitude Close"
+   version 5
+   tl 1708 -431.364
+   curve Custom
+   AttenuationCurve {
+    CurvePoint "1" {
+     Y 1
+     Shape Exponential
+     Modifier 3
+    }
+    CurvePoint "2" {
+     X 125
+    }
+   }
+  }
+ }
+ frequency {
+  FrequencyClass {
+   id 44053
+   name "Frequency 152"
+   version 5
+   tl 1708 -612.558
+   enableDistanceAtt 1
+  }
+ }
+ banks_local {
+  BankLocalClass {
+   id 73732
+   name "HeliRocketHits_Default_Close"
+   version 7
+   tl 849.091 -394.926
+   Volume 12
+   "Volume variance" 2
+   "Pitch variance" 1
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{C895FA4169124B5A}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Hit_Close_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{518B43D874F57ACA}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Hit_Close_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{26812B50805795BA}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Hit_Close_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 90116
+   name "Surface Dirt"
+   version 7
+   tl 849.091 -152.727
+   Volume 7
+   "Volume variance" 2
+   "Pitch variance" 1
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{0402ED600B02C630}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Surface_Dirt_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 91140
+   name "Surface Concrete"
+   version 7
+   tl 849.091 -238.182
+   Volume 2
+   "Volume variance" 2
+   Pitch 3
+   "Pitch variance" 1
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{49517BA229AC540B}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Surface_Concrete_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 92164
+   name "Surface Metal"
+   version 7
+   tl 849.091 27.273
+   Volume 16
+   "Volume variance" 2
+   "Pitch variance" 1
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{2C2D67D3CF2486ED}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Surface_Metal_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 93188
+   name "Surface Wood"
+   version 7
+   tl 849.091 -59.091
+   Volume 2
+   "Volume variance" 2
+   "Pitch variance" 1
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{F8764EB7D8ED59E4}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Surface_Wood_01.wav"
+    }
+   }
+  }
+  BankLocalClass {
+   id 101380
+   name "HeliRocketHits_Default_Far"
+   version 7
+   tl 849.091 -323
+   Volume 12
+   "Volume variance" 2
+   "Pitch variance" 1
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{AB2C23949AF8627C}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Hit_Far_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{32329A0D871F53EC}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Hit_Far_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{4538F28573BDBC9C}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Hit_Far_03.wav"
+     Index 2
+    }
+   }
+  }
+  BankLocalClass {
+   id 104452
+   name "Surface Water"
+   version 7
+   tl 849.091 111.222
+   Volume 6
+   "Volume variance" 2
+   "Pitch variance" 3
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{3C312EC56B902650}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Surface_Water_01.wav"
+    }
+    AudioBankSampleClass Sample {
+     Filename "{A52F975C767717C0}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Surface_Water_02.wav"
+     Index 1
+    }
+    AudioBankSampleClass Sample {
+     Filename "{D225FFD482D5F8B0}Sounds/Weapons/_SharedData/RocketHits/Samples/HeliRocket_Surface_Water_03.wav"
+     Index 2
+    }
+   }
+  }
+ }
+ spatialities {
+  SpatialityClass {
+   id 27676
+   name "Spatiality 71"
+   version 5
+   tl 1708 -513.921
+   spatialFactor 1
+  }
+ }
+ version 1
+ filters {
+  FilterClass "1500182" {
+   id 1500182
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+  FilterClass "1501206" {
+   id 1501206
+   name "Radio"
+   version 5
+   pi {
+    3 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType BandPass
+    fc 1150
+    Q 1.05
+   }
+  }
+ }
+ buses {
+  BusClass "1500167" {
+   id 1500167
+   name "Radio return 0"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1500182:65" {
+       id 1500182
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 105478
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "1501191" {
+   id 1501191
+   name "Radio return 1"
+   version 7
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1501709:4" {
+       id 1501709
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1501206:65" {
+       id 1501206
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass connection {
+       id 107526
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   pu {
+    1 0
+   }
+  }
+ }
+}

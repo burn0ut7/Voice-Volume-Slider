@@ -1,9 +1,10 @@
 // Native VoN samples this existing input from each remote body before OnReceive.
-// Preserve its boolean endpoints and leave foreign values (including Babel) alone.
+// Preserve its boolean endpoints and leave foreign values (including legacy Babel markers) alone.
 class GRAY_SpeakerGain
 {
 	IEntity Body;
 	float Gain;
+	bool Unknown;
 	SCR_VoNComponent Speaker;
 	protected SignalsManagerComponent m_Signals;
 	protected int m_Signal = -1;
@@ -18,6 +19,16 @@ class GRAY_SpeakerGain
 			m_Signal = m_Signals.AddOrFindSignal("IsInPlayerVehicle");
 	}
 
+	static float Encode(float gain, bool unknown, bool vehicle)
+	{
+		float offset = 0.002 + Math.Round(Math.Clamp(gain, 0, 1.25) * 20) * 0.0001;
+		if (unknown)
+			offset += 0.003;
+		if (vehicle)
+			return 1 - offset;
+		return offset;
+	}
+
 	void Apply()
 	{
 		if (!m_Signals || m_Signal < 0)
@@ -30,11 +41,8 @@ class GRAY_SpeakerGain
 			return;
 		}
 
-		// GRAY_SpeakerGain.sig decodes 21 steps in either vehicle state.
-		float offset = 0.002 + Math.Round(Gain * 20) * 0.0001;
-		m_Marker = offset;
-		if (value > 0.5)
-			m_Marker = 1 - offset;
+		// GRAY_SpeakerGain.sig decodes 26 steps in either vehicle state.
+		m_Marker = Encode(Gain, Unknown, value > 0.5);
 
 		if (value != m_Marker)
 			m_Signals.SetSignalValue(m_Signal, m_Marker);

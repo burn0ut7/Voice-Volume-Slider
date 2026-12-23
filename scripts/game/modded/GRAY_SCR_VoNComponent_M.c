@@ -5,7 +5,7 @@ modded class SCR_VoNComponent
 	protected ref array<ref GRAY_Voice> m_aVoices;
 
 	[RplProp()]
-	protected int m_iVoiceIndex = 2; // 50 m in Character_Base
+	protected int m_iVoiceIndex = 3; // 40 m in Character_Base
 
 	int GetVoiceIndexBounds()
 	{
@@ -56,9 +56,9 @@ modded class SCR_VoNComponent
 
 		string label = m_aVoices[index].GetDistance().ToString() + " m";
 		if (m_aVoices[index].GetDistance() <= 0)
-			label = "Direct off";
+			label = "OFF";
 
-		display.ShowLevel(label, index, GetVoiceIndexBounds());
+		display.ShowLevel(m_aVoices[index].GetMode(), index, GetVoiceIndexBounds(), label);
 	}
 
 	float GRAY_Gain(vector listener, vector source)
@@ -67,10 +67,17 @@ modded class SCR_VoNComponent
 		if (!profile || profile.GetDistance() <= 0)
 			return 0;
 
-		float t = vector.Distance(listener, source) / profile.GetDistance();
-		if (t >= 1)
+		return GRAY_DistanceGain(vector.Distance(listener, source), profile.GetDistance(), profile.GetSoundFalloffPower(), profile.GetVolumeMultiplier());
+	}
+
+	static float GRAY_DistanceGain(float distance, float radius, float exponent, float volume)
+	{
+		if (radius <= 0 || distance >= radius || volume <= 0)
 			return 0;
 
-		return Math.Clamp(Math.Pow(1 - t, profile.GetSoundFalloffPower()) * profile.GetVolumeMultiplier(), 0, 1);
+		// Keep speech clear close to the source, then fade to hard silence.
+		float near = Math.Min(3.0, radius * 0.60);
+		float t = Math.Clamp((distance - near) / (radius - near), 0, 1);
+		return Math.Clamp(Math.Pow(1 - t, Math.Max(exponent, 0.01)) * volume, 0, 1.25);
 	}
 }

@@ -1,4 +1,50 @@
-# Voice routing investigation
+# Integrated Voice Volume Slider
+
+## Player controls
+
+* Hold T and scroll to select Direct off, Quiet, Low, Normal, Raised, Loud or Yell. The HUD shows the range and eases the level over 155 ms. The animation never delays the audio control.
+* In the VoN menu, highlight a radio entry and use left Ctrl and the wheel or left shoulder with D-pad up/down. Without a highlighted radio the active entry is used. Levels are keyed by frequency in kHz for the local controller session. Two radios tuned to the same frequency share a setting.
+* Press left Ctrl + L to cycle spoken languages. In the Faction Manager add language names to each SCR_Faction under Voice Slider - Babel. For a translator, give the character's GRAY_BabelComponent a complete list such as English and German. The first nonempty name is the default. Exact spelling matters. Empty unit lists inherit the faction. Unconfigured listeners or speakers stay clear. The server computes the next valid language.
+
+## Direct speech
+
+| Mode | Maximum range | Gain through 3 m | Falloff exponent |
+| --- | ---: | ---: | ---: |
+| Quiet | 5 m | 0.75 | 1.2 |
+| Low | 20 m | 0.90 | 1.2 |
+| Normal (default) | 40 m | 1.00 | 1.2 |
+| Raised | 60 m | 1.05 | 1.2 |
+| Loud | 80 m | 1.15 | 1.2 |
+| Yell | 100 m | 1.25 | 1.2 |
+
+The character prefab owns these profiles. The direct shader keeps its amplitude range flat through 125 m. Script computes distance gain every 75 ms, holding the close level through the smaller of 3 m and 60% of the radius. Beyond that it multiplies the close gain by the remaining fraction of the fade raised to the profile exponent. The signal converter uses steps of 0.05, so the last fraction of a fade can round to silence before the cutoff. Off and the cutoff always give zero. Radio volume is separate. Vanilla spatial positioning, occlusion and the server's maximum speech delivery radius still apply.
+
+One per-character marker carries both gain and language state in either vehicle state. The ten Babel filters operate on the voice stream before direct and radio volume. A listener who knows the spoken language hears the dry path. An unknown language uses the existing low-pitched delayed and modulated effect. Babel requires the sender's replicated character. It cannot reliably identify an out-of-replication speaker. This is a gameplay effect and provides no confidentiality.
+
+## Radio and nearby events
+
+The slider uses received frequency even when a body is missing. Reforger exposes one shared voice gain in this graph. During simultaneous reception the lowest level among frequencies heard in the previous 250 ms wins. This avoids one channel turning up a muted channel, but also turns down the other speaker during overlap. A change of receiving frequency can briefly retain the previous gain until the callback. Native mute, power, encryption and direct speech settings are left alone.
+
+The combat relay monitors 144 generated event IDs across 89 project pairs. These cover gunfire, explosions, projectile flybys, cracks, strikes, crash impacts and building destruction. Meter levels include native game attenuation. Matched return graphs use original game resources with bandpass filtering and route to the VON input. They do not tag themselves for pickup. Sample variation and representative surface and velocity parameters can make the replay differ from the source. No bystander microphone audio is forwarded.
+
+The sender polls during radio capture with server-confirmed voice activity. Batches carry at most four events. The client and server separately limit traffic to 16 batches and 32 events in a rolling second. The receiver checks the current native radio route, applies its own frequency gain on playback and releases sounds on mute or lost reception. Nonzero slider changes affect the next transient. Keep the same build on all peers. Other mods overriding the same source audio projects can interfere with pickup. Do not load the old SliderPeerChecks diagnostic addon alongside this build.
+
+## Verification on Reforger 1.9.0.42
+
+The baseline is 065a68e. Restorable archives contain a SHA-256 manifest, the separate fixtures, logs and source. GraySliderIntegration is a test-only addon. Its automatic tests are disabled by default. The stored peer test uses two local TTTPeer clients, microphone capture for 12 seconds and the dedicated SliderDistance test world. Run it only in that isolated environment.
+
+* Slider-Integration.txt and the HUD capture cover graph initialization for all 144 entries, overlap gain 0.5 → 0 → 0.5 → 1, language selection and an actual projectile crack and hit. This run predates the final close-range tuning and profile labels.
+* Slider-Integrated-Network.txt records one radio transmission that began 1 m away. The listener saw English change to German while near. Direct gain was 1 and radio gain 0.5. After teleport, the sender logged its new location about 13.1 km away and the listener lost the body. The immediate server read still showed the old position. Four samples showed zero radio gain before recovery to 0.5. Seven filtered playback handles were valid. This run predates the six-level tuning. These readings measure control state, not captured microphone audio. The local server reported missing BI backend identity during connection. Both clients completed the test.
+* Slider-Gain77.txt measures the earlier three-level tuning with a fixed stock breath sample in place of the microphone in a copy of the direct graph. The test fed simulated distances through the production profile code. At 1 m the post-gain peaks were 0.02490, 0.02878 and 0.03211. Quiet at 3 m measured 0.02488. Quiet at 5 m measured 0.02034. Off and all three cutoff distances measured zero. Slider-Static.py checks all 104 gain and language marker combinations plus unowned values.
+* Slider-Gain78.txt repeats the meter check on the final six settings. The default was 40 m. At 1 m the measured peaks rose from 0.02491 through 0.02730, 0.02872, 0.02938 and 0.03085 to 0.03225. Quiet measured 0.02490 at 3 m and 0.01701 at 4 m. Off and every configured cutoff measured zero. Slider-Yell-100m.png records the six-segment HUD.
+* Still for listening tests are subjective intelligibility, different live frequencies overlapping, unreplicated Babel, release transients, repeated respawn and performance on a populated server. The native per-stream limitation remains.
+
+---
+
+# Historical routing investigation
+
+The following records the earlier prototype and superseded settings.
+
 
 Reforger 1.9.0.42. Standalone prototype. The original slider is preserved at tag `slider-pre-routing-20261222` (9423e2f). No Lobby changes are needed for this experiment.
 

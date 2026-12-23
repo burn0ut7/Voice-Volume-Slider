@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{010EF953A358A4AF}Sounds/Weapons/Explosives/Mine_M14/Weapons_Explosives_M14.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

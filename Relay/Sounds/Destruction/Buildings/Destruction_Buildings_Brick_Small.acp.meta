@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{1E95F6921D5E1A9A}Relay/Sounds/Destruction/Buildings/Destruction_Buildings_Brick_Small.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

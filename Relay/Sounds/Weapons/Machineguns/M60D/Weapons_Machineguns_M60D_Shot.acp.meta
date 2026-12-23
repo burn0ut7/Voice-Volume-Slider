@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{C064C1D283CCF7F3}Relay/Sounds/Weapons/Machineguns/M60D/Weapons_Machineguns_M60D_Shot.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

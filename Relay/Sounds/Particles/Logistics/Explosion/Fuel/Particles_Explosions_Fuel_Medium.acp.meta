@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{5539C88E38AF8C81}Relay/Sounds/Particles/Logistics/Explosion/Fuel/Particles_Explosions_Fuel_Medium.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{5B46EC3251E75DB1}Sounds/Particles/Logistics/Explosion/Ammo_Rack/Particles_Explosions_Ammo_Rack_Large.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

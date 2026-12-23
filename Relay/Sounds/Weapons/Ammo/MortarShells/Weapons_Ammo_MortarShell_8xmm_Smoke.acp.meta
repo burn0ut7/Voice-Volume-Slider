@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{50A3590501AF82E5}Relay/Sounds/Weapons/Ammo/MortarShells/Weapons_Ammo_MortarShell_8xmm_Smoke.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}

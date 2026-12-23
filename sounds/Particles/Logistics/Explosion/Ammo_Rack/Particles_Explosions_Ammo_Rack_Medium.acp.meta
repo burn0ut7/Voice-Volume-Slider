@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{5016F9717543334D}Sounds/Particles/Logistics/Explosion/Ammo_Rack/Particles_Explosions_Ammo_Rack_Medium.acp"
+ Configurations {
+  AudioProjectResourceClass PC {
+  }
+  AudioProjectResourceClass XBOX_ONE : PC {
+  }
+  AudioProjectResourceClass XBOX_SERIES : PC {
+  }
+  AudioProjectResourceClass PS4 : PC {
+  }
+  AudioProjectResourceClass PS5 : PC {
+  }
+  AudioProjectResourceClass HEADLESS : PC {
+  }
+ }
+}
