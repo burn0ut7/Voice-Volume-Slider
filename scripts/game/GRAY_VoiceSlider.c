@@ -1,3 +1,13 @@
+// A weak reference follows the physical dial across tuning and menu rebuilds.
+class GRAY_TransceiverMix
+{
+	BaseTransceiver Dial;
+	int Frequency;
+	int Level = 10;
+	GRAY_EarRouting Ear = GRAY_EarRouting.CENTER;
+	float Until;
+}
+
 [ComponentEditorProps(category: "GameScripted/", description: "Local voice and radio mix")]
 class Gray_VoiceSliderClass : ScriptComponentClass
 {
@@ -10,9 +20,9 @@ class Gray_VoiceSlider : ScriptComponent
 	protected ref map<int, ref GRAY_SpeakerGain> m_Speakers = new map<int, ref GRAY_SpeakerGain>();
 	protected ref array<int> m_Players = {};
 	protected float m_NextMix;
-	protected ref map<int, int> m_Levels = new map<int, int>();
-	protected ref map<int, float> m_Receiving = new map<int, float>();
-	protected ref map<int, GRAY_EarRouting> m_Ears = new map<int, GRAY_EarRouting>();
+	protected static const ResourceName CONFIRM = "{684B53D2F63BA9C1}sounds/VON/GRAY_EarConfirm.acp";
+	protected ref array<ref GRAY_TransceiverMix> m_Dials = {};
+	protected GRAY_TransceiverMix m_LastDial;
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
 	protected float m_Applied = 10;
 	protected int m_CleanRadio = -1;
@@ -20,7 +30,6 @@ class Gray_VoiceSlider : ScriptComponent
 	protected float m_OrdinaryUntil;
 	protected int m_DirectMaster = -1;
 	protected ref map<int, float> m_RemoteUntil = new map<int, float>();
-	protected int m_LastFrequency;
 	protected int m_HudFrequency;
 	protected BaseTransceiver m_AdjustedRadio;
 	protected IEntity m_Listener;
@@ -37,7 +46,7 @@ class Gray_VoiceSlider : ScriptComponent
 		PlayerController controller = GetGame().GetPlayerController();
 		if (!controller || controller != GetOwner() || !controller.GetControlledEntity())
 		{
-			if (m_Listener || !m_Receiving.IsEmpty() || m_Applied != 10 || m_AppliedEar != GRAY_EarRouting.CENTER || !m_Speakers.IsEmpty())
+			if (m_Listener || !m_Dials.IsEmpty() || m_Applied != 10 || m_AppliedEar != GRAY_EarRouting.CENTER || !m_Speakers.IsEmpty())
 				ReleaseMix();
 			return;
 		}
@@ -87,7 +96,9 @@ class Gray_VoiceSlider : ScriptComponent
 
 		if (input.GetActionTriggered("GRAY_RadioRoutingAction"))
 		{
-			CycleEar(AdjustmentTarget());
+			BaseTransceiver target = AdjustmentTarget();
+			if (target)
+				CycleEar(target);
 			return;
 		}
 
@@ -113,84 +124,109 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 	}
 
-	int RadioLevel(int frequency)
+	protected GRAY_TransceiverMix DialMix(notnull BaseTransceiver dial)
 	{
-		if (m_Levels.Contains(frequency))
-			return m_Levels.Get(frequency);
+		foreach (GRAY_TransceiverMix mix : m_Dials)
+		{
+			if (mix.Dial == dial)
+				return mix;
+		}
 
-		return 10;
+		GRAY_TransceiverMix created = new GRAY_TransceiverMix();
+		created.Dial = dial;
+		m_Dials.Insert(created);
+		return created;
+	}
+
+	int RadioLevel(notnull BaseTransceiver dial)
+	{
+		return DialMix(dial).Level;
+	}
+
+	GRAY_EarRouting RadioEar(notnull BaseTransceiver dial)
+	{
+		return DialMix(dial).Ear;
 	}
 
 	void AdjustRadio(int delta)
 	{
-		if (GetOwner() != GetGame().GetPlayerController())
-			return;
-
-		AdjustFrequency(AdjustmentTarget(), delta);
+		BaseTransceiver target = AdjustmentTarget();
+		if (target)
+			AdjustFrequency(target, delta);
 	}
 
-	protected int AdjustmentTarget()
+	protected BaseTransceiver AdjustmentTarget()
 	{
 		SCR_VONController von = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
 		if (!von)
-			return 0;
-		m_AdjustedRadio = von.GRAY_TargetTransceiver();
-		if (!m_AdjustedRadio)
-			return 0;
-		return m_AdjustedRadio.GetFrequency();
+			return null;
+		return von.GRAY_TargetTransceiver();
 	}
 
-	GRAY_EarRouting RadioEar(int frequency)
+	void CycleEar(notnull BaseTransceiver dial)
 	{
-		if (m_Ears.Contains(frequency))
-			return m_Ears.Get(frequency);
-
-		return GRAY_EarRouting.CENTER;
-	}
-
-	void CycleEar(int frequency)
-	{
-		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
+		if (dial.GetFrequency() <= 0 || GetOwner() != GetGame().GetPlayerController())
 			return;
 
-		switch (RadioEar(frequency))
+		GRAY_TransceiverMix mix = DialMix(dial);
+		switch (mix.Ear)
 		{
 			case GRAY_EarRouting.CENTER:
-				m_Ears.Set(frequency, GRAY_EarRouting.LEFT);
+				mix.Ear = GRAY_EarRouting.LEFT;
 				break;
 			case GRAY_EarRouting.LEFT:
-				m_Ears.Set(frequency, GRAY_EarRouting.RIGHT);
+				mix.Ear = GRAY_EarRouting.RIGHT;
 				break;
 			default:
-				m_Ears.Remove(frequency);
+				mix.Ear = GRAY_EarRouting.CENTER;
 				break;
 		}
 
-		PreviewFrequency(frequency);
+		PreviewFrequency(mix);
+		PlayEarConfirmation(mix.Ear);
 	}
 
-	void AdjustFrequency(int frequency, int delta)
+	// A local two-channel event keeps confirmation independent of ongoing speech.
+	protected AudioHandle PlayEarConfirmation(GRAY_EarRouting ear)
 	{
-		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
+		if (!m_Listener)
+			return AudioHandle.Invalid;
+
+		float left = 1;
+		float right = 1;
+		if (ear == GRAY_EarRouting.RIGHT)
+			left = 0;
+		if (ear == GRAY_EarRouting.LEFT)
+			right = 0;
+		vector mat[4];
+		m_Listener.GetWorldTransform(mat);
+		AudioSystem.PlayEventInitialize(CONFIRM);
+		if (!AudioSystem.SetVariableByName("GRAY_ConfirmLeft", left, VARIABLES))
+			return AudioHandle.Invalid;
+		if (!AudioSystem.SetVariableByName("GRAY_ConfirmRight", right, VARIABLES))
+			return AudioHandle.Invalid;
+		return AudioSystem.PlayEvent(CONFIRM, "GRAY_EAR_CONFIRM", mat);
+	}
+
+	void AdjustFrequency(notnull BaseTransceiver dial, int delta)
+	{
+		if (dial.GetFrequency() <= 0 || GetOwner() != GetGame().GetPlayerController())
 			return;
 
-		int level = Math.ClampInt(RadioLevel(frequency) + delta, 0, 10);
-		if (level == 10)
-			m_Levels.Remove(frequency);
-		else
-			m_Levels.Set(frequency, level);
-
-		PreviewFrequency(frequency);
+		GRAY_TransceiverMix mix = DialMix(dial);
+		mix.Level = Math.ClampInt(mix.Level + delta, 0, 10);
+		PreviewFrequency(mix);
 	}
 
-	protected void PreviewFrequency(int frequency)
+	protected void PreviewFrequency(GRAY_TransceiverMix mix)
 	{
-		if (m_Receiving.IsEmpty())
-			m_LastFrequency = frequency;
-		UpdateRadio(GetGame().GetWorld().GetWorldTime());
-
-		m_HudFrequency = frequency;
-		ShowFrequency(frequency, false);
+		m_AdjustedRadio = mix.Dial;
+		m_HudFrequency = m_AdjustedRadio.GetFrequency();
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (!m_LastDial || m_LastDial.Until <= now)
+			m_LastDial = mix;
+		UpdateRadio(now);
+		ShowFrequency(m_HudFrequency, false);
 	}
 
 	// Only follow the radio the player adjusted. Hover never selects a preview.
@@ -212,7 +248,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected void ShowFrequency(int frequency, bool refresh)
 	{
 		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
-		int level = RadioLevel(frequency);
+		int level = RadioLevel(m_AdjustedRadio);
 		int whole = frequency / 1000;
 		string mhz = whole.ToString() + "." + (frequency % 1000).ToString(3);
 		string label = mhz + " MHz";
@@ -220,13 +256,13 @@ class Gray_VoiceSlider : ScriptComponent
 		if (endpoint && !endpoint.m_bRack)
 			label = "Intercom " + GRAY_VehicleEndpoint.ChannelName(frequency);
 		if (display)
-			display.ShowLevel(label, level, 10, (level * 10).ToString() + "%", RadioEar(frequency), refresh);
+			display.ShowLevel(label, level, 10, (level * 10).ToString() + "%", RadioEar(m_AdjustedRadio), refresh);
 	}
 
 	// The receiver provides a frequency even without a replicated speaker.
-	void ReceiveFrequency(int frequency, int sender = 0, bool spectator = false)
+	void ReceiveFrequency(notnull BaseTransceiver dial, int sender = 0, bool spectator = false)
 	{
-		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
+		if (dial.GetFrequency() <= 0 || GetOwner() != GetGame().GetPlayerController())
 			return;
 
 		float now = GetGame().GetWorld().GetWorldTime();
@@ -234,8 +270,9 @@ class Gray_VoiceSlider : ScriptComponent
 			m_SpectatorUntil = now + 250;
 		else
 			m_OrdinaryUntil = now + 250;
-		m_LastFrequency = frequency;
-		m_Receiving.Set(frequency, now + 250);
+		m_LastDial = DialMix(dial);
+		m_LastDial.Frequency = dial.GetFrequency();
+		m_LastDial.Until = now + 250;
 		if (sender > 0)
 			m_RemoteUntil.Set(sender, now + 250);
 		UpdateRadio(now);
@@ -267,27 +304,36 @@ class Gray_VoiceSlider : ScriptComponent
 	{
 		SetCleanRadio(GRAY_SpectatorVoice.Active(m_Listener) && (now < m_SpectatorUntil || now >= m_OrdinaryUntil));
 		int level = 10;
-		GRAY_EarRouting ear = RadioEar(m_LastFrequency);
+		GRAY_EarRouting ear = GRAY_EarRouting.CENTER;
 		bool haveActive;
-		for (int i = m_Receiving.Count() - 1; i >= 0; --i)
+		for (int i = m_Dials.Count() - 1; i >= 0; --i)
 		{
-			int freq = m_Receiving.GetKey(i);
-			if (now >= m_Receiving.Get(freq))
-				m_Receiving.Remove(freq);
-			else
+			GRAY_TransceiverMix mix = m_Dials[i];
+			if (!mix.Dial)
 			{
-				level = Math.Min(level, RadioLevel(freq));
-				// A single shared voice bus cannot pan two simultaneous streams
-				// independently. Keep a stable centre until the overlap ends.
-				if (!haveActive)
-					ear = RadioEar(freq);
-				else if (ear != RadioEar(freq))
-					ear = GRAY_EarRouting.CENTER;
-				haveActive = true;
+				m_Dials.Remove(i);
+				continue;
 			}
+			if (mix.Until <= now)
+				continue;
+			if (mix.Frequency != mix.Dial.GetFrequency())
+			{
+				mix.Until = 0;
+				continue;
+			}
+
+			level = Math.Min(level, mix.Level);
+			if (!haveActive)
+				ear = mix.Ear;
+			else if (ear != mix.Ear)
+				ear = GRAY_EarRouting.CENTER;
+			haveActive = true;
 		}
-		if (m_Receiving.IsEmpty())
-			level = RadioLevel(m_LastFrequency);
+		if (!haveActive && m_LastDial && m_LastDial.Dial)
+		{
+			level = m_LastDial.Level;
+			ear = m_LastDial.Ear;
+		}
 
 		// A remote speaker without a character has no per-stream marker.
 		// Never turn down an unrelated simultaneous talker on the shared bus.
@@ -432,12 +478,12 @@ class Gray_VoiceSlider : ScriptComponent
 			}
 		}
 		m_Listener = null;
-		m_Receiving.Clear();
+		m_Dials.Clear();
 		m_RemoteUntil.Clear();
 		if (m_DirectMaster >= 0 && m_DirectMaster != 100)
 			AudioSystem.SetVariableByName("GRAY_DirectMaster", 1, VARIABLES);
 		m_DirectMaster = -1;
-		m_LastFrequency = 0;
+		m_LastDial = null;
 		m_HudFrequency = 0;
 		m_AdjustedRadio = null;
 		ApplyRadio(10, GRAY_EarRouting.CENTER);

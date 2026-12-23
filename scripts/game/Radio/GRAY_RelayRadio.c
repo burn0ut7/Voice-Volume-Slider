@@ -387,7 +387,7 @@ modded class SCR_PlayerController
 		route.Until = GetGame().GetWorld().GetWorldTime() + 160;
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (slider)
-			slider.ReceiveFrequency(freq, id, channel.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
+			slider.ReceiveFrequency(channel, id, channel.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
 	}
 
 	void ForwardRelay(int id, int freq, int a, int b, int c, int d)
@@ -400,12 +400,12 @@ modded class SCR_PlayerController
 			Rpc(RpcDo_Relay, id, freq, a, b, c, d);
 	}
 
-	protected float RelayGain(int frequency, int sender)
+	protected float RelayGain(BaseTransceiver channel, int sender)
 	{
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (!slider)
 			return 1;
-		return slider.RadioLevel(frequency) * 0.1 * GRAY_ListenerSettings.Get().Radio * 0.01 * slider.PlayerPercent(sender) * 0.01;
+		return slider.RadioLevel(channel) * 0.1 * GRAY_ListenerSettings.Get().Radio * 0.01 * slider.PlayerPercent(sender) * 0.01;
 	}
 
 	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
@@ -413,14 +413,16 @@ modded class SCR_PlayerController
 	{
 		GRAY_HeardRadio route = m_Heard.Get(id);
 		float now = GetGame().GetWorld().GetWorldTime();
-		float receiveGain = RelayGain(freq, id);
-		if (!route || route.Frequency != freq || !route.Audible(now) || this != GetGame().GetPlayerController() || receiveGain <= 0)
+		if (!route || route.Frequency != freq || !route.Audible(now) || this != GetGame().GetPlayerController())
+			return;
+		float receiveGain = RelayGain(route.Channel, id);
+		if (receiveGain <= 0)
 			return;
 		if (!s_RelayCatalog)
 			s_RelayCatalog = new GRAY_EventCatalog();
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (slider)
-			route.Output.Ear = slider.RadioEar(freq);
+			route.Output.Ear = slider.RadioEar(route.Channel);
 		route.Output.ApplyBatch(s_RelayCatalog, a, b, c, d, GetControlledEntity(), now, receiveGain);
 	}
 
@@ -434,7 +436,7 @@ modded class SCR_PlayerController
 		{
 			GRAY_HeardRadio route = m_Heard.GetElement(i);
 			bool active = listening && route.Audible(now);
-			route.Output.Tick(now, active && RelayGain(route.Frequency, m_Heard.GetKey(i)) > 0);
+			route.Output.Tick(now, active && RelayGain(route.Channel, m_Heard.GetKey(i)) > 0);
 			if (!active)
 				m_Heard.Remove(m_Heard.GetKey(i));
 		}
