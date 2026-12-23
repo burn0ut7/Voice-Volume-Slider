@@ -7,7 +7,7 @@ class GRAY_Voice
 	[Attribute("0", UIWidgets.Auto, "Full-level radius in metres. Zero scales with range.", params: "0 inf")]
 	protected float m_fNearDistance;
 
-	[Attribute("2", UIWidgets.Auto, "Amplitude exponent beyond the full-level radius. Higher values fade faster.", params: "0.01 inf")]
+	[Attribute("1", UIWidgets.Auto, "Amplitude exponent beyond the full-level radius. Higher values fade faster.", params: "0.01 inf")]
 	protected float m_fSoundFalloffPower;
 
 	[Attribute("1", uiwidget: UIWidgets.Auto, "Close speech gain, 1 is normal.", params: "0 1.25")]

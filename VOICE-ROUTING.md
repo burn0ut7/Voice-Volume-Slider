@@ -93,11 +93,22 @@ voice.GRAY_TuneSpectator(1, 4200000); // Optional, second channel in kHz
 
 The reference is ACRE2 [selectable B](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_core/XEH_preInit.sqf#L72), its [distance table](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterPosition.cpp#L18) and [slider scale](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_gui/fnc_setVoiceCurveLevel.sqf). The table follows a capped inverse square with a reference distance of 8.33 m before scaling, then ends at 150 units. We use the midpoint scale of 0.7 for Normal and 1.3 for Yell. The character prefab specifies the other near distances to keep short-range speech usable. The seven HUD cutoffs take precedence over ACRE2's longer tail.
 
-The listener samples every 75 ms. Beyond the full-level radius, amplitude scales by (near / distance) raised to the profile exponent, 2 by default. The last 10% of the range adds a smooth fade to zero. The direct shader stays flat through 125 m. Spatial positioning, occlusion and the server delivery radius still apply. Whisper keeps an empty HUD bar.
+The listener samples every 75 ms. Beyond the full-level radius, Quiet through Yell use inverse distance in amplitude (exponent 1). Whisper retains inverse square (exponent 2). The earlier inverse-square prototype made Yell hard to hear by 40–50 m. The last 10% of the range adds a smooth fade to zero. The direct shader stays flat through 125 m. Spatial positioning, occlusion and the server delivery radius still apply. Whisper keeps an empty HUD bar.
 
 The marker retains 26 power levels with extra resolution at low volumes. Both direct gain stages use the square root of each power value. Keep the signal, script and graph together. A single stage measured zero at 35 m on Normal and 75 m on Yell. Rounding can still silence the final fraction before the cutoff.
 
-Range138 used a stock speech sample with simulated distances in Workbench. Normal peak amplitude relative to 1 m measured 35.6% at 10 m, 7.6% at 20 m, 5.5% at 25 m, 4.3% at 30 m, 2.4% at 35 m and 1% at 38 m. All seven modes measured zero at their cutoffs. These are signal measurements, not perceived loudness. The previous curve predicted 59% at 25 m.
+Workbench measured peak amplitude relative to Normal at 1 m with a stock speech sample and simulated distances. All seven modes measured zero at their cutoffs. These checks isolate the audio stages. They cannot establish perceived loudness or network delivery.
+
+| Voice and distance | Inverse square (Range138) | Current (Range140) |
+| --- | ---: | ---: |
+| Normal 10 m | 35.6% | 54.8% |
+| Normal 25 m | 5.5% | 22.4% |
+| Normal 40 m | 0.0% | 0.0% |
+| Yell 25 m | 22.2% | 44.7% |
+| Yell 50 m | 5.4% | 22.4% |
+| Yell 75 m | 2.4% | 17.3% |
+| Yell 95 m | 0.8% | 5.5% |
+| Yell 100 m | 0.0% | 0.0% |
 
 One per-character marker carries both gain and language state in either vehicle state. The ten Babel filters operate on the voice stream before direct and radio volume. A listener who knows the spoken language hears the dry path. For unknown speech the native chain selects upper speech frequencies, applies fixed 3640 Hz amplitude modulation, retains the lower sideband and restores level. The previous sweeping flangers, rhythmic gating and delay taps are removed. Babel requires the sender's replicated character. It cannot reliably identify an out-of-replication speaker. This is a gameplay effect and provides no confidentiality.
 

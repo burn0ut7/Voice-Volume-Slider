@@ -91,8 +91,8 @@ modded class SCR_VoNComponent
 		if (radius <= 0 || distance >= radius || volume <= 0)
 			return 0;
 
-		// ACRE2 selectable B uses a capped inverse square in amplitude.
-		// Our audio bus expects power, so square the attenuation once more.
+		// Use inverse distance for speech and the steeper inverse square for whisper.
+		// The mixer takes power, so square the final amplitude below.
 		if (near <= 0)
 			near = radius / 7.0;
 		near = Math.Min(near, radius * 0.9);
@@ -100,8 +100,10 @@ modded class SCR_VoNComponent
 			return Math.Min(volume, 1.25);
 
 		float ratio = near / distance;
-		float amplitude = ratio * ratio;
-		if (exponent != 2)
+		float amplitude = ratio;
+		if (exponent == 2)
+			amplitude *= ratio;
+		else if (exponent != 1)
 			amplitude = Math.Pow(ratio, Math.Max(exponent, 0.01));
 
 		// Ease the remaining tail to zero at the HUD distance.
