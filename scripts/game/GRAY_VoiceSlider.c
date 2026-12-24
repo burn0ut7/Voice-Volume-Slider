@@ -95,13 +95,20 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Field.Observe(sender, dial, frequency, quality, GetGame().GetWorld().GetWorldTime());
 	}
 
-	void GRAY_Hardware(int sender, BaseTransceiver dial, int freq, int model, bool rack)
+	bool GRAY_Hardware(int sender, BaseTransceiver dial, int freq, int model, bool rack, int ticket)
 	{
 		if (!m_FieldMode)
-			return;
+			return false;
 		if (!m_Field)
 			m_Field = new GRAY_RadioField();
-		m_Field.Hardware(sender, dial, freq, model, rack, GetGame().GetWorld().GetWorldTime());
+		m_Field.Hardware(sender, dial, freq, model, rack, ticket, GetGame().GetWorld().GetWorldTime());
+		return true;
+	}
+
+	void GRAY_RemotePower(int ticket, float dbm, int txCover)
+	{
+		if (m_Field && m_FieldMode)
+			m_Field.RemotePower(ticket, dbm, txCover, GetGame().GetWorld().GetWorldTime());
 	}
 
 	protected void ResetField()

@@ -92,6 +92,7 @@ class GRAY_FieldLink
 	float StanceLoss;
 	int Reads;
 	bool Ready;
+	bool Remote;
 	ref GRAY_RadioPath Path = new GRAY_RadioPath();
 
 	static float Height(IEntity body)
@@ -121,6 +122,7 @@ class GRAY_FieldLink
 
 	void Measure(IEntity txBody, IEntity rxBody, int cover, float now)
 	{
+		Remote = false;
 		Measures++;
 		Due = now + 250;
 		Limit = 128;
@@ -258,7 +260,26 @@ class GRAY_RadioField
 
 	protected ref array<ref GRAY_HardwareHint> m_Hints = {};
 
-	void Hardware(int sender, BaseTransceiver dial, int freq, int model, bool rack, float now)
+	void RemotePower(int ticket, float dbm, int txCover, float now)
+	{
+		foreach (GRAY_HardwareHint hint : m_Hints)
+		{
+			if (!ticket || hint.Ticket != ticket || now >= hint.Expires || !hint.Dial || hint.Dial.GetFrequency() != hint.KHz)
+				continue;
+			hint.HasPower = true;
+			hint.PowerExpires = now + 2400;
+			hint.Dbm = dbm;
+			hint.TxCover = txCover;
+			foreach (GRAY_FieldLink row : Links)
+			{
+				if (row.Dial == hint.Dial && row.Sender == hint.Sender && row.KHz == hint.KHz)
+					row.Due = 0;
+			}
+			return;
+		}
+	}
+
+	void Hardware(int sender, BaseTransceiver dial, int freq, int model, bool rack, int ticket, float now)
 	{
 		GRAY_HardwareHint hint;
 		foreach (GRAY_HardwareHint item : m_Hints)
@@ -278,9 +299,12 @@ class GRAY_RadioField
 		}
 		hint.Sender = sender;
 		hint.Dial = dial;
+		if (hint.KHz != freq || hint.Model != model || hint.Rack != rack || now >= hint.Expires)
+			hint.HasPower = false;
 		hint.KHz = freq;
 		hint.Model = model;
 		hint.Rack = rack;
+		hint.Ticket = ticket;
 		hint.Expires = now + 2500;
 		foreach (GRAY_FieldLink row : Links)
 		{
@@ -329,6 +353,7 @@ class GRAY_RadioField
 		entry.KHz = freq;
 		entry.Native = Math.Clamp(quality, 0, 1);
 		entry.Ready = false;
+		entry.Remote = false;
 		entry.Last = now;
 		entry.Due = 0;
 	}
@@ -365,12 +390,14 @@ class GRAY_RadioField
 				if (!row.Ready || !tx || !body || (vector.DistanceSq(tx.GetOrigin(), row.LastTx) < 36 && vector.DistanceSq(body.GetOrigin(), row.LastRx) < 36))
 					continue;
 			}
+			GRAY_HardwareHint hardware;
 			row.TxModel = GRAY_RadioHardware.UNKNOWN;
 			row.TxRack = false;
 			foreach (GRAY_HardwareHint hint : m_Hints)
 			{
 				if (hint.Sender == row.Sender && hint.Dial == row.Dial && hint.KHz == row.KHz && hint.Expires > now)
 				{
+					hardware = hint;
 					row.TxModel = hint.Model;
 					row.TxRack = hint.Rack;
 					break;
@@ -378,6 +405,21 @@ class GRAY_RadioField
 			}
 			int reads = row.Reads;
 			row.Measure(tx, body, Cover, now);
+			if (!tx && hardware && hardware.HasPower && now < hardware.PowerExpires)
+			{
+				int origin = hardware.TxCover;
+				int local = Cover;
+				if (row.TxRack && origin == GRAY_RadioCover.ROOF)
+					origin = GRAY_RadioCover.OUTSIDE;
+				if (row.RxRack && local == GRAY_RadioCover.ROOF)
+					local = GRAY_RadioCover.OUTSIDE;
+				row.Transmitter.State = origin;
+				row.BuildingLoss = Math.Min(20, GRAY_FieldCover.Loss(origin) + GRAY_FieldCover.Loss(local));
+				row.PowerMW = GRAY_RadioHardware.Milliwatts(row.TxModel);
+				row.ReceivedDbm = hardware.Dbm - row.BuildingLoss;
+				row.Remote = true;
+				row.Ready = true;
+			}
 			Scans += row.Reads - reads;
 			break;
 		}
@@ -498,24 +540,26 @@ class GRAY_RadioField
 #ifdef ENABLE_DIAG
 	void Export(float now)
 	{
-		string file = "$profile:RadioHardwareV1.csv";
+		string file = "$profile:RadioHardwareV2.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV1.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV2.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power");
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
-			if (row.Ready)
+			if (row.Ready && !row.Remote)
 			{
 				line += string.Format("%1,%2,%3,%4,",row.Path.Distance,row.Path.Hybrid,row.StanceLoss,row.Path.Free);
 				line += string.Format("%1,%2,%3,",row.ExcessLoss,row.TxModel,row.RxModel);
 			}
+			else if (row.Remote)
+				line += string.Format(",,,,,%1,%2,", row.TxModel, row.RxModel);
 			else
 				line += ",,,,,,,";
 			line += string.Format("%1,%2,%3,%4,%5,%6,", Response.Input,Response.Digital,Response.Profile,Meter.Active,Meter.MaxActive,Meter.Overlaps);
@@ -523,7 +567,7 @@ class GRAY_RadioField
 			line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,",row.Transmitter.State,Cover,row.BuildingLoss,row.Quality(Response.Digital),row.PowerMW,row.Measures,row.Transmitter.Probes,m_Receiver.Probes);
 			if (row.Ready)
 				line += row.ReceivedDbm.ToString();
-			outFile.WriteLine(line + "," + string.Format("%1,%2,%3,%4", GRAY_FieldLink.FM_SQUELCH, row.TxRack, row.RxRack, row.Limit));
+			outFile.WriteLine(line + "," + string.Format("%1,%2,%3,%4", GRAY_FieldLink.FM_SQUELCH, row.TxRack, row.RxRack, row.Limit) + "," + string.Format("%1", row.Remote));
 		}
 		outFile.Close();
 	}

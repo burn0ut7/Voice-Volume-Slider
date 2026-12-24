@@ -106,7 +106,13 @@ class GRAY_RadioPlot
 				state = "LAST";
 			Text(317, 12, string.Format("%1   %2 ms", state, Math.Round(age)), BLUE);
 			Text(18, 44, string.Format("TX %1    %2 mW    /    RX %3    %4 MHz", GRAY_RadioHardware.Label(row.TxModel), row.PowerMW, GRAY_RadioHardware.Label(row.RxModel), row.KHz * 0.001));
-			if (row.Ready)
+			if (row.Remote)
+			{
+				Text(18, 74, string.Format("Server path    %1 dBm    cover %2 dB", row.ReceivedDbm.ToString(-1, 1), row.BuildingLoss), BLUE);
+				Text(18, 104, "Sender outside local replication", MUTED);
+				Text(18, 132, string.Format("Native %1    link %2    bus %3", row.Native.ToString(-1, 3), row.Quality(field.Response.Digital).ToString(-1, 3), field.Response.Input.ToString(-1, 3)), OPEN);
+			}
+			else if (row.Ready)
 			{
 				Text(18, 74, string.Format("%1 m    %2 dBm    margin %3 dB", Math.Round(row.Path.Distance), row.ReceivedDbm.ToString(-1, 1), (row.ReceivedDbm - GRAY_FieldLink.FM_SQUELCH).ToString(-1, 1)), BLUE);
 				Text(18, 103, string.Format("Free %1    ground %2    terrain %3    cover %4 dB", row.Path.Free.ToString(-1, 1), row.ExcessLoss.ToString(-1, 1), row.Path.Hybrid.ToString(-1, 1), row.BuildingLoss));
