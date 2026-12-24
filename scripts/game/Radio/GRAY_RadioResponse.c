@@ -11,6 +11,7 @@ class GRAY_RadioResponse
 	bool SquelchFX;
 	float Dynamics;
 	bool Digital;
+	bool PowerFM;
 	bool Open;
 	bool Gap;
 	float Input;
@@ -60,6 +61,7 @@ class GRAY_RadioResponse
 		SquelchFX = edges;
 		Dynamics = dynamics;
 		Digital = digital;
+		PowerFM = false;
 		Open = false;
 		Gap = false;
 		Input = 0;
@@ -141,7 +143,7 @@ class GRAY_RadioResponse
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Tick(float quality, int ms)
+	void Tick(float quality, int ms, float delivery = 1)
 	{
 		Input = Math.Clamp(quality, 0, 1);
 		Elapsed += ms;
@@ -217,7 +219,15 @@ class GRAY_RadioResponse
 		Clip = clean + (1 - clean) * dirt;
 		Voice = attack * Math.Min(1, m_fLevel / 0.65);
 		Noise = hiss * (0.12 + 2.6 * dirt * dirt);
-		if (Treatment)
+		if (PowerFM)
+		{
+			// ACRE2 FilterRadio's inverse quality envelope. Reforger supplies
+			// the filtered noise source and native weak-signal processing.
+			// Keep the engine's finite delivery fade outside the RF calculation.
+			Voice = attack * delivery;
+			Noise = hiss * (1.25 - m_fLevel) * delivery;
+		}
+		else if (Treatment)
 		{
 			// Two inexpensive, repeatable fluctuations. Their depth tends to
 			// zero on clean links. The carrier and squelch stay independent.
@@ -237,14 +247,17 @@ class GRAY_RadioResponse
 			Noise *= Math.Clamp(m_fLevel / 0.12, 0, 1);
 			Clip = Math.Clamp(Clip + 0.08 * flutter, 0, 1);
 		}
-		if (SquelchFX && m_iSince < 50 && Input > 0.12)
+		if (!PowerFM && SquelchFX && m_iSince < 50 && Input > 0.12)
 			Noise += hiss * 4.0 * (1 - m_iSince / 50.0);
 		if (m_iBelow)
 		{
-			if (SquelchFX && m_fLevel > 0.04)
+			if (!PowerFM && SquelchFX && m_fLevel > 0.04)
 				Noise += hiss * 5.5 * (1 - m_iBelow / 100.0);
 			Voice *= 1 - m_iBelow * 0.01;
-			Noise *= 1.15;
+			if (PowerFM)
+				Noise *= 1 - m_iBelow * 0.01;
+			else
+				Noise *= 1.15;
 		}
 	}
 }

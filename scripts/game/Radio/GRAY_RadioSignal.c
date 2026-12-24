@@ -317,8 +317,6 @@ class GRAY_RadioSignal
 		if (row == m_Latest)
 			link = m_CurrentPath;
 		float q = row.CurrentQ;
-		if (!Envelope.Digital)
-			q = GRAY_FieldLink.Analog(q);
 		if (row.State == "Ready")
 			q = GRAY_RadioReceiver.GradedAt(link, Budget, q);
 		Status = "Live link";
