@@ -69,16 +69,16 @@ class GRAY_FieldLink
 	float Native;
 	float Last;
 	float Due;
-	float RangeQ;
 	// ACRE2 PRC-77 receiver window and default squelch (-116 + 3).
 	static const float FM_MIN = -118;
 	static const float FM_MAX = -50;
 	static const float FM_SQUELCH = -113;
 	// Direct term in ACRE2's multipath model, separate from antenna losses.
 	static const float DIRECT_LOSS = 10;
-	float ReferenceRange;
 	float BuildingLoss;
 	float Separation;
+	vector LastTx;
+	vector LastRx;
 	float ReceivedDbm;
 	int Measures;
 	ref GRAY_FieldCover Transmitter = new GRAY_FieldCover();
@@ -122,7 +122,7 @@ class GRAY_FieldLink
 		return 1.2 * (1 - Math.Cos(phase * Math.PI2 / wavelength));
 	}
 
-	void Measure(IEntity txBody, IEntity rxBody, int cover, float now, bool digital)
+	void Measure(IEntity txBody, IEntity rxBody, int cover, float now)
 	{
 		Measures++;
 		Due = now + 250;
@@ -131,37 +131,25 @@ class GRAY_FieldLink
 		ReceivedDbm = 0;
 		int originCover = Transmitter.Sample(txBody, now);
 		Ready = false;
-		if (!txBody || !Dial || !Dial.GetRadio() || KHz <= 0)
+		if (!txBody || !rxBody || !Dial || !Dial.GetRadio() || KHz <= 0)
 			return;
 		float tx = Height(txBody);
 		float rx = Height(rxBody);
 		bool rack = GRAY_VehicleEndpoint.From(Dial) != null;
 		if (rack)
 			rx = 2.6;
-		Evaluate(rxBody.GetWorld(), txBody.GetOrigin(), rxBody.GetOrigin(), tx, rx, Orientation(txBody, rxBody, tx, rx), cover, rack || Dial.GetRange() >= 2000, originCover);
-		if (!Ready)
-			return;
-		// Native quality normally follows 1 - (d/r)^2. Establish a reference
-		// only for a plausible direct link, never retune the receiving dial.
-		if (digital && !ReferenceRange && Native > 0 && Native <= 1)
-		{
-			float nominal = Dial.GetRange();
-			if (Native < 0.98)
-			{
-				float implied = Separation / Math.Sqrt(1 - Native);
-				if (implied >= 100 && implied <= 50000)
-					ReferenceRange = implied;
-			}
-			else if (nominal > 0 && Separation < nominal * 0.2)
-				ReferenceRange = nominal;
-		}
+		Evaluate(rxBody.GetWorld(), txBody.GetOrigin(), rxBody.GetOrigin(), tx, rx, Orientation(txBody, rxBody, tx, rx), cover, rack, originCover);
 	}
 
 	// Isolate the link calculation so field trials can replay the same poses.
-	void Evaluate(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int cover, bool extended, int originCover = 0)
+	void Evaluate(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int cover, bool rack, int originCover = 0)
 	{
 		Ready = false;
+		LastTx = a;
+		LastRx = b;
 		Separation = vector.Distance(a, b);
+		if (rack && cover == GRAY_RadioCover.ROOF)
+			cover = GRAY_RadioCover.OUTSIDE;
 		BuildingLoss = Math.Min(20, GRAY_FieldCover.Loss(cover) + GRAY_FieldCover.Loss(originCover));
 		vector span = a - b;
 		span[1] = 0;
@@ -181,12 +169,11 @@ class GRAY_FieldLink
 			Path.Analyze(txY, rxY);
 		if (moved || heights || Link.MHz != KHz * 0.001)
 			Path.Tune(KHz * 0.001);
-		// Use the local transceiver only for RX. Native Q already carries
-		// the remote TX range, and the callback supplies no TX equipment ID.
+		// Lab uses fixed handheld or known rack identity.
 		Link.Efficiency = 1;
 		Link.ReceiverFloor = 0;
 		float floorDbm = -110;
-		if (extended)
+		if (rack)
 		{
 			Link.Efficiency = 0;
 			Link.ReceiverFloor = 2;
@@ -220,34 +207,17 @@ class GRAY_FieldLink
 
 	float Quality(bool digital = false)
 	{
-		if (!digital)
-		{
-			// The native audio graph still processes TransmissionQuality. Avoid
-			// imposing another distance curve on a known radio path.
-			RangeQ = Native;
-			if (Ready)
-				RangeQ = Analog(ReceivedDbm);
-			else if (BuildingLoss > 0 && Native > 0)
-				RangeQ = Analog(FM_MIN + Native * (FM_MAX - FM_MIN) - BuildingLoss);
-			return RangeQ;
-		}
-
-		RangeQ = Native;
-		if (Ready && ReferenceRange > 0)
-		{
-			float x = Separation / ReferenceRange;
-			RangeQ = Math.Min(Native, Math.Max(0, 1 - x * x));
-		}
-		// Even close to the transmitter a room should be perceptible.
-		// Apply one cap alongside the budget instead of stacking dB twice.
-		RangeQ *= 1 - BuildingLoss * 0.0175;
+		// Isolated bench. An unresolved link cannot establish power.
 		if (!Ready)
-			return RangeQ;
+			return 0;
+		if (!digital)
+			return Analog(ReceivedDbm);
+		float rangeQ = 1 - BuildingLoss * 0.0175;
 		float margin = Level - MotionLoss - Link.Threshold;
 		float ceiling = Fade(margin + Path.Hybrid);
 		if (ceiling <= 0)
 			return 0;
-		return Math.Min(RangeQ, ceiling) * Math.Min(1, Fade(margin) / ceiling);
+		return Math.Min(rangeQ, ceiling) * Math.Min(1, Fade(margin) / ceiling);
 	}
 }
 
@@ -259,7 +229,6 @@ class GRAY_RadioField
 	ref GRAY_RadioResponse Response = new GRAY_RadioResponse();
 	protected ref GRAY_RadioSignalBus m_Bus;
 	protected ref GRAY_FieldCover m_Receiver = new GRAY_FieldCover();
-	protected float m_QuietUntil;
 	protected float m_LastPacket;
 	protected float m_Untracked;
 	protected float m_Next;
@@ -283,9 +252,8 @@ class GRAY_RadioField
 
 	void Clear()
 	{
-		if ((m_On || m_QuietUntil > 0) && !m_Bus.Restore())
+		if (m_On && !m_Bus.Restore())
 			m_Error = true;
-		m_QuietUntil = 0;
 		m_On = false;
 		m_Owner = null;
 		Collision = false;
@@ -295,6 +263,7 @@ class GRAY_RadioField
 	{
 		if (m_Error || sender <= 0 || !dial || !dial.GetRadio() || freq <= 0)
 			return;
+		Busy = true;
 		m_LastPacket = now;
 		GRAY_FieldLink entry;
 		foreach (GRAY_FieldLink row : Links)
@@ -308,7 +277,6 @@ class GRAY_RadioField
 				return;
 			}
 		}
-		Busy = true;
 		if (!entry)
 		{
 			if (Links.Count() >= LIMIT)
@@ -321,7 +289,6 @@ class GRAY_RadioField
 		}
 		if (m_Owner == entry)
 			m_Owner = null;
-		entry.ReferenceRange = 0;
 		entry.Transmitter.Reset();
 		entry.Sender = sender;
 		entry.Dial = dial;
@@ -332,7 +299,7 @@ class GRAY_RadioField
 		entry.Due = 0;
 	}
 
-	protected void Sample(IEntity body, float now, bool digital)
+	protected void Sample(IEntity body, float now)
 	{
 		Cover = m_Receiver.Sample(body, now);
 		for (int i = 0; i < Links.Count(); i++)
@@ -346,11 +313,11 @@ class GRAY_RadioField
 			{
 				// Allow a fast vehicle to trigger a refresh at 10 Hz. Walking
 				// still uses the 4 Hz budget and reuses the terrain samples.
-				if (!row.Ready || !tx || (vector.DistanceSq(tx.GetOrigin(), row.Path.Source) < 36 && vector.DistanceSq(body.GetOrigin(), row.Path.Listener) < 36))
+				if (!row.Ready || !tx || !body || (vector.DistanceSq(tx.GetOrigin(), row.LastTx) < 36 && vector.DistanceSq(body.GetOrigin(), row.LastRx) < 36))
 					continue;
 			}
 			int reads = row.Reads;
-			row.Measure(tx, body, Cover, now, digital);
+			row.Measure(tx, body, Cover, now);
 			Scans += row.Reads - reads;
 			break;
 		}
@@ -391,28 +358,16 @@ class GRAY_RadioField
 
 	protected void Run(IEntity body, float now, bool digital)
 	{
-		// Native noise continues after the last callback. Gate it independently
-		// of the 150 ms overlap window. Do not reopen it during voice drain.
+		// The inactive graph now has zero carrier. A new packet re-arms
+		// Busy even if it reuses a row within the overlap window.
 		if (now - m_LastPacket >= 70)
 		{
-			if (!m_QuietUntil)
-			{
-				m_QuietUntil = now + 900;
-				if (!m_Bus.Restore(true))
-					m_Error = true;
-				m_On = false;
-				m_Owner = null;
-				Collision = false;
-				Meter.Count(0);
-			}
-			if (now >= m_QuietUntil || m_Error)
-			{
-				Clear();
-				Busy = false;
-			}
+			Clear();
+			Busy = false;
+			Meter.Count(0);
 			return;
 		}
-		Sample(body, now, digital);
+		Sample(body, now);
 		GRAY_FieldLink best;
 		float next = -10000;
 		bool bypass = now < m_Untracked;
@@ -439,7 +394,8 @@ class GRAY_RadioField
 				next = Math.Max(next, row.Level);
 		}
 		Meter.Count(active);
-		if (unresolved && active > 1)
+		// Preserve routed speech without applying stale controls or native Q.
+		if (unresolved)
 			bypass = true;
 		Busy = active > 0 || now < m_Untracked;
 		if (!best || bypass)
@@ -449,7 +405,6 @@ class GRAY_RadioField
 			Clear();
 			return;
 		}
-		m_QuietUntil = 0;
 		if (m_Owner != best || !m_On)
 		{
 			Response.Start(GRAY_RadioResponse.Device(best.Dial), digital, 1, true, 0);
@@ -472,7 +427,7 @@ class GRAY_RadioField
 		}
 		int ms = Math.ClampInt(now - m_Tick, 0, 100);
 		m_Tick = now;
-		Response.Tick(q, ms, best.Native);
+		Response.Tick(q, ms);
 		if (!m_Bus.Apply(Response))
 		{
 			Clear();
@@ -483,16 +438,16 @@ class GRAY_RadioField
 #ifdef ENABLE_DIAG
 	void Export(float now)
 	{
-		string file = "$profile:RadioFieldPower.csv";
+		string file = "$profile:RadioFieldIsolationV2.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioFieldPower.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioFieldIsolationV2.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,digital_motion_db,cover_db,pair_db,digital_sensitivity_dbm,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,digital_ref_m,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,digital_motion_db,cover_db,pair_db,digital_sensitivity_dbm,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_proxy_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm");
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
@@ -505,7 +460,7 @@ class GRAY_RadioField
 				line += ",,,,,,,";
 			line += string.Format("%1,%2,%3,%4,%5,%6,", Response.Input,Response.Digital,Response.Profile,Meter.Active,Meter.MaxActive,Meter.Overlaps);
 			line += string.Format("%1,%2,%3,%4,%5,%6,%7,",Collisions,Lead,Fallback,Scans,Meter.Writes,Meter.Failed,Meter.PeakWork);
-			line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,",row.Transmitter.State,Cover,row.BuildingLoss,row.Quality(Response.Digital),row.ReferenceRange,row.Measures,row.Transmitter.Probes,m_Receiver.Probes);
+			line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,",row.Transmitter.State,Cover,row.BuildingLoss,row.Quality(Response.Digital),1000,row.Measures,row.Transmitter.Probes,m_Receiver.Probes);
 			if (row.Ready)
 				line += row.ReceivedDbm.ToString();
 			outFile.WriteLine(line + "," + string.Format("%1", GRAY_FieldLink.FM_SQUELCH));

@@ -132,28 +132,6 @@ AudioClass {
    }
    path "{BC17FBC97B92F130}sounds/VON/GRAY_RadioGate.sig"
   }
-  SignalClass "30733" {
-   id 30733
-   name "Signal 1"
-   tl -768 -512
-   res "{CF1F9C4B120DE5F8}Sounds/VON/Von.sig"
-   inputsport {
-    1
-   }
-   outputsport {
-    5 8 12
-   }
-   inputvalues {
-    1
-   }
-   inputvaluesmin {
-    0
-   }
-   inputvaluesmax {
-    1
-   }
-   path "{CF1F9C4B120DE5F8}Sounds/VON/Von.sig"
-  }
   SignalClass "66573" {
    id 66573
    name "Signal Occlusion"
@@ -517,33 +495,6 @@ AudioClass {
     gain 28
    }
   }
-  FilterClass "33814" {
-   id 33814
-   name "Filter Bitcrusher"
-   version 5
-   tl -512 -592
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "30733:5" {
-       id 30733
-       port 5
-      }
-     }
-    }
-   }
-   pi {
-    1 0
-   }
-   pu {
-    1 0
-   }
-   wetDry 0
-   DSPObject BitCrusherDSPTypeClass dsp {
-    bitMask "11010101"
-   }
-  }
   FilterClass "39958" {
    id 39958
    name "Filter Compressor"
@@ -730,23 +681,12 @@ AudioClass {
   }
   FilterChainClass "32791" {
    id 32791
-   name "FilterChain"
-   comment "Dont use compressor here. Creates panorama movement when DIRECT and RADIO are mixed."
+   name "Test receiver EQ"
    version 5
    tl -256 -416
-   ctl 0 -21
    ins {
     ConnectionsClass "con:1" {
      id 1
-     links {
-      ConnectionClass "33814:65" {
-       id 33814
-       port 65
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
      links {
       ConnectionClass "63510:65" {
        id 63510
@@ -754,8 +694,8 @@ AudioClass {
       }
      }
     }
-    ConnectionsClass "con:3" {
-     id 3
+    ConnectionsClass "con:2" {
+     id 2
      links {
       ConnectionClass "88086:65" {
        id 88086
@@ -763,8 +703,8 @@ AudioClass {
       }
      }
     }
-    ConnectionsClass "con:4" {
-     id 4
+    ConnectionsClass "con:3" {
+     id 3
      links {
       ConnectionClass "64534:65" {
        id 64534
@@ -774,9 +714,9 @@ AudioClass {
     }
    }
    pi {
-    30 0
+    14 0
    }
-   ports 4
+   ports 3
   }
   FilterChainClass "53271" {
    id 53271
@@ -915,6 +855,108 @@ AudioClass {
     32766 0
    }
    ports 14
+  }
+  FilterChainClass "235543" {
+   id 235543
+   name "Test radio language"
+   version 5
+   tl -1344 -960
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "113686:65" {
+       id 113686
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "114710:65" {
+       id 114710
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "115734:65" {
+       id 115734
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:4" {
+     id 4
+     links {
+      ConnectionClass "118806:65" {
+       id 118806
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:5" {
+     id 5
+     links {
+      ConnectionClass "116758:65" {
+       id 116758
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:6" {
+     id 6
+     links {
+      ConnectionClass "117782:65" {
+       id 117782
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:7" {
+     id 7
+     links {
+      ConnectionClass "119830:65" {
+       id 119830
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:8" {
+     id 8
+     links {
+      ConnectionClass "120854:65" {
+       id 120854
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:9" {
+     id 9
+     links {
+      ConnectionClass "121878:65" {
+       id 121878
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:10" {
+     id 10
+     links {
+      ConnectionClass "122902:65" {
+       id 122902
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2046 0
+   }
+   ports 10
   }
  }
  vars {
@@ -1181,8 +1223,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "52231:65" {
-       id 52231
+      ConnectionClass "236551:65" {
+       id 236551
        port 65
       }
      }
@@ -1464,15 +1506,6 @@ AudioClass {
    version 7
    tl -256 -256
    ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "30733:12" {
-       id 30733
-       port 12
-      }
-     }
-    }
     ConnectionsClass "con:1" {
      id 1
      links {
@@ -1497,10 +1530,7 @@ AudioClass {
     }
    }
    pi {
-    3 0
-   }
-   pu {
-    1 0
+    2 0
    }
   }
   BusClass "52231" {
@@ -1535,6 +1565,36 @@ AudioClass {
    varLocalResource "{27F15E80D6E36E07}Sounds/_SharedData/LocalVariables/LocalVariables_VON.conf"
    volume 0.562
    volume_dB -5
+  }
+  BusClass "236551" {
+   id 236551
+   name "Test radio speech"
+   version 7
+   tl -1344 -768
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "235543:65" {
+       id 235543
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "26641:65" {
+       id 26641
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+
   }
   BusClass "84999" {
    id 84999
@@ -1882,23 +1942,6 @@ AudioClass {
    name "Generator Noise"
    version 6
    tl -512 -256
-   ins {
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "30733:8" {
-       id 30733
-       port 8
-      }
-     }
-    }
-   }
-   pi {
-    2 0
-   }
-   pu {
-    2 0
-   }
    function BrownianNoise
    volume 0.2
    volume_dB -14

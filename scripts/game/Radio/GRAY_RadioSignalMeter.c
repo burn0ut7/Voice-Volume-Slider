@@ -107,6 +107,8 @@ class GRAY_RadioSignalBus
 		}
 		for (int i = 0; i < 3; i++)
 			m_aValue[i] = 1;
+		if (air)
+			m_aValue[1] = 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -143,7 +145,7 @@ class GRAY_RadioSignalBus
 	{
 		bool ok = Set(0, "Voice", 1);
 		ok = Set(3, "Mic", 0) && ok;
-		if (quiet)
+		if (quiet || m_bAir)
 			ok = Set(1, "Noise", 0) && ok;
 		else
 			ok = Set(1, "Noise", 1) && ok;

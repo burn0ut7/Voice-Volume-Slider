@@ -143,7 +143,7 @@ class GRAY_RadioResponse
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Tick(float quality, int ms, float delivery = 1)
+	void Tick(float quality, int ms)
 	{
 		Input = Math.Clamp(quality, 0, 1);
 		Elapsed += ms;
@@ -214,18 +214,13 @@ class GRAY_RadioResponse
 			hiss = 0.65;
 			clean = 0.82;
 		}
-		// The native stream still applies its own Q-dependent crusher and level.
-		// Hold an audible noise tail for the last 100 ms of a deep dip.
 		Clip = clean + (1 - clean) * dirt;
 		Voice = attack * Math.Min(1, m_fLevel / 0.65);
 		Noise = hiss * (0.12 + 2.6 * dirt * dirt);
 		if (PowerFM)
 		{
-			// ACRE2 FilterRadio's inverse quality envelope. Reforger supplies
-			// the filtered noise source and native weak-signal processing.
-			// Keep the engine's finite delivery fade outside the RF calculation.
-			Voice = attack * delivery;
-			Noise = hiss * (1.25 - m_fLevel) * delivery;
+			Voice = attack;
+			Noise = hiss * (1.25 - m_fLevel);
 		}
 		else if (Treatment)
 		{
