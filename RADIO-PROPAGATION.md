@@ -45,7 +45,23 @@ At 3150 m three 100-path moving batches per detail setting cost a median 30, 60 
 
 A controlled 27-event Workbench test swept native Q from 0.070 to 0.960 with the same bank speech. Broadband variation without carrier was 11.002 dB in the original graph and 0.003 dB in the modeled graph. With carrier fixed at 0.48 it was 10.860 and 0.024 dB. The new graph was about 3.9 dB louder at high Q. Check peak headroom before release.
 
-Exclude the original x=850 test site. Its ground was 32.4 m below sea level. On dry land at x=1850 and x=2850, z=5400, 1,001.97 m apart, the four 46 MHz calls used TX limits of 1300, 5000, 2000 and 1300 m. Native Q spanned 0.406–0.960. The pre-calibration receiver held Q at 0.777605 on all four fresh 0.8 s samples. This establishes control independence at that site only. Repeat with identical live codec input, a separate RX radius sweep and weak-signal release timing.
+Exclude the original x=850 test site. Its ground was 32.4 m below sea level. On dry land at x=1850 and x=2850, z=5400, 1,001.97 m apart, the four 46 MHz calls used TX limits of 1300, 5000, 2000 and 1300 m. Native Q spanned 0.406–0.960. The pre-calibration receiver held Q at 0.777605 on all four fresh 0.8 s samples.
+
+### Paired live microphone and Workbench output
+
+On 24 December two PRC-68s on dry ground at x=1850 and x=1600, z=5400, 252.564 m apart, exchanged eight 46 MHz calls using Gameplay FM. Both dials were restored to 1300 m and checked after completion. The range readbacks below are from the host.
+
+| TX limit (m) | RX limit (m) | Calls | Native Q | Modeled Q |
+|---:|---:|---:|---:|---:|
+| 260 | 1300 | 2 | 0.056382 | 0.541969 |
+| 330 | 1300 | 2 | 0.414246 | 0.541969 |
+| 1300 | 330 | 1 | 0.962255 | 0.541969 |
+| 1300 | 1300 | 2 | 0.962255 | 0.541969 |
+| 1300 | 5000 | 1 | 0.962255 | 0.541969 |
+
+All 68 ready samples aged under 70 ms between 200 and 1200 ms after each key request had the same −81.1461 dBm, voice gain 1 and noise control 0.708031. Seven calls had matching microphone and received speech in the 1.2–3.3 kHz band, including both 260 m calls. The first call was too quiet for speech comparison. The input varied by call. The paired recordings establish live speech delivery near the cap and independent receiver controls. Identical codec input is still needed to bound residual native gain and filtering.
+
+The strongest post-release sound fell in the 100–150 ms bin on all eight calls. The first sampled zero carrier after release occurred within 191 ms at roughly 100 ms sampling intervals. Received band level from 350–650 ms after release was below −72 dBFS on every call. Repeat with a weak **modeled** signal, moving endpoints and overlapping senders. A low native Q alone does not exercise those cases.
 
 A scripted 46 MHz Workbench sweep used 1,301 distances on Everon. At 650 m the earlier curve gave 0.37 outdoors and 0.002 indoors. The new power model gave −56.6 dBm outdoors (0.90), 0.70 with one endpoint indoors and 0.61 with both indoors. At 1,299 m it still predicted 0.75 outdoors. Reforger's native delivery gain was already 0.00154 there. These are model outputs, not word recognition scores. The earlier motion test used one stationary terrain scan, six additional scans at 4 m/s and 27 additional scans at 65 m/s over 3.2 s of scripted movement.
 
