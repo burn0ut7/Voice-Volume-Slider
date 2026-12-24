@@ -6,6 +6,7 @@ class GRAY_ListenerSettings
 	protected ref map<string, int> m_Levels = new map<string, int>();
 	int Direct = 100;
 	int Radio = 100;
+	int FieldRadio;
 	int Spectator = 100;
 	int RadioTones = GRAY_RadioToneMode.SLIDER;
 
@@ -30,6 +31,8 @@ class GRAY_ListenerSettings
 		}
 
 		int value;
+		if (json.ReadValue("fieldRadio", value))
+			FieldRadio = Math.ClampInt(value, 0, 2);
 		if (json.ReadValue("radioTones", value) && value >= GRAY_RadioToneMode.OFF && value <= GRAY_RadioToneMode.SLIDER)
 			RadioTones = value;
 		if (json.ReadValue("direct", value))
@@ -113,6 +116,7 @@ class GRAY_ListenerSettings
 		JsonSaveContext json = new JsonSaveContext();
 		json.WriteValue("direct", Direct);
 		json.WriteValue("radio", Radio);
+		json.WriteValue("fieldRadio", FieldRadio);
 		json.WriteValue("spectator", Spectator);
 		json.WriteValue("radioTones", RadioTones);
 		json.WriteValue("players", keys);

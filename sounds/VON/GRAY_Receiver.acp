@@ -1,5 +1,13 @@
 AudioClass {
  vars {
+  VariableClass "231454" {
+   id 231454
+   name "GRAY_DemoMic"
+   version 5
+   tl -1190 -890
+   varName "GRAY_DemoMic"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
   VariableClass "215070" {
    id 215070
    name "GRAY_DemoVoice"
@@ -106,6 +114,37 @@ AudioClass {
   }
  }
  filters {
+  FilterClass "228374" {
+   id 228374
+   name "Radio mic dynamics"
+   version 5
+   tl -1184 -1168
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "231454:65" {
+       id 231454
+       port 65
+      }
+     }
+    }
+   }
+   pu {
+    1 0
+   }
+   pi {
+    1 0
+   }
+   wetDry 0
+   volume_dB 0
+   DSPObject CompressorDSPTypeClass dsp {
+    threshold -26
+    ratio 2.5
+    attack 6
+    release 90
+   }
+  }
   FilterClass "33814" {
    id 33814
    name "Filter Bitcrusher"
@@ -238,6 +277,27 @@ AudioClass {
   }
  }
  filter_chain {
+  FilterChainClass "229399" {
+   id 229399
+   name "Voice only"
+   version 5
+   tl -968 -1168
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "228374:65" {
+       id 228374
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   ports 1
+  }
   FilterChainClass "32791" {
    id 32791
    name "FilterChain"
@@ -312,6 +372,39 @@ AudioClass {
   }
  }
  buses {
+  BusClass "230407" {
+   id 230407
+   name "Microphone"
+   version 7
+   tl -784 -1168
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "229399:65" {
+       id 229399
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "107527:65" {
+       id 107527
+       port 65
+      }
+      ConnectionClass "108551:65" {
+       id 108551
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+  }
   BusClass "219143" {
    id 219143
    name "Receiver Voice"
@@ -330,12 +423,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "107527:65" {
-       id 107527
-       port 65
-      }
-      ConnectionClass "108551:65" {
-       id 108551
+      ConnectionClass "230407:65" {
+       id 230407
        port 65
       }
      }

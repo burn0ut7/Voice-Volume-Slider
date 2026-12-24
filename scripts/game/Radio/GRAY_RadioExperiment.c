@@ -1,4 +1,3 @@
-#ifdef ENABLE_DIAG
 // A local RX sample. Each native callback owns only its result so a late
 // completion cannot retune a held path or write into a different session.
 class GRAY_RadioCover : InteriorRequestCallback
@@ -126,6 +125,7 @@ class GRAY_RadioExperiment
 	}
 
 	//------------------------------------------------------------------------------------------------
+#ifdef ENABLE_DIAG
 	int Configure()
 	{
 		Efficiency = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_EFFICIENCY);
@@ -148,6 +148,7 @@ class GRAY_RadioExperiment
 	}
 
 	//------------------------------------------------------------------------------------------------
+#endif
 	// Reciprocal two-ray experiment over an idealized plane. Use the stable
 	// difference of squares to retain path differences on kilometre-long links.
 	protected float ReflectionGain(GRAY_RadioPath path)
@@ -173,7 +174,7 @@ class GRAY_RadioExperiment
 	//------------------------------------------------------------------------------------------------
 	// Path must already be tuned. A 1 W pair on quiet, ideal equipment
 	// recovers the original adjustable 82/92/102 dB gameplay budgets.
-	void Evaluate(GRAY_RadioPath path, float mhz, int budget, int model, bool survey = false)
+	void Evaluate(GRAY_RadioPath path, float mhz, int budget, int model, bool survey = false, float receiverNoise = 0)
 	{
 		MHz = mhz;
 		Budget = budget;
@@ -212,6 +213,8 @@ class GRAY_RadioExperiment
 		NoiseFloor = -110 + 10 * Noise;
 		if (Noise == 4)
 			NoiseFloor = -122;
+		if (receiverNoise < 0)
+			NoiseFloor = receiverNoise;
 		float floors[4] = {-100, -94, -106, -112};
 		Sensitivity = floors[ReceiverFloor];
 		Reserve = 130 - budget;
@@ -270,4 +273,3 @@ class GRAY_RadioExperiment
 		Quality = Clarity(Margin, wasOpen, Duplex);
 	}
 }
-#endif

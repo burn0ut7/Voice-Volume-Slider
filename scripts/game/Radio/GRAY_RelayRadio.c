@@ -466,9 +466,7 @@ modded class SCR_PlayerController
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (slider)
 		{
-#ifdef ENABLE_DIAG
 			slider.GRAY_ObserveRadio(id, channel, freq, quality);
-#endif
 			slider.ReceiveFrequency(channel, id, channel.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
 		}
 	}

@@ -72,16 +72,36 @@ class Gray_VoiceSlider : ScriptComponent
 	protected int m_HudFrequency;
 	protected BaseTransceiver m_AdjustedRadio;
 	protected IEntity m_Listener;
+	protected ref GRAY_RadioField m_Field;
+	protected int m_FieldMode;
 #ifdef ENABLE_DIAG
 	protected ref GRAY_RadioDiagnostics m_RadioDiagnostics;
+#endif
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_ObserveRadio(int sender, BaseTransceiver dial, int frequency, float quality)
 	{
+#ifdef ENABLE_DIAG
 		if (m_RadioDiagnostics)
 			m_RadioDiagnostics.Observe(sender, dial, frequency, quality);
-	}
 #endif
+		if (!m_FieldMode || !dial || !dial.GetRadio() || dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
+			return;
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
+		if (endpoint && !endpoint.m_bRack)
+			return;
+		if (!m_Field)
+			m_Field = new GRAY_RadioField();
+		m_Field.Observe(sender, dial, frequency, quality, GetGame().GetWorld().GetWorldTime());
+	}
+
+	protected void ResetField()
+	{
+		if (m_Field)
+			m_Field.Clear();
+		m_Field = null;
+		m_FieldMode = 0;
+	}
 
 	override protected void OnPostInit(IEntity owner)
 	{
@@ -127,6 +147,29 @@ class Gray_VoiceSlider : ScriptComponent
 			m_RadioDiagnostics = new GRAY_RadioDiagnostics();
 		m_RadioDiagnostics.Update(body, now);
 #endif
+		int field = GRAY_ListenerSettings.Get().FieldRadio;
+#ifdef ENABLE_DIAG
+		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD);
+		if (choice)
+			field = choice - 1;
+		if (DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODE))
+			field = 0;
+		if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE))
+		{
+			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE, 0);
+			if (m_Field)
+				m_Field.Export(now);
+		}
+#endif
+		if (field && (m_CleanRadio == 1 || GRAY_SpectatorVoice.Active(body)))
+			field = 0;
+		if (field != m_FieldMode)
+		{
+			ResetField();
+			m_FieldMode = field;
+		}
+		if (m_Field && m_Field.Busy)
+			m_Field.Update(body, now, field == 2);
 		if (now >= m_NextMix)
 		{
 			m_NextMix = now + 75;
@@ -671,6 +714,8 @@ class Gray_VoiceSlider : ScriptComponent
 			entry.Gain = entry.Speaker.GRAY_Gain(origin, body.GetOrigin());
 			bool spectator = entry.Speaker.GRAY_IsSpectator();
 			entry.Spectator = spectator;
+			if (m_Field && m_Field.Collision && !spectator && !observing && entry.Gain <= 0)
+				entry.Percent = m_Field.CapturePercent(playerId, entry.Gain, entry.Percent, GetGame().GetWorld().GetWorldTime());
 			entry.SeparateRadio = separate;
 			if (spectator && !observing)
 				entry.Percent = 0;
@@ -689,6 +734,7 @@ class Gray_VoiceSlider : ScriptComponent
 
 	protected void ReleaseMix()
 	{
+		ResetField();
 #ifdef ENABLE_DIAG
 		if (m_RadioDiagnostics)
 		{

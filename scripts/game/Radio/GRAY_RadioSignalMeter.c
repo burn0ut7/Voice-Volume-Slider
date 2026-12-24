@@ -1,4 +1,3 @@
-#ifdef ENABLE_DIAG
 // All counters cover the current signal panel session. Times below are frame
 // intervals observed by the listener script, not the audio thread's CPU time.
 class GRAY_RadioSignalMeter
@@ -91,7 +90,7 @@ class GRAY_RadioSignalBus
 	protected bool m_bAir;
 	protected string m_sPrefix;
 	protected ResourceName m_Resource;
-	protected float m_aValue[3];
+	protected float m_aValue[4];
 	protected ref GRAY_RadioSignalMeter m_Meter;
 
 	//------------------------------------------------------------------------------------------------
@@ -100,7 +99,7 @@ class GRAY_RadioSignalBus
 		m_bAir = air;
 		m_Meter = meter;
 		m_sPrefix = "GRAY_Demo";
-		m_Resource = GRAY_RadioTrials.METER;
+		m_Resource = "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf";
 		if (air)
 		{
 			m_sPrefix = "GRAY_Air";
@@ -136,13 +135,14 @@ class GRAY_RadioSignalBus
 			m_Meter.Changes++;
 		}
 		m_Meter.Controls++;
-		return Set(0, "Voice", response.Voice) && Set(1, "Noise", response.Noise) && Set(2, "Clip", response.Clip);
+		return Set(3, "Mic", response.Dynamics) && Set(0, "Voice", response.Voice) && Set(1, "Noise", response.Noise) && Set(2, "Clip", response.Clip);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	bool Restore()
 	{
 		bool ok = Set(0, "Voice", 1);
+		ok = Set(3, "Mic", 0) && ok;
 		ok = Set(1, "Noise", 1) && ok;
 		ok = Set(2, "Clip", 1) && ok;
 		if (m_bAir && Tone >= 0)
@@ -160,4 +160,3 @@ class GRAY_RadioSignalBus
 		return ok;
 	}
 }
-#endif

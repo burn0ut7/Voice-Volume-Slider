@@ -1,4 +1,3 @@
-#ifdef ENABLE_DIAG
 // Single presets for the receiver comparison and signal lab. The live filter
 // belongs to the normal radio FX bus and must have just one owner at a time.
 class GRAY_RadioTimbre
@@ -45,7 +44,7 @@ class GRAY_RadioTimbre
 		float lq[6] = {2, 0.8, 1.2, 1.8, 1.1, 0.85};
 		// Two measured phrases. These trims only balance the local AI bank.
 		float gain[6] = {0.224, 0.213, 0.196, 0.192, 0.215, 0.205};
-		ResourceName vars = GRAY_RadioTrials.METER;
+		ResourceName vars = "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf";
 		string prefix = "GRAY_Demo";
 		if (air)
 		{
@@ -64,6 +63,7 @@ class GRAY_RadioTimbre
 	}
 
 	//------------------------------------------------------------------------------------------------
+#ifdef ENABLE_DIAG
 	void Observe(float now)
 	{
 		if (m_iMode != 2)
@@ -160,5 +160,5 @@ class GRAY_RadioTimbre
 		}
 		return "Live   " + Name(m_iCurrent);
 	}
-}
 #endif
+}

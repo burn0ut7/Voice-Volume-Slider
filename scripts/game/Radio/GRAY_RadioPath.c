@@ -1,4 +1,3 @@
-#ifdef ENABLE_DIAG
 // One link, stored from TX to RX. Terrain is reusable across height and frequency changes.
 class GRAY_RadioPath
 {
@@ -290,4 +289,3 @@ class GRAY_RadioPath
 			Mechanism = "Two ridges";
 	}
 }
-#endif

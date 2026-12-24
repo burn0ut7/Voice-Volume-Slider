@@ -19,6 +19,12 @@ class GRAY_RadioSignal
 	int Cursor;
 	int Samples;
 	int Choice;
+	int Treatment;
+	int Mic;
+	bool Edges;
+	protected int m_iTreatment;
+	protected bool m_bEdges;
+	protected float m_fMic;
 	bool Digital;
 	bool Armed;
 	bool Playing;
@@ -111,9 +117,16 @@ class GRAY_RadioSignal
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void Latch()
+	{
+		m_iTreatment = Treatment;
+		m_bEdges = Edges;
+		m_fMic = Mic * 0.5;
+	}
+
 	protected void Begin(int profile, bool digital)
 	{
-		Envelope.Start(profile, digital);
+		Envelope.Start(profile, digital, m_iTreatment, m_bEdges, m_fMic);
 		m_bOverlap = false;
 		m_iStarted = System.GetTickCount();
 		m_iLastTick = m_iStarted;
@@ -201,6 +214,9 @@ class GRAY_RadioSignal
 	// Called only at the panel rate. Freeze comparison conditions once.
 	void Configure(GRAY_RadioTrials trials, IEntity body, GRAY_RadioTrial row, bool available)
 	{
+		Treatment = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_TREATMENT);
+		Mic = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MIC);
+		Edges = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_EDGES);
 		Choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FAMILY);
 		Digital = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_DIGITAL) == 1;
 		Input = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_INPUT);
@@ -237,6 +253,7 @@ class GRAY_RadioSignal
 		m_iSequence = 0;
 		if (compare)
 			m_iSequence = 1;
+		Latch();
 		m_iInput = Input;
 		m_iProfile = Selected();
 		m_bDigital = Digital;
@@ -268,6 +285,7 @@ class GRAY_RadioSignal
 			return;
 		if (!Live)
 		{
+			Latch();
 			Begin(Selected(), Digital);
 			Live = true;
 			m_bOverlap = false;
@@ -282,6 +300,7 @@ class GRAY_RadioSignal
 				Envelope.Voice = 1;
 				Envelope.Noise = 1;
 				Envelope.Clip = 1;
+				Envelope.Dynamics = 0;
 				if (!m_Air.Apply(Envelope))
 					Fail(trials);
 			}
@@ -427,7 +446,7 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	string Export(float now)
 	{
-		string path = "$profile:RadioSignals.csv";
+		string path = "$profile:RadioTreatment.csv";
 		bool header = !FileIO.FileExists(path);
 		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
 		if (!file)
@@ -436,7 +455,7 @@ class GRAY_RadioSignal
 		{
 			string keys = "session_s,selected,selected_mode,armed,live,playing,active_profile,active_mode,status,valid,predicted_q,native_q,fade_db,tx_dbm,pair_loss_db,sensitivity_dbm,noise_dbm";
 			keys += ",input_q,gate,voice,noise,clip,opens,closes,drops,loss_ms,write_ok,write_failed,write_skipped,control_updates,profile_sets,previews,active,peak_active,overlaps";
-			file.WriteLine(keys + ",frames,mean_ms,p95_ms_cap100,peak_ms,control_ms,max_control_ms,missed_ticks");
+			file.WriteLine(keys + ",frames,mean_ms,p95_ms_cap100,peak_ms,control_ms,max_control_ms,missed_ticks,adaptive,edges,mic_mix");
 		}
 		string tone = "None";
 		string mode = "None";
@@ -455,7 +474,8 @@ class GRAY_RadioSignal
 		line += string.Format("%1,%2,%3,%4,", Envelope.Opens, Envelope.Closes, Envelope.Gaps, Envelope.LostMs);
 		line += string.Format("%1,%2,%3,%4,%5,%6,", Meter.Writes, Meter.Failed, Meter.Skipped, Meter.Controls, Meter.Changes, Meter.PreviewCount);
 		line += string.Format("%1,%2,%3,%4,%5,", Meter.Active, Meter.MaxActive, Meter.Overlaps, Meter.Frames, Meter.Mean());
-		file.WriteLine(line + string.Format("%1,%2,%3,%4,%5", Meter.P95(), Meter.Peak, Meter.WorkMs, Meter.PeakWork, Meter.LostTicks));
+		line += string.Format("%1,%2,%3,%4,%5,", Meter.P95(), Meter.Peak, Meter.WorkMs, Meter.PeakWork, Meter.LostTicks);
+		file.WriteLine(line + string.Format("%1,%2,%3", Envelope.Treatment, Envelope.SquelchFX, Envelope.Dynamics));
 		file.Close();
 		if (!ExportTrace(now, tone, mode))
 			return "Trace failed";

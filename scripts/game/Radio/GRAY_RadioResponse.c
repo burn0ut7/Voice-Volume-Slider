@@ -1,4 +1,3 @@
-#ifdef ENABLE_DIAG
 // One listener's envelope. The inputs are quality fractions, not measured BER.
 // Advance in milliseconds on a bounded control clock, never per audio sample.
 class GRAY_RadioResponse
@@ -8,6 +7,9 @@ class GRAY_RadioResponse
 	static const int MODERN = 5;
 	static const int STEP = 25;
 	int Profile;
+	int Treatment;
+	bool SquelchFX;
+	float Dynamics;
 	bool Digital;
 	bool Open;
 	bool Gap;
@@ -23,6 +25,8 @@ class GRAY_RadioResponse
 	protected int m_iBelow;
 	protected int m_iSince;
 	protected float m_fLevel;
+	protected int m_iTexture;
+	protected float m_fTexture;
 
 	//------------------------------------------------------------------------------------------------
 	static int Family(int index)
@@ -49,9 +53,12 @@ class GRAY_RadioResponse
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Start(int profile, bool digital)
+	void Start(int profile, bool digital, int treatment = 0, bool edges = false, float dynamics = 0)
 	{
 		Profile = profile;
+		Treatment = treatment;
+		SquelchFX = edges;
+		Dynamics = dynamics;
 		Digital = digital;
 		Open = false;
 		Gap = false;
@@ -67,6 +74,8 @@ class GRAY_RadioResponse
 		m_iBelow = 0;
 		m_iSince = 0;
 		m_fLevel = 0;
+		m_iTexture = 0;
+		m_fTexture = 0;
 	}
 
 	// Same fade twice per phrase. The deeper dip exercises close and reopen.
@@ -114,6 +123,14 @@ class GRAY_RadioResponse
 		// A receiver must first acquire the call. Avoid starting a silent event.
 		if (Elapsed < 120)
 			return false;
+		// Fixed interleaving permits matched A/B listening tests at every Q.
+		if (Treatment)
+		{
+			int block = (Elapsed - 120) / 50;
+			int order = (block * 41 + 19) % 101;
+			float weakness = Math.Clamp((0.56 - q) / 0.42, 0, 1);
+			return order < 100 * weakness * weakness * 0.62;
+		}
 		int slot = (Elapsed - 120) / 80;
 		int rank = (slot * 37 + 23) % 101;
 		return rank < 100 * Math.Clamp((0.55 - q) * 1.6, 0, 0.92);
@@ -167,6 +184,12 @@ class GRAY_RadioResponse
 			if (Gap)
 			{
 				Voice = 0;
+				// A partly concealed block precedes a hard erasure on some losses.
+				if (Treatment && !m_iBelow && (Elapsed / 50) % 3 == 0)
+				{
+					Voice = 0.08;
+					Clip = 1;
+				}
 				LostMs += ms;
 			}
 			return;
@@ -190,11 +213,32 @@ class GRAY_RadioResponse
 		Clip = clean + (1 - clean) * dirt;
 		Voice = attack * Math.Min(1, m_fLevel / 0.65);
 		Noise = hiss * (0.12 + 2.6 * dirt * dirt);
+		if (Treatment)
+		{
+			// Two inexpensive, repeatable fluctuations. Their depth tends to
+			// zero on clean links. The carrier and squelch stay independent.
+			float rough = dirt * dirt;
+			// Re-evaluate the texture at 10 Hz while retaining 25 ms gate timing.
+			int period = Elapsed / 100;
+			if (period != m_iTexture)
+			{
+				m_iTexture = period;
+				m_fTexture = Math.Sin(period * 1.17) * Math.Sin(period * 1.97);
+			}
+			float wave = m_fTexture;
+			float flutter = rough * wave;
+			Voice = attack * Math.Min(1, Math.Sqrt(m_fLevel / 0.65)) * (1 - 0.28 * Math.AbsFloat(flutter));
+			Noise = hiss * (0.10 + rough * (2.20 + wave * 0.70));
+			Clip = Math.Clamp(Clip + 0.08 * flutter, 0, 1);
+		}
+		if (SquelchFX && m_iSince < 50)
+			Noise += hiss * 4.0 * (1 - m_iSince / 50.0);
 		if (m_iBelow)
 		{
+			if (SquelchFX)
+				Noise += hiss * 5.5 * (1 - m_iBelow / 100.0);
 			Voice *= 1 - m_iBelow * 0.01;
 			Noise *= 1.15;
 		}
 	}
 }
-#endif

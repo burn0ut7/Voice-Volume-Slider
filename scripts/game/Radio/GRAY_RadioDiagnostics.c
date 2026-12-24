@@ -50,7 +50,12 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_FAMILIES,
 	GRAY_RADIO_ARM,
 	GRAY_RADIO_EFFICIENCY,
-	GRAY_RADIO_SENSITIVITY
+	GRAY_RADIO_SENSITIVITY,
+	GRAY_RADIO_FIELD,
+	GRAY_RADIO_FIELD_SAVE,
+	GRAY_RADIO_MIC,
+	GRAY_RADIO_TREATMENT,
+	GRAY_RADIO_EDGES
 }
 
 // Local diagnostics. Only a manual listening test starts a separate sound.
@@ -96,6 +101,8 @@ class GRAY_RadioDiagnostics
 	{
 		string menu = "Radio propagation";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_LAB, menu, "GameCode");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay (Source off)", menu, "Profile,Off,Analog FM,Digital");
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE, "", "Save gameplay CSV", menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODE, "", "Source", menu, "Off,Pin here,Last receive,Look ahead");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_AHEAD, "", "Look ahead (m)", menu, "1000,250,500,2000,5000");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_HOLD, "", "Hold path", menu);
@@ -120,6 +127,9 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_SIGNAL, signal, menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FAMILY, "", "Receiver", signal, "Patrol,Classic,Modern,From radio");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DIGITAL, "", "Mode", signal, "Analog FM,Digital");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MIC, "", "Mic compression", signal, "Off,Half,Full");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TREATMENT, "", "Degradation", signal, "Original,Adaptive");
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_EDGES, "", "FM squelch noise", signal);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_INPUT, "", "Preview input", signal, "Path,Clear 1.00,Weak 0.30,Fringe 0.10,Two dips");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SIGNAL_PLAY, "", "Play signal", signal);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FAMILIES, "", "Compare radios", signal);
@@ -165,6 +175,9 @@ class GRAY_RadioDiagnostics
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FAMILIES);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_SIGNAL_PLAY);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_INPUT);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_EDGES);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_TREATMENT);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_MIC);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_DIGITAL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FAMILY);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_SIGNAL);
@@ -208,6 +221,8 @@ class GRAY_RadioDiagnostics
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_MODEL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_HOLD);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_AHEAD);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_MODE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_LAB);
 	}
@@ -475,6 +490,8 @@ class GRAY_RadioDiagnostics
 	protected static float Height(int preset)
 	{
 		float heights[5] = {1.5, 0.5, 3, 10, 30};
+		if (preset < 0 || preset >= 5)
+			return heights[0];
 		return heights[preset];
 	}
 
