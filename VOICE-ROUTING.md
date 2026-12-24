@@ -1,5 +1,7 @@
 # Integrated Voice Volume Slider
 
+For signal propagation, equipment profiles and received voice processing, start with [Radio architecture](RADIO-ARCHITECTURE.md). This guide covers routing, listener controls and integration.
+
 ## Server feature switches
 
 The host creates `$profile:VoiceSliderServer.json` on first mission start. Edit the host's copy and restart the mission. The server replicates one integer with the game mode, including to late joiners. Use matching builds. Clients keep their own `VoiceSlider.json` preferences. Disabled controls ignore their saved values without deleting them.

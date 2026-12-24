@@ -1,5 +1,7 @@
 # Radio propagation experiment
 
+Start with [Radio architecture](RADIO-ARCHITECTURE.md) for current decisions, status and priorities. This notebook records [gameplay behavior](#gameplay-receiver-experiment), [separation tests](#separation-results-on-the-research-branch) and [Workbench diagnostics](#try-it). Lab settings and earlier measurements can differ from gameplay.
+
 The gameplay receiver runs independently of the `ENABLE_DIAG` tools. The diagnostic suite is available in Workbench. It predicts direct-path loss independently of native reception. Local previews use AI speech. **Receiver lab** can compare live EQ. **Signal lab** can also vary speech level, hiss and clipping on this listener's normal radio FX bus. Diagnostic overrides start off. Stock reach and tuning stay unchanged. A bounded equipment message adds network traffic during capture.
 
 ### Gameplay receiver experiment
@@ -37,11 +39,17 @@ Both endpoints probe for rooms or occupied vehicle roofs at most once per 400 ms
 
 Movement changes path power on the tuned frequency. Reforger still controls delivery. Paths with less than 2 m of horizontal separation use slant distance, a 1 m loss floor and zero terrain diffraction. Missing geometry without a fresh server estimate and unresolved overlaps bypass the envelope, preserving speech with the carrier off. Check ready and bypass counts before interpreting link quality. A 70 ms packet gap releases the controls at the next control tick. The idle graph defaults to zero carrier. New traffic can reclaim the bus within the 150 ms overlap window.
 
+### Delivery coverage check
+
+The open-ground reference uses the [ACRE2 guide](https://acre2.idi-systems.com/wiki/user/basic-concepts) for three comparisons. Use SEM 52 SL at 1 W (2–4 km), PRC-77 (3–5 km) and PRC-148/152 at 5 W (5–7 km). These are comparison sets. The guide rounds the PRC-77 to 4 W. The trial follows its 3.5 W initialization. All three modeled last-open samples above fall within the respective bands. This checks calibration only. Adding 8 dB of loss cannot establish an urban pass.
+
+Delivery must include every supported open link. A single counterexample fails that check. At 46 MHz, 1 W, two 1.5 m antennas and no obstructions, the [portable model](#portable-hardware-trial) gives −113 − 35 × log10(1500 / 3250) = **−101.25 dBm**. That is 11.75 dB above squelch at 1,500 m, outside the [stock PRC-68 transmitter limit](#what-reforger-supplies) of 1,300 m. This is a calculated coverage failure. It does not establish the required maximum radius or the cost of extending it.
+
 ### Separation results on the research branch
 
 In two-player Peer Tool checks using real inventory radios and silent scripted messages, the same path at 46 MHz produced +5.441 dB from PRC-68 to PRC-77 transmit power. A second matched pair using R-148 and R-107M transmitters produced +6.990 dB twice. At 3150 m the listener received a hardware report despite lacking the remote body. With a temporary 5 km TX limit the server supplied −136.543 dBm within 66–68 ms of that report in two queued trials. The field calculation closed squelch. These trials verify model inputs and the response to missing geometry. They do not test live voice at that distance.
 
-At 3150 m three 100-path moving batches per detail setting cost a median 30, 60 and 110 µs per path for caps of 64, 128 and 256 respectively, excluding messaging and audio. Repeated stationary poses required no additional terrain scans. At 32 MHz the idealized 1 W threshold to a 100 m antenna changed from 44.07 km to 17.99 km. Equal 1.5 m links are unchanged. A 108-case Workbench sweep over synthetic heights from 1.5 to 500 m including directly overhead paths had a maximum forward/reverse difference of 0.000027 dB. These are model checks. Actual moving aircraft, antenna patterns, radio horizon and transport still require validation.
+At 3150 m three 100-path moving batches per detail setting cost a median 30, 60 and 110 µs per path for caps of 64, 128 and 256 respectively, excluding messaging and audio. Repeating the last pose 1,000 times after each batch produced zero additional terrain scans in all nine runs. At 32 MHz the idealized 1 W threshold to a 100 m antenna changed from 44.07 km to 17.99 km. Equal 1.5 m links are unchanged. A 108-case Workbench sweep over synthetic heights from 1.5 to 500 m including directly overhead paths had a maximum forward/reverse difference of 0.000027 dB. These are model checks. Actual moving aircraft, antenna patterns, radio horizon and transport still require validation.
 
 A controlled 27-event Workbench test swept native Q from 0.070 to 0.960 with the same bank speech. Broadband variation without carrier was 11.002 dB in the original graph and 0.003 dB in the modeled graph. With carrier fixed at 0.48 it was 10.860 and 0.024 dB. The new graph was about 3.9 dB louder at high Q. Check peak headroom before release.
 
@@ -69,7 +77,9 @@ Earlier release test with the previous quality curve. In a separate local Peer T
 
 Four paired Workbench playbacks used a stock phrase and a deliberately lingering noise generator. Reopening noise after the phrase gave about −68 dBFS in the 1.5–3.2 kHz band from 2.47 to 2.80 seconds after onset. Keeping noise muted lowered that band by 8.2–10.7 dB, near ambient. This comparison isolates the drain period from microphone and network timing.
 
-The cap is four measured links. Mixed radios, unresolved overlaps or excess simultaneous callers return to native effects. Coincident signals on one dial and frequency use a shared collision envelope based on the margin between the two strongest estimated levels. It masks the mix during close contests and releases the penalty at 12 dB lead. For a marked sender whose direct speech gain is zero, a per-speaker adjustment also attenuates weaker same-channel transmissions. A 6 dB lead halves the weaker speaker's gain. A 12 dB lead silences it. Nearby speech keeps its own gain. Mixed direct and radio speakers therefore retain the shared collision treatment only. Direct speech, intercom and spectator routes retain their existing ownership.
+### Shared receiver limits
+
+The cap is four measured links. Mixed receiving dials or frequencies, unresolved links and overflow bypass the gameplay envelope. The isolated graph stays installed with stock EQ, unity speech and zero carrier. Native quality processing stays disconnected. Coincident signals on one dial and frequency use a shared collision envelope based on the margin between the two strongest estimated levels. It masks the mix during close contests and releases the penalty at 12 dB lead. For a marked sender whose direct speech gain is zero, a per-speaker adjustment also attenuates weaker same-channel transmissions. A 6 dB lead halves the weaker speaker's gain. A 12 dB lead silences it. Nearby speech keeps its own gain. Mixed direct and radio speakers therefore retain the shared collision treatment only. Direct speech, intercom and spectator routes retain their existing ownership.
 
 ### Voice processing comparison
 
@@ -203,7 +213,7 @@ A local Everon Play run captured 24 AI events through the Workbench output with 
 
 The [Utah VHF Society analog FM comparison](https://utahvhfs.org/dstar_codec_behavior.html) has more low-frequency voice energy than Stock EQ. [25th Infantry Division recordings](https://www.25thida.org/audio/) also include field noise and recording artifacts. Different microphones, words and playback hardware preclude a single target curve. Start with Patrol for a balance of voice body and consonant detail. Try Field FM first when intelligibility is the priority. Keep the original live EQ until caller tests justify a change.
 
-For game trials use Auto frequency, Hybrid with 128 cached intervals, 1.5 m handhelds, 1 W, flat antenna response and the 86 dB graded fade under the native ceiling. Use Solo without a competitor. For a paired preview compare Capture over a 0–12 dB advantage against Both voices. Keep additional losses and ground reflection off for this control. Only change one setting at a time. In embedded Play 400 direct filter assignments took 1 ms total with no failed writes. This measures control updates at millisecond timer resolution. It excludes audio processing and network cost. The 4 Hz panel skips writes for unchanged settings.
+To reproduce the earlier lab comparison, use Auto frequency, Hybrid with 128 cached intervals, 1.5 m handhelds, 1 W, flat antenna response and the 86 dB graded fade under the native ceiling. Gameplay FM uses the [power model](#portable-hardware-trial) independently of that ceiling. Use Solo without a competitor. For a paired preview compare Capture over a 0–12 dB advantage against Both voices. Keep additional losses and ground reflection off for this control. Only change one setting at a time. In embedded Play 400 direct filter assignments took 1 ms total with no failed writes. This measures control updates at millisecond timer resolution. It excludes audio processing and network cost. The 4 Hz panel skips writes for unchanged settings.
 
 ### Receiver families and signal lab
 
@@ -294,7 +304,7 @@ Ghidra on the dedicated server binary (SHA-256 prefix `38944c818993237b`) indica
 | `1405c94e0` | Computes 1 − distance² / range². Handles additional radio paths and retains higher quality on duplicate routes. |
 | `1405c9920` | Checks channel equality and radio network eligibility before forwarding the quality and frequency pair. |
 | `140282780` | Voice routing reaches the same candidate builder via `1405c94d0` and caches radio state. |
-| Client `1407edb10` | Resolves TransmissionQuality alongside VoN resources. Slider already uses stock Sounds/VON/Von.sig for noise, bit crushing and gain. |
+| Client `1407edb10` | Resolves TransmissionQuality alongside VoN resources. The earlier Slider graph used stock Sounds/VON/Von.sig for noise, bit crushing and gain. The [isolated graph](#gameplay-receiver-experiment) removes those quality inputs. |
 
 The 1.9.0.42 client (SHA-256 prefix `3a157961087761b1`) appears to cache a stream per speaker in `1402a1e90`. The stream constructor resolves TransmissionQuality at offset 0x50. In `1402a2ad0`, packet processing reaches `1407ee060` and `1407ee780`, which write the incoming quality to that audio source and cache it at 0x68. A later dispatch through `1402a42a0` receives the same value. This suggests the receive notification is late for changing that packet. The generated VoNComponent interface exposes no corresponding stream-quality setter. The existing per-body marker in GRAY_SpeakerGain has other owners and lacks a body outside replication. Leave native routing, the marker and the shared bus intact while testing independent controls.
 

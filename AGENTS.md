@@ -2,9 +2,12 @@
 
 Branch dev uses VoiceVolumeSliderDev (647C19ACB69E7915). The original Workshop addon ends in 7914. Never load both builds together. They share resources, classes and profile settings.
 
-Use `$reforger` and direct Reforger MCP calls. No computer control. Slider depends only on Reforger. Keep GC and ACE dependencies out. Read individual sections of `VOICE-ROUTING.md` as needed. Its older experiments include superseded behavior.
+Use `$reforger` and direct Reforger MCP calls. No computer control. Slider depends only on Reforger. Keep GC and ACE dependencies out.
 
 ## Where to start
+
+- **Radio simulation** — Start with [Radio architecture](RADIO-ARCHITECTURE.md) for propagation, hardware and voice processing. Keep decisions, priorities and [test status](RADIO-ARCHITECTURE.md#test-status) there. Grade performance and realism separately. Link each pass or failure to its test and scope in [Radio experiments](RADIO-PROPAGATION.md). Reopen affected results when behavior changes.
+- **Voice routing and integration** — Read the relevant section of [Voice routing](VOICE-ROUTING.md) for listener controls, vehicle communications, Babel and spectator behavior. Historical experiments in both references can describe superseded behavior.
 
 Files below are under `scripts/game` unless noted.
 
@@ -14,7 +17,7 @@ Files below are under `scripts/game` unless noted.
 - `GRAY_Language.c` defaults Babel off. Empty character lists inherit faction languages. Nonempty lists replace unless Add to faction languages is checked. GC Lobby limits Babel to matches. Spectators bypass it both ways. Avoid the legacy GC Babel graph.
 - `GRAY_SpectatorVoice.c` provides opt-in radio. Lobby owns phases, bodies and channel UI. Spectators hear living players. Living players must never hear spectator proximity speech.
 - `GRAY_VoiceTransmission.c` owns push-to-talk tones. Volume changes and spectator speech stay silent. GC Core suppresses ACE's separate cues when Slider is present. Outside Core, ACE controls its own sounds.
-- `Radio/` handles vehicle endpoints and background audio. Keep racks and intercom out of inventory. Relay bounded event data only while radio PTT is held, including mic silence. Clients play filtered samples. Unknown modded sounds have limited coverage.
+- `Radio/` also handles vehicle endpoints and background audio. Keep racks and intercom out of inventory. Relay bounded event data only while radio PTT is held, including mic silence. Clients play filtered samples. Unknown modded sounds have limited coverage.
 
 ## Verification
 
