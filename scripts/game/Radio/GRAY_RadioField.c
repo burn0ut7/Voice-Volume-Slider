@@ -79,6 +79,11 @@ class GRAY_FieldLink
 	bool RxRack;
 	float PowerMW = 1000;
 	float ExcessLoss;
+	float TxAGL;
+	float RxAGL;
+	float HeightGain;
+	protected float m_TxGround;
+	protected float m_RxGround;
 	int Detail = 1;
 	int Limit = 128;
 	float TunedMHz;
@@ -160,33 +165,52 @@ class GRAY_FieldLink
 	void Evaluate(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int cover, bool rack, int originCover = 0)
 	{
 		Ready = false;
+		bool txMoved = a[0] != LastTx[0] || a[2] != LastTx[2];
+		bool rxMoved = b[0] != LastRx[0] || b[2] != LastRx[2];
 		LastTx = a;
 		LastRx = b;
 		Separation = vector.Distance(a, b);
 		if (rack && cover == GRAY_RadioCover.ROOF)
 			cover = GRAY_RadioCover.OUTSIDE;
 		BuildingLoss = Math.Min(20, GRAY_FieldCover.Loss(cover) + GRAY_FieldCover.Loss(originCover));
-		vector span = a - b;
-		span[1] = 0;
-		if (KHz <= 0 || span.LengthSq() < 4)
+		if (KHz <= 0)
 			return;
 		StanceLoss = tilt;
-		bool moved = Path.NeedsTerrain(a, b, Limit, 2);
+		float tolerance = Math.Clamp(Separation * 0.02, 0.1, 2);
+		bool moved = Path.NeedsTerrain(a, b, Limit, tolerance);
 		if (moved)
 		{
 			Path.Sample(world, a, b, Limit, false);
+			m_TxGround = Path.Ground[0];
+			m_RxGround = Path.Ground[Path.Segments];
 			Reads++;
+		}
+		else
+		{
+			// A cached profile can start on a different contour. Moving one
+			// metre uphill should not look like extending a handheld aerial.
+			if (txMoved)
+				m_TxGround = world.GetSurfaceY(a[0], a[2]);
+			if (rxMoved)
+				m_RxGround = world.GetSurfaceY(b[0], b[2]);
 		}
 		float txY = a[1] + tx;
 		float rxY = b[1] + rx;
 		bool heights = Math.AbsFloat(Path.Source[1] - txY) > 0.05 || Math.AbsFloat(Path.Listener[1] - rxY) > 0.05;
 		if (moved || heights)
 			Path.Analyze(txY, rxY);
-		if (moved || heights || TunedMHz != KHz * 0.001)
+		bool retune = TunedMHz != KHz * 0.001;
+		if (moved || heights || retune)
 		{
 			TunedMHz = KHz * 0.001;
 			Path.Tune(TunedMHz);
-			ExcessLoss = GRAY_RadioHardware.Excess(Path.Distance, txY - Path.Ground[0], rxY - Path.Ground[Path.Segments]);
+		}
+		if (moved || heights || txMoved || rxMoved || retune)
+		{
+			TxAGL = txY - m_TxGround;
+			RxAGL = rxY - m_RxGround;
+			HeightGain = GRAY_RadioHardware.HeightGain(TunedMHz, TxAGL, RxAGL);
+			ExcessLoss = GRAY_RadioHardware.Excess(Path.Distance, HeightGain);
 		}
 		PowerMW = GRAY_RadioHardware.Milliwatts(TxModel);
 		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) - Path.Free - ExcessLoss - Path.Hybrid - StanceLoss - BuildingLoss;
@@ -540,16 +564,16 @@ class GRAY_RadioField
 #ifdef ENABLE_DIAG
 	void Export(float now)
 	{
-		string file = "$profile:RadioHardwareV2.csv";
+		string file = "$profile:RadioHardwareV3.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV2.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV3.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power,tx_agl_m,rx_agl_m,height_gain_db");
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
@@ -567,7 +591,12 @@ class GRAY_RadioField
 			line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,",row.Transmitter.State,Cover,row.BuildingLoss,row.Quality(Response.Digital),row.PowerMW,row.Measures,row.Transmitter.Probes,m_Receiver.Probes);
 			if (row.Ready)
 				line += row.ReceivedDbm.ToString();
-			outFile.WriteLine(line + "," + string.Format("%1,%2,%3,%4", GRAY_FieldLink.FM_SQUELCH, row.TxRack, row.RxRack, row.Limit) + "," + string.Format("%1", row.Remote));
+			line += string.Format(",%1,%2,%3,%4,%5", GRAY_FieldLink.FM_SQUELCH, row.TxRack, row.RxRack, row.Limit, row.Remote);
+			if (row.Ready && !row.Remote)
+				line += string.Format(",%1,%2,%3", row.TxAGL, row.RxAGL, row.HeightGain);
+			else
+				line += ",,,";
+			outFile.WriteLine(line);
 		}
 		outFile.Close();
 	}

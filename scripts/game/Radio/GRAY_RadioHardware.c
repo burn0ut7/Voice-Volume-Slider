@@ -74,12 +74,19 @@ class GRAY_RadioHardware
 
 	// Excess over free space at the 46 MHz reference, including portable pair losses.
 	// Fit 1 W / 3.25 km to -113 dBm. A 35 dB/decade total slope gives 5 W / 5.15 km.
-	// Keep frequency dependence in path.Free. Height uses both actual antenna AGLs.
-	static float Excess(float distance, float txAGL, float rxAGL)
+	// Borrow the rural mobile-height slope from ITU-R P.1546-6 (28b).
+	// Both ends share the 1.5 m reference so reversing the link is reciprocal.
+	// Freeze the slope at 30 MHz below the recommendation's frequency domain.
+	static float HeightGain(float mhz, float txAGL, float rxAGL)
+	{
+		float slope = 3.2 + 6.2 * Math.Log10(Math.Max(30, mhz));
+		float heightProduct = Math.Max(0.1, txAGL) * Math.Max(0.1, rxAGL);
+		return slope * Math.Log10(heightProduct / 2.25);
+	}
+
+	static float Excess(float distance, float heightGain)
 	{
 		float referenceFree = 20 * Math.Log10(4 * Math.PI * 3250 * 46 / 299.792458);
-		float heightProduct = Math.Max(0.1, txAGL) * Math.Max(0.1, rxAGL);
-		float heightGain = 20 * Math.Log10(heightProduct / 2.25);
 		return Math.Max(0, 143 - referenceFree + 15 * Math.Log10(Math.Max(1, distance) / 3250) - heightGain);
 	}
 }

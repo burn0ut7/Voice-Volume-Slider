@@ -108,6 +108,19 @@ class GRAY_RadioPath
 		Source[1] = tx;
 		Listener[1] = rx;
 		Distance = vector.Distance(Source, Listener);
+		// A vertical link has no horizontal diffraction profile. Keep its
+		// actual slant range and avoid division by a zero terrain step.
+		if (Step * Segments < 2)
+		{
+			TxHorizon = Segments;
+			RxHorizon = 0;
+			TxEffective = tx - Ground[0];
+			RxEffective = rx - Ground[Segments];
+			Primary = 0;
+			Secondary = 0;
+			Clearance = 0;
+			return;
+		}
 		float txSlope = (rx - tx) / Segments;
 		float rxSlope = -txSlope;
 		TxHorizon = Segments;
@@ -253,7 +266,18 @@ class GRAY_RadioPath
 	void Tune(float mhz)
 	{
 		Wavelength = 299.792458 / mhz;
-		Free = 20.0 * Math.Log10(4.0 * Math.PI * Distance / Wavelength);
+		Free = 20.0 * Math.Log10(4.0 * Math.PI * Math.Max(1, Distance) / Wavelength);
+		if (Step * Segments < 2)
+		{
+			Single = 0;
+			Extra = 0;
+			Hybrid = 0;
+			Deygout = 0;
+			Bullington = 0;
+			FresnelRatio = 0;
+			Mechanism = "Vertical";
+			return;
+		}
 		float v = m_fDominant / Math.Sqrt(Wavelength);
 		FresnelRatio = -v / Math.Sqrt(2.0);
 		Single = KnifeLoss(v);
