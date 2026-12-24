@@ -82,6 +82,47 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void Hardware(GRAY_RadioField field, float now)
+	{
+		if (!Begin(0, 244))
+			return;
+		Text(18, 12, "RADIO   /   LIVE HARDWARE", GOLD, 17, 1);
+		GRAY_FieldLink row;
+		if (field)
+		{
+			foreach (GRAY_FieldLink link : field.Links)
+			{
+				if (!row || link.Last > row.Last)
+					row = link;
+			}
+		}
+		if (!row)
+			Text(18, 54, "Waiting for a gameplay radio call", MUTED);
+		else
+		{
+			float age = now - row.Last;
+			string state = "LIVE";
+			if (age >= 70)
+				state = "LAST";
+			Text(317, 12, string.Format("%1   %2 ms", state, Math.Round(age)), BLUE);
+			Text(18, 44, string.Format("TX %1    %2 mW    /    RX %3    %4 MHz", GRAY_RadioHardware.Label(row.TxModel), row.PowerMW, GRAY_RadioHardware.Label(row.RxModel), row.KHz * 0.001));
+			if (row.Ready)
+			{
+				Text(18, 74, string.Format("%1 m    %2 dBm    margin %3 dB", Math.Round(row.Path.Distance), row.ReceivedDbm.ToString(-1, 1), (row.ReceivedDbm - GRAY_FieldLink.FM_SQUELCH).ToString(-1, 1)), BLUE);
+				Text(18, 103, string.Format("Free %1    ground %2    terrain %3    cover %4 dB", row.Path.Free.ToString(-1, 1), row.ExcessLoss.ToString(-1, 1), row.Path.Hybrid.ToString(-1, 1), row.BuildingLoss));
+				Text(18, 132, string.Format("Native %1    link %2    bus %3", row.Native.ToString(-1, 3), row.Quality(field.Response.Digital).ToString(-1, 3), field.Response.Input.ToString(-1, 3)), OPEN);
+			}
+			else
+				Text(18, 95, "Path unavailable    /    envelope bypassed", CLOSED);
+			Text(18, 164, string.Format("Intervals %1    scans %2    bypass %3    errors %4", row.Path.Segments, field.Scans, field.Fallback, field.Meter.Failed), MUTED);
+			if (!row.TxModel)
+				Text(18, 201, "TX unconfirmed    /    using 1 W reference", GOLD);
+			else
+				Text(18, 201, string.Format("TX rack %1    RX rack %2    active %3", row.TxRack, row.RxRack, field.Meter.Active), MUTED);
+		}
+		m_Canvas.SetDrawCommands(m_aCommands);
+	}
+
 	protected void RuleBar(float y, int rule, int selected, float q)
 	{
 		int color = WHITE;

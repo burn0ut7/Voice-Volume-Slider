@@ -105,10 +105,10 @@ class GRAY_RadioSignalBus
 			m_sPrefix = "GRAY_Air";
 			m_Resource = GRAY_RadioTimbre.AIR;
 		}
-		for (int i = 0; i < 3; i++)
-			m_aValue[i] = 1;
-		if (air)
-			m_aValue[1] = 0;
+		// Workbench can retain global controls across Play sessions. Never
+		// coalesce the first write against a presumed configuration default.
+		for (int i = 0; i < 4; i++)
+			m_aValue[i] = -1;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -131,6 +131,8 @@ class GRAY_RadioSignalBus
 	{
 		if (m_bAir && Tone != response.Profile)
 		{
+			for (int i = 0; i < 4; i++)
+				m_aValue[i] = -1;
 			Tone = response.Profile;
 			if (!GRAY_RadioTimbre.Apply(Tone, true, m_Meter))
 				return false;

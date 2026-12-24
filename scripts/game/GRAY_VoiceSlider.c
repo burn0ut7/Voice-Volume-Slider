@@ -95,6 +95,15 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Field.Observe(sender, dial, frequency, quality, GetGame().GetWorld().GetWorldTime());
 	}
 
+	void GRAY_Hardware(int sender, BaseTransceiver dial, int freq, int model, bool rack)
+	{
+		if (!m_FieldMode)
+			return;
+		if (!m_Field)
+			m_Field = new GRAY_RadioField();
+		m_Field.Hardware(sender, dial, freq, model, rack, GetGame().GetWorld().GetWorldTime());
+	}
+
 	protected void ResetField()
 	{
 		if (m_Field)
@@ -170,6 +179,9 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 		if (m_Field && m_Field.Busy)
 			m_Field.Update(body, now, field == 2);
+#ifdef ENABLE_DIAG
+		m_RadioDiagnostics.ShowHardware(m_Field, now);
+#endif
 		if (now >= m_NextMix)
 		{
 			m_NextMix = now + 75;

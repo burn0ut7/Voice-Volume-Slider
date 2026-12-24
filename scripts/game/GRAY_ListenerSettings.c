@@ -6,8 +6,9 @@ class GRAY_ListenerSettings
 	protected ref map<string, int> m_Levels = new map<string, int>();
 	int Direct = 100;
 	int Radio = 100;
-	// Older profiles have no fieldRadio key. An explicit zero still selects stock.
+	// Older profiles have no fieldRadio key. Zero disables the gameplay envelope.
 	int FieldRadio = 1;
+	int FieldDetail = 1;
 	int Spectator = 100;
 	int RadioTones = GRAY_RadioToneMode.SLIDER;
 
@@ -32,6 +33,8 @@ class GRAY_ListenerSettings
 		}
 
 		int value;
+		if (json.ReadValue("fieldDetail", value))
+			FieldDetail = Math.ClampInt(value, 0, 2);
 		if (json.ReadValue("fieldRadio", value))
 			FieldRadio = Math.ClampInt(value, 0, 2);
 		if (json.ReadValue("radioTones", value) && value >= GRAY_RadioToneMode.OFF && value <= GRAY_RadioToneMode.SLIDER)
@@ -118,6 +121,7 @@ class GRAY_ListenerSettings
 		json.WriteValue("direct", Direct);
 		json.WriteValue("radio", Radio);
 		json.WriteValue("fieldRadio", FieldRadio);
+		json.WriteValue("fieldDetail", FieldDetail);
 		json.WriteValue("spectator", Spectator);
 		json.WriteValue("radioTones", RadioTones);
 		json.WriteValue("players", keys);

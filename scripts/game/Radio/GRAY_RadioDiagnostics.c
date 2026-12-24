@@ -52,6 +52,8 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_EFFICIENCY,
 	GRAY_RADIO_SENSITIVITY,
 	GRAY_RADIO_FIELD,
+	GRAY_RADIO_FIELD_DETAIL,
+	GRAY_RADIO_FIELD_PANEL,
 	GRAY_RADIO_FIELD_SAVE,
 	GRAY_RADIO_MIC,
 	GRAY_RADIO_TREATMENT,
@@ -95,6 +97,24 @@ class GRAY_RadioDiagnostics
 	protected int m_iModel;
 	protected int m_iPanel;
 	protected int m_iLastMs;
+	protected bool m_FieldVisible;
+	protected float m_FieldNext;
+
+	void ShowHardware(GRAY_RadioField field, float now)
+	{
+		if (m_iMode || !DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL))
+		{
+			if (m_FieldVisible && !m_iMode)
+				m_Plot.Close();
+			m_FieldVisible = false;
+			return;
+		}
+		if (m_FieldVisible && now < m_FieldNext)
+			return;
+		m_FieldVisible = true;
+		m_FieldNext = now + 200;
+		m_Plot.Hardware(field, now);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_RadioDiagnostics()
@@ -102,6 +122,8 @@ class GRAY_RadioDiagnostics
 		string menu = "Radio propagation";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_LAB, menu, "GameCode");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay (Source off)", menu, "Profile,Off,Analog FM,Digital");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL, "", "Gameplay terrain", menu, "Profile,Economy 64,Balanced 128,High 256");
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL, "", "Live hardware (Source off)", menu);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE, "", "Save gameplay CSV", menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODE, "", "Source", menu, "Off,Pin here,Last receive,Look ahead");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_AHEAD, "", "Look ahead (m)", menu, "1000,250,500,2000,5000");
@@ -221,6 +243,8 @@ class GRAY_RadioDiagnostics
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_MODEL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_HOLD);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_AHEAD);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_MODE);
@@ -263,6 +287,8 @@ class GRAY_RadioDiagnostics
 		int mode = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODE);
 		if (mode != m_iMode)
 		{
+			if (m_FieldVisible)
+				m_Plot.Close();
 			EndSignal();
 			if (m_iMode == 2)
 				m_Receiver.EQ.Reset();

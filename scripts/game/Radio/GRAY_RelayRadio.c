@@ -208,10 +208,15 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 			return;
 
 		Delivered.Insert(id);
+		Forward(pc, node.Id(), index, freq);
+	}
+
+	protected void Forward(SCR_PlayerController pc, RplId receiverId, int index, int freq)
+	{
 		if (pc.AdmitRelayReturn(SentAt, GRAY_RelayBatch.Count(A, B, C, D)))
 		{
 			Forwarded++;
-			pc.ForwardRelay(Sender, node.Id(), index, freq, A, B, C, D);
+			pc.ForwardRelay(Sender, receiverId, index, freq, A, B, C, D);
 		}
 	}
 }

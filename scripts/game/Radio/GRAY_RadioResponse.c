@@ -42,13 +42,8 @@ class GRAY_RadioResponse
 	// Cache the answer when the receiver changes. Unknown receivers use Patrol.
 	static int Device(BaseTransceiver dial)
 	{
-		if (!dial || !dial.GetRadio())
-			return PATROL;
-		IEntity radio = dial.GetRadio().GetOwner();
-		if (!radio || !radio.GetPrefabData())
-			return PATROL;
-		string path = radio.GetPrefabData().GetPrefabName();
-		if (path.Contains("/Radio_R148") || path.Contains("/Radio_R107M"))
+		int model = GRAY_RadioHardware.Resolve(dial);
+		if (model == GRAY_RadioHardware.R148 || model == GRAY_RadioHardware.R107M)
 			return CLASSIC;
 		return PATROL;
 	}
