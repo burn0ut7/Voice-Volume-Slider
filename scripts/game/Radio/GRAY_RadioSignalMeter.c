@@ -139,11 +139,14 @@ class GRAY_RadioSignalBus
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool Restore()
+	bool Restore(bool quiet = false)
 	{
 		bool ok = Set(0, "Voice", 1);
 		ok = Set(3, "Mic", 0) && ok;
-		ok = Set(1, "Noise", 1) && ok;
+		if (quiet)
+			ok = Set(1, "Noise", 0) && ok;
+		else
+			ok = Set(1, "Noise", 1) && ok;
 		ok = Set(2, "Clip", 1) && ok;
 		if (m_bAir && Tone >= 0)
 		{

@@ -6,7 +6,8 @@ class GRAY_ListenerSettings
 	protected ref map<string, int> m_Levels = new map<string, int>();
 	int Direct = 100;
 	int Radio = 100;
-	int FieldRadio;
+	// Older profiles have no fieldRadio key. An explicit zero still selects stock.
+	int FieldRadio = 1;
 	int Spectator = 100;
 	int RadioTones = GRAY_RadioToneMode.SLIDER;
 

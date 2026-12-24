@@ -38,11 +38,11 @@ class GRAY_RadioPath
 
 	//------------------------------------------------------------------------------------------------
 	// Use only horizontal movement to invalidate the sampled profile.
-	bool NeedsTerrain(vector start, vector end, int limit)
+	bool NeedsTerrain(vector start, vector end, int limit, float tolerance = 1)
 	{
 		start[1] = 0;
 		end[1] = 0;
-		return limit != m_iLimit || vector.DistanceSq(start, m_vStart) >= 1 || vector.DistanceSq(end, m_vEnd) >= 1;
+		return limit != m_iLimit || vector.DistanceSq(start, m_vStart) >= tolerance * tolerance || vector.DistanceSq(end, m_vEnd) >= tolerance * tolerance;
 	}
 
 	//------------------------------------------------------------------------------------------------

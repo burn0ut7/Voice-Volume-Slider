@@ -290,7 +290,7 @@ class GRAY_RadioSignal
 			Live = true;
 			m_bOverlap = false;
 		}
-		if (count > 1 || trials.UntrackedUntil > now || row.State != "Ready")
+		if (count > 1 || trials.UntrackedUntil > now)
 		{
 			if (!m_bOverlap)
 			{
@@ -316,8 +316,14 @@ class GRAY_RadioSignal
 		GRAY_RadioTrial link = row;
 		if (row == m_Latest)
 			link = m_CurrentPath;
-		float q = GRAY_RadioReceiver.GradedAt(link, Budget, row.CurrentQ);
+		float q = row.CurrentQ;
+		if (!Envelope.Digital)
+			q = GRAY_FieldLink.Analog(q);
+		if (row.State == "Ready")
+			q = GRAY_RadioReceiver.GradedAt(link, Budget, q);
 		Status = "Live link";
+		if (row.State != "Ready")
+			Status = "Native Q";
 		Advance(trials, m_Air, q, false);
 	}
 
@@ -400,16 +406,18 @@ class GRAY_RadioSignal
 			return;
 		m_fNext = now + GRAY_RadioResponse.STEP;
 		GRAY_RadioTrial row = trials.LastObserved;
-		if (Live && (!Armed || !row || !row.Dial || now - row.Last >= 150))
+		if (Live && (!Armed || !row || !row.Dial || now - row.Last >= 70))
 		{
 			Live = false;
-			if (!m_Air.Restore())
+			if (!m_Air.Restore(Armed))
 				Fail(trials);
 			else
 				Status = "Call ended";
 		}
-		if ((row && now - row.Last < 150) || Meter.Active > 0)
+		if (row && now - row.Last < 70)
 			Receive(trials, row, now);
+		else if (Meter.Active > 0)
+			Meter.Count(0);
 	}
 	//------------------------------------------------------------------------------------------------
 	protected bool ExportTrace(float now, string tone, string mode)

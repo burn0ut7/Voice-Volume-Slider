@@ -92,6 +92,8 @@ class GRAY_RadioResponse
 	{
 		if (Digital)
 			return 0.26;
+		if (Treatment)
+			return 0.045;
 		return 0.11;
 	}
 
@@ -100,6 +102,8 @@ class GRAY_RadioResponse
 	{
 		if (Digital)
 			return 0.14;
+		if (Treatment)
+			return 0.018;
 		return 0.055;
 	}
 
@@ -227,15 +231,17 @@ class GRAY_RadioResponse
 			}
 			float wave = m_fTexture;
 			float flutter = rough * wave;
-			Voice = attack * Math.Min(1, Math.Sqrt(m_fLevel / 0.65)) * (1 - 0.28 * Math.AbsFloat(flutter));
+			Voice = attack * Math.Min(1, Math.Sqrt(m_fLevel / 0.82)) * (1 - 0.28 * Math.AbsFloat(flutter));
 			Noise = hiss * (0.10 + rough * (2.20 + wave * 0.70));
+			// Soften the last few metres ahead of native delivery cutoff.
+			Noise *= Math.Clamp(m_fLevel / 0.12, 0, 1);
 			Clip = Math.Clamp(Clip + 0.08 * flutter, 0, 1);
 		}
-		if (SquelchFX && m_iSince < 50)
+		if (SquelchFX && m_iSince < 50 && Input > 0.12)
 			Noise += hiss * 4.0 * (1 - m_iSince / 50.0);
 		if (m_iBelow)
 		{
-			if (SquelchFX)
+			if (SquelchFX && m_fLevel > 0.04)
 				Noise += hiss * 5.5 * (1 - m_iBelow / 100.0);
 			Voice *= 1 - m_iBelow * 0.01;
 			Noise *= 1.15;
