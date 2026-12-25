@@ -69,10 +69,10 @@ class GRAY_FieldLink
 	float Native;
 	float Last;
 	float Due;
-	// ACRE2 PRC-77 receiver window and default squelch (-116 + 3).
-	static const float FM_MIN = -118;
-	static const float FM_MAX = -50;
-	static const float FM_SQUELCH = -113;
+	// Noise in the receiver in ordinary countryside, in dBm.
+	float Base = -116;
+	// Gain of both antennas over the pair in the distance fit, in dB.
+	float Antennas;
 	// 0 is the original Hybrid ridge fit. 1 is the Site model with ground height
 	// above the surroundings, delta-Bullington terrain, woods and towns.
 	static const int HYBRID = 0;
@@ -224,7 +224,7 @@ class GRAY_FieldLink
 		StanceLoss = tilt;
 		float tolerance = Math.Clamp(Separation * 0.02, 0.1, 2);
 		// At the FM fringe a one-metre step can move the path across squelch.
-		if (Math.AbsFloat(ReceivedDbm + Real.Total - FM_SQUELCH) <= 3)
+		if (Math.AbsFloat(ReceivedDbm + Real.Total - Squelch()) <= 3)
 			tolerance = Math.Min(tolerance, 1);
 		int model = Model;
 		bool moved = model != m_Used || Path.NeedsTerrain(a, b, Limit, tolerance, false);
@@ -265,7 +265,9 @@ class GRAY_FieldLink
 				TerrainLoss = Path.Site;
 		}
 		PowerMW = GRAY_RadioHardware.Milliwatts(TxModel);
-		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) - Path.Free - ExcessLoss - TerrainLoss - StanceLoss - BuildingLoss;
+		Antennas = GRAY_RadioHardware.PAIR_LOSS - GRAY_RadioHardware.Whip(TxModel, TxRack) - GRAY_RadioHardware.Whip(RxModel, RxRack);
+		Base = GRAY_RadioHardware.Thermal(RxModel) + GRAY_RadioRealism.Usual(TunedMHz, RxModel, RxRack);
+		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) + Antennas - Path.Free - ExcessLoss - TerrainLoss - StanceLoss - BuildingLoss;
 		Ready = true;
 	}
 
@@ -275,24 +277,56 @@ class GRAY_FieldLink
 		return x * x * (3 - 2 * x);
 	}
 
-	// ACRE2 sys_signal maps received dBm linearly across the radio window.
-	// Apply the PRC-77 squelch separately. See RADIO-PROPAGATION.md.
-	static float Analog(float dbm)
+	//------------------------------------------------------------------------------------------------
+	// Received level that opens this receiver in ordinary countryside, in dBm.
+	float Squelch()
 	{
-		if (dbm < FM_SQUELCH)
-			return 0;
-		return Math.Clamp((dbm - FM_MIN) / (FM_MAX - FM_MIN), 0, 1);
+		return Base + GRAY_RadioHardware.OpenAt(RxModel);
 	}
 
-	float Quality(bool digital = false)
+	//------------------------------------------------------------------------------------------------
+	// Clarity of the voice out of this receiver, from 0 to 1. The squelch follows the signal over
+	// noise, so another transmitter can hold it open while it drowns the voice.
+	float Quality(bool digital = false, float lead = 200)
 	{
 		// Isolated bench. An unresolved link cannot establish power.
 		if (!Ready)
 			return 0;
-		if (!digital)
-			return Analog(ReceivedDbm + Real.Total);
+		float level = ReceivedDbm + Real.Total;
 		// The optional digital demo uses the same RF link, with a steeper decode curve.
-		return Fade(ReceivedDbm + Real.Total - FM_SQUELCH);
+		if (digital)
+			return Fade(level - Squelch());
+		return Clarity(level - Base, TxModel, RxModel, lead);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float Clarity(float carrier, int txModel, int rxModel, float lead = 200)
+	{
+		if (carrier < GRAY_RadioHardware.OpenAt(rxModel))
+			return 0;
+		float voice = GRAY_RadioHardware.Voice(carrier, txModel, rxModel, lead);
+		if (voice < GRAY_RadioHardware.BURIED)
+			return 0;
+		return Math.Clamp(voice / GRAY_RadioHardware.CLEAN, 0, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Two PRC-68s in ordinary countryside at 46 MHz, for the listening benches.
+	static float ReferenceNoise()
+	{
+		return GRAY_RadioHardware.Thermal(GRAY_RadioHardware.PRC68) + GRAY_RadioRealism.Usual(46, GRAY_RadioHardware.PRC68, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float ReferenceSquelch()
+	{
+		return ReferenceNoise() + GRAY_RadioHardware.OpenAt(GRAY_RadioHardware.PRC68);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float Analog(float dbm)
+	{
+		return Clarity(dbm - ReferenceNoise(), GRAY_RadioHardware.PRC68, GRAY_RadioHardware.PRC68);
 	}
 }
 
@@ -636,16 +670,18 @@ class GRAY_RadioField
 	protected float Strongest(BaseTransceiver dial, int freq, float now)
 	{
 		float most = GRAY_RivalMessage.SILENT;
+		// The server does not know this set, so it assumes the reference one.
+		float antenna = GRAY_RadioHardware.Whip(GRAY_RadioHardware.UNKNOWN, false) - GRAY_RadioHardware.Whip(GRAY_RadioHardware.Resolve(dial), GRAY_VehicleEndpoint.From(dial) != null);
 		foreach (GRAY_Rival item : m_aRivals)
 		{
 			if (item.Dial == dial && item.KHz == freq && now < item.Expires)
-				most = Math.Max(most, item.Dbm - GRAY_FieldCover.Loss(Cover));
+				most = Math.Max(most, item.Dbm + antenna - GRAY_FieldCover.Loss(Cover));
 		}
 		return most;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// An FM receiver follows the stronger signal. A call 6 dB below a rival is gone.
+	// Only for the digital demo. FM works from the hardware in GRAY_RadioHardware.Voice.
 	static float Drown(float lead)
 	{
 		return Capture(lead) * Math.Clamp(1 + lead / 6, 0, 1);
@@ -847,19 +883,21 @@ class GRAY_RadioField
 				else
 					caller.Reception.Lead = caller.ReceivedDbm + caller.Real.Power - top;
 			}
-			q *= Capture(Lead);
 		}
 		float foreign = Strongest(best.Dial, best.KHz, now);
 		if (foreign > GRAY_RivalMessage.SILENT)
 		{
 			foreign = top - foreign;
-			q *= Drown(foreign);
 			if (foreign < best.Reception.Lead)
 			{
 				best.Reception.Lead = foreign;
 				best.Reception.Foreign = true;
 			}
 		}
+		if (!digital)
+			q = best.Quality(false, best.Reception.Lead);
+		else if (best.Reception.Lead < GRAY_LinkReport.ALONE)
+			q *= Drown(best.Reception.Lead);
 		float signal = best.ReceivedDbm + best.Real.Power;
 		int ms = Math.ClampInt(now - m_Tick, 0, 100);
 		m_Tick = now;
@@ -901,7 +939,7 @@ class GRAY_RadioField
 			line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,",row.Transmitter.State,Cover,row.BuildingLoss,row.Quality(Response.Digital),row.PowerMW,row.Measures,row.Transmitter.Probes,m_Receiver.Probes);
 			if (row.Ready)
 				line += row.ReceivedDbm.ToString();
-			line += string.Format(",%1,%2,%3,%4,%5", GRAY_FieldLink.FM_SQUELCH, row.TxRack, row.RxRack, row.Limit, row.Remote);
+			line += string.Format(",%1,%2,%3,%4,%5", row.Squelch(), row.TxRack, row.RxRack, row.Limit, row.Remote);
 			if (row.Ready)
 				line += string.Format(",%1,%2,%3", row.TxAGL, row.RxAGL, row.HeightGain) + string.Format(",%1,%2,%3,%4,%5", GRAY_FieldLink.Model, row.Path.Woods, row.Path.Town, row.Path.TxClear, row.Path.RxClear) + string.Format(",%1,%2", row.Path.WaterGain, row.Path.Submerged);
 			else

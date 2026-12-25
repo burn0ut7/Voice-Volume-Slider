@@ -114,7 +114,7 @@ class GRAY_RadioPlot
 			}
 			else if (row.Ready)
 			{
-				Text(18, 74, string.Format("%1 m    %2 dBm    margin %3 dB", Math.Round(row.Path.Distance), row.ReceivedDbm.ToString(-1, 1), (row.ReceivedDbm - GRAY_FieldLink.FM_SQUELCH).ToString(-1, 1)), BLUE);
+				Text(18, 74, string.Format("%1 m    %2 dBm    margin %3 dB", Math.Round(row.Path.Distance), row.ReceivedDbm.ToString(-1, 1), (row.ReceivedDbm - row.Squelch()).ToString(-1, 1)), BLUE);
 				Text(18, 103, string.Format("Free %1    ground %2    terrain %3    cover %4 dB", row.Path.Free.ToString(-1, 1), row.ExcessLoss.ToString(-1, 1), row.TerrainLoss.ToString(-1, 1), row.BuildingLoss));
 				Text(18, 132, string.Format("Native %1    link %2    bus %3", row.Native.ToString(-1, 3), row.Quality(field.Response.Digital).ToString(-1, 3), field.Response.Input.ToString(-1, 3)), OPEN);
 			}
@@ -434,7 +434,7 @@ class GRAY_RadioPlot
 		float level = link.ReceivedDbm + real.Total;
 		int color = CLOSED;
 		string state = "CLOSED";
-		if (level >= GRAY_FieldLink.FM_SQUELCH)
+		if (level >= link.Squelch())
 		{
 			color = OPEN;
 			state = "OPEN";
@@ -471,9 +471,9 @@ class GRAY_RadioPlot
 				int index = (probe.Cursor + GRAY_RadioRealismProbe.HISTORY - probe.Samples + i) % GRAY_RadioRealismProbe.HISTORY;
 				float x = 498 - (probe.Samples - 1 - i) * 4;
 				base.m_Vertices.Insert(x);
-				base.m_Vertices.Insert(Math.Clamp(367 - (probe.Base[index] - GRAY_FieldLink.FM_SQUELCH) * 2.1, 303, 431));
+				base.m_Vertices.Insert(Math.Clamp(367 - (probe.Base[index] - link.Squelch()) * 2.1, 303, 431));
 				total.m_Vertices.Insert(x);
-				total.m_Vertices.Insert(Math.Clamp(367 - (probe.Level[index] - GRAY_FieldLink.FM_SQUELCH) * 2.1, 303, 431));
+				total.m_Vertices.Insert(Math.Clamp(367 - (probe.Level[index] - link.Squelch()) * 2.1, 303, 431));
 			}
 		}
 		Text(18, 441, "Last 6 s    /    red line is squelch    /    gold is terrain only", MUTED, 15);

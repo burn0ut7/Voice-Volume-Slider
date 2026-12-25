@@ -203,9 +203,6 @@ class GRAY_RadioRealism
 	// Waves come in mirrored pairs, so swapping the ends gives the same fade.
 	static const int PAIRS = 6;
 	static const float DEEPEST = -30;
-	// Receiver's own noise figure, and the loss that hides outside noise from a short whip.
-	static const float SET_NOISE = 8;
-	static const float WHIP_LOSS = 14;
 	// Every effect's size in dB, worked out even while its switch is off in the panel.
 	float Fade;
 	float Bounce;
@@ -301,7 +298,7 @@ class GRAY_RadioRealism
 			if (Echo.Loss < GRAY_RadioBounce.NONE)
 			{
 				// A reflection can bypass the ridge, but still has to reach both antennas.
-				float echo = GRAY_RadioHardware.PowerDbm(link.PowerMW) - Echo.Loss - link.StanceLoss - link.BuildingLoss;
+				float echo = GRAY_RadioHardware.PowerDbm(link.PowerMW) + link.Antennas - Echo.Loss - link.StanceLoss - link.BuildingLoss;
 				if (link.Path.UseSite)
 					echo -= link.Path.Woods + link.Path.Town + link.Path.Submerged;
 				Bounce = 10 * Math.Log10(1 + Math.Pow(10, Math.Clamp((echo - direct) * 0.1, -9, 9)));
@@ -321,7 +318,7 @@ class GRAY_RadioRealism
 				m_vHeard = rx;
 				m_fHeardMHz = mhz;
 				Town = TownAt(world, rx, m_iTownWait);
-				m_fLocalNoise = NoiseOf(mhz, Town);
+				m_fLocalNoise = NoiseOf(mhz, Town, link.RxModel, link.RxRack);
 			}
 			Noise = m_fLocalNoise;
 		}
@@ -330,16 +327,16 @@ class GRAY_RadioRealism
 			if (!Ear)
 				Ear = new GRAY_RadioStatic();
 			Ear.Listen(mhz, rx);
-			float added = Ear.Added();
+			float added = Ear.Added(GRAY_RadioHardware.Whip(link.RxModel, link.RxRack));
 			if (added > 0)
 			{
-				float quiet = Usual(mhz);
+				float quiet = Usual(mhz, link.RxModel, link.RxRack);
 				if (Noises)
 					quiet += Noise;
 				Static = Rise(quiet, added);
 			}
 			if (GRAY_RadioSky.Storms)
-				Pulse = Ear.Crash;
+				Pulse = Ear.Heard(link.RxModel, link.RxRack);
 		}
 		if (GRAY_RadioSky.Weather)
 			Power += Air;
@@ -358,9 +355,9 @@ class GRAY_RadioRealism
 
 	//------------------------------------------------------------------------------------------------
 	// Noise floor in ordinary countryside, in dB over thermal noise.
-	static float Usual(float mhz)
+	static float Usual(float mhz, int model, bool rack)
 	{
-		return Floor(mhz, 67.2 - 27.7 * Math.Log10(mhz));
+		return Floor(mhz, 67.2 - 27.7 * Math.Log10(mhz), model, rack);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -585,7 +582,7 @@ class GRAY_RadioRealism
 	//------------------------------------------------------------------------------------------------
 	// Extra receiver noise over ordinary countryside, from the man-made and galactic medians in
 	// ITU-R P.372. Which density counts as which kind of place is a guess.
-	static float NoiseOf(float mhz, float town)
+	static float NoiseOf(float mhz, float town, int model, bool rack)
 	{
 		float decade = Math.Log10(mhz);
 		float quiet = 53.6 - 28.6 * decade;
@@ -599,14 +596,17 @@ class GRAY_RadioRealism
 			outside = Math.Lerp(rural, homes, (town - 0.1) * 5);
 		else
 			outside = Math.Lerp(homes, city, Math.Min(1, (town - 0.3) * 5));
-		return Floor(mhz, outside) - Floor(mhz, rural);
+		return Floor(mhz, outside, model, rack) - Floor(mhz, rural, model, rack);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static float Floor(float mhz, float outside)
+	protected static float Floor(float mhz, float outside, int model, bool rack)
 	{
+		// A short whip hides outside noise as much as it hides the call.
+		float whip = GRAY_RadioHardware.Whip(model, rack);
+		float own = GRAY_RadioHardware.Figure(model);
 		float sky = 52 - 23 * Math.Log10(mhz);
-		return 10 * Math.Log10(Math.Pow(10, SET_NOISE * 0.1) + Math.Pow(10, (outside - WHIP_LOSS) * 0.1) + Math.Pow(10, (sky - WHIP_LOSS) * 0.1));
+		return 10 * Math.Log10(Math.Pow(10, own * 0.1) + Math.Pow(10, (outside - whip) * 0.1) + Math.Pow(10, (sky - whip) * 0.1));
 	}
 
 	//------------------------------------------------------------------------------------------------

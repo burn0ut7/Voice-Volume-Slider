@@ -3,8 +3,6 @@
 // See RADIO-PROPAGATION.md#what-the-model-reports.
 class GRAY_LinkReport
 {
-	// Thermal noise in a 25 kHz channel.
-	static const float THERMAL = -130;
 	static const float ALONE = 200;
 	// Wanted signal at the set with fading, and everything it has to beat, in dBm.
 	float Signal;
@@ -50,7 +48,7 @@ class GRAY_LinkReport
 		if (GRAY_RadioRealism.Fading)
 			fade = real.Fade;
 		Signal = link.ReceivedDbm + real.Power + fade;
-		Floor = THERMAL + GRAY_RadioRealism.Usual(mhz);
+		Floor = link.Base;
 		if (GRAY_RadioRealism.Noises)
 			Floor += real.Noise;
 		if (GRAY_RadioSky.Storms)

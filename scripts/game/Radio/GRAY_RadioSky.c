@@ -277,12 +277,21 @@ class GRAY_RadioStatic
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Lightning as this receiver gets it. Crackle() describes a 25 kHz set on a 14 dB whip.
+	float Heard(int model, bool rack)
+	{
+		if (Crash <= NONE)
+			return NONE;
+		return Crash + WHIP_LOSS - GRAY_RadioHardware.Whip(model, rack) + 10 * Math.Log10(GRAY_RadioHardware.BAND[model] / 25);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Rain noise power reaching the set, over thermal noise.
-	float Added()
+	float Added(float whip)
 	{
 		if (Drops <= NONE)
 			return 0;
-		return Math.Pow(10, (Drops - WHIP_LOSS) * 0.1);
+		return Math.Pow(10, (Drops - whip) * 0.1);
 	}
 
 	//------------------------------------------------------------------------------------------------

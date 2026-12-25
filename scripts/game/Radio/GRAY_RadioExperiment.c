@@ -287,8 +287,8 @@ class GRAY_RadioExperiment
 		if (Gameplay)
 		{
 			Reserve = 0;
-			Sensitivity = GRAY_FieldLink.FM_SQUELCH;
-			Threshold = GRAY_FieldLink.FM_SQUELCH;
+			Sensitivity = GRAY_FieldLink.ReferenceSquelch();
+			Threshold = GRAY_FieldLink.ReferenceSquelch();
 		}
 		float carriers[5] = {-200, -85, -70, -55, -40};
 		RivalPower = carriers[Rival];

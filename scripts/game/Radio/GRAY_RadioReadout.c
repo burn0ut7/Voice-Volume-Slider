@@ -118,7 +118,7 @@ class GRAY_RadioReadout
 			m_fDbm = heard.ReceivedDbm + heard.Real.Total;
 			m_sWord = Word(m_fQuality, field.Response.Open, m_iColor);
 			m_Reception = heard.Reception;
-			if (m_Reception.Foreign && !field.Response.Open && m_fDbm >= GRAY_FieldLink.FM_SQUELCH)
+			if (m_Reception.Foreign && !field.Response.Open && heard.Quality(false) > 0)
 				m_sWord = "DROWNED OUT";
 			Explain(heard, m_fQuality, field.Response.Digital);
 			if (now < m_fStrikeUntil)
@@ -164,20 +164,18 @@ class GRAY_RadioReadout
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Steps under half a hundredth of quality would read 0.00, so they join the remainder.
+	// Tiny steps join the remainder.
 	protected void Step(string cause, float db, bool digital, bool always = false)
 	{
 		if (!always && Math.AbsFloat(db) < 0.35)
 			return;
-		string mark;
-		if (!digital)
-			mark = Signed(db / (GRAY_FieldLink.FM_MAX - GRAY_FieldLink.FM_MIN), 2);
-		Add(cause, db, mark);
+		Add(cause, db, "");
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Walks from a perfect signal down to the one received. The steps in dB add up to the
-	// strength shown, whichever terrain model is in use.
+	// Walks from the weakest signal this receiver hears perfectly to the one received. The steps
+	// in dB add up whichever terrain model is in use. FM clarity is far from linear in dB, so the
+	// quality lost is shared among the steps that hurt, by size.
 	void Explain(GRAY_FieldLink row, float final, bool digital)
 	{
 		Causes.Clear();
@@ -187,13 +185,15 @@ class GRAY_RadioReadout
 		GRAY_RadioRealism real = row.Real;
 		// Flat open ground, both players standing, 1 W.
 		float open = GRAY_RadioHardware.Excess(path.Distance, 0);
-		float range = 30 - GRAY_FieldLink.FM_MAX - path.Free - open;
+		float perfect = row.Base + GRAY_RadioHardware.CleanAt(row.RxModel);
+		float range = 30 - perfect - path.Free - open;
 		string far = " (" + Math.Round(row.Separation).ToString() + " m)";
 		if (range > 0)
 			Step("Close range" + far, range, digital, true);
 		else
 			Step("Distance" + far, range, digital, true);
 		Step("Radio power (" + (row.PowerMW * 0.001).ToString(-1, 1) + " W)", GRAY_RadioHardware.PowerDbm(row.PowerMW) - 30, digital);
+		Step("Antennas on both radios", row.Antennas, digital);
 		float hills = row.TerrainLoss;
 		float height = open - row.ExcessLoss;
 		if (path.UseSite)
@@ -233,18 +233,30 @@ class GRAY_RadioReadout
 		if (GRAY_RadioRealism.Lobes)
 			Step("Aircraft ground bounce", real.Lobe, digital);
 		float dbm = row.ReceivedDbm + real.Total;
-		float rest = dbm - GRAY_FieldLink.FM_MAX;
+		float rest = dbm - perfect;
 		foreach (float step : Steps)
 			rest -= step;
 		Step("Small effects together", rest, digital);
 		if (digital)
 			return;
-		float raw = (dbm - GRAY_FieldLink.FM_MIN) / (GRAY_FieldLink.FM_MAX - GRAY_FieldLink.FM_MIN);
-		if (dbm < GRAY_FieldLink.FM_SQUELCH)
-			Add("Too weak: adds to " + raw.ToString(-1, 2) + ", radio opens at 0.07", 0, "");
-		else if (raw > 1.005)
-			Add(SPARE, 0, Signed(1 - raw, 2));
-		float clash = final - row.Quality(false);
+		float alone = row.Quality(false);
+		float hurt = 0;
+		foreach (float loss : Steps)
+			hurt += Math.Max(0, -loss);
+		if (hurt > 0 && alone < 0.995)
+		{
+			for (int i = 0; i < Steps.Count(); i++)
+			{
+				if (Steps[i] < 0)
+					Marks[i] = Signed((1 - alone) * Steps[i] / hurt, 2);
+			}
+		}
+		float over = dbm - row.Squelch();
+		if (over < 0)
+			Add("Too weak for this radio by " + (-over).ToString(-1, 1) + " dB", 0, "");
+		else if (dbm > perfect + 1)
+			Add(SPARE, dbm - perfect, "");
+		float clash = final - alone;
 		if (clash < -0.005)
 		{
 			string who = "Someone talking over it";

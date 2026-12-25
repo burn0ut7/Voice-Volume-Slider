@@ -10,7 +10,7 @@ Analog FM is the default for normal radio traffic when the listener has no saved
 
 **Save gameplay CSV** appends numeric snapshots to `RadioHardwareV9.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. On an estimated link, `predicted_tx` is 1 and `tx_sample_age_ms` gives the age at the last path calculation. Geometry is estimated from the same sample. No coordinates are written.
 
-Gameplay FM follows ACRE2's [power normalization](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_signal/fnc_handleSignalReturn.sqf) and [PRC-77 receiver window](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/CfgAcreRadios.hpp). Use clamp((received dBm + 118) / 68, 0, 1). The [default setting of 3](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_initializeRadio.sqf) gives a [squelch threshold](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_handleMultipleTransmissions.sqf) of −113 dBm. Below that, feed zero to the existing short gate. The slider holds speech gain while open and scales the existing noise source with [ACRE2's inverse quality term](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterRadio.cpp), 1.25 minus smoothed quality. Native quality is recorded for comparison only. The isolated graph keeps language processing and removes the stock quality-driven gain, crusher and noise controls. The separate Signal lab retains its selectable budget experiments.
+Gameplay FM works out how clear the voice is from [each radio's published figures](#radio-hardware). Below the squelch, feed zero to the existing short gate. The slider holds speech gain while open and scales the existing noise source with [ACRE2's inverse quality term](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterRadio.cpp), 1.25 minus smoothed quality. Native quality is recorded for comparison only. The isolated graph keeps language processing and removes the stock quality-driven gain, crusher and noise controls. The separate Signal lab retains its selectable budget experiments.
 
 **Live hardware (Source off)** shows the most recent call, its age, TX and RX model, power, estimated level, terrain, controls and fallback counts. The panel refreshes at 5 Hz when enabled. TX Proxy means the receiver lacks a recognized model. **Predicted TX** marks a missing remote body. Compare sample age with the terrain and signal panels, and watch for an unavailable path when the sample expires. A missing equipment hint uses a 1 W estimate only when the body is present.
 
@@ -57,18 +57,51 @@ During capture the sender checks for changes at most every 250 ms on the same di
 
 A listener uses the replicated body whenever available. Otherwise it advances the last reported position by velocity for up to 1.25 s, accounting for packet age. It blends errors up to 40 m away over 250 ms and accepts larger jumps immediately. Aerials near ground follow local terrain. The normal measurement cadence, cover, weather, effects and receiver apply. Samples expire at 2.5 s. Missing geometry bypasses the envelope, so intelligibility cannot provide confidentiality. There is no power request or per-listener terrain queue on the server.
 
-### Portable hardware trial
+### Radio hardware
+
+[GRAY_RadioHardware](scripts/game/Radio/GRAY_RadioHardware.c) holds one row of figures per set. The sender supplies power, whip and deviation. The receiver supplies whip, sensitivity, bandwidth and squelch. An unknown or modded set counts as a PRC-68.
+
+| Set | Power | Whip | Sensitivity | Bandwidth / test deviation | Squelch opens at |
+| --- | ---: | ---: | --- | --- | --- |
+| PRC-68 | 1 W | 0.71 m | 0.5 µV for 10 dB SINAD | 30 / *9* kHz | 0.5 µV |
+| PRC-77 | 2 W | 0.91 m | 0.5 µV for 10 dB SINAD | 30 / *7.2* kHz | *10 dB SINAD* |
+| R-148 | 1 W | 1.5 m | 1.5 µV for *20 dB* | *16 / 5* kHz | *none* |
+| R-107M | 5 W | 1.5 m | 1.5 µV for 10:1 | *16* / 5 kHz | none |
+| RF-10 | 1 W | 1.5 m | 0.5 µV for 12 dB SINAD | *22* / 5 kHz | *12 dB SINAD* |
+
+*Italic* figures were not found and are inferred. Bandwidths follow Carson's rule from the largest deviation, test deviations are 60% of the largest, and the R-148 borrows from the R-107M. A squelch level not found is set to the rated sensitivity.
+
+- **PRC-68** — [Specification table](https://prc68.com/I/PRC68.shtml). It lists 1.6 km with the long antenna. The squelch works from the signal, not the 150 Hz tone.
+- **PRC-77** — [Crypto Museum](https://www.cryptomuseum.com/radio/prc77/) gives 1.3 to 4 W and 0.5 µV, a search listing gave the 10 dB condition, and [Wikipedia](https://en.wikipedia.org/wiki/AN/PRC-77_Portable_Transceiver) gives 1.5 to 2 W and the 3 ft tape whip. The real squelch needs a 150 Hz tone, which is not modeled.
+- **R-148** — [Power](https://ru.wikipedia.org/wiki/%D0%A0-148) and up to 6 km. Its 1.5 µV came from one search result with no test condition.
+- **R-107M** — [Sensitivity and absence of a squelch](https://ru.wikipedia.org/wiki/%D0%A0-107%D0%9C), and [1 or 5 W](https://www.qrz.ru/catalog/detail/r-107m_884). The high setting is used.
+- **RF-10** — [Manual](https://archive.org/details/rf10book1radiotechnicaldescription), items 1 to 15. It gives 5 km in moderately hilly, medium-forested country.
+
+**From signal to clarity**
+
+1. The rated sensitivity fixes how much noise the set adds, 12 dB for the Western sets and 20 dB for the Soviet ones.
+2. Outside noise passes through the same whip as the call and adds to it.
+3. Rice's click theory for FM gives voice over noise (SINAD) from signal over noise, bandwidth and deviation. It rises faster than the signal and collapses in clicks near the threshold.
+4. Quality is SINAD divided by 30 dB, the cleanest audio the RF-10 manual specifies.
+5. [EN 300 086](https://www.etsi.org/deliver/etsi_en/300001_300099/300086/02.01.02_60/en_300086v020102p.pdf) allows a rival 8 dB weaker to pull SINAD down to 14 dB. Equal strength leaves 0.23.
+
+**Whips** — A shorter whip loses 20 dB for each tenfold cut in length at each end. The loss of a 1.5 m whip, 10.9 dB, sits between two published ranges.
+
+| Set, 46 MHz, flat ground | Perfect to | Opens to | Published |
+| --- | ---: | ---: | ---: |
+| PRC-68 | 1.4 km | 2.0 km | 1.6 km |
+| PRC-77 | 2.1 km | 3.2 km | 8 km, antenna not stated |
+| RF-10 | 2.3 km | 4.2 km | 5 km |
+| R-148 | 1.5 km | 4.7 km | up to 6 km |
+| R-107M | 2.3 km | 7.4 km | not found |
+
+Still judgment, not hardware: roof loss, rain on the whip, a 3 m whip on vehicles, and the slope of FM capture below an even match. Terrain, trees and towns are described in their own sections.
+
+### Distance fit
 
 Use the [ACRE2 range guide](https://acre2.idi-systems.com/wiki/user/basic-concepts) as a calibration envelope. Our low-band log-distance fit anchors two standing aerials at 46 MHz and 1 W to −113 dBm at 3.25 km. Each tenfold increase in distance costs 35 dB. Calculate power in dBm as 10 log10(mW). Subtract free-space loss, calibrated excess loss, the selected terrain correction, posture and endpoint cover. The excess term includes the reference installation and ground interaction. Adding the old reflection, 10 dB offset and pair loss again would count those effects twice. For the height term, borrow the rural slope from [ITU-R P.1546-6 §9, equation 28b](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1546-6-201908-I%21%21PDF-E.pdf). Subtract (3.2 + 6.2 log10(max(30, MHz))) × log10(TX height × RX height / 2.25) from excess loss and floor excess at zero. Both aerials use metres above terrain with a 0.1 m guard. The 1.5 m reference, symmetric use on both endpoints, frequencies below 30 MHz and extension to aircraft are gameplay adaptations. This is a gameplay fit. Elevated links need additional validation.
 
-| Model ID | Radio | TX mW | Reference | With 8 dB extra loss |
-|---|---|---:|---:|---:|
-| 0 | Unknown proxy | 1000 | 3250 m | 1920 m |
-| 1, 3, 5 | PRC-68, R-148, RF-10 | 1000 | 3250 m | 1920 m |
-| 2 | PRC-77 | 3500 | 4640 m | 2740 m |
-| 4 | R-107M high | 5000 | 5140 m | 3040 m |
-
-The table records the original flat calibration in 10 m steps. See the [current curved path and background noise results](RADIO-EXPERIMENTS.md#radio-realism-review). The extra loss is a sensitivity test for the city target. Urban streets still need testing. R-148 and AN/PRC-148 are distinct sets. The PRC-77 uses [ACRE2’s initialized 3500 mW](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_initializeRadio.sqf). All sets share the PRC-77 receive window pending per-device data. These distances do not set or enlarge Reforger's transport limit.
+The fit contains 28.3 dB for a pair of whips. Live links replace that with the two sets' own whips. These distances do not set or enlarge Reforger's transport limit. R-148 and AN/PRC-148 are distinct sets.
 
 During reception, one link can refresh per 25 ms control tick. Gameplay terrain overrides the local `fieldDetail` setting. Economy (0) caps samples at 64 intervals and refreshes after 500 ms, Balanced (1, default) uses 128 and 250 ms, High (2) uses 256 and 200 ms. After a 6 m move the respective minimum waits are 200, 125 and 100 ms. Refresh the terrain profile after horizontal movement of 2% of separation, clamped to 0.1–2 m. Within 3 dB of squelch the tolerance is at most 1 m. Each measurement updates the ground under moving antennas. Changing between land, sea and fresh water triggers a new profile. Height changes can update clearance against cached ground. Standing, crouching and prone antenna heights are 1.50, 1.05 and 0.38 m. One prone endpoint costs 5 dB. Two prone antennas use relative heading.
 
@@ -80,9 +113,7 @@ Movement changes path power on the tuned frequency. Reforger still controls deli
 
 ### Delivery coverage check
 
-The open-ground reference uses the [ACRE2 guide](https://acre2.idi-systems.com/wiki/user/basic-concepts) for three comparisons. Use SEM 52 SL at 1 W (2–4 km), PRC-77 (3–5 km) and PRC-148/152 at 5 W (5–7 km). These are comparison sets. The guide rounds the PRC-77 to 4 W. The trial follows its 3.5 W initialization. All three modeled last-open samples above fall within the respective bands. This checks calibration only. Adding 8 dB of loss cannot establish an urban pass.
-
-Delivery must include every supported open link. A single counterexample fails that check. At 46 MHz, 1 W, two 1.5 m antennas and no obstructions, the [portable model](#portable-hardware-trial) gives −113 − 35 × log10(1500 / 3250) = **−101.25 dBm**. That is 11.75 dB above squelch at 1,500 m.
+Delivery must include every supported open link. A single counterexample fails that check.
 
 Reforger drops everything beyond the transmit range, so [GRAY_RadioReach](scripts/game/Radio/GRAY_RadioReach.c) sets carried radios, deployable radios and automatic racks to cover the whole map. On Everon that is 18,828 m. In the model, 1 W hilltop pairs stayed open to 12.6 km, the farthest pair tested, so the map is the limit and not the set. Squelch still decides what a listener hears. Base stations, intercom and racks with an authored range keep their own values.
 
@@ -92,7 +123,7 @@ See [delivery cost](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery).
 
 ### Other transmitters
 
-A player on the same frequency with another faction's key disturbs calls there, even though their voice cannot be decoded. A call 12 dB stronger is unaffected, an equal one is barely readable, and one 6 dB weaker is lost. Those limits are judgment, chosen to continue the [existing capture curve](scripts/game/Radio/GRAY_RadioField.c). With no call to disturb, nothing is heard.
+A player on the same frequency with another faction's key disturbs calls there, even though their voice cannot be decoded. How much follows the [FM capture limits](#radio-hardware): a call 24 dB stronger is unaffected, an equal one is barely readable, and one 8 dB weaker is lost. With no call to disturb, nothing is heard.
 
 - [GRAY_RadioRival](scripts/game/Radio/GRAY_RadioRival.c) sends one native radio message per foreign faction key with each position report. The engine finds the receiving radios.
 - The server works out the received strength over the terrain and sends only that number and an anonymous tag. A client never learns who or where the transmitter is.
@@ -101,6 +132,8 @@ A player on the same frequency with another faction's key disturbs calls there, 
 - Set `RadioInterference` to `false` in `$profile:VoiceSliderServer.json` to turn it off.
 
 Tested with a second client whose friend was simulated 592 m away behind a ridge. The host sat on the other faction's key and sent real position reports.
+
+The table predates the hardware model, so only the pattern still applies.
 
 | Unknown transmitter | Friend's quality |
 | --- | ---: |
@@ -123,15 +156,16 @@ Keep weak paths in the contest. A signal below squelch can still narrow the lead
 
 A box at the top right of every client shows how well that player hears the incoming call. It works in the normal game as well as Workbench. The large number is the final quality sent to the radio sound, from 0 (nothing) to 1 (perfect).
 
-| Quality | Word | Signal |
+| Quality | Word | Voice over noise |
 | --- | --- | --- |
-| 0.70 and up | Clear | -70 dBm or stronger |
-| 0.45 to 0.69 | Good | about -87 to -71 dBm |
-| 0.20 to 0.44 | Noisy | about -104 to -88 dBm |
-| Under 0.20 | Barely | about -113 to -105 dBm |
-| 0.00 | No signal | weaker than -113 dBm, so the squelch keeps the radio silent |
+| 0.70 and up | Clear | 21 dB or more |
+| 0.45 to 0.69 | Good | 13.5 to 21 dB |
+| 0.20 to 0.44 | Noisy | 6 to 13.5 dB |
+| Under 0.20 | Barely | under 6 dB |
+| 0.00 | No signal | squelch closed, or the voice is buried |
 
-- **dBm** is the received strength. It is negative, and closer to zero is stronger. The table is for the default analog FM.
+- Real FM stays clean until close to its limit, so most calls read near 1.00 and then fall within about 5 dB on a PRC-68. Sets with a squelch cut off at 0.33 or 0.40. Sets without one fade down into noise.
+- **dBm** is the received strength. It is negative, and closer to zero is stronger. The level needed depends on the receiver and on local noise.
 - When two people talk over each other on one channel, the number includes the loss from the clash. The other caller is listed below with their own quality.
 - Lightning crackle is added after this number, so a strike can be heard while quality stays high. The list shows each strike's strength for 1.5 seconds.
 - **Measuring** means the sender's position is not known yet, or was lost during the call. **Simulation off** shows the game's own quality. **Listening test is on** means a **Source** is active with the Listening test, Receiver lab or Signal lab panel, which process the sound themselves. Set **Source** to **Off** to return to live calls. With any other panel, Source only draws a path and the simulation stays on.
@@ -143,19 +177,20 @@ Quality is a summary for people. The radio model also reports these values for e
 
 | Value | Meaning |
 | --- | --- |
-| Signal over noise | Received strength over the noise floor of this set at this place. The floor is thermal noise in 25 kHz, the set's own noise, man-made and sky noise, and rain. |
+| Signal over noise | Received strength over the noise floor of this set at this place. The floor is thermal noise in the set's bandwidth, the set's own noise, man-made and sky noise, and rain. |
 | Fading | Spread between recent peaks and dips, and how many dips a second the two players cross. Standing still reads steady, even inside a dip. |
 | Interference | Lead over the strongest other caller on the channel, or over an [unknown transmitter](#other-transmitters). |
 | Lightning | Strength of the current strike in dBm. |
 
 Quality still drives the sound. None of these values changes the voice by itself.
 
-**What changes the quality** — Under the number is a live list of everything helping or hurting the call, redrawn five times a second. It starts from a perfect 1.00, and each line shows its share of quality and its size in dB. Red hurts and green helps. A hundredth of quality is about 0.7 dB.
+**What changes the quality** — Under the number is a live list of everything helping or hurting the call, redrawn five times a second. Each line shows its size in dB. Red hurts and green helps. The dB lines run from the weakest signal this radio hears perfectly to the one received. When quality is below 1.00, the loss is shared among the red lines by size, so they add up to it.
 
 - **Distance** assumes flat open ground, two standing players and a 1 W set. The lines below it cover everything that differs from that. Very close calls show **Close range** with strength to spare.
+- **Antennas on both radios** compares the two whips with the pair in the distance fit.
 - **Hills in the way**, **Antenna height and ground**, **Trees**, **Town buildings**, **Open water**, **Antenna tilted**, **Indoors or under cover**, **Wet ground and leaves**, **Rain static** and radio noise appear only when they matter. **Quiet countryside** is a small gain because there is less man-made noise.
 - Anything under 0.35 dB goes into **Small effects together** if the sum is large enough to show.
-- **Too weak** gives the total when it is under the 0.07 needed to open the radio.
+- **Too weak for this radio** gives the dB missing to open it.
 - **Someone talking over it** is the loss from a second caller on the channel. **Unknown transmitter over it** is the loss from one this radio cannot decode. **DROWNED OUT** means it silenced the call.
 - The digital demo shows dB only, because its quality does not follow dB in a straight line.
 
@@ -172,7 +207,7 @@ With a controlled character, open **GameCode → Radio propagation** in the engi
 * **TX antenna / RX antenna** set offsets above the transmitter and receiver origins. AGL shows actual height above the sampled ground. On vehicles this is an approximation.
 * **Test MHz** changes only the prediction. Compare 38, 46, 46.2 and 54 MHz without moving. The 32 and 68 MHz extremes also fit the stock AN/PRC-68. The R-148 covers 38–54 MHz. Both have 200 kHz steps.
 * **Active model** controls simulated squelch. **Models** shows the five predictions side by side. The header describes the terrain even if the active model ignores it. **Profile** shows Hybrid, Free space and either Single edge or the active alternative.
-* **Signal scale** defaults to **Gameplay**, which uses the same distance and height fit, −113 dBm squelch and quality scale as the live receiver. Squelch opens at 0 dB of margin. Noise floor and sensitivity presets do not apply in this mode. The panel's antenna, reflection, cover and rival conditions are still added on top. Leave them at their defaults to compare base path power. The Realism panel shows the extra effects. **Lab 82, 92 or 102 dB** restores the earlier fixed budgets of tolerable path loss for comparison with old recordings. Those open at +3 dB, close below 0 dB and set clarity to margin divided by 18 dB. Listening test, Receiver lab and Signal lab always use the lab scale. Changes to the band, scale, model or radio conditions start a fresh gate decision.
+* **Signal scale** defaults to **Gameplay**, which uses the same distance and height fit as the live receiver and the squelch and quality of a PRC-68. It does not swap in the live sets' whips. Squelch opens at 0 dB of margin. Noise floor and sensitivity presets do not apply in this mode. The panel's antenna, reflection, cover and rival conditions are still added on top. Leave them at their defaults to compare base path power. The Realism panel shows the extra effects. **Lab 82, 92 or 102 dB** restores the earlier fixed budgets of tolerable path loss for comparison with old recordings. Those open at +3 dB, close below 0 dB and set clarity to margin divided by 18 dB. Listening test, Receiver lab and Signal lab always use the lab scale. Changes to the band, scale, model or radio conditions start a fresh gate decision.
 * **Terrain segments** caps the number of intervals at 64, 128 (default) or 256. Sampling aims for 10 m until the cap. The point count includes both endpoints. Last scan time includes analysis and tuning, excludes rendering, and uses an integer millisecond clock.
 * **World trace** independently shows the direct line, dominant edges or both horizons. Green means open and red means closed. The gold polyline connects sampled points for inspection. Use **Compact** or **Hidden** for less overlay. **Source → Off** stops measurements and clears history.
 
