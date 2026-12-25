@@ -25,7 +25,7 @@ Gameplay FM follows ACRE2's [power normalization](https://github.com/IDI-Systems
 | Towns | Rooftop loss near each end, scaled by town density. | Provisional. The town map has not been checked inside enough towns. |
 | Rooms and vehicle roofs | Unchanged probes, 14 dB and 8 dB. | Gameplay values. [ITU-R P.2109](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.2109-2-202308-I!!PDF-E.pdf) starts at 80 MHz. |
 
-Forest and town density come from the engine: `ChimeraWorld.GetSoundWorld()`, then `SoundWorld.GetMapValuesAtPos`. It costs about 0.1 µs per read and works on a dedicated server. A world without a sound map gets no woods or town loss.
+Forest and town density come from the engine: `ChimeraWorld.GetSoundWorld()`, then `SoundWorld.GetMapValuesAtPos`. It costs about 0.1 µs per read and works on a dedicated server. A world without a sound map gets no woods or town loss. The map is static, so destruction does not change it.
 
 **Terrain** can be negative. That is the credit for standing above the surroundings, set against the flat-ground fit. The gameplay CSV is now `RadioHardwareV4.csv` and adds model, woods, town and both heights above site.
 

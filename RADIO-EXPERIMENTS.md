@@ -2,6 +2,29 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Caching and pre-baking
+
+25 December 2026, Everon, 46 MHz, 1.5 m antennas.
+
+**Baked heights.** A 10 m height grid in a script array took 106 ms to build. Reading it cost 0.116 µs against 0.082 µs for the engine's `GetSurfaceY`. The engine already keeps terrain in memory, so our copy is slower.
+
+**Baked or shared paths.** Snap both ends of 700 links to the middle of a grid cell, then compare with the exact answer:
+
+| Cell | Mean error | 95% | Open or closed changed | Pairs for Everon, one byte each |
+|---|---:|---:|---:|---:|
+| 10 m | 0.35 dB | 1.2 dB | 0.9% | about 1.3 TB |
+| 25 m | 0.82 dB | 2.8 dB | 2.0% | about 34 GB |
+| 50 m | 1.54 dB | 4.9 dB | 3.6% | about 2.1 GB |
+| 100 m | 2.50 dB | 7.7 dB | 3.9% | about 130 MB |
+
+Each table fits one frequency and one pair of antenna heights. A live path costs about 53 µs, so neither is worth it.
+
+**Destruction.** The engine's woods and town map is pre-baked and static. Deleting all 626 trees within 80 m left forest at 1. Deleting all 218 building pieces within 80 m of a town point left city at 1. Terrain height and player movement are read live.
+
+**Dedicated server cannot see rooms.** `SoundWorld.CalculateInterirorAt` at the middle of the same 1,021 building pieces found 164 indoors in Workbench Play and none on the headless server, although every request was answered. A distant speaker estimated by a dedicated server therefore gets no room loss. Speakers near the listener use the client's own probe.
+
+**Other mods.** ACRE2 loads the map's terrain file into its native extension once, then recalculates each radio pair as soon as the last result returns and uses the previous result meanwhile. The [Tactical Radio Environment](https://github.com/ZsombiiHUN/tactical-radio-environment) fork (`8b18f0b`) also caches trees and buildings around each antenna for 5 seconds on a 5 m grid, so cut trees show up after that. Neither stores finished paths for a whole map. Network emulators do [precompute path loss](https://webarchive.library.unt.edu/web/20110504131048/http://www.fcc.gov/pshs/docs/clearinghouse/PSHSB-Technique_for_Determining_Radio-signal_Propagation_in_an_Emulated_Wireless_Environment-paper2009.pdf) when node positions are known in advance.
+
 ### Single-pass Site model
 
 25 December 2026, Everon, 46 MHz. Same 700 links for every column, 4,200 runs per timing. The previous version is commit `763deb1`. Live calls now walk the terrain once and skip the comparison models, which only the panels need. Woods and town density is read every 30 m, close to the size of its map cells.
