@@ -113,7 +113,23 @@ Built as **Gameplay model → Three ridges**. Site stays the default. The blend 
 - **Compare on Everon** at X, Z. Gully: 8190, 2203 to 8834, 2086, −100 dBm on Site and −121 on Three ridges. Ridge: 9998, 3107 to 8675, 4111, −105 and −122. Squelch closes at −113. Use **Source → Pin here** at one end, move to the other, then switch models.
 - **Limit:** the choice is in the diagnostic menu, so a dedicated server still estimates distant speakers with Site. Compare in Workbench.
 
-**Next:** walk both spots, then decide the default. Then fading, then mountain bounce.
+**Next:** walk both spots, then decide the default. Fading and mountain bounce now exist as [prototypes](#realism-prototypes).
+
+### Realism prototypes
+
+Four effects on top of the terrain model, each with its own switch under **GameCode → Radio propagation → Realism prototypes**. All are off by default and apply to analog and digital. With all off, the received level and quality were identical on 150 links per map.
+
+| Switch | What it does | Measured | Weak point |
+| --- | --- | --- | --- |
+| Signal flutter | A wave pattern fixed in the world. Moving crosses dips a few metres apart. Standing still holds the level. Open links ripple by a few dB. Links behind hills, woods and walls dip by 20 dB or more. | Typical level stays within 0.3 dB of the terrain model. Dips past 10 dB fill 6% of ground behind hills, against 7% in Rayleigh theory. Reversing a link changes it by 0.02 dB. Patterns 1 MHz apart are unrelated. | How fast a blocked path becomes choppy is a guess. |
+| Mountain bounces | Finds slopes both antennas can see, up to 4 km from the nearer end, and adds their reflection ([P.1406-2 eq. 8](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1406-2-201507-I!!PDF-E.pdf)). Bare slopes return 20% and wooded slopes 5%. | Over 3 dB on 3 of 150 Everon links and 69 of 150 on Kunar. It opened 18 of 79 closed Kunar links at 1 W and none of 87 on Everon. Reversal agrees within 0.001 dB. | The return shares decide the result and come from no measurement at 46 MHz. Single links scatter by 10 to 15 dB against a finer search. |
+| Aircraft ground bounce | Adds the wave reflected off water or flat ground below a clear path. | Matches exact two-path geometry over sea within 0.01 dB from 1.5 to 400 m. With both ends 80 m up, over 3 dB on 57 of 400 Everon pairs and 133 of 400 on Kunar. None lost the call. | Ground roughness uses 10 m or coarser terrain points. |
+| Town radio noise | Raises squelch where towns are noisy and lowers it in the wild, from [ITU-R P.372-7](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.372-7-200102-S!!PDF-E.pdf) medians. | From 2.2 dB quieter to 6.4 dB noisier than ordinary countryside. | Which town density counts as which noise level is a guess, as is the 14 dB lost in a short whip. |
+
+- **Compare alone:** set **Source → Pin here**, **Panel → Realism**, then walk or drive away. The panel shows the size of all four, even when off. Gold is the signal without them and green is with the switched-on ones. A blue line marks the strongest slope.
+- **Hear flutter alone:** **Panel → Signal lab**, **Preview input → Driving behind a hill**, then **Play signal**.
+- **Cost:** a bounce search takes 45 control ticks at about 0.4 ms each and repeats after 25 m of movement. Performance is a later slice.
+- **Limits:** the effects run on the listener. For speakers too distant to have a body on your machine, only flutter and noise apply, and flutter follows only your own movement. Switches are diagnostic only.
 
 ### Modded maps
 

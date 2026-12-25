@@ -6,6 +6,7 @@ class GRAY_RadioSignal
 	static const int PANEL = 11;
 	static const int HISTORY = 96;
 	static const int DIPS = 4;
+	static const int DRIVE = 5;
 	static const int PREVIEW_MS = 2100;
 	ref GRAY_RadioResponse Envelope = new GRAY_RadioResponse();
 	ref GRAY_RadioSignalMeter Meter = new GRAY_RadioSignalMeter();
@@ -64,8 +65,16 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	static string Stimulus(int index)
 	{
-		string labels[5] = {"Path", "Clear", "Weak", "Fringe", "Two dips"};
+		string labels[6] = {"Path", "Clear", "Weak", "Fringe", "Two dips", "Driving"};
 		return labels[index];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float Moving(int age)
+	{
+		if (m_iInput == DRIVE)
+			return GRAY_RadioRealism.Drive(age);
+		return GRAY_RadioResponse.Sweep(age);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -170,19 +179,19 @@ class GRAY_RadioSignal
 		}
 		Begin(profile, m_bDigital);
 		float q = m_fFrozen;
-		if (m_iInput == DIPS)
-			q = GRAY_RadioResponse.Sweep(0);
+		if (m_iInput >= DIPS)
+			q = Moving(0);
 		Step(q, 0);
 		// The event's native Q is fixed at launch. During a sweep, reserve
 		// headroom for the external noise envelope by using an intermediate Q.
 		float carrier = q;
-		if (m_iInput == DIPS)
+		if (m_iInput >= DIPS)
 			carrier = 0.40;
 		if (m_bDigital)
 			carrier = 1;
 		// The engine can refuse an event whose voice and noise both start
 		// at zero. A stationary closed gate needs no audio handle at all.
-		bool audible = Envelope.Open || m_iInput == DIPS;
+		bool audible = Envelope.Open || m_iInput >= DIPS;
 		if (!audible)
 		{
 			trials.Stop();
@@ -258,7 +267,7 @@ class GRAY_RadioSignal
 		m_iProfile = Selected();
 		m_bDigital = Digital;
 		m_bSecond = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_SWAP);
-		float levels[5] = {Prediction, 1, 0.30, 0.10, 1};
+		float levels[6] = {Prediction, 1, 0.30, 0.10, 1, 1};
 		m_fFrozen = levels[Input];
 		StartSample(trials, body);
 	}
@@ -350,7 +359,7 @@ class GRAY_RadioSignal
 			for (int i = 0; i < steps; i++)
 			{
 				if (sweep)
-					q = GRAY_RadioResponse.Sweep(Envelope.Elapsed + GRAY_RadioResponse.STEP);
+					q = Moving(Envelope.Elapsed + GRAY_RadioResponse.STEP);
 				Step(q, GRAY_RadioResponse.STEP);
 			}
 		}
@@ -397,7 +406,7 @@ class GRAY_RadioSignal
 					Status = "Last   " + Stimulus(m_iInput);
 			}
 			else if (Envelope.Elapsed < PREVIEW_MS)
-				Advance(trials, m_Demo, m_fFrozen, m_iInput == DIPS);
+				Advance(trials, m_Demo, m_fFrozen, m_iInput >= DIPS);
 		}
 
 		if (now < m_fNext)

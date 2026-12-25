@@ -58,7 +58,12 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_FIELD_SAVE,
 	GRAY_RADIO_MIC,
 	GRAY_RADIO_TREATMENT,
-	GRAY_RADIO_EDGES
+	GRAY_RADIO_EDGES,
+	GRAY_RADIO_REAL,
+	GRAY_RADIO_REAL_FADE,
+	GRAY_RADIO_REAL_BOUNCE,
+	GRAY_RADIO_REAL_LOBE,
+	GRAY_RADIO_REAL_NOISE
 }
 
 // Local diagnostics. Only a manual listening test starts a separate sound.
@@ -71,6 +76,7 @@ class GRAY_RadioDiagnostics
 	protected ref GRAY_RadioTrials m_Trials;
 	protected ref GRAY_RadioSignal m_Signal;
 	protected ref GRAY_RadioReceiver m_Receiver = new GRAY_RadioReceiver();
+	protected ref GRAY_RadioRealismProbe m_Real;
 	protected ref GRAY_RadioCover m_CoverRequest;
 	protected float m_fCoverDue;
 	protected int m_iSetup;
@@ -136,10 +142,16 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TX, "", "TX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RX, "", "RX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DETAIL, "", "Terrain segments", menu, "128,64,256");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage,Reception,Listening test,Receiver lab,Signal lab");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage,Reception,Listening test,Receiver lab,Signal lab,Realism");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RADIUS, "", "Coverage radius (m)", menu, "1000,500,2000,5000");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception,Listening test,Receiver lab,Signal lab");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SAVE, "", "Save CSV now", menu);
+		string real = "Realism prototypes";
+		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_REAL, real, menu);
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE, "", "Signal flutter", real);
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE, "", "Mountain bounces", real);
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE, "", "Aircraft ground bounce", real);
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE, "", "Town radio noise", real);
 		string trials = "Listening test";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_TRIALS, trials, menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REVIEW, "", "Received start", trials, "Latest,Previous,2 back,3 back");
@@ -154,7 +166,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MIC, "", "Mic compression", signal, "Off,Half,Full");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TREATMENT, "", "Degradation", signal, "Original,Adaptive");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_EDGES, "", "FM squelch noise", signal);
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_INPUT, "", "Preview input", signal, "Path,Clear 1.00,Weak 0.30,Fringe 0.10,Two dips");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_INPUT, "", "Preview input", signal, "Path,Clear 1.00,Weak 0.30,Fringe 0.10,Two dips,Driving behind a hill");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SIGNAL_PLAY, "", "Play signal", signal);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FAMILIES, "", "Compare radios", signal);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_ARM, "", "Live FX (Last receive)", signal);
@@ -193,6 +205,11 @@ class GRAY_RadioDiagnostics
 		m_Receiver.EQ.Reset();
 		m_Sequence = null;
 		EndSignal();
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_SENSITIVITY);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_EFFICIENCY);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_ARM);
@@ -364,6 +381,20 @@ class GRAY_RadioDiagnostics
 			if (!m_Study.Scanning || m_Study.Grid.Count() % 64 == 0)
 				Present();
 		}
+		if (m_bValid && m_iPanel == GRAY_RadioRealismProbe.PANEL)
+		{
+			if (!m_Real)
+				m_Real = new GRAY_RadioRealismProbe();
+			vector ear = m_vEnd;
+			if (!m_bHeld)
+				ear = body.GetOrigin();
+			if (m_Real.Update(body.GetWorld(), m_vStart, ear, m_Path, m_fMHz, now))
+				m_Plot.Realism(m_Real, m_sSource);
+		}
+		else
+		{
+			m_Real = null;
+		}
 		if (m_bValid)
 			Draw(DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_DRAW));
 	}
@@ -388,7 +419,7 @@ class GRAY_RadioDiagnostics
 	//------------------------------------------------------------------------------------------------
 	protected void Present()
 	{
-		if (m_iPanel == 8 || IsTrial(m_iPanel))
+		if (m_iPanel == 8 || m_iPanel == GRAY_RadioRealismProbe.PANEL || IsTrial(m_iPanel))
 			return;
 		m_Plot.Show(m_Path, m_sSource, m_Study, m_bHeld, m_iPanel, m_iLastMs);
 	}

@@ -400,6 +400,71 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void Effect(float y, string label, bool on, float amount, string note)
+	{
+		string state = "off";
+		int color = MUTED;
+		if (on)
+		{
+			state = "ON";
+			color = OPEN;
+		}
+		Text(18, y, label, WHITE);
+		Text(205, y, state, color, 16, 1);
+		Text(252, y, amount.ToString(-1, 1) + " dB", color, 16, 1);
+		Text(342, y, note, MUTED, 15);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Base signal in gold and the signal with the enabled prototypes in green.
+	void Realism(GRAY_RadioRealismProbe probe, string source)
+	{
+		if (!Begin(GRAY_RadioRealismProbe.PANEL, 372))
+			return;
+		GRAY_FieldLink link = probe.Link;
+		GRAY_RadioRealism real = link.Real;
+		Text(18, 12, "RADIO   /   REALISM PROTOTYPES", GOLD, 17, 1);
+		Text(18, 40, string.Format("%1    %2 m    %3 MHz", source, Math.Round(link.Path.Distance), (link.KHz * 0.001).ToString(-1, 1)), MUTED);
+		float level = link.ReceivedDbm + real.Total;
+		int color = CLOSED;
+		string state = "CLOSED";
+		if (level >= GRAY_FieldLink.FM_SQUELCH)
+		{
+			color = OPEN;
+			state = "OPEN";
+		}
+		Text(18, 64, "Base " + link.ReceivedDbm.ToString(-1, 1) + " dBm", GOLD, 18, 1);
+		Text(190, 64, "Now " + level.ToString(-1, 1) + " dBm", color, 18, 1);
+		Text(400, 64, state, color, 18, 1);
+		Effect(98, "Signal flutter", GRAY_RadioRealism.Fading, real.Fade, "Steady " + real.Steady.ToString(-1, 0) + " dB");
+		string note = "Searching";
+		if (real.Echo && real.Echo.Searches)
+			note = string.Format("%1 slopes", real.Echo.Slopes);
+		Effect(122, "Mountain bounces", GRAY_RadioRealism.Bounces, real.Bounce, note);
+		Effect(146, "Aircraft ground bounce", GRAY_RadioRealism.Lobes, real.Lobe, string.Format("TX %1 RX %2 m", Math.Round(link.TxAGL), Math.Round(link.RxAGL)));
+		Effect(170, "Town radio noise", GRAY_RadioRealism.Noises, -real.Noise, "Town " + real.Town.ToString(-1, 2));
+		Box(18, 204, 480, 130, 0xFF15222B);
+		// 60 dB tall, centred on squelch.
+		Box(18, 269, 480, 1, CLOSED);
+		if (probe.Samples >= 2)
+		{
+			LineDrawCommand base = Stroke(GOLD, 2);
+			LineDrawCommand total = Stroke(OPEN, 2);
+			for (int i = 0; i < probe.Samples; i++)
+			{
+				int index = (probe.Cursor + GRAY_RadioRealismProbe.HISTORY - probe.Samples + i) % GRAY_RadioRealismProbe.HISTORY;
+				float x = 498 - (probe.Samples - 1 - i) * 4;
+				base.m_Vertices.Insert(x);
+				base.m_Vertices.Insert(Math.Clamp(269 - (probe.Base[index] - GRAY_FieldLink.FM_SQUELCH) * 2.1, 205, 333));
+				total.m_Vertices.Insert(x);
+				total.m_Vertices.Insert(Math.Clamp(269 - (probe.Level[index] - GRAY_FieldLink.FM_SQUELCH) * 2.1, 205, 333));
+			}
+		}
+		Text(18, 343, "Last 6 s    /    red line is squelch    /    gold is without prototypes", MUTED, 15);
+		m_Canvas.SetDrawCommands(m_aCommands);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Status(string message, int panel, string exportState)
 	{
 		if (!Begin(panel, 48))

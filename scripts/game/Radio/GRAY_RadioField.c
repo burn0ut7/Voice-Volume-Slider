@@ -108,6 +108,8 @@ class GRAY_FieldLink
 	bool Ready;
 	bool Remote;
 	ref GRAY_RadioPath Path = new GRAY_RadioPath();
+	// Prototype effects. All zero unless one is switched on.
+	ref GRAY_RadioRealism Real = new GRAY_RadioRealism();
 
 	// Menu order puts the default first.
 	static int Pick(int choice)
@@ -265,9 +267,9 @@ class GRAY_FieldLink
 		if (!Ready)
 			return 0;
 		if (!digital)
-			return Analog(ReceivedDbm);
+			return Analog(ReceivedDbm + Real.Total);
 		// The optional digital demo uses the same RF link, with a steeper decode curve.
-		return Fade(ReceivedDbm - FM_SQUELCH);
+		return Fade(ReceivedDbm + Real.Total - FM_SQUELCH);
 	}
 }
 
@@ -395,6 +397,7 @@ class GRAY_RadioField
 		if (m_Owner == entry)
 			m_Owner = null;
 		entry.Transmitter.Reset();
+		entry.Real.Reset();
 		entry.TxModel = GRAY_RadioHardware.UNKNOWN;
 		entry.TxRack = false;
 		entry.RxModel = GRAY_RadioHardware.Resolve(dial);
@@ -487,7 +490,7 @@ class GRAY_RadioField
 		{
 			if (row.Sender != sender || !row.Ready || now - row.Last >= 150 || row.Dial != m_Owner.Dial || row.KHz != m_Owner.KHz)
 				continue;
-			float lead = m_Owner.ReceivedDbm - row.ReceivedDbm;
+			float lead = m_Owner.ReceivedDbm + m_Owner.Real.Power - row.ReceivedDbm - row.Real.Power;
 			float u = Math.Clamp(lead / 12, 0, 1);
 			return Math.Round(percent * (1 - u * u * (3 - 2 * u)));
 		}
@@ -510,6 +513,34 @@ class GRAY_RadioField
 		Meter.Work(start);
 	}
 
+	// Runs every control tick, because a fast listener crosses a fade in a tenth of a second.
+	protected void Embellish(IEntity body, float now)
+	{
+#ifdef ENABLE_DIAG
+		GRAY_RadioRealism.Fading = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
+		GRAY_RadioRealism.Bounces = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
+		GRAY_RadioRealism.Lobes = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
+		GRAY_RadioRealism.Noises = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE);
+#endif
+		bool any = GRAY_RadioRealism.Any() && body;
+		foreach (GRAY_FieldLink row : Links)
+		{
+			if (!any)
+			{
+				if (row.Real.Total != 0 || row.Real.Power != 0)
+					row.Real.Reset();
+				continue;
+			}
+			if (now - row.Last >= 150)
+				continue;
+			vector tx = row.LastTx;
+			IEntity sender = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
+			if (sender)
+				tx = sender.GetOrigin();
+			row.Real.Advance(body.GetWorld(), row, tx, body.GetOrigin(), false);
+		}
+	}
+
 	protected void Run(IEntity body, float now, bool digital)
 	{
 		// The inactive graph now has zero carrier. A new packet re-arms
@@ -522,7 +553,9 @@ class GRAY_RadioField
 			return;
 		}
 		Sample(body, now);
+		Embellish(body, now);
 		GRAY_FieldLink best;
+		float top;
 		float next = -10000;
 		bool bypass = now < m_Untracked;
 		bool unresolved;
@@ -538,14 +571,16 @@ class GRAY_RadioField
 				bypass = true;
 			if (best && (best.Dial != row.Dial || best.KHz != row.KHz))
 				bypass = true;
-			if (!best || row.ReceivedDbm > best.ReceivedDbm)
+			float power = row.ReceivedDbm + row.Real.Power;
+			if (!best || power > top)
 			{
 				if (best)
-					next = best.ReceivedDbm;
+					next = top;
 				best = row;
+				top = power;
 			}
 			else
-				next = Math.Max(next, row.ReceivedDbm);
+				next = Math.Max(next, power);
 		}
 		Meter.Count(active);
 		// Preserve routed speech without applying stale controls or native Q.
@@ -576,7 +611,7 @@ class GRAY_RadioField
 		// receiver and frequency. No claim of isolating individual talkers.
 		if (Collision)
 		{
-			Lead = best.ReceivedDbm - next;
+			Lead = top - next;
 			q *= Capture(Lead);
 		}
 		int ms = Math.ClampInt(now - m_Tick, 0, 100);
@@ -592,16 +627,16 @@ class GRAY_RadioField
 #ifdef ENABLE_DIAG
 	void Export(float now)
 	{
-		string file = "$profile:RadioHardwareV5.csv";
+		string file = "$profile:RadioHardwareV6.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV5.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV6.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db");
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
@@ -624,6 +659,7 @@ class GRAY_RadioField
 				line += string.Format(",%1,%2,%3", row.TxAGL, row.RxAGL, row.HeightGain) + string.Format(",%1,%2,%3,%4,%5", GRAY_FieldLink.Model, row.Path.Woods, row.Path.Town, row.Path.TxClear, row.Path.RxClear) + string.Format(",%1,%2", row.Path.WaterGain, row.Path.Submerged);
 			else
 				line += ",,,,,,,,,,";
+			line += string.Format(",%1,%2,%3,%4,%5", row.Real.Fade, row.Real.Bounce, row.Real.Lobe, row.Real.Noise, row.Real.Total);
 			outFile.WriteLine(line);
 		}
 		outFile.Close();

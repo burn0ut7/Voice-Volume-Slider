@@ -308,6 +308,21 @@ class GRAY_RadioPath
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Site model only. True when no ground reaches near enough to the direct ray to cost anything.
+	bool IsClear()
+	{
+		return UseSite && Step * Segments >= 2 && m_fSiteBull <= -0.78 * Math.Sqrt(Wavelength);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float ForestAt(float t)
+	{
+		if (!HasCover)
+			return 0;
+		return Math.Clamp(m_aForest[Math.Round(Math.Clamp(t, 0, 1) * m_iCover)], 0, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Depth of woods and town the ray crosses below canopy or roof height. Each half
 	// of the path belongs to its nearer antenna.
 	protected void Obstruct()

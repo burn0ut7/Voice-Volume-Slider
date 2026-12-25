@@ -1,0 +1,595 @@
+// Slopes that both ends can see, each lit by one end and re-radiating to the other.
+// Terrain only, ITU-R P.1406-2 eq. 8. A full search reads the ground about 100,000
+// times, so a few bearings run per tick and the last finished answer stays in use.
+class GRAY_RadioBounce
+{
+	static const int BEARINGS = 180;
+	static const float RING = 25;
+	static const float REACH = 4000;
+	static const float NEAREST = 150;
+	static const int CHECKS = 24;
+	// Slopes under 8 degrees act as the ground a direct path already accounts for.
+	static const float STEEP = 0.99027;
+	// Share of the power a slope returns. Woods soak up most of it.
+	static const float BARE = 0.2;
+	static const float WOODED = 0.05;
+	// The portable pair's own loss, on the same footing as the direct path.
+	static const float SET_LOSS = 33.65;
+	// Path loss over the slopes in dB, or NONE.
+	static const float NONE = 1000;
+	float Loss = NONE;
+	// Strongest contributing slope, for the world marker.
+	vector Best;
+	int Slopes;
+	// Mean woods on the contributing slopes.
+	float Woods;
+	int Searches;
+	bool Running;
+	protected float m_fBestPower;
+	protected vector m_vBest;
+	protected float m_fSum;
+	protected int m_iSlopes;
+	protected float m_fWoods;
+	protected int m_iRay;
+	protected vector m_vA;
+	protected vector m_vB;
+	protected float m_fMHz;
+	protected float m_fSea;
+	protected vector m_vLow;
+	protected vector m_vHigh;
+	protected SoundWorld m_Sound;
+	protected GRAY_RadioGroves m_Groves;
+
+	//------------------------------------------------------------------------------------------------
+	// Positions are the antennas. Restarts after an end moves 25 m, once the last search is done.
+	void Work(BaseWorld world, vector a, vector b, float mhz, int rays)
+	{
+		if (!Running)
+		{
+			if (Searches && mhz == m_fMHz && vector.DistanceSq(a, m_vA) < 625 && vector.DistanceSq(b, m_vB) < 625)
+				return;
+			Begin(world, a, b, mhz);
+		}
+		for (int i = 0; i < rays && Running; i++)
+		{
+			if (m_iRay < BEARINGS)
+				Ray(world, m_vA, m_vB, m_iRay);
+			else
+				Ray(world, m_vB, m_vA, m_iRay - BEARINGS);
+			m_iRay++;
+			if (m_iRay >= 2 * BEARINGS)
+				Finish();
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Begin(BaseWorld world, vector a, vector b, float mhz)
+	{
+		m_vA = a;
+		m_vB = b;
+		m_fMHz = mhz;
+		m_iRay = 0;
+		m_fSum = 0;
+		m_iSlopes = 0;
+		m_fWoods = 0;
+		m_fBestPower = 0;
+		Running = true;
+		m_fSea = -float.MAX;
+		if (world.IsOcean())
+			m_fSea = world.GetOceanBaseHeight();
+		world.GetBoundBox(m_vLow, m_vHigh);
+		m_Sound = null;
+		ChimeraWorld chimera = ChimeraWorld.CastFrom(world);
+		if (chimera)
+			m_Sound = chimera.GetSoundWorld();
+		m_Groves = GRAY_RadioGroves.Get(world, m_Sound);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Finish()
+	{
+		Running = false;
+		Searches++;
+		Slopes = m_iSlopes;
+		Best = m_vBest;
+		Loss = NONE;
+		Woods = m_fWoods / Math.Max(1, m_iSlopes);
+		if (m_fSum <= 0)
+			return;
+		float wave = 299.792458 / m_fMHz;
+		Loss = SET_LOSS - 10 * Math.Log10(m_fSum) - 10 * Math.Log10(wave * wave / (32 * Math.PI * Math.PI * Math.PI));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Ground close to a low antenna cancels most of a ray that leaves near level.
+	protected static float Low(float sine, float k)
+	{
+		return 2 * Math.Sin(Math.Min(k * 6 * Math.Max(sine, 0), Math.PI * 0.5));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float Ground(BaseWorld world, float x, float z)
+	{
+		return Math.Max(world.GetSurfaceY(x, z), m_fSea);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Walk outward from the lit end. The nearer end always does the lighting, so each
+	// slope counts once and swapping the ends gives the same answer.
+	protected void Ray(BaseWorld world, vector from, vector to, int bearing)
+	{
+		float angle = (bearing + 0.5) * Math.PI2 / BEARINGS;
+		float ux = Math.Cos(angle);
+		float uz = Math.Sin(angle);
+		float k = Math.PI2 * m_fMHz / 299.792458;
+		float horizon = -float.MAX;
+		float sea, forest, city, meadow;
+		for (float r = RING; r < REACH; r += RING)
+		{
+			float x = from[0] + ux * r;
+			float z = from[2] + uz * r;
+			if (x < m_vLow[0] + 30 || z < m_vLow[2] + 30 || x > m_vHigh[0] - 30 || z > m_vHigh[2] - 30)
+				return;
+			float y = Ground(world, x, z);
+			float rise = (y - from[1]) / r;
+			bool seen = rise > horizon - 0.5 / r;
+			horizon = Math.Max(horizon, rise);
+			if (!seen || r <= NEAREST)
+				continue;
+			float bx = to[0] - x;
+			float bz = to[2] - z;
+			float flat = Math.Sqrt(bx * bx + bz * bz);
+			if (flat < r || flat <= NEAREST)
+				continue;
+			float sx = (Ground(world, x + 12, z) - Ground(world, x - 12, z)) / 24;
+			float sz = (Ground(world, x, z + 12) - Ground(world, x, z - 12)) / 24;
+			float size = Math.Sqrt(1 + sx * sx + sz * sz);
+			if (size * STEEP <= 1)
+				continue;
+			float ay = from[1] - y;
+			float by = to[1] - y;
+			float near = Math.Sqrt(r * r + ay * ay);
+			float far = Math.Sqrt(flat * flat + by * by);
+			float lit = (sx * ux * r + ay + sz * uz * r) / (size * near);
+			float seenBy = (by - sx * bx - sz * bz) / (size * far);
+			if (lit <= 0 || seenBy <= 0)
+				continue;
+			if (!Clear(world, x, y, z, bx, by, bz))
+				continue;
+			if (m_Sound)
+				m_Sound.GetMapValuesAtPos(Vector(x, y, z), sea, forest, city, meadow);
+			if (m_Groves)
+				m_Groves.Read(x, z, forest, city);
+			float give = Math.Lerp(BARE, WOODED, Math.Clamp(forest * 2, 0, 1));
+			float one = Low(-ay / near, k);
+			float two = Low(-by / far, k);
+			float area = r * RING * Math.PI2 / BEARINGS * size;
+			float power = give * area * lit * seenBy * one * one * two * two / (near * near * far * far);
+			m_fSum += power;
+			m_iSlopes++;
+			m_fWoods += forest;
+			if (power > m_fBestPower)
+			{
+				m_fBestPower = power;
+				m_vBest = Vector(x, y, z);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Clear(BaseWorld world, float x, float y, float z, float dx, float dy, float dz)
+	{
+		for (int i = 0; i < CHECKS; i++)
+		{
+			float t = 0.03 + 0.94 * i / (CHECKS - 1);
+			float spare = 0.5;
+			if (t < 0.06)
+				spare = 2;
+			if (Ground(world, x + dx * t, z + dz * t) > y + dy * t + spare)
+				return false;
+		}
+		return true;
+	}
+}
+
+// Prototype effects on top of the terrain model. Each has its own switch and all are off
+// by default. Listener side only. See RADIO-EXPERIMENTS.md#realism-prototypes.
+class GRAY_RadioRealism
+{
+	static bool Fading;
+	static bool Bounces;
+	static bool Lobes;
+	static bool Noises;
+	// Waves come in mirrored pairs, so swapping the ends gives the same fade.
+	static const int PAIRS = 6;
+	static const float DEEPEST = -30;
+	// Receiver's own noise figure, and the loss that hides outside noise from a short whip.
+	static const float SET_NOISE = 8;
+	static const float WHIP_LOSS = 14;
+	// Every effect's size in dB, worked out even while its switch is off in the panel.
+	float Fade;
+	float Bounce;
+	float Lobe;
+	float Noise;
+	// Strength of the steady signal over the scattered one, in dB.
+	float Steady;
+	float Town;
+	ref GRAY_RadioBounce Echo;
+	// Enabled effects only. Power leaves out fading and noise, for comparing two callers.
+	float Power;
+	float Total;
+	protected vector m_vHeard;
+	protected float m_fHeardMHz;
+	protected static ref array<float> s_aWave;
+
+	//------------------------------------------------------------------------------------------------
+	static bool Any()
+	{
+		return Fading || Bounces || Lobes || Noises;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Reset()
+	{
+		Fade = 0;
+		Bounce = 0;
+		Lobe = 0;
+		Noise = 0;
+		Power = 0;
+		Total = 0;
+		Echo = null;
+		m_fHeardMHz = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Everything is worked out for the panel. Live calls ask only for what is switched on.
+	void Advance(BaseWorld world, GRAY_FieldLink link, vector tx, vector rx, bool everything, int rays = 8)
+	{
+		Power = 0;
+		Total = 0;
+		if (!link.Ready)
+			return;
+		float mhz = link.KHz * 0.001;
+		Lobe = 0;
+		Bounce = 0;
+		Fade = 0;
+		Noise = 0;
+		// A sender outside replication has no local path to work on.
+		bool local = !link.Remote;
+		if (local && (Lobes || everything))
+			Lobe = LobeOf(world, link.Path);
+		float direct = link.ReceivedDbm;
+		if (Lobes)
+			direct += Lobe;
+		if (local && (Bounces || everything))
+		{
+			if (!Echo)
+				Echo = new GRAY_RadioBounce();
+			Echo.Work(world, link.Path.Source, link.Path.Listener, mhz, rays);
+			if (Echo.Loss < GRAY_RadioBounce.NONE)
+			{
+				// Woods, buildings and body position near the ends weaken it like the direct path.
+				float echo = GRAY_RadioHardware.PowerDbm(link.PowerMW) - Echo.Loss - link.StanceLoss - link.BuildingLoss - link.Path.Woods - link.Path.Town;
+				Bounce = 10 * Math.Log10(1 + Math.Pow(10, Math.Clamp((echo - direct) * 0.1, -9, 9)));
+			}
+		}
+		if (Fading || everything)
+		{
+			Steady = SteadyOf(link);
+			if (Bounces && Bounce > 0)
+				Steady = Math.Min(Steady, -10 * Math.Log10(Math.Pow(10, Bounce * 0.1) - 0.999));
+			Fade = FadeAt(tx, rx, mhz, Steady);
+		}
+		if (Noises || everything)
+		{
+			if (mhz != m_fHeardMHz || vector.DistanceSq(rx, m_vHeard) > 100)
+			{
+				m_vHeard = rx;
+				m_fHeardMHz = mhz;
+				Town = TownAt(world, rx);
+			}
+			Noise = NoiseOf(mhz, Town);
+		}
+		if (Lobes)
+			Power += Lobe;
+		if (Bounces)
+			Power += Bounce;
+		Total = Power;
+		if (Fading)
+			Total += Fade;
+		if (Noises)
+			Total -= Noise;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// An open path is mostly one steady wave. Behind hills, woods and walls the signal arrives
+	// from many sides. Game tuning. No measurement backs these numbers.
+	protected static float SteadyOf(GRAY_FieldLink link)
+	{
+		if (link.Remote)
+			return 3;
+		float blocked = link.TerrainLoss;
+		if (link.Path.UseSite)
+			blocked += link.ExcessLoss - link.Path.SiteGround;
+		return Math.Clamp(12 - 0.6 * (Math.Max(blocked, 0) + link.BuildingLoss), -10, 12);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Many weak waves crossing one steady wave make a pattern that is fixed in the world, with
+	// dips about half a wavelength apart. Standing still holds the level. Moving runs through it.
+	// The typical level stays at zero, since the terrain model already predicts that.
+	static float FadeAt(vector tx, vector rx, float mhz, float steady)
+	{
+		if (!s_aWave)
+		{
+			s_aWave = {};
+			RandomGenerator dice = new RandomGenerator();
+			dice.SetSeed(46);
+			for (int i = 0; i < PAIRS; i++)
+			{
+				s_aWave.Insert(dice.RandFloatXY(0, Math.PI2));
+				s_aWave.Insert(dice.RandFloatXY(0, Math.PI2));
+				// Extra distance travelled. It makes the pattern change with frequency.
+				s_aWave.Insert(dice.RandFloatXY(50, 600));
+			}
+		}
+		float k = Math.PI2 * mhz / 299.792458;
+		float dx = rx[0] - tx[0];
+		float dz = rx[2] - tx[2];
+		float strong = Math.Pow(10, steady * 0.1);
+		float main = Math.Sqrt(strong / (strong + 1));
+		float weak = Math.Sqrt(1 / ((strong + 1) * 2 * PAIRS));
+		float phase = -k * Math.Sqrt(dx * dx + dz * dz);
+		float real = main * Math.Cos(phase);
+		float imaginary = main * Math.Sin(phase);
+		for (int i = 0; i < PAIRS; i++)
+		{
+			float a = s_aWave[i * 3];
+			float b = s_aWave[i * 3 + 1];
+			float extra = s_aWave[i * 3 + 2];
+			float ax = Math.Cos(a);
+			float az = Math.Sin(a);
+			float bx = Math.Cos(b);
+			float bz = Math.Sin(b);
+			phase = k * (rx[0] * ax + rx[2] * az + tx[0] * bx + tx[2] * bz + extra);
+			real += weak * Math.Cos(phase);
+			imaginary += weak * Math.Sin(phase);
+			phase = k * (rx[0] * bx + rx[2] * bz + tx[0] * ax + tx[2] * az + extra);
+			real += weak * Math.Cos(phase);
+			imaginary += weak * Math.Sin(phase);
+		}
+		float level = 10 * Math.Log10(Math.Max(real * real + imaginary * imaginary, 0.000001));
+		return Math.Max(DEEPEST, level + 1.6 / (strong + 1));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Two waves reach a high antenna, one straight and one off the ground or water below. They
+	// add and cancel in bands. Low antennas stay under the first band, which the terrain model covers.
+	static float LobeOf(BaseWorld world, GRAY_RadioPath path)
+	{
+		float span = path.Step * path.Segments;
+		if (span < 50 || !path.IsClear())
+			return 0;
+		int n = path.Segments;
+		float low, slope, spread;
+		float t = 0.5;
+		float up, down;
+		for (int pass = 0; pass < 3; pass++)
+		{
+			int middle = Math.Round(t * n);
+			int half = Math.Max(5, n / 12);
+			int first = Math.Max(0, middle - half);
+			int last = Math.Min(n, middle + half);
+			Fit(path, first, last, low, slope, spread);
+			up = path.Source[1] - low;
+			down = path.Listener[1] - low - slope * n;
+			if (up <= 0 || down <= 0)
+				return 0;
+			t = up / (up + down);
+		}
+		float wave = path.Wavelength;
+		float straight = Math.Sqrt(span * span + (up - down) * (up - down));
+		float folded = Math.Sqrt(span * span + (up + down) * (up + down));
+		float turn = Math.PI2 * 4 * up * down / ((straight + folded) * wave);
+		// Below here the terrain model already holds the ground wave.
+		float weight = Math.Clamp(turn * 3 / Math.PI - 1, 0, 1);
+		if (weight <= 0)
+			return 0;
+		float foot = t * n;
+		float bounce = low + slope * foot;
+		for (int i = 1; i < n; i++)
+		{
+			// Comparing an int with a float would drop the float's fraction.
+			float along = i;
+			float ray;
+			if (along < foot)
+				ray = Math.Lerp(path.Source[1], bounce, along / foot);
+			else
+				ray = Math.Lerp(bounce, path.Listener[1], (along - foot) / (n - foot));
+			if (path.Ground[i] > ray + 2 * spread + 1)
+				return 0;
+		}
+		float sine = Math.Min(1, (up + down) / folded);
+		vector at = path.Point(Math.Round(t * n));
+		int water;
+		GRAY_RadioPath.Surface(world, at[0], at[2], water);
+		float real, imaginary;
+		Mirror(sine, wave, water, real, imaginary);
+		// Rough ground and woods scatter the second wave.
+		float rough = Math.PI2 / wave * spread * sine;
+		float keep = Math.Pow(2.7182818, -2 * rough * rough) * (1 - path.ForestAt(t));
+		float c = Math.Cos(turn) * keep;
+		float s = -Math.Sin(turn) * keep;
+		float x = 1 + real * c - imaginary * s;
+		float y = real * s + imaginary * c;
+		return weight * Math.Max(-25, 10 * Math.Log10(Math.Max(x * x + y * y, 0.00001)));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Straight line through part of the profile, by index, and the spread around it.
+	protected static void Fit(GRAY_RadioPath path, int first, int last, out float low, out float slope, out float spread)
+	{
+		int count = last - first + 1;
+		float middle = (first + last) * 0.5;
+		float mean, lean, weight;
+		for (int i = first; i <= last; i++)
+		{
+			mean += path.Ground[i];
+			lean += (i - middle) * path.Ground[i];
+			weight += (i - middle) * (i - middle);
+		}
+		mean /= count;
+		slope = 0;
+		if (weight > 0)
+			slope = lean / weight;
+		low = mean - slope * middle;
+		float square;
+		for (int i = first; i <= last; i++)
+		{
+			float off = path.Ground[i] - low - slope * i;
+			square += off * off;
+		}
+		spread = Math.Sqrt(square / count);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Reflection of a vertically polarized wave by land, sea or fresh water.
+	static void Mirror(float sine, float wave, int water, out float real, out float imaginary)
+	{
+		float permittivity = 15;
+		float conductivity = 0.005;
+		if (water == 1)
+		{
+			permittivity = 70;
+			conductivity = 5;
+		}
+		else if (water == 2)
+		{
+			permittivity = 80;
+			conductivity = 0.01;
+		}
+		float loss = 60 * wave * conductivity;
+		float a = permittivity - 1 + sine * sine;
+		float size = Math.Sqrt(a * a + loss * loss);
+		float rootReal = Math.Sqrt((size + a) * 0.5);
+		float rootImaginary = -Math.Sqrt((size - a) * 0.5);
+		float topReal = permittivity * sine - rootReal;
+		float topImaginary = -loss * sine - rootImaginary;
+		float baseReal = permittivity * sine + rootReal;
+		float baseImaginary = -loss * sine + rootImaginary;
+		float square = baseReal * baseReal + baseImaginary * baseImaginary;
+		real = (topReal * baseReal + topImaginary * baseImaginary) / square;
+		imaginary = (topImaginary * baseReal - topReal * baseImaginary) / square;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Average town density here and 100 m around.
+	static float TownAt(BaseWorld world, vector at)
+	{
+		ChimeraWorld chimera = ChimeraWorld.CastFrom(world);
+		if (!chimera)
+			return 0;
+		SoundWorld sound = chimera.GetSoundWorld();
+		GRAY_RadioGroves groves = GRAY_RadioGroves.Get(world, sound);
+		float sum;
+		for (int i = 0; i < 9; i++)
+		{
+			vector spot = at;
+			if (i > 0)
+			{
+				spot[0] = spot[0] + 100 * Math.Cos(i * Math.PI * 0.25);
+				spot[2] = spot[2] + 100 * Math.Sin(i * Math.PI * 0.25);
+			}
+			float sea, forest, city, meadow;
+			if (sound)
+				sound.GetMapValuesAtPos(spot, sea, forest, city, meadow);
+			if (groves)
+				groves.Read(spot[0], spot[2], forest, city);
+			sum += city;
+		}
+		return sum / 9;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Extra receiver noise over ordinary countryside, from the man-made and galactic medians in
+	// ITU-R P.372. Which density counts as which kind of place is a guess.
+	static float NoiseOf(float mhz, float town)
+	{
+		float decade = Math.Log10(mhz);
+		float quiet = 53.6 - 28.6 * decade;
+		float rural = 67.2 - 27.7 * decade;
+		float homes = 72.5 - 27.7 * decade;
+		float city = 76.8 - 27.7 * decade;
+		float outside;
+		if (town < 0.1)
+			outside = Math.Lerp(quiet, rural, town * 10);
+		else if (town < 0.3)
+			outside = Math.Lerp(rural, homes, (town - 0.1) * 5);
+		else
+			outside = Math.Lerp(homes, city, Math.Min(1, (town - 0.3) * 5));
+		return Floor(mhz, outside) - Floor(mhz, rural);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static float Floor(float mhz, float outside)
+	{
+		float sky = 52 - 23 * Math.Log10(mhz);
+		return 10 * Math.Log10(Math.Pow(10, SET_NOISE * 0.1) + Math.Pow(10, (outside - WHIP_LOSS) * 0.1) + Math.Pow(10, (sky - WHIP_LOSS) * 0.1));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Signal for the listening preview. A weak call behind a hill while driving at 54 km/h.
+	static float Drive(int age)
+	{
+		return GRAY_FieldLink.Analog(-98 + FadeAt("0 0 0", Vector(3000 + age * 0.015, 0, 800), 46, 0));
+	}
+}
+#ifdef ENABLE_DIAG
+// Runs the prototypes on a pinned or virtual sender, so one person can compare them.
+class GRAY_RadioRealismProbe
+{
+	static const int PANEL = 12;
+	static const int HISTORY = 120;
+	ref GRAY_FieldLink Link = new GRAY_FieldLink();
+	float Base[HISTORY];
+	float Level[HISTORY];
+	int Cursor;
+	int Samples;
+	protected float m_fNext;
+	protected float m_fMeasure;
+
+	//------------------------------------------------------------------------------------------------
+	// Antenna heights follow the panel's own path. True when there is something new to draw.
+	bool Update(BaseWorld world, vector tx, vector rx, GRAY_RadioPath panel, float mhz, float now)
+	{
+		if (now < m_fNext)
+			return false;
+		m_fNext = now + 50;
+		GRAY_RadioRealism.Fading = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
+		GRAY_RadioRealism.Bounces = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
+		GRAY_RadioRealism.Lobes = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
+		GRAY_RadioRealism.Noises = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE);
+		if (now >= m_fMeasure)
+		{
+			m_fMeasure = now + 200;
+			Link.KHz = Math.Round(mhz * 1000);
+			tx[1] = panel.Source[1];
+			Link.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, 0, false);
+		}
+		Link.Real.Advance(world, Link, tx, rx, true, 16);
+		Base[Cursor] = Link.ReceivedDbm;
+		Level[Cursor] = Link.ReceivedDbm + Link.Real.Total;
+		Cursor = (Cursor + 1) % HISTORY;
+		Samples = Math.Min(Samples + 1, HISTORY);
+		if (Link.Real.Echo && Link.Real.Bounce > 0.5)
+		{
+			vector line[3];
+			line[0] = Link.Path.Source;
+			line[1] = Link.Real.Echo.Best;
+			line[2] = Link.Path.Listener;
+			Shape.CreateLines(GRAY_RadioPlot.BLUE, ShapeFlags.ONCE | ShapeFlags.NOZBUFFER, line, 3);
+		}
+		return true;
+	}
+}
+#endif
