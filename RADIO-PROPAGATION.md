@@ -25,9 +25,17 @@ Gameplay FM follows ACRE2's [power normalization](https://github.com/IDI-Systems
 | Towns | Rooftop loss near each end, scaled by town density. | Provisional. The town map has not been checked inside enough towns. |
 | Rooms and vehicle roofs | Unchanged probes, 14 dB and 8 dB. | Gameplay values. [ITU-R P.2109](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.2109-2-202308-I!!PDF-E.pdf) starts at 80 MHz. |
 
-Forest and town density come from the engine: `ChimeraWorld.GetSoundWorld()`, then `SoundWorld.GetMapValuesAtPos`. It costs about 0.1 µs per read and works on a dedicated server. A world without a sound map gets no woods or town loss. The map is static. [GRAY_RadioRubble](scripts/game/Radio/GRAY_RadioRubble.c) scales town density down where buildings have fallen, on any map. Felled trees are not covered.
+Forest and town density come from the engine: `ChimeraWorld.GetSoundWorld()`, then `SoundWorld.GetMapValuesAtPos`. It costs about 0.1 µs per read and works on a dedicated server. Maps that lack this data use counted trees and buildings, described under Modded maps. The map is static. [GRAY_RadioRubble](scripts/game/Radio/GRAY_RadioRubble.c) scales town density down where buildings have fallen, on any map. Felled trees are not covered.
 
 **Terrain** can be negative. That is the credit for standing above the surroundings, set against the flat-ground fit. The gameplay CSV is now `RadioHardwareV5.csv` and adds model, woods, town, both heights above site, water gain and submerged loss.
+
+#### Modded maps
+
+No map needs preparation. Two seconds after a world starts, `GRAY_RadioGroves` compares the engine's density map with real trees and buildings at up to 900 fixed points. This takes 1 to 75 ms once. If the map shows under 60% of the counted woods, or under 25% of the counted town, the mod counts that layer itself.
+
+Counting covers 50 m cells near signal paths, six per frame, and remembers them. A new path reads uncounted ground as clear, then resamples as cells arrive. A 2 to 3 km path is usually ready within a second or two. Server and clients reach the same densities. The log line `GRAY radio cover:` shows the decision and both totals for the current map.
+
+Terrain, water, server room checks and fallen buildings need no map data. Fallen buildings work up to 32 km either side of the origin.
 
 #### Water
 

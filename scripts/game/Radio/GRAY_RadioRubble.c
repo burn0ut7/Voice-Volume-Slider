@@ -6,6 +6,8 @@ class GRAY_RadioRubble
 {
 	static const float CELL = 32;
 	static const float REACH = 40;
+	// Modded terrain can start at negative coordinates. Covers 32 km each way from zero.
+	static const int HALF = 1024;
 	// Paths resample when this changes.
 	static int Version;
 	protected static ref map<int, float> s_Standing = new map<int, float>();
@@ -13,7 +15,7 @@ class GRAY_RadioRubble
 	//------------------------------------------------------------------------------------------------
 	static int Key(float x, float z)
 	{
-		return Math.ClampInt(Math.Floor(x / CELL), 0, 2047) * 2048 + Math.ClampInt(Math.Floor(z / CELL), 0, 2047);
+		return Math.ClampInt(Math.Floor(x / CELL) + HALF, 0, 2047) * 2048 + Math.ClampInt(Math.Floor(z / CELL) + HALF, 0, 2047);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -91,8 +93,21 @@ modded class SCR_BaseGameMode
 	override void EOnInit(IEntity owner)
 	{
 		super.EOnInit(owner);
-		if (!SCR_Global.IsEditMode())
-			GRAY_LoadRubble();
+		if (SCR_Global.IsEditMode())
+			return;
+		GRAY_LoadRubble();
+		// Sampled while the world settles, not on the first transmission.
+		GetGame().GetCallqueue().CallLater(GRAY_SampleGroves, 2000, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_SampleGroves()
+	{
+		ChimeraWorld world = GetGame().GetWorld();
+		if (!world)
+			return;
+		GRAY_RadioGroves.Get(world, world.GetSoundWorld());
+		PrintFormat("GRAY radio cover: %1", GRAY_RadioGroves.State());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -157,7 +172,7 @@ modded class SCR_BaseGameMode
 			// Separate integers: division inside a float expression keeps its fraction.
 			int column = key / 2048;
 			int row = key - column * 2048;
-			vector middle = Vector((column + 0.5) * cell, 0, (row + 0.5) * cell);
+			vector middle = Vector((column - GRAY_RadioRubble.HALF + 0.5) * cell, 0, (row - GRAY_RadioRubble.HALF + 0.5) * cell);
 			float fallen, standing;
 			fallen = 0;
 			standing = 0;

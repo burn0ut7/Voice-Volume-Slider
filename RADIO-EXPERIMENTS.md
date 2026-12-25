@@ -51,6 +51,36 @@ A dedicated server with two game clients 3.5 km apart confirmed the exchange. Th
 
 Each answer costs one link calculation, about 60 µs. The server handles at most six per frame, and repeats wait while 64 or more are queued. Many listeners on one fast speaker have not been load tested.
 
+### Modded maps
+
+Fourteen Workshop maps and Everon ran on a headless 1.9.0.42 server with no per-map setup. Every map loaded, and 1,000 random links per map gave no invalid powers. The sample column is engine density divided by counted density over the same land points.
+
+| Map | Woods, map / counted | Town, map / counted | Counting used |
+| --- | --- | --- | --- |
+| Everon | 79 / 71 | 5.0 / 3.8 | No |
+| Bad Orb | 334 / 290 | 2.8 / 5.9 | No |
+| Belleau Wood | 239 / 207 | 7.4 / 8.9 | No |
+| Bystrany | 131 / 121 | 2.2 / 1.4 | No |
+| Kunar | 23 / 24 | 3.2 / 2.6 | No |
+| Longmoor | 191 / 179 | 9.4 / 6.9 | No |
+| Mogadishu | 21 / 27 | 13.9 / 14.0 | No |
+| Ruha | 178 / 129 | 7.8 / 13.1 | No |
+| Snake Island | 0 / 0 | 7.0 / 2.6 | No |
+| Takistan | 0 / 0 | 2.0 / 1.1 | No |
+| Zarichne | 181 / 201 | 27.4 / 19.8 | No |
+| Chernarus | 0 / 38 | 6.0 / 3.5 | Woods |
+| Al Hadra | 3.9 / 10.6 | 17.8 / 13.5 | Woods |
+| Anizay | 0.4 / 2.2 | 25.1 / 13.9 | Woods |
+| Arghandab | 0 / 1.4 | 0 / 1.3 | Woods and town |
+
+- **Fit:** density against full-size trees within 25 m, from 9,758 points on Everon, Ruha, Zarichne and Mogadishu. The engine map starts near 20 trees and is almost full by 52. Town density is a looser fit to building footprint.
+- **Chernarus:** 30 links of up to about 2.8 km went from 0 to 2.9 dB mean woods loss. A joining client matched the server's total power, woods and town exactly. 947 cells took between 4 and 11 seconds at 30 fps, because all 30 links started at once.
+- **Everon:** 500 links gave the same total power, woods and town as the previous commit, at the same cost.
+- **Destruction:** levelling about 20 to 35 buildings cut town loss from 6.0 to 0.3 dB on Longmoor, 3.9 to 1.7 on Kunar and 5.3 to 4.3 on Arghandab. The remainder comes from buildings elsewhere on the path.
+- **Fixed:** the fallen-building grid folded negative coordinates into its first cell. Longmoor, Kunar and Arghandab extend below zero. A sweep of 1,444 positions now maps correctly.
+
+Limits: sparse trees below the threshold add no loss, as on Everon. If part of a counted town falls before a cell there is first counted, its loss can drop too far. No listening test has run on a modded map, and only Chernarus was checked with a client.
+
 ### Water
 
 Terrain height alone is the seabed, 120–148 m down in the Everon open sea test, so two handhelds at sea counted as standing on tall towers. Same 1 W, 46 MHz pair at 1.5 m over open sea:

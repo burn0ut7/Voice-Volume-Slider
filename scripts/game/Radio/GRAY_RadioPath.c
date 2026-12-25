@@ -62,6 +62,8 @@ class GRAY_RadioPath
 	protected ref array<float> m_aCity = {};
 	protected int m_iCover;
 	protected int m_iRubble;
+	// Groves revision this path is waiting on, or -1.
+	protected int m_iGroves = -1;
 	// Share of each half of the path over sea and over lakes or rivers.
 	protected float m_fTxSea;
 	protected float m_fRxSea;
@@ -82,7 +84,7 @@ class GRAY_RadioPath
 	{
 		start[1] = 0;
 		end[1] = 0;
-		return limit != m_iLimit || m_iRubble != GRAY_RadioRubble.Version || vector.DistanceSq(start, m_vStart) >= tolerance * tolerance || vector.DistanceSq(end, m_vEnd) >= tolerance * tolerance;
+		return limit != m_iLimit || m_iRubble != GRAY_RadioRubble.Version || (m_iGroves >= 0 && m_iGroves != GRAY_RadioGroves.Settled) || vector.DistanceSq(start, m_vStart) >= tolerance * tolerance || vector.DistanceSq(end, m_vEnd) >= tolerance * tolerance;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -94,6 +96,7 @@ class GRAY_RadioPath
 		m_vEnd = end;
 		m_iLimit = limit;
 		m_iRubble = GRAY_RadioRubble.Version;
+		m_iGroves = -1;
 		float span = vector.Distance(start, end);
 		Segments = Math.ClampInt(Math.Round(span / 10.0), 2, limit);
 		Step = span / Segments;
@@ -204,8 +207,11 @@ class GRAY_RadioPath
 		if (!chimera)
 			return;
 		SoundWorld sound = chimera.GetSoundWorld();
-		if (!sound)
+		GRAY_RadioGroves groves = GRAY_RadioGroves.Get(world, sound);
+		if (!sound && !groves)
 			return;
+		if (groves)
+			groves.Missing = false;
 		m_iCover = Math.ClampInt(Math.Ceil(span / COVER_STEP), 2, Segments);
 		m_aForest.Resize(m_iCover + 1);
 		m_aCity.Resize(m_iCover + 1);
@@ -217,13 +223,18 @@ class GRAY_RadioPath
 		{
 			at[0] = m_vStart[0] + dx * i;
 			at[2] = m_vStart[2] + dz * i;
-			sound.GetMapValuesAtPos(at, sea, forest, city, meadow);
+			if (sound)
+				sound.GetMapValuesAtPos(at, sea, forest, city, meadow);
+			if (groves)
+				groves.Read(at[0], at[2], forest, city);
 			m_aForest[i] = forest;
 			m_aCity[i] = city;
 			// Open country leaves nothing for Obstruct to add up.
 			if (forest > 0 || city > 0)
 				HasCover = true;
 		}
+		if (groves && groves.Missing)
+			m_iGroves = GRAY_RadioGroves.Settled;
 		// Buildings that fell since the map was made.
 		if (HasCover && GRAY_RadioRubble.Any())
 		{
