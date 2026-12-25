@@ -2,6 +2,45 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Radio optimization follow-up
+
+25 December 2026, Workbench 1.9.0.42, SliderDistance on Everon and a local Peer Tool client. These checks include the hardware model in `da48242`. A temporary companion addon compared the old and new loops in the same process. The tests used a millisecond clock and stubbed final audio writes. They measure script work, excluding frame presentation, microphone audio and network load.
+
+#### Foreign radio paths
+
+The server still calculates terrain for a transmitter the listener cannot decode. This keeps the transmitter position private. The test exercised 64 synthetic listeners over 24 reports each, with 64 terrain intervals per link. It compared every power reading and the −130 dBm forwarding decision with the uncached solver. It excludes radio routing and serialization.
+
+| Workload | Terrain reads before → after | Batch time before → after |
+| --- | ---: | ---: |
+| Stationary, normal 2 s reports | 1,536 → 512 | 109 → 34 ms |
+| Stationary, stress at 250 ms | 1,536 → 128 | 123 → 11 ms |
+| One listener moves 10 cm per report | 1,536 → 134 | 114 → 12 ms |
+| Sender moves 4 m per report | 1,536 → 1,536 | 122 → 121 ms |
+| Changes to frequency, power, cover, tilt, posture and elevation | 1,536 → 768 | 119 → 60 ms |
+
+The 250 ms cases stress the solver. Stationary callers normally report every two seconds. The five-second cache window therefore reused two of every three reports in the normal run. A further check alternated the vehicle mount every report, resulting in 1,536 fresh reads and 109 ms for both solvers. Every paired server replay agreed on power and forwarding. A cache miss always takes a fresh profile so a nearby listener cannot inherit another path.
+
+**Peer Tool** — Native hardware messages at 46 MHz on different faction keys, 252.6 m apart on dry ground. A synthetic friendly call on the peer was clear at 1.00, drowned out at 0.00, then clear again after release. Repeated host checks showed one cached listener, then zero on release. A separate 9.88 km path was cached without forwarding the faint signal. No voice recording was made.
+
+#### Receiver work
+
+The previous [reflection benchmark](#cost-of-optional-reflections) identified mountain bounces as the expensive effect. The revised search retains eight bearings per link per control tick, 180 bearings per antenna and 25 m ring spacing. It drops zero-power slopes and stops past the perpendicular bisector. In 60 paired searches, 41 had a usable reflection. Loss and strongest reflecting position matched the previous search in every case with a reflection. The other 19 agreed on no reflection. The checks included hills, elevated transmitters, close pairs and vertically aligned endpoints. Sky and slope geometry were simulated.
+
+| Replay | Before | After |
+| --- | ---: | ---: |
+| Twelve ordinary reflection searches | 364 ms | 176 ms |
+| Twelve with one antenna raised 250 m | 465 ms | 98 ms |
+| 16,000 stationary effect updates | 58 ms | 20 ms |
+| 16,000 moving effect updates | 62 ms | 60 ms |
+| One moving caller with reflections, 800 ticks | 598 ms | 167 ms |
+| Four moving callers with reflections, 800 ticks | 2,247 ms | 602 ms |
+| Four moving callers with flutter and no reflections, 800 ticks | 107 ms | 107 ms |
+| Five callers exceeding capacity, 800 ticks | 97 ms | 3 ms |
+
+A second four-caller reflection run took 2,048 → 531 ms. Across both runs this averages 0.66–0.75 ms per 25 ms tick after optimization. The two ordinary four-caller runs took 107 → 107 and 102 → 93 ms. The aggregate of power, effects and capture lead matched in each paired run. All 6,400 flutter comparisons matched across motion, frequency changes, resets and switching the effect off and on. The overflow replay dropped from 640 terrain reads to zero, then resumed processing on the surviving call. Mixed dead calls still sampled two links and stayed silent. Intercom opened the bus.
+
+These are controlled replays. The 64 receiver positions were synthetic. Measure live network costs and high-percentile frame times before changing the default effects. The next useful stress test is many moving foreign transmitters and listeners. A moving transmitter still forces every path to be sampled.
+
 ### Radio performance audit
 
 25 December 2026, Workbench 1.9.0.42 and one local Peer Tool client on SliderDistance, Everon. The baseline is `6ba7741`. Measurements used the production scripts with temporary instrumentation in a separate addon. They use a millisecond clock and exclude rendering and live microphone audio.

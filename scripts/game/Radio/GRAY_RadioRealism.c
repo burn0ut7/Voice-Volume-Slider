@@ -122,24 +122,38 @@ class GRAY_RadioBounce
 		float ux = Math.Cos(angle);
 		float uz = Math.Sin(angle);
 		float k = Math.PI2 * m_fMHz / 299.792458;
+		// Past the perpendicular bisector the other end owns every remaining
+		// slope on this bearing. Keep one ring of slack and the exact tie check.
+		float dx = to[0] - from[0];
+		float dz = to[2] - from[2];
+		float toward = dx * ux + dz * uz;
+		float reach = REACH;
+		if (toward > 0)
+			reach = Math.Min(reach, (dx * dx + dz * dz) / (2 * toward) + RING);
+		float higher = Math.Max(from[1], to[1]);
 		float horizon = -float.MAX;
 		float sea, forest, city, meadow;
-		for (float r = RING; r < REACH; r += RING)
+		for (float r = RING; r < reach; r += RING)
 		{
 			float x = from[0] + ux * r;
 			float z = from[2] + uz * r;
 			if (x < m_vLow[0] + 30 || z < m_vLow[2] + 30 || x > m_vHigh[0] - 30 || z > m_vHigh[2] - 30)
 				return;
-			float y = Ground(world, x, z);
+			float y = Math.Max(world.GetSurfaceY(x, z), m_fSea);
+			// Low() gives zero power below either antenna. A point above
+			// the near antenna can still hide a farther slope, so keep its rise.
+			if (y <= from[1])
+				continue;
+
 			float rise = (y - from[1]) / r;
 			bool seen = rise > horizon - 0.5 / r;
 			horizon = Math.Max(horizon, rise);
-			if (!seen || r <= NEAREST)
+			if (!seen || r <= NEAREST || y <= higher)
 				continue;
 			float bx = to[0] - x;
 			float bz = to[2] - z;
 			float flat = Math.Sqrt(bx * bx + bz * bz);
-			if (flat < r || flat <= NEAREST)
+			if (flat < r)
 				continue;
 			float sx = (Ground(world, x + 12, z) - Ground(world, x - 12, z)) / 24;
 			float sz = (Ground(world, x, z + 12) - Ground(world, x, z - 12)) / 24;
@@ -225,8 +239,12 @@ class GRAY_RadioRealism
 	protected vector m_vHeard;
 	protected float m_fHeardMHz;
 	protected float m_fLocalNoise;
+	protected int m_iHeardModel;
+	protected bool m_bHeardRack;
 	protected int m_iTownWait = -1;
 	protected static ref array<float> s_aWave;
+	protected vector m_vFadeTx, m_vFadeRx;
+	protected float m_fFadeMHz, m_fFadeSteady;
 
 	//------------------------------------------------------------------------------------------------
 	static bool Any()
@@ -262,6 +280,7 @@ class GRAY_RadioRealism
 		Echo = null;
 		Ear = null;
 		m_fHeardMHz = 0;
+		m_fFadeMHz = 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -276,7 +295,6 @@ class GRAY_RadioRealism
 		float mhz = link.KHz * 0.001;
 		Lobe = 0;
 		Bounce = 0;
-		Fade = 0;
 		Noise = 0;
 		Air = 0;
 		Static = 0;
@@ -309,14 +327,30 @@ class GRAY_RadioRealism
 			Steady = SteadyOf(link);
 			if (Bounces && Bounce > 0)
 				Steady = Math.Min(Steady, -10 * Math.Log10(Math.Pow(10, Bounce * 0.1) - 0.999));
-			Fade = FadeAt(tx, rx, mhz, Steady);
+			if (m_fFadeMHz != mhz || m_fFadeSteady != Steady || vector.DistanceSq(tx, m_vFadeTx) > 0 || vector.DistanceSq(rx, m_vFadeRx) > 0)
+			{
+				m_vFadeTx = tx;
+				m_vFadeRx = rx;
+				m_fFadeMHz = mhz;
+				m_fFadeSteady = Steady;
+				Fade = FadeAt(tx, rx, mhz, Steady);
+			}
 		}
+		else
+		{
+			m_fFadeMHz = 0;
+			Fade = 0;
+		}
+
 		if (Noises || everything)
 		{
-			if (mhz != m_fHeardMHz || vector.DistanceSq(rx, m_vHeard) > 100 || (m_iTownWait >= 0 && GRAY_RadioGroves.Ready(m_iTownWait)))
+			if (mhz != m_fHeardMHz || link.RxModel != m_iHeardModel || link.RxRack != m_bHeardRack
+				|| vector.DistanceSq(rx, m_vHeard) > 100 || (m_iTownWait >= 0 && GRAY_RadioGroves.Ready(m_iTownWait)))
 			{
 				m_vHeard = rx;
 				m_fHeardMHz = mhz;
+				m_iHeardModel = link.RxModel;
+				m_bHeardRack = link.RxRack;
 				Town = TownAt(world, rx, m_iTownWait);
 				m_fLocalNoise = NoiseOf(mhz, Town, link.RxModel, link.RxRack);
 			}
@@ -391,8 +425,13 @@ class GRAY_RadioRealism
 			dice.SetSeed(46);
 			for (int i = 0; i < PAIRS; i++)
 			{
-				s_aWave.Insert(dice.RandFloatXY(0, Math.PI2));
-				s_aWave.Insert(dice.RandFloatXY(0, Math.PI2));
+				// Directions are fixed for the lifetime of the wave pattern.
+				float angle = dice.RandFloatXY(0, Math.PI2);
+				s_aWave.Insert(Math.Cos(angle));
+				s_aWave.Insert(Math.Sin(angle));
+				angle = dice.RandFloatXY(0, Math.PI2);
+				s_aWave.Insert(Math.Cos(angle));
+				s_aWave.Insert(Math.Sin(angle));
 				// Extra distance travelled. It makes the pattern change with frequency.
 				s_aWave.Insert(dice.RandFloatXY(50, 600));
 			}
@@ -408,13 +447,11 @@ class GRAY_RadioRealism
 		float imaginary = main * Math.Sin(phase);
 		for (int i = 0; i < PAIRS; i++)
 		{
-			float a = s_aWave[i * 3];
-			float b = s_aWave[i * 3 + 1];
-			float extra = s_aWave[i * 3 + 2];
-			float ax = Math.Cos(a);
-			float az = Math.Sin(a);
-			float bx = Math.Cos(b);
-			float bz = Math.Sin(b);
+			float ax = s_aWave[i * 5];
+			float az = s_aWave[i * 5 + 1];
+			float bx = s_aWave[i * 5 + 2];
+			float bz = s_aWave[i * 5 + 3];
+			float extra = s_aWave[i * 5 + 4];
 			phase = k * (rx[0] * ax + rx[2] * az + tx[0] * bx + tx[2] * bz + extra);
 			real += weak * Math.Cos(phase);
 			imaginary += weak * Math.Sin(phase);

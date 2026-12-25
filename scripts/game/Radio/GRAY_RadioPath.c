@@ -105,6 +105,12 @@ class GRAY_RadioPath
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool PendingCover()
+	{
+		return m_iGroves >= 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool CoverChanged()
 	{
 		return UseSite && (m_iRubble != GRAY_RadioRubble.Version || (m_iGroves >= 0 && GRAY_RadioGroves.Ready(m_iGroves)));

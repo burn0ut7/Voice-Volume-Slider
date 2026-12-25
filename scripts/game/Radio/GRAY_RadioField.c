@@ -208,7 +208,7 @@ class GRAY_FieldLink
 	}
 
 	// Isolate the link calculation so field trials can replay the same poses.
-	void Evaluate(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int cover, bool rack, int originCover = 0)
+	void Evaluate(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int cover, bool rack, int originCover = 0, bool fresh = false)
 	{
 		Ready = false;
 		bool txMoved = a[0] != LastTx[0] || a[2] != LastTx[2];
@@ -227,7 +227,7 @@ class GRAY_FieldLink
 		if (Math.AbsFloat(ReceivedDbm + Real.Total - Squelch()) <= 3)
 			tolerance = Math.Min(tolerance, 1);
 		int model = Model;
-		bool moved = model != m_Used || Path.NeedsTerrain(a, b, Limit, tolerance, false);
+		bool moved = fresh || model != m_Used || Path.NeedsTerrain(a, b, Limit, tolerance, false);
 		m_Used = model;
 		bool surfaceChanged;
 		if (!moved && txMoved)
@@ -557,26 +557,27 @@ class GRAY_RadioField
 	protected void Sample(IEntity body, float now)
 	{
 		Cover = m_Receiver.Sample(body, now);
+		int detail = GRAY_ListenerSettings.Get().FieldDetail;
+#ifdef ENABLE_DIAG
+		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
+		if (choice)
+			detail = choice - 1;
+#endif
+		float early = 125;
+		if (detail == 0)
+			early = 300;
+		else if (detail == 2)
+			early = 100;
+
 		for (int i = 0; i < Links.Count(); i++)
 		{
 			m_Cursor = (m_Cursor + 1) % Links.Count();
 			GRAY_FieldLink row = Links[m_Cursor];
-			int detail = GRAY_ListenerSettings.Get().FieldDetail;
-#ifdef ENABLE_DIAG
-			int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
-			if (choice)
-				detail = choice - 1;
-#endif
 			if (row.Detail != detail)
 			{
 				row.Detail = detail;
 				row.Due = 0;
 			}
-			float early = 125;
-			if (detail == 0)
-				early = 300;
-			else if (detail == 2)
-				early = 100;
 			if (now - row.Last >= 150 || now < row.Due - early)
 				continue;
 			IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
@@ -667,17 +668,23 @@ class GRAY_RadioField
 
 	//------------------------------------------------------------------------------------------------
 	// Strongest transmitter on this dial that it cannot decode, in dBm.
-	protected float Strongest(BaseTransceiver dial, int freq, float now)
+	protected float Strongest(GRAY_FieldLink best, float now)
 	{
 		float most = GRAY_RivalMessage.SILENT;
-		// The server does not know this set, so it assumes the reference one.
-		float antenna = GRAY_RadioHardware.Whip(GRAY_RadioHardware.UNKNOWN, false) - GRAY_RadioHardware.Whip(GRAY_RadioHardware.Resolve(dial), GRAY_VehicleEndpoint.From(dial) != null);
-		foreach (GRAY_Rival item : m_aRivals)
+		for (int i = m_aRivals.Count() - 1; i >= 0; i--)
 		{
-			if (item.Dial == dial && item.KHz == freq && now < item.Expires)
-				most = Math.Max(most, item.Dbm + antenna - GRAY_FieldCover.Loss(Cover));
+			GRAY_Rival item = m_aRivals[i];
+			if (now >= item.Expires)
+				m_aRivals.Remove(i);
+			else if (item.Dial == best.Dial && item.KHz == best.KHz)
+				most = Math.Max(most, item.Dbm);
 		}
-		return most;
+		if (most == GRAY_RivalMessage.SILENT)
+			return most;
+
+		// All matching rivals use the same receiving aerial and local cover.
+		float antenna = GRAY_RadioHardware.Whip(GRAY_RadioHardware.UNKNOWN, false) - GRAY_RadioHardware.Whip(best.RxModel, best.RxRack);
+		return most + antenna - GRAY_FieldCover.Loss(Cover);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -723,7 +730,10 @@ class GRAY_RadioField
 				foreach (GRAY_HardwareHint hint : m_Hints)
 				{
 					if (hint.Sender == row.Sender && hint.Dial == row.Dial && hint.KHz == row.KHz && hint.Expires > now)
+					{
 						tx = hint.Predict(now);
+						break;
+					}
 				}
 			}
 			if (any)
@@ -783,7 +793,9 @@ class GRAY_RadioField
 				if (now >= skipped.Due)
 					skipped.Ready = false;
 			}
-			if (best)
+			// With an untracked voice or intercom the bus must stay open.
+			// Other mixed routes still need their levels for the dead-call gate.
+			if (best && now >= m_Untracked && now >= m_Plain)
 			{
 				Sample(body, now);
 				Embellish(body, now);
@@ -884,7 +896,7 @@ class GRAY_RadioField
 					caller.Reception.Lead = caller.ReceivedDbm + caller.Real.Power - top;
 			}
 		}
-		float foreign = Strongest(best.Dial, best.KHz, now);
+		float foreign = Strongest(best, now);
 		if (foreign > GRAY_RivalMessage.SILENT)
 		{
 			foreign = top - foreign;
