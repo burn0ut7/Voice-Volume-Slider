@@ -6,7 +6,7 @@ Use `$reforger` and direct Reforger MCP calls. No computer control. Slider depen
 
 ## Where to start
 
-- **Radio simulation** — Start with [Radio architecture](RADIO-ARCHITECTURE.md) for propagation, hardware and voice processing. Keep decisions, priorities and [test status](RADIO-ARCHITECTURE.md#test-status) there. Grade performance and realism separately. Link each pass or failure to its test and scope in [Radio experiments](RADIO-PROPAGATION.md). Reopen affected results when behavior changes.
+- **Radio simulation** — Start with [Radio architecture](RADIO-ARCHITECTURE.md) for propagation, hardware and voice processing. Keep decisions, priorities and [test status](RADIO-ARCHITECTURE.md#test-status) there. Grade performance and realism separately. Link each pass or failure to its test and scope in [Radio experiments](RADIO-EXPERIMENTS.md). Reopen affected results when behavior changes.
 - **Voice routing and integration** — Read the relevant section of [Voice routing](VOICE-ROUTING.md) for listener controls, vehicle communications, Babel and spectator behavior. Historical experiments in both references can describe superseded behavior.
 
 Files below are under `scripts/game` unless noted.

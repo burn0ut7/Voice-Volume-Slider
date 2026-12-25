@@ -2,7 +2,7 @@
 
 **Goal** — Make terrain, equipment and motion produce believable changes in intelligibility during a call. Use one propagation model, an equipment profile per radio and a few shared voice profiles.
 
-This page tracks handheld and vehicle rack voice on `research/radio-propagation`. See [radio experiments](RADIO-PROPAGATION.md) for measurements and procedures. [Voice routing](VOICE-ROUTING.md) covers listener controls, direct speech, intercom, spectators and Babel.
+This page tracks handheld and vehicle rack voice on `research/radio-propagation`. See [radio propagation](RADIO-PROPAGATION.md) for current behavior and diagnostics, and [radio experiments](RADIO-EXPERIMENTS.md) for measurements. [Voice routing](VOICE-ROUTING.md) covers listener controls, direct speech, intercom, spectators and Babel.
 
 ## Follow one call
 
@@ -27,7 +27,7 @@ The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
-| [Terrain and antenna height](RADIO-PROPAGATION.md#separation-results-on-the-research-branch) | **Pass** — Zero extra terrain scans in nine stationary runs of 1,000 repeats. | **Pass** — Reversing 108 synthetic paths changed loss by less than 0.0001 dB. |
+| [Terrain and antenna height](RADIO-EXPERIMENTS.md#separation-results-on-the-research-branch) | **Pass** — Zero extra terrain scans in nine stationary runs of 1,000 repeats. | **Pass** — Reversing 108 synthetic paths changed loss by less than 0.0001 dB. |
 | [Moving links](scripts/game/Radio/GRAY_RadioPath.c) | **Open** — Balanced measured 60 µs per new path. Check frame times under load. | **Open** — Cross narrow ridges on foot, by road and in flight. Compare detail settings. |
 | Buildings and vehicles | **Open** — Measure probe cost and stale results during transitions. | **Open** — Room and roof penalties are provisional. Compare indoor, street and rooftop routes. Intervening walls and foliage remain unmodeled. |
 
@@ -37,10 +37,10 @@ Five sets have assigned power values. Unknown transmitters use 1 W. External rac
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
-| [Transmitter power](scripts/game/Radio/GRAY_RadioHardware.c) and [identity](scripts/game/Radio/GRAY_RadioIdentity.c) | **Open** — Measure report traffic per listener during retunes and equipment swaps. | **Pass** — At fixed geometry, 1 → 3.5 W and 1 → 5 W produced the expected [5.44 and 6.99 dB gains](RADIO-PROPAGATION.md#separation-results-on-the-research-branch). |
+| [Transmitter power](scripts/game/Radio/GRAY_RadioHardware.c) and [identity](scripts/game/Radio/GRAY_RadioIdentity.c) | **Open** — Measure report traffic per listener during retunes and equipment swaps. | **Pass** — At fixed geometry, 1 → 3.5 W and 1 → 5 W produced the expected [5.44 and 6.99 dB gains](RADIO-EXPERIMENTS.md#separation-results-on-the-research-branch). |
 | [Portable range](RADIO-PROPAGATION.md#portable-hardware-trial) | **Open** — Compare terrain cost across the full range of each set. | **Pass** — At 46 MHz, 1, 3.5 and 5 W reached 3.25, 4.64 and 5.14 km in the open-ground model, within the ACRE2 reference bands. |
-| [Native delivery](RADIO-PROPAGATION.md#delivery-coverage-check) | **Open** — Measure recipients and bandwidth before raising limits. | **Fail** — The stock 1.3 km PRC-68 limit excludes a modeled open link at 1.5 km. |
-| [Distant listeners](RADIO-PROPAGATION.md#separation-results-on-the-research-branch) | **Pass** — Two queued replies took 66–68 ms within the [900 ms lifetime](RADIO-PROPAGATION.md#distant-listeners). Load testing remains open. | **Open** — Test a moving sender outside body replication. Missing geometry and stale estimates can let untreated speech through. |
+| [Native delivery](RADIO-PROPAGATION.md#delivery-coverage-check) | **Open** — Measure recipients and bandwidth with the 10 km PRC-68 range. | **Fail** — The PRC-68 is raised to 10 km, but stock limits of 1.3 km on the R-148 and 2 km on the PRC-77 still cut off modeled open links. |
+| [Distant listeners](RADIO-EXPERIMENTS.md#separation-results-on-the-research-branch) | **Pass** — Two queued replies took 66–68 ms within the [900 ms lifetime](RADIO-PROPAGATION.md#distant-listeners). Load testing remains open. | **Open** — Test a moving sender outside body replication. Missing geometry and stale estimates can let untreated speech through. |
 | [Receiver and interference](RADIO-PROPAGATION.md#shared-receiver-limits) | **Open** — Measure four active links and overflow. | **Open** — All sets share PRC-77 squelch. Validate sensitivity, antenna patterns, noise floor and competing voices on the shared bus. |
 
 ### 2B. Voice processing
@@ -49,9 +49,9 @@ Keep transmitter microphone processing separate from receiver speaker or headset
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
-| [Live audio isolation](RADIO-PROPAGATION.md#paired-live-microphone-and-workbench-output) | **Open** — Compare mixer cost with the original graph. | **Open** — Eight calls held modeled quality at 0.542 as native quality varied from 0.056 to 0.962. Identical speech still needs testing. |
+| [Live audio isolation](RADIO-EXPERIMENTS.md#paired-live-microphone-and-workbench-output) | **Open** — Compare mixer cost with the original graph. | **Open** — Eight calls held modeled quality at 0.542 as native quality varied from 0.056 to 0.962. Identical speech still needs testing. |
 | [FM speech and noise](scripts/game/Radio/GRAY_RadioResponse.c) | **Open** — Measure audio thread cost with overlapping calls. | **Open** — Run blind, level-matched comparisons against real radios. Score words understood, tone and distortion. |
-| [Push-to-talk release](RADIO-PROPAGATION.md#paired-live-microphone-and-workbench-output) | **Open** — Measure release under load and packet loss. | **Pass** — No sustained hiss 350–650 ms after release in eight calls on one path. Repeat near modeled squelch. |
+| [Push-to-talk release](RADIO-EXPERIMENTS.md#paired-live-microphone-and-workbench-output) | **Open** — Measure release under load and packet loss. | **Pass** — No sustained hiss 350–650 ms after release in eight calls on one path. Repeat near modeled squelch. |
 
 ## Next checks in order
 

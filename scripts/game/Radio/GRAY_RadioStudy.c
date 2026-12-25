@@ -7,6 +7,7 @@ class GRAY_RadioReading
 	int Model;
 	float MHz;
 	int Budget;
+	bool Gameplay;
 	float Margin;
 	float Clarity;
 	float Native;
@@ -71,6 +72,7 @@ class GRAY_RadioStudy
 		entry.Model = Link.Model;
 		entry.MHz = Link.MHz;
 		entry.Budget = Link.Budget;
+		entry.Gameplay = Link.Gameplay;
 		entry.Margin = Link.Margin;
 		entry.Clarity = Link.Quality;
 		entry.Native = nativeQ;
@@ -141,7 +143,7 @@ class GRAY_RadioStudy
 			m_Cell.Tune(Link.MHz);
 			Link.Evaluate(m_Cell, Link.MHz, Link.Budget, Link.Model, true);
 			Grid.Insert(Link.Margin);
-			if (Link.Margin >= 3)
+			if (Link.Margin >= Link.OpenMargin())
 				Reachable++;
 		}
 		Link.Evaluate(path, Link.MHz, Link.Budget, Link.Model);
@@ -158,7 +160,7 @@ class GRAY_RadioStudy
 			ExportState = "No history";
 			return;
 		}
-		string filename = "$profile:RadioHistory.csv";
+		string filename = "$profile:RadioHistoryV2.csv";
 		bool header = !FileIO.FileExists(filename);
 		FileHandle file = FileIO.OpenFile(filename, FileMode.APPEND);
 		if (!file)
@@ -167,7 +169,7 @@ class GRAY_RadioStudy
 			return;
 		}
 		if (header)
-			file.WriteLine("export_s,age_s,model,mhz,distance_m,budget_db,held,margin_db,open,predicted_q,native_q,limit,terrain_scan,link_ms");
+			file.WriteLine("export_s,age_s,model,mhz,distance_m,budget_db,held,margin_db,open,predicted_q,native_q,limit,terrain_scan,link_ms,gameplay");
 		for (int i = 0; i < count; i++)
 		{
 			GRAY_RadioReading entry = At(i);
@@ -175,7 +177,7 @@ class GRAY_RadioStudy
 			line += string.Format("%1,%2,%3,", entry.Margin, entry.Open, entry.Clarity);
 			if (entry.Native >= 0)
 				line += entry.Native.ToString();
-			file.WriteLine(line + string.Format(",%1,%2,%3", entry.Limit, entry.Sampled, entry.Cost));
+			file.WriteLine(line + string.Format(",%1,%2,%3,%4", entry.Limit, entry.Sampled, entry.Cost, entry.Gameplay));
 		}
 		file.Close();
 		ExportState = string.Format("History   %1", count);
@@ -185,7 +187,7 @@ class GRAY_RadioStudy
 	// User-triggered local snapshots contain no identities, coordinates, keys or audio.
 	void Export(GRAY_RadioPath path, float now, float nativeQ, int kind)
 	{
-		string filename = "$profile:RadioHardware.csv";
+		string filename = "$profile:RadioPath.csv";
 		bool header = !FileIO.FileExists(filename);
 		FileHandle file = FileIO.OpenFile(filename, FileMode.APPEND);
 		if (!file)
@@ -195,11 +197,13 @@ class GRAY_RadioStudy
 		}
 
 		if (header)
-			file.WriteLine("session_s,model,mhz,distance_m,intervals,tx_agl_m,rx_agl_m,budget_db,tx_dbm,rx_preset,antenna,tilt,cover,reflection,noise_dbm,rival_dbm,rx_keyed,free_db,hybrid_db,single_db,deygout_db,bullington_db,reflection_db,antenna_db,tilt_db,cover_db,received_dbm,margin_db,reverse_db,native_q,efficiency_loss_db,sensitivity_dbm");
+			file.WriteLine("session_s,model,mhz,distance_m,intervals,tx_agl_m,rx_agl_m,budget_db,tx_dbm,rx_preset,antenna,tilt,cover,reflection,noise_dbm,rival_dbm,rx_keyed,free_db,hybrid_db,single_db,deygout_db,bullington_db,reflection_db,antenna_db,tilt_db,cover_db,received_dbm,margin_db,reverse_db,native_q,efficiency_loss_db,sensitivity_dbm,gameplay,excess_db,predicted_q");
 		int steps = 1;
 		if (kind == 2)
 			steps = 181;
 		float previous = Link.MHz;
+		bool open = Link.Open;
+		float quality = Link.Quality;
 		for (int i = 0; i < steps; i++)
 		{
 			float f = previous;
@@ -213,11 +217,16 @@ class GRAY_RadioStudy
 			line += string.Format(",%1,%2,%3,%4,%5,%6,%7,", Link.Fade, Link.AntennaLoss, Link.TiltLoss, Link.CoverLoss, Link.Received, Link.Margin, Link.Reverse);
 			if (nativeQ >= 0 && steps == 1)
 				line += nativeQ.ToString();
-			file.WriteLine(line + string.Format(",%1,%2", Link.EfficiencyLoss, Link.Sensitivity));
+			// A sweep must not carry the squelch state from one channel to the next.
+			if (steps > 1)
+				Link.Squelch(true);
+			file.WriteLine(line + string.Format(",%1,%2,%3,%4,%5", Link.EfficiencyLoss, Link.Sensitivity, Link.Gameplay, Link.ExcessLoss, Link.Quality));
 		}
 		file.Close();
 		path.Tune(previous);
 		Link.Evaluate(path, previous, Link.Budget, Link.Model);
+		Link.Open = open;
+		Link.Quality = quality;
 		ExportState = "Snapshot   1";
 		if (steps > 1)
 			ExportState = "Band   181";

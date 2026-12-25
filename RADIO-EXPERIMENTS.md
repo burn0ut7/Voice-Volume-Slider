@@ -1,0 +1,362 @@
+# Radio experiments
+
+Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
+
+### Separation results on the research branch
+
+In two-player Peer Tool checks using real inventory radios and silent scripted messages, the same path at 46 MHz produced +5.441 dB from PRC-68 to PRC-77 transmit power. A second matched pair using R-148 and R-107M transmitters produced +6.990 dB twice. At 3150 m the listener received a hardware report despite lacking the remote body. With a temporary 5 km TX limit the server supplied −136.543 dBm within 66–68 ms of that report in two queued trials. The field calculation closed squelch. These trials verify model inputs and the response to missing geometry. They do not test live voice at that distance.
+
+At 3150 m three 100-path moving batches per detail setting cost a median 30, 60 and 110 µs per path for caps of 64, 128 and 256 respectively, excluding messaging and audio. Repeating the last pose 1,000 times after each batch produced zero additional terrain scans in all nine runs. At 32 MHz the idealized 1 W threshold to a 100 m antenna changed from 44.07 km to 17.99 km. Equal 1.5 m links are unchanged. A 108-case Workbench sweep over synthetic heights from 1.5 to 500 m including directly overhead paths had a maximum forward/reverse difference of 0.000027 dB. These are model checks. Actual moving aircraft, antenna patterns, radio horizon and transport still require validation.
+
+A controlled 27-event Workbench test swept native Q from 0.070 to 0.960 with the same bank speech. Broadband variation without carrier was 11.002 dB in the original graph and 0.003 dB in the modeled graph. With carrier fixed at 0.48 it was 10.860 and 0.024 dB. The new graph was about 3.9 dB louder at high Q. Check peak headroom before release.
+
+Exclude the original x=850 test site. Its ground was 32.4 m below sea level. On dry land at x=1850 and x=2850, z=5400, 1,001.97 m apart, the four 46 MHz calls used TX limits of 1300, 5000, 2000 and 1300 m. Native Q spanned 0.406–0.960. The pre-calibration receiver held Q at 0.777605 on all four fresh 0.8 s samples.
+
+### Paired live microphone and Workbench output
+
+On 24 December two PRC-68s on dry ground at x=1850 and x=1600, z=5400, 252.564 m apart, exchanged eight 46 MHz calls using Gameplay FM. Both dials were restored to 1300 m and checked after completion. The range readbacks below are from the host.
+
+| TX limit (m) | RX limit (m) | Calls | Native Q | Modeled Q |
+|---:|---:|---:|---:|---:|
+| 260 | 1300 | 2 | 0.056382 | 0.541969 |
+| 330 | 1300 | 2 | 0.414246 | 0.541969 |
+| 1300 | 330 | 1 | 0.962255 | 0.541969 |
+| 1300 | 1300 | 2 | 0.962255 | 0.541969 |
+| 1300 | 5000 | 1 | 0.962255 | 0.541969 |
+
+All 68 ready samples aged under 70 ms between 200 and 1200 ms after each key request had the same −81.1461 dBm, voice gain 1 and noise control 0.708031. Seven calls had matching microphone and received speech in the 1.2–3.3 kHz band, including both 260 m calls. The first call was too quiet for speech comparison. The input varied by call. The paired recordings establish live speech delivery near the cap and independent receiver controls. Identical codec input is still needed to bound residual native gain and filtering.
+
+The strongest post-release sound fell in the 100–150 ms bin on all eight calls. The first sampled zero carrier after release occurred within 191 ms at roughly 100 ms sampling intervals. Received band level from 350–650 ms after release was below −72 dBFS on every call. Repeat with a weak **modeled** signal, moving endpoints and overlapping senders. A low native Q alone does not exercise those cases.
+
+A scripted 46 MHz Workbench sweep used 1,301 distances on Everon. At 650 m the earlier curve gave 0.37 outdoors and 0.002 indoors. The new power model gave −56.6 dBm outdoors (0.90), 0.70 with one endpoint indoors and 0.61 with both indoors. At 1,299 m it still predicted 0.75 outdoors. Reforger's native delivery gain was already 0.00154 there. These are model outputs, not word recognition scores. The earlier motion test used one stationary terrain scan, six additional scans at 4 m/s and 27 additional scans at 65 m/s over 3.2 s of scripted movement.
+
+Earlier release test with the previous quality curve. In a separate local Peer Tool test the client keyed an AN/PRC-68 for 1.2 seconds at 1,153 m. Workbench logged the release message and last native receive callback in the same frame at 53,720.7 ms. FM quality was 0.131. The first observed zero on the noise control was 110 ms later. The display fade and hardware output latency were not timed.
+
+Four paired Workbench playbacks used a stock phrase and a deliberately lingering noise generator. Reopening noise after the phrase gave about −68 dBFS in the 1.5–3.2 kHz band from 2.47 to 2.80 seconds after onset. Keeping noise muted lowered that band by 8.2–10.7 dB, near ambient. This comparison isolates the drain period from microphone and network timing.
+
+### Voice processing comparison
+
+**Signal lab → Mic compression** offers Off, Half and Full wet mix on the voice branch before the radio masking stage. This approximates transmitter processing locally. It never accesses the sender's microphone. The existing hard clipper provides limiting and saturation. **Degradation → Adaptive** changes the speech and noise curves and switches the digital loss model to 50 ms blocks with partial concealment. **FM squelch noise** adds a brief attack and noise tail to the existing carrier while the event is alive. It cannot extend a terminated VON stream. **CSV contents → Signal lab** now saves the extended summary to `RadioTreatment.csv` to keep older exports readable.
+
+A controlled stereo Workbench capture compared 21 substitutions of the same stock phrase inside copies of the full graph. Mild compression (−26 dB threshold, 2.5 ratio, 6 ms attack, 90 ms release) reduced normal speech by 1.91 dB. Heavy compression (−32 dB, 5 ratio, 3/65 ms) reduced it by 6.88 dB. Mixed direct and radio channel balance shifted by 1.05 and 4.17 dB respectively. Direct-only RMS differences stayed under 0.02 dB, and muted runs stayed near ambience. Keep compression off for now. Use Half for further live comparisons.
+
+Three more Workbench runs compared 36 treatments using the same phrase. Each ran original and adaptive FM and digital at all three mic mixes. The fast FM trial improved weak RMS by 1.60 dB but made 233 writes per uncompressed take. Refreshing the fluctuation at 10 Hz reduced that to 80. The weak FM STOI change ranged from +.026 in the first run to −.025 in the slower run. Background levels varied. Treat clarity as unresolved. With compression off, weak digital lost 550 ms instead of 800 ms and improved STOI from .697 to .808 in the first run and .696 to .787 in the second. Two programmed fades held the FM gate closed for 350 ms and digital for 400 ms in both versions. Adaptive digital reduced additional impaired time from 300 to 175 ms. Partial concealment counts as impaired time. These are scripted input tests and do not measure codec performance or real word accuracy.
+
+Six paired Workbench recordings isolated the FM squelch setting during the same two fades. Relative to edges off, median level rose by 2.11 dB over 1.225–1.325 s and 2.33 dB over 1.650–1.725 s. Five pairs out of six increased at each edge. In the 1.9–3.6 kHz band the median differences were +3.60 and +2.98 dB. This measures gate transitions within a continuing call. It does not test a PTT release.
+
+### Field replay on Everon
+
+A replay used 80 receiver locations across the same 1,106 m east-west transect, three frequencies and five conditions. Native Q was fixed at 0.96 to isolate the additional model. These are controlled inputs, including simulated posture and cover. A Q threshold of 0.30 is only a reporting threshold. It does not represent word recognition.
+
+| Locations at or above Q 0.30 | Standing | Prone TX | Room | Vehicle roof | Extended RX |
+|---|---:|---:|---:|---:|---:|
+| 38 MHz | 58 | 43 | 31 | 39 | 75 |
+| 46 MHz | 49 | 39 | 31 | 35 | 61 |
+| 54 MHz | 44 | 36 | 31 | 33 | 53 |
+
+The sweep took 17 ms including 1,200 CSV rows and 80 new terrain profiles. A thousand stationary evaluations took 1–2 ms with one terrain profile. Timings are whole milliseconds on the test machine. The first extended preset with a 6 dB quieter floor passed all 80 locations at 46 MHz. Reducing that advantage to 2 dB (−112 dBm floor, −106 dBm sensitivity) kept 61 above threshold. The table shows the revised run.
+
+A local Peer Tool handheld at 46 MHz and 252.6 m provided the receiving dial and native delivery check. Scripted observations then drove the gameplay handler with the diagnostic panel off. For a Q 0.962 call, equal estimated levels produced Q 0.154 and a 15 dB lead retained Q 0.962. A missing body and overflow beyond four active links each restored original controls. Original HP 1200 Hz, speech, clip and noise at unity, and mic mix zero returned after ending. All recorded parameter writes succeeded. A second trial alternated which signal was stronger. Across 45 observations, the distant peer's stored mix fell from 100 to 50 with a 6 dB disadvantage and to zero at 15 dB, then recovered to 100. Direct-audible and muted control inputs remained at 137 and zero. The first uncalibrated synthetic competitor had no threshold and was excluded. The repeated trial initialized both paths before switching the lead. These are control checks. Additional senders and received strengths were injected. Live two-microphone listening, actual release sound after carrier loss, physical stance transitions, distant replication and full audio thread cost remain open.
+
+### Four-way tone comparison
+
+**Sound** selects the preset for **Play preview**. Toggle **Compare all** to hear Stock EQ, Lab, Field FM and Patrol, about 2.75 seconds apart. The sequence copies the chosen rule, gains, phrase and predicted quality once. **Last preview** names the take. **Selected** is the single-preview setting. Another preview, a panel change or switching source cancels the sequence.
+
+To compare a real caller, choose **Last receive**, **Receiver lab** and release **Hold path**. Use a normal handheld on a private channel. **Live filter → Match sound** applies only the selected EQ on this listener's shared radio effects path. **Cycle calls** starts on Stock EQ. Transmit the same short sentence four times with two seconds between transmissions. The panel shows **On air** while receiving, then **Next**. A call needs at least 300 ms of eligible callbacks and a 1 s gap to count. Short taps repeat the preset. Longer interruptions can split a call. Overlapping callers share the filter and count together. After four calls, or when leaving the panel, holding or switching source, the original EQ returns. **Start** is the filter at the selected receive observation. The diagnostic writes numeric `ToneCall` markers during this cycle. Recording requires an external local recorder.
+
+| Order | Preset | HP / LP in Hz | HP / LP Q | AI trim | Purpose |
+|---|---|---|---|---|---|
+| 1 | Stock EQ | 1200 / 3600 | 2 / 1.8 | 0.192 | Original live passband |
+| 2 | Lab | 750 / 4000 | 0.97 / 2 | 0.224 | ACRE-inspired band |
+| 3 | Field FM | 350 / 3200 | 0.75 / 0.8 | 0.213 | More low speech energy |
+| 4 | Patrol | 500 / 3350 | 0.95 / 1.2 | 0.196 | Intermediate emphasis |
+
+Only the existing high-pass and low-pass controls change on live speech. A live Stock EQ call and a Stock EQ preview still have different sources, noise, gain and clipping. Native per-stream quality, channel selection, eligibility and direct speech processing remain with the game and existing mixer. The lab's fade, rival, mask and terrain results drive the AI preview only. The scripts do not create per-speaker filter chains. The manual recording helper lives outside the addon.
+
+### Tone measurements
+
+A local Everon Play run captured 24 AI events through the Workbench output with the same gain, two stock phrases, four filters and three quality inputs. Clear levels spanned 0.59 dB per phrase. Mean short-time objective intelligibility (STOI) against the corresponding clean phrase is exploratory. The two phrases have different delivery and the weakest events are close to ambient noise.
+
+| Tone | Clear Q 1 | Q 0.30 | Q 0.10 | Clear energy from 300 to 750 Hz, move / cover |
+|---|---:|---:|---:|---:|
+| Stock EQ | .817 | .708 | .508 | 6% / 2% |
+| Lab | .876 | .762 | .508 | 39% / 15% |
+| Field FM | .943 | .806 | .512 | 69% / 38% |
+| Patrol | .919 | .758 | .567 | 65% / 33% |
+
+The [Utah VHF Society analog FM comparison](https://utahvhfs.org/dstar_codec_behavior.html) has more low-frequency voice energy than Stock EQ. [25th Infantry Division recordings](https://www.25thida.org/audio/) also include field noise and recording artifacts. Different microphones, words and playback hardware preclude a single target curve. Start with Patrol for a balance of voice body and consonant detail. Try Field FM first when intelligibility is the priority. Keep the original live EQ until caller tests justify a change.
+
+To reproduce the earlier lab comparison, use Auto frequency, Hybrid with 128 cached intervals, 1.5 m handhelds, 1 W, flat antenna response and the 86 dB graded fade under the native ceiling. Gameplay FM uses the [power model](RADIO-PROPAGATION.md#portable-hardware-trial) independently of that ceiling. Use Solo without a competitor. For a paired preview compare Capture over a 0–12 dB advantage against Both voices. Keep additional losses and ground reflection off for this control. Only change one setting at a time. In embedded Play 400 direct filter assignments took 1 ms total with no failed writes. This measures control updates at millisecond timer resolution. It excludes audio processing and network cost. The 4 Hz panel skips writes for unchanged settings.
+
+### Signal lab measurements on Everon
+
+The diagnostic starts with **Patrol and Analog FM**, with live effects off. Keep this combination as a listening baseline. Compare Modern for clarity and Classic for a constrained speaker. The presets need more listeners and microphones before becoming equipment defaults.
+
+A Workbench output capture used the same stock voice phrase across 24 cases, with one common listening gain. Every case logged 85 observations from 0 to 2,100 ms with 25 ms spacing. The audio recorder reported zero discontinuities. Scores below are STOI on one short utterance. They measure similarity to the input under these test conditions. They cannot establish realism.
+
+| Input | Classic | Patrol | Modern | Observed behavior |
+|---|---:|---:|---:|---|
+| Clear FM | .878 | .896 | .922 | RMS spread 0.14 dB |
+| Clear digital | .886 | .886 | .925 | No erased blocks |
+| Weak FM | .746 | .774 | .791 | Mean level 13.0 dB below clear FM |
+| Weak digital | .716 | .722 | .731 | 10 gaps totaling 800 ms |
+| Two dips FM | .611 | .622 | .649 | One closure lasting 350 ms, then recovery |
+| Two dips digital | .685 | .656 | .734 | 400 ms closed plus 300 ms across four gaps |
+| Fringe, either mode | — | — | — | No sample launched, only ambience recorded |
+
+The earlier ACRE-inspired Lab EQ scored .882 clear and .798 weak on the same phrase in another session. That reference approximates the ACRE2 band within Reforger. It is distinct from actual ACRE2 output. At full signal, Patrol had 64.3% of measured 90–8,000 Hz energy in the 300–750 Hz band against 39.0% for Lab. This moves voice body toward the analog listening references. Words, speakers and microphones matter. The earlier real caller retained more upper detail through Patrol than Field FM. Modern had the highest clear score here, which alone does not identify the most authentic handheld.
+
+A separate set of 22 recordings substituted a fixed voice source at the input of copies of the original and revised VON graphs. With modulation at unity, changes in whole-phrase RMS were below 0.04 dB for clear, weak, direct, nearby combined, unmarked, spectator-marker and foreign-language cases. Muted runs stayed near −74 dBFS ambience. Changing hiss from zero to ×3 raised a deliberately quiet weak case by 12.81 dB. Full clip mix changed level by 0.17 dB. Closing the radio branch changed direct-only output by 0.013 dB. These are graph controls. Real voice transport beyond replication, transitions to spectator and simultaneous independent microphone streams still need a new end-to-end check.
+
+With Workbench and one local Peer Tool client on the AN/PRC-68, the native delivery check measured Q 0.9623 at 46 MHz and 252.6 m. Timed synthetic observations used the real receiving dial without keying a microphone. The automatic profile selected Patrol. At Q 0.30, live controls read 0.462 speech, 1.394 hiss and 0.97 clip mix. During a 16-call stress test they returned to 1, 1 and 1. The original caller recovered after the other 15 stopped. Two digital callers also triggered bypass. Hold restored the original 1,200 Hz high pass and unity controls during the Modern test. The panel retains the last envelope after disarm.
+
+* The 24-case run recorded 665 successful parameter writes, 4,123 skipped changes, zero failures and zero missed control ticks. EQ writes and restores count toward writes. Repeated values and small ramp changes are suppressed. Idle controls do not require new writes.
+* The listener's observed frame interval averaged 2.98 ms with 4 ms p95 in the solo run. The peer session averaged 7.21 ms with 9 ms p95 at the second CSV save. These are different workloads. The p95 histogram saturates at 100 ms and maximum frame time is uncapped. Peak time in a single Signal lab update was 1 ms at whole-millisecond resolution. This excludes terrain, rendering, audio DSP and other engine work. No incremental FPS cost has been established.
+* A separate script loop took 20 ms for 60,000 control steps. The gate sweep passed 96,960 checks. The hardware sweep passed all 320 combinations of four powers, four efficiencies, four sensitivities and five noise floors. Neither sweep predicts audio thread cost.
+
+Next, compare lighter FM masking and a milder digital loss curve on the same words. Weak FM may be too quiet in combat. Dropping 800 ms from a 2.1 s digital example is deliberately severe. Test word recovery before adding more hardware profiles.
+
+### Why these voices sound different
+
+The [ACRE2 signal guide](https://acre2.idi-systems.com/wiki/user/radio-signal-loss) distinguishes terrain, antenna response, collision and duplex settings. Its [debugging guide](https://acre2.idi-systems.com/wiki/frameworks/radio-signal-debugging) shows how to inspect incoming power and map coverage. [Speaker updates](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/updateSpeakingData.h) pass quality to a per-channel radio effect. The [filter](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterRadio.cpp) boosts speech, optionally mixes pink and white noise, adds [modulation](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/AcreDsp.h), [repeats samples](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/AcreDsp.cpp) and limits the band to about 750–4,000 Hz. At 48 kHz the hold spans 5 samples at full quality, 7 at 0.25 and 20 at 0.10. Zero quality clears the samples. This explains the rough, progressively less detailed weak signal one would expect from that code.
+
+Reforger's existing listening test keeps its original 1,200–3,600 Hz graph for comparison. Our new preview references two stock English calls. It uses the wider band, a gentler clipper, native quality-driven bit crushing, pink noise and separate speech gains before the noise mix. It approximates the effect without ACRE's sample hold or modulation. The event skips playback at closure. It never writes live voice quality, speaker markers, native mute or the shared stereo bus. This does not establish per-stream DSP access in live multiplayer.
+
+## Measurements
+
+Embedded Play on Everon in GraySliderIntegration with VoiceVolumeSliderDev, no GC or ACE dependencies. Two powered stock AN/PRC-68s exchanged ScriptedRadioMessage instances. Each row tested 38, 46, 46.2 and 54 MHz. A separate 54 MHz transmit / 38 MHz receive control never delivered. Quality was read from OnDelivery, not captured voice.
+
+| Separation | Native Q at all four settings |
+| ---: | ---: |
+| 100 m | 0.994083 |
+| 650 m | 0.750000 |
+| 1,000 m | 0.408284 |
+| 1,250 m | 0.075444 |
+| 1,300 m | 0, delivered |
+| 1,350 m | No delivery |
+
+At x = 1600 and 2600, z = 5400, both antennas at y = 96.1875 m, the selected ridge rose 17.80 m above the ray. The endpoints were 82.06 and 3.00 m above ground. Raising both by 247 m cleared the ridge. Two low, two high and two more low trials all returned Q = 0.408284 at every matched frequency. An earlier altitude sweep with uncertain ground clearance was excluded.
+
+| MHz | Clear loss in dB | Ridge loss including free space in dB |
+| ---: | ---: | ---: |
+| 38 | 64.04 | 75.16 |
+| 46 | 65.70 | 77.28 |
+| 46.2 | 65.74 | 77.33 |
+| 54 | 67.10 | 79.09 |
+
+The loss columns are Enforce model outputs at the test coordinates. Moving one channel changed the prediction by about 0.05 dB on the obstructed path. Moving above the ridge recovered 11.58 dB at 46 MHz. Large channel-to-channel penalties would misrepresent this model.
+
+## Comparing models
+
+[ACRE2's C++ implementation](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Arma/signal/models/los_simple.cpp) combines free-space attenuation, antenna gains, internal losses and terrain diffraction. Its [default multipath mode](https://acre2.idi-systems.com/wiki/user/radio-signal-loss) also considers reflected paths and combines their amplitudes by phase. ACRE2's debug tools are described in [Radio Signal Debugging](https://acre2.idi-systems.com/wiki/frameworks/radio-signal-debugging).
+
+All five rows start with [ITU-R P.525](https://www.itu.int/rec/R-REC-P.525/en) free-space loss. Single edge adds the dominant [P.526](https://www.itu.int/rec/R-REC-P.526/en) knife edge selected by normalized obstruction. Hybrid borrows the idea of [independent terminal horizons](https://github.com/NTIA/itm/blob/master/src/FindHorizons.cpp) and [terrain spread](https://github.com/NTIA/itm/blob/master/src/ComputeDeltaH.cpp) from NTIA. It is a game approximation with no ITM dependency or claim of physical calibration.
+
+* The first knife-edge loss ramps from zero to full weight as the maximum relief above the line connecting ground endpoints grows from 0 to 3 m. Taking profile-wide relief avoids a jump when two almost equal obstructions trade places.
+* For each sample, consider the highest obstruction above the ray on each side. Separation is the smaller of those two heights minus the trough height, with negative heights clipped to zero. Use the largest separation along the link. This distinguishes separated hills from a continuous plateau. A single pass tracks the highest crest and the lowest point after it. Once a higher crest has been reached, none of the earlier troughs can produce a greater separation.
+* The second contribution approximates two equal crests at one-quarter and three-quarters of the span. For separation H, horizontal span D and wavelength λ in metres, the equivalent knife parameter is H × √(16 / (3 D λ)). Half the knife loss is capped at 8 dB and ramped from zero to full over 1–5 m of separation. The marker shows a sampled crest on the other side of the selected valley. The terminal horizons remain available for inspection and the Bullington comparison.
+
+**Alternative terrain calculations.** The [Deygout comparison](https://www.xirio-online.com/web/help/en/deygout.htm) adds at most one positive obstruction on each side of the principal edge, with no recursive search beyond that. The [Bullington comparison](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I%21%21PDF-E.pdf#page=31) intersects the two terminal horizons for a blocked ray, uses the dominant normalized obstruction otherwise, then applies the §4.5.1 correction. It assumes a planar path and omits the delta-Bullington smooth-earth calculation. Both are bounded comparisons.
+
+**Controlled tests.** Enforce in embedded Play, 2 km at 46 MHz, both antennas 1.5 m above level ground, 128 intervals. The isolated test fixture supplied a flat profile, a triangular crest 30 m above the ray at 500 m, two such crests at 500 and 1,500 m, or a plateau joining them. These are extra terrain losses in dB.
+
+| Profile | Single edge | Hybrid | Deygout | Bullington |
+| --- | ---: | ---: | ---: | ---: |
+| Flat | 5.71 | 0.00 | 5.71 | 11.88 |
+| Single ridge | 12.98 | 12.98 | 12.98 | 21.86 |
+| Two ridges | 12.98 | 18.54 | 24.11 | 26.14 |
+| Plateau | 12.98 | 12.98 | 24.00 | 26.01 |
+
+Hybrid distinguishes the separated crests from a broad plateau by 5.57 dB before rounding. Single edge misses the second ridge. The two new alternatives differ by less than 0.15 dB between those cases and both penalize the flat low-antenna link. That makes them useful stress tests. Keep Hybrid as the current gameplay candidate.
+
+**Earlier Everon sampling experiment (commit `bd1a201`).** The same five-model evaluator ran at 46 MHz on four lines running east from the indicated X and Z. Each terminal uses terrain plus 1.5 m. All four terrain columns are extra losses in dB at 128 intervals. Timings cover 250 full evaluations per batch including native terrain reads, sorting, geometry, tuning and the receiver calculation.
+
+| Start X, Z | Length | Single | Hybrid | Deygout | Bullington | Batch ms, 64 / 128 / 256 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1600, 5400 | 5 km | 20.18 | 26.00 | 31.81 | 36.02 | 10 / 19 / 39 |
+| 4000, 8400 | 5 km | 19.05 | 24.01 | 50.19 | 38.63 | 10 / 18 / 42 |
+| 4500, 6000 | 2 km | 11.20 | 11.20 | 24.20 | 19.83 | 8 / 15 / 22 |
+| 5900, 4600 | 3.5 km | 22.70 | 29.90 | 45.44 | 34.44 | 8 / 16 / 33 |
+
+Keep 128 as the starting cap. Hybrid changed by at most 0.46 dB when moving from 128 to 256 on these paths. Deygout changed by almost 10 dB going from 64 to 128 on the last route. More samples do not guarantee truth. The 2 km path stops at 200 intervals even with a cap of 256.
+
+On the first 5 km route, 20,000 cached retunes with receiver evaluation took 25 ms, 100 complete 181-channel sweeps took 26 ms and one 1 km half-width coverage grid took 34 ms in a tight test loop. The live grid splits that work over frames. The test batches are warm repeats measured with a millisecond clock on one Workbench machine. They do not measure rendering, export I/O, microphone processing or multiplayer fan-out.
+
+### Earlier receiver and frequency checks (commit `bd1a201`)
+
+* Held 5 km Everon ridge, 1.5 m offsets, 82 dB, 1 W, Hybrid. Margin at 32, 46, 46.2 and 68 MHz was −18.51, −23.23, −23.28 and −28.32 dB. Adjacent channels differed by 0.056 dB. The band spanned 9.81 dB. In a 1 km half-width grid centered on the same TX, the percentage at or above +3 dB was 100% for Free space, 91.0% for Single edge, 85.3% for Hybrid, 62.5% for Deygout and 53.5% for Bullington. This is a sensitivity comparison at one site, independent of native range and delivery.
+* Same path, 102 dB, 25 W out and 1 W back, 54 MHz antenna match. Peak margin moved to 48.8 MHz. At 54 MHz the forward margin was +8.67 dB, the return −5.31 dB. Introducing a −55 dBm rival at RX took the forward margin to −14.33 dB. Removing it and keying the receiver preserved +8.67 dB potential but closed the gate.
+* Flat 250 m fixture at 46 MHz. Strong reflection produced −10.45 dB at 1.5 m and −5.08 dB at 30 m. Raising TX from 1 to 25 W added 13.98 dB with zero return change. Raising the noise floor from −110 to −90 dBm cost 20 dB. A margin sequence of 2.9, 3, 0, −0.1, 1 and 4 dB returned closed, open, open, closed, closed and open. After 150 samples, the history retained the newest 120 in chronological order.
+
+**Live controls.** On the 3.5 km pin path with a 102 dB budget, the 46 MHz margin was −4.4 dB with handheld offsets. Holding the link and raising both offsets to 30 m changed it to −0.4 dB. Retuning to 32 MHz gave +4.5 dB and simulated open squelch. The scan counter stayed at two. These readings used the actual body origins at the pin and destination, so the endpoint heights differed slightly from the synthetic offsets in the table. The fixture drove native menu values in Play. The rendered plot, compact, hidden, waiting and Off states were checked. See the live radio check below for the later peer measurements. Manual menu navigation remains unverified.
+
+## Motion and load trials
+
+These results supersede the earlier Hybrid estimates above. The baseline was `bd1a201`. The temporary test addon used the real path and receiver classes in embedded Play on Everon. Each route has 481 receiver positions one metre apart, with both antennas at sampled ground + 1.5 m, 46 MHz, 1 W, no additional conditions. Every route ran with 64, 128 and 256 interval caps for 11,544 evaluations per implementation. The physical receiver positions were calculated, without driving a character across the island.
+
+For A–E, start with the stated eastward offset and vary receiver Z from −240 to +240 m relative to TX. For F–H, vary the eastward offset itself by −240 to +240 m. The first four routes use a 92 dB budget and the others 82 dB. Table values use the 128 cap. Start each route with fresh squelch.
+
+| Route | TX X, Z | East offset | Earlier max step | Revised max step |
+| --- | --- | ---: | ---: | ---: |
+| A | 1600, 5400 | 5000 m | 1.47 | 0.01 |
+| B | 4000, 8400 | 5000 m | 3.51 | 0.02 |
+| C | 4500, 6000 | 2000 m | 3.20 | 0.29 |
+| D | 5900, 4600 | 3500 m | 3.06 | 0.58 |
+| E | 2200, 5400 | 1000 m | 1.53 | 1.05 |
+| F | 3680, 7350 | 1200 m | 1.19 | 0.33 |
+| G | 5890, 7100 | 1000 m | 3.83 | 0.21 |
+| H | 6260, 4100 | 850 m | 1.51 | 1.15 |
+
+At 128 intervals the earlier second-edge calculation produced seven steps above 3 dB and 23 above 1 dB in 3,840 adjacent pairs. The revised calculation produced zero above 3 dB and three above 1 dB. The 99th percentile fell from 0.588 to 0.346 dB. The largest 128 versus 256 discrepancy fell from 3.80 to 1.45 dB. The one-pass calculation matched a two-pass implementation on all exported Hybrid losses and gate decisions. It preserves the 5.57 dB twin-crest distinction without time filtering or movement lag.
+
+The price is a change to some individual paths. Mean absolute difference was 0.82 dB, with 30 different gate states in 3,848 readings. On F the gate closed 20 m later, on G 10 m earlier. Both had one closure in each version. The earlier model’s discontinuities did not produce extra gate chatter in these particular runs. Deygout exceeded 3 dB on 122 steps. Single edge and Bullington had no steps above 1 dB but still miss the twin-crest distinction.
+
+### Multiple senders
+
+One virtual listener and up to 128 distinct transmitters. A golden-angle pattern distributed paths of roughly 0.5–4.7 km. Each moving batch shifted the listener 2 m and retuned all senders. The cached blocks held the listener fixed. Each run used 1,200 consecutive frame callbacks, two 100-frame blocks per condition in opposite orders. Excluded the first five and last frame per block to compare steady-state cost and the following interval. Times are measured with the millisecond system clock, so individual sub-millisecond results are quantized. Means below cover 188 frames per row.
+
+| Paths updated that frame | Full profile mean | Full p95 | Full max | Without spread mean |
+| --- | ---: | ---: | ---: | ---: |
+| 4 | 0.23 ms | 1 ms | 1 ms | 0.20 ms |
+| 16 | 1.03 ms | 1 ms | 2 ms | 0.81 ms |
+| 64 | 4.14 ms | 5 ms | 5 ms | 3.17 ms |
+| 128 | 8.22 ms | 9 ms | 10 ms | 6.43 ms |
+| 128 cached | 0.22 ms | 1 ms | 1 ms | 0.22 ms |
+
+Coverage now skips sorting terrain residuals when reflection is off. The profile retains the measurement. The active listener still tracks just one selected link. These tests isolate geometry and receiver cost and exclude audio routing, replication and UI. They are not a multiplayer capacity claim.
+
+**Burst versus distributed refresh.** A separate 1,800-frame run used 20 cycles per strategy and link count. Each cycle refreshed every link once, either on one frame or as evenly as possible across 15 frames. The script recorded and the analysis checked each actual frame’s scan count. Both strategies skipped the optional terrain spread calculation. These are simulated update schedules. Fifteen frames is 250 ms only at 60 fps.
+
+| Links | Scans per strategy | Peak jobs, burst / split | Peak ms, burst / split | Total ms, burst / split |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | 320 | 16 / 2 | 1 / 1 | 19 / 14 |
+| 64 | 1,280 | 64 / 5 | 5 / 1 | 74 / 78 |
+| 128 | 2,560 | 128 / 9 | 13 / 1 | 156 / 157 |
+
+Favor a time-based refresh queue for any future multi-link listener. Prioritize a newly audible sender, distribute subsequent refreshes, and measure the age of the oldest queued geometry. Splitting work reduces peaks at the cost of stale samples. Current diagnostics do not add a per-player queue or scan all players.
+
+### Receiver cover evidence
+
+The stock FarmHouse_E_1L01, LAV-25 and open M151A2 were temporarily spawned in the isolated test world. The farmhouse was elevated to separate interior geometry from terrain. Three passes compared the native audio callback with a 14 m upward trace. The two perpendicular 25-point lines were sampled at 1.6 m above the house origin. The upper control line was at 10 m. Positions include repeated points and boundaries.
+
+| Sample | Readings | Overhead hits | Nonzero native interior |
+| --- | ---: | ---: | ---: |
+| Two farmhouse lines | 150 | 87 | 75 |
+| Above roof | 75 | 0 | 0 |
+| LAV seats | 27 | 27 | 0 |
+| 8 m beside seats | 27 | 0 | 0 |
+
+All 279 callbacks returned. A roof and an acoustic room describe different things. Neither measures radio absorption. In Play the same held farmhouse path showed +1.40 dB with Auto RX and +15.40 dB with obstruction disabled. The M151A2 passenger seat received no cabin penalty, the LAV seat received 8 dB and dismount cleared it. An unavailable held receiver produced no snapshot row. Comparing the full grid with Auto RX and None changed zero cells, with 344 out of 624 virtual receivers reaching +3 dB in both cases. The local link's header did change, as intended.
+
+### Live radio check on Everon
+
+In an isolated local test, two clients carried matched radios. The receiver stayed at X 1600, Z 5400. The transmitter moved east. A silent control sent scripted messages. Then seven 850 ms microphone pulses used the same route and tuning. The transmitter reported successful release after every pulse. The server logged the stock offline backend identity error at join. Both local players spawned and completed the route. No audio was saved.
+
+| Measured m | MHz | Radio range m | Scripted and live Q | Radio callbacks | Hybrid Q | Margin dB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 101 | 46 | 1300 | 0.994 | 47 | 1.000 | +29.56 |
+| 658 | 38 | 1300 | 0.744 | 49 | 0.480 | +8.64 |
+| 658 | 54 | 1300 | 0.744 | 48 | 0.250 | +4.49 |
+| 1003 | 46 | 1300 | 0.405 | 48 | 0.000 | −2.77 |
+| 1254 | 46 | 1300 | 0.070 | 49 | No body | — |
+| 1354 | 46 | 1300 | No delivery | 0 | — | — |
+| 3100 | 46 | 5000 | 0.616 | 48 | No body | — |
+
+The last row used an explicit test range override. All six delivered links matched scripted Q at the precision logged. The two frequencies on the same path differed by 4.15 dB in Hybrid but had identical native Q. These are default 82 dB predictions on one route. The closed prediction at 1 km is a reason to listen before enabling any additional gate. The lack of a sender body on this route is not a fixed distance cutoff.
+
+The independent callback counter matched all 289 radio callbacks in the 24 exported rows. It also counted one direct callback, excluded from the table. The recorder paired 192 radio callbacks and kept 97 without geometry. For the four paired transmissions, first callback to first diagnostic tick took 18, 133, 184 and 51 ms respectively. These counts depend on frame cadence and disclose neither packet loss nor speech intelligibility. No extra terrain scans were needed in the interleaved synthetic test. That test also exercised a 120-row wrap and 18 links in one tick, of which 16 were retained.
+
+### Repeat the check in Workbench
+
+Use **World Editor → Game → Play Game Options → Server localhost**. Start Play, then launch one client with **Peer Tool** and leave the listener in Workbench. The diagnostic client here already defined `ENABLE_DIAG`. An explicitly added script define produced a source mismatch during the first connection attempt. The client joined with its default script settings. Keep validation on and match both addon lists. Check the actual player count before tuning radios.
+
+With the same route at 54 MHz and 657.63 m, the Peer Tool sender keyed for 0.85 s. Workbench showed 54 eligible callbacks in four rows (16, 18, 17, 3). All four exported the same native Q of 0.744094 and Hybrid clarity of 0.249649 at +4.49 dB. The first row took 234 ms to reach the panel. Keep this delay separate from audio latency. The 4 Hz display is too slow to gate the start of a syllable. For a future listening test, measure a new speaker immediately and queue refreshes after that.
+
+### Independent sound events
+
+In a separate Workbench test two simultaneous local events used the same stock breath sample, the base VoN quality signal and independent output meters. Ten pairs ran with both markers at 100% except the last two mute controls. Each mean covers 42 meter samples. With both channels clear, both averaged 0.0375. At Q 0.25 one averaged 0.0596 and the other 0.0382. Swapping the weak input gave 0.0384 and 0.0594. Q 0 still averaged 0.0774. Setting either player gain to zero silenced just that output.
+
+Quality changes the noise and filtering as well as level. Never use Q 0 as a mute, infer clarity from meter strength or multiply two distance fades blindly. This calibration graph establishes separate local event inputs only. It does not demonstrate a supported per-stream quality setter for live VoN. Keep native reception unchanged where the body is unavailable.
+
+### Workbench listener with two simultaneous peers
+
+Two local Peer Tool clients keyed at 54 MHz for 850 ms, with the listener in Workbench at X 1600, Z 5400 on Everon. Both reported release. Each contributed 48 eligible callbacks, with both present in four consecutive Reception windows. The ordinary profile followed the most recent caller and paired only 48 of the 96 callbacks. The Listening test captured both starts, with no queue drops. Neither the new panel nor the test samples affect remote listeners.
+
+| Link | Path loss | Native Q | Raw A / B | Preview A / B | First wait | Ordinary tick |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| 657.63 m | 77.51 dB | 0.744 | 0.250 / 0.805 | 0.250 / 0.744 | 4.08 ms | 213.02 ms |
+| 101.09 m | 53.92 dB | 0.994 | 1 / 1 | 0.994 / 0.994 | 7.06 ms | 213.02 ms |
+
+This earlier run grouped starts by sender and frequency with a 1.5 s gap. The receiver lab revision also checks the dial and splits starts after 150 ms. It does no terrain work in the voice callback. Processing is FIFO with one additional path per listener frame and at most 16 pending starts. Ticks still refresh the normal link independently. This bounds new work but a long queue can be slower than the next tick. A synthetic same-frame burst of 18 unresolved senders retained 16, reported two skipped and took about 60 ms to reach the last one. The next tick took only 10 ms in that burst. A separate 48-start sequence retained the last 32. These are single-machine script timings. The elapsed scan cost rounded below 1 ms for both real links. The first wait excludes network latency, sound startup and the frame on which the table repaints.
+
+The local reference event produced peak readings of 0.0955, 0.1338, 0.1338 and 0.1509 for A, B, Native and Clear on the longer link. The meter remained active while `IsSoundPlayed` returned false, including after two seconds. Both sources are finite and the preview releases its handle at 2.5 s at the latest during normal updates. A separate held path with 8 dB cover gave +0.61 dB and silence for A, +10.61 dB and Q 0.589 for B. Early preference entry was rejected. Scripted preferences tested data flow only. There are no human listening scores yet.
+
+### Budget replay and interference
+
+On 16 eastward paths with 181 channels each, comparing both margins from one profile matched independent receiver evaluations in all 17,376 cases across six rival and duplex settings. In the 2,896 quiet cases, raising the budget opened 154 additional links. This checks consistency of the implementation. It does not calibrate receivers against physical radios.
+
+Replay of the revised routes E–H used 1,924 measured Hybrid losses at 46 MHz with 128 as the interval cap. Distance was recovered from the free-space term. The direct handheld approximation excluded 150 positions beyond 1,300 m. Each remaining position made a fresh gate decision with the native quality ceiling.
+
+| Budget | Closed | Open with lower quality | Unchanged at native ceiling |
+| ---: | ---: | ---: | ---: |
+| 82 | 382 | 340 | 1,052 |
+| 84 | 280 | 85 | 1,409 |
+| 86 | 168 | 70 | 1,536 |
+| 92 | 0 | 0 | 1,774 |
+
+These results depend on terrain and native range. At 92 dB this set loses all added terrain response. At 82 dB the response is concentrated near the range boundary. Keep both as listening controls. Next compare a gradual terrain penalty on otherwise usable links with an intermediate budget before selecting a default.
+
+[ACRE2's signal interface](https://github.com/IDI-Systems/acre2/blob/master/docs/wiki/frameworks/custom-signal-processing.md) separates signal percentage from received power. Its [PRC-152 receiver](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc152/radio/fnc_handleMultipleTransmissions.sqf) ranks transmissions, reduces the strongest by competing signals and applies radio-specific squelch. A sensitivity experiment on the simultaneous pair illustrates why the choice of scale matters. With our normalized clarity as input, subtracting the weak signal leaves 0.750 at 82 dB and only 0.195 at 92 dB. Applying the existing 6 dB carrier advantage rule to the same 23.59 dB power gap leaves 0.977 in both cases. These are simplified offline comparisons, before the native ceiling. Neither rule takes control of live speech.
+
+### Receiver lab measurements
+
+The aim is useful terrain feedback before the native range limit, an understandable collision rule and weak speech that loses words. All results below are local experiments.
+
+| Fresh setting | Closed | Open more than 0.05 below native Q | Largest adjacent change |
+| --- | ---: | ---: | ---: |
+| Previous 82 dB | 382 | 165 | 0.1685 |
+| Gradual 82 dB | 252 | 950 | 0.0354 |
+| Gradual 86 dB | 131 | 848 | 0.0355 |
+| Gradual 92 dB | 48 | 196 | 0.0359 |
+
+Same 1,774 in-range positions on E–H, with 1,770 adjacent one-metre steps. The middle column is a subset of open positions. The gradual 86 dB curve is a useful first listening test. It spreads the fade over more of the route, which can also make edge traffic harder to hear for longer. At 92 dB the earlier fresh gate changed no in-range samples. This replay uses a range approximation. It cannot measure how often players would miss calls.
+
+Replaying the earlier 54 MHz near/far observations with a synthetic 90 ms overlap gave a 23.59 dB lead. The 86 dB near preview was 0.994 solo, 0.977 with the strict gate, 0.508 with quality subtraction and 0.994 with capture. Compare this to the held 46 MHz test link at 251 m. With a +6 dB synthetic lead the solo result was 1.000, the strict and subtraction rules closed and capture gave 0.500. Try capture first. Subtraction can punish a strong voice even at a very large power advantage. Compare both voices to assess how much information is lost when neither wins.
+
+In Workbench, 48,960 receiver checks covered idle and keyed operation, all five rules, both speech settings, rival inputs and margin sweeps. The previous 17,376 A/B comparisons also passed. A controlled fixture used two real local dials and synthetic callbacks. It excluded mismatched frequency, other dial, missing body, settings, cover, terrain cap and a transmission inside a 1.17 s pause. No microphone was used for these tests.
+
+| Measured start workload | Mean per link | Range of batch means |
+| --- | ---: | ---: |
+| 660 m, 66 segments | 32 µs | 28–33 µs |
+| 2,600 m, 64 segments | 33 µs | 28–39 µs |
+| 2,600 m, 128 segments | 57 µs | 50–61 µs |
+| 2,600 m, 256 segments | 104 µs | 100–111 µs |
+
+Seven batches of 180 uncached paths per row in embedded Play. Each iteration included ground positions, path sampling, analysis, tuning, trial comparison and one receiver decision. The timer resolves whole milliseconds per batch. No rendering, network, player lookup or audio cost is included. Retain 128 as the general cap pending a larger test. At one start per frame, a simultaneous batch of 16 needs roughly 250–267 ms for the last start at 60 Hz, or 500–533 ms at 30 Hz. This is a queue estimate. A single diagnostic start per frame is unsuitable for deciding whether to play the first syllable of a busy live channel.
+
+### Speech measurements
+
+Workbench rendered stock English AI phrases at Q 1.00, 0.75, 0.50, 0.25, 0.10, 0.02 and zero. Repeated 0.25, 0.75 and 1.00 served as controls. Windows [process loopback](https://learn.microsoft.com/en-us/windows/win32/api/audioclientactivationparams/ne-audioclientactivationparams-process_loopback_mode) captured Workbench output only. In-world ambience remains in the measurement. The 44.1 kHz stereo recordings reported no discontinuities. Aligning the mono mix against each stock PCM file with band-limited cross-correlation gave the following first-pass results.
+
+| Quality | Previous phrase 1 | Lab phrase 1 | Lab phrase 2 |
+| --- | ---: | ---: | ---: |
+| 1.00 | 0.799 | 0.874 | 0.841 |
+| 0.50 | 0.776 | 0.779 | 0.780 |
+| 0.25 | 0.747 | 0.745 | 0.724 |
+| 0.10 | 0.699 | 0.545 | 0.544 |
+| 0 | 0.659 | Closed | Closed |
+
+These are [STOI](https://github.com/mpariente/pystoi) scores against the unprocessed phrase. Short utterances, varying ambience and different talker levels limit them to exploratory comparisons. They do not report the percentage of words understood. Closed or poorly aligned events have no score. The earlier control used the raw native-quality preview, which remains audible at Q zero. Its A/B gates already skip playback on closure. The receiver lab closed both 0.02 and zero.
+
+At full quality, the old and new first phrases measured −55.80 and −55.62 dBFS RMS. A second phrase initially measured −49.65 dBFS. A 0.47 input trim ahead of the clipper brought it to −55.38 dBFS. At Q 0.10 the first phrase went from −66.36 to −74.25 dBFS. The lower speech level and ambient noise both contribute to the drop in readability. Compare with Full level before deciding how much low-quality masking to keep.
+
+For a human check, use unfamiliar short calls and have listeners write down call sign, grid and action before seeing the text. Randomize condition order. Compare intelligibility with preference. Capture the same link and swap the two speakers in a collision. Use the Peer Tool with Workbench as the receiver for live inputs. Playback is always a local reference phrase, so a human sender tests native delivery and the predictions only.
+
+### Limits and next tests
+
+The local link is tracked at up to 4 Hz. A one-metre horizontal movement or a segment limit change triggers a terrain scan. Height changes over 0.1 m rebuild geometry from cached terrain. Retuning reuses both. With a 39 m step at 5 km, narrow ridges can be missed. Conversely, a small dip in a broad slope can count as a second crest. On the earlier 5 km look-ahead example the revised model found an extra 3.3 dB shoulder. Profile markers are sampled locations, not a reconstructed wave path.
+
+1. Collect listener choices on held clear, ridge and covered paths. Alternate which sample plays first. Separate clarity, willingness to accept a closure and ease of understanding the words.
+2. Repeat with more closely matched senders and a real relay. Test power-based capture against both voices remaining audible. Verify separate live speaker control upstream of the shared bus before enabling effects. Preserve native reach and leave missing-body traffic alone.
+3. Test material-specific differences, moving vehicles, windows and doors before changing any default. Auto RX ignores individual walls, vehicle materials, foliage and transmitter cover. It does not attempt to detect a rack’s external antenna. Keep reflection optional. No curvature or weather model is active.
+4. Repeat start latency and frame-time measurements at lower frame rates with more speakers. Check the age of the oldest queued link before setting a general work budget.

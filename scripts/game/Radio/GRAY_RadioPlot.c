@@ -440,7 +440,10 @@ class GRAY_RadioPlot
 		Text(160, 29, Math.Round(path.Distance).ToString() + " m", WHITE, 24, 1);
 		Text(334, 29, state, color, 24, 1);
 		Text(18, 64, GRAY_RadioExperiment.Name(link.Model) + "    /    " + path.Mechanism);
-		Text(274, 64, "Base " + link.Budget.ToString() + " dB", MUTED);
+		string scale = "Gameplay";
+		if (!link.Gameplay)
+			scale = "Lab " + link.Budget.ToString() + " dB";
+		Text(274, 64, scale, MUTED);
 		Text(384, 64, "Margin " + margin.ToString(-1, 1) + " dB");
 		if (panel == 0)
 		{
@@ -517,8 +520,9 @@ class GRAY_RadioPlot
 			Box(55 + 72 * j, 140, 1, 188, RULE);
 			Text(47 + 72 * j, 334, (32 + 6 * j).ToString(), MUTED, 15);
 		}
-		if (bottom <= 3 && top >= 3)
-			Box(55, 140 + (top - 3) * scale, 432, 1, GOLD);
+		float opens = study.Link.OpenMargin();
+		if (bottom <= opens && top >= opens)
+			Box(55, 140 + (top - opens) * scale, 432, 1, GOLD);
 		LineDrawCommand line = Stroke(BLUE, 2);
 		foreach (int i, float value : study.Sweep)
 		{
@@ -536,7 +540,7 @@ class GRAY_RadioPlot
 		Text(18, 398, "Spread", MUTED);
 		Text(135, 398, (high - low).ToString(-1, 2) + " dB");
 		Text(18, 428, "Open threshold", MUTED);
-		Text(135, 428, "+3 dB", GOLD);
+		Text(135, 428, opens.ToString(-1, 0) + " dB", GOLD);
 		Box(16, 464, 488, 1, RULE);
 		Text(18, 480, string.Format("32-68 MHz    /    181 channels    /    200 kHz step    /    %1", Duration(study.SweepMs)), MUTED);
 	}
@@ -571,15 +575,22 @@ class GRAY_RadioPlot
 		Pair(250, "Ground reflection", link.Fade);
 		Box(16, 277, 488, 1, RULE);
 		Pair(283, "Received power", link.Received, "dBm", BLUE);
-		Pair(308, "Noise floor", link.NoiseFloor, "dBm");
-		Pair(333, "Gameplay reserve", link.Reserve);
-		Pair(358, "Required power incl. reserve", link.Threshold, "dBm");
+		if (!link.Gameplay)
+			Pair(308, "Noise floor", link.NoiseFloor, "dBm");
+		if (link.Gameplay)
+			Pair(333, "Distance and height fit", -link.ExcessLoss);
+		else
+			Pair(333, "Lab reserve", link.Reserve);
+		Pair(358, "Required power", link.Threshold, "dBm");
 		if (link.Rival)
 			Pair(383, "Carrier advantage   /   need 6 dB", link.Capture);
 		else
 		{
 			Text(18, 383, "Squelch opens / closes", MUTED);
-			Text(310, 383, "+3 dB / below 0 dB", WHITE, 17, 1);
+			string gate = "+3 dB / below 0 dB";
+			if (link.Gameplay)
+				gate = "0 dB / below 0 dB";
+			Text(310, 383, gate, WHITE, 17, 1);
 		}
 		Pair(410, "Return margin   /   no rival", link.Reverse);
 		Box(16, 445, 488, 1, RULE);
@@ -651,7 +662,7 @@ class GRAY_RadioPlot
 			int color = 0xFF313941;
 			if (margin >= 15)
 				color = 0xFF46D395;
-			else if (margin >= 3)
+			else if (margin >= study.Link.OpenMargin())
 				color = 0xFFFFCE60;
 			else if (margin >= 0)
 				color = 0xFFF47C57;
@@ -663,8 +674,10 @@ class GRAY_RadioPlot
 		}
 		Text(362, 150, "TX center", WHITE, 17, 1);
 		Text(362, 183, "15+ dB", OPEN);
-		Text(362, 209, "3 to 15 dB", GOLD);
-		Text(362, 235, "0 to 3 dB", CLOSED);
+		int opens = study.Link.OpenMargin();
+		Text(362, 209, opens.ToString() + " to 15 dB", GOLD);
+		if (opens)
+			Text(362, 235, "0 to 3 dB", CLOSED);
 		Text(362, 261, "Below 0 dB", MUTED);
 		Text(362, 321, "Half-width", MUTED);
 		Text(362, 342, study.Radius.ToString() + " m");
@@ -672,7 +685,7 @@ class GRAY_RadioPlot
 		Text(362, 400, (study.Radius / 12.0).ToString(-1, 1) + " m");
 		if (!study.Scanning)
 		{
-			Text(362, 437, "At least +3 dB", MUTED);
+			Text(362, 437, "Squelch opens", MUTED);
 			float percent = 100.0 * study.Reachable / (study.Grid.Count() - 1);
 			Text(362, 456, percent.ToString(-1, 1) + "%", OPEN, 18, 1);
 		}

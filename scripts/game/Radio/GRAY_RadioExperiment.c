@@ -95,6 +95,9 @@ class GRAY_RadioExperiment
 	int Noise;
 	int Duplex;
 	int Budget;
+	// Use the live receiver's distance fit and squelch instead of a lab budget.
+	bool Gameplay;
+	float ExcessLoss;
 	int Model;
 	float MHz;
 	float PathLoss;
@@ -209,7 +212,14 @@ class GRAY_RadioExperiment
 		float pairLoss[4] = {0, 0.9691, 3.0103, 6.0206};
 		EfficiencyLoss = pairLoss[Efficiency];
 		Gain = Fade - AntennaLoss - EfficiencyLoss - TiltLoss - CoverLoss;
-		Received = Power + Gain - PathLoss;
+		ExcessLoss = 0;
+		if (Gameplay)
+		{
+			float txAGL = path.Source[1] - path.Ground[0];
+			float rxAGL = path.Listener[1] - path.Ground[path.Segments];
+			ExcessLoss = GRAY_RadioHardware.Excess(path.Distance, GRAY_RadioHardware.HeightGain(mhz, txAGL, rxAGL));
+		}
+		Received = Power + Gain - PathLoss - ExcessLoss;
 		NoiseFloor = -110 + 10 * Noise;
 		if (Noise == 4)
 			NoiseFloor = -122;
@@ -219,13 +229,21 @@ class GRAY_RadioExperiment
 		Sensitivity = floors[ReceiverFloor];
 		Reserve = 130 - budget;
 		Threshold = Math.Max(Sensitivity, NoiseFloor + 10) + Reserve;
+		if (Gameplay)
+		{
+			Reserve = 0;
+			Sensitivity = GRAY_FieldLink.FM_SQUELCH;
+			Threshold = GRAY_FieldLink.FM_SQUELCH;
+		}
 		float carriers[5] = {-200, -85, -70, -55, -40};
 		RivalPower = carriers[Rival];
 		Capture = Received - RivalPower;
 		Margin = ModelMargin(PathLoss);
-		Reverse = powers[Rx] + Gain - PathLoss - Threshold;
+		Reverse = powers[Rx] + Gain - PathLoss - ExcessLoss - Threshold;
 		Reason = "Link budget";
-		if (Sensitivity > NoiseFloor + 10)
+		if (Gameplay)
+			Reason = "FM squelch";
+		else if (Sensitivity > NoiseFloor + 10)
 			Reason = "RX sensitivity";
 		else if (Noise || ReceiverFloor)
 			Reason = "Noise floor";
@@ -245,10 +263,19 @@ class GRAY_RadioExperiment
 	// A larger budget relaxes sensitivity but cannot defeat a stronger co-channel signal.
 	float BudgetMargin(float loss, int budget)
 	{
-		float margin = Power + Gain - loss - Threshold + (budget - Budget);
+		float margin = Power + Gain - loss - ExcessLoss - Threshold + (budget - Budget);
 		if (Rival)
-			margin = Math.Min(margin, Power + Gain - loss - RivalPower - 6);
+			margin = Math.Min(margin, Power + Gain - loss - ExcessLoss - RivalPower - 6);
 		return margin;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The gameplay gate has no separate opening margin.
+	float OpenMargin()
+	{
+		if (Gameplay)
+			return 0;
+		return 3;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -268,6 +295,14 @@ class GRAY_RadioExperiment
 	//------------------------------------------------------------------------------------------------
 	void Squelch(bool reset)
 	{
+		if (Gameplay)
+		{
+			Open = !Duplex && Margin >= 0;
+			Quality = 0;
+			if (Open)
+				Quality = GRAY_FieldLink.Analog(Received);
+			return;
+		}
 		bool wasOpen = !reset && Open;
 		Open = !Duplex && CanReceive(Margin, wasOpen);
 		Quality = Clarity(Margin, wasOpen, Duplex);

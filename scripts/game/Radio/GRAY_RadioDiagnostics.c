@@ -130,7 +130,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_HOLD, "", "Hold path", menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODEL, "", "Active model", menu, "Hybrid,Single edge,Free space,Deygout,Bullington");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MHZ, "", "Test MHz", menu, "Auto,32,38,46,46.2,54,68");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_BUDGET, "", "Link budget (dB)", menu, "82,92,102");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_BUDGET, "", "Signal scale", menu, "Gameplay,Lab 82 dB,Lab 92 dB,Lab 102 dB");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TX, "", "TX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RX, "", "RX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DETAIL, "", "Terrain segments", menu, "128,64,256");
@@ -715,7 +715,10 @@ class GRAY_RadioDiagnostics
 		float mhz = bands[band];
 		if (band == 0 && m_iMode == 2)
 			mhz = m_iKHz * 0.001;
-		int budget = 82 + 10 * DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_BUDGET);
+		// Voice labs keep their recorded 82 dB reference. Path panels default to gameplay.
+		int scale = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_BUDGET);
+		int budget = 82 + 10 * Math.Max(0, scale - 1);
+		bool gameplay = scale == 0 && !IsTrial(panel);
 		int model = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODEL);
 		int limit = Limit();
 		int start = System.GetTickCount();
@@ -736,7 +739,8 @@ class GRAY_RadioDiagnostics
 		int previousCover = m_Study.Link.AutoCover;
 		ProbeCover(body, now, receiverChanged);
 		bool coverChanged = previousCover != m_Study.Link.AutoCover;
-		bool changed = mhz != m_fMHz || budget != m_iBudget || model != m_iModel || setup != m_iSetup;
+		bool changed = mhz != m_fMHz || budget != m_iBudget || model != m_iModel || setup != m_iSetup || gameplay != m_Study.Link.Gameplay;
+		m_Study.Link.Gameplay = gameplay;
 		m_iSetup = setup;
 		if (moved || mhz != m_fMHz)
 			m_Path.Tune(mhz);
