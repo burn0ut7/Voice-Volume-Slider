@@ -9,6 +9,8 @@ class GRAY_RadioCover : InteriorRequestCallback
 	static const int ROOF = 3;
 	static const int EXPOSED = 4;
 	static const int UNKNOWN = 5;
+	// Walls needed around a dedicated-server probe before it counts as a room.
+	static const int WALLS = 6;
 	int State;
 
 	//------------------------------------------------------------------------------------------------
@@ -32,6 +34,14 @@ class GRAY_RadioCover : InteriorRequestCallback
 				return;
 			}
 		}
+		// The engine answers "outdoors" everywhere on a dedicated server.
+		if (RplSession.Mode() == RplMode.Dedicated)
+		{
+			State = OUTSIDE;
+			if (Walls(world, antenna, body) >= WALLS)
+				State = ROOM;
+			return;
+		}
 		SoundWorld sound = world.GetSoundWorld();
 		if (!sound)
 		{
@@ -39,6 +49,47 @@ class GRAY_RadioCover : InteriorRequestCallback
 			return;
 		}
 		sound.CalculateInterirorAt(antenna, this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Sides of the building overhead that surround this point, 0 to 8. Minus one has no roof.
+	static int Walls(BaseWorld world, vector at, IEntity body = null)
+	{
+		TraceParam ray = new TraceParam();
+		ray.Start = at;
+		ray.End = at + "0 20 0";
+		ray.Flags = TraceFlags.ENTS;
+		ray.LayerMask = EPhysicsLayerPresets.Projectile;
+		ray.Exclude = body;
+		if (world.TraceMove(ray, null) >= 1)
+			return -1;
+		IEntity house = House(ray.TraceEnt);
+		if (!house)
+			return -1;
+		int walls;
+		for (int i = 0; i < 8; i++)
+		{
+			float angle = i * Math.PI2 * 0.125;
+			ray.End = at + Vector(Math.Cos(angle) * 15, 0, Math.Sin(angle) * 15);
+			ray.TraceEnt = null;
+			if (world.TraceMove(ray, null) < 1 && House(ray.TraceEnt) == house)
+				walls++;
+		}
+		return walls;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Doors, windows and roof parts are children of their building.
+	protected static IEntity House(IEntity hit)
+	{
+		IEntity house;
+		while (hit)
+		{
+			if (hit.IsInherited(Building))
+				house = hit;
+			hit = hit.GetParent();
+		}
+		return house;
 	}
 
 	//------------------------------------------------------------------------------------------------

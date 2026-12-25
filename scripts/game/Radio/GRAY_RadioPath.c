@@ -53,6 +53,7 @@ class GRAY_RadioPath
 	protected ref array<float> m_aForest = {};
 	protected ref array<float> m_aCity = {};
 	protected int m_iCover;
+	protected int m_iRubble;
 	protected float m_fSiteBull;
 	protected float m_fTxWoods;
 	protected float m_fRxWoods;
@@ -65,7 +66,7 @@ class GRAY_RadioPath
 	{
 		start[1] = 0;
 		end[1] = 0;
-		return limit != m_iLimit || vector.DistanceSq(start, m_vStart) >= tolerance * tolerance || vector.DistanceSq(end, m_vEnd) >= tolerance * tolerance;
+		return limit != m_iLimit || m_iRubble != GRAY_RadioRubble.Version || vector.DistanceSq(start, m_vStart) >= tolerance * tolerance || vector.DistanceSq(end, m_vEnd) >= tolerance * tolerance;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -76,6 +77,7 @@ class GRAY_RadioPath
 		m_vStart = start;
 		m_vEnd = end;
 		m_iLimit = limit;
+		m_iRubble = GRAY_RadioRubble.Version;
 		float span = vector.Distance(start, end);
 		Segments = Math.ClampInt(Math.Round(span / 10.0), 2, limit);
 		Step = span / Segments;
@@ -123,6 +125,15 @@ class GRAY_RadioPath
 			// Open country leaves nothing for Obstruct to add up.
 			if (forest > 0 || city > 0)
 				HasCover = true;
+		}
+		// Buildings that fell since the map was made.
+		if (HasCover && GRAY_RadioRubble.Any())
+		{
+			for (int i = 0; i <= m_iCover; i++)
+			{
+				if (m_aCity[i] > 0)
+					m_aCity[i] = m_aCity[i] * GRAY_RadioRubble.Standing(m_vStart[0] + dx * i, m_vStart[2] + dz * i);
+			}
 		}
 	}
 

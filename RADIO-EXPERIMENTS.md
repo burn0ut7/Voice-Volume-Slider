@@ -21,7 +21,16 @@ Each table fits one frequency and one pair of antenna heights. A live path costs
 
 **Destruction.** The engine's woods and town map is pre-baked and static. Deleting all 626 trees within 80 m left forest at 1. Deleting all 218 building pieces within 80 m of a town point left city at 1. Terrain height and player movement are read live.
 
-**Dedicated server cannot see rooms.** `SoundWorld.CalculateInterirorAt` at the middle of the same 1,021 building pieces found 164 indoors in Workbench Play and none on the headless server, although every request was answered. A distant speaker estimated by a dedicated server therefore gets no room loss. Speakers near the listener use the client's own probe.
+**Destruction layer.** The server now compares fallen buildings with those still standing within 40 m and sends one percentage per affected 32 m cell. Town density is scaled by it, and held paths resample. Checks on Everon at (9720, 1440), 46 MHz over 2.5 km:
+
+| Buildings destroyed | Still standing in the centre cell | Town loss |
+| --- | --- | --- |
+| 0 | 100% | 6.3 dB |
+| 37 | 4% | 1.3 dB |
+
+A client that joined after the first 15 fell received the same 25 cells as the server, then followed the next live update. Resettling all 52 cells took 7.6 ms, once. A link costs about 58 µs with nothing destroyed and 63 µs with 500 damaged cells. Woods are not covered: all 389 trees sampled in one Everon wood are plain `Tree` entities, and the one tested has no damage manager. Smaller destructible plants were not counted. Buildings that are repaired or rebuilt are not added back.
+
+**Dedicated server rooms.** `SoundWorld.CalculateInterirorAt` at the middle of the same 1,021 building pieces found 164 indoors in Workbench Play and none on the headless server, although every request was answered. A dedicated server now traces instead: one ray up to find a building overhead, then eight sideways up to 15 m. Six or more hits on that same building count as a room. The nine rays cost about 20 µs. Against the engine's answer in Workbench, at random points in the open: 89% agreement in 308 house, garage and shop points (engine 232 indoors, traces 208, both 203), and 88% across all 1,029 points. Extra rooms are mostly under piers and against retaining walls. Clients and Workbench still use the engine.
 
 **Other mods.** ACRE2 loads the map's terrain file into its native extension once, then recalculates each radio pair as soon as the last result returns and uses the previous result meanwhile. The [Tactical Radio Environment](https://github.com/ZsombiiHUN/tactical-radio-environment) fork (`8b18f0b`) also caches trees and buildings around each antenna for 5 seconds on a 5 m grid, so cut trees show up after that. Neither stores finished paths for a whole map. Network emulators do [precompute path loss](https://webarchive.library.unt.edu/web/20110504131048/http://www.fcc.gov/pshs/docs/clearinghouse/PSHSB-Technique_for_Determining_Radio-signal_Propagation_in_an_Emulated_Wireless_Environment-paper2009.pdf) when node positions are known in advance.
 
