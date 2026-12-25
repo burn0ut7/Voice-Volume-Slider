@@ -155,9 +155,9 @@ The [follow-up replay](#radio-realism-review) covers both spots. Listening and r
 | Gully, 658 m | -107 dBm | closed | -108.6 dBm |
 | Mountain, 1.66 km | -105 dBm | closed | -113.6 dBm |
 
-The gully is now barely audible and the mountain stays closed after about 2.2 dB of background noise.
+These rows leave out trees. With the map's woods loaded the reported hill gives -98.2 dBm, the gully -113.1 dBm and the mountain -114.7 dBm. After about 2.2 dB of background noise the hill is noisy but readable, and the gully and mountain stay closed.
 
-**Open** — The live client showed about 4 dB less than the replay of the reported hill, using an approximate listener position. Kunar links over 1.5 km still lose about 6 dB too much. Woods, water and soil differences are not in the solver. No field measurement or listening test yet.
+**Open** — The live client showed about 4 dB less than the replay of the reported hill, using an approximate listener position. Woods explain only 0.3 dB of it. Kunar links over 1.5 km still lose about 6 dB too much. Woods, water and soil differences are not in the solver. No field measurement or listening test yet.
 
 ### Weather and lightning
 
