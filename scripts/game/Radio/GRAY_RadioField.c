@@ -77,9 +77,9 @@ class GRAY_FieldLink
 	// above the surroundings, delta-Bullington terrain, woods and towns.
 	static const int HYBRID = 0;
 	static const int SITE = 1;
-	// Site with up to three ridges, for comparison.
+	// Use the same terrain model for local calls and server estimates.
 	static const int RIDGES = 2;
-	static int Model = SITE;
+	static int Model = RIDGES;
 	protected int m_Used = -1;
 	float TerrainLoss;
 	int TxModel;
@@ -91,8 +91,6 @@ class GRAY_FieldLink
 	float TxAGL;
 	float RxAGL;
 	float HeightGain;
-	protected float m_TxGround;
-	protected float m_RxGround;
 	int Detail = 1;
 	int Limit = 128;
 	float TunedMHz;
@@ -108,10 +106,10 @@ class GRAY_FieldLink
 	bool Ready;
 	bool Remote;
 	ref GRAY_RadioPath Path = new GRAY_RadioPath();
-	// Prototype effects. All zero unless one is switched on.
+	// Path effects and listener noise, separate from the dry link budget.
 	ref GRAY_RadioRealism Real = new GRAY_RadioRealism();
 
-	// Menu order puts the default first.
+	// Keep the original menu indices for recorded trials.
 	static int Pick(int choice)
 	{
 		if (choice == 1)
@@ -164,11 +162,13 @@ class GRAY_FieldLink
 		}
 		BuildingLoss = GRAY_FieldCover.Loss(cover);
 		Separation = 0;
-		ReceivedDbm = 0;
 		int originCover = Transmitter.Sample(txBody, now);
 		Ready = false;
 		if (!txBody || !rxBody || !Dial || !Dial.GetRadio() || KHz <= 0)
+		{
+			ReceivedDbm = 0;
 			return;
+		}
 		float tx = Height(txBody);
 		float rx = Height(rxBody);
 		if (TxRack)
@@ -198,31 +198,28 @@ class GRAY_FieldLink
 			return;
 		StanceLoss = tilt;
 		float tolerance = Math.Clamp(Separation * 0.02, 0.1, 2);
+		// At the FM fringe a one-metre step can move the path across squelch.
+		if (Math.AbsFloat(ReceivedDbm + Real.Total - FM_SQUELCH) <= 3)
+			tolerance = Math.Min(tolerance, 1);
 		int model = Model;
 		bool moved = model != m_Used || Path.NeedsTerrain(a, b, Limit, tolerance);
 		m_Used = model;
+		bool surfaceChanged;
+		if (!moved && txMoved)
+			moved = !Path.RefreshEnd(world, a, true, surfaceChanged);
+		if (!moved && rxMoved)
+			moved = !Path.RefreshEnd(world, b, false, surfaceChanged);
 		if (moved)
 		{
 			Path.UseSite = model != HYBRID;
 			Path.Ridges = model == RIDGES;
 			Path.Detailed = model == HYBRID;
 			Path.Sample(world, a, b, Limit, false);
-			m_TxGround = Path.Ground[0];
-			m_RxGround = Path.Ground[Path.Segments];
 			Reads++;
-		}
-		else
-		{
-			// A cached profile can start on a different contour. Moving one
-			// metre uphill should not look like extending a handheld aerial.
-			if (txMoved)
-				m_TxGround = GRAY_RadioPath.Surface(world, a[0], a[2]);
-			if (rxMoved)
-				m_RxGround = GRAY_RadioPath.Surface(world, b[0], b[2]);
 		}
 		float txY = a[1] + tx;
 		float rxY = b[1] + rx;
-		bool heights = Math.AbsFloat(Path.Source[1] - txY) > 0.05 || Math.AbsFloat(Path.Listener[1] - rxY) > 0.05 || Path.Bent();
+		bool heights = surfaceChanged || Path.Bent() || Math.AbsFloat(Path.Source[1] - txY) > 0.05 || Math.AbsFloat(Path.Listener[1] - rxY) > 0.05;
 		if (moved || heights)
 			Path.Analyze(txY, rxY);
 		bool retune = TunedMHz != KHz * 0.001;
@@ -233,8 +230,8 @@ class GRAY_FieldLink
 		}
 		if (moved || heights || txMoved || rxMoved || retune)
 		{
-			TxAGL = txY - m_TxGround;
-			RxAGL = rxY - m_RxGround;
+			TxAGL = txY - Path.Ground[0];
+			RxAGL = rxY - Path.Ground[Path.Segments];
 			HeightGain = GRAY_RadioHardware.HeightGain(TunedMHz, TxAGL, RxAGL);
 			ExcessLoss = GRAY_RadioHardware.Excess(Path.Distance, HeightGain);
 			TerrainLoss = Path.Hybrid;
@@ -244,6 +241,16 @@ class GRAY_FieldLink
 		PowerMW = GRAY_RadioHardware.Milliwatts(TxModel);
 		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) - Path.Free - ExcessLoss - TerrainLoss - StanceLoss - BuildingLoss;
 		Ready = true;
+	}
+
+	// The distant listener has no local path. Include wet ground and foliage
+	// here, leaving endpoint cover and receiver noise to the listener.
+	float RemotePowerDbm()
+	{
+		float power = ReceivedDbm + BuildingLoss;
+		if (GRAY_RadioSky.Weather)
+			power += Path.Soak(KHz * 0.001, GRAY_RadioSky.Wet);
+		return power;
 	}
 
 	static float Fade(float margin)
@@ -421,7 +428,6 @@ class GRAY_RadioField
 			GRAY_FieldLink row = Links[m_Cursor];
 			int detail = GRAY_ListenerSettings.Get().FieldDetail;
 #ifdef ENABLE_DIAG
-			GRAY_FieldLink.Model = GRAY_FieldLink.Pick(DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL));
 			int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
 			if (choice)
 				detail = choice - 1;
@@ -516,14 +522,7 @@ class GRAY_RadioField
 	// Runs every control tick, because a fast listener crosses a fade in a tenth of a second.
 	protected void Embellish(IEntity body, float now)
 	{
-#ifdef ENABLE_DIAG
-		GRAY_RadioRealism.Switches();
-#endif
 		bool any = GRAY_RadioRealism.Any() && body;
-		if (any)
-			GRAY_RadioSky.Update(body.GetWorld(), body.GetOrigin());
-		else
-			GRAY_RadioPath.Bend = GRAY_RadioPath.ORDINARY;
 		foreach (GRAY_FieldLink row : Links)
 		{
 			if (!any)
@@ -553,6 +552,14 @@ class GRAY_RadioField
 			Meter.Count(0);
 			return;
 		}
+		// Establish the sky before computing the first path of a call.
+#ifdef ENABLE_DIAG
+		GRAY_RadioRealism.Switches();
+#endif
+		if (body && GRAY_RadioRealism.Any())
+			GRAY_RadioSky.Update(body.GetWorld(), body.GetOrigin());
+		else
+			GRAY_RadioPath.Bend = GRAY_RadioPath.ORDINARY;
 		Sample(body, now);
 		Embellish(body, now);
 		GRAY_FieldLink best;

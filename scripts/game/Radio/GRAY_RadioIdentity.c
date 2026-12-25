@@ -256,11 +256,12 @@ modded class SCR_PlayerController
 		link.Dial = req.Receiver;
 		link.RxRack = GRAY_VehicleEndpoint.From(req.Receiver) != null;
 		link.KHz = req.KHz;
-		// Exclude endpoint cover. Apply it once at the listener.
+		// Establish the same refraction as a locally measured call.
+		GRAY_RadioSky.Update(req.Listener.GetWorld(), req.Listener.GetOrigin());
 		link.Measure(req.SourceBody, req.Listener, 0, now);
 		if (!link.Ready)
 			return;
-		Rpc(RpcDo_GRAYPower, req.Ticket, link.ReceivedDbm + link.BuildingLoss, link.Transmitter.State);
+		Rpc(RpcDo_GRAYPower, req.Ticket, link.RemotePowerDbm(), link.Transmitter.State);
 		req.SourceAt = req.SourceBody.GetOrigin();
 		req.ListenerAt = req.Listener.GetOrigin();
 		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();

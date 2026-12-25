@@ -48,7 +48,7 @@ class GRAY_RadioReception
 	void Compare(GRAY_RadioExperiment link)
 	{
 		Status = "Paired";
-		Model = GRAY_RadioExperiment.Name(link.Model);
+		Model = GRAY_RadioExperiment.Name(link.Model, link.Ridges);
 		Predicted = link.Quality;
 		Margin = link.Margin;
 		Open = link.Open;

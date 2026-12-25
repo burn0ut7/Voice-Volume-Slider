@@ -2,6 +2,25 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Radio realism review
+
+25 December 2026, Workbench 1.9.0.42, SliderDistance on Everon. A temporary test addon ran the production signal and receiver code on virtual endpoints. No player moved into water. Results below describe signal calculations and control values. Live audio, network handoff and performance under load are separate checks.
+
+**Decision** — Default to Three ridges locally and for server estimates. It reduced the [held-out simulation errors](#three-ridges) on both maps, preserved every clear path in this replay and closed the two deep shadows. The comparison model is a numerical simulation. Low hills on Kunar remain a risk of excessive loss.
+
+| Check | Result |
+| --- | --- |
+| Flat ground | At 46 MHz with 1.5 m aerials, ordinary refraction and rural noise, last open in 10 m steps was 3.22, 4.59 and 5.08 km for 1, 3.5 and 5 W. Quiet background gave 3.73, 5.31 and 5.87 km. No power increases or differences between Site and Three ridges from 100 m to 7.2 km. |
+| Dry terrain | 600 random paths with seed 46 at 32, 46 and 68 MHz. Three ridges opened 313 against 383 for Site. All 80 paths with positive clearance agreed in power. Reversing the ends changed power by at most 0.0044 dB and changed zero gate decisions. No invalid readings. |
+| Gully and ridge | Move the receiver ±25 m east and west of each [comparison point](#three-ridges) in 1 m steps. Site opened 51/51 on each route. Three ridges opened 0/51 on each. At the centres the predicted powers were −120.44 and −122.25 dBm, before background noise. |
+| Walking | At Z 5400, TX X 1850, RX X 2020 to 3645 in 5 m steps, move 1 m east and compare with a fresh profile. Site originally kept stale endpoint ground 285/326 times and disagreed on squelch once. Both models now have zero stale endpoints and zero gate disagreements. Cached interior terrain still differs by up to 1.31 dB for Site and 2.80 dB for Three ridges. |
+| Water | At X 850, Z 5400 put the virtual aerial 1.5 m under the sea and the other 100 m above. Separations of 0, 1, 3 and 100 m all incurred 100 dB of submerged loss. Injecting a 120 dB reflected path formerly reopened the call at 3 and 100 m. All four now stay closed. A 0.5 m shore crossing at X 1306.5 and back returned 0 → 100 → 0 dB. |
+| Wet terrain and remote estimates | 66 paths × dry, half wet, soaked and weather disabled, with a room plus roof capped at 20 dB. The weather adjustment reached 2.21 dB in magnitude. Local power and reconstructed server power agreed within 0.00002 dB with receiver noise applied once. No gate disagreements. Both calculations ran in one process. |
+| Diagnostic agreement | Base power matched the panel to 0.00002 dB over 600 Three ridges and 450 Site checks. For each 25 × 25 coverage grid at the gully, 54 dry spot checks matched fresh gameplay margins within 0.00002 dB. History kept both model names. The 108 height checks passed with reversal error under 0.00011 dB over repeat runs. |
+| Patrol FM | After 20 steps of 25 ms each at −60 and −112.9 dBm, speech gain stayed at 1 while the hiss control rose from 0.397 to 1.175. Four steps below squelch closed the gate. A test lightning pulse left both controls at zero. The next sample at −113 dBm reopened it. |
+
+**Next check** — Speak continuously across a shallow crest, then a deep shadow, on the same dial. Compare speech and squelch at both ends of body replication in dry and wet weather. Record the native delivery flag separately from modeled power.
+
 ### Caching and pre-baking
 
 25 December 2026, Everon, 46 MHz, 1.5 m antennas.
@@ -95,7 +114,7 @@ ACRE2 also sums up to ten terrain reflections in its [multipath model](https://g
 
 #### Three ridges
 
-Built as **Gameplay model → Three ridges**. Site stays the default. The blend was softened to 10–20 dB of main-ridge loss, which removed most of the overshoot on low ridges. The table uses 2,142 new dry links that played no part in choosing the blend. Model minus simulation, mean and standard deviation in dB.
+Built as **Gameplay model → Three ridges**. The [follow-up replay](#radio-realism-review) supports using it by default. The blend was softened to 10–20 dB of main-ridge loss, which removed most of the overshoot on low ridges. The table uses 2,142 new dry links that played no part in choosing the blend. Model minus simulation, mean and standard deviation in dB.
 
 | Highest ground above the direct line | Everon Site | Everon three ridges | Kunar Site | Kunar three ridges |
 | --- | ---: | ---: | ---: | ---: |
@@ -111,9 +130,9 @@ Built as **Gameplay model → Three ridges**. Site stays the default. The blend 
 - **Checks:** 3,000 links gave no invalid powers. Reversing a link changed it by at most 0.28 dB. The panel path matched gameplay on 600 links.
 - **Side effect:** average signal over random links drops by 5 to 8 dB, because many links cross hills. Ranges on open ground do not change.
 - **Compare on Everon** at X, Z. Gully: 8190, 2203 to 8834, 2086, −100 dBm on Site and −121 on Three ridges. Ridge: 9998, 3107 to 8675, 4111, −105 and −122. Squelch closes at −113. Use **Source → Pin here** at one end, move to the other, then switch models.
-- **Limit:** the choice is in the diagnostic menu, so a dedicated server still estimates distant speakers with Site. Compare in Workbench.
+- Both local and server calculations now start on Three ridges. A Workbench menu override affects only that process.
 
-**Next:** walk both spots, then decide the default. Fading and mountain bounce now exist as [prototypes](#realism-prototypes).
+The [follow-up replay](#radio-realism-review) covers both spots. Listening and real vehicle crossings remain open.
 
 ### Weather and lightning
 
@@ -129,7 +148,7 @@ Earth curvature, weather, lightning and background noise are on by default in Si
 
 FM ignores pulses well below the signal, so lightning spoils weak calls and leaves strong ones alone. A strike cannot open or close the squelch.
 
-Every client works this out from weather and lightning the game already replicates. Added storm strikes come from the shared server clock. Dedicated servers estimating [distant callers](RADIO-PROPAGATION.md#distant-listeners) use curvature with ordinary air only.
+Clients read the game's weather and lightning. Added storm strikes use the shared server clock. The server includes refraction and wet terrain when estimating [distant callers](RADIO-PROPAGATION.md#distant-listeners). The receiver adds local noise and crackle.
 
 **Left out on purpose**
 

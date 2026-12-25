@@ -520,7 +520,7 @@ class GRAY_RadioPlot
 		Text(18, 29, link.MHz.ToString(-1, 1) + " MHz", WHITE, 24, 1);
 		Text(160, 29, Math.Round(path.Distance).ToString() + " m", WHITE, 24, 1);
 		Text(334, 29, state, color, 24, 1);
-		Text(18, 64, GRAY_RadioExperiment.Name(link.Model) + "    /    " + path.Mechanism);
+		Text(18, 64, GRAY_RadioExperiment.Name(link.Model, link.Ridges) + "    /    " + path.Mechanism);
 		string scale = "Gameplay";
 		if (!link.Gameplay)
 			scale = "Lab " + link.Budget.ToString() + " dB";
@@ -555,13 +555,15 @@ class GRAY_RadioPlot
 		Box(16, 282, 488, 1, RULE);
 		Text(18, 294, "ATTENUATION ABOVE FREE SPACE", MUTED, 14, 1);
 		float maximum = Math.Max(20, Math.Max(path.Deygout, Math.Max(path.Hybrid, path.Bullington)));
+		if (rows == 6)
+			maximum = Math.Max(maximum, path.Site);
 		for (int i = 0; i < rows; i++)
 		{
 			int y = 322 + 25 * i;
 			int tint = BLUE;
 			if (i == study.Link.Model)
 				tint = GOLD;
-			Text(18, y, GRAY_RadioExperiment.Name(i));
+			Text(18, y, GRAY_RadioExperiment.Name(i, path.Ridges));
 			Box(135, y + 5, 302, 9, RULE);
 			float amount = path.Loss(i) - path.Free;
 			if (amount > 0)
@@ -882,7 +884,7 @@ class GRAY_RadioPlot
 				Box(12, y - 1, 3, 24, GOLD);
 				tint = GOLD;
 			}
-			Text(22, y, GRAY_RadioExperiment.Name(i), tint, 17, 1);
+			Text(22, y, GRAY_RadioExperiment.Name(i, path.Ridges), tint, 17, 1);
 			Text(165, y, (loss - path.Free).ToString(-1, 1) + " dB");
 			Text(285, y, loss.ToString(-1, 1) + " dB");
 			Text(406, y, link.ModelMargin(loss).ToString(-1, 1) + " dB");

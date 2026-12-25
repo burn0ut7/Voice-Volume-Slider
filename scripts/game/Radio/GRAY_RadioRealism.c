@@ -227,6 +227,7 @@ class GRAY_RadioRealism
 	float Total;
 	protected vector m_vHeard;
 	protected float m_fHeardMHz;
+	protected int m_iTownVersion;
 	protected static ref array<float> s_aWave;
 
 	//------------------------------------------------------------------------------------------------
@@ -242,7 +243,6 @@ class GRAY_RadioRealism
 		Bounces = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
 		Lobes = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
 		Noises = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE) == 0;
-		GRAY_RadioPath.Curved = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_CURVE) == 0;
 		GRAY_RadioSky.Weather = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_WEATHER) == 0;
 		GRAY_RadioSky.Storms = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_STORM) == 0;
 		GRAY_RadioSky.Preset = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_SKY);
@@ -300,8 +300,10 @@ class GRAY_RadioRealism
 			Echo.Work(world, link.Path.Source, link.Path.Listener, mhz, rays);
 			if (Echo.Loss < GRAY_RadioBounce.NONE)
 			{
-				// Woods, buildings and body position near the ends weaken it like the direct path.
-				float echo = GRAY_RadioHardware.PowerDbm(link.PowerMW) - Echo.Loss - link.StanceLoss - link.BuildingLoss - link.Path.Woods - link.Path.Town;
+				// A reflection can bypass the ridge, but still has to reach both antennas.
+				float echo = GRAY_RadioHardware.PowerDbm(link.PowerMW) - Echo.Loss - link.StanceLoss - link.BuildingLoss;
+				if (link.Path.UseSite)
+					echo -= link.Path.Woods + link.Path.Town + link.Path.Submerged;
 				Bounce = 10 * Math.Log10(1 + Math.Pow(10, Math.Clamp((echo - direct) * 0.1, -9, 9)));
 			}
 		}
@@ -314,11 +316,12 @@ class GRAY_RadioRealism
 		}
 		if (Noises || everything)
 		{
-			if (mhz != m_fHeardMHz || vector.DistanceSq(rx, m_vHeard) > 100)
+			if (mhz != m_fHeardMHz || vector.DistanceSq(rx, m_vHeard) > 100 || m_iTownVersion != GRAY_RadioGroves.Settled)
 			{
 				m_vHeard = rx;
 				m_fHeardMHz = mhz;
 				Town = TownAt(world, rx);
+				m_iTownVersion = GRAY_RadioGroves.Settled;
 			}
 			Noise = NoiseOf(mhz, Town);
 		}

@@ -150,6 +150,7 @@ class GRAY_RadioExperiment
 	bool Gameplay;
 	float ExcessLoss;
 	int Model;
+	bool Ridges;
 	float MHz;
 	float PathLoss;
 	float Gain;
@@ -172,8 +173,10 @@ class GRAY_RadioExperiment
 	string Reason;
 
 	//------------------------------------------------------------------------------------------------
-	static string Name(int model)
+	static string Name(int model, bool ridges = false)
 	{
+		if (model == 5 && ridges)
+			return "Three ridges";
 		string names[6] = {"Hybrid", "Single edge", "Free space", "Deygout", "Bullington", "Site"};
 		return names[model];
 	}
@@ -233,6 +236,7 @@ class GRAY_RadioExperiment
 		MHz = mhz;
 		Budget = budget;
 		Model = model;
+		Ridges = model == 5 && path.Ridges;
 		PathLoss = path.Loss(model);
 		float powers[4] = {30, 20, 36.99, 43.98};
 		Power = powers[Tx];

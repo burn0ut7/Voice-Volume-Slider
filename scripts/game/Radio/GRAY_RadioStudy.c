@@ -5,6 +5,7 @@ class GRAY_RadioReading
 	float Time;
 	float Distance;
 	int Model;
+	bool Ridges;
 	float MHz;
 	int Budget;
 	bool Gameplay;
@@ -70,6 +71,7 @@ class GRAY_RadioStudy
 		entry.Time = now;
 		entry.Distance = distance;
 		entry.Model = Link.Model;
+		entry.Ridges = Link.Ridges;
 		entry.MHz = Link.MHz;
 		entry.Budget = Link.Budget;
 		entry.Gameplay = Link.Gameplay;
@@ -111,6 +113,7 @@ class GRAY_RadioStudy
 	//------------------------------------------------------------------------------------------------
 	void StartGrid(GRAY_RadioPath path, float receiver, int cap, int radius)
 	{
+		m_Cell.Ridges = path.Ridges;
 		m_vCenter = path.Source;
 		m_fReceiver = receiver;
 		m_iCap = cap;
@@ -173,7 +176,7 @@ class GRAY_RadioStudy
 		for (int i = 0; i < count; i++)
 		{
 			GRAY_RadioReading entry = At(i);
-			string line = string.Format("%1,%2,%3,%4,%5,%6,%7,", now * 0.001, (now - entry.Time) * 0.001, GRAY_RadioExperiment.Name(entry.Model), entry.MHz, entry.Distance, entry.Budget, entry.Held);
+			string line = string.Format("%1,%2,%3,%4,%5,%6,%7,", now * 0.001, (now - entry.Time) * 0.001, GRAY_RadioExperiment.Name(entry.Model, entry.Ridges), entry.MHz, entry.Distance, entry.Budget, entry.Held);
 			line += string.Format("%1,%2,%3,", entry.Margin, entry.Open, entry.Clarity);
 			if (entry.Native >= 0)
 				line += entry.Native.ToString();
@@ -211,7 +214,7 @@ class GRAY_RadioStudy
 				f = 32 + 0.2 * i;
 			path.Tune(f);
 			Link.Evaluate(path, f, Link.Budget, Link.Model);
-			string line = string.Format("%1,%2,%3,%4,%5,%6,%7", now * 0.001, GRAY_RadioExperiment.Name(Link.Model), f, path.Distance, path.Segments, path.Source[1] - path.Ground[0], path.Listener[1] - path.Ground[path.Segments]);
+			string line = string.Format("%1,%2,%3,%4,%5,%6,%7", now * 0.001, GRAY_RadioExperiment.Name(Link.Model, Link.Ridges), f, path.Distance, path.Segments, path.Source[1] - path.Ground[0], path.Listener[1] - path.Ground[path.Segments]);
 			line += string.Format(",%1,%2,%3,%4,%5,%6,%7", Link.Budget, Link.Power, Link.Rx, Link.Antenna, Link.Tilt, Link.Clutter, Link.Reflection);
 			line += string.Format(",%1,%2,%3,%4,%5,%6,%7,%8", Link.NoiseFloor, Link.RivalPower, Link.Duplex, path.Free, path.Hybrid, path.Single, path.Deygout, path.Bullington);
 			line += string.Format(",%1,%2,%3,%4,%5,%6,%7,", Link.Fade, Link.AntennaLoss, Link.TiltLoss, Link.CoverLoss, Link.Received, Link.Margin, Link.Reverse);

@@ -102,6 +102,31 @@ class GRAY_RadioPath
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Keep the original horizontal anchors for the resample threshold. Both the
+	// portable fit and Site must see the same ground under a moving antenna.
+	// Crossing a shoreline also changes the water fractions along the path.
+	bool RefreshEnd(BaseWorld world, vector at, bool source, inout bool changed)
+	{
+		int water;
+		float ground = Surface(world, at[0], at[2], water);
+		int index = Segments;
+		int previous = m_iRxWater;
+		if (source)
+		{
+			index = 0;
+			previous = m_iTxWater;
+		}
+		if (water != previous)
+			return false;
+		if (Ground[index] != ground)
+		{
+			Ground[index] = ground;
+			changed = true;
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Sample(BaseWorld world, vector start, vector end, int limit, bool measureSpread = true)
 	{
 		start[1] = 0;
@@ -492,14 +517,15 @@ class GRAY_RadioPath
 		float rx = Listener[1] - Ground[Segments];
 		float local = GRAY_RadioHardware.Excess(Distance, GRAY_RadioHardware.HeightGain(mhz, tx, rx));
 		SiteGround = local;
-		Site = 0;
 		Woods = 0;
 		Town = 0;
 		WaterGain = 0;
-		Submerged = 0;
+		SmoothKnife = 0;
+		// A vertical path skips terrain diffraction but still crosses the water.
+		Submerged = Sunk(mhz, tx, m_iTxWater) + Sunk(mhz, rx, m_iRxWater);
+		Site = Submerged;
 		if (Step * Segments < 2)
 			return;
-		Submerged = Sunk(mhz, tx, m_iTxWater) + Sunk(mhz, rx, m_iRxWater);
 		float txClear = Math.Max(0.1, TxClear);
 		float rxClear = Math.Max(0.1, RxClear);
 		if (m_iTxWater)

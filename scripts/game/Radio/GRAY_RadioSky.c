@@ -25,7 +25,7 @@ modded class SCR_LightningComponent
 			strike.Flash.Insert(m_aFlashesStartTime[i] - m_aFlashesStartTime[first]);
 			strike.Length.Insert(m_aFlashesDuration[i]);
 		}
-		GRAY_RadioSky.Struck(strike);
+		GRAY_RadioSky.Struck(GetOwner().GetWorld(), strike);
 	}
 }
 
@@ -62,8 +62,22 @@ class GRAY_RadioSky
 	protected static ref LocalWeatherSituation s_Local;
 
 	//------------------------------------------------------------------------------------------------
-	static void Struck(GRAY_RadioStrike strike)
+	// A lightning callback can precede the first call in this world.
+	protected static void Enter(BaseWorld world)
 	{
+		if (world == s_World)
+			return;
+		s_World = world;
+		s_fNext = 0;
+		s_fThunder = -10000000;
+		Strikes = 0;
+		Bolts.Clear();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void Struck(BaseWorld world, GRAY_RadioStrike strike)
+	{
+		Enter(world);
 		Strikes++;
 		s_fThunder = strike.Began;
 		if (Bolts.Count() >= 8)
@@ -80,13 +94,7 @@ class GRAY_RadioSky
 			return;
 		WorldTimestamp zero;
 		Clock = chimera.GetServerTimestamp().DiffSeconds(zero);
-		if (world != s_World)
-		{
-			s_World = world;
-			s_fNext = 0;
-			s_fThunder = -10000000;
-			Bolts.Clear();
-		}
+		Enter(world);
 		if (now < s_fNext && now > s_fNext - 2000)
 			return;
 		s_fNext = now + 1000;

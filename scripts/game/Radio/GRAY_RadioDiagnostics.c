@@ -134,6 +134,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_LAB, menu, "GameCode");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay (Source off)", menu, "Profile,Off,Analog FM,Digital");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, "", "Gameplay model", menu, "Site,Original Hybrid,Three ridges");
+		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, 2);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL, "", "Gameplay terrain", menu, "Profile,Economy 64,Balanced 128,High 256");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL, "", "Live hardware (Source off)", menu);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE, "", "Save gameplay CSV", menu);
@@ -316,6 +317,10 @@ class GRAY_RadioDiagnostics
 	//------------------------------------------------------------------------------------------------
 	void Update(IEntity body, float now)
 	{
+		// Pin, coverage and look-ahead suppress live reception. Read the model
+		// here so all three work before the first incoming voice packet.
+		GRAY_FieldLink.Model = GRAY_FieldLink.Pick(DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL));
+		GRAY_RadioPath.Curved = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_CURVE) == 0;
 		int mode = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODE);
 		if (mode != m_iMode)
 		{
@@ -780,7 +785,7 @@ class GRAY_RadioDiagnostics
 		tx += TxHeight();
 		float rx = m_vEnd[1] + RxHeight();
 		bool receiverChanged = Math.AbsFloat(rx - m_Path.Listener[1]) > 0.1;
-		bool moved = sampled || Math.AbsFloat(tx - m_Path.Source[1]) > 0.1 || receiverChanged;
+		bool moved = sampled || m_Path.Bent() || Math.AbsFloat(tx - m_Path.Source[1]) > 0.1 || receiverChanged;
 		bool ridges = GRAY_FieldLink.Model == GRAY_FieldLink.RIDGES;
 		if (ridges != m_Path.Ridges)
 		{
