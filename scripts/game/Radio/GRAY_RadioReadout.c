@@ -5,6 +5,7 @@ class GRAY_RadioReadout
 {
 	static const float TOP = 68;
 	protected static const float WIDTH = 520;
+	protected static const float LINE = 20;
 	protected static const float HOLD_MS = 4000;
 	protected static const int WHITE = 0xFFF3F5F4;
 	protected static const int MUTED = 0xFFB5C2CA;
@@ -31,6 +32,12 @@ class GRAY_RadioReadout
 	protected float m_fDbm;
 	protected string m_sWord;
 	protected int m_iColor;
+	// What helps and hurts the call. Each step in dB, and in quality where that is linear.
+	ref array<string> Causes = {};
+	ref array<float> Steps = {};
+	ref array<string> Marks = {};
+	protected float m_fStrike;
+	protected float m_fStrikeUntil;
 
 	//------------------------------------------------------------------------------------------------
 	void Close()
@@ -86,10 +93,15 @@ class GRAY_RadioReadout
 				Close();
 			return;
 		}
-		if (m_bFailed || (now < m_fNext && now > m_fNext - 1000))
+		if (m_bFailed)
+			return;
+		bool live = now - m_fHeard < 150;
+		// A strike is shorter than the redraw, so catch it on every frame and hold it.
+		if (live && field && field.Heard())
+			Strike(field.Heard(), now);
+		if (now < m_fNext && now > m_fNext - 1000)
 			return;
 		m_fNext = now + 200;
-		bool live = now - m_fHeard < 150;
 		GRAY_FieldLink heard;
 		if (live && field)
 			heard = field.Heard();
@@ -101,8 +113,130 @@ class GRAY_RadioReadout
 			m_fQuality = field.Response.Input;
 			m_fDbm = heard.ReceivedDbm + heard.Real.Total;
 			m_sWord = Word(m_fQuality, field.Response.Open, m_iColor);
+			Explain(heard, m_fQuality, field.Response.Digital);
+			if (now < m_fStrikeUntil)
+				Add("Lightning crackle, brief", 0, Math.Round(m_fStrike * 100).ToString() + "%");
 		}
 		Draw(field, heard, simulated, live, now);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Strike(GRAY_FieldLink row, float now)
+	{
+		if (row.Real.Pulse <= GRAY_RadioStatic.NONE)
+			return;
+		float hit = GRAY_RadioStatic.Hit(row.Real.Pulse, row.ReceivedDbm + row.Real.Power);
+		if (hit <= 0)
+			return;
+		if (now >= m_fStrikeUntil || now < m_fStrikeUntil - 2000)
+			m_fStrike = 0;
+		m_fStrike = Math.Max(m_fStrike, hit);
+		m_fStrikeUntil = now + 1500;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Add(string cause, float db, string mark)
+	{
+		Causes.Insert(cause);
+		Steps.Insert(db);
+		Marks.Insert(mark);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string Signed(float value, int decimals)
+	{
+		string text = value.ToString(-1, decimals);
+		if (text.ToFloat() == 0)
+			return "0";
+		if (value > 0)
+			return "+" + text;
+		return text;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Steps under half a hundredth of quality would read 0.00, so they join the remainder.
+	protected void Step(string cause, float db, bool digital, bool always = false)
+	{
+		if (!always && Math.AbsFloat(db) < 0.35)
+			return;
+		string mark;
+		if (!digital)
+			mark = Signed(db / (GRAY_FieldLink.FM_MAX - GRAY_FieldLink.FM_MIN), 2);
+		Add(cause, db, mark);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Walks from a perfect signal down to the one received. The steps in dB add up to the
+	// strength shown, whichever terrain model is in use.
+	void Explain(GRAY_FieldLink row, float final, bool digital)
+	{
+		Causes.Clear();
+		Steps.Clear();
+		Marks.Clear();
+		GRAY_RadioPath path = row.Path;
+		GRAY_RadioRealism real = row.Real;
+		// Flat open ground, both players standing, 1 W.
+		float open = GRAY_RadioHardware.Excess(path.Distance, 0);
+		float range = 30 - GRAY_FieldLink.FM_MAX - path.Free - open;
+		string far = " (" + Math.Round(row.Separation).ToString() + " m)";
+		if (range > 0)
+			Step("Close range" + far, range, digital, true);
+		else
+			Step("Distance" + far, range, digital, true);
+		Step("Radio power (" + (row.PowerMW * 0.001).ToString(-1, 1) + " W)", GRAY_RadioHardware.PowerDbm(row.PowerMW) - 30, digital);
+		float hills = row.TerrainLoss;
+		float height = open - row.ExcessLoss;
+		if (path.UseSite)
+		{
+			// A smooth path has a small edge loss that the ground term already gives back.
+			float edge = row.TerrainLoss - (path.SiteGround - row.ExcessLoss) - path.Woods - path.Town - path.Submerged;
+			float smooth = Math.Min(edge, path.SmoothKnife);
+			hills = edge - smooth;
+			height = open - path.SiteGround - path.WaterGain - smooth;
+		}
+		Step("Hills in the way", -hills, digital);
+		Step("Antenna height and ground", height, digital);
+		if (path.UseSite)
+		{
+			Step("Trees", -path.Woods, digital);
+			Step("Town buildings", -path.Town, digital);
+			Step("Open water", path.WaterGain, digital);
+			Step("Antenna under water", -path.Submerged, digital);
+		}
+		Step("Antenna tilted, lying down", -row.StanceLoss, digital);
+		Step("Indoors or under cover", -row.BuildingLoss, digital);
+		if (GRAY_RadioSky.Weather)
+			Step("Wet ground and leaves", real.Air, digital);
+		if (GRAY_RadioRealism.Noises)
+		{
+			if (real.Noise > 0)
+				Step("Town radio noise", -real.Noise, digital);
+			else
+				Step("Quiet countryside", -real.Noise, digital);
+		}
+		if (GRAY_RadioSky.Storms)
+			Step("Rain static", -real.Static, digital);
+		if (GRAY_RadioRealism.Fading)
+			Step("Signal flutter", real.Fade, digital);
+		if (GRAY_RadioRealism.Bounces)
+			Step("Mountain bounce", real.Bounce, digital);
+		if (GRAY_RadioRealism.Lobes)
+			Step("Aircraft ground bounce", real.Lobe, digital);
+		float dbm = row.ReceivedDbm + real.Total;
+		float rest = dbm - GRAY_FieldLink.FM_MAX;
+		foreach (float step : Steps)
+			rest -= step;
+		Step("Small effects together", rest, digital);
+		if (digital)
+			return;
+		float raw = (dbm - GRAY_FieldLink.FM_MIN) / (GRAY_FieldLink.FM_MAX - GRAY_FieldLink.FM_MIN);
+		if (dbm < GRAY_FieldLink.FM_SQUELCH)
+			Add("Too weak: adds to " + raw.ToString(-1, 2) + ", radio opens at 0.07", 0, "");
+		else if (raw > 1.005)
+			Add("Better than the radio needs", 0, Signed(1 - raw, 2));
+		float clash = final - row.Quality(false);
+		if (clash < -0.005)
+			Add("Someone talking over it", 0, Signed(clash, 2));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -178,7 +312,14 @@ class GRAY_RadioReadout
 					others.Insert("Also sending:  " + line);
 			}
 		}
-		Box(0, 0, WIDTH, 88 + 22 * others.Count(), BACK);
+		int lines;
+		if (simulated && m_bMeasured)
+			lines = Causes.Count();
+		float list = 84;
+		float below = list + LINE * lines;
+		if (lines)
+			below += 6;
+		Box(0, 0, WIDTH, below + 4 + 22 * others.Count(), BACK);
 		Text(16, 6, value, color, 46, 1);
 		Text(126, 10, word, color, 24, 1);
 		string who = Name(m_iSender) + "    " + (m_iKHz * 0.001).ToString(-1, 1) + " MHz";
@@ -190,10 +331,27 @@ class GRAY_RadioReadout
 		Box(16, 68, WIDTH - 32, 8, TRACK);
 		if (bar > 0)
 			Box(16, 68, (WIDTH - 32) * Math.Clamp(bar, 0, 1), 8, color);
+		string causes;
+		for (int i = 0; i < lines; i++)
+		{
+			float y = list + LINE * i;
+			int tone = MUTED;
+			if (live && (Steps[i] < 0 || Marks[i].StartsWith("-")))
+				tone = RED;
+			else if (live && Steps[i] > 0)
+				tone = GREEN;
+			Text(16, y, Causes[i], WHITE, 16);
+			Text(350, y, Marks[i], tone, 16, 1);
+			string db;
+			if (Steps[i] != 0)
+				db = Signed(Steps[i], 1) + " dB";
+			Text(420, y, db, MUTED, 16);
+			causes += " | " + Causes[i] + " " + Marks[i] + " " + db;
+		}
 		foreach (int index, string other : others)
-			Text(16, 84 + 22 * index, other, MUTED, 16);
+			Text(16, below + 22 * index, other, MUTED, 16);
 		m_Canvas.SetDrawCommands(m_aCommands);
-		Summary = value + " | " + word + " | " + power + " | " + who + " | others " + others.Count();
+		Summary = value + " | " + word + " | " + power + " | " + who + " | others " + others.Count() + causes;
 	}
 
 	//------------------------------------------------------------------------------------------------

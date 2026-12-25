@@ -102,9 +102,18 @@ A box at the top right of every client shows how well that player hears the inco
 
 - **dBm** is the received strength. It is negative, and closer to zero is stronger. The table is for the default analog FM.
 - When two people talk over each other on one channel, the number includes the loss from the clash. The other caller is listed below with their own quality.
-- Lightning crackle is added after this number, so a strike can be heard while quality stays high.
+- Lightning crackle is added after this number, so a strike can be heard while quality stays high. The list shows each strike's strength for 1.5 seconds.
 - **Measuring** means the server has not answered yet. **Simulation off** shows the game's own quality. **Source test is on** means the **Source** option is replacing live reception in Workbench.
 - The words are our judgment of the sound, not a standard.
+
+**What changes the quality** — Under the number is a live list of everything helping or hurting the call, redrawn five times a second. It starts from a perfect 1.00, and each line shows its share of quality and its size in dB. Red hurts and green helps. A hundredth of quality is about 0.7 dB.
+
+- **Distance** assumes flat open ground, two standing players and a 1 W set. The lines below it cover everything that differs from that. Very close calls show **Close range** with strength to spare.
+- **Hills in the way**, **Antenna height and ground**, **Trees**, **Town buildings**, **Open water**, **Antenna tilted**, **Indoors or under cover**, **Wet ground and leaves**, **Rain static** and radio noise appear only when they matter. **Quiet countryside** is a small gain because there is less man-made noise.
+- Anything under 0.35 dB goes into **Small effects together** if the sum is large enough to show.
+- **Too weak** gives the total when it is under the 0.07 needed to open the radio.
+- **Someone talking over it** is the loss from a second caller on the channel.
+- The digital demo shows dB only, because its quality does not follow dB in a straight line.
 
 Turn it off with **GameCode → Radio propagation → Signal quality**, the first item. Outside Workbench, set `signalReadout` to `false` in `$profile:VoiceSlider.json`.
 
