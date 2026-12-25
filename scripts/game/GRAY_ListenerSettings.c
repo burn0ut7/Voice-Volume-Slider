@@ -9,6 +9,8 @@ class GRAY_ListenerSettings
 	// Older profiles have no fieldRadio key. Zero disables the gameplay envelope.
 	int FieldRadio = 1;
 	int FieldDetail = 1;
+	// On while the radio is being tested.
+	bool SignalReadout = true;
 	int Spectator = 100;
 	int RadioTones = GRAY_RadioToneMode.SLIDER;
 
@@ -35,6 +37,9 @@ class GRAY_ListenerSettings
 		int value;
 		if (json.ReadValue("fieldDetail", value))
 			FieldDetail = Math.ClampInt(value, 0, 2);
+		bool shown;
+		if (json.ReadValue("signalReadout", shown))
+			SignalReadout = shown;
 		if (json.ReadValue("fieldRadio", value))
 			FieldRadio = Math.ClampInt(value, 0, 2);
 		if (json.ReadValue("radioTones", value) && value >= GRAY_RadioToneMode.OFF && value <= GRAY_RadioToneMode.SLIDER)
@@ -122,6 +127,7 @@ class GRAY_ListenerSettings
 		json.WriteValue("radio", Radio);
 		json.WriteValue("fieldRadio", FieldRadio);
 		json.WriteValue("fieldDetail", FieldDetail);
+		json.WriteValue("signalReadout", SignalReadout);
 		json.WriteValue("spectator", Spectator);
 		json.WriteValue("radioTones", RadioTones);
 		json.WriteValue("players", keys);

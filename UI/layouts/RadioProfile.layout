@@ -8,9 +8,9 @@ FrameWidgetClass {
    Slot FrameWidgetSlot "{BA216D83093A1142}" {
     Anchor 1 0 1 0
     OffsetLeft -540
-    OffsetTop 68
+    OffsetTop 208
     OffsetRight 20
-    OffsetBottom -588
+    OffsetBottom -728
    }
    "Ignore Cursor" 1
    SizeInUnits 520 520

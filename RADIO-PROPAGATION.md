@@ -88,6 +88,26 @@ See [delivery cost](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery).
 
 The cap is four measured links. Mixed receiving dials or frequencies, unresolved links and overflow bypass the gameplay envelope. The isolated graph stays installed with stock EQ, unity speech and zero carrier. Native quality processing stays disconnected. Coincident signals on one dial and frequency use a shared collision envelope based on the margin between the two strongest estimated levels. It masks the mix during close contests and releases the penalty at 12 dB lead. For a marked sender whose direct speech gain is zero, a per-speaker adjustment also attenuates weaker same-channel transmissions. A 6 dB lead halves the weaker speaker's gain. A 12 dB lead silences it. Nearby speech keeps its own gain. Mixed direct and radio speakers therefore retain the shared collision treatment only. Direct speech, intercom and spectator routes retain their existing ownership.
 
+### Signal readout
+
+A box at the top right of every client shows how well that player hears the incoming call. It works in the normal game as well as Workbench. The large number is the final quality sent to the radio sound, from 0 (nothing) to 1 (perfect).
+
+| Quality | Word | Signal |
+| --- | --- | --- |
+| 0.70 and up | Clear | -70 dBm or stronger |
+| 0.45 to 0.69 | Good | about -87 to -71 dBm |
+| 0.20 to 0.44 | Noisy | about -104 to -88 dBm |
+| Under 0.20 | Barely | about -113 to -105 dBm |
+| 0.00 | No signal | weaker than -113 dBm, so the squelch keeps the radio silent |
+
+- **dBm** is the received strength. It is negative, and closer to zero is stronger. The table is for the default analog FM.
+- When two people talk over each other on one channel, the number includes the loss from the clash. The other caller is listed below with their own quality.
+- Lightning crackle is added after this number, so a strike can be heard while quality stays high.
+- **Measuring** means the server has not answered yet. **Simulation off** shows the game's own quality. **Source test is on** means the **Source** option is replacing live reception in Workbench.
+- The words are our judgment of the sound, not a standard.
+
+Turn it off with **GameCode → Radio propagation → Signal quality**, the first item. Outside Workbench, set `signalReadout` to `false` in `$profile:VoiceSlider.json`.
+
 ## Try it
 
 With a controlled character, open **GameCode → Radio propagation** in the engine diagnostic menu. Set **Source → Look ahead** and face a ridge. Enable **Hold path**, then raise **TX antenna** from 1.5 to 30 m. Watch the clearance and margin change without increasing the scan counter.

@@ -67,7 +67,8 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_REAL_CURVE,
 	GRAY_RADIO_REAL_WEATHER,
 	GRAY_RADIO_REAL_STORM,
-	GRAY_RADIO_REAL_SKY
+	GRAY_RADIO_REAL_SKY,
+	GRAY_RADIO_READOUT
 }
 
 // Local diagnostics. Only a manual listening test starts a separate sound.
@@ -132,6 +133,9 @@ class GRAY_RadioDiagnostics
 	{
 		string menu = "Radio propagation";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_LAB, menu, "GameCode");
+		// First in the list. The choice is saved with the listener's other settings.
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_READOUT, "", "Signal quality", menu, "On,Off");
+		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_READOUT, !GRAY_ListenerSettings.Get().SignalReadout);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay (Source off)", menu, "Profile,Off,Analog FM,Digital");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, "", "Gameplay model", menu, "Site,Original Hybrid,Three ridges");
 		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, 2);
@@ -214,6 +218,7 @@ class GRAY_RadioDiagnostics
 		m_Receiver.EQ.Reset();
 		m_Sequence = null;
 		EndSignal();
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_READOUT);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_SKY);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_STORM);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_WEATHER);
@@ -317,6 +322,12 @@ class GRAY_RadioDiagnostics
 	//------------------------------------------------------------------------------------------------
 	void Update(IEntity body, float now)
 	{
+		bool shown = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_READOUT) == 0;
+		if (shown != GRAY_ListenerSettings.Get().SignalReadout)
+		{
+			GRAY_ListenerSettings.Get().SignalReadout = shown;
+			GRAY_ListenerSettings.Get().QueueSave();
+		}
 		// Pin, coverage and look-ahead suppress live reception. Read the model
 		// here so all three work before the first incoming voice packet.
 		GRAY_FieldLink.Model = GRAY_FieldLink.Pick(DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL));

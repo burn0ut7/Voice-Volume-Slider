@@ -74,6 +74,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected IEntity m_Listener;
 	protected ref GRAY_RadioField m_Field;
 	protected int m_FieldMode;
+	protected ref GRAY_RadioReadout m_Readout = new GRAY_RadioReadout();
 #ifdef ENABLE_DIAG
 	protected ref GRAY_RadioDiagnostics m_RadioDiagnostics;
 #endif
@@ -85,10 +86,13 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_RadioDiagnostics)
 			m_RadioDiagnostics.Observe(sender, dial, frequency, quality);
 #endif
-		if (!m_FieldMode || !dial || !dial.GetRadio() || dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
+		if (!dial || !dial.GetRadio() || dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
 			return;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
 		if (endpoint && !endpoint.m_bRack)
+			return;
+		m_Readout.Hear(sender, frequency, quality, GetGame().GetWorld().GetWorldTime());
+		if (!m_FieldMode)
 			return;
 		if (!m_Field)
 			m_Field = new GRAY_RadioField();
@@ -186,6 +190,7 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 		if (m_Field && m_Field.Busy)
 			m_Field.Update(body, now, field == 2);
+		m_Readout.Update(m_Field, field > 0, now);
 #ifdef ENABLE_DIAG
 		m_RadioDiagnostics.ShowHardware(m_Field, now);
 #endif
@@ -754,6 +759,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected void ReleaseMix()
 	{
 		ResetField();
+		m_Readout.Close();
 #ifdef ENABLE_DIAG
 		if (m_RadioDiagnostics)
 		{

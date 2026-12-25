@@ -318,6 +318,14 @@ class GRAY_RadioField
 		Collision = false;
 	}
 
+	// The call now driving the voice, or null while speech passes untreated.
+	GRAY_FieldLink Heard()
+	{
+		if (m_On)
+			return m_Owner;
+		return null;
+	}
+
 	protected ref array<ref GRAY_HardwareHint> m_Hints = {};
 
 	void RemotePower(int ticket, float dbm, int txCover, float now)
