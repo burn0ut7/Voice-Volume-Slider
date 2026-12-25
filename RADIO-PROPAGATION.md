@@ -111,7 +111,7 @@ A box at the top right of every client shows how well that player hears the inco
 - **dBm** is the received strength. It is negative, and closer to zero is stronger. The table is for the default analog FM.
 - When two people talk over each other on one channel, the number includes the loss from the clash. The other caller is listed below with their own quality.
 - Lightning crackle is added after this number, so a strike can be heard while quality stays high. The list shows each strike's strength for 1.5 seconds.
-- **Measuring** means the server has not answered yet. **Simulation off** shows the game's own quality. **Source test is on** means the **Source** option is replacing live reception in Workbench.
+- **Measuring** means the sender's position is not known yet, or was lost during the call. **Simulation off** shows the game's own quality. **Source test is on** means the **Source** option is replacing live reception in Workbench.
 - The words are our judgment of the sound, not a standard.
 
 **What changes the quality** — Under the number is a live list of everything helping or hurting the call, redrawn five times a second. It starts from a perfect 1.00, and each line shows its share of quality and its size in dB. Red hurts and green helps. A hundredth of quality is about 0.7 dB.

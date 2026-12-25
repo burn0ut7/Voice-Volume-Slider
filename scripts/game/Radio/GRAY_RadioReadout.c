@@ -6,6 +6,7 @@ class GRAY_RadioReadout
 	static const float TOP = 68;
 	protected static const float WIDTH = 520;
 	protected static const float LINE = 20;
+	protected static const string SPARE = "More than the radio needs";
 	protected static const float HOLD_MS = 4000;
 	protected static const int WHITE = 0xFFF3F5F4;
 	protected static const int MUTED = 0xFFB5C2CA;
@@ -28,6 +29,7 @@ class GRAY_RadioReadout
 	protected int m_iKHz;
 	protected float m_fNative;
 	protected bool m_bMeasured;
+	protected float m_fMeasured;
 	protected float m_fQuality;
 	protected float m_fDbm;
 	protected string m_sWord;
@@ -108,6 +110,7 @@ class GRAY_RadioReadout
 		if (heard)
 		{
 			m_bMeasured = true;
+			m_fMeasured = now;
 			m_iSender = heard.Sender;
 			m_iKHz = heard.KHz;
 			m_fQuality = field.Response.Input;
@@ -117,6 +120,9 @@ class GRAY_RadioReadout
 			if (now < m_fStrikeUntil)
 				Add("Lightning crackle, brief", 0, Math.Round(m_fStrike * 100).ToString() + "%");
 		}
+		// A call that lost its path must not keep showing the last numbers as live.
+		else if (live && Math.AbsFloat(now - m_fMeasured) > 500)
+			m_bMeasured = false;
 		Draw(field, heard, simulated, live, now);
 	}
 
@@ -233,7 +239,7 @@ class GRAY_RadioReadout
 		if (dbm < GRAY_FieldLink.FM_SQUELCH)
 			Add("Too weak: adds to " + raw.ToString(-1, 2) + ", radio opens at 0.07", 0, "");
 		else if (raw > 1.005)
-			Add("Better than the radio needs", 0, Signed(1 - raw, 2));
+			Add(SPARE, 0, Signed(1 - raw, 2));
 		float clash = final - row.Quality(false);
 		if (clash < -0.005)
 			Add("Someone talking over it", 0, Signed(clash, 2));
@@ -336,7 +342,9 @@ class GRAY_RadioReadout
 		{
 			float y = list + LINE * i;
 			int tone = MUTED;
-			if (live && (Steps[i] < 0 || Marks[i].StartsWith("-")))
+			// Spare strength is not harm.
+			bool spare = Causes[i] == SPARE;
+			if (live && !spare && (Steps[i] < 0 || Marks[i].StartsWith("-")))
 				tone = RED;
 			else if (live && Steps[i] > 0)
 				tone = GREEN;

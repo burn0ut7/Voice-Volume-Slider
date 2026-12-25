@@ -235,7 +235,7 @@ The [follow-up replay](#radio-realism-review) covers both spots. Listening and r
 
 These rows leave out trees. With the map's woods loaded the reported hill gives -98.2 dBm, the gully -113.1 dBm and the mountain -114.7 dBm. Quiet countryside then adds up to 2.2 dB of margin. The hill is noisy but readable, and the gully and mountain are barely audible, close to squelch. The solved wave is stronger than both.
 
-**Open** — The live client showed about 8 dB less than the replay of the reported hill, using an approximate listener position. Woods explain only 0.3 dB of it. Kunar links over 1.5 km still lose about 6 dB too much. Woods, water and soil differences are not in the solver. No field measurement or listening test yet.
+**Open** — The first live reading was about 8 dB below the replay of the reported hill. With the caller placed on the logged position, a second client now reads -96 dBm and quality 0.33, matching the replay. The earlier gap was probably position or stance, but was not reproduced. Kunar links over 1.5 km still lose about 6 dB too much. Woods, water and soil differences are not in the solver. No field measurement or listening test yet.
 
 ### Weather and lightning
 
