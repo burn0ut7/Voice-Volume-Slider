@@ -189,6 +189,8 @@ modded class SCR_VoNComponent
 	protected int m_GRAYReportedKHz;
 	protected vector m_vGRAYOrigin;
 	protected vector m_vGRAYSpeed;
+	protected float m_fGRAYKeyed;
+	protected bool m_bGRAYKeyWatch;
 
 	//------------------------------------------------------------------------------------------------
 	override protected event void OnCapture(BaseTransceiver transmitter)
@@ -197,6 +199,7 @@ modded class SCR_VoNComponent
 		if (!transmitter || !transmitter.GetRadio() || GRAY_IsSpectator())
 			return;
 		float now = GetGame().GetWorld().GetWorldTime();
+		m_fGRAYKeyed = now;
 		int freq = transmitter.GetFrequency();
 		bool same = transmitter == m_GRAYPublished && freq == m_GRAYReportedKHz;
 		if (same && now < m_GRAYNextCheck)
@@ -219,6 +222,32 @@ modded class SCR_VoNComponent
 		m_vGRAYOrigin = at;
 		m_vGRAYSpeed = speed;
 		pc.GRAY_ReportHardware(transmitter);
+		if (m_bGRAYKeyWatch)
+			return;
+		m_bGRAYKeyWatch = true;
+		GetGame().GetCallqueue().CallLater(GRAY_WatchKey, 200, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Capture has no end event. Report the release so interference stops with it.
+	protected void GRAY_WatchKey()
+	{
+		if (GetGame().GetWorld().GetWorldTime() - m_fGRAYKeyed < 300)
+			return;
+		m_bGRAYKeyWatch = false;
+		m_GRAYPublished = null;
+		GetGame().GetCallqueue().Remove(GRAY_WatchKey);
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (pc)
+			pc.GRAY_ReportRelease();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnDelete(IEntity owner)
+	{
+		if (m_bGRAYKeyWatch && GetGame() && GetGame().GetCallqueue())
+			GetGame().GetCallqueue().Remove(GRAY_WatchKey);
+		super.OnDelete(owner);
 	}
 }
 
@@ -278,6 +307,7 @@ modded class SCR_PlayerController
 		message.Sender = GetPlayerId();
 		message.SetEncryptionKey(dial.GetRadio().GetEncryptionKey());
 		dial.BeginTransmission(message);
+		GRAY_RivalMessage.Send(dial, message.Body, message.Sender);
 	}
 
 	//------------------------------------------------------------------------------------------------

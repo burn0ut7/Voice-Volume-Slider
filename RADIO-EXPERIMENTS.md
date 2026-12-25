@@ -237,6 +237,57 @@ These rows leave out trees. With the map's woods loaded the reported hill gives 
 
 **Open** — The first live reading was about 8 dB below the replay of the reported hill. With the caller placed on the logged position, a second client now reads -96 dBm and quality 0.33, matching the replay. The earlier gap was probably position or stance, but was not reproduced. Kunar links over 1.5 km still lose about 6 dB too much. Woods, water and soil differences are not in the solver. No field measurement or listening test yet.
 
+#### Steep ground
+
+25 December 2026. The [short hill](#short-hills) check was repeated on 872 blocked paths, 434 of them short (under 1 km) and 438 long (1.5 to 3.5 km), on Everon and Kunar. The solver is the same method with a faster matrix build. It matches the earlier answers within about 2 dB.
+
+**Cause** — No constant fitted both maps. Kunar needed about 4.5 dB less loss than Everon. The difference is the ground around each antenna. On flat ground the reflection cancels a ray that leaves along the surface. Where the horizon stands steeply above the slope at a player's feet, it no longer does. Ground slope explained more of the error than ridge height, number of ridges or ridge width.
+
+**Change** — Three ridges now adds 4.5 dB per km (up to 3.5 km) minus 10.5 dB, minus a fifth of the reflection gain at both ends. That gain runs from -20 dB along the ground to 6 dB, using the average slope over the first 30 m.
+
+| Against the solved ground wave | Before | Now |
+| --- | ---: | ---: |
+| RMS error | 7.7 dB | 6.8 dB |
+| Mean error, Kunar 1.5 to 3.5 km | +5.2 dB | +1.4 dB |
+| Mean error, Everon 1.5 to 3.5 km | -0.8 dB | -2.5 dB |
+| Mean error, Kunar under 1 km | +4.6 dB | +1.5 dB |
+| Silent, should be heard | 55 | 24 |
+| Heard, should be silent | 23 | 50 |
+
+Fitted on Everon alone, the term cut the Kunar bias from +5.0 to +1.1 dB. Fitted on Kunar alone, it left Everon at -2.0 dB (+0.6 before) with a slightly lower RMS. The game code matches the fitting script on 438 long paths, 0.01 dB apart on average and 1.8 dB at worst.
+
+| Received power before noise and woods | Solved | Before | Now |
+| --- | ---: | ---: | ---: |
+| Reported hill, 592 m | -101 dBm | -98.0 dBm | -95.6 dBm |
+| Gully, 658 m | -107 dBm | -108.6 dBm | -103.6 dBm |
+| Mountain, 1.66 km | -105 dBm | -113.6 dBm | -105.8 dBm |
+
+**Open** — Errors now lean slightly toward hearing calls that should be silent. Single paths still miss by about 7 dB. Paths over 3.5 km were not solved. No field measurement.
+
+#### Towns and rooms
+
+25 December 2026. Real roof heights were traced on a 2 m grid around 160 outdoor points near buildings on Everon, and around 160 each on Mogadishu and Chernarus. Each roof was treated as a screen the wave can pass over or round (ITU-R P.526 finite-width screen) at 46 MHz, from eight directions.
+
+| Everon town density | Before | Now | From the real roofs |
+| --- | ---: | ---: | ---: |
+| 0.02 to 0.10 | 2.9 dB | 0.7 dB | 0.8 dB |
+| 0.10 to 0.25 | 4.0 dB | 1.0 dB | 1.0 dB |
+| 0.25 to 0.50 | 4.5 dB | 1.3 dB | 1.3 dB |
+| 0.50 to 0.80 | 5.6 dB | 1.8 dB | 1.9 dB |
+| Over 0.80 | 6.6 dB | 2.3 dB | 2.7 dB |
+
+The old model reached full rooftop loss after 30 m of town and counted houses all along the path. It now counts buildings within 100 m of each player and reaches the full loss five times more slowly. RMS error fell from 3.8 to 2.0 dB. Mogadishu and Chernarus averaged 1.1 and 1.3 dB from their roofs. Their model loss was not compared, because the density map does not load in that test.
+
+A dense street of three or four storeys would lose more, around 10 dB at VHF. Reforger towns have wide gaps, and a 6.5 m wave bends round a house. The loss is an average and does not follow a single wall.
+
+**Rooms** now cost 10 dB instead of 14 dB. Published losses vary widely:
+
+- ITU-R P.2109 gives a median near 9.5 dB for traditional buildings, extrapolated down from 80 MHz.
+- [NTIA 92-155](https://its.ntia.gov/publications/download/92-155.pdf) lists 2 to 5 dB for a brick wall at 30 MHz.
+- It lists 5 dB just inside and 16 dB deep inside telephone exchanges at 70 MHz, and about 24 dB on the main floor of large New York buildings at 35 MHz.
+
+One value cannot cover both a cottage and a concrete block. Large buildings are too easy to hear from.
+
 ### Weather and lightning
 
 Earth curvature, weather, lightning and background noise are on by default in Site and Three ridges. Each can be turned off under **GameCode → Radio propagation → Realism**. The Realism panel shows what each one is doing. All of it reads the game's own weather, so no map needs setup. The original Hybrid model stays flat.

@@ -62,6 +62,7 @@ class GRAY_Features
 	{
 		limit = DEFAULT_BATCH_LIMIT;
 		GRAY_RadioReach.Cap = 0;
+		GRAY_RivalMessage.Enabled = true;
 		if (!FileIO.FileExists(path))
 		{
 			JsonSaveContext defaults = new JsonSaveContext();
@@ -69,6 +70,7 @@ class GRAY_Features
 				defaults.WriteValue(name, (1 << bit) != BABEL);
 			defaults.WriteValue("RadioBackgroundBatchesPerSecond", limit);
 			defaults.WriteValue("RadioDeliveryMetres", 0);
+			defaults.WriteValue("RadioInterference", true);
 			if (!defaults.SaveToFile(path))
 				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using defaults.");
 			return BABEL;
@@ -88,6 +90,10 @@ class GRAY_Features
 		int delivery;
 		if (json.ReadValue("RadioDeliveryMetres", delivery))
 			GRAY_RadioReach.Cap = Math.Max(0, delivery);
+		// Transmitters a radio cannot decode still disturb calls on their frequency.
+		bool interference;
+		if (json.ReadValue("RadioInterference", interference))
+			GRAY_RivalMessage.Enabled = interference;
 
 		int disabled;
 		foreach (int index, string option : NAMES)

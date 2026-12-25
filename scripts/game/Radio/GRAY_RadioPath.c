@@ -87,6 +87,9 @@ class GRAY_RadioPath
 	protected float m_fMainEdge;
 	protected float m_fTxEdge;
 	protected float m_fRxEdge;
+	// How steeply each horizon stands above the ground around its antenna.
+	protected float m_fTxRise;
+	protected float m_fRxRise;
 	protected float m_fTxWoods;
 	protected float m_fRxWoods;
 	protected float m_fTxTown;
@@ -386,6 +389,9 @@ class GRAY_RadioPath
 		{
 			float x = right * n / (left + right);
 			m_fSiteBull = x * left * Math.Sqrt(2.0 / (Step * x * (1 - x / n)));
+			int near = Math.ClampInt(Math.Round(30 / Step), 1, Segments);
+			m_fTxRise = (left + slope - (Level(near) - first) / near) / Step;
+			m_fRxRise = (right - slope - (Level(Segments - near) - last) / near) / Step;
 		}
 		else
 			m_fSiteBull = -Math.Sqrt(2 * n * miss / Step);
@@ -436,7 +442,8 @@ class GRAY_RadioPath
 			float above = Source[1] + slope * i - Level(Math.Round(i * ratio));
 			if (above > 15)
 				continue;
-			if (above > 10)
+			// Only the buildings around an antenna shade it.
+			if (above > 10 || Math.Min(i, m_iCover - i) * width > 100)
 				city = 0;
 			float part = width;
 			if (i == 0 || i == m_iCover)
@@ -516,12 +523,23 @@ class GRAY_RadioPath
 		float weight = Math.Clamp((main - 10) * 0.1, 0, 1);
 		if (weight <= 0)
 			return single;
-		// ITU-R adds a flat 10 dB that suits long links. Over a short hill the ground wave
-		// keeps most of it. See RADIO-EXPERIMENTS.md#short-hills.
-		float extra = Math.Min(10, 0.004 * Step * Segments - 4);
+		// Replaces ITU-R's flat 10 dB. Grows with distance and shrinks where the horizon
+		// stands steeply above the ground nearby. See RADIO-EXPERIMENTS.md#steep-ground.
+		float extra = 0.0045 * Math.Min(3500, Step * Segments) - 10.5;
+		extra -= 0.2 * (Lifted(m_fTxRise, Source[1] - Ground[0]) + Lifted(m_fRxRise, Listener[1] - Ground[Segments]));
 		float sides = KnifeLoss(m_fTxEdge / root) + KnifeLoss(m_fRxEdge / root);
 		float several = main + (1 - Math.Pow(2.7182818, -main / 6.0)) * Math.Max(0, sides + extra);
 		return Math.Lerp(single, several, weight);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Ground reflection cancels a ray that leaves along the ground and adds to one that
+	// leaves steeply. From -20 to 6 dB. An aircraft is clear of its own ground.
+	protected float Lifted(float rise, float height)
+	{
+		float part = Math.Min(2, 2 * Math.PI2 / Wavelength * 4 * Math.Max(0, rise));
+		float gain = 10 * Math.Log10(part * part + 0.01);
+		return Math.Lerp(gain, 6, Math.Clamp((height - 2) / 20, 0, 1));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -661,11 +679,12 @@ class GRAY_RadioPath
 			float most = 1.37 * Math.Pow(mhz, 0.42);
 			Woods = Saturate(m_fTxWoods, gamma, most) + Saturate(m_fRxWoods, gamma, most);
 		}
-		// Rooftop knife edge into a 27 m street, 10 m buildings, less 6 dB.
+		// Rooftop knife edge into a 27 m street, 10 m buildings, less 6 dB. Gaps between houses
+		// let most of the signal through. See RADIO-EXPERIMENTS.md#towns-and-rooms.
 		if (m_fTxTown > 0)
-			Town = Rooftop(mhz, Source[1] - Ground[0]) * (1 - Math.Pow(2.7182818, -m_fTxTown / 30.0));
+			Town = Rooftop(mhz, Source[1] - Ground[0]) * (1 - Math.Pow(2.7182818, -m_fTxTown / 150.0));
 		if (m_fRxTown > 0)
-			Town += Rooftop(mhz, Listener[1] - Ground[Segments]) * (1 - Math.Pow(2.7182818, -m_fRxTown / 30.0));
+			Town += Rooftop(mhz, Listener[1] - Ground[Segments]) * (1 - Math.Pow(2.7182818, -m_fRxTown / 150.0));
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -16,7 +16,7 @@ Gameplay FM follows ACRE2's [power normalization](https://github.com/IDI-Systems
 
 ### Site propagation model
 
-**Gameplay model → Three ridges** is the default for both replicated and predicted transmitters. It blends Site's single equivalent ridge with up to three edges as the main obstruction grows. **Site** and **Original Hybrid** remain available for comparison. The [Everon replay](RADIO-EXPERIMENTS.md#radio-realism-review) found the biggest differences behind hills. Its extra loss shrinks on [short links](RADIO-EXPERIMENTS.md#short-hills). Low ridges still need a listening test.
+**Gameplay model → Three ridges** is the default for both replicated and predicted transmitters. It blends Site's single equivalent ridge with up to three edges as the main obstruction grows. **Site** and **Original Hybrid** remain available for comparison. The [Everon replay](RADIO-EXPERIMENTS.md#radio-realism-review) found the biggest differences behind hills. Its extra loss shrinks on short links and where [steep ground](RADIO-EXPERIMENTS.md#steep-ground) surrounds a player. Low ridges still need a listening test.
 
 Use **Panel → Models** or **Coverage** to inspect the base path and **Panel → Realism** for weather, receiver noise and optional effects. The gameplay CSV uses model 0 for Hybrid, 1 for Site and 2 for Three ridges. For both sources, add `realism_db` to `fm_dbm` before comparing with squelch.
 
@@ -24,8 +24,8 @@ Use **Panel → Models** or **Coverage** to inspect the base path and **Panel �
 |---|---|---|
 | Hills and high ground | Delta-Bullington diffraction from [ITU-R P.1812-8](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1812-8-202509-I!!PDF-E.pdf). Antenna height is measured above the smoothed terrain, so a hilltop counts as a tall mast. | Our 3.25 km portable fit replaces the ITU spherical-Earth term. Reforger terrain is flat, so the [curve of the Earth](RADIO-EXPERIMENTS.md#weather-and-lightning) is added to each path. |
 | Woods | Saturating loss per end from [ITU-R P.833-10](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.833-10-202109-I!!PDF-E.pdf), using depth of forest along the path. | The measurements start at 105.9 MHz. Values at 30–76 MHz are extrapolated. |
-| Towns | Rooftop loss near each end, scaled by town density. | Provisional. The town map has not been checked inside enough towns. |
-| Rooms and vehicle roofs | Unchanged probes, 14 dB and 8 dB. | Gameplay values. [ITU-R P.2109](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.2109-2-202308-I!!PDF-E.pdf) starts at 80 MHz. |
+| Towns | Rooftop loss from buildings within 100 m of each end, scaled by town density. | [Checked against real roofs](RADIO-EXPERIMENTS.md#towns-and-rooms) on Everon. An average, not a trace of single walls. |
+| Rooms and vehicle roofs | Unchanged probes, 10 dB and 8 dB. | [Room value](RADIO-EXPERIMENTS.md#towns-and-rooms) suits ordinary houses. The roof is a gameplay value. [ITU-R P.2109](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.2109-2-202308-I!!PDF-E.pdf) starts at 80 MHz. |
 
 Forest and town density come from the engine: `ChimeraWorld.GetSoundWorld()`, then `SoundWorld.GetMapValuesAtPos`. It costs about 0.1 µs per read and works on a dedicated server. Maps that lack this data use counted trees and buildings, described under Modded maps. The map is static. [GRAY_RadioRubble](scripts/game/Radio/GRAY_RadioRubble.c) scales town density down where buildings have fallen, on any map. Felled trees are not covered.
 
@@ -72,7 +72,7 @@ The table records the original flat calibration in 10 m steps. See the [current 
 
 During reception, one link can refresh per 25 ms control tick. Gameplay terrain overrides the local `fieldDetail` setting. Economy (0) caps samples at 64 intervals and refreshes after 500 ms, Balanced (1, default) uses 128 and 250 ms, High (2) uses 256 and 200 ms. After a 6 m move the respective minimum waits are 200, 125 and 100 ms. Refresh the terrain profile after horizontal movement of 2% of separation, clamped to 0.1–2 m. Within 3 dB of squelch the tolerance is at most 1 m. Each measurement updates the ground under moving antennas. Changing between land, sea and fresh water triggers a new profile. Height changes can update clearance against cached ground. Standing, crouching and prone antenna heights are 1.50, 1.05 and 0.38 m. One prone endpoint costs 5 dB. Two prone antennas use relative heading.
 
-Both endpoints probe for rooms or occupied vehicle roofs at most once per 400 ms. A room costs 14 dB and a roof 8 dB, capped together at 20 dB. These are gameplay values. Single walls between outdoor players are not traced. The Site model estimates towns and woods by density. An identified external rack uses a provisional 2.6 m height and skips its own roof penalty.
+Both endpoints probe for rooms or occupied vehicle roofs at most once per 400 ms. A room costs 10 dB and a roof 8 dB, capped together at 20 dB. These are gameplay values. Single walls between outdoor players are not traced. The Site model estimates towns and woods by density. An identified external rack uses a provisional 2.6 m height and skips its own roof penalty.
 
 The radio rests closed between calls. The engine can play a packet before the first script tick sees it, so an open resting state let the start and tail of a dead call through. A new call stays silent for up to 750 ms while its sender's position arrives, then bypasses the envelope. A position lost during a call keeps the last treatment for the same time. The game's talker row uses the same decision, with a 400 ms hold so a fading call does not blink. With calls on two dials at once the shared output stays open if either has a signal, so a dead call on the other dial can still be heard.
 
@@ -89,6 +89,27 @@ Reforger drops everything beyond the transmit range, so [GRAY_RadioReach](script
 `RadioDeliveryMetres` in `$profile:VoiceSliderServer.json` caps this. Zero (default) covers the map. A lower cap saves traffic but cuts calls off hard at that distance.
 
 See [delivery cost](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery).
+
+### Other transmitters
+
+A player on the same frequency with another faction's key disturbs calls there, even though their voice cannot be decoded. A call 12 dB stronger is unaffected, an equal one is barely readable, and one 6 dB weaker is lost. Those limits are judgment, chosen to continue the [existing capture curve](scripts/game/Radio/GRAY_RadioField.c). With no call to disturb, nothing is heard.
+
+- [GRAY_RadioRival](scripts/game/Radio/GRAY_RadioRival.c) sends one native radio message per foreign faction key with each position report. The engine finds the receiving radios.
+- The server works out the received strength over the terrain and sends only that number and an anonymous tag. A client never learns who or where the transmitter is.
+- Releasing the key ends it at once. A lost release ends after 2.5 seconds.
+- Radios on a key that belongs to no faction are not covered. Flutter is not applied to the unknown transmitter.
+- Set `RadioInterference` to `false` in `$profile:VoiceSliderServer.json` to turn it off.
+
+Tested with a second client whose friend was simulated 592 m away behind a ridge. The host sat on the other faction's key and sent real position reports.
+
+| Unknown transmitter | Friend's quality |
+| --- | ---: |
+| Beside the listener, 106 dB stronger | 0.00 |
+| Beside the friend, equally strong | 0.03 |
+| Behind another hill, 25 dB weaker | 0.20 |
+| Key released | 0.20 within about a second |
+
+The release was triggered by the test. A real key press and release has not been tried.
 
 ### Shared receiver limits
 
@@ -124,7 +145,7 @@ Quality is a summary for people. The radio model also reports these values for e
 | --- | --- |
 | Signal over noise | Received strength over the noise floor of this set at this place. The floor is thermal noise in 25 kHz, the set's own noise, man-made and sky noise, and rain. |
 | Fading | Spread between recent peaks and dips, and how many dips a second the two players cross. Standing still reads steady, even inside a dip. |
-| Interference | Lead over the strongest other caller on the channel. |
+| Interference | Lead over the strongest other caller on the channel, or over an [unknown transmitter](#other-transmitters). |
 | Lightning | Strength of the current strike in dBm. |
 
 Quality still drives the sound. None of these values changes the voice by itself.
@@ -135,7 +156,7 @@ Quality still drives the sound. None of these values changes the voice by itself
 - **Hills in the way**, **Antenna height and ground**, **Trees**, **Town buildings**, **Open water**, **Antenna tilted**, **Indoors or under cover**, **Wet ground and leaves**, **Rain static** and radio noise appear only when they matter. **Quiet countryside** is a small gain because there is less man-made noise.
 - Anything under 0.35 dB goes into **Small effects together** if the sum is large enough to show.
 - **Too weak** gives the total when it is under the 0.07 needed to open the radio.
-- **Someone talking over it** is the loss from a second caller on the channel.
+- **Someone talking over it** is the loss from a second caller on the channel. **Unknown transmitter over it** is the loss from one this radio cannot decode. **DROWNED OUT** means it silenced the call.
 - The digital demo shows dB only, because its quality does not follow dB in a straight line.
 
 Turn it off with **GameCode → Radio propagation → Signal quality**, the first item. Outside Workbench, set `signalReadout` to `false` in `$profile:VoiceSlider.json`.

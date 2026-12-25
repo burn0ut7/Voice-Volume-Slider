@@ -17,6 +17,8 @@ class GRAY_LinkReport
 	float Rate;
 	// Lead over the strongest other caller on the channel, in dB. Negative when the other is stronger.
 	float Lead = ALONE;
+	// The strongest other caller is one this radio cannot decode.
+	bool Foreign;
 	// Lightning right now, in dBm.
 	float Pulse = GRAY_RadioStatic.NONE;
 	protected float m_fHigh;
@@ -34,6 +36,7 @@ class GRAY_LinkReport
 		Swing = 0;
 		Rate = 0;
 		Lead = ALONE;
+		Foreign = false;
 		Pulse = GRAY_RadioStatic.NONE;
 		m_fWas = 0;
 	}
@@ -106,10 +109,13 @@ class GRAY_LinkReport
 	{
 		if (Lead >= ALONE)
 			return "none";
+		string who = "other caller ";
+		if (Foreign)
+			who = "unknown transmitter ";
 		if (Math.AbsFloat(Lead) < 1)
-			return "other caller equally strong";
+			return who + "equally strong";
 		if (Lead > 0)
-			return "other caller " + Math.Round(Lead).ToString() + " dB weaker";
-		return "other caller " + Math.Round(-Lead).ToString() + " dB stronger";
+			return who + Math.Round(Lead).ToString() + " dB weaker";
+		return who + Math.Round(-Lead).ToString() + " dB stronger";
 	}
 }

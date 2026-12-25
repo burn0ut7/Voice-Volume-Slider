@@ -115,6 +115,13 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Field.Hardware(sender, dial, freq, equipment, position, speed, stamp, world.GetWorldTime(), delay);
 	}
 
+	//------------------------------------------------------------------------------------------------
+	void GRAY_Rival(int tag, BaseTransceiver dial, int freq, float dbm)
+	{
+		if (m_FieldMode && m_Field)
+			m_Field.Rival(tag, dial, freq, dbm, GetGame().GetWorld().GetWorldTime());
+	}
+
 	protected void ResetField()
 	{
 		if (m_Field)

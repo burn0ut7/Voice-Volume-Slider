@@ -52,7 +52,7 @@ class GRAY_FieldCover
 	static float Loss(int state)
 	{
 		if (state == GRAY_RadioCover.ROOM)
-			return 14;
+			return 10;
 		if (state == GRAY_RadioCover.ROOF)
 			return 8;
 		return 0;
@@ -600,6 +600,57 @@ class GRAY_RadioField
 		return percent;
 	}
 
+	protected ref array<ref GRAY_Rival> m_aRivals = {};
+
+	//------------------------------------------------------------------------------------------------
+	void Rival(int tag, BaseTransceiver dial, int freq, float dbm, float now)
+	{
+		GRAY_Rival entry;
+		for (int i = m_aRivals.Count() - 1; i >= 0; i--)
+		{
+			if (m_aRivals[i].Tag == tag && m_aRivals[i].Dial == dial)
+				entry = m_aRivals[i];
+			else if (now >= m_aRivals[i].Expires)
+				m_aRivals.Remove(i);
+		}
+		if (dbm <= GRAY_RivalMessage.SILENT)
+		{
+			if (entry)
+				m_aRivals.RemoveItem(entry);
+			return;
+		}
+		if (!entry)
+		{
+			entry = new GRAY_Rival();
+			entry.Tag = tag;
+			entry.Dial = dial;
+			m_aRivals.Insert(entry);
+		}
+		entry.KHz = freq;
+		entry.Dbm = dbm;
+		entry.Expires = now + GRAY_Rival.LIFE;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Strongest transmitter on this dial that it cannot decode, in dBm.
+	protected float Strongest(BaseTransceiver dial, int freq, float now)
+	{
+		float most = GRAY_RivalMessage.SILENT;
+		foreach (GRAY_Rival item : m_aRivals)
+		{
+			if (item.Dial == dial && item.KHz == freq && now < item.Expires)
+				most = Math.Max(most, item.Dbm - GRAY_FieldCover.Loss(Cover));
+		}
+		return most;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// An FM receiver follows the stronger signal. A call 6 dB below a rival is gone.
+	static float Drown(float lead)
+	{
+		return Capture(lead) * Math.Clamp(1 + lead / 6, 0, 1);
+	}
+
 	static float Capture(float lead)
 	{
 		float u = Math.Clamp(lead / 12, 0, 1);
@@ -642,6 +693,7 @@ class GRAY_RadioField
 			if (any)
 				row.Real.Advance(body.GetWorld(), row, tx, body.GetOrigin(), false);
 			row.Reception.Lead = GRAY_LinkReport.ALONE;
+			row.Reception.Foreign = false;
 			if (row.Ready)
 				row.Reception.Take(row, tx, body.GetOrigin(), now);
 		}
@@ -796,6 +848,17 @@ class GRAY_RadioField
 					caller.Reception.Lead = caller.ReceivedDbm + caller.Real.Power - top;
 			}
 			q *= Capture(Lead);
+		}
+		float foreign = Strongest(best.Dial, best.KHz, now);
+		if (foreign > GRAY_RivalMessage.SILENT)
+		{
+			foreign = top - foreign;
+			q *= Drown(foreign);
+			if (foreign < best.Reception.Lead)
+			{
+				best.Reception.Lead = foreign;
+				best.Reception.Foreign = true;
+			}
 		}
 		float signal = best.ReceivedDbm + best.Real.Power;
 		int ms = Math.ClampInt(now - m_Tick, 0, 100);

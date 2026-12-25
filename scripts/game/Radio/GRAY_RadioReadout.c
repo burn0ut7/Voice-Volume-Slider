@@ -118,6 +118,8 @@ class GRAY_RadioReadout
 			m_fDbm = heard.ReceivedDbm + heard.Real.Total;
 			m_sWord = Word(m_fQuality, field.Response.Open, m_iColor);
 			m_Reception = heard.Reception;
+			if (m_Reception.Foreign && !field.Response.Open && m_fDbm >= GRAY_FieldLink.FM_SQUELCH)
+				m_sWord = "DROWNED OUT";
 			Explain(heard, m_fQuality, field.Response.Digital);
 			if (now < m_fStrikeUntil)
 				Add("Lightning crackle, brief", 0, Math.Round(m_fStrike * 100).ToString() + "%");
@@ -244,7 +246,12 @@ class GRAY_RadioReadout
 			Add(SPARE, 0, Signed(1 - raw, 2));
 		float clash = final - row.Quality(false);
 		if (clash < -0.005)
-			Add("Someone talking over it", 0, Signed(clash, 2));
+		{
+			string who = "Someone talking over it";
+			if (row.Reception.Foreign)
+				who = "Unknown transmitter over it";
+			Add(who, 0, Signed(clash, 2));
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
