@@ -91,7 +91,7 @@ ACRE2 also sums up to ten terrain reflections in its [multipath model](https://g
 
 **Limits.** The simulation is two-dimensional, over bare ground treated as a perfect reflector. It is not field measurement. Real gullies fill in somewhat from trees and nearby slopes, so treat the gap as large but not exact.
 
-**Curvature.** Earth's bulge, with normal refraction, is 0.4 m at 5 km, 1.5 m at 10 km and 5.9 m at 20 km. Adding it to 800 links of 3 to 18 km changed simulated loss by about 0.1 dB on average and under 0.5 dB on 95%. It is left out.
+**Curvature.** Earth's bulge, with normal refraction, is 0.4 m at 5 km, 1.5 m at 10 km and 5.9 m at 20 km. Adding it to 800 links of 3 to 18 km changed simulated loss by about 0.1 dB on average and under 0.5 dB on 95%. It costs almost nothing, so it is now [included](#weather-and-lightning).
 
 #### Three ridges
 
@@ -115,9 +115,43 @@ Built as **Gameplay model → Three ridges**. Site stays the default. The blend 
 
 **Next:** walk both spots, then decide the default. Fading and mountain bounce now exist as [prototypes](#realism-prototypes).
 
+### Weather and lightning
+
+Earth curvature, weather, lightning and background noise are on by default in Site and Three ridges. Each can be turned off under **GameCode → Radio propagation → Realism**. The Realism panel shows what each one is doing. All of it reads the game's own weather, so no map needs setup. The original Hybrid model stays flat.
+
+| Effect | What it does | Basis |
+| --- | --- | --- |
+| Earth curvature | Raises the ground between two radios by 0.4 m at 5 km, 1.5 m at 10 km and 5.9 m at 20 km, plus the extra loss of a smooth round Earth. | [ITU-R P.526](https://www.itu.int/rec/R-REC-P.526/en) equations 14, 17b and 21 |
+| Air | Bends signals further round the Earth on clear calm nights and in fog, and slightly less on hot afternoons. | The usual 4/3 factor is standard. The spread around it is a guess. |
+| Wet ground and woods | Soaked soil helps low antennas a little. Wet leaves absorb up to a fifth more. | Ground formula from the [water model](RADIO-PROPAGATION.md#water). Both amounts are guesses. |
+| Lightning | Crackles over the call as the game's own lightning flashes. While a storm is about, more strikes 8 to 60 km out are added, about one every ten seconds. | A Nagoya survey at 48 MHz measured about 70 dBµV/m at 50 km, falling with distance. The rate is a guess. |
+| Rain static | Raises the noise by about 1 dB on foot and more in fast aircraft. | Known effect. Both amounts are guesses. |
+
+FM ignores pulses well below the signal, so lightning spoils weak calls and leaves strong ones alone. A strike cannot open or close the squelch.
+
+Every client works this out from weather and lightning the game already replicates. Added storm strikes come from the shared server clock. Dedicated servers estimating [distant callers](RADIO-PROPAGATION.md#distant-listeners) use curvature with ordinary air only.
+
+**Left out on purpose**
+
+- **Rain, cloud and fog as signal loss.** They only absorb signals at far higher frequencies. At 46 MHz the loss is practically zero.
+- **Solar bursts, meteor trails and sky skip.** Real at these frequencies ([ITU-R P.844](https://www.itu.int/rec/R-REC-P.844/en)) but too rare for a match.
+- **Engines and power lines.** An unsuppressed car gave 29.5 dB of noise 3 m away at 47 MHz ([NTIA 80-54](https://its.ntia.gov/publications/details.aspx?pub=2095)). By our estimate that fades out within about 10 m, and in play it would seem like a fault.
+- **Random interference.** It had no cause to model.
+
+**Checks**
+
+- On a smooth Earth between two 1.5 m antennas, curvature costs 0.19 dB at 5 km, 0.52 dB at 10 km and 1.56 dB at 20 km. P.526 gives 0.19, 0.52 and 1.40. Aircraft at 500 m lose nothing.
+- On 300 random links of 0.5 to 10 km per map, curvature averaged 0.04 dB on Everon and 0.06 dB on Kunar, at most 0.7 dB. Swapping the two ends changed loss by under 0.002 dB.
+- Setting rain and wetness on the server changed what the radio saw. A lightning strike spawned 3 km away was picked up at -48 dBm, as the formula predicts. That part ran on Everon only.
+- With weather, lightning and background noise off, 600 links had no added effect. With them on, the parts add up to the total.
+- One simulated storm hour gave 1,131 strokes in about 350 strikes, 8 to 60 km out.
+- Open: the panel, the preview and the sound of it have not been checked in Workbench. Cost has not been timed.
+
+**Try it:** set **Test sky** to Thunderstorm, or play **Signal lab → Preview input → Thunderstorm**. Test sky changes only what your own radio hears.
+
 ### Realism prototypes
 
-Four effects on top of the terrain model, each with its own switch under **GameCode → Radio propagation → Realism prototypes**. All are off by default and apply to analog and digital. With all off, the received level and quality were identical on 150 links per map.
+Four effects on top of the terrain model, each with its own switch under **GameCode → Radio propagation → Realism**. Background noise is now on by default. Flutter, mountain bounces and aircraft ground bounce stay off. All apply to analog and digital. With all off, the received level and quality were identical on 150 links per map.
 
 | Switch | What it does | Measured | Weak point |
 | --- | --- | --- | --- |
@@ -600,5 +634,5 @@ The local link is tracked at up to 4 Hz. A one-metre horizontal movement or a se
 
 1. Collect listener choices on held clear, ridge and covered paths. Alternate which sample plays first. Separate clarity, willingness to accept a closure and ease of understanding the words.
 2. Repeat with more closely matched senders and a real relay. Test power-based capture against both voices remaining audible. Verify separate live speaker control upstream of the shared bus before enabling effects. Preserve native reach and leave missing-body traffic alone.
-3. Test material-specific differences, moving vehicles, windows and doors before changing any default. Auto RX ignores individual walls, vehicle materials, foliage and transmitter cover. It does not attempt to detect a rack’s external antenna. Keep reflection optional. No curvature or weather model is active.
+3. Test material-specific differences, moving vehicles, windows and doors before changing any default. Auto RX ignores individual walls, vehicle materials, foliage and transmitter cover. It does not attempt to detect a rack’s external antenna. Keep reflection optional. Curvature, weather and lightning are now [active](#weather-and-lightning).
 4. Repeat start latency and frame-time measurements at lower frame rates with more speakers. Check the age of the oldest queued link before setting a general work budget.

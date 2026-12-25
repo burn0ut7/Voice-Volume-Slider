@@ -250,4 +250,22 @@ class GRAY_RadioResponse
 				Noise *= 1.15;
 		}
 	}
+
+	//------------------------------------------------------------------------------------------------
+	// A pulse of static over the call, after Tick. Its size jumps about, which makes it crackle.
+	// Too short to work the squelch.
+	void Hit(float amount)
+	{
+		if (!Open || Gap || amount <= 0)
+			return;
+		amount = Math.Min(1, amount) * Math.RandomFloat(0.35, 1);
+		if (Digital)
+		{
+			if (amount > 0.6)
+				Voice = 0;
+			return;
+		}
+		Noise += amount * 4;
+		Voice *= 1 - 0.75 * amount;
+	}
 }

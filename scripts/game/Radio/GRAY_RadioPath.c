@@ -60,6 +60,15 @@ class GRAY_RadioPath
 	// A swimmer's antenna bobs about 0.35 m around still water. Keep it steady there
 	// and call it submerged only below this depth.
 	static const float SWELL = 0.6;
+	// How far air bends radio waves around the Earth, as a factor on its radius. 4/3 is ordinary air.
+	static const float ORDINARY = 1.33333;
+	static float Bend = ORDINARY;
+	// Site models only. The original Hybrid stays flat.
+	static bool Curved = true;
+	static const float EARTH = 6371000;
+	// Earth's bulge above a straight line is this times i * (n - i).
+	float Bulge;
+	protected float m_fBend = -1;
 	protected ref array<float> m_aForest = {};
 	protected ref array<float> m_aCity = {};
 	protected int m_iCover;
@@ -252,6 +261,29 @@ class GRAY_RadioPath
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Radius factor to use now, or 0 for a flat Earth.
+	protected float Round()
+	{
+		if (!UseSite || !Curved)
+			return 0;
+		return Bend;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The Earth or the air changed since the last Analyze.
+	bool Bent()
+	{
+		return m_fBend != Round();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Ground as a straight ray sees it, raised by the curve of the Earth between the ends.
+	float Level(int i)
+	{
+		return Ground[i] + Bulge * i * (Segments - i);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// One pass over the terrain for everything the Site model needs.
 	// Antenna heights are above the smooth surface fitted to the profile, ITU-R
 	// P.1812-8 5.6. A hilltop stands far above that surface. Flat ground returns
@@ -269,6 +301,8 @@ class GRAY_RadioPath
 			return;
 		float slope = (rx - tx) / Segments;
 		float v1, v2, top, left, right;
+		// The same without the bulge.
+		float hill, hillLeft, hillRight;
 		// Nearest miss below the direct ray, as height squared over i * (n - i).
 		float miss = float.MAX;
 		for (int i = 1; i < Segments; i++)
@@ -277,6 +311,14 @@ class GRAY_RadioPath
 			v1 += ground;
 			v2 += ground * i;
 			float height = ground - tx - slope * i;
+			// The fitted surface stays free of the bulge, as in P.1812.
+			if (height > 0)
+			{
+				hill = Math.Max(hill, height);
+				hillLeft = Math.Max(hillLeft, height / i);
+				hillRight = Math.Max(hillRight, height / (Segments - i));
+			}
+			height += Bulge * i * (Segments - i);
 			if (height > 0)
 			{
 				if (height > top)
@@ -298,11 +340,14 @@ class GRAY_RadioPath
 		{
 			float x = right * n / (left + right);
 			m_fSiteBull = x * left * Math.Sqrt(2.0 / (Step * x * (1 - x / n)));
-			start -= top * left / (left + right);
-			end -= top * right / (left + right);
 		}
 		else
 			m_fSiteBull = -Math.Sqrt(2 * n * miss / Step);
+		if (hill > 0)
+		{
+			start -= hill * hillLeft / (hillLeft + hillRight);
+			end -= hill * hillRight / (hillLeft + hillRight);
+		}
 		TxClear = tx - Math.Min(start, first);
 		RxClear = rx - Math.Min(end, last);
 	}
@@ -342,7 +387,7 @@ class GRAY_RadioPath
 			float city = m_aCity[i];
 			if (forest <= 0 && city <= 0)
 				continue;
-			float above = Source[1] + slope * i - Ground[Math.Round(i * ratio)];
+			float above = Source[1] + slope * i - Level(Math.Round(i * ratio));
 			if (above > 15)
 				continue;
 			if (above > 10)
@@ -382,8 +427,8 @@ class GRAY_RadioPath
 			return;
 		int main, side;
 		m_fMainEdge = Edge(0, Segments, Source[1], Listener[1], main);
-		m_fTxEdge = Edge(0, main, Source[1], Ground[main], side);
-		m_fRxEdge = Edge(main, Segments, Ground[main], Listener[1], side);
+		m_fTxEdge = Edge(0, main, Source[1], Level(main), side);
+		m_fRxEdge = Edge(main, Segments, Level(main), Listener[1], side);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -398,7 +443,7 @@ class GRAY_RadioPath
 		float best = -float.MAX;
 		for (int i = first + 1; i < last; i++)
 		{
-			float height = Ground[i] - low - slope * (i - first);
+			float height = Level(i) - low - slope * (i - first);
 			float score = height * Math.AbsFloat(height) / ((i - first) * (last - i));
 			if (score > best)
 			{
@@ -440,7 +485,7 @@ class GRAY_RadioPath
 	//------------------------------------------------------------------------------------------------
 	// Terrain and ground loss, combined like delta-Bullington in P.1812-8 eq. 39.
 	// The portable fit stands in for the spherical-Earth term. Loss close to a low
-	// antenna stays even on a summit. Reforger terrain has no curvature.
+	// antenna stays even on a summit.
 	protected void Solve(float mhz)
 	{
 		float tx = Source[1] - Ground[0];
@@ -469,7 +514,9 @@ class GRAY_RadioPath
 		}
 		float t = Math.Clamp(txClear / (txClear + rxClear), 1.0 / Segments, 1 - 1.0 / Segments);
 		float height = txClear * (1 - t) + rxClear * t;
-		SmoothKnife = BullingtonLoss(-height * Math.Sqrt(2.0 / (Wavelength * Step * Segments * t * (1 - t))));
+		float span = Step * Segments;
+		float edge = Math.Sqrt(2.0 / (Wavelength * span * t * (1 - t)));
+		SmoothKnife = BullingtonLoss(-height * edge);
 		float near = GRAY_RadioHardware.NearLoss(mhz, tx, rx);
 		float smooth = GRAY_RadioHardware.Spread(Distance, GRAY_RadioHardware.HeightGain(mhz, txClear, rxClear));
 		SiteGround = near + Math.Max(smooth - near - SmoothKnife, 0);
@@ -479,6 +526,18 @@ class GRAY_RadioPath
 			float gain = Lift(mhz, txClear, m_fTxSea, m_fTxLake) + Lift(mhz, rxClear, m_fRxSea, m_fRxLake);
 			WaterGain = Math.Clamp(SiteGround - SET_LOSS, 0, gain);
 			SiteGround -= WaterGain;
+		}
+		if (m_fBend > 0)
+		{
+			// Smooth Earth's extra loss for low antennas, P.526 eq. 14 and 17b. It fades out as
+			// the path clears the ground, eq. 21.
+			height -= span * span * t * (1 - t) / (2 * m_fBend * EARTH);
+			float curve = 5.65 * Math.Pow(2.188 * Math.Pow(mhz, 0.33333) * Math.Pow(m_fBend * EARTH * 0.001, -0.66667) * span * 0.001, 1.425);
+			curve *= Math.Clamp(1 - height / (0.552 * Math.Sqrt(t * (1 - t) * span * Wavelength)), 0, 1);
+			// The terrain edges already hold the bulge's share of it.
+			float bent = BullingtonLoss(-height * edge);
+			SiteGround = Math.Max(SiteGround + curve - bent + SmoothKnife, Math.Min(SiteGround, near));
+			SmoothKnife = bent;
 		}
 		Cover(mhz);
 		Site = TerrainLoss() + SiteGround - local + Woods + Town + Submerged;
@@ -506,6 +565,24 @@ class GRAY_RadioPath
 		float salt = SurfaceHeight(mhz, 70, 5);
 		float fresh = SurfaceHeight(mhz, 80, 0.01);
 		return 10 * sea * Math.Log10((square + salt * salt) / base) + 10 * lake * Math.Log10((square + fresh * fresh) / base);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// What soaked ground and leaves add to this link, in dB. Soaked is 0 to 1. Rain wets only the
+	// top of the soil, so full wetness is moist ground and not a marsh. Leaves gain up to a fifth.
+	// Both sizes are guesses. See RADIO-EXPERIMENTS.md#weather-and-lightning.
+	float Soak(float mhz, float soaked)
+	{
+		if (!UseSite || soaked <= 0 || Step * Segments < 2)
+			return 0;
+		float dry = SurfaceHeight(mhz, 15, 0.005);
+		float moist = SurfaceHeight(mhz, 15 + 5 * soaked, 0.005 + 0.005 * soaked);
+		float gain;
+		float tx = Math.Max(0.1, TxClear);
+		float rx = Math.Max(0.1, RxClear);
+		gain += Math.Max(0, 1 - m_fTxSea - m_fTxLake) * 10 * Math.Log10((tx * tx + moist * moist) / (tx * tx + dry * dry));
+		gain += Math.Max(0, 1 - m_fRxSea - m_fRxLake) * 10 * Math.Log10((rx * rx + moist * moist) / (rx * rx + dry * dry));
+		return Math.Clamp(gain, 0, Math.Max(0, SiteGround - SET_LOSS)) - 0.2 * soaked * Woods;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -599,6 +676,10 @@ class GRAY_RadioPath
 		Source[1] = tx;
 		Listener[1] = rx;
 		Distance = vector.Distance(Source, Listener);
+		m_fBend = Round();
+		Bulge = 0;
+		if (m_fBend > 0)
+			Bulge = Step * Step / (2 * m_fBend * EARTH);
 		if (UseSite)
 		{
 			Survey();

@@ -192,14 +192,14 @@ class GRAY_RadioBounce
 	}
 }
 
-// Prototype effects on top of the terrain model. Each has its own switch and all are off
-// by default. Listener side only. See RADIO-EXPERIMENTS.md#realism-prototypes.
+// Effects on top of the terrain model, each with its own switch. Background noise, weather and
+// storms are on. Flutter, bounces and lobes are prototypes and off. Listener side only. See RADIO-EXPERIMENTS.md#realism-prototypes.
 class GRAY_RadioRealism
 {
 	static bool Fading;
 	static bool Bounces;
 	static bool Lobes;
-	static bool Noises;
+	static bool Noises = true;
 	// Waves come in mirrored pairs, so swapping the ends gives the same fade.
 	static const int PAIRS = 6;
 	static const float DEEPEST = -30;
@@ -215,6 +215,13 @@ class GRAY_RadioRealism
 	float Steady;
 	float Town;
 	ref GRAY_RadioBounce Echo;
+	// Soaked ground and leaves.
+	float Air;
+	// Rise in the noise floor from rain.
+	float Static;
+	// Lightning right now, in dBm.
+	float Pulse = GRAY_RadioStatic.NONE;
+	ref GRAY_RadioStatic Ear;
 	// Enabled effects only. Power leaves out fading and noise, for comparing two callers.
 	float Power;
 	float Total;
@@ -225,8 +232,22 @@ class GRAY_RadioRealism
 	//------------------------------------------------------------------------------------------------
 	static bool Any()
 	{
-		return Fading || Bounces || Lobes || Noises;
+		return Fading || Bounces || Lobes || Noises || GRAY_RadioSky.Weather || GRAY_RadioSky.Storms;
 	}
+#ifdef ENABLE_DIAG
+	//------------------------------------------------------------------------------------------------
+	static void Switches()
+	{
+		Fading = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
+		Bounces = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
+		Lobes = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
+		Noises = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE) == 0;
+		GRAY_RadioPath.Curved = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_CURVE) == 0;
+		GRAY_RadioSky.Weather = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_WEATHER) == 0;
+		GRAY_RadioSky.Storms = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_STORM) == 0;
+		GRAY_RadioSky.Preset = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_SKY);
+	}
+#endif
 
 	//------------------------------------------------------------------------------------------------
 	void Reset()
@@ -235,9 +256,13 @@ class GRAY_RadioRealism
 		Bounce = 0;
 		Lobe = 0;
 		Noise = 0;
+		Air = 0;
+		Static = 0;
+		Pulse = GRAY_RadioStatic.NONE;
 		Power = 0;
 		Total = 0;
 		Echo = null;
+		Ear = null;
 		m_fHeardMHz = 0;
 	}
 
@@ -247,6 +272,7 @@ class GRAY_RadioRealism
 	{
 		Power = 0;
 		Total = 0;
+		Pulse = GRAY_RadioStatic.NONE;
 		if (!link.Ready)
 			return;
 		float mhz = link.KHz * 0.001;
@@ -254,11 +280,17 @@ class GRAY_RadioRealism
 		Bounce = 0;
 		Fade = 0;
 		Noise = 0;
+		Air = 0;
+		Static = 0;
 		// A sender outside replication has no local path to work on.
 		bool local = !link.Remote;
 		if (local && (Lobes || everything))
 			Lobe = LobeOf(world, link.Path);
+		if (local && (GRAY_RadioSky.Weather || everything))
+			Air = link.Path.Soak(mhz, GRAY_RadioSky.Wet);
 		float direct = link.ReceivedDbm;
+		if (GRAY_RadioSky.Weather)
+			direct += Air;
 		if (Lobes)
 			direct += Lobe;
 		if (local && (Bounces || everything))
@@ -290,6 +322,20 @@ class GRAY_RadioRealism
 			}
 			Noise = NoiseOf(mhz, Town);
 		}
+		if (GRAY_RadioSky.Storms || everything)
+		{
+			if (!Ear)
+				Ear = new GRAY_RadioStatic();
+			Ear.Listen(mhz, rx);
+			float quiet = Usual(mhz);
+			if (Noises)
+				quiet += Noise;
+			Static = Rise(quiet, Ear.Added());
+			if (GRAY_RadioSky.Storms)
+				Pulse = Ear.Crash;
+		}
+		if (GRAY_RadioSky.Weather)
+			Power += Air;
 		if (Lobes)
 			Power += Lobe;
 		if (Bounces)
@@ -299,6 +345,22 @@ class GRAY_RadioRealism
 			Total += Fade;
 		if (Noises)
 			Total -= Noise;
+		if (GRAY_RadioSky.Storms)
+			Total -= Static;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Noise floor in ordinary countryside, in dB over thermal noise.
+	static float Usual(float mhz)
+	{
+		return Floor(mhz, 67.2 - 27.7 * Math.Log10(mhz));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// What extra noise power does to a floor given in dB.
+	static float Rise(float quiet, float added)
+	{
+		return 10 * Math.Log10(Math.Max(0.1, 1 + added / Math.Pow(10, quiet * 0.1)));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -406,7 +468,7 @@ class GRAY_RadioRealism
 				ray = Math.Lerp(path.Source[1], bounce, along / foot);
 			else
 				ray = Math.Lerp(bounce, path.Listener[1], (along - foot) / (n - foot));
-			if (path.Ground[i] > ray + 2 * spread + 1)
+			if (path.Level(i) > ray + 2 * spread + 1)
 				return 0;
 		}
 		float sine = Math.Min(1, (up + down) / folded);
@@ -434,8 +496,8 @@ class GRAY_RadioRealism
 		float mean, lean, weight;
 		for (int i = first; i <= last; i++)
 		{
-			mean += path.Ground[i];
-			lean += (i - middle) * path.Ground[i];
+			mean += path.Level(i);
+			lean += (i - middle) * path.Level(i);
 			weight += (i - middle) * (i - middle);
 		}
 		mean /= count;
@@ -446,7 +508,7 @@ class GRAY_RadioRealism
 		float square;
 		for (int i = first; i <= last; i++)
 		{
-			float off = path.Ground[i] - low - slope * i;
+			float off = path.Level(i) - low - slope * i;
 			square += off * off;
 		}
 		spread = Math.Sqrt(square / count);
@@ -551,6 +613,9 @@ class GRAY_RadioRealismProbe
 	static const int PANEL = 12;
 	static const int HISTORY = 120;
 	ref GRAY_FieldLink Link = new GRAY_FieldLink();
+	protected ref GRAY_FieldLink Other = new GRAY_FieldLink();
+	// What the curve of the Earth does to this link, in dB.
+	float Curvature;
 	float Base[HISTORY];
 	float Level[HISTORY];
 	int Cursor;
@@ -565,16 +630,23 @@ class GRAY_RadioRealismProbe
 		if (now < m_fNext)
 			return false;
 		m_fNext = now + 50;
-		GRAY_RadioRealism.Fading = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
-		GRAY_RadioRealism.Bounces = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
-		GRAY_RadioRealism.Lobes = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
-		GRAY_RadioRealism.Noises = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE);
+		GRAY_RadioRealism.Switches();
+		GRAY_RadioSky.Update(world, rx);
 		if (now >= m_fMeasure)
 		{
 			m_fMeasure = now + 200;
 			Link.KHz = Math.Round(mhz * 1000);
 			tx[1] = panel.Source[1];
 			Link.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, 0, false);
+			// The same link on a flat or curved Earth, whichever is not in use.
+			Other.KHz = Link.KHz;
+			bool curved = GRAY_RadioPath.Curved;
+			GRAY_RadioPath.Curved = !curved;
+			Other.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, 0, false);
+			GRAY_RadioPath.Curved = curved;
+			Curvature = Link.ReceivedDbm - Other.ReceivedDbm;
+			if (!curved)
+				Curvature = -Curvature;
 		}
 		Link.Real.Advance(world, Link, tx, rx, true, 16);
 		Base[Cursor] = Link.ReceivedDbm;

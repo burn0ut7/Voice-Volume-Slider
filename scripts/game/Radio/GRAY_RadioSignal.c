@@ -7,6 +7,7 @@ class GRAY_RadioSignal
 	static const int HISTORY = 96;
 	static const int DIPS = 4;
 	static const int DRIVE = 5;
+	static const int STORMY = 6;
 	static const int PREVIEW_MS = 2100;
 	ref GRAY_RadioResponse Envelope = new GRAY_RadioResponse();
 	ref GRAY_RadioSignalMeter Meter = new GRAY_RadioSignalMeter();
@@ -65,7 +66,7 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	static string Stimulus(int index)
 	{
-		string labels[6] = {"Path", "Clear", "Weak", "Fringe", "Two dips", "Driving"};
+		string labels[7] = {"Path", "Clear", "Weak", "Fringe", "Two dips", "Driving", "Thunderstorm"};
 		return labels[index];
 	}
 
@@ -74,6 +75,8 @@ class GRAY_RadioSignal
 	{
 		if (m_iInput == DRIVE)
 			return GRAY_RadioRealism.Drive(age);
+		if (m_iInput == STORMY)
+			return 0.4;
 		return GRAY_RadioResponse.Sweep(age);
 	}
 
@@ -147,6 +150,8 @@ class GRAY_RadioSignal
 	protected void Step(float q, int ms)
 	{
 		Envelope.Tick(q, ms);
+		if (Playing && m_iInput == STORMY)
+			Envelope.Hit(GRAY_RadioStatic.Rumble(Envelope.Elapsed));
 		Trace[Cursor] = Envelope.Input;
 		Gain[Cursor] = Envelope.Voice;
 		m_aTime[Cursor] = Envelope.Elapsed;
@@ -267,7 +272,7 @@ class GRAY_RadioSignal
 		m_iProfile = Selected();
 		m_bDigital = Digital;
 		m_bSecond = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_SWAP);
-		float levels[6] = {Prediction, 1, 0.30, 0.10, 1, 1};
+		float levels[7] = {Prediction, 1, 0.30, 0.10, 1, 1, 0.4};
 		m_fFrozen = levels[Input];
 		StartSample(trials, body);
 	}

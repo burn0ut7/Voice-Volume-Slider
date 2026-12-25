@@ -63,7 +63,11 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_REAL_FADE,
 	GRAY_RADIO_REAL_BOUNCE,
 	GRAY_RADIO_REAL_LOBE,
-	GRAY_RADIO_REAL_NOISE
+	GRAY_RADIO_REAL_NOISE,
+	GRAY_RADIO_REAL_CURVE,
+	GRAY_RADIO_REAL_WEATHER,
+	GRAY_RADIO_REAL_STORM,
+	GRAY_RADIO_REAL_SKY
 }
 
 // Local diagnostics. Only a manual listening test starts a separate sound.
@@ -146,12 +150,16 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RADIUS, "", "Coverage radius (m)", menu, "1000,500,2000,5000");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception,Listening test,Receiver lab,Signal lab");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SAVE, "", "Save CSV now", menu);
-		string real = "Realism prototypes";
+		string real = "Realism";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_REAL, real, menu);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE, "", "Signal flutter", real);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE, "", "Mountain bounces", real);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE, "", "Aircraft ground bounce", real);
-		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE, "", "Town radio noise", real);
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE, "", "Background noise", real, "On,Off");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_CURVE, "", "Earth curvature", real, "On,Off");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_WEATHER, "", "Weather", real, "On,Off");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_STORM, "", "Lightning and rain", real, "On,Off");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_SKY, "", "Test sky", real, "From game,Thunderstorm,Clear calm night");
 		string trials = "Listening test";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_TRIALS, trials, menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REVIEW, "", "Received start", trials, "Latest,Previous,2 back,3 back");
@@ -166,7 +174,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MIC, "", "Mic compression", signal, "Off,Half,Full");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TREATMENT, "", "Degradation", signal, "Original,Adaptive");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_EDGES, "", "FM squelch noise", signal);
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_INPUT, "", "Preview input", signal, "Path,Clear 1.00,Weak 0.30,Fringe 0.10,Two dips,Driving behind a hill");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_INPUT, "", "Preview input", signal, "Path,Clear 1.00,Weak 0.30,Fringe 0.10,Two dips,Driving behind a hill,Thunderstorm");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SIGNAL_PLAY, "", "Play signal", signal);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FAMILIES, "", "Compare radios", signal);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_ARM, "", "Live FX (Last receive)", signal);
@@ -205,6 +213,10 @@ class GRAY_RadioDiagnostics
 		m_Receiver.EQ.Reset();
 		m_Sequence = null;
 		EndSignal();
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_SKY);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_STORM);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_WEATHER);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_CURVE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);

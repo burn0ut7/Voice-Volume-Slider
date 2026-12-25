@@ -222,7 +222,7 @@ class GRAY_FieldLink
 		}
 		float txY = a[1] + tx;
 		float rxY = b[1] + rx;
-		bool heights = Math.AbsFloat(Path.Source[1] - txY) > 0.05 || Math.AbsFloat(Path.Listener[1] - rxY) > 0.05;
+		bool heights = Math.AbsFloat(Path.Source[1] - txY) > 0.05 || Math.AbsFloat(Path.Listener[1] - rxY) > 0.05 || Path.Bent();
 		if (moved || heights)
 			Path.Analyze(txY, rxY);
 		bool retune = TunedMHz != KHz * 0.001;
@@ -517,17 +517,18 @@ class GRAY_RadioField
 	protected void Embellish(IEntity body, float now)
 	{
 #ifdef ENABLE_DIAG
-		GRAY_RadioRealism.Fading = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
-		GRAY_RadioRealism.Bounces = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
-		GRAY_RadioRealism.Lobes = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
-		GRAY_RadioRealism.Noises = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE);
+		GRAY_RadioRealism.Switches();
 #endif
 		bool any = GRAY_RadioRealism.Any() && body;
+		if (any)
+			GRAY_RadioSky.Update(body.GetWorld(), body.GetOrigin());
+		else
+			GRAY_RadioPath.Bend = GRAY_RadioPath.ORDINARY;
 		foreach (GRAY_FieldLink row : Links)
 		{
 			if (!any)
 			{
-				if (row.Real.Total != 0 || row.Real.Power != 0)
+				if (row.Real.Total != 0 || row.Real.Power != 0 || row.Real.Ear)
 					row.Real.Reset();
 				continue;
 			}
@@ -614,9 +615,12 @@ class GRAY_RadioField
 			Lead = top - next;
 			q *= Capture(Lead);
 		}
+		float signal = best.ReceivedDbm + best.Real.Power;
 		int ms = Math.ClampInt(now - m_Tick, 0, 100);
 		m_Tick = now;
 		Response.Tick(q, ms);
+		if (best.Real.Pulse > GRAY_RadioStatic.NONE)
+			Response.Hit(GRAY_RadioStatic.Hit(best.Real.Pulse, signal));
 		if (!m_Bus.Apply(Response))
 		{
 			Clear();
@@ -627,16 +631,16 @@ class GRAY_RadioField
 #ifdef ENABLE_DIAG
 	void Export(float now)
 	{
-		string file = "$profile:RadioHardwareV6.csv";
+		string file = "$profile:RadioHardwareV7.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV6.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV7.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes");
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
@@ -660,6 +664,7 @@ class GRAY_RadioField
 			else
 				line += ",,,,,,,,,,";
 			line += string.Format(",%1,%2,%3,%4,%5", row.Real.Fade, row.Real.Bounce, row.Real.Lobe, row.Real.Noise, row.Real.Total);
+			line += string.Format(",%1,%2,%3,%4,%5", GRAY_RadioPath.Curved, GRAY_RadioPath.Bend, row.Real.Air, row.Real.Static, row.Real.Pulse) + string.Format(",%1,%2,%3,%4", GRAY_RadioSky.Rain, GRAY_RadioSky.Wet, GRAY_RadioSky.Hour, GRAY_RadioSky.Strikes);
 			outFile.WriteLine(line);
 		}
 		outFile.Close();
