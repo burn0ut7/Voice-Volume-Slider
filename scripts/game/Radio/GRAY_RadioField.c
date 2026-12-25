@@ -190,6 +190,7 @@ class GRAY_FieldLink
 		if (moved)
 		{
 			Path.UseSite = model == SITE;
+			Path.Detailed = model != SITE;
 			Path.Sample(world, a, b, Limit, false);
 			m_TxGround = Path.Ground[0];
 			m_RxGround = Path.Ground[Path.Segments];

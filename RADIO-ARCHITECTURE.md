@@ -28,8 +28,8 @@ The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency
 | Feature | Performance | Realism |
 | --- | --- | --- |
 | [Terrain and antenna height](RADIO-EXPERIMENTS.md#separation-results-on-the-research-branch) | **Pass** — Zero extra terrain scans in nine stationary runs of 1,000 repeats. | **Pass** — Reversing 108 synthetic paths changed loss by less than 0.0001 dB. |
-| [Moving links](scripts/game/Radio/GRAY_RadioPath.c) | **Open** — Balanced measured 60 µs per new path. Check frame times under load. | **Open** — Cross narrow ridges on foot, by road and in flight. Compare detail settings. |
-| [High ground, woods and towns](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery) | **Open** — A new path costs 131 µs against 57 µs for Hybrid at Balanced detail. No budget is set yet. | **Open** — Terrain follows ITU-R P.1812 within about 3 dB on average. Woods are extrapolated below 105.9 MHz and town density is barely tested. |
+| [Moving links](scripts/game/Radio/GRAY_RadioPath.c) | **Open** — A new path takes [about 53 µs](RADIO-EXPERIMENTS.md#single-pass-site-model) at Balanced. Four moving links at four updates per second need under 1 ms per second. Check frame times under load. | **Open** — Cross narrow ridges on foot, by road and in flight. Compare detail settings. |
+| [High ground, woods and towns](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery) | **Pass** — [Single-pass Site](RADIO-EXPERIMENTS.md#single-pass-site-model) takes 53 µs against 46 µs for Hybrid, with no accuracy loss on 700 links. | **Open** — Terrain follows ITU-R P.1812 within about 3 dB on average. Woods are extrapolated below 105.9 MHz and town density is barely tested. |
 | Buildings and vehicles | **Open** — Measure probe cost and stale results during transitions. | **Open** — Room and roof penalties are provisional. Compare indoor, street and rooftop routes. Single walls between players remain unmodeled. |
 
 ### 2A. Radio hardware and reception

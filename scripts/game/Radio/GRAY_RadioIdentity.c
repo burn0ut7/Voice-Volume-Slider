@@ -271,7 +271,7 @@ modded class SCR_BaseGameMode
 			return;
 		if (!m_GRAYPowerQueue)
 			m_GRAYPowerQueue = {};
-		if (m_GRAYPowerQueue.Count() >= 64)
+		if (m_GRAYPowerQueue.Count() >= 128)
 			return;
 		m_GRAYPowerQueue.Insert(req);
 		if (m_GRAYPowerQueue.Count() == 1)
@@ -285,7 +285,7 @@ modded class SCR_BaseGameMode
 			m_GRAYPowerQueue.Clear();
 			return;
 		}
-		for (int i = 0; i < 3 && !m_GRAYPowerQueue.IsEmpty(); i++)
+		for (int i = 0; i < 6 && !m_GRAYPowerQueue.IsEmpty(); i++)
 		{
 			GRAY_PowerRequest req = m_GRAYPowerQueue[0];
 			m_GRAYPowerQueue.RemoveOrdered(0);

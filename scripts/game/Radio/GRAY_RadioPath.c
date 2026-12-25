@@ -46,8 +46,18 @@ class GRAY_RadioPath
 	float SiteGround;
 	bool UseSite = true;
 	bool HasCover;
-	ref array<float> Forest = {};
-	ref array<float> City = {};
+	// Live calls need only the Site loss. Panels and Hybrid also need the comparison models.
+	bool Detailed = true;
+	// The engine's density map has cells of about 30 m. Finer reads add no information.
+	static const float COVER_STEP = 30;
+	protected ref array<float> m_aForest = {};
+	protected ref array<float> m_aCity = {};
+	protected int m_iCover;
+	protected float m_fSiteBull;
+	protected float m_fTxWoods;
+	protected float m_fRxWoods;
+	protected float m_fTxTown;
+	protected float m_fRxTown;
 
 	//------------------------------------------------------------------------------------------------
 	// Use only horizontal movement to invalidate the sampled profile.
@@ -69,83 +79,155 @@ class GRAY_RadioPath
 		float span = vector.Distance(start, end);
 		Segments = Math.ClampInt(Math.Round(span / 10.0), 2, limit);
 		Step = span / Segments;
-		Ground.Clear();
+		Ground.Resize(Segments + 1);
+		float x = start[0];
+		float z = start[2];
+		float dx = (end[0] - x) / Segments;
+		float dz = (end[2] - z) / Segments;
 		for (int i = 0; i <= Segments; i++)
-		{
-			vector pos = vector.Lerp(start, end, i * 1.0 / Segments);
-			Ground.Insert(world.GetSurfaceY(pos[0], pos[2]));
-		}
+			Ground[i] = world.GetSurfaceY(x + dx * i, z + dz * i);
 		Roughness = 0;
 		if (measureSpread)
 			MeasureTerrain();
 		HasCover = false;
 		if (UseSite)
-			SampleCover(world);
+			SampleCover(world, span);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Read the engine's ambient sound map at the terrain points. It holds local
+	// Read the engine's ambient sound map along the path. It holds local
 	// tree and building density, is loaded on dedicated servers and needs no traces.
 	// Worlds without a sound map keep bare terrain.
-	protected void SampleCover(BaseWorld world)
+	protected void SampleCover(BaseWorld world, float span)
 	{
-		HasCover = false;
-		Forest.Clear();
-		City.Clear();
 		ChimeraWorld chimera = ChimeraWorld.CastFrom(world);
 		if (!chimera)
 			return;
 		SoundWorld sound = chimera.GetSoundWorld();
 		if (!sound)
 			return;
+		m_iCover = Math.ClampInt(Math.Ceil(span / COVER_STEP), 2, Segments);
+		m_aForest.Resize(m_iCover + 1);
+		m_aCity.Resize(m_iCover + 1);
+		vector at = m_vStart;
+		float dx = (m_vEnd[0] - m_vStart[0]) / m_iCover;
+		float dz = (m_vEnd[2] - m_vStart[2]) / m_iCover;
 		float sea, forest, city, meadow;
-		for (int i = 0; i <= Segments; i++)
+		for (int i = 0; i <= m_iCover; i++)
 		{
-			sound.GetMapValuesAtPos(Point(i), sea, forest, city, meadow);
-			Forest.Insert(forest);
-			City.Insert(city);
+			at[0] = m_vStart[0] + dx * i;
+			at[2] = m_vStart[2] + dz * i;
+			sound.GetMapValuesAtPos(at, sea, forest, city, meadow);
+			m_aForest[i] = forest;
+			m_aCity[i] = city;
+			// Open country leaves nothing for Obstruct to add up.
+			if (forest > 0 || city > 0)
+				HasCover = true;
 		}
-		HasCover = true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Antenna heights above the smooth surface fitted to the profile, ITU-R P.1812-8
-	// 5.6. A hilltop stands far above that surface. Flat ground returns plain AGL.
-	protected void Smooth()
+	// One pass over the terrain for everything the Site model needs.
+	// Antenna heights are above the smooth surface fitted to the profile, ITU-R
+	// P.1812-8 5.6. A hilltop stands far above that surface. Flat ground returns
+	// plain AGL. The same slopes give the point where the horizon rays meet.
+	protected void Survey()
 	{
-		TxClear = Source[1] - Ground[0];
-		RxClear = Listener[1] - Ground[Segments];
-		if (Step * Segments < 2)
-			return;
 		float tx = Source[1];
 		float rx = Listener[1];
+		float first = Ground[0];
+		float last = Ground[Segments];
+		TxClear = tx - first;
+		RxClear = rx - last;
+		m_fSiteBull = 0;
+		if (Step * Segments < 2)
+			return;
+		float slope = (rx - tx) / Segments;
 		float v1, v2, top, left, right;
-		float previous = Ground[0];
-		for (int i = 1; i <= Segments; i++)
+		// Nearest miss below the direct ray, as height squared over i * (n - i).
+		float miss = float.MAX;
+		for (int i = 1; i < Segments; i++)
 		{
 			float ground = Ground[i];
-			v1 += ground + previous;
-			v2 += ground * (3 * i - 1) + previous * (3 * i - 2);
-			previous = ground;
-			if (i == Segments)
-				break;
-			float height = ground - Math.Lerp(tx, rx, i * 1.0 / Segments);
-			if (height <= 0)
-				continue;
-			top = Math.Max(top, height);
-			left = Math.Max(left, height / i);
-			right = Math.Max(right, height / (Segments - i));
+			v1 += ground;
+			v2 += ground * i;
+			float height = ground - tx - slope * i;
+			if (height > 0)
+			{
+				if (height > top)
+					top = height;
+				if (height > left * i)
+					left = height / i;
+				if (height > right * (Segments - i))
+					right = height / (Segments - i);
+			}
+			else if (top <= 0 && height * height < miss * i * (Segments - i))
+				miss = height * height / (i * (Segments - i));
 		}
 		float n = Segments;
+		v1 = 2 * v1 + first + last;
+		v2 = 6 * v2 + first + last * (3 * n - 1);
 		float start = (2 * v1 * n - v2) / (n * n);
 		float end = (v2 - v1 * n) / (n * n);
 		if (top > 0)
 		{
+			float x = right * n / (left + right);
+			m_fSiteBull = x * left * Math.Sqrt(2.0 / (Step * x * (1 - x / n)));
 			start -= top * left / (left + right);
 			end -= top * right / (left + right);
 		}
-		TxClear = tx - Math.Min(start, Ground[0]);
-		RxClear = rx - Math.Min(end, Ground[Segments]);
+		else
+			m_fSiteBull = -Math.Sqrt(2 * n * miss / Step);
+		TxClear = tx - Math.Min(start, first);
+		RxClear = rx - Math.Min(end, last);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Depth of woods and town the ray crosses below canopy or roof height. Each half
+	// of the path belongs to its nearer antenna.
+	protected void Obstruct()
+	{
+		m_fTxWoods = 0;
+		m_fRxWoods = 0;
+		m_fTxTown = 0;
+		m_fRxTown = 0;
+		if (!HasCover)
+			return;
+		float width = Step * Segments / m_iCover;
+		float slope = (Listener[1] - Source[1]) / m_iCover;
+		float ratio = Segments * 1.0 / m_iCover;
+		for (int i = 0; i <= m_iCover; i++)
+		{
+			float forest = m_aForest[i];
+			float city = m_aCity[i];
+			if (forest <= 0 && city <= 0)
+				continue;
+			float above = Source[1] + slope * i - Ground[Math.Round(i * ratio)];
+			if (above > 15)
+				continue;
+			if (above > 10)
+				city = 0;
+			float part = width;
+			if (i == 0 || i == m_iCover)
+				part *= 0.5;
+			// The midpoint belongs equally to both ends, so the link stays reciprocal.
+			if (2 * i == m_iCover)
+			{
+				part *= 0.5;
+				m_fTxWoods += forest * part;
+				m_fTxTown += city * part;
+			}
+			if (2 * i < m_iCover)
+			{
+				m_fTxWoods += forest * part;
+				m_fTxTown += city * part;
+			}
+			else
+			{
+				m_fRxWoods += forest * part;
+				m_fRxTown += city * part;
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -179,51 +261,27 @@ class GRAY_RadioPath
 		float smooth = GRAY_RadioHardware.Spread(Distance, GRAY_RadioHardware.HeightGain(mhz, txClear, rxClear));
 		SiteGround = near + Math.Max(smooth - near - SmoothKnife, 0);
 		Cover(mhz);
-		Site = Bullington + SiteGround - local + Woods + Town;
+		Site = BullingtonLoss(m_fSiteBull / Math.Sqrt(Wavelength)) + SiteGround - local + Woods + Town;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Woods and towns the ray passes through below canopy or roof height. Each half
-	// of the path belongs to its nearer antenna and saturates, as signal arriving
-	// over the top limits the loss (P.833-10 eq. 1).
+	// Woods and town loss saturates, as signal arriving over the top limits it
+	// (P.833-10 eq. 1).
 	protected void Cover(float mhz)
 	{
 		Woods = 0;
 		Town = 0;
-		if (!HasCover || Step * Segments < 2)
-			return;
-		float gamma = 0.04 * Math.Pow(Math.Max(30, mhz) / 105.9, 0.714);
-		float most = 1.37 * Math.Pow(mhz, 0.42);
-		float txWoods, rxWoods, txTown, rxTown;
-		for (int i = 0; i <= Segments; i++)
+		if (m_fTxWoods + m_fRxWoods > 0)
 		{
-			float forest = Forest[i];
-			float city = City[i];
-			if (forest <= 0 && city <= 0)
-				continue;
-			float above = Math.Lerp(Source[1], Listener[1], i * 1.0 / Segments) - Ground[i];
-			float width = Step;
-			if (i == 0 || i == Segments)
-				width *= 0.5;
-			if (above > 15)
-				forest = 0;
-			if (above > 10)
-				city = 0;
-			// The midpoint belongs equally to both ends, so the link stays reciprocal.
-			float share = 0.5;
-			if (2 * i < Segments)
-				share = 1;
-			else if (2 * i > Segments)
-				share = 0;
-			txWoods += forest * width * share;
-			txTown += city * width * share;
-			rxWoods += forest * width * (1 - share);
-			rxTown += city * width * (1 - share);
+			float gamma = 0.04 * Math.Pow(Math.Max(30, mhz) / 105.9, 0.714);
+			float most = 1.37 * Math.Pow(mhz, 0.42);
+			Woods = Saturate(m_fTxWoods, gamma, most) + Saturate(m_fRxWoods, gamma, most);
 		}
-		Woods = Saturate(txWoods, gamma, most) + Saturate(rxWoods, gamma, most);
 		// Rooftop knife edge into a 27 m street, 10 m buildings, less 6 dB.
-		Town = Rooftop(mhz, Source[1] - Ground[0]) * (1 - Math.Pow(2.7182818, -txTown / 30.0));
-		Town += Rooftop(mhz, Listener[1] - Ground[Segments]) * (1 - Math.Pow(2.7182818, -rxTown / 30.0));
+		if (m_fTxTown > 0)
+			Town = Rooftop(mhz, Source[1] - Ground[0]) * (1 - Math.Pow(2.7182818, -m_fTxTown / 30.0));
+		if (m_fRxTown > 0)
+			Town += Rooftop(mhz, Listener[1] - Ground[Segments]) * (1 - Math.Pow(2.7182818, -m_fRxTown / 30.0));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -285,7 +343,12 @@ class GRAY_RadioPath
 		Listener[1] = rx;
 		Distance = vector.Distance(Source, Listener);
 		if (UseSite)
-			Smooth();
+		{
+			Survey();
+			Obstruct();
+			if (!Detailed)
+				return;
+		}
 		// A vertical link has no horizontal diffraction profile. Keep its
 		// actual slant range and avoid division by a zero terrain step.
 		if (Step * Segments < 2)
@@ -447,6 +510,11 @@ class GRAY_RadioPath
 	{
 		Wavelength = 299.792458 / mhz;
 		Free = 20.0 * Math.Log10(4.0 * Math.PI * Math.Max(1, Distance) / Wavelength);
+		if (UseSite && !Detailed)
+		{
+			Solve(mhz);
+			return;
+		}
 		if (Step * Segments < 2)
 		{
 			Single = 0;

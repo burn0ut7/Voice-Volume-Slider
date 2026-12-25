@@ -2,6 +2,23 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Single-pass Site model
+
+25 December 2026, Everon, 46 MHz. Same 700 links for every column, 4,200 runs per timing. The previous version is commit `763deb1`. Live calls now walk the terrain once and skip the comparison models, which only the panels need. Woods and town density is read every 30 m, close to the size of its map cells.
+
+| Segments | Previous path | Single pass | Mean / 95% / worst difference from 1,024 segments | Open or closed changed |
+|---|---:|---:|---:|---:|
+| 64 | 56 µs | 27 µs | 0.60 / 2.87 / 15.4 dB | 0.57% |
+| 96 | 77 µs | 37 µs | 0.35 / 1.34 / 12.4 dB | 0.57% |
+| 128 (default) | 95 µs | 42 µs | 0.25 / 0.99 / 10.5 dB | 0% |
+| 256 | 149 µs | 56 µs | not in this run | not in this run |
+
+The reference is the previous version at 1,024 segments. The previous version at 128 scored 0.23 / 0.95 / 10.5 dB, so accuracy is effectively unchanged. At 128 the two versions differ by 0.04 dB on average and 1.7 dB at worst. The whole link calculation, including power and ground terms, takes about 53 µs for Site and 46 µs for Hybrid. A link where nobody moves costs 0.7 µs.
+
+**Kept 128 segments.** Going to 64 saves 15 µs but adds error and changes some links between open and closed.
+
+**Rejected: rescan less often when far from squelch.** Raising the movement step from 2 to 4 m above a 10 dB margin saved about 25% of scans on foot and none at 20 m/s. Readings more than 1 dB off rose from 1.2% to 3.7% walking and from 3.1% to 6.8% running. The saving is a few microseconds per second.
+
 ### Site model and map-wide delivery
 
 25 December 2026, Reforger 1.9.0.42, Everon, 46 MHz, 1 W, 1.5 m antennas. Headless server unless noted.
@@ -28,7 +45,7 @@ Dated measurements and comparisons for the radio simulation. Settings and result
 
 **Checks.** Script and Python agreed to 0.03 dB on average, 0.58 dB at worst. Reversed links differed by at most 0.004 dB. The panel matched gameplay in 4,200 cases, and in 900 more in Workbench Play. 128 segments matched 1,024 to 0.24 dB on average, 10.1 dB at worst, and changed open or closed on 0.1% of links.
 
-**Cost of a completely new path**
+**Cost of a completely new path**, before the [single-pass version](#single-pass-site-model)
 
 | Segments | Hybrid | Site |
 |---|---:|---:|
