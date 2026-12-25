@@ -255,7 +255,22 @@ modded class SCR_PlayerController
 {
 	protected float m_GRAYNextHardware;
 	protected ref GRAY_RelayBudget m_GRAYHardwareReturns;
+	protected ref GRAY_RivalReport m_GRAYRivalReport;
 
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_ReportRival(BaseTransceiver dial)
+	{
+		if (!GRAY_RivalMessage.Enabled)
+		{
+			m_GRAYRivalReport = null;
+			return;
+		}
+
+		m_GRAYRivalReport = new GRAY_RivalReport();
+		m_GRAYRivalReport.Send(this, dial);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void GRAY_ReportHardware(BaseTransceiver dial)
 	{
 		BaseRadioComponent radio = dial.GetRadio();
@@ -307,7 +322,7 @@ modded class SCR_PlayerController
 		message.Sender = GetPlayerId();
 		message.SetEncryptionKey(dial.GetRadio().GetEncryptionKey());
 		dial.BeginTransmission(message);
-		GRAY_RivalMessage.Send(dial, message.Body, message.Sender);
+		GRAY_ReportRival(dial);
 	}
 
 	//------------------------------------------------------------------------------------------------

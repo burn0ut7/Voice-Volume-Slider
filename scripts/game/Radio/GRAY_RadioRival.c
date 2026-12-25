@@ -3,6 +3,7 @@
 class GRAY_RivalPath
 {
 	protected static ref GRAY_FieldLink s_Link;
+	GRAY_RivalTask Pending;
 	protected vector m_vFrom, m_vTo;
 	protected float m_fTx, m_fRx, m_fTilt, m_fBend;
 	protected int m_iFreq, m_iSet, m_iCover, m_iTerrain, m_iRubble;
@@ -11,13 +12,25 @@ class GRAY_RivalPath
 	protected float m_fPower;
 
 	//------------------------------------------------------------------------------------------------
-	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int freq, int model, int cover, float now, bool rack = false)
+	bool Matches(vector a, vector b, float tx, float rx, float tilt, int freq, int model, int cover, float now, bool rack = false)
 	{
-		if (now < m_fUntil && m_iFreq == freq && m_iSet == model && m_iCover == cover && m_bRack == rack
+		return now < m_fUntil && m_iFreq == freq && m_iSet == model && m_iCover == cover && m_bRack == rack
 			&& m_fTx == tx && m_fRx == rx && m_fTilt == tilt
 			&& vector.DistanceSq(a, m_vFrom) == 0 && vector.DistanceSq(b, m_vTo) == 0
 			&& m_iTerrain == GRAY_FieldLink.Model && m_iRubble == GRAY_RadioRubble.Version
-			&& m_bCurved == GRAY_RadioPath.Curved && m_fBend == GRAY_RadioPath.Bend)
+			&& m_bCurved == GRAY_RadioPath.Curved && m_fBend == GRAY_RadioPath.Bend;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float Power()
+	{
+		return m_fPower;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int freq, int model, int cover, float now, bool rack = false)
+	{
+		if (Matches(a, b, tx, rx, tilt, freq, model, cover, now, rack))
 			return m_fPower;
 
 		if (!s_Link)
@@ -58,26 +71,50 @@ class GRAY_RivalPath
 class GRAY_RivalMessage : GRAY_RelayMessage
 {
 	static const float SILENT = -1000;
-	// Below this a rival cannot disturb a call that opens the squelch.
+	// Traffic cutoff in dBm at the receiving antenna, before local cover.
 	static const float FAINT = -130;
 	// Host switch from VoiceSliderServer.json.
 	static bool Enabled = true;
-	BaseTransceiver Source;
-	IEntity Body;
-	protected int m_iCover = -1;
-	protected int m_iSet;
-	protected float m_fHeight;
-	protected bool m_bRack;
-	protected vector m_vAt;
+	GRAY_RivalReport Report;
+	string TargetKey;
 
 	//------------------------------------------------------------------------------------------------
-	// One native transmission per foreign key, so the engine finds the receiving dials.
-	static void Send(BaseTransceiver source, IEntity body, int sender)
+	override protected void Forward(SCR_PlayerController pc, RplId receiverId, int index, int freq)
 	{
+		if (Report && Report.KHz == freq)
+			Report.Offer(pc, receiverId, index, TargetKey);
+	}
+}
+
+// One server snapshot for all foreign keys and their listeners.
+class GRAY_RivalReport
+{
+	SCR_PlayerController Sender;
+	IEntity Body;
+	BaseTransceiver Source;
+	int KHz;
+	string Key;
+	float Stamp;
+	int Cover = -1;
+	int Model;
+	float Height;
+	bool Rack;
+	vector Position;
+
+	//------------------------------------------------------------------------------------------------
+	void Send(SCR_PlayerController sender, BaseTransceiver source)
+	{
+		Sender = sender;
+		Source = source;
+		Body = sender.GetControlledEntity();
+		KHz = source.GetFrequency();
+		Key = source.GetRadio().GetEncryptionKey();
+		Stamp = GetGame().GetWorld().GetWorldTime();
 		FactionManager manager = GetGame().GetFactionManager();
-		if (!Enabled || !manager)
+		if (!manager || !Body)
 			return;
-		array<string> keys = {source.GetRadio().GetEncryptionKey()};
+
+		array<string> keys = {Key};
 		array<Faction> factions = {};
 		manager.GetFactionsList(factions);
 		foreach (Faction item : factions)
@@ -85,58 +122,69 @@ class GRAY_RivalMessage : GRAY_RelayMessage
 			SCR_Faction faction = SCR_Faction.Cast(item);
 			if (!faction)
 				continue;
-			string key = faction.GetFactionRadioEncryptionKey();
-			if (key.IsEmpty() || keys.Contains(key))
+			string target = faction.GetFactionRadioEncryptionKey();
+			if (target.IsEmpty() || keys.Contains(target))
 				continue;
-			keys.Insert(key);
+
+			keys.Insert(target);
 			GRAY_RivalMessage message = new GRAY_RivalMessage();
-			message.Source = source;
-			message.Body = body;
-			message.Sender = sender;
-			message.SetEncryptionKey(key);
+			message.Report = this;
+			message.TargetKey = target;
+			message.Sender = sender.GetPlayerId();
+			message.SetEncryptionKey(target);
 			source.BeginTransmission(message);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override protected void Forward(SCR_PlayerController pc, RplId receiverId, int index, int freq)
+	protected void Sample()
 	{
-		IEntity listener = pc.GetControlledEntity();
-		if (!Body || !listener || !Source || !Source.GetRadio() || Source.GetFrequency() != freq)
-			return;
-		SCR_PlayerController sender = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(Sender));
-		if (!sender)
-			return;
-
-		GRAY_RivalPath path = sender.GRAY_RivalPathFor(pc.GetPlayerId());
-		sender.GRAY_RivalSent(pc, receiverId, index, freq, Strength(listener, freq, path));
+		Position = Body.GetOrigin();
+		Height = GRAY_FieldLink.Height(Body);
+		Model = GRAY_RadioHardware.Resolve(Source);
+		GRAY_RadioCover cover = new GRAY_RadioCover();
+		cover.Probe(Body, Position + Vector(0, Height, 0), true);
+		Cover = cover.State;
+		Rack = GRAY_VehicleEndpoint.From(Source) != null;
+		if (Rack)
+		{
+			Height = 2.6;
+			if (Cover == GRAY_RadioCover.ROOF)
+				Cover = GRAY_RadioCover.OUTSIDE;
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Received power before the listener's own cover, in dBm.
-	protected float Strength(IEntity listener, int freq, GRAY_RivalPath path)
+	void Offer(SCR_PlayerController pc, RplId radio, int index, string target)
 	{
-		if (m_iCover < 0)
+		IEntity listener = pc.GetControlledEntity();
+		if (!listener || !Sender || !Body || !Source || !Source.GetRadio() || Source.GetFrequency() != KHz)
+			return;
+		if (Cover < 0)
+			Sample();
+
+		GRAY_RivalPath path = Sender.GRAY_RivalPathFor(pc.GetPlayerId());
+		float ear = GRAY_FieldLink.Height(listener);
+		float tilt = GRAY_FieldLink.Orientation(Body, listener, Height, ear);
+		vector position = listener.GetOrigin();
+		if (path.Matches(Position, position, Height, ear, tilt, KHz, Model, Cover, Stamp, Rack))
 		{
-			m_vAt = Body.GetOrigin();
-			m_fHeight = GRAY_FieldLink.Height(Body);
-			m_iSet = GRAY_RadioHardware.Resolve(Source);
-			GRAY_RadioCover cover = new GRAY_RadioCover();
-			cover.Probe(Body, m_vAt + Vector(0, m_fHeight, 0), true);
-			m_iCover = cover.State;
-			m_bRack = GRAY_VehicleEndpoint.From(Source) != null;
-			if (m_bRack)
-			{
-				m_fHeight = 2.6;
-				if (m_iCover == GRAY_RadioCover.ROOF)
-					m_iCover = GRAY_RadioCover.OUTSIDE;
-			}
+			Sender.GRAY_RivalSent(pc, radio, index, KHz, path.Power());
+			return;
 		}
 
-		float ear = GRAY_FieldLink.Height(listener);
-		float tilt = GRAY_FieldLink.Orientation(Body, listener, m_fHeight, ear);
-		BaseWorld world = listener.GetWorld();
-		return path.Strength(world, m_vAt, listener.GetOrigin(), m_fHeight, ear, tilt, freq, m_iSet, m_iCover, world.GetWorldTime(), m_bRack);
+		GRAY_RivalTask task = new GRAY_RivalTask();
+		task.Report = this;
+		task.Path = path;
+		task.Listener = pc;
+		task.Body = listener;
+		task.Radio = radio;
+		task.Index = index;
+		task.Key = target;
+		task.Position = position;
+		task.Height = ear;
+		task.Tilt = tilt;
+		GRAY_RivalQueue.Get(listener.GetWorld()).Submit(task);
 	}
 }
 
@@ -169,6 +217,38 @@ modded class SCR_PlayerController
 	protected ref GRAY_RivalPath m_GRAYExtraPath;
 
 	//------------------------------------------------------------------------------------------------
+	bool GRAY_CurrentRival(GRAY_RivalReport report)
+	{
+		if (report != m_GRAYRivalReport || report.Body != GetControlledEntity() || !GRAY_StillOwned(report.Source, report.Body, report.KHz))
+			return false;
+		return report.Source.GetRadio().GetEncryptionKey() == report.Key;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_RivalDial(RplId radio, int index, int freq, string key)
+	{
+		BaseTransceiver dial = GRAY_OwnedDial(radio, index, freq);
+		return dial && !dial.IsMuted() && dial.GetRadio().GetEncryptionKey() == key;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Only the narrow interval between the shortest whip and the rack
+	// needs a hardware lookup. Leave the transmitted value on the reference scale.
+	protected bool GRAY_AboveRivalFloor(RplId radio, int index, int freq, float dbm)
+	{
+		if (dbm >= GRAY_RivalMessage.FAINT)
+			return true;
+		if (dbm + GRAY_RadioHardware.ReceiveGain(GRAY_RadioHardware.UNKNOWN, true) < GRAY_RivalMessage.FAINT)
+			return false;
+
+		BaseTransceiver dial = GRAY_OwnedDial(radio, index, freq);
+		if (!dial || dial.IsMuted())
+			return false;
+		bool rack = GRAY_VehicleEndpoint.From(dial) != null;
+		return dbm + GRAY_RadioHardware.ReceiveGain(GRAY_RadioHardware.Resolve(dial), rack) >= GRAY_RivalMessage.FAINT;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Keep faint paths too. They cost just as much to measure as audible ones.
 	GRAY_RivalPath GRAY_RivalPathFor(int listenerId)
 	{
@@ -199,9 +279,12 @@ modded class SCR_PlayerController
 		foreach (GRAY_RivalListener item : m_aGRAYRivalListeners)
 		{
 			if (item.Player == listener && item.Radio == radio && item.Index == index)
+			{
 				known = item;
+				break;
+			}
 		}
-		if (dbm < GRAY_RivalMessage.FAINT)
+		if (!listener.GRAY_AboveRivalFloor(radio, index, freq, dbm))
 		{
 			if (!known)
 				return;
@@ -259,6 +342,7 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void RpcAsk_GRAYRelease()
 	{
+		m_GRAYRivalReport = null;
 		foreach (GRAY_RivalListener item : m_aGRAYRivalListeners)
 		{
 			if (item.Player)

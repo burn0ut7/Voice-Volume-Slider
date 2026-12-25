@@ -683,7 +683,7 @@ class GRAY_RadioField
 			return most;
 
 		// All matching rivals use the same receiving aerial and local cover.
-		float antenna = GRAY_RadioHardware.Whip(GRAY_RadioHardware.UNKNOWN, false) - GRAY_RadioHardware.Whip(best.RxModel, best.RxRack);
+		float antenna = GRAY_RadioHardware.ReceiveGain(best.RxModel, best.RxRack);
 		return most + antenna - GRAY_FieldCover.Loss(Cover);
 	}
 
@@ -926,6 +926,8 @@ class GRAY_RadioField
 #ifdef ENABLE_DIAG
 	void Export(float now)
 	{
+		if (Replication.IsServer())
+			PrintFormat("GRAY radio interference: %1", GRAY_RivalQueue.Stats());
 		string file = "$profile:RadioHardwareV9.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);

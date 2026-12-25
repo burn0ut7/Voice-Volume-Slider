@@ -2,6 +2,28 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Server interference bursts
+
+25 December 2026, Workbench 1.9.0.42, SliderDistance on Everon. The [earlier replay](#foreign-radio-paths) found that every path needed a new terrain profile when the transmitter moved. This test synchronized 1, 4 or 8 transmitters with 64 synthetic listeners each at 46 MHz. It compared fresh calculations in a single frame with [queued calculations](scripts/game/Radio/GRAY_RivalQueue.c) at the same coordinates. One Peer Tool client was connected.
+
+| Fresh paths | Single frame | Queued frames | Most jobs in one frame | Last result | Power mismatches |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 5–6 ms | 4–5 | 16–24 | 24–40 ms | 0 |
+| 256 | 17 ms | 12–14 | 24 | 84–104 ms | 0 |
+| 512 | 35–40 ms | 28–31 | 24 | 226–238 ms | 0 |
+
+Ranges cover two runs each at 64 and 512 paths and three at 256. The server stopped starting jobs after 24 jobs or 2 ms in a frame. The queue reported a 2 ms peak using the engine elapsed timer. An independent check subtracting clock readings at the first and last completed job in each frame reported up to 4 ms. Treat 2 ms as a scheduling target. A job already running can finish later. The replay measured the real propagation solver and queue, excluding native fan-out, eligibility checks, expiry, network traffic and audio.
+
+In a separate burst, 128 newer readings replaced 128 pending jobs. Only the replacements ran and all powers matched. With 640 distinct jobs, 24 ran immediately, 512 waited and 104 were dropped. The queue drained in both cases. No work on decoded voice passes through this queue.
+
+**Load limit** — The same 28–31 frames at 30 frames per second would take about 900–1,000 ms to reach the last frame. Real jobs expire at 500 ms and newer reports supersede older ones. A busy server can miss some interference. Measure cancellations, drops, traffic and tail latency with moving players on a loaded server before setting a player capacity.
+
+**Peer Tool** — Two PRC-68s on dry ground 252.6 m apart used different faction keys at 46 MHz. Both a forced delay and an ordinary immediate report took a simulated friendly call from 1.00 to 0.00 and back to 1.00 when the interference ended. Five separate queued reports were cancelled after release, transmitter retune, receiver mute, receiver retune and forced expiry. None registered an active listener. These checks used native scripted radio delivery and a simulated friendly call. They did not capture microphone audio.
+
+**Antenna cutoff** — The old −130 dBm check used a 0.71 m reference whip. With a 3 m rack antenna, a −131 dBm reference signal changed modeled RF-10 quality from 0.648 to 0.556 at 46 MHz with the desired signal 2 dB above squelch. The old check discarded that signal. The server now accounts for receiver gain before discarding it. The client still applies the gain once to the reference reading.
+
+For five sets and the fallback profile, carried and mounted, 301 levels from −150 to −120 dBm gave 3,612 comparisons. Cached whip losses matched the original formula exactly. The shortcut using the maximum antenna gain rejected zero eligible cases. Gain admitted 963 additional cases on this evenly spaced grid. This count does not estimate traffic in a match. The cutoff remains a traffic policy and needs a listening check near squelch.
+
 ### Radio optimization follow-up
 
 25 December 2026, Workbench 1.9.0.42, SliderDistance on Everon and a local Peer Tool client. These checks include the hardware model in `da48242`. A temporary companion addon compared the old and new loops in the same process. The tests used a millisecond clock and stubbed final audio writes. They measure script work, excluding frame presentation, microphone audio and network load.

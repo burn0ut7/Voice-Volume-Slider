@@ -84,6 +84,8 @@ class GRAY_RadioHardware
 	static const float PAIR_LOSS = 28.3;
 	// Whip on a vehicle rack.
 	static const float RACK_WHIP = 3;
+	protected static ref array<float> s_aWhipLoss;
+	protected static float s_fRackLoss;
 	protected static ref array<float> s_aFigure;
 	protected static ref array<float> s_aOpen;
 	protected static ref array<float> s_aClean;
@@ -96,10 +98,25 @@ class GRAY_RadioHardware
 	//------------------------------------------------------------------------------------------------
 	static float Whip(int model, bool rack)
 	{
-		float length = WHIP[model];
+		if (!s_aWhipLoss)
+		{
+			s_aWhipLoss = {};
+			foreach (float length : WHIP)
+				s_aWhipLoss.Insert(WHIP_LOSS + 20 * Math.Log10(1.5 / length));
+			s_fRackLoss = WHIP_LOSS + 20 * Math.Log10(1.5 / RACK_WHIP);
+		}
 		if (rack)
-			length = RACK_WHIP;
-		return WHIP_LOSS + 20 * Math.Log10(1.5 / length);
+			return s_fRackLoss;
+		return s_aWhipLoss[model];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Foreign signal reports use the reference receiver. Both sides use
+	// the same correction, even when the actual receiver is a vehicle rack.
+	static float ReceiveGain(int model, bool rack)
+	{
+		float referenceLoss = Whip(UNKNOWN, false);
+		return referenceLoss - Whip(model, rack);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -47,6 +47,7 @@ Five sets have assigned power values. Unknown transmitters use 1 W. External rac
 | [Native delivery](RADIO-PROPAGATION.md#delivery-coverage-check) | **Open** — Sending rose from about 6 to 30 µs with [128 radios](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery) and no slower frames. Measure bandwidth with real players. | **Pass** — Five spawned radio types covered the whole of Everon at 18.8 km. |
 | [Distant listeners](RADIO-PROPAGATION.md#distant-listeners) | **Pass** — [Peer Tool and motion replay](RADIO-EXPERIMENTS.md#radio-performance-audit) exercised client-side prediction. Listeners calculate decoded paths locally. The server handles foreign interference. Busy-channel network cost remains open. | **Open** — At 3.15 km the peer estimated power within 0.01 dB of the host. Check actual vehicles, packet loss and spoken calls over a crest. |
 | [Receiver and interference](RADIO-PROPAGATION.md#shared-receiver-limits) | **Pass** — [Replays](RADIO-EXPERIMENTS.md#radio-optimization-follow-up) skipped all 640 terrain reads during overflow and two thirds of stationary server reads at the usual two-second interval. Check moving crowds under network load. | **Open** — Each set has [its own sensitivity, bandwidth, squelch and whip](RADIO-PROPAGATION.md#radio-hardware). Validate competing voices on the shared bus. |
+| [Server interference bursts](RADIO-EXPERIMENTS.md#server-interference-bursts) | **Pass** — At most 24 fresh jobs per frame. All 512 powers matched in a synthetic burst. **Open** — Measure expiry and traffic under sustained player load. | **Open** — Release, retunes and mute cancelled queued work on a peer. Check late or missing interference by ear and validate the antenna-adjusted cutoff. |
 
 ### 2B. Voice processing
 
@@ -62,7 +63,7 @@ Keep transmitter microphone processing separate from receiver speaker or headset
 
 1. **Isolate live audio.** Repeat identical input through the live codec. Vary only delivery radius and check [output](sounds/VON/GRAY_Slider.acp) for residual gain or filtering.
 2. **Validate hardware in motion.** Verify mounts and power settings. Cross modeled squelch during speech, then release and re-key. Check direct speech, mute, ear routing and Babel.
-3. **Load-test delivery.** Compare traffic and frame times against stock on a busy channel. Include local and distant recipients, a fast transmitter and a burst of building collapses.
+3. **Load-test delivery.** Compare traffic and frame times against stock on a busy channel. Include local and distant recipients, a fast transmitter and a burst of building collapses. Check interference queue depth, cancellations and drops at 30 frames per second.
 4. **Check large buildings.** One room loss covers cottages and concrete blocks. Scale it by building size.
 
 **Inspect a call** — In Workbench choose **GameCode → Radio propagation → Source → Off**. Listening panels override gameplay while another source is active. Use **Live hardware (Source off)** and **Save gameplay CSV**. Check prediction status, sample age, readiness and bypass counts first. Compare Economy, Balanced (default) and High on the same path.
