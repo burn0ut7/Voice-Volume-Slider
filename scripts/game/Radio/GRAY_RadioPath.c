@@ -44,16 +44,32 @@ class GRAY_RadioPath
 	// Site terrain and cover, booked above free space and the ground fit.
 	float Site;
 	float SiteGround;
+	// Loss removed by sea or lake under the path, and loss of a submerged antenna.
+	float WaterGain;
+	float Submerged;
 	bool UseSite = true;
 	bool HasCover;
 	// Live calls need only the Site loss. Panels and Hybrid also need the comparison models.
 	bool Detailed = true;
 	// The engine's density map has cells of about 30 m. Finer reads add no information.
 	static const float COVER_STEP = 30;
+	// Portable reference loss above a perfect vertical antenna pair on average ground.
+	static const float SET_LOSS = 28;
+	// A swimmer's antenna bobs about 0.35 m around still water. Keep it steady there
+	// and call it submerged only below this depth.
+	static const float SWELL = 0.6;
 	protected ref array<float> m_aForest = {};
 	protected ref array<float> m_aCity = {};
 	protected int m_iCover;
 	protected int m_iRubble;
+	// Share of each half of the path over sea and over lakes or rivers.
+	protected float m_fTxSea;
+	protected float m_fRxSea;
+	protected float m_fTxLake;
+	protected float m_fRxLake;
+	// Water at each antenna: 0 dry, 1 sea, 2 inland.
+	protected int m_iTxWater;
+	protected int m_iRxWater;
 	protected float m_fSiteBull;
 	protected float m_fTxWoods;
 	protected float m_fRxWoods;
@@ -86,14 +102,96 @@ class GRAY_RadioPath
 		float z = start[2];
 		float dx = (end[0] - x) / Segments;
 		float dz = (end[2] - z) / Segments;
+		m_fTxSea = 0;
+		m_fRxSea = 0;
+		m_fTxLake = 0;
+		m_fRxLake = 0;
+		int water, run;
+		float began;
+		vector at;
+		float sea = -float.MAX;
+		if (world.IsOcean())
+			sea = world.GetOceanBaseHeight();
 		for (int i = 0; i <= Segments; i++)
-			Ground[i] = world.GetSurfaceY(x + dx * i, z + dz * i);
+		{
+			// Same as Surface, written out because this runs for every point.
+			at[0] = x + dx * i;
+			at[2] = z + dz * i;
+			at[1] = world.GetSurfaceY(at[0], at[2]);
+			water = 0;
+			if (at[1] < sea)
+			{
+				water = 1;
+				at[1] = sea;
+			}
+			else if (ChimeraWorldUtils.TryGetWaterSurfaceSimple(world, at))
+				at[1] = Surface(world, at[0], at[2], water);
+			Ground[i] = at[1];
+			if (i == 0)
+			{
+				m_iTxWater = water;
+				run = water;
+			}
+			if (water != run)
+			{
+				float edge = (i - 0.5) / Segments;
+				if (run)
+					Wet(run, began, edge);
+				run = water;
+				began = edge;
+			}
+		}
+		if (run)
+			Wet(run, began, 1);
+		m_iRxWater = water;
 		Roughness = 0;
 		if (measureSpread)
 			MeasureTerrain();
 		HasCover = false;
 		if (UseSite)
 			SampleCover(world, span);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Height of the ground, or of the water above it. The terrain alone is the seabed.
+	// Waves are left out so a link does not flutter. Water is 1 for sea and 2 for inland.
+	static float Surface(BaseWorld world, float x, float z, out int water = 0)
+	{
+		water = 0;
+		float y = world.GetSurfaceY(x, z);
+		if (world.IsOcean() && y < world.GetOceanBaseHeight())
+		{
+			water = 1;
+			return world.GetOceanBaseHeight();
+		}
+		vector bed = Vector(x, y, z);
+		if (!ChimeraWorldUtils.TryGetWaterSurfaceSimple(world, bed))
+			return y;
+		vector top, size;
+		vector pose[4];
+		EWaterSurfaceType type;
+		if (!ChimeraWorldUtils.TryGetWaterSurface(world, bed, top, type, pose, size))
+			return y;
+		water = 2;
+		return Math.Max(y, top[1]);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Book one stretch of water, given as shares of the path. Each half belongs to its
+	// nearer antenna, and the ground close to that antenna counts most. The cube root
+	// follows Millington's mixed land and sea method within a few dB.
+	protected void Wet(int water, float from, float to)
+	{
+		float tx = Math.Pow(Math.Min(1, 2 * to), 0.333) - Math.Pow(Math.Min(1, 2 * from), 0.333);
+		float rx = Math.Pow(Math.Min(1, 2 - 2 * from), 0.333) - Math.Pow(Math.Min(1, 2 - 2 * to), 0.333);
+		if (water == 1)
+		{
+			m_fTxSea += tx;
+			m_fRxSea += rx;
+			return;
+		}
+		m_fTxLake += tx;
+		m_fRxLake += rx;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -261,18 +359,75 @@ class GRAY_RadioPath
 		Site = 0;
 		Woods = 0;
 		Town = 0;
+		WaterGain = 0;
+		Submerged = 0;
 		if (Step * Segments < 2)
 			return;
+		Submerged = Sunk(mhz, tx, m_iTxWater) + Sunk(mhz, rx, m_iRxWater);
 		float txClear = Math.Max(0.1, TxClear);
 		float rxClear = Math.Max(0.1, RxClear);
+		if (m_iTxWater)
+		{
+			tx = Math.Max(tx, SWELL);
+			txClear = Math.Max(txClear, SWELL);
+		}
+		if (m_iRxWater)
+		{
+			rx = Math.Max(rx, SWELL);
+			rxClear = Math.Max(rxClear, SWELL);
+		}
 		float t = Math.Clamp(txClear / (txClear + rxClear), 1.0 / Segments, 1 - 1.0 / Segments);
 		float height = txClear * (1 - t) + rxClear * t;
 		SmoothKnife = BullingtonLoss(-height * Math.Sqrt(2.0 / (Wavelength * Step * Segments * t * (1 - t))));
 		float near = GRAY_RadioHardware.NearLoss(mhz, tx, rx);
 		float smooth = GRAY_RadioHardware.Spread(Distance, GRAY_RadioHardware.HeightGain(mhz, txClear, rxClear));
 		SiteGround = near + Math.Max(smooth - near - SmoothKnife, 0);
+		if (m_fTxSea + m_fRxSea + m_fTxLake + m_fRxLake > 0)
+		{
+			// Land cannot be improved past free space plus the portable set's own loss.
+			float gain = Lift(mhz, txClear, m_fTxSea, m_fTxLake) + Lift(mhz, rxClear, m_fRxSea, m_fRxLake);
+			WaterGain = Math.Clamp(SiteGround - SET_LOSS, 0, gain);
+			SiteGround -= WaterGain;
+		}
 		Cover(mhz);
-		Site = BullingtonLoss(m_fSiteBull / Math.Sqrt(Wavelength)) + SiteGround - local + Woods + Town;
+		Site = BullingtonLoss(m_fSiteBull / Math.Sqrt(Wavelength)) + SiteGround - local + Woods + Town + Submerged;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Height a low vertical antenna gains from the surface wave, by ground permittivity
+	// and conductivity. See RADIO-PROPAGATION.md#water.
+	static float SurfaceHeight(float mhz, float permittivity, float conductivity)
+	{
+		float wave = 299.792458 / mhz;
+		float loss = 60 * wave * conductivity;
+		float size = Math.Sqrt(permittivity * permittivity + loss * loss);
+		return wave / Math.PI2 * size / Math.Sqrt(size - 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static float Lift(float mhz, float height, float sea, float lake)
+	{
+		if (sea + lake <= 0)
+			return 0;
+		float square = height * height;
+		float land = SurfaceHeight(mhz, 15, 0.005);
+		float base = square + land * land;
+		float salt = SurfaceHeight(mhz, 70, 5);
+		float fresh = SurfaceHeight(mhz, 80, 0.01);
+		return 10 * sea * Math.Log10((square + salt * salt) / base) + 10 * lake * Math.Log10((square + fresh * fresh) / base);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Antenna below the water. Salt water ends a call within centimetres. Fresh water
+	// costs the crossing plus about 2 dB per metre.
+	protected static float Sunk(float mhz, float height, int water)
+	{
+		float depth = -height - SWELL;
+		if (!water || depth <= 0)
+			return 0;
+		if (water == 1)
+			return Math.Min(100, 10.6 + depth * 38 * Math.Sqrt(mhz));
+		return Math.Min(100, 4.4 + depth * 1.8);
 	}
 
 	//------------------------------------------------------------------------------------------------

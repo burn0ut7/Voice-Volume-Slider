@@ -51,6 +51,25 @@ A dedicated server with two game clients 3.5 km apart confirmed the exchange. Th
 
 Each answer costs one link calculation, about 60 µs. The server handles at most six per frame, and repeats wait while 64 or more are queued. Many listeners on one fast speaker have not been load tested.
 
+### Water
+
+Terrain height alone is the seabed, 120–148 m down in the Everon open sea test, so two handhelds at sea counted as standing on tall towers. Same 1 W, 46 MHz pair at 1.5 m over open sea:
+
+| Distance | Seabed as ground | Now |
+| --- | --- | --- |
+| 500 m | −38 dBm | −69 dBm |
+| 2 km | −52 dBm | −82 dBm |
+| 4 km | −63 dBm | −88 dBm |
+| 8 km | −76 dBm | −94 dBm |
+
+Squelch is −113 dBm, so open sea links still work across the map. That is expected from theory: over flat sea, Norton's surface wave removes about 43 dB of the 4 km loss over land at 46 MHz, and fresh water about 13 dB.
+
+**Against theory.** The effective-height formula was compared with our own calculation of Norton's space and surface waves (vertical antennas, textbook ground constants: land 15 and 0.005 S/m, fresh 80 and 0.01, sea 70 and 5) at 32, 46 and 76 MHz, 0.5–8 km, one end 1.5–100 m high. Mean error 0.5 dB over fresh water and 3.3 dB over sea, where it understates the gain. Mixed land and sea paths against Millington's method: mean 2.1 dB, worst 9.1 dB on 60 paths. This checks the formula, not real radios. No field measurements were found.
+
+**In the engine**, on a headless server: both directions agreed within 0.00001 dB, and ground heights matched a separate water lookup at every point of 300 paths. A real client swimming at sea moved its antenna between −0.39 and +0.37 m of still water. That now changes a 2 km link by 1 dB. At 0.7 m down the same link closes. Boats have not been tested.
+
+**Cost.** Links across the whole map went from about 58 to 70 µs, mostly the inland water check at each point. Links entirely over sea take 17 µs.
+
 ### Single-pass Site model
 
 25 December 2026, Everon, 46 MHz. Same 700 links for every column, 4,200 runs per timing. The previous version is commit `763deb1`. Live calls now walk the terrain once and skip the comparison models, which only the panels need. Woods and town density is read every 30 m, close to the size of its map cells.

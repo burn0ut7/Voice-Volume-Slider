@@ -201,9 +201,9 @@ class GRAY_FieldLink
 			// A cached profile can start on a different contour. Moving one
 			// metre uphill should not look like extending a handheld aerial.
 			if (txMoved)
-				m_TxGround = world.GetSurfaceY(a[0], a[2]);
+				m_TxGround = GRAY_RadioPath.Surface(world, a[0], a[2]);
 			if (rxMoved)
-				m_RxGround = world.GetSurfaceY(b[0], b[2]);
+				m_RxGround = GRAY_RadioPath.Surface(world, b[0], b[2]);
 		}
 		float txY = a[1] + tx;
 		float rxY = b[1] + rx;
@@ -579,16 +579,16 @@ class GRAY_RadioField
 #ifdef ENABLE_DIAG
 	void Export(float now)
 	{
-		string file = "$profile:RadioHardwareV4.csv";
+		string file = "$profile:RadioHardwareV5.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV4.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV5.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db");
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
@@ -608,9 +608,9 @@ class GRAY_RadioField
 				line += row.ReceivedDbm.ToString();
 			line += string.Format(",%1,%2,%3,%4,%5", GRAY_FieldLink.FM_SQUELCH, row.TxRack, row.RxRack, row.Limit, row.Remote);
 			if (row.Ready && !row.Remote)
-				line += string.Format(",%1,%2,%3", row.TxAGL, row.RxAGL, row.HeightGain) + string.Format(",%1,%2,%3,%4,%5", GRAY_FieldLink.Model, row.Path.Woods, row.Path.Town, row.Path.TxClear, row.Path.RxClear);
+				line += string.Format(",%1,%2,%3", row.TxAGL, row.RxAGL, row.HeightGain) + string.Format(",%1,%2,%3,%4,%5", GRAY_FieldLink.Model, row.Path.Woods, row.Path.Town, row.Path.TxClear, row.Path.RxClear) + string.Format(",%1,%2", row.Path.WaterGain, row.Path.Submerged);
 			else
-				line += ",,,,,,,,";
+				line += ",,,,,,,,,,";
 			outFile.WriteLine(line);
 		}
 		outFile.Close();

@@ -8,7 +8,7 @@ The gameplay receiver runs independently of the `ENABLE_DIAG` tools. The diagnos
 
 Analog FM is the default for normal radio traffic when the listener has no saved choice. In Radio propagation, use **Source → Off** and **Gameplay (Source off) → Profile**. The local `fieldRadio` preference in `$profile:VoiceSlider.json` accepts 0 for no gameplay envelope, 1 for FM and 2 for experimental digital. Zero leaves the isolated graph active. It does not restore the original native radio filters. Diagnostic sources take over while selected. Menu overrides never rewrite the file. Clean radio and spectator mode bypass gameplay processing.
 
-**Save gameplay CSV** appends numeric snapshots to `RadioHardwareV4.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. Remote power estimates omit these geometry fields.
+**Save gameplay CSV** appends numeric snapshots to `RadioHardwareV5.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. Remote power estimates omit these geometry fields.
 
 Gameplay FM follows ACRE2's [power normalization](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_signal/fnc_handleSignalReturn.sqf) and [PRC-77 receiver window](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/CfgAcreRadios.hpp). Use clamp((received dBm + 118) / 68, 0, 1). The [default setting of 3](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_initializeRadio.sqf) gives a [squelch threshold](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_handleMultipleTransmissions.sqf) of −113 dBm. Below that, feed zero to the existing short gate. The slider holds speech gain while open and scales the existing noise source with [ACRE2's inverse quality term](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterRadio.cpp), 1.25 minus smoothed quality. Native quality is recorded for comparison only. The isolated graph keeps language processing and removes the stock quality-driven gain, crusher and noise controls. The separate Signal lab retains its selectable budget experiments.
 
@@ -27,7 +27,15 @@ Gameplay FM follows ACRE2's [power normalization](https://github.com/IDI-Systems
 
 Forest and town density come from the engine: `ChimeraWorld.GetSoundWorld()`, then `SoundWorld.GetMapValuesAtPos`. It costs about 0.1 µs per read and works on a dedicated server. A world without a sound map gets no woods or town loss. The map is static. [GRAY_RadioRubble](scripts/game/Radio/GRAY_RadioRubble.c) scales town density down where buildings have fallen, on any map. Felled trees are not covered.
 
-**Terrain** can be negative. That is the credit for standing above the surroundings, set against the flat-ground fit. The gameplay CSV is now `RadioHardwareV4.csv` and adds model, woods, town and both heights above site.
+**Terrain** can be negative. That is the credit for standing above the surroundings, set against the flat-ground fit. The gameplay CSV is now `RadioHardwareV5.csv` and adds model, woods, town, both heights above site, water gain and submerged loss.
+
+#### Water
+
+Ground height is the still water surface where there is sea, a lake or a river. `GetSurfaceY` alone returns the seabed. Water comes from the engine (`IsOcean`, `GetOceanBaseHeight`, `ChimeraWorldUtils.TryGetWaterSurface`), so there is no map list.
+
+Low vertical antennas reach further over water. Each antenna gains an effective height from the surface wave: at 46 MHz about 4 m over average ground, 9 m over fresh water and 46 m over sea. The gain is weighted towards water close to each antenna and cannot take a link below 28 dB of set loss. Without Earth curvature, long sea links are generous.
+
+A swimmer's antenna is held at 0.6 m, because waves move it by about 0.35 m either way. More than 0.6 m below still water it is submerged: about 11 dB plus 257 dB per metre in sea at 46 MHz, and 4.4 dB plus 1.8 dB per metre in fresh water, capped at 100 dB. The original Hybrid model gets the water surface but not the gain or the submerged loss.
 
 ### Distant listeners
 
