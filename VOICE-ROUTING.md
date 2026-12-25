@@ -27,6 +27,8 @@ Babel defaults to false. All other switches default to true. Existing explicit v
 
 `RadioBackgroundBatchesPerSecond` is a server-only integer, default 64, clamped to 16–256. It limits relay dispatches across **all** channels before native radio delivery. Use `RadioBackgroundSounds: false` to disable them. Existing JSON files do not get new keys automatically. Missing keys use defaults.
 
+`RadioDeliveryMetres` is a server-only cap on radio delivery distance. Zero (default) covers the map. See [delivery coverage](RADIO-PROPAGATION.md#delivery-coverage-check).
+
 Spectator support remains opt-in through the game mode. To leave only ear controls enabled among the radio adjustment controls, set `TransceiverVolume` to false and leave `EarRouting` enabled. To disable all Slider volume and ear adjustments, set both `VolumeControls` and `EarRouting` to false.
 
 ## Troubleshooting

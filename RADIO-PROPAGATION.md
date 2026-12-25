@@ -8,11 +8,26 @@ The gameplay receiver runs independently of the `ENABLE_DIAG` tools. The diagnos
 
 Analog FM is the default for normal radio traffic when the listener has no saved choice. In Radio propagation, use **Source → Off** and **Gameplay (Source off) → Profile**. The local `fieldRadio` preference in `$profile:VoiceSlider.json` accepts 0 for no gameplay envelope, 1 for FM and 2 for experimental digital. Zero leaves the isolated graph active. It does not restore the original native radio filters. Diagnostic sources take over while selected. Menu overrides never rewrite the file. Clean radio and spectator mode bypass gameplay processing.
 
-**Save gameplay CSV** appends numeric snapshots to `RadioHardwareV3.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. Remote power estimates omit these geometry fields.
+**Save gameplay CSV** appends numeric snapshots to `RadioHardwareV4.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. Remote power estimates omit these geometry fields.
 
 Gameplay FM follows ACRE2's [power normalization](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_signal/fnc_handleSignalReturn.sqf) and [PRC-77 receiver window](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/CfgAcreRadios.hpp). Use clamp((received dBm + 118) / 68, 0, 1). The [default setting of 3](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_initializeRadio.sqf) gives a [squelch threshold](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_handleMultipleTransmissions.sqf) of −113 dBm. Below that, feed zero to the existing short gate. The slider holds speech gain while open and scales the existing noise source with [ACRE2's inverse quality term](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterRadio.cpp), 1.25 minus smoothed quality. Native quality is recorded for comparison only. The isolated graph keeps language processing and removes the stock quality-driven gain, crusher and noise controls. The separate Signal lab retains its selectable budget experiments.
 
 **Live hardware (Source off)** shows the most recent call, its age, TX and RX model, power, estimated level, terrain, controls and fallback counts. The panel refreshes at 5 Hz when enabled. TX Proxy means the receiver lacks a recognized model. A remote VoN component did not expose its dial during 60 live samples. An equipment hint now uses native scripted radio delivery. The server resolves the owned dial, checks tuning, power and rack access, and derives a model from prefab ancestry. The observer matches sender, receiving dial and frequency for 2.5 seconds. The hint carries no coordinates or audio and cannot start playback. A missing hint uses a 1 W estimate. Capture reports refresh every two seconds and on dial or frequency change. Verify congestion, loss, late joins and retunes before release.
+
+### Site propagation model
+
+**Gameplay model → Site** is the default. **Original Hybrid** switches back for comparison. The Models panel lists both.
+
+| Term | Method | Limits |
+|---|---|---|
+| Hills and high ground | Delta-Bullington diffraction from [ITU-R P.1812-8](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1812-8-202509-I!!PDF-E.pdf). Antenna height is measured above the smoothed terrain, so a hilltop counts as a tall mast. | Our 3.25 km portable fit replaces the ITU spherical-Earth term. Reforger terrain is flat, so there is no horizon from curvature. |
+| Woods | Saturating loss per end from [ITU-R P.833-10](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.833-10-202109-I!!PDF-E.pdf), using depth of forest along the path. | The measurements start at 105.9 MHz. Values at 30–76 MHz are extrapolated. |
+| Towns | Rooftop loss near each end, scaled by town density. | Provisional. The town map has not been checked inside enough towns. |
+| Rooms and vehicle roofs | Unchanged probes, 14 dB and 8 dB. | Gameplay values. [ITU-R P.2109](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.2109-2-202308-I!!PDF-E.pdf) starts at 80 MHz. |
+
+Forest and town density come from the engine: `ChimeraWorld.GetSoundWorld()`, then `SoundWorld.GetMapValuesAtPos`. It costs about 0.1 µs per read and works on a dedicated server. A world without a sound map gets no woods or town loss.
+
+**Terrain** can be negative. That is the credit for standing above the surroundings, set against the flat-ground fit. The gameplay CSV is now `RadioHardwareV4.csv` and adds model, woods, town and both heights above site.
 
 ### Distant listeners
 
@@ -35,7 +50,7 @@ Workbench measured the last open sample in 10 m steps. The extra loss is a sensi
 
 During reception, one link can refresh per 25 ms control tick. Gameplay terrain overrides the local `fieldDetail` setting. Economy (0) caps samples at 64 intervals and refreshes after 500 ms, Balanced (1, default) uses 128 and 250 ms, High (2) uses 256 and 200 ms. After a 6 m move the respective minimum waits are 200, 125 and 100 ms. Refresh the terrain profile after horizontal movement of 2% of separation, clamped to 0.1–2 m. Even within this tolerance, update the ground under a moving endpoint so walking up a slope does not increase antenna height. Height changes can update clearance against cached ground. Standing, crouching and prone antenna heights are 1.50, 1.05 and 0.38 m. One prone endpoint costs 5 dB. Two prone antennas use relative heading.
 
-Both endpoints probe for rooms or occupied vehicle roofs at most once per 400 ms. A room costs 14 dB and a roof 8 dB, capped together at 20 dB. These are gameplay values. Walls between outdoor players are not traced. An identified external rack uses a provisional 2.6 m height and skips its own roof penalty.
+Both endpoints probe for rooms or occupied vehicle roofs at most once per 400 ms. A room costs 14 dB and a roof 8 dB, capped together at 20 dB. These are gameplay values. Single walls between outdoor players are not traced. The Site model estimates towns and woods by density. An identified external rack uses a provisional 2.6 m height and skips its own roof penalty.
 
 Movement changes path power on the tuned frequency. Reforger still controls delivery. Paths with less than 2 m of horizontal separation use slant distance, a 1 m loss floor and zero terrain diffraction. Missing geometry without a fresh server estimate and unresolved overlaps bypass the envelope, preserving speech with the carrier off. Check ready and bypass counts before interpreting link quality. A 70 ms packet gap releases the controls at the next control tick. The idle graph defaults to zero carrier. New traffic can reclaim the bus within the 150 ms overlap window.
 
@@ -45,15 +60,11 @@ The open-ground reference uses the [ACRE2 guide](https://acre2.idi-systems.com/w
 
 Delivery must include every supported open link. A single counterexample fails that check. At 46 MHz, 1 W, two 1.5 m antennas and no obstructions, the [portable model](#portable-hardware-trial) gives −113 − 35 × log10(1500 / 3250) = **−101.25 dBm**. That is 11.75 dB above squelch at 1,500 m.
 
-Transmit ranges read from spawned prefabs on 25 December 2026, with the mod loaded:
+Reforger drops everything beyond the transmit range, so [GRAY_RadioReach](scripts/game/Radio/GRAY_RadioReach.c) sets carried radios, deployable radios and automatic racks to cover the whole map. On Everon that is 18,828 m. In the model, 1 W hilltop pairs stayed open to 12.6 km, the farthest pair tested, so the map is the limit and not the set. Squelch still decides what a listener hears. Base stations, intercom and racks with an authored range keep their own values.
 
-| Radio | Transmit range | Modeled open-ground reach at 46 MHz | Result |
-|---|---:|---:|---|
-| PRC-68 | 10,000 m (mod override) | 3,250 m | Covered at standing height |
-| R-148 | 1,300 m (stock) | 3,250 m | Cut off early |
-| PRC-77 | 2,000 m (stock) | 4,640 m | Cut off early |
+`RadioDeliveryMetres` in `$profile:VoiceSliderServer.json` caps this. Zero (default) covers the map. A lower cap saves traffic but cuts calls off hard at that distance.
 
-Raised antennas reach farther than the table. The PRC-68 override has not been measured for listeners, traffic or elevated links.
+See [delivery cost](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery).
 
 ### Shared receiver limits
 
@@ -184,7 +195,7 @@ The live estimate assumes a direct link, even for mounted radios or traffic deli
 
 ## What Reforger supplies
 
-Reforger 1.9.0.42, installed catalogue `a4f826b06e224e898e558bc89603208a`. The stock equipment resources under `Prefabs/Items/Equipment/Radios` give both handhelds a 1,300 m transmit range. The mod raises the PRC-68 to 10,000 m. See [delivery coverage](#delivery-coverage-check). Native `RadioManagerEntity.GetTransceiversInRange` returns powered transceivers. No listener scan is needed here. Use the existing receive callback, native delivery, tuning and radio management.
+Reforger 1.9.0.42, installed catalogue `a4f826b06e224e898e558bc89603208a`. The stock equipment resources under `Prefabs/Items/Equipment/Radios` give both handhelds a 1,300 m transmit range. The mod now sets map-wide delivery at runtime. See [delivery coverage](#delivery-coverage-check). Native `RadioManagerEntity.GetTransceiversInRange` is declared to return powered transceivers, but it [crashed the server](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery) when called from script. No listener scan is needed here. Use the existing receive callback, native delivery, tuning and radio management.
 
 Ghidra on the dedicated server binary (SHA-256 prefix `38944c818993237b`) indicates the following. These are inferred internals, not script APIs. Static analysis had warnings and errors, so the direct-link behavior was checked separately in Play.
 

@@ -488,7 +488,9 @@ modded class SCR_PlayerController
 			}
 			else
 				tx.SetFrequency(frequency);
-			if (range > 0)
+			if (rack && m_GRAYStation.Automatic)
+				tx.SetRange(GRAY_RadioReach.Metres(body.GetWorld()));
+			else if (range > 0)
 				tx.SetRange(Math.ClampInt(range, 1, 65504));
 			tx.SetMuteState(false);
 		}

@@ -115,7 +115,7 @@ class GRAY_RadioPlot
 			else if (row.Ready)
 			{
 				Text(18, 74, string.Format("%1 m    %2 dBm    margin %3 dB", Math.Round(row.Path.Distance), row.ReceivedDbm.ToString(-1, 1), (row.ReceivedDbm - GRAY_FieldLink.FM_SQUELCH).ToString(-1, 1)), BLUE);
-				Text(18, 103, string.Format("Free %1    ground %2    terrain %3    cover %4 dB", row.Path.Free.ToString(-1, 1), row.ExcessLoss.ToString(-1, 1), row.Path.Hybrid.ToString(-1, 1), row.BuildingLoss));
+				Text(18, 103, string.Format("Free %1    ground %2    terrain %3    cover %4 dB", row.Path.Free.ToString(-1, 1), row.ExcessLoss.ToString(-1, 1), row.TerrainLoss.ToString(-1, 1), row.BuildingLoss));
 				Text(18, 132, string.Format("Native %1    link %2    bus %3", row.Native.ToString(-1, 3), row.Quality(field.Response.Digital).ToString(-1, 3), field.Response.Input.ToString(-1, 3)), OPEN);
 			}
 			else
@@ -467,13 +467,16 @@ class GRAY_RadioPlot
 	//------------------------------------------------------------------------------------------------
 	protected void Models(GRAY_RadioPath path, GRAY_RadioStudy study)
 	{
-		Compare(path, study.Link, 104, 5);
-		Box(16, 260, 488, 1, RULE);
-		Text(18, 276, "ATTENUATION ABOVE FREE SPACE", MUTED, 14, 1);
+		int rows = 5;
+		if (study.Link.Gameplay && path.UseSite)
+			rows = 6;
+		Compare(path, study.Link, 104, rows);
+		Box(16, 282, 488, 1, RULE);
+		Text(18, 294, "ATTENUATION ABOVE FREE SPACE", MUTED, 14, 1);
 		float maximum = Math.Max(20, Math.Max(path.Deygout, Math.Max(path.Hybrid, path.Bullington)));
-		for (int i = 0; i < 5; i++)
+		for (int i = 0; i < rows; i++)
 		{
-			int y = 309 + 31 * i;
+			int y = 322 + 25 * i;
 			int tint = BLUE;
 			if (i == study.Link.Model)
 				tint = GOLD;
@@ -577,6 +580,8 @@ class GRAY_RadioPlot
 		Pair(283, "Received power", link.Received, "dBm", BLUE);
 		if (!link.Gameplay)
 			Pair(308, "Noise floor", link.NoiseFloor, "dBm");
+		else if (link.Model == 5)
+			Text(18, 308, string.Format("Terrain row includes woods %1 and town %2 dB", path.Woods.ToString(-1, 1), path.Town.ToString(-1, 1)), MUTED);
 		if (link.Gameplay)
 			Pair(333, "Distance and height fit", -link.ExcessLoss);
 		else

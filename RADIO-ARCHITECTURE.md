@@ -23,13 +23,14 @@ Reforger controls delivery. [Slider](scripts/game/GRAY_VoiceSlider.c) identifies
 
 ### 1. Signal propagation
 
-The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency-dependent free-space loss, portable calibration, height, posture, Hybrid terrain diffraction and cover. Cache terrain and charge each loss once.
+The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency-dependent free-space loss, portable calibration, height, posture, terrain, woods, towns and cover. The [Site model](RADIO-PROPAGATION.md#site-propagation-model) is the default and the original Hybrid stays selectable. Cache terrain and charge each loss once.
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
 | [Terrain and antenna height](RADIO-EXPERIMENTS.md#separation-results-on-the-research-branch) | **Pass** — Zero extra terrain scans in nine stationary runs of 1,000 repeats. | **Pass** — Reversing 108 synthetic paths changed loss by less than 0.0001 dB. |
 | [Moving links](scripts/game/Radio/GRAY_RadioPath.c) | **Open** — Balanced measured 60 µs per new path. Check frame times under load. | **Open** — Cross narrow ridges on foot, by road and in flight. Compare detail settings. |
-| Buildings and vehicles | **Open** — Measure probe cost and stale results during transitions. | **Open** — Room and roof penalties are provisional. Compare indoor, street and rooftop routes. Intervening walls and foliage remain unmodeled. |
+| [High ground, woods and towns](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery) | **Open** — A new path costs 131 µs against 57 µs for Hybrid at Balanced detail. No budget is set yet. | **Open** — Terrain follows ITU-R P.1812 within about 3 dB on average. Woods are extrapolated below 105.9 MHz and town density is barely tested. |
+| Buildings and vehicles | **Open** — Measure probe cost and stale results during transitions. | **Open** — Room and roof penalties are provisional. Compare indoor, street and rooftop routes. Single walls between players remain unmodeled. |
 
 ### 2A. Radio hardware and reception
 
@@ -39,7 +40,7 @@ Five sets have assigned power values. Unknown transmitters use 1 W. External rac
 | --- | --- | --- |
 | [Transmitter power](scripts/game/Radio/GRAY_RadioHardware.c) and [identity](scripts/game/Radio/GRAY_RadioIdentity.c) | **Open** — Measure report traffic per listener during retunes and equipment swaps. | **Pass** — At fixed geometry, 1 → 3.5 W and 1 → 5 W produced the expected [5.44 and 6.99 dB gains](RADIO-EXPERIMENTS.md#separation-results-on-the-research-branch). |
 | [Portable range](RADIO-PROPAGATION.md#portable-hardware-trial) | **Open** — Compare terrain cost across the full range of each set. | **Pass** — At 46 MHz, 1, 3.5 and 5 W reached 3.25, 4.64 and 5.14 km in the open-ground model, within the ACRE2 reference bands. |
-| [Native delivery](RADIO-PROPAGATION.md#delivery-coverage-check) | **Open** — Measure recipients and bandwidth with the 10 km PRC-68 range. | **Fail** — The PRC-68 is raised to 10 km, but stock limits of 1.3 km on the R-148 and 2 km on the PRC-77 still cut off modeled open links. |
+| [Native delivery](RADIO-PROPAGATION.md#delivery-coverage-check) | **Open** — Sending rose from about 6 to 30 µs with [128 radios](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery) and no slower frames. Measure bandwidth with real players. | **Pass** — Five spawned radio types covered the whole of Everon at 18.8 km. |
 | [Distant listeners](RADIO-EXPERIMENTS.md#separation-results-on-the-research-branch) | **Pass** — Two queued replies took 66–68 ms within the [900 ms lifetime](RADIO-PROPAGATION.md#distant-listeners). Load testing remains open. | **Open** — Test a moving sender outside body replication. Missing geometry and stale estimates can let untreated speech through. |
 | [Receiver and interference](RADIO-PROPAGATION.md#shared-receiver-limits) | **Open** — Measure four active links and overflow. | **Open** — All sets share PRC-77 squelch. Validate sensitivity, antenna patterns, noise floor and competing voices on the shared bus. |
 
@@ -57,6 +58,7 @@ Keep transmitter microphone processing separate from receiver speaker or headset
 
 1. **Isolate live audio.** Repeat identical input through the live codec. Vary only delivery radius and check [output](sounds/VON/GRAY_Slider.acp) for residual gain or filtering.
 2. **Validate hardware in motion.** Verify mounts and power settings. Cross modeled squelch during speech, then release and re-key. Check direct speech, mute, ear routing and Babel.
-3. **Size delivery.** Cover the best supported antenna pair and elevation. Compare frame times, server queues and traffic against stock at mission scale.
+3. **Load-test delivery.** Range now covers the map. Compare traffic and server queues against stock with real players on a busy shared channel.
+4. **Check towns.** Sample the engine town map inside real towns, then tune the rooftop loss.
 
 **Inspect a call** — In Workbench choose **GameCode → Radio propagation → Source → Off**. Other sources override gameplay. Use **Live hardware (Source off)** and **Save gameplay CSV**. Check age, readiness and bypass counts first. Compare Economy, Balanced (default) and High on the same path.

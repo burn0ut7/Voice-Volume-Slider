@@ -123,7 +123,7 @@ class GRAY_RadioExperiment
 	//------------------------------------------------------------------------------------------------
 	static string Name(int model)
 	{
-		string names[5] = {"Hybrid", "Single edge", "Free space", "Deygout", "Bullington"};
+		string names[6] = {"Hybrid", "Single edge", "Free space", "Deygout", "Bullington", "Site"};
 		return names[model];
 	}
 

@@ -61,12 +61,14 @@ class GRAY_Features
 	static int LoadPolicy(string path, out int limit)
 	{
 		limit = DEFAULT_BATCH_LIMIT;
+		GRAY_RadioReach.Cap = 0;
 		if (!FileIO.FileExists(path))
 		{
 			JsonSaveContext defaults = new JsonSaveContext();
 			foreach (int bit, string name : NAMES)
 				defaults.WriteValue(name, (1 << bit) != BABEL);
 			defaults.WriteValue("RadioBackgroundBatchesPerSecond", limit);
+			defaults.WriteValue("RadioDeliveryMetres", 0);
 			if (!defaults.SaveToFile(path))
 				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using defaults.");
 			return BABEL;
@@ -82,6 +84,10 @@ class GRAY_Features
 		int configured;
 		if (json.ReadValue("RadioBackgroundBatchesPerSecond", configured))
 			limit = Math.ClampInt(configured, 16, 256);
+		// Zero delivers across the map. A smaller cap saves traffic but cuts calls off hard.
+		int delivery;
+		if (json.ReadValue("RadioDeliveryMetres", delivery))
+			GRAY_RadioReach.Cap = Math.Max(0, delivery);
 
 		int disabled;
 		foreach (int index, string option : NAMES)

@@ -2,6 +2,53 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Site model and map-wide delivery
+
+25 December 2026, Reforger 1.9.0.42, Everon, 46 MHz, 1 W, 1.5 m antennas. Headless server unless noted.
+
+**Agreement with ITU.** An independent Python version of P.1812 terrain loss was tied to our model at one point, 3.25 km on flat ground. Bias is modeled minus ITU loss. Both use the Bullington method, so this shows agreement with a published method. It is not field validation.
+
+| Links, bare terrain | Hybrid bias / open | Site bias / open | ITU open |
+|---|---:|---:|---:|
+| Random 1–2 km | +13.9 dB / 33% | −2.9 dB / 81% | 77% |
+| Random 2–4 km | +18.9 dB / 8% | −3.2 dB / 62% | 49% |
+| Random 4–9 km | +25.6 dB / 0% | −2.4 dB / 40% | 27% |
+| Hilltops 4–9 km | +32.4 dB / 0% | −0.4 dB / 96% | 95% |
+| Hilltops over 9 km | +37.2 dB / 0% | −0.5 dB / 92% | 89% |
+
+**With woods and towns**, 700 random links:
+
+| Distance | Hybrid open | Site, bare terrain | Site | Mean woods + town loss |
+|---|---:|---:|---:|---:|
+| Under 1 km | 94% | 98% | 94% | 3.1 dB |
+| 1–2 km | 34% | 82% | 69% | 5.2 dB |
+| 2–3 km | 13% | 63% | 45% | 6.8 dB |
+| 3–5 km | 1% | 54% | 27% | 9.7 dB |
+| 5–9 km | 0% | 38% | 11% | 10.7 dB |
+
+**Checks.** Script and Python agreed to 0.03 dB on average, 0.58 dB at worst. Reversed links differed by at most 0.004 dB. The panel matched gameplay in 4,200 cases, and in 900 more in Workbench Play. 128 segments matched 1,024 to 0.24 dB on average, 10.1 dB at worst, and changed open or closed on 0.1% of links.
+
+**Cost of a completely new path**
+
+| Segments | Hybrid | Site |
+|---|---:|---:|
+| 64 | 34 µs | 71 µs |
+| 128 | 57 µs | 131 µs |
+| 256 | 112 µs | 265 µs |
+
+**Delivery cost.** 128 powered PRC-68s over 9 × 9 km, 16 of them sending a scripted message every frame at 30 fps.
+
+| Range | Send, 64 channels | Send, one channel | Deliveries per send, one channel |
+|---|---:|---:|---:|
+| 1,300 m | 6 µs | 3 µs | 16 |
+| 2,000 m | 7 µs | 10 µs | 34 |
+| 10,000 m | 30 µs | 37 µs | 253 |
+| 18,828 m | 30 µs | 40 µs | 254 |
+
+The worst server frame stayed at 34 ms throughout. Send times come from a 1 ms clock and are approximate. Live voice traffic, bandwidth and connected players were not measured. The extra traffic is real only where many people share one channel across the map.
+
+**Engine notes.** The native voice search grows its result list as needed (`1405cc660` in the server build). `RadioManagerEntity.GetTransceiversInRange` crashed the diagnostic server in all three script runs that called it, including at 200 m with no radio in range. No stock script calls it. Do not use it. `SetRange` during init on a radio spawned in play logs an unregistered RPC error, so it runs one frame later.
+
 ### Separation results on the research branch
 
 In two-player Peer Tool checks using real inventory radios and silent scripted messages, the same path at 46 MHz produced +5.441 dB from PRC-68 to PRC-77 transmit power. A second matched pair using R-148 and R-107M transmitters produced +6.990 dB twice. At 3150 m the listener received a hardware report despite lacking the remote body. With a temporary 5 km TX limit the server supplied −136.543 dBm within 66–68 ms of that report in two queued trials. The field calculation closed squelch. These trials verify model inputs and the response to missing geometry. They do not test live voice at that distance.

@@ -53,6 +53,7 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_SENSITIVITY,
 	GRAY_RADIO_FIELD,
 	GRAY_RADIO_FIELD_DETAIL,
+	GRAY_RADIO_FIELD_MODEL,
 	GRAY_RADIO_FIELD_PANEL,
 	GRAY_RADIO_FIELD_SAVE,
 	GRAY_RADIO_MIC,
@@ -122,13 +123,14 @@ class GRAY_RadioDiagnostics
 		string menu = "Radio propagation";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_LAB, menu, "GameCode");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay (Source off)", menu, "Profile,Off,Analog FM,Digital");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, "", "Gameplay model", menu, "Site,Original Hybrid");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL, "", "Gameplay terrain", menu, "Profile,Economy 64,Balanced 128,High 256");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL, "", "Live hardware (Source off)", menu);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE, "", "Save gameplay CSV", menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODE, "", "Source", menu, "Off,Pin here,Last receive,Look ahead");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_AHEAD, "", "Look ahead (m)", menu, "1000,250,500,2000,5000");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_HOLD, "", "Hold path", menu);
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODEL, "", "Active model", menu, "Hybrid,Single edge,Free space,Deygout,Bullington");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODEL, "", "Active model", menu, "Gameplay default,Single edge,Free space,Deygout,Bullington");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MHZ, "", "Test MHz", menu, "Auto,32,38,46,46.2,54,68");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_BUDGET, "", "Signal scale", menu, "Gameplay,Lab 82 dB,Lab 92 dB,Lab 102 dB");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TX, "", "TX antenna (m)", menu, "1.5,0.5,3,10,30");
@@ -244,6 +246,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_HOLD);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_AHEAD);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD);
@@ -720,6 +723,9 @@ class GRAY_RadioDiagnostics
 		int budget = 82 + 10 * Math.Max(0, scale - 1);
 		bool gameplay = scale == 0 && !IsTrial(panel);
 		int model = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODEL);
+		// The first entry follows the live model. Lab scales keep their recorded Hybrid.
+		if (gameplay && model == 0 && GRAY_FieldLink.Model == GRAY_FieldLink.SITE)
+			model = 5;
 		int limit = Limit();
 		int start = System.GetTickCount();
 		bool sampled = m_Path.NeedsTerrain(m_vStart, m_vEnd, limit);

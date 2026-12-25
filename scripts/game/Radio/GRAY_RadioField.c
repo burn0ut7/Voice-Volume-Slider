@@ -73,6 +73,13 @@ class GRAY_FieldLink
 	static const float FM_MIN = -118;
 	static const float FM_MAX = -50;
 	static const float FM_SQUELCH = -113;
+	// 0 is the original Hybrid ridge fit. 1 is the Site model with ground height
+	// above the surroundings, delta-Bullington terrain, woods and towns.
+	static const int HYBRID = 0;
+	static const int SITE = 1;
+	static int Model = SITE;
+	protected int m_Used = -1;
+	float TerrainLoss;
 	int TxModel;
 	int RxModel;
 	bool TxRack;
@@ -177,9 +184,12 @@ class GRAY_FieldLink
 			return;
 		StanceLoss = tilt;
 		float tolerance = Math.Clamp(Separation * 0.02, 0.1, 2);
-		bool moved = Path.NeedsTerrain(a, b, Limit, tolerance);
+		int model = Model;
+		bool moved = model != m_Used || Path.NeedsTerrain(a, b, Limit, tolerance);
+		m_Used = model;
 		if (moved)
 		{
+			Path.UseSite = model == SITE;
 			Path.Sample(world, a, b, Limit, false);
 			m_TxGround = Path.Ground[0];
 			m_RxGround = Path.Ground[Path.Segments];
@@ -211,9 +221,12 @@ class GRAY_FieldLink
 			RxAGL = rxY - m_RxGround;
 			HeightGain = GRAY_RadioHardware.HeightGain(TunedMHz, TxAGL, RxAGL);
 			ExcessLoss = GRAY_RadioHardware.Excess(Path.Distance, HeightGain);
+			TerrainLoss = Path.Hybrid;
+			if (model == SITE)
+				TerrainLoss = Path.Site;
 		}
 		PowerMW = GRAY_RadioHardware.Milliwatts(TxModel);
-		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) - Path.Free - ExcessLoss - Path.Hybrid - StanceLoss - BuildingLoss;
+		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) - Path.Free - ExcessLoss - TerrainLoss - StanceLoss - BuildingLoss;
 		Ready = true;
 	}
 
@@ -391,6 +404,7 @@ class GRAY_RadioField
 			GRAY_FieldLink row = Links[m_Cursor];
 			int detail = GRAY_ListenerSettings.Get().FieldDetail;
 #ifdef ENABLE_DIAG
+			GRAY_FieldLink.Model = 1 - DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL);
 			int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
 			if (choice)
 				detail = choice - 1;
@@ -564,22 +578,22 @@ class GRAY_RadioField
 #ifdef ENABLE_DIAG
 	void Export(float now)
 	{
-		string file = "$profile:RadioHardwareV3.csv";
+		string file = "$profile:RadioHardwareV4.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV3.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV4.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power,tx_agl_m,rx_agl_m,height_gain_db");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,server_power,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m");
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
 			if (row.Ready && !row.Remote)
 			{
-				line += string.Format("%1,%2,%3,%4,",row.Path.Distance,row.Path.Hybrid,row.StanceLoss,row.Path.Free);
+				line += string.Format("%1,%2,%3,%4,",row.Path.Distance,row.TerrainLoss,row.StanceLoss,row.Path.Free);
 				line += string.Format("%1,%2,%3,",row.ExcessLoss,row.TxModel,row.RxModel);
 			}
 			else if (row.Remote)
@@ -593,9 +607,9 @@ class GRAY_RadioField
 				line += row.ReceivedDbm.ToString();
 			line += string.Format(",%1,%2,%3,%4,%5", GRAY_FieldLink.FM_SQUELCH, row.TxRack, row.RxRack, row.Limit, row.Remote);
 			if (row.Ready && !row.Remote)
-				line += string.Format(",%1,%2,%3", row.TxAGL, row.RxAGL, row.HeightGain);
+				line += string.Format(",%1,%2,%3", row.TxAGL, row.RxAGL, row.HeightGain) + string.Format(",%1,%2,%3,%4,%5", GRAY_FieldLink.Model, row.Path.Woods, row.Path.Town, row.Path.TxClear, row.Path.RxClear);
 			else
-				line += ",,,";
+				line += ",,,,,,,,";
 			outFile.WriteLine(line);
 		}
 		outFile.Close();

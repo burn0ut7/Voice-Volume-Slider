@@ -86,7 +86,21 @@ class GRAY_RadioHardware
 
 	static float Excess(float distance, float heightGain)
 	{
+		return Math.Max(0, Spread(distance, heightGain));
+	}
+
+	static float Spread(float distance, float heightGain)
+	{
 		float referenceFree = 20 * Math.Log10(4 * Math.PI * 3250 * 46 / 299.792458);
-		return Math.Max(0, 143 - referenceFree + 15 * Math.Log10(Math.Max(1, distance) / 3250) - heightGain);
+		return 143 - referenceFree + 15 * Math.Log10(Math.Max(1, distance) / 3250) - heightGain;
+	}
+
+	// Loss that a low antenna keeps on any site. Open-ground height gain below 10 m
+	// (ITU-R P.2108 slope) plus the 8.4 dB left between the ITU flat-ground sum and
+	// the 3.25 km portable reference.
+	static float NearLoss(float mhz, float txAGL, float rxAGL)
+	{
+		float slope = 3.2 + 6.2 * Math.Log10(Math.Max(30, mhz));
+		return 8.4 - slope * (Math.Log10(Math.Clamp(txAGL, 0.1, 10) * 0.1) + Math.Log10(Math.Clamp(rxAGL, 0.1, 10) * 0.1));
 	}
 }
