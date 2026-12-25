@@ -48,6 +48,8 @@ class GRAY_RadioPath
 	float WaterGain;
 	float Submerged;
 	bool UseSite = true;
+	// Site with up to three ridges in place of one stand-in ridge behind real hills.
+	bool Ridges;
 	bool HasCover;
 	// Live calls need only the Site loss. Panels and Hybrid also need the comparison models.
 	bool Detailed = true;
@@ -73,6 +75,9 @@ class GRAY_RadioPath
 	protected int m_iTxWater;
 	protected int m_iRxWater;
 	protected float m_fSiteBull;
+	protected float m_fMainEdge;
+	protected float m_fTxEdge;
+	protected float m_fRxEdge;
 	protected float m_fTxWoods;
 	protected float m_fRxWoods;
 	protected float m_fTxTown;
@@ -351,6 +356,66 @@ class GRAY_RadioPath
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The main ridge and the worst one on each side of it, ITU-R P.526-9 4.4.2. A side
+	// edge just below its ray still counts, so these can be negative.
+	protected void FindRidges()
+	{
+		m_fMainEdge = 0;
+		m_fTxEdge = -1000;
+		m_fRxEdge = -1000;
+		if (m_fSiteBull <= 0)
+			return;
+		int main, side;
+		m_fMainEdge = Edge(0, Segments, Source[1], Listener[1], main);
+		m_fTxEdge = Edge(0, main, Source[1], Ground[main], side);
+		m_fRxEdge = Edge(main, Segments, Ground[main], Listener[1], side);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Strongest edge between two points, before dividing by the root of the wavelength.
+	// Compares signed squares, so only the winner needs a root.
+	protected float Edge(int first, int last, float low, float high, out int at)
+	{
+		at = first;
+		if (last - first < 2)
+			return -1000;
+		float slope = (high - low) / (last - first);
+		float best = -float.MAX;
+		for (int i = first + 1; i < last; i++)
+		{
+			float height = Ground[i] - low - slope * (i - first);
+			float score = height * Math.AbsFloat(height) / ((i - first) * (last - i));
+			if (score > best)
+			{
+				best = score;
+				at = i;
+			}
+		}
+		float size = Math.Sqrt(2 * (last - first) * Math.AbsFloat(best) / Step);
+		if (best < 0)
+			return -size;
+		return size;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// One stand-in ridge is too kind behind real hills and three are too harsh on small
+	// rises. Blend from one to the other as the main ridge costs 10 to 20 dB.
+	protected float TerrainLoss()
+	{
+		float root = Math.Sqrt(Wavelength);
+		float single = BullingtonLoss(m_fSiteBull / root);
+		if (!Ridges || m_fSiteBull <= 0)
+			return single;
+		float main = KnifeLoss(m_fMainEdge / root);
+		float weight = Math.Clamp((main - 10) * 0.1, 0, 1);
+		if (weight <= 0)
+			return single;
+		float sides = KnifeLoss(m_fTxEdge / root) + KnifeLoss(m_fRxEdge / root);
+		float several = main + (1 - Math.Pow(2.7182818, -main / 6.0)) * (sides + 10 + 0.00004 * Step * Segments);
+		return Math.Lerp(single, several, weight);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected float BullingtonLoss(float v)
 	{
 		float knife = KnifeLoss(v);
@@ -401,7 +466,7 @@ class GRAY_RadioPath
 			SiteGround -= WaterGain;
 		}
 		Cover(mhz);
-		Site = BullingtonLoss(m_fSiteBull / Math.Sqrt(Wavelength)) + SiteGround - local + Woods + Town + Submerged;
+		Site = TerrainLoss() + SiteGround - local + Woods + Town + Submerged;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -522,6 +587,8 @@ class GRAY_RadioPath
 		if (UseSite)
 		{
 			Survey();
+			if (Ridges)
+				FindRidges();
 			Obstruct();
 			if (!Detailed)
 				return;

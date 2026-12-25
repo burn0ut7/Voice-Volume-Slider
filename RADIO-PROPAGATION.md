@@ -16,7 +16,7 @@ Gameplay FM follows ACRE2's [power normalization](https://github.com/IDI-Systems
 
 ### Site propagation model
 
-**Gameplay model → Site** is the default. **Original Hybrid** switches back for comparison. The Models panel lists both.
+**Gameplay model → Site** is the default. **Original Hybrid** switches back for comparison. The Models panel lists both. **Three ridges** is Site with up to three hills in place of one stand-in ridge. It is much quieter behind mountains and in gullies. See [the comparison](RADIO-EXPERIMENTS.md#three-ridges).
 
 | Term | Method | Limits |
 |---|---|---|

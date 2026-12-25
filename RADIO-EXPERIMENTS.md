@@ -91,7 +91,29 @@ ACRE2 also sums up to ten terrain reflections in its [multipath model](https://g
 
 **Limits.** The simulation is two-dimensional, over bare ground treated as a perfect reflector. It is not field measurement. Real gullies fill in somewhat from trees and nearby slopes, so treat the gap as large but not exact.
 
-**Next:** add three-edge as a selectable model, time it, and walk a ridge and a gully before changing the default. Then fading, then mountain bounce.
+**Curvature.** Earth's bulge, with normal refraction, is 0.4 m at 5 km, 1.5 m at 10 km and 5.9 m at 20 km. Adding it to 800 links of 3 to 18 km changed simulated loss by about 0.1 dB on average and under 0.5 dB on 95%. It is left out.
+
+#### Three ridges
+
+Built as **Gameplay model → Three ridges**. Site stays the default. The blend was softened to 10–20 dB of main-ridge loss, which removed most of the overshoot on low ridges. The table uses 2,142 new dry links that played no part in choosing the blend. Model minus simulation, mean and standard deviation in dB.
+
+| Highest ground above the direct line | Everon Site | Everon three ridges | Kunar Site | Kunar three ridges |
+| --- | ---: | ---: | ---: | ---: |
+| None | 1.1 / 4.4 | 1.1 / 4.4 | 1.1 / 1.6 | 1.1 / 1.6 |
+| 0–20 m | −1.9 / 4.8 | −1.2 / 4.7 | 3.3 / 4.6 | 5.4 / 3.6 |
+| 20–75 m | −8.9 / 6.9 | −1.8 / 7.3 | −10.0 / 9.4 | 0.6 / 6.9 |
+| 75–200 m | −18.3 / 9.2 | −1.9 / 9.5 | −10.1 / 12.4 | 3.2 / 7.3 |
+| Over 200 m | −27.7 / 11.2 | −3.4 / 12.0 | −18.9 / 17.0 | −3.0 / 14.2 |
+| One end 15 m or more below its surroundings | −14.9 / 11.2 | −2.0 / 9.2 | −22.7 / 14.5 | −5.2 / 13.3 |
+| Wrongly open or closed at 1 W | 19.8% | 8.4% | 6.3% | 3.7% |
+
+- **Cost:** a new path takes about 81 µs against 64 µs on Everon, and 65 against 56 µs on Kunar. Cached paths do not repeat it.
+- **Checks:** 3,000 links gave no invalid powers. Reversing a link changed it by at most 0.28 dB. The panel path matched gameplay on 600 links.
+- **Side effect:** average signal over random links drops by 5 to 8 dB, because many links cross hills. Ranges on open ground do not change.
+- **Compare on Everon** at X, Z. Gully: 8190, 2203 to 8834, 2086, −100 dBm on Site and −121 on Three ridges. Ridge: 9998, 3107 to 8675, 4111, −105 and −122. Squelch closes at −113. Use **Source → Pin here** at one end, move to the other, then switch models.
+- **Limit:** the choice is in the diagnostic menu, so a dedicated server still estimates distant speakers with Site. Compare in Workbench.
+
+**Next:** walk both spots, then decide the default. Then fading, then mountain bounce.
 
 ### Modded maps
 

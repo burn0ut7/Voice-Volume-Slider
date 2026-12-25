@@ -123,7 +123,7 @@ class GRAY_RadioDiagnostics
 		string menu = "Radio propagation";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_LAB, menu, "GameCode");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay (Source off)", menu, "Profile,Off,Analog FM,Digital");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, "", "Gameplay model", menu, "Site,Original Hybrid");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, "", "Gameplay model", menu, "Site,Original Hybrid,Three ridges");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL, "", "Gameplay terrain", menu, "Profile,Economy 64,Balanced 128,High 256");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL, "", "Live hardware (Source off)", menu);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE, "", "Save gameplay CSV", menu);
@@ -724,7 +724,7 @@ class GRAY_RadioDiagnostics
 		bool gameplay = scale == 0 && !IsTrial(panel);
 		int model = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODEL);
 		// The first entry follows the live model. Lab scales keep their recorded Hybrid.
-		if (gameplay && model == 0 && GRAY_FieldLink.Model == GRAY_FieldLink.SITE)
+		if (gameplay && model == 0 && GRAY_FieldLink.Model != GRAY_FieldLink.HYBRID)
 			model = 5;
 		int limit = Limit();
 		int start = System.GetTickCount();
@@ -738,6 +738,12 @@ class GRAY_RadioDiagnostics
 		float rx = m_vEnd[1] + RxHeight();
 		bool receiverChanged = Math.AbsFloat(rx - m_Path.Listener[1]) > 0.1;
 		bool moved = sampled || Math.AbsFloat(tx - m_Path.Source[1]) > 0.1 || receiverChanged;
+		bool ridges = GRAY_FieldLink.Model == GRAY_FieldLink.RIDGES;
+		if (ridges != m_Path.Ridges)
+		{
+			m_Path.Ridges = ridges;
+			moved = true;
+		}
 		if (moved)
 			m_Path.Analyze(tx, rx);
 

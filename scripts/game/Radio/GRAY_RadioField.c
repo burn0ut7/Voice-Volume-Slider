@@ -77,6 +77,8 @@ class GRAY_FieldLink
 	// above the surroundings, delta-Bullington terrain, woods and towns.
 	static const int HYBRID = 0;
 	static const int SITE = 1;
+	// Site with up to three ridges, for comparison.
+	static const int RIDGES = 2;
 	static int Model = SITE;
 	protected int m_Used = -1;
 	float TerrainLoss;
@@ -106,6 +108,16 @@ class GRAY_FieldLink
 	bool Ready;
 	bool Remote;
 	ref GRAY_RadioPath Path = new GRAY_RadioPath();
+
+	// Menu order puts the default first.
+	static int Pick(int choice)
+	{
+		if (choice == 1)
+			return HYBRID;
+		if (choice == 2)
+			return RIDGES;
+		return SITE;
+	}
 
 	static float Height(IEntity body)
 	{
@@ -189,8 +201,9 @@ class GRAY_FieldLink
 		m_Used = model;
 		if (moved)
 		{
-			Path.UseSite = model == SITE;
-			Path.Detailed = model != SITE;
+			Path.UseSite = model != HYBRID;
+			Path.Ridges = model == RIDGES;
+			Path.Detailed = model == HYBRID;
 			Path.Sample(world, a, b, Limit, false);
 			m_TxGround = Path.Ground[0];
 			m_RxGround = Path.Ground[Path.Segments];
@@ -223,7 +236,7 @@ class GRAY_FieldLink
 			HeightGain = GRAY_RadioHardware.HeightGain(TunedMHz, TxAGL, RxAGL);
 			ExcessLoss = GRAY_RadioHardware.Excess(Path.Distance, HeightGain);
 			TerrainLoss = Path.Hybrid;
-			if (model == SITE)
+			if (model != HYBRID)
 				TerrainLoss = Path.Site;
 		}
 		PowerMW = GRAY_RadioHardware.Milliwatts(TxModel);
@@ -405,7 +418,7 @@ class GRAY_RadioField
 			GRAY_FieldLink row = Links[m_Cursor];
 			int detail = GRAY_ListenerSettings.Get().FieldDetail;
 #ifdef ENABLE_DIAG
-			GRAY_FieldLink.Model = 1 - DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL);
+			GRAY_FieldLink.Model = GRAY_FieldLink.Pick(DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL));
 			int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
 			if (choice)
 				detail = choice - 1;
