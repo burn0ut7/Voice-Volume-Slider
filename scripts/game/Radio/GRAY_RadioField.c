@@ -111,6 +111,7 @@ class GRAY_FieldLink
 	ref GRAY_RadioPath Path = new GRAY_RadioPath();
 	// Path effects and listener noise, separate from the dry link budget.
 	ref GRAY_RadioRealism Real = new GRAY_RadioRealism();
+	ref GRAY_LinkReport Reception = new GRAY_LinkReport();
 
 	// Keep the original menu indices for recorded trials.
 	static int Pick(int choice)
@@ -502,6 +503,7 @@ class GRAY_RadioField
 			m_Owner = null;
 		entry.Transmitter.Reset();
 		entry.Real.Reset();
+		entry.Reception.Reset();
 		entry.TxModel = GRAY_RadioHardware.UNKNOWN;
 		entry.TxRack = false;
 		entry.RxModel = GRAY_RadioHardware.Resolve(dial);
@@ -620,19 +622,28 @@ class GRAY_RadioField
 		bool any = GRAY_RadioRealism.Any() && body;
 		foreach (GRAY_FieldLink row : Links)
 		{
-			if (!any)
-			{
-				if (row.Real.Total != 0 || row.Real.Power != 0 || row.Real.Ear)
-					row.Real.Reset();
-				continue;
-			}
-			if (now - row.Last >= 150)
+			if (!any && (row.Real.Total != 0 || row.Real.Power != 0 || row.Real.Ear))
+				row.Real.Reset();
+			if (!body || now - row.Last >= 150)
 				continue;
 			vector tx = row.LastTx;
 			IEntity sender = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
 			if (sender)
 				tx = sender.GetOrigin();
-			row.Real.Advance(body.GetWorld(), row, tx, body.GetOrigin(), false);
+			else
+			{
+				// Follow a sender with no body here between path updates, or its flutter would freeze.
+				foreach (GRAY_HardwareHint hint : m_Hints)
+				{
+					if (hint.Sender == row.Sender && hint.Dial == row.Dial && hint.KHz == row.KHz && hint.Expires > now)
+						tx = hint.Predict(now);
+				}
+			}
+			if (any)
+				row.Real.Advance(body.GetWorld(), row, tx, body.GetOrigin(), false);
+			row.Reception.Lead = GRAY_LinkReport.ALONE;
+			if (row.Ready)
+				row.Reception.Take(row, tx, body.GetOrigin(), now);
 		}
 	}
 
@@ -775,6 +786,15 @@ class GRAY_RadioField
 		if (Collision)
 		{
 			Lead = top - next;
+			foreach (GRAY_FieldLink caller : Links)
+			{
+				if (now - caller.Last >= 150)
+					continue;
+				if (caller == best)
+					caller.Reception.Lead = Lead;
+				else
+					caller.Reception.Lead = caller.ReceivedDbm + caller.Real.Power - top;
+			}
 			q *= Capture(Lead);
 		}
 		float signal = best.ReceivedDbm + best.Real.Power;
@@ -793,16 +813,16 @@ class GRAY_RadioField
 #ifdef ENABLE_DIAG
 	void Export(float now)
 	{
-		string file = "$profile:RadioHardwareV8.csv";
+		string file = "$profile:RadioHardwareV9.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV8.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV9.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db");
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
@@ -826,6 +846,7 @@ class GRAY_RadioField
 			line += string.Format(",%1,%2,%3,%4,%5", row.Real.Fade, row.Real.Bounce, row.Real.Lobe, row.Real.Noise, row.Real.Total);
 			line += string.Format(",%1,%2,%3,%4,%5", GRAY_RadioPath.Curved, GRAY_RadioPath.Bend, row.Real.Air, row.Real.Static, row.Real.Pulse) + string.Format(",%1,%2,%3,%4", GRAY_RadioSky.Rain, GRAY_RadioSky.Wet, GRAY_RadioSky.Hour, GRAY_RadioSky.Strikes);
 			line += "," + row.SampleAge.ToString();
+			line += string.Format(",%1,%2,%3,%4,%5,%6", row.Reception.Signal, row.Reception.Floor, row.Reception.Margin, row.Reception.Swing, row.Reception.Rate, row.Reception.Lead);
 			outFile.WriteLine(line);
 		}
 		outFile.Close();

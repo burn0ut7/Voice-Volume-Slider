@@ -38,6 +38,7 @@ class GRAY_RadioReadout
 	ref array<string> Causes = {};
 	ref array<float> Steps = {};
 	ref array<string> Marks = {};
+	protected ref GRAY_LinkReport m_Reception;
 	protected float m_fStrike;
 	protected float m_fStrikeUntil;
 
@@ -116,6 +117,7 @@ class GRAY_RadioReadout
 			m_fQuality = field.Response.Input;
 			m_fDbm = heard.ReceivedDbm + heard.Real.Total;
 			m_sWord = Word(m_fQuality, field.Response.Open, m_iColor);
+			m_Reception = heard.Reception;
 			Explain(heard, m_fQuality, field.Response.Digital);
 			if (now < m_fStrikeUntil)
 				Add("Lightning crackle, brief", 0, Math.Round(m_fStrike * 100).ToString() + "%");
@@ -321,7 +323,19 @@ class GRAY_RadioReadout
 		int lines;
 		if (simulated && m_bMeasured)
 			lines = Causes.Count();
+		array<string> facts = {};
+		if (simulated && m_bMeasured && m_Reception)
+		{
+			facts.Insert("Signal over noise");
+			facts.Insert(Math.Round(m_Reception.Margin).ToString() + " dB");
+			facts.Insert("Fading");
+			facts.Insert(m_Reception.Fading());
+			facts.Insert("Interference");
+			facts.Insert(m_Reception.Interference());
+		}
 		float list = 84;
+		if (!facts.IsEmpty())
+			list += 10 * facts.Count() + 8;
 		float below = list + LINE * lines;
 		if (lines)
 			below += 6;
@@ -338,6 +352,12 @@ class GRAY_RadioReadout
 		if (bar > 0)
 			Box(16, 68, (WIDTH - 32) * Math.Clamp(bar, 0, 1), 8, color);
 		string causes;
+		for (int f = 0; f < facts.Count(); f += 2)
+		{
+			Text(16, 84 + 10 * f, facts[f], MUTED, 16);
+			Text(190, 84 + 10 * f, facts[f + 1], WHITE, 16);
+			causes += " | " + facts[f] + ": " + facts[f + 1];
+		}
 		for (int i = 0; i < lines; i++)
 		{
 			float y = list + LINE * i;

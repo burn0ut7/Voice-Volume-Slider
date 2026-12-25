@@ -157,7 +157,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SAVE, "", "Save CSV now", menu);
 		string real = "Realism";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_REAL, real, menu);
-		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE, "", "Signal flutter", real);
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE, "", "Signal flutter", real, "On,Off");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE, "", "Mountain bounces", real);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE, "", "Aircraft ground bounce", real);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE, "", "Background noise", real, "On,Off");

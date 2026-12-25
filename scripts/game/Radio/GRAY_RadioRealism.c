@@ -192,11 +192,11 @@ class GRAY_RadioBounce
 	}
 }
 
-// Effects on top of the terrain model, each with its own switch. Background noise, weather and
-// storms are on. Flutter, bounces and lobes are prototypes and off. Listener side only. See RADIO-EXPERIMENTS.md#realism-prototypes.
+// Effects on top of the terrain model, each with its own switch. Flutter, background noise, weather
+// and storms are on. Bounces and lobes are prototypes and off. Listener side only. See RADIO-EXPERIMENTS.md#realism-prototypes.
 class GRAY_RadioRealism
 {
-	static bool Fading;
+	static bool Fading = true;
 	static bool Bounces;
 	static bool Lobes;
 	static bool Noises = true;
@@ -240,7 +240,7 @@ class GRAY_RadioRealism
 	//------------------------------------------------------------------------------------------------
 	static void Switches()
 	{
-		Fading = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
+		Fading = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE) == 0;
 		Bounces = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
 		Lobes = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
 		Noises = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE) == 0;

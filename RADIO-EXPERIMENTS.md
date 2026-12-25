@@ -273,7 +273,7 @@ Clients read the game's weather and lightning. Added storm strikes use the share
 
 ### Realism prototypes
 
-Four effects on top of the terrain model, each with its own switch under **GameCode → Radio propagation → Realism**. Background noise is now on by default. Flutter, mountain bounces and aircraft ground bounce stay off. All apply to analog and digital. With all off, the received level and quality were identical on 150 links per map.
+Four effects on top of the terrain model, each with its own switch under **GameCode → Radio propagation → Realism**. Background noise and flutter are now on by default. Mountain bounces and aircraft ground bounce stay off. All apply to analog and digital. With all off, the received level and quality were identical on 150 links per map.
 
 | Switch | What it does | Measured | Weak point |
 | --- | --- | --- | --- |
@@ -283,9 +283,10 @@ Four effects on top of the terrain model, each with its own switch under **GameC
 | Town radio noise | Raises squelch where towns are noisy and lowers it in the wild, from [ITU-R P.372-7](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.372-7-200102-S!!PDF-E.pdf) medians. | From 2.2 dB quieter to 6.4 dB noisier than ordinary countryside. | Which town density counts as which noise level is a guess, as is the 14 dB lost in a short whip. |
 
 - **Compare alone:** set **Source → Pin here**, **Panel → Realism**, then walk or drive away. The panel shows the size of all four, even when off. Gold is the signal without them and green is with the switched-on ones. A blue line marks the strongest slope.
+- **Flutter by speed:** 12 straight 10 s runs each at 46 MHz, with a typical level of −104 dBm, 9 dB above squelch. Behind cover (steady and scattered signal equal) the call fell silent 8.3% of the time walking at 1.5 m/s, 7.5% at 15 m/s and 8.1% at 65 m/s, with 0.2, 1.9 and 3.2 dropouts a second. Rayleigh theory gives 8.4%. An open path never dropped. Standing still never changed.
 - **Hear flutter alone:** **Panel → Signal lab**, **Preview input → Driving behind a hill**, then **Play signal**.
 - **Cost:** a bounce search takes 45 control ticks at about 0.4 ms each and repeats after 25 m of movement. Performance is a later slice.
-- **Limits:** the effects run on the listener. For speakers too distant to have a body on your machine, only flutter and noise apply, and flutter follows only your own movement. Switches are diagnostic only.
+- **Limits:** the effects run on the listener. For speakers too distant to have a body on your machine, only flutter and noise apply. Flutter follows their reported position and speed. Switches are diagnostic only.
 
 ### Modded maps
 

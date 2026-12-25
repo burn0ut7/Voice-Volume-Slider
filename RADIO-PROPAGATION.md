@@ -8,7 +8,7 @@ The gameplay receiver runs independently of the `ENABLE_DIAG` tools. The diagnos
 
 Analog FM is the default for normal radio traffic when the listener has no saved choice. Every session starts with it on. Source, gameplay terrain and the Realism switches also return to their defaults, so Workbench matches the other clients. In Radio propagation, **Gameplay → Profile** follows the saved choice. The local `fieldRadio` preference in `$profile:VoiceSlider.json` accepts 0 for no gameplay envelope, 1 for FM and 2 for experimental digital. Zero leaves the isolated graph active. It does not restore the original native radio filters. Diagnostic sources take over while selected. Menu overrides never rewrite the file. Clean radio and spectator mode bypass gameplay processing.
 
-**Save gameplay CSV** appends numeric snapshots to `RadioHardwareV8.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. On an estimated link, `predicted_tx` is 1 and `tx_sample_age_ms` gives the age at the last path calculation. Geometry is estimated from the same sample. No coordinates are written.
+**Save gameplay CSV** appends numeric snapshots to `RadioHardwareV9.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. On an estimated link, `predicted_tx` is 1 and `tx_sample_age_ms` gives the age at the last path calculation. Geometry is estimated from the same sample. No coordinates are written.
 
 Gameplay FM follows ACRE2's [power normalization](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_signal/fnc_handleSignalReturn.sqf) and [PRC-77 receiver window](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/CfgAcreRadios.hpp). Use clamp((received dBm + 118) / 68, 0, 1). The [default setting of 3](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_initializeRadio.sqf) gives a [squelch threshold](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_handleMultipleTransmissions.sqf) of −113 dBm. Below that, feed zero to the existing short gate. The slider holds speech gain while open and scales the existing noise source with [ACRE2's inverse quality term](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterRadio.cpp), 1.25 minus smoothed quality. Native quality is recorded for comparison only. The isolated graph keeps language processing and removes the stock quality-driven gain, crusher and noise controls. The separate Signal lab retains its selectable budget experiments.
 
@@ -29,7 +29,7 @@ Use **Panel → Models** or **Coverage** to inspect the base path and **Panel �
 
 Forest and town density come from the engine: `ChimeraWorld.GetSoundWorld()`, then `SoundWorld.GetMapValuesAtPos`. It costs about 0.1 µs per read and works on a dedicated server. Maps that lack this data use counted trees and buildings, described under Modded maps. The map is static. [GRAY_RadioRubble](scripts/game/Radio/GRAY_RadioRubble.c) scales town density down where buildings have fallen, on any map. Felled trees are not covered.
 
-**Terrain** can be negative. That is the credit for standing above the surroundings, set against the flat-ground fit. The gameplay CSV is now `RadioHardwareV8.csv` and adds model, woods, town, both heights above site, water gain, submerged loss, the four [prototype effects](RADIO-EXPERIMENTS.md#realism-prototypes) and [weather, lightning and curvature](RADIO-EXPERIMENTS.md#weather-and-lightning).
+**Terrain** can be negative. That is the credit for standing above the surroundings, set against the flat-ground fit. The gameplay CSV is now `RadioHardwareV9.csv` and adds model, woods, town, both heights above site, water gain, submerged loss, the four [prototype effects](RADIO-EXPERIMENTS.md#realism-prototypes) and [weather, lightning and curvature](RADIO-EXPERIMENTS.md#weather-and-lightning).
 
 #### Modded maps
 
@@ -115,6 +115,19 @@ A box at the top right of every client shows how well that player hears the inco
 - Lightning crackle is added after this number, so a strike can be heard while quality stays high. The list shows each strike's strength for 1.5 seconds.
 - **Measuring** means the sender's position is not known yet, or was lost during the call. **Simulation off** shows the game's own quality. **Listening test is on** means a **Source** is active with the Listening test, Receiver lab or Signal lab panel, which process the sound themselves. Set **Source** to **Off** to return to live calls. With any other panel, Source only draws a path and the simulation stays on.
 - The words are our judgment of the sound, not a standard.
+
+#### What the model reports
+
+Quality is a summary for people. The radio model also reports these values for every measured call in [GRAY_LinkReport](scripts/game/Radio/GRAY_LinkReport.c), for later receiver and voice work to use. The first three appear in the box.
+
+| Value | Meaning |
+| --- | --- |
+| Signal over noise | Received strength over the noise floor of this set at this place. The floor is thermal noise in 25 kHz, the set's own noise, man-made and sky noise, and rain. |
+| Fading | Spread between recent peaks and dips, and how many dips a second the two players cross. Standing still reads steady, even inside a dip. |
+| Interference | Lead over the strongest other caller on the channel. |
+| Lightning | Strength of the current strike in dBm. |
+
+Quality still drives the sound. None of these values changes the voice by itself.
 
 **What changes the quality** — Under the number is a live list of everything helping or hurting the call, redrawn five times a second. It starts from a perfect 1.00, and each line shows its share of quality and its size in dB. Red hurts and green helps. A hundredth of quality is about 0.7 dB.
 
