@@ -227,7 +227,8 @@ class GRAY_RadioRealism
 	float Total;
 	protected vector m_vHeard;
 	protected float m_fHeardMHz;
-	protected int m_iTownVersion;
+	protected float m_fLocalNoise;
+	protected int m_iTownWait = -1;
 	protected static ref array<float> s_aWave;
 
 	//------------------------------------------------------------------------------------------------
@@ -282,18 +283,17 @@ class GRAY_RadioRealism
 		Noise = 0;
 		Air = 0;
 		Static = 0;
-		// A sender outside replication has no local path to work on.
-		bool local = !link.Remote;
-		if (local && (Lobes || everything))
+		// A predicted sender also has a complete local terrain profile.
+		if (Lobes || everything)
 			Lobe = LobeOf(world, link.Path);
-		if (local && (GRAY_RadioSky.Weather || everything))
+		if (GRAY_RadioSky.Weather || everything)
 			Air = link.Path.Soak(mhz, GRAY_RadioSky.Wet);
 		float direct = link.ReceivedDbm;
 		if (GRAY_RadioSky.Weather)
 			direct += Air;
 		if (Lobes)
 			direct += Lobe;
-		if (local && (Bounces || everything))
+		if (Bounces || everything)
 		{
 			if (!Echo)
 				Echo = new GRAY_RadioBounce();
@@ -316,24 +316,28 @@ class GRAY_RadioRealism
 		}
 		if (Noises || everything)
 		{
-			if (mhz != m_fHeardMHz || vector.DistanceSq(rx, m_vHeard) > 100 || m_iTownVersion != GRAY_RadioGroves.Settled)
+			if (mhz != m_fHeardMHz || vector.DistanceSq(rx, m_vHeard) > 100 || (m_iTownWait >= 0 && GRAY_RadioGroves.Ready(m_iTownWait)))
 			{
 				m_vHeard = rx;
 				m_fHeardMHz = mhz;
-				Town = TownAt(world, rx);
-				m_iTownVersion = GRAY_RadioGroves.Settled;
+				Town = TownAt(world, rx, m_iTownWait);
+				m_fLocalNoise = NoiseOf(mhz, Town);
 			}
-			Noise = NoiseOf(mhz, Town);
+			Noise = m_fLocalNoise;
 		}
 		if (GRAY_RadioSky.Storms || everything)
 		{
 			if (!Ear)
 				Ear = new GRAY_RadioStatic();
 			Ear.Listen(mhz, rx);
-			float quiet = Usual(mhz);
-			if (Noises)
-				quiet += Noise;
-			Static = Rise(quiet, Ear.Added());
+			float added = Ear.Added();
+			if (added > 0)
+			{
+				float quiet = Usual(mhz);
+				if (Noises)
+					quiet += Noise;
+				Static = Rise(quiet, added);
+			}
 			if (GRAY_RadioSky.Storms)
 				Pulse = Ear.Crash;
 		}
@@ -371,8 +375,6 @@ class GRAY_RadioRealism
 	// from many sides. Game tuning. No measurement backs these numbers.
 	protected static float SteadyOf(GRAY_FieldLink link)
 	{
-		if (link.Remote)
-			return 3;
 		float blocked = link.TerrainLoss;
 		if (link.Path.UseSite)
 			blocked += link.ExcessLoss - link.Path.SiteGround;
@@ -549,13 +551,16 @@ class GRAY_RadioRealism
 
 	//------------------------------------------------------------------------------------------------
 	// Average town density here and 100 m around.
-	static float TownAt(BaseWorld world, vector at)
+	static float TownAt(BaseWorld world, vector at, out int waitFor = -1)
 	{
+		waitFor = -1;
 		ChimeraWorld chimera = ChimeraWorld.CastFrom(world);
 		if (!chimera)
 			return 0;
 		SoundWorld sound = chimera.GetSoundWorld();
 		GRAY_RadioGroves groves = GRAY_RadioGroves.Get(world, sound);
+		if (groves)
+			groves.Missing = false;
 		float sum;
 		for (int i = 0; i < 9; i++)
 		{
@@ -572,6 +577,8 @@ class GRAY_RadioRealism
 				groves.Read(spot[0], spot[2], forest, city);
 			sum += city;
 		}
+		if (groves && groves.Missing)
+			waitFor = groves.Pending();
 		return sum / 9;
 	}
 

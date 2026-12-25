@@ -2,6 +2,84 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Radio performance audit
+
+25 December 2026, Workbench 1.9.0.42 and one local Peer Tool client on SliderDistance, Everon. The baseline is `6ba7741`. Measurements used the production scripts with temporary instrumentation in a separate addon. They use a millisecond clock and exclude rendering and live microphone audio.
+
+**Decision** — Send a single server-sampled motion report through the existing hardware route, then use the same terrain code on every listener. A dedicated server no longer keeps pending tickets, runs the 250 ms follow loop or samples each recipient's terrain. It still verifies radio access, samples the transmitter's cover, handles native delivery and sends the eligible owner messages. A listen host also runs one listener.
+
+#### Movement outside body replication
+
+Ten 10-second tracks per row, 46 MHz, with a ground receiver and 125 ms reference samples. The flight tracks start 180 m above ground. The turning aircraft starts a 0.45 rad/s turn after two seconds. The old follow column reproduces the 10 m movement test at 250 ms plus mandatory two-second updates. These are idealized motion samples with zero network delay and the same propagation model across all alternatives.
+
+| Transmitter | Hold for 2 s, mean absolute error | Old follow | Prediction | Reports in 100 s |
+| --- | ---: | ---: | ---: | ---: |
+| Walk, 2 m/s | 0.137 dB | 0.137 dB | 0 dB | 100 |
+| Drive, 25 m/s | 1.406 dB | 0.342 dB | 0 dB | 104 |
+| Straight flight, 70 m/s | 0.737 dB | 0.052 dB | 0 dB | 140 |
+| Turning flight, 70 m/s | 0.722 dB | 0.052 dB | 0.027 dB | 190 |
+
+All 3,200 predicted samples agreed with the reference squelch decision. In the straight cases the supplied velocity exactly describes horizontal travel. Actual acceleration and packet timing are less favorable. Early testing found a 21 dB driving error when an update reused the previous road height. Reprojecting the corrected position onto the ground removed it. Over a turn the largest error was 0.85 dB.
+
+Interpolating a full report behind would trail a 70 m/s aircraft by 52.5 m at 750 ms intervals. Predict forward and interpolate only the correction. A separate check covered 108 combinations of set, cover and posture, stale and duplicate timestamps, a stop, a teleport and the 1.25 s prediction limit. With a 125 ms sample age and two isolated dropped reports, the 70 m/s straight-flight replay had a peak position error of 26.25 m. Its largest movement between 125 ms checks was 21.88 m versus a 140 m jump when holding for two seconds.
+
+**Peer Tool** — Two powered PRC-68s on dry ground, 46 MHz. The host sent silent hardware reports through native radio delivery. At 3,150 m the peer lacked the body and measured −165.014 dBm against −165.006 dBm on the host. Three accepted reports were 11–38 ms old. Retuning the recipient to 46.2 MHz or muting the dial prevented the report. Returning to 46 MHz or unmuting restored it. At 257 m the peer used the replicated body. At a simulated age of 2.7 s the absent-body estimate expired and a present body stayed usable. The receiving test injected the observation into a separate field after real hardware delivery. No microphone or voice codec was involved.
+
+#### Server and listener work
+
+| Batch | Elapsed across three runs | Scope |
+| --- | ---: | --- |
+| 1,200 baseline terrain paths | 115–122 ms | Balanced, moving 46 MHz link including the former remote power calculation |
+| 1,200 current terrain paths | 155–167 ms | Same moving geometry, different Play session. The per-path timing was higher. No claim of a faster terrain solver. |
+| 1,200 transmitter snapshots | 8–9 ms | Real standing body and radio outdoors, including cover, motion and hardware lookup |
+| 12,800 receiving dial validations | 41–46 ms | Same real owner and dial, with power, frequency, key and mute checks |
+| One moving predicted link for 20 simulated seconds | 17–22 ms | 800 listener ticks, 27 reports, 160 terrain reads |
+| Four moving predicted links for 20 simulated seconds | 70–72 ms | 800 listener ticks, 108 reports, 640 terrain reads |
+
+The first row used a separate Play session. The remaining rows used the revised client and host. In 5,000 stationary repeats per run there were zero additional terrain reads. Listener batches included observation, path sampling and environmental effects. They exclude network serialization, the final audio bus and rendering. The four-link result averages 0.09 ms per 25 ms control interval. It does not bound the slowest frame. A Workbench check displayed the predicted transmitter, distance, power, sample age, cover and terrain on **Live hardware**.
+
+The old fast-flight case could require four server terrain calculations a second per distant listener. At 64 distant listeners that is 256 calculations/s. Applying the measured median for new paths gives about 25 ms of aggregate script work per second, excluding networking. The new path needs zero server terrain calculations for those recipients. Native routing, eligibility checks and outgoing messages still scale with listeners. Sender snapshots are larger and include game position, even for nearby eligible listeners. See [delivery details and the location tradeoff](RADIO-PROPAGATION.md#distant-listeners).
+
+#### Receiver early exits
+
+Use routing and cached inputs first. Distance alone would drop valid links. In the dry Everon replay at 46 MHz, the same 7.95 km horizontal path (x = 1,850 to 9,800 m, z = 5,400 m) gave −168.09 dBm at 1 W with antennas at 1.5 m and −62.11 dBm with both at 501.5 m. At 5 W the results were −161.10 and −55.12 dBm. The FM threshold is −113 dBm. These are simulated path results, with no live transmission or extra effects. A caller just below squelch can also affect another signal within the 12 dB capture window.
+
+Three paired Workbench runs used the same host frame for each pair, reversing the order on the second pass. Each run covered 800 control ticks at 25 ms intervals with simulated 70 m/s senders and a real receiving PRC-68. The comparison starts with listener prediction already installed. It includes the full receiver loop, diagnostic switches, ranking and envelope, with the final audio writes stubbed. A separate aborted peer join was excluded.
+
+| Active calls | Before | After | Terrain reads before → after |
+| --- | ---: | ---: | ---: |
+| One | 462–524 ms | 457–507 ms | 160 → 160 |
+| Four on one channel | 1,911–2,020 ms | 1,861–2,028 ms | 640 → 640 |
+| Five, beyond mixer capacity | 1,936–2,189 ms | 2–3 ms | 640 → 0 |
+
+The valid-call timing ranges overlap for one and four callers. The Workbench loop read enabled diagnostic effects. The controlled replay below isolates their cost. The clear win is avoiding useless work during bypass. All 800 overflow ticks still selected the original bypass behavior. Receiver cover probes fell from 50 to zero. A retuned dial and mixed frequencies also skipped sampling, while a valid dial with an unknown sender still attempted resolution. Every pair matched on the aggregate received level plus capture lead, fallback count, recovery and idle release.
+
+For 20,000 stationary effect updates, median dry time fell from 116 to 97 ms. At 70% rain the median fell from 115 to 105 ms, with a slower outlier at 138 ms after the change. The dry shortcut still updates the lightning detector. Across 960 comparison steps with frequency, movement, noise switch, reset and diagnostic changes, local noise, rain noise and total dB matched exactly.
+
+#### Cost of optional reflections
+
+A separate trace found all three optional effects enabled in Workbench. Of 1,906–1,966 ms for four moving callers, the effects took 1,822–1,890 ms. The terrain solver alone still completed 240 new paths in 27–28 ms. To separate the effects, the test held the three switches at the combinations below and restored them on return. Same 800 control ticks and 70 m/s motion, Balanced detail, audio writes stubbed. The four-link runs repeated in reverse order.
+
+| Optional effects | One link | Four links | Average per four-link tick |
+| --- | ---: | ---: | ---: |
+| None | 18 ms | 72–83 ms | 0.09–0.10 ms |
+| Flutter and aircraft ground bounce | 22 ms | 81–88 ms | 0.10–0.11 ms |
+| Both plus mountain bounces | 471 ms | 1,919 ms twice | 2.40 ms |
+
+Mountain bounces dominate this moving case. A stationary link can reuse a finished search until either endpoint moves 25 m. Keep this experiment off by default. Before enabling it broadly, compare a shared allowance across callers with the current eight bearings per active link per tick. Check the age of a finished reflection during flight and whether it actually changes the gate or capture winner. The averages above exclude rendering, network traffic and native voice processing.
+
+#### Maps without density data
+
+The earlier [Chernarus result](#modded-maps) was 4–11 s of elapsed queue time for 947 cells on 30 simultaneous paths. It did not measure a frame stall. The old implementation already cached cells. Its synchronous survey, uncapped completed cache and full terrain refreshes while waiting were the problems.
+
+On Everon the original survey took 3–5 ms in one call. Two runs of the revised survey took 80 callbacks each, with 9 ms of total measured work and a 1 ms peak on this machine. Both chose native data. The earlier client and headless counts differed for trees, so platform and streaming coverage still matter.
+
+With both fallback layers forced on Everon, 947 unique cells took 158 callbacks before and 81–82 after. The revised runs used 5–6 ms of work in total, with a peak measured slice of 1 ms, and finished in 318–325 ms of elapsed Workbench time. The 1.75 km path submitted first got its cover in 3–4 callbacks (21–29 ms). It applied 3.87 dB of cover, matching a fresh calculation exactly. It scanned terrain once instead of twice. Reading those cells again queued nothing. A separate overflow test capped the queue at 1,024, evicted the oldest completed cells and held both density tables at 8,192 completed entries.
+
+This is a controlled fallback test on Everon. Its wall time cannot predict frame time on Chernarus. At one callback per frame, 82 callbacks would span about 2.7 s at 30 fps, and the first four would span about 133 ms. Heavy cells can take more callbacks.
+
+**Remaining risks** — Profile network bytes and frame percentiles with many real listeners, especially near a moving speaker. Compare client tree counts on Chernarus and Arghandab with actual streamed assets. Test aircraft turning behind ridges with real latency. Building destruction still queries nearby buildings after a collapse and revisits the accumulated damage list. Measure a barrage separately before changing that system.
+
 ### Radio realism review
 
 25 December 2026, Workbench 1.9.0.42, SliderDistance on Everon. A temporary test addon ran the production signal and receiver code on virtual endpoints. No player moved into water. Results below describe signal calculations and control values. Live audio, network handoff and performance under load are separate checks.
@@ -55,7 +133,7 @@ A client that joined after the first 15 fell received the same 25 cells as the s
 
 ### Fast vehicles and helicopters
 
-A speaker whose body is not streamed to the listener is estimated by the server. That estimate used to refresh only with the sender's 2 s report. The server now repeats it as either end moves. This headless replay compares held values with a fresh calculation on 24 random tracks of 10 s each on Everon, 46 MHz, listener standing, starting 0.6–4 km apart:
+This historical trial used server estimates for distant speakers. See the [performance audit](#radio-performance-audit) for the replacement. That estimate used to refresh only with the sender's 2 s report. The server in this trial repeated it as either end moved. This headless replay compares held values with a fresh calculation on 24 random tracks of 10 s each on Everon, 46 MHz, listener standing, starting 0.6–4 km apart:
 
 | Speaker | Mean / 95th percentile error, every 2 s | Now | Wrong squelch state, before → now | Answers per second |
 | --- | --- | --- | --- | --- |
@@ -173,7 +251,7 @@ Earth curvature, weather, lightning and background noise are on by default in Si
 
 FM ignores pulses well below the signal, so lightning spoils weak calls and leaves strong ones alone. A strike cannot open or close the squelch.
 
-Clients read the game's weather and lightning. Added storm strikes use the shared server clock. The server includes refraction and wet terrain when estimating [distant callers](RADIO-PROPAGATION.md#distant-listeners). The receiver adds local noise and crackle.
+Clients read the game's weather and lightning. Added storm strikes use the shared server clock. The listener now applies refraction, wet terrain, local noise and crackle on both replicated and [predicted paths](RADIO-PROPAGATION.md#distant-listeners).
 
 **Left out on purpose**
 

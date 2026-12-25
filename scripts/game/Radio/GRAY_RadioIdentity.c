@@ -1,38 +1,196 @@
-// The remote character's GetTransmitRadio() is empty on the receiving host.
-// Reuse native delivery for a small equipment hint. It cannot start playback.
+// One server sample per transmission report. Only the owning controller of a
+// native, eligible receiving dial gets the snapshot. It cannot start playback.
 class GRAY_HardwareMessage : GRAY_RelayMessage
 {
-	int Model;
-	bool Rack;
 	BaseTransceiver Source;
+	IEntity Body;
+	vector Position;
+	vector Velocity;
+	WorldTimestamp Stamp;
+	int Equipment;
+	protected bool m_bSampled;
 
+	//------------------------------------------------------------------------------------------------
+	protected void Sample()
+	{
+		m_bSampled = true;
+		Position = Body.GetOrigin();
+		Velocity = GRAY_HardwareHint.Speed(Body);
+		ChimeraWorld world = GetGame().GetWorld();
+		Stamp = world.GetServerTimestamp();
+		float height = GRAY_FieldLink.Height(Body);
+		GRAY_RadioCover cover = new GRAY_RadioCover();
+		cover.Probe(Body, Position + Vector(0, height, 0), true);
+		Equipment = GRAY_HardwareHint.Pack(GRAY_RadioHardware.Resolve(Source), GRAY_VehicleEndpoint.From(Source) != null, cover.State, height, Body.GetYawPitchRoll()[0]);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override protected void Forward(SCR_PlayerController pc, RplId receiverId, int index, int freq)
 	{
-		pc.GRAY_ForwardHardware(Sender, receiverId, index, freq, Model, Rack, Source);
+		if (!Body || !Source || Source.GetFrequency() != freq || !Source.GetRadio() || !Source.GetRadio().IsPowered())
+			return;
+		if (!m_bSampled)
+			Sample();
+		pc.GRAY_ForwardHardware(this, receiverId, index, freq);
 	}
 }
 
+// Short-lived listener state. Keep the old prediction only long enough to
+// blend away the error at a new sample. Never integrate from a predicted point.
 class GRAY_HardwareHint
 {
+	static const int LIFE = 2500;
+	static const int HORIZON = 1250;
+	static const int BLEND = 250;
 	int Sender;
 	BaseTransceiver Dial;
 	int KHz;
 	int Model;
 	bool Rack;
 	float Expires;
-	int Ticket;
-	bool HasPower;
-	float PowerExpires;
-	float Dbm;
 	int TxCover;
+	float Height;
+	float Yaw;
+	float Sampled;
+	vector Velocity;
+	protected vector m_vPosition;
+	protected vector m_vError;
+	protected float m_fReceived;
+	protected float m_fGround;
+	protected bool m_bGroundKnown;
+	protected WorldTimestamp m_Stamp;
+
+	//------------------------------------------------------------------------------------------------
+	static vector Speed(IEntity body)
+	{
+		IEntity vehicle = CompartmentAccessComponent.GetVehicleIn(body);
+		if (vehicle)
+			body = vehicle;
+		Physics physics = body.GetPhysics();
+		if (physics)
+		{
+			vector velocity = physics.GetVelocity();
+			float speedSq = velocity.LengthSq();
+			if (speedSq >= 0.04 && speedSq <= 350 * 350)
+				return velocity;
+		}
+		return vector.Zero;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The RPC has eight argument slots. Use one integer for the equipment
+	// and antenna pose. Heading is only needed when both soldiers are prone.
+	static int Pack(int model, bool rack, int cover, float height, float yaw)
+	{
+		int state = model | (cover << 4);
+		if (rack)
+			state |= 8;
+		if (height < 0.5)
+		{
+			int degrees = Math.Round(yaw + 360);
+			state |= 128 | (degrees << 9);
+		}
+		else if (height < 1.5)
+			state |= 256;
+		return state;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool Report(float elapsed, vector previous, vector velocity, vector position, vector speed)
+	{
+		if (elapsed >= 2000)
+			return true;
+		if (elapsed < 500)
+			return false;
+		// Leave a lost-report margin on aircraft without a per-listener timer.
+		if (elapsed >= 750 && speed.LengthSq() >= 1600)
+			return true;
+		if (elapsed >= 1000 && speed.LengthSq() > 0)
+			return true;
+		vector expected = previous + velocity * (elapsed * 0.001);
+		return vector.DistanceSq(expected, position) >= 9 || vector.DistanceSq(velocity, speed) >= 9;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Accept(int freq, int equipment, vector position, vector speed, WorldTimestamp stamp, float now, float delay)
+	{
+		bool same = KHz == freq && now < Expires;
+		if (delay >= LIFE || (now < Expires && !stamp.Greater(m_Stamp)))
+			return false;
+		m_Stamp = stamp;
+		KHz = freq;
+		Model = equipment & 7;
+		Rack = (equipment & 8) != 0;
+		TxCover = (equipment >> 4) & 7;
+		Height = 1.5;
+		if (equipment & 128)
+			Height = 0.38;
+		else if (equipment & 256)
+			Height = 1.05;
+		int heading = equipment >> 9;
+		Yaw = heading - 360;
+		Update(position, speed, now, Math.Max(delay, 0), same);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Update(vector position, vector speed, float now, float delay, bool smooth)
+	{
+		vector old;
+		if (smooth)
+			old = Predict(now);
+		m_vPosition = position;
+		Velocity = speed;
+		m_fReceived = now;
+		Sampled = now - delay;
+		Expires = Sampled + LIFE;
+		m_bGroundKnown = false;
+		m_vError = vector.Zero;
+		if (!smooth)
+			return;
+		vector error = old - Predict(now);
+		// Avoid tracing an invented journey after a respawn or teleport.
+		if (error.LengthSq() <= 40 * 40)
+			m_vError = error;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	vector Predict(float now)
+	{
+		float seconds = Math.Clamp(now - Sampled, 0, HORIZON) * 0.001;
+		float blend = Math.Clamp(1 - (now - m_fReceived) / BLEND, 0, 1);
+		return m_vPosition + Velocity * seconds + m_vError * blend;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Keep a walking or driving radio at the same height above the local
+	// ground. Aircraft and raised structures retain their actual elevation.
+	vector Locate(BaseWorld world, float now)
+	{
+		vector position = Predict(now);
+		if (position == m_vPosition)
+			return position;
+		if (!m_bGroundKnown)
+		{
+			m_fGround = m_vPosition[1] - world.GetSurfaceY(m_vPosition[0], m_vPosition[2]);
+			m_bGroundKnown = true;
+		}
+		if (Math.AbsFloat(m_fGround) <= 2 && Math.AbsFloat(Velocity[1]) < 8)
+			position[1] = world.GetSurfaceY(position[0], position[2]) + m_fGround;
+		return position;
+	}
 }
 
 modded class SCR_VoNComponent
 {
 	protected BaseTransceiver m_GRAYPublished;
-	protected float m_GRAYNextReport;
+	protected float m_GRAYNextCheck;
+	protected float m_GRAYSentAt;
 	protected int m_GRAYReportedKHz;
+	protected vector m_vGRAYOrigin;
+	protected vector m_vGRAYSpeed;
 
+	//------------------------------------------------------------------------------------------------
 	override protected event void OnCapture(BaseTransceiver transmitter)
 	{
 		super.OnCapture(transmitter);
@@ -40,58 +198,32 @@ modded class SCR_VoNComponent
 			return;
 		float now = GetGame().GetWorld().GetWorldTime();
 		int freq = transmitter.GetFrequency();
-		if (now < m_GRAYNextReport && transmitter == m_GRAYPublished && freq == m_GRAYReportedKHz)
+		bool same = transmitter == m_GRAYPublished && freq == m_GRAYReportedKHz;
+		if (same && now < m_GRAYNextCheck)
 			return;
-		m_GRAYNextReport = now + 2000;
-		m_GRAYPublished = transmitter;
-		m_GRAYReportedKHz = freq;
+		m_GRAYNextCheck = now + 250;
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!pc || !pc.GetControlledEntity() || pc.GetControlledEntity().FindComponent(SCR_VoNComponent) != this)
 			return;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(transmitter);
 		if (endpoint && !endpoint.m_bRack)
 			return;
+		IEntity body = pc.GetControlledEntity();
+		vector at = body.GetOrigin();
+		vector speed = GRAY_HardwareHint.Speed(body);
+		if (same && !GRAY_HardwareHint.Report(now - m_GRAYSentAt, m_vGRAYOrigin, m_vGRAYSpeed, at, speed))
+			return;
+		m_GRAYPublished = transmitter;
+		m_GRAYReportedKHz = freq;
+		m_GRAYSentAt = now;
+		m_vGRAYOrigin = at;
+		m_vGRAYSpeed = speed;
 		pc.GRAY_ReportHardware(transmitter);
-	}
-}
-
-// One short-lived request per actual native delivery. The first answer uses it
-// up, then the server repeats the answer only while an endpoint moves fast. Retain
-// server-side references so a retune, transfer or respawn invalidates it.
-class GRAY_PowerRequest
-{
-	int Ticket;
-	float Expires;
-	IEntity SourceBody;
-	IEntity Listener;
-	SCR_PlayerController Recipient;
-	BaseTransceiver Source;
-	BaseTransceiver Receiver;
-	int Sender;
-	int KHz;
-	int Model;
-	bool Rack;
-	// Follow-up state, see GRAY_FollowPower.
-	float Until;
-	bool Queued;
-	vector SourceAt;
-	vector ListenerAt;
-
-	// Metres both ends have moved since the last answer.
-	float Moved()
-	{
-		if (!SourceBody || !Listener)
-			return 0;
-		return vector.Distance(SourceBody.GetOrigin(), SourceAt) + vector.Distance(Listener.GetOrigin(), ListenerAt);
 	}
 }
 
 modded class SCR_PlayerController
 {
-	protected int m_GRAYSerial;
-	protected ref array<ref GRAY_PowerRequest> m_GRAYPending;
-	protected ref GRAY_FieldLink m_GRAYRemoteLink;
-	protected ref GRAY_RelayBudget m_GRAYRemoteRate;
 	protected float m_GRAYNextHardware;
 	protected ref GRAY_RelayBudget m_GRAYHardwareReturns;
 
@@ -142,14 +274,14 @@ modded class SCR_PlayerController
 			return;
 		GRAY_HardwareMessage message = new GRAY_HardwareMessage();
 		message.Source = dial;
-		message.Model = GRAY_RadioHardware.Resolve(dial);
-		message.Rack = GRAY_VehicleEndpoint.From(dial) != null;
+		message.Body = GetControlledEntity();
 		message.Sender = GetPlayerId();
 		message.SetEncryptionKey(dial.GetRadio().GetEncryptionKey());
 		dial.BeginTransmission(message);
 	}
 
-	void GRAY_ForwardHardware(int sender, RplId receiverId, int index, int freq, int model, bool rack, BaseTransceiver source)
+	//------------------------------------------------------------------------------------------------
+	void GRAY_ForwardHardware(GRAY_HardwareMessage message, RplId receiverId, int index, int freq)
 	{
 		if (!Replication.IsServer())
 			return;
@@ -157,37 +289,18 @@ modded class SCR_PlayerController
 			m_GRAYHardwareReturns = new GRAY_RelayBudget();
 		if (!m_GRAYHardwareReturns.Admit(GetGame().GetWorld().GetWorldTime(), 1))
 			return;
-		if (this == GetGame().GetPlayerController())
-		{
-			RpcDo_GRAYHardware(sender, receiverId, index, freq, model, rack, 0);
-			return;
-		}
 		BaseTransceiver rx = GRAY_OwnedDial(receiverId, index, freq);
-		if (!rx || rx.IsMuted() || !source)
+		if (!rx || rx.IsMuted() || rx.GetRadio().GetEncryptionKey() != message.Source.GetRadio().GetEncryptionKey())
 			return;
-		if (!m_GRAYPending)
-			m_GRAYPending = {};
-		if (m_GRAYPending.Count() >= 8)
-			m_GRAYPending.RemoveOrdered(0);
-		GRAY_PowerRequest req = new GRAY_PowerRequest();
-		m_GRAYSerial++;
-		req.Ticket = m_GRAYSerial;
-		req.Expires = GetGame().GetWorld().GetWorldTime() + 900;
-		req.SourceBody = GetGame().GetPlayerManager().GetPlayerControlledEntity(sender);
-		req.Listener = GetControlledEntity();
-		req.Recipient = SCR_PlayerController.Cast(this);
-		req.Source = source;
-		req.Receiver = rx;
-		req.Sender = sender;
-		req.KHz = freq;
-		req.Model = model;
-		req.Rack = rack;
-		m_GRAYPending.Insert(req);
-		Rpc(RpcDo_GRAYHardware, sender, receiverId, index, freq, model, rack, req.Ticket);
+		if (this == GetGame().GetPlayerController())
+			RpcDo_GRAYHardware(message.Sender, receiverId, index, freq, message.Equipment, message.Position, message.Velocity, message.Stamp);
+		else
+			Rpc(RpcDo_GRAYHardware, message.Sender, receiverId, index, freq, message.Equipment, message.Position, message.Velocity, message.Stamp);
 	}
 
+	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
-	protected void RpcDo_GRAYHardware(int sender, RplId receiverId, int index, int freq, int model, bool rack, int ticket)
+	protected void RpcDo_GRAYHardware(int sender, RplId receiverId, int index, int freq, int equipment, vector position, vector speed, WorldTimestamp stamp)
 	{
 		SCR_PlayerController listener = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!listener || this != listener || listener.GRAY_IsVoiceBlocked(sender))
@@ -196,10 +309,8 @@ modded class SCR_PlayerController
 		if (!dial || dial.IsMuted())
 			return;
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
-		if (!slider || !slider.GRAY_Hardware(sender, dial, freq, model, rack, ticket))
-			return;
-		if (ticket && !GetGame().GetPlayerManager().GetPlayerControlledEntity(sender))
-			Rpc(RpcAsk_GRAYPower, ticket);
+		if (slider)
+			slider.GRAY_Hardware(sender, dial, freq, equipment, position, speed, stamp);
 	}
 
 	protected bool GRAY_StillOwned(BaseTransceiver dial, IEntity body, int freq)
@@ -211,165 +322,5 @@ modded class SCR_PlayerController
 			owner = owner.GetParent();
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
 		return owner && (!endpoint || (endpoint.m_bRack && endpoint.Allowed(body)));
-	}
-
-	[RplRpc(RplChannel.Unreliable, RplRcver.Server)]
-	protected void RpcAsk_GRAYPower(int ticket)
-	{
-		if (!Replication.IsServer() || !m_GRAYPending)
-			return;
-		for (int i = m_GRAYPending.Count() - 1; i >= 0; i--)
-		{
-			GRAY_PowerRequest req = m_GRAYPending[i];
-			if (req.Ticket != ticket)
-				continue;
-			m_GRAYPending.RemoveOrdered(i);
-			float now = GetGame().GetWorld().GetWorldTime();
-			if (!m_GRAYRemoteRate)
-				m_GRAYRemoteRate = new GRAY_RelayBudget();
-			if (!m_GRAYRemoteRate.Admit(now, 1, false, 4, 4))
-				return;
-			SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
-			if (mode)
-				mode.GRAY_QueuePower(req);
-			return;
-		}
-	}
-
-	void GRAY_ResolvePower(GRAY_PowerRequest req)
-	{
-		if (!Replication.IsServer() || !req || req.Recipient != this)
-			return;
-		float now = GetGame().GetWorld().GetWorldTime();
-		if (now >= req.Expires || req.Listener != GetControlledEntity() || req.SourceBody != GetGame().GetPlayerManager().GetPlayerControlledEntity(req.Sender))
-			return;
-		if (!GRAY_StillOwned(req.Receiver, req.Listener, req.KHz) || !GRAY_StillOwned(req.Source, req.SourceBody, req.KHz) || req.Receiver.IsMuted())
-			return;
-		string key = req.Receiver.GetRadio().GetEncryptionKey();
-		if (key == GRAY_SpectatorVoice.KEY || key != req.Source.GetRadio().GetEncryptionKey())
-			return;
-		if (!m_GRAYRemoteLink)
-			m_GRAYRemoteLink = new GRAY_FieldLink();
-		GRAY_FieldLink link = m_GRAYRemoteLink;
-		link.TxModel = req.Model;
-		link.TxRack = req.Rack;
-		link.Dial = req.Receiver;
-		link.RxRack = GRAY_VehicleEndpoint.From(req.Receiver) != null;
-		link.KHz = req.KHz;
-		// Establish the same refraction as a locally measured call.
-		GRAY_RadioSky.Update(req.Listener.GetWorld(), req.Listener.GetOrigin());
-		link.Measure(req.SourceBody, req.Listener, 0, now);
-		if (!link.Ready)
-			return;
-		Rpc(RpcDo_GRAYPower, req.Ticket, link.RemotePowerDbm(), link.Transmitter.State);
-		req.SourceAt = req.SourceBody.GetOrigin();
-		req.ListenerAt = req.Listener.GetOrigin();
-		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
-		if (mode)
-			mode.GRAY_FollowPower(req, now);
-	}
-
-	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
-	protected void RpcDo_GRAYPower(int ticket, float dbm, int txCover)
-	{
-		if (this != GetGame().GetPlayerController() || !GetControlledEntity())
-			return;
-		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
-		if (slider)
-			slider.GRAY_RemotePower(ticket, dbm, txCover);
-	}
-}
-
-// Limit synchronous terrain work across ALL recipients of a transmission.
-// No recurring timer when idle. Drop stale work rather than retaining it.
-modded class SCR_BaseGameMode
-{
-	protected ref array<ref GRAY_PowerRequest> m_GRAYPowerQueue;
-	// A sender reports every 2 s while talking. A helicopter covers 140 m in that
-	// time, so repeat the estimate between reports once the ends move this far.
-	static const float GRAY_FOLLOW_STEP = 10;
-	static const int GRAY_FOLLOW_MS = 250;
-	static const int GRAY_FOLLOW_LIFE = 2200;
-	protected ref array<ref GRAY_PowerRequest> m_aGRAYFollow = {};
-	int m_iGRAYFollowed;
-
-	//------------------------------------------------------------------------------------------------
-	void GRAY_FollowPower(notnull GRAY_PowerRequest req, float now)
-	{
-		if (req.Until > 0)
-			return;
-		req.Until = now + GRAY_FOLLOW_LIFE;
-		// A newer report from the same sender replaces the old one.
-		for (int i = m_aGRAYFollow.Count() - 1; i >= 0; i--)
-		{
-			GRAY_PowerRequest old = m_aGRAYFollow[i];
-			if (old.Recipient == req.Recipient && old.Sender == req.Sender && old.Receiver == req.Receiver)
-				m_aGRAYFollow.Remove(i);
-		}
-		m_aGRAYFollow.Insert(req);
-		if (m_aGRAYFollow.Count() == 1)
-			GetGame().GetCallqueue().CallLater(GRAY_CheckFollow, GRAY_FOLLOW_MS, false);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void GRAY_CheckFollow()
-	{
-		if (SCR_BaseGameMode.GRAY_FeatureOwner() != this || !Replication.IsServer())
-		{
-			m_aGRAYFollow.Clear();
-			return;
-		}
-		float now = GetWorld().GetWorldTime();
-		for (int i = m_aGRAYFollow.Count() - 1; i >= 0; i--)
-		{
-			GRAY_PowerRequest req = m_aGRAYFollow[i];
-			if (now >= req.Until || !req.Recipient || !req.SourceBody || !req.Listener)
-			{
-				m_aGRAYFollow.Remove(i);
-				continue;
-			}
-			// Leave half the queue for first answers. A skipped one is retried.
-			if (req.Queued || req.Moved() < GRAY_FOLLOW_STEP || (m_GRAYPowerQueue && m_GRAYPowerQueue.Count() >= 64))
-				continue;
-			req.Expires = Math.Min(now + 900, req.Until);
-			req.Queued = true;
-			m_iGRAYFollowed++;
-			GRAY_QueuePower(req);
-		}
-		if (!m_aGRAYFollow.IsEmpty())
-			GetGame().GetCallqueue().CallLater(GRAY_CheckFollow, GRAY_FOLLOW_MS, false);
-	}
-
-
-	void GRAY_QueuePower(GRAY_PowerRequest req)
-	{
-		if (!Replication.IsServer())
-			return;
-		if (!m_GRAYPowerQueue)
-			m_GRAYPowerQueue = {};
-		if (m_GRAYPowerQueue.Count() >= 128)
-			return;
-		m_GRAYPowerQueue.Insert(req);
-		if (m_GRAYPowerQueue.Count() == 1)
-			GetGame().GetCallqueue().CallLater(GRAY_DrainPower, 0, false);
-	}
-
-	protected void GRAY_DrainPower()
-	{
-		if (SCR_BaseGameMode.GRAY_FeatureOwner() != this || !Replication.IsServer())
-		{
-			m_GRAYPowerQueue.Clear();
-			return;
-		}
-		for (int i = 0; i < 6 && !m_GRAYPowerQueue.IsEmpty(); i++)
-		{
-			GRAY_PowerRequest req = m_GRAYPowerQueue[0];
-			m_GRAYPowerQueue.RemoveOrdered(0);
-			req.Queued = false;
-			if (req.Recipient)
-				req.Recipient.GRAY_ResolvePower(req);
-		}
-		if (!m_GRAYPowerQueue.IsEmpty())
-			GetGame().GetCallqueue().CallLater(GRAY_DrainPower, 1, false);
 	}
 }

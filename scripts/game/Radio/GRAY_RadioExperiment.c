@@ -9,12 +9,12 @@ class GRAY_RadioCover : InteriorRequestCallback
 	static const int ROOF = 3;
 	static const int EXPOSED = 4;
 	static const int UNKNOWN = 5;
-	// Walls needed around a dedicated-server probe before it counts as a room.
+	// Walls needed around a synchronous transmitter probe to count as a room.
 	static const int WALLS = 6;
 	int State;
 
 	//------------------------------------------------------------------------------------------------
-	void Probe(IEntity body, vector antenna)
+	void Probe(IEntity body, vector antenna, bool immediate = false)
 	{
 		ChimeraWorld world = ChimeraWorld.CastFrom(body.GetWorld());
 		if (!world)
@@ -34,8 +34,8 @@ class GRAY_RadioCover : InteriorRequestCallback
 				return;
 			}
 		}
-		// The engine answers "outdoors" everywhere on a dedicated server.
-		if (RplSession.Mode() == RplMode.Dedicated)
+		// A server snapshot needs the answer before native forwarding finishes.
+		if (immediate || RplSession.Mode() == RplMode.Dedicated)
 		{
 			State = OUTSIDE;
 			if (Walls(world, antenna, body) >= WALLS)

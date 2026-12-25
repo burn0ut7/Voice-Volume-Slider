@@ -73,7 +73,7 @@ class GRAY_RadioPath
 	protected ref array<float> m_aCity = {};
 	protected int m_iCover;
 	protected int m_iRubble;
-	// Groves revision this path is waiting on, or -1.
+	// Last density cell this path needs, or -1 if complete.
 	protected int m_iGroves = -1;
 	// Share of each half of the path over sea and over lakes or rivers.
 	protected float m_fTxSea;
@@ -94,11 +94,32 @@ class GRAY_RadioPath
 
 	//------------------------------------------------------------------------------------------------
 	// Use only horizontal movement to invalidate the sampled profile.
-	bool NeedsTerrain(vector start, vector end, int limit, float tolerance = 1)
+	bool NeedsTerrain(vector start, vector end, int limit, float tolerance = 1, bool includeCover = true)
 	{
 		start[1] = 0;
 		end[1] = 0;
-		return limit != m_iLimit || m_iRubble != GRAY_RadioRubble.Version || (m_iGroves >= 0 && m_iGroves != GRAY_RadioGroves.Settled) || vector.DistanceSq(start, m_vStart) >= tolerance * tolerance || vector.DistanceSq(end, m_vEnd) >= tolerance * tolerance;
+		return limit != m_iLimit || (includeCover && CoverChanged()) || vector.DistanceSq(start, m_vStart) >= tolerance * tolerance || vector.DistanceSq(end, m_vEnd) >= tolerance * tolerance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool CoverChanged()
+	{
+		return UseSite && (m_iRubble != GRAY_RadioRubble.Version || (m_iGroves >= 0 && GRAY_RadioGroves.Ready(m_iGroves)));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A density result or a collapsed building changes the cover layer only.
+	// Keep the existing terrain, water samples and ridge geometry.
+	bool RefreshCover(BaseWorld world)
+	{
+		if (!CoverChanged())
+			return false;
+		m_iRubble = GRAY_RadioRubble.Version;
+		m_iGroves = -1;
+		HasCover = false;
+		SampleCover(world, Step * Segments);
+		Obstruct();
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -273,7 +294,7 @@ class GRAY_RadioPath
 				HasCover = true;
 		}
 		if (groves && groves.Missing)
-			m_iGroves = GRAY_RadioGroves.Settled;
+			m_iGroves = groves.Pending();
 		// Buildings that fell since the map was made.
 		if (HasCover && GRAY_RadioRubble.Any())
 		{

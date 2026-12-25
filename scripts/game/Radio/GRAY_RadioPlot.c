@@ -108,8 +108,8 @@ class GRAY_RadioPlot
 			Text(18, 44, string.Format("TX %1    %2 mW    /    RX %3    %4 MHz", GRAY_RadioHardware.Label(row.TxModel), row.PowerMW, GRAY_RadioHardware.Label(row.RxModel), row.KHz * 0.001));
 			if (row.Remote)
 			{
-				Text(18, 74, string.Format("Server path    %1 dBm    cover %2 dB", row.ReceivedDbm.ToString(-1, 1), row.BuildingLoss), BLUE);
-				Text(18, 104, "Sender outside local replication", MUTED);
+				Text(18, 74, string.Format("Predicted TX    %1 m    %2 dBm", Math.Round(row.Path.Distance), row.ReceivedDbm.ToString(-1, 1)), BLUE);
+				Text(18, 104, string.Format("Sample %1 ms    terrain %2 dB    cover %3 dB", Math.Round(row.SampleAge), row.TerrainLoss.ToString(-1, 1), row.BuildingLoss), MUTED);
 				Text(18, 132, string.Format("Native %1    link %2    bus %3", row.Native.ToString(-1, 3), row.Quality(field.Response.Digital).ToString(-1, 3), field.Response.Input.ToString(-1, 3)), OPEN);
 			}
 			else if (row.Ready)
@@ -121,7 +121,7 @@ class GRAY_RadioPlot
 			else
 				Text(18, 95, "Path unavailable    /    envelope bypassed", CLOSED);
 			Text(18, 164, string.Format("Intervals %1    scans %2    bypass %3    errors %4", row.Path.Segments, field.Scans, field.Fallback, field.Meter.Failed), MUTED);
-			if (row.Ready && !row.Remote)
+			if (row.Ready)
 				Text(18, 194, string.Format("AGL   TX %1 m   RX %2 m    height %3 dB", row.TxAGL.ToString(-1, 1), row.RxAGL.ToString(-1, 1), row.HeightGain.ToString(-1, 1)), BLUE);
 			if (!row.TxModel)
 				Text(18, 227, "TX unconfirmed    /    using 1 W reference", GOLD);

@@ -96,8 +96,9 @@ modded class SCR_BaseGameMode
 		if (SCR_Global.IsEditMode())
 			return;
 		GRAY_LoadRubble();
-		// Sampled while the world settles, not on the first transmission.
-		GetGame().GetCallqueue().CallLater(GRAY_SampleGroves, 2000, false);
+		// Only listeners use density data. No startup survey on a dedicated host.
+		if (RplSession.Mode() != RplMode.Dedicated)
+			GetGame().GetCallqueue().CallLater(GRAY_SampleGroves, 2000, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -107,7 +108,6 @@ modded class SCR_BaseGameMode
 		if (!world)
 			return;
 		GRAY_RadioGroves.Get(world, world.GetSoundWorld());
-		PrintFormat("GRAY radio cover: %1", GRAY_RadioGroves.State());
 	}
 
 	//------------------------------------------------------------------------------------------------

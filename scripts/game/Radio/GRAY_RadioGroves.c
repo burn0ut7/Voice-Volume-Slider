@@ -19,38 +19,51 @@ class GRAY_RadioGroves
 	// woods and poor ones under 0.4. Towns are small, so their sample is rougher.
 	static const float WOODS_TRUST = 0.6;
 	static const float TOWN_TRUST = 0.25;
-	static const int PER_FRAME = 6;
-	// Waiting paths resample this often while a long queue is counted.
-	static const int BATCH = 120;
-	static const int MAX_QUEUE = 4096;
-	// Paths that crossed uncounted ground resample when this changes.
-	static int Settled;
+	// One callback at a time. Stop at the next millisecond clock tick, or
+	// after twelve points even when the map is very cheap to read.
+	static const int PER_FRAME = 12;
+	static const int MAX_QUEUE = 1024;
+	static const int MAX_CELLS = 8192;
 	protected static ref GRAY_RadioGroves s_Instance;
 	protected BaseWorld m_World;
+	protected SoundWorld m_Sound;
 	protected ref map<int, float> m_mWoods = new map<int, float>();
 	protected ref map<int, float> m_mTown = new map<int, float>();
+	protected ref array<int> m_aCache = {};
 	protected ref array<int> m_aQueue = {};
 	protected int m_iNext;
-	protected int m_iBatch;
+	protected int m_iCounted;
+	protected int m_iSurvey;
 	protected int m_iTrees;
 	protected float m_fBuilt;
+	protected vector m_vMin;
+	protected vector m_vMax;
+	protected float m_fSea;
+	protected float m_fMapWoods, m_fMapTown, m_fRealWoods, m_fRealTown;
 	protected string m_sSample;
 	bool Woods;
 	bool Town;
-	// Set when Read meets uncounted ground.
 	bool Missing;
 
 	//------------------------------------------------------------------------------------------------
-	// Null when the engine's map can be used as it is.
+	// A dedicated server never listens. Let clients use the native densities
+	// immediately while checking this world in small, asynchronous slices.
 	static GRAY_RadioGroves Get(BaseWorld world, SoundWorld sound)
 	{
+		if (RplSession.Mode() == RplMode.Dedicated)
+			return null;
 		if (!s_Instance || s_Instance.m_World != world)
 		{
 			s_Instance = new GRAY_RadioGroves();
 			s_Instance.m_World = world;
-			s_Instance.Judge(sound);
+			s_Instance.m_Sound = sound;
+			world.GetBoundBox(s_Instance.m_vMin, s_Instance.m_vMax);
+			s_Instance.m_fSea = -float.MAX;
+			if (world.IsOcean())
+				s_Instance.m_fSea = world.GetOceanBaseHeight();
+			GetGame().GetCallqueue().CallLater(s_Instance.Work, 1, false);
 		}
-		if (s_Instance.Woods || s_Instance.Town)
+		if (s_Instance.Woods || s_Instance.Town || s_Instance.m_iSurvey < SAMPLE * SAMPLE)
 			return s_Instance;
 		return null;
 	}
@@ -60,42 +73,43 @@ class GRAY_RadioGroves
 	{
 		if (!s_Instance)
 			return "not sampled";
-		return string.Format("woods=%1 town=%2 cells=%3 queued=%4 %5", s_Instance.Woods, s_Instance.Town, s_Instance.m_mWoods.Count(), s_Instance.m_aQueue.Count() - s_Instance.m_iNext, s_Instance.m_sSample);
+		return string.Format("woods=%1 town=%2 cells=%3 queued=%4 counted=%5 survey=%6 %7", s_Instance.Woods, s_Instance.Town, s_Instance.m_aCache.Count(), s_Instance.m_aQueue.Count() - s_Instance.m_iNext, s_Instance.m_iCounted, s_Instance.m_iSurvey, s_Instance.m_sSample);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Once per world. The points are fixed, so server and clients agree.
-	protected void Judge(SoundWorld sound)
+	// Mark the end of the work this path actually needs. New work behind
+	// it cannot postpone a refresh. Zero means the initial survey.
+	int Pending()
 	{
-		int began = System.GetTickCount();
-		vector mins, maxs, at;
-		m_World.GetBoundBox(mins, maxs);
-		bool ocean = m_World.IsOcean();
-		float level = m_World.GetOceanBaseHeight();
+		return m_iCounted + m_aQueue.Count() - m_iNext;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool Ready(int waitFor)
+	{
+		return s_Instance && s_Instance.m_iSurvey >= SAMPLE * SAMPLE && s_Instance.m_iCounted >= waitFor;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Judge(int point)
+	{
+		int x = point / SAMPLE;
+		int z = point % SAMPLE;
+		vector at;
+		at[0] = m_vMin[0] + (m_vMax[0] - m_vMin[0]) * (x + 0.5) / SAMPLE;
+		at[2] = m_vMin[2] + (m_vMax[2] - m_vMin[2]) * (z + 0.5) / SAMPLE;
+		at[1] = m_World.GetSurfaceY(at[0], at[2]);
+		if (at[1] < m_fSea)
+			return;
+		CountAt(at);
+		m_fRealWoods += WoodsOf(m_iTrees);
+		m_fRealTown += TownOf(m_fBuilt);
+		if (!m_Sound)
+			return;
 		float sea, forest, city, meadow;
-		float mapWoods, mapTown, realWoods, realTown;
-		for (int x = 0; x < SAMPLE; x++)
-		{
-			for (int z = 0; z < SAMPLE; z++)
-			{
-				at[0] = mins[0] + (maxs[0] - mins[0]) * (x + 0.5) / SAMPLE;
-				at[2] = mins[2] + (maxs[2] - mins[2]) * (z + 0.5) / SAMPLE;
-				at[1] = m_World.GetSurfaceY(at[0], at[2]);
-				if (ocean && at[1] < level)
-					continue;
-				CountAt(at);
-				realWoods += WoodsOf(m_iTrees);
-				realTown += TownOf(m_fBuilt);
-				if (!sound)
-					continue;
-				sound.GetMapValuesAtPos(at, sea, forest, city, meadow);
-				mapWoods += forest;
-				mapTown += city;
-			}
-		}
-		Woods = mapWoods < realWoods * WOODS_TRUST;
-		Town = mapTown < realTown * TOWN_TRUST;
-		m_sSample = string.Format("map woods=%1 town=%2 counted woods=%3 town=%4 ms=%5", mapWoods, mapTown, realWoods, realTown, System.GetTickCount(began));
+		m_Sound.GetMapValuesAtPos(at, sea, forest, city, meadow);
+		m_fMapWoods += forest;
+		m_fMapTown += city;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -114,6 +128,11 @@ class GRAY_RadioGroves
 	// Replaces whichever density the map lacks. Uncounted ground reads clear and is queued.
 	void Read(float x, float z, inout float forest, inout float city)
 	{
+		if (m_iSurvey < SAMPLE * SAMPLE)
+		{
+			Missing = true;
+			return;
+		}
 		int column = Math.ClampInt(Math.Floor(x / CELL) + HALF, 0, 2047);
 		int row = Math.ClampInt(Math.Floor(z / CELL) + HALF, 0, 2047);
 		int key = column * 2048 + row;
@@ -127,7 +146,7 @@ class GRAY_RadioGroves
 				m_mWoods.Set(key, -1);
 				m_aQueue.Insert(key);
 				if (m_aQueue.Count() == 1)
-					GetGame().GetCallqueue().CallLater(Work, 0, false);
+					GetGame().GetCallqueue().CallLater(Work, 1, false);
 			}
 		}
 		float town;
@@ -151,32 +170,62 @@ class GRAY_RadioGroves
 	{
 		if (s_Instance != this || GetGame().GetWorld() != m_World)
 			return;
-		for (int i = 0; i < PER_FRAME && m_iNext < m_aQueue.Count(); i++)
+		int began = System.GetTickCount();
+		for (int i = 0; i < PER_FRAME; i++)
 		{
-			int key = m_aQueue[m_iNext];
-			m_iNext++;
-			m_iBatch++;
-			int column = key / 2048;
-			int row = key - column * 2048;
-			vector middle = Vector((column - HALF + 0.5) * CELL, 0, (row - HALF + 0.5) * CELL);
-			middle[1] = m_World.GetSurfaceY(middle[0], middle[2]);
-			CountAt(middle);
-			m_mTown.Set(key, TownOf(m_fBuilt));
-			m_mWoods.Set(key, WoodsOf(m_iTrees));
+			if (m_iSurvey < SAMPLE * SAMPLE)
+			{
+				Judge(m_iSurvey);
+				m_iSurvey++;
+				if (m_iSurvey == SAMPLE * SAMPLE)
+				{
+					Woods = m_fMapWoods < m_fRealWoods * WOODS_TRUST;
+					Town = m_fMapTown < m_fRealTown * TOWN_TRUST;
+					m_sSample = string.Format("map woods=%1 town=%2 counted woods=%3 town=%4", m_fMapWoods, m_fMapTown, m_fRealWoods, m_fRealTown);
+					PrintFormat("GRAY radio cover: %1", State());
+					return;
+				}
+			}
+			else
+			{
+				if (m_iNext >= m_aQueue.Count())
+					break;
+				CountCell(m_aQueue[m_iNext]);
+				m_iNext++;
+			}
+			if (System.GetTickCount(began) > 0)
+				break;
 		}
-		bool done = m_iNext >= m_aQueue.Count();
-		if (done || m_iBatch >= BATCH)
+		if (m_iSurvey < SAMPLE * SAMPLE || m_iNext < m_aQueue.Count())
 		{
-			m_iBatch = 0;
-			Settled++;
-		}
-		if (!done)
-		{
-			GetGame().GetCallqueue().CallLater(Work, 0, false);
+			GetGame().GetCallqueue().CallLater(Work, 1, false);
 			return;
 		}
 		m_aQueue.Clear();
 		m_iNext = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CountCell(int key)
+	{
+		int column = key / 2048;
+		int row = key - column * 2048;
+		vector middle = Vector((column - HALF + 0.5) * CELL, 0, (row - HALF + 0.5) * CELL);
+		middle[1] = m_World.GetSurfaceY(middle[0], middle[2]);
+		CountAt(middle);
+		if (m_aCache.Count() == MAX_CELLS)
+		{
+			int slot = m_iCounted % MAX_CELLS;
+			int old = m_aCache[slot];
+			m_mWoods.Remove(old);
+			m_mTown.Remove(old);
+			m_aCache[slot] = key;
+		}
+		else
+			m_aCache.Insert(key);
+		m_mTown.Set(key, TownOf(m_fBuilt));
+		m_mWoods.Set(key, WoodsOf(m_iTrees));
+		m_iCounted++;
 	}
 
 	//------------------------------------------------------------------------------------------------
