@@ -55,7 +55,8 @@ modded class SCR_VoNComponent
 	}
 }
 
-// One short-lived, single-use response per actual native delivery. Retain
+// One short-lived request per actual native delivery. The first answer uses it
+// up, then the server repeats the answer only while an endpoint moves fast. Retain
 // server-side references so a retune, transfer or respawn invalidates it.
 class GRAY_PowerRequest
 {
@@ -70,6 +71,19 @@ class GRAY_PowerRequest
 	int KHz;
 	int Model;
 	bool Rack;
+	// Follow-up state, see GRAY_FollowPower.
+	float Until;
+	bool Queued;
+	vector SourceAt;
+	vector ListenerAt;
+
+	// Metres both ends have moved since the last answer.
+	float Moved()
+	{
+		if (!SourceBody || !Listener)
+			return 0;
+		return vector.Distance(SourceBody.GetOrigin(), SourceAt) + vector.Distance(Listener.GetOrigin(), ListenerAt);
+	}
 }
 
 modded class SCR_PlayerController
@@ -244,8 +258,14 @@ modded class SCR_PlayerController
 		link.KHz = req.KHz;
 		// Exclude endpoint cover. Apply it once at the listener.
 		link.Measure(req.SourceBody, req.Listener, 0, now);
-		if (link.Ready)
-			Rpc(RpcDo_GRAYPower, req.Ticket, link.ReceivedDbm + link.BuildingLoss, link.Transmitter.State);
+		if (!link.Ready)
+			return;
+		Rpc(RpcDo_GRAYPower, req.Ticket, link.ReceivedDbm + link.BuildingLoss, link.Transmitter.State);
+		req.SourceAt = req.SourceBody.GetOrigin();
+		req.ListenerAt = req.Listener.GetOrigin();
+		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
+		if (mode)
+			mode.GRAY_FollowPower(req, now);
 	}
 
 	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
@@ -264,6 +284,61 @@ modded class SCR_PlayerController
 modded class SCR_BaseGameMode
 {
 	protected ref array<ref GRAY_PowerRequest> m_GRAYPowerQueue;
+	// A sender reports every 2 s while talking. A helicopter covers 140 m in that
+	// time, so repeat the estimate between reports once the ends move this far.
+	static const float GRAY_FOLLOW_STEP = 10;
+	static const int GRAY_FOLLOW_MS = 250;
+	static const int GRAY_FOLLOW_LIFE = 2200;
+	protected ref array<ref GRAY_PowerRequest> m_aGRAYFollow = {};
+	int m_iGRAYFollowed;
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_FollowPower(notnull GRAY_PowerRequest req, float now)
+	{
+		if (req.Until > 0)
+			return;
+		req.Until = now + GRAY_FOLLOW_LIFE;
+		// A newer report from the same sender replaces the old one.
+		for (int i = m_aGRAYFollow.Count() - 1; i >= 0; i--)
+		{
+			GRAY_PowerRequest old = m_aGRAYFollow[i];
+			if (old.Recipient == req.Recipient && old.Sender == req.Sender && old.Receiver == req.Receiver)
+				m_aGRAYFollow.Remove(i);
+		}
+		m_aGRAYFollow.Insert(req);
+		if (m_aGRAYFollow.Count() == 1)
+			GetGame().GetCallqueue().CallLater(GRAY_CheckFollow, GRAY_FOLLOW_MS, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_CheckFollow()
+	{
+		if (SCR_BaseGameMode.GRAY_FeatureOwner() != this || !Replication.IsServer())
+		{
+			m_aGRAYFollow.Clear();
+			return;
+		}
+		float now = GetWorld().GetWorldTime();
+		for (int i = m_aGRAYFollow.Count() - 1; i >= 0; i--)
+		{
+			GRAY_PowerRequest req = m_aGRAYFollow[i];
+			if (now >= req.Until || !req.Recipient || !req.SourceBody || !req.Listener)
+			{
+				m_aGRAYFollow.Remove(i);
+				continue;
+			}
+			// Leave half the queue for first answers. A skipped one is retried.
+			if (req.Queued || req.Moved() < GRAY_FOLLOW_STEP || (m_GRAYPowerQueue && m_GRAYPowerQueue.Count() >= 64))
+				continue;
+			req.Expires = Math.Min(now + 900, req.Until);
+			req.Queued = true;
+			m_iGRAYFollowed++;
+			GRAY_QueuePower(req);
+		}
+		if (!m_aGRAYFollow.IsEmpty())
+			GetGame().GetCallqueue().CallLater(GRAY_CheckFollow, GRAY_FOLLOW_MS, false);
+	}
+
 
 	void GRAY_QueuePower(GRAY_PowerRequest req)
 	{
@@ -289,6 +364,7 @@ modded class SCR_BaseGameMode
 		{
 			GRAY_PowerRequest req = m_GRAYPowerQueue[0];
 			m_GRAYPowerQueue.RemoveOrdered(0);
+			req.Queued = false;
 			if (req.Recipient)
 				req.Recipient.GRAY_ResolvePower(req);
 		}

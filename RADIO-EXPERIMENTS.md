@@ -34,6 +34,23 @@ A client that joined after the first 15 fell received the same 25 cells as the s
 
 **Other mods.** ACRE2 loads the map's terrain file into its native extension once, then recalculates each radio pair as soon as the last result returns and uses the previous result meanwhile. The [Tactical Radio Environment](https://github.com/ZsombiiHUN/tactical-radio-environment) fork (`8b18f0b`) also caches trees and buildings around each antenna for 5 seconds on a 5 m grid, so cut trees show up after that. Neither stores finished paths for a whole map. Network emulators do [precompute path loss](https://webarchive.library.unt.edu/web/20110504131048/http://www.fcc.gov/pshs/docs/clearinghouse/PSHSB-Technique_for_Determining_Radio-signal_Propagation_in_an_Emulated_Wireless_Environment-paper2009.pdf) when node positions are known in advance.
 
+### Fast vehicles and helicopters
+
+A speaker whose body is not streamed to the listener is estimated by the server. That estimate used to refresh only with the sender's 2 s report. The server now repeats it as either end moves. This headless replay compares held values with a fresh calculation on 24 random tracks of 10 s each on Everon, 46 MHz, listener standing, starting 0.6–4 km apart:
+
+| Speaker | Mean / 95th percentile error, every 2 s | Now | Wrong squelch state, before → now | Answers per second |
+| --- | --- | --- | --- | --- |
+| Walking, 2 m/s | 0.10 / 0.41 dB | same | 0% → 0% | 0.5 |
+| Driving, 25 m/s | 0.81 / 3.6 dB | 0.21 / 0.85 dB | 2.7% → 0.7% | 2 |
+| Flying, 70 m/s, 20 m up | 1.40 / 5.0 dB | 0.12 / 0.53 dB | 4.4% → 0.5% | 4 |
+| Flying, 70 m/s, 150 m up | 0.77 / 2.9 dB | 0.06 / 0.29 dB | 1.1% → 0.1% | 4 |
+
+Streamed speakers refresh within 125 ms after 6 m, and a similar replay gave them a mean error of at most 0.12 dB. The replay excludes network delay and the queue.
+
+A dedicated server with two game clients 3.5 km apart confirmed the exchange. The listener got one answer per 2 s while the sender stood still and about four per second while it was moved at 70 m/s. Extra answers stopped when it did. The sender was teleported along the ground, not flown, and its reports were scripted instead of spoken.
+
+Each answer costs one link calculation, about 60 µs. The server handles at most six per frame, and repeats wait while 64 or more are queued. Many listeners on one fast speaker have not been load tested.
+
 ### Single-pass Site model
 
 25 December 2026, Everon, 46 MHz. Same 700 links for every column, 4,200 runs per timing. The previous version is commit `763deb1`. Live calls now walk the terrain once and skip the comparison models, which only the panels need. Woods and town density is read every 30 m, close to the size of its map cells.
