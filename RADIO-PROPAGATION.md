@@ -74,6 +74,8 @@ During reception, one link can refresh per 25 ms control tick. Gameplay terrain 
 
 Both endpoints probe for rooms or occupied vehicle roofs at most once per 400 ms. A room costs 14 dB and a roof 8 dB, capped together at 20 dB. These are gameplay values. Single walls between outdoor players are not traced. The Site model estimates towns and woods by density. An identified external rack uses a provisional 2.6 m height and skips its own roof penalty.
 
+The radio rests closed between calls. The engine can play a packet before the first script tick sees it, so an open resting state let the start and tail of a dead call through. A new call stays silent for up to 750 ms while its sender's position arrives, then bypasses the envelope. A position lost during a call keeps the last treatment for the same time. The game's talker row uses the same decision, with a 400 ms hold so a fading call does not blink. With calls on two dials at once the shared output stays open if either has a signal, so a dead call on the other dial can still be heard.
+
 Movement changes path power on the tuned frequency. Reforger still controls delivery. Paths with less than 2 m of horizontal separation use slant distance, a 1 m loss floor and zero terrain diffraction. Missing geometry without a fresh motion sample and unresolved overlaps bypass the envelope, preserving speech with the carrier off. Check ready and bypass counts before interpreting link quality. A 70 ms packet gap releases the controls at the next control tick. The idle graph defaults to zero carrier. New traffic can reclaim the bus within the 150 ms overlap window.
 
 ### Delivery coverage check

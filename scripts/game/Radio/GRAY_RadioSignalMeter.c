@@ -143,6 +143,22 @@ class GRAY_RadioSignalBus
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A game client rejects control changes until the voice sound is loaded.
+	static bool Load()
+	{
+		return AudioSystem.PlayEventInitialize("{B4C3941EC8B2AD21}sounds/VON/GRAY_Slider.acp");
+	}
+
+	// Close the voice and carrier but keep the receiver tone for the next call.
+	bool Mute()
+	{
+		if (!Load())
+			return false;
+		bool ok = Set(0, "Voice", 0);
+		return Set(1, "Noise", 0) && ok;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool Restore(bool quiet = false)
 	{
 		bool ok = Set(0, "Voice", 1);

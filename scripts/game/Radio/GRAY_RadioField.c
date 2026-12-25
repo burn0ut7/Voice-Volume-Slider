@@ -105,6 +105,8 @@ class GRAY_FieldLink
 	int Reads;
 	bool Ready;
 	bool Remote;
+	float Began;
+	float Shown;
 	float SampleAge;
 	ref GRAY_RadioPath Path = new GRAY_RadioPath();
 	// Path effects and listener noise, separate from the dry link budget.
@@ -296,6 +298,8 @@ class GRAY_FieldLink
 class GRAY_RadioField
 {
 	static const int LIMIT = 4;
+	// How long a call may wait silently for its sender's position, in ms.
+	static const int GRACE = 750;
 	ref array<ref GRAY_FieldLink> Links = {};
 	ref GRAY_RadioSignalMeter Meter = new GRAY_RadioSignalMeter();
 	ref GRAY_RadioResponse Response = new GRAY_RadioResponse();
@@ -307,7 +311,13 @@ class GRAY_RadioField
 	protected float m_Tick;
 	protected int m_Cursor;
 	protected bool m_On;
+	protected bool m_Quiet;
 	protected bool m_Error;
+	protected float m_Plain;
+	protected float m_Retry;
+	protected bool m_Late;
+	// Senders whose position never arrived. Their speech is not held back again.
+	protected ref array<int> m_Unplaced = {};
 	protected GRAY_FieldLink m_Owner;
 	int Cover;
 	float Lead;
@@ -322,13 +332,100 @@ class GRAY_RadioField
 		m_Bus = new GRAY_RadioSignalBus(true, Meter);
 	}
 
+	// Open the radio untreated. Only for voices this field cannot judge.
 	void Clear()
 	{
-		if (m_On && !m_Bus.Restore())
+		if ((m_On || m_Quiet) && !m_Bus.Restore())
 			m_Error = true;
+		m_On = false;
+		m_Quiet = false;
+		m_Owner = null;
+		Collision = false;
+	}
+
+	// The radio's resting state. The engine can play a packet before the first script tick
+	// sees it, so an open bus would let the start and tail of a dead call through.
+	void Hush()
+	{
+		if (m_Error)
+			return;
+		if (!m_Quiet && !m_Bus.Mute())
+		{
+			if (!m_Late)
+				GRAY_VoiceLog.Warn("field.mute", "Radio could not be closed between calls. Retrying");
+			m_Late = true;
+			m_On = false;
+			m_Owner = null;
+			return;
+		}
+		m_Quiet = true;
 		m_On = false;
 		m_Owner = null;
 		Collision = false;
+	}
+
+	protected bool Waiting(GRAY_FieldLink row, float now)
+	{
+		return !row.Ready && now - row.Began < GRACE && !m_Unplaced.Contains(row.Sender);
+	}
+
+	// True when no current call has a usable signal, on any dial.
+	protected bool Dead(float now, bool digital)
+	{
+		foreach (GRAY_FieldLink row : Links)
+		{
+			if (now - row.Last >= 150 || Waiting(row, now))
+				continue;
+			if (!row.Ready || row.Quality(digital) > 0)
+				return false;
+		}
+		return true;
+	}
+
+	// Audio may not be ready when the field starts.
+	void Rest(float now)
+	{
+		if (m_Quiet || m_On || m_Error || now < m_Retry)
+			return;
+		m_Retry = now + 500;
+		Hush();
+	}
+
+	// Vehicle intercom shares the radio output but has no path to model.
+	void Intercom(float now)
+	{
+		if (m_Error)
+			return;
+		m_Plain = now + 150;
+		Busy = true;
+		if (m_Quiet)
+			Clear();
+	}
+
+	// True while this call can be heard. Hold briefly so a fading call does not blink.
+	bool Passes(int sender, BaseTransceiver dial, int freq, float now)
+	{
+		if (m_Error || now < m_Untracked)
+			return true;
+		foreach (GRAY_FieldLink row : Links)
+		{
+			if (row.Sender != sender || row.Dial != dial || row.KHz != freq)
+				continue;
+			// Let the native display time out a finished call that was heard.
+			if (now - row.Last >= 150)
+				return row.Shown > 0;
+			bool open = false;
+			if (m_On && row == m_Owner)
+				open = Response.Open;
+			else if (m_On)
+				open = row.Ready && row.Quality(Response.Digital) > 0 && m_Owner && m_Owner.ReceivedDbm + m_Owner.Real.Power - row.ReceivedDbm - row.Real.Power < 12;
+			else if (!m_Quiet)
+				open = !row.Ready || row.Quality(Response.Digital) > 0;
+			if (open)
+				row.Shown = now;
+			return row.Shown > 0 && now - row.Shown < 400;
+		}
+		return false;
 	}
 
 	// The call now driving the voice, or null while speech passes untreated.
@@ -415,6 +512,8 @@ class GRAY_RadioField
 		entry.Native = Math.Clamp(quality, 0, 1);
 		entry.Ready = false;
 		entry.Remote = false;
+		entry.Shown = 0;
+		entry.Began = now;
 		entry.Last = now;
 		entry.Due = 0;
 	}
@@ -543,9 +642,14 @@ class GRAY_RadioField
 		// Busy even if it reuses a row within the overlap window.
 		if (now - m_LastPacket >= 70)
 		{
-			Clear();
-			Busy = false;
 			Meter.Count(0);
+			if (now < m_Plain)
+			{
+				Clear();
+				return;
+			}
+			Hush();
+			Busy = false;
 			return;
 		}
 		// One shared bus can only process a single receiver and channel.
@@ -564,7 +668,7 @@ class GRAY_RadioField
 				bypass = true;
 		}
 		Meter.Count(active);
-		Busy = active > 0 || now < m_Untracked;
+		Busy = active > 0 || now < m_Untracked || now < m_Plain;
 		if (best && !bypass)
 		{
 			BaseTransceiver dial = best.Dial;
@@ -580,7 +684,15 @@ class GRAY_RadioField
 				if (now >= skipped.Due)
 					skipped.Ready = false;
 			}
-			Clear();
+			if (best)
+			{
+				Sample(body, now);
+				Embellish(body, now);
+			}
+			if (now < m_Untracked || now < m_Plain || !Dead(now, digital))
+				Clear();
+			else
+				Hush();
 			return;
 		}
 		// Establish the sky before computing the first path of a call.
@@ -596,9 +708,10 @@ class GRAY_RadioField
 		// Missing geometry has to get a chance to resolve on every eligible tick.
 		float top = best.ReceivedDbm + best.Real.Power;
 		float next = -10000;
+		GRAY_FieldLink pending;
 		if (!best.Ready)
-			bypass = true;
-		if (active > 1 && !bypass)
+			pending = best;
+		if (active > 1 && !pending)
 		{
 			foreach (GRAY_FieldLink rival : Links)
 			{
@@ -606,7 +719,7 @@ class GRAY_RadioField
 					continue;
 				if (!rival.Ready)
 				{
-					bypass = true;
+					pending = rival;
 					break;
 				}
 				float power = rival.ReceivedDbm + rival.Real.Power;
@@ -620,11 +733,28 @@ class GRAY_RadioField
 					next = Math.Max(next, power);
 			}
 		}
-		if (bypass)
+		if (pending)
 		{
+			// The sender's position usually follows the first packet by one round trip.
+			// A lost position keeps the last treatment for as long.
+			if (Waiting(pending, now))
+			{
+				if (!m_On)
+					Hush();
+				return;
+			}
+			if (!m_Unplaced.Contains(pending.Sender))
+				m_Unplaced.Insert(pending.Sender);
 			Fallback++;
 			Clear();
 			return;
+		}
+		foreach (GRAY_FieldLink placed : Links)
+		{
+			if (!placed.Ready || now - placed.Last >= 150)
+				continue;
+			placed.Began = now;
+			m_Unplaced.RemoveItem(placed.Sender);
 		}
 		if (m_Owner != best || !m_On)
 		{
@@ -633,6 +763,7 @@ class GRAY_RadioField
 			m_Owner = best;
 			m_Tick = now;
 			m_On = true;
+			m_Quiet = false;
 		}
 		if (active > 1 && !Collision)
 			Collisions++;

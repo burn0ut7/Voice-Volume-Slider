@@ -74,6 +74,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected IEntity m_Listener;
 	protected ref GRAY_RadioField m_Field;
 	protected int m_FieldMode;
+	protected bool m_FieldSet;
 	protected ref GRAY_RadioReadout m_Readout = new GRAY_RadioReadout();
 #ifdef ENABLE_DIAG
 	protected ref GRAY_RadioDiagnostics m_RadioDiagnostics;
@@ -90,7 +91,11 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
 		if (endpoint && !endpoint.m_bRack)
+		{
+			if (m_Field)
+				m_Field.Intercom(GetGame().GetWorld().GetWorldTime());
 			return;
+		}
 		m_Readout.Hear(sender, frequency, quality, GetGame().GetWorld().GetWorldTime());
 		if (!m_FieldMode)
 			return;
@@ -116,6 +121,37 @@ class Gray_VoiceSlider : ScriptComponent
 			m_Field.Clear();
 		m_Field = null;
 		m_FieldMode = 0;
+		m_FieldSet = false;
+	}
+
+	// The radio stays closed between calls, so nothing plays before a call is judged.
+	protected void StartField(int mode)
+	{
+		ResetField();
+		m_FieldMode = mode;
+		m_FieldSet = true;
+		if (mode)
+		{
+			m_Field = new GRAY_RadioField();
+			m_Field.Hush();
+			return;
+		}
+		// Workbench can keep a closed radio from an interrupted session.
+		if (!GRAY_RadioSignalBus.Load())
+			return;
+		GRAY_RadioSignalBus bus = new GRAY_RadioSignalBus(true, new GRAY_RadioSignalMeter());
+		bus.Restore();
+	}
+
+	// False for a radio call that the simulation keeps silent.
+	protected bool GRAY_Passes(int sender, BaseTransceiver dial, int frequency, float now)
+	{
+		if (!m_FieldMode || !m_Field || !dial || !dial.GetRadio() || dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
+			return true;
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
+		if (endpoint && !endpoint.m_bRack)
+			return true;
+		return m_Field.Passes(sender, dial, frequency, now);
 	}
 
 	override protected void OnPostInit(IEntity owner)
@@ -178,13 +214,12 @@ class Gray_VoiceSlider : ScriptComponent
 #endif
 		if (field && (m_CleanRadio == 1 || GRAY_SpectatorVoice.Active(body)))
 			field = 0;
-		if (field != m_FieldMode)
-		{
-			ResetField();
-			m_FieldMode = field;
-		}
+		if (field != m_FieldMode || !m_FieldSet)
+			StartField(field);
 		if (m_Field && m_Field.Busy)
 			m_Field.Update(body, now, field == 2);
+		else if (m_Field)
+			m_Field.Rest(now);
 		m_Readout.Update(m_Field, field > 0, now);
 #ifdef ENABLE_DIAG
 		m_RadioDiagnostics.ShowHardware(m_Field, now);
