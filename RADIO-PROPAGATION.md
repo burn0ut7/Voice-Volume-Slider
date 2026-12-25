@@ -16,7 +16,7 @@ Gameplay FM follows ACRE2's [power normalization](https://github.com/IDI-Systems
 
 ### Site propagation model
 
-**Gameplay model → Three ridges** is the default for both the listener and the server estimate. It blends Site's single equivalent ridge with up to three edges as the main obstruction grows. **Site** and **Original Hybrid** remain available for comparison. The [Everon replay](RADIO-EXPERIMENTS.md#radio-realism-review) found the biggest differences behind hills. Low ridges still need a listening test.
+**Gameplay model → Three ridges** is the default for both the listener and the server estimate. It blends Site's single equivalent ridge with up to three edges as the main obstruction grows. **Site** and **Original Hybrid** remain available for comparison. The [Everon replay](RADIO-EXPERIMENTS.md#radio-realism-review) found the biggest differences behind hills. Its extra loss shrinks on [short links](RADIO-EXPERIMENTS.md#short-hills). Low ridges still need a listening test.
 
 Use **Panel → Models** or **Coverage** to inspect the base path and **Panel → Realism** for weather, receiver noise and optional effects. The gameplay CSV uses model 0 for Hybrid, 1 for Site and 2 for Three ridges. On a local link, add `realism_db` to `fm_dbm` before comparing with squelch. On a remote link the server already includes wet terrain in `fm_dbm`. The listener still adds its own noise adjustment.
 

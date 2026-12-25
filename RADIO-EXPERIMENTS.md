@@ -134,6 +134,31 @@ Built as **Gameplay model → Three ridges**. The [follow-up replay](#radio-real
 
 The [follow-up replay](#radio-realism-review) covers both spots. Listening and real vehicle crossings remain open.
 
+#### Short hills
+
+25 December 2026. A caller 592 m away behind a 41 m hill on Everon was silent. The ground wave was solved numerically along that profile and 263 other blocked paths of 150 m to 2.7 km on Everon and Kunar, at 46 MHz with 1.5 m antennas over average soil (permittivity 15, 0.005 S/m), tied to the same 3.25 km flat reference as the portable fit. The solver matches flat-ground theory to 0.1 dB. It is a two-dimensional calculation over dry, bare ground. Results in the deepest shadows vary by a few dB with solver settings, and paths that varied by more than 3 dB were left out.
+
+**Cause** — Three ridges added ITU-R's flat 10 dB at every distance. That suits long links. Over short hills the ground wave keeps most of it. The [earlier simulation](#three-ridges) treated soil as a perfect mirror, which hides this.
+
+**Change** — The extra is now 4 dB per km minus 4 dB, up to 10 dB, and the total added to the main edge cannot fall below zero. Links of 3.5 km and longer lose only the former 0.04 dB per km.
+
+| Against the solved ground wave | Site | Three ridges before | Three ridges now |
+| --- | ---: | ---: | ---: |
+| Mean extra loss | -0.2 dB | +8.1 dB | +3.4 dB |
+| RMS error | 7.1 dB | 11.0 dB | 6.7 dB |
+| Silent, should be heard | 3 | 37 | 11 |
+| Heard, should be silent | 24 | 1 | 5 |
+
+| Received power before noise | Solved | Before | Now |
+| --- | ---: | ---: | ---: |
+| Reported hill, 592 m | -101 dBm | -107.8 dBm | -98.0 dBm |
+| Gully, 658 m | -107 dBm | closed | -108.6 dBm |
+| Mountain, 1.66 km | -105 dBm | closed | -113.6 dBm |
+
+The gully is now barely audible and the mountain stays closed after about 2.2 dB of background noise.
+
+**Open** — The live client showed about 4 dB less than the replay of the reported hill, using an approximate listener position. Kunar links over 1.5 km still lose about 6 dB too much. Woods, water and soil differences are not in the solver. No field measurement or listening test yet.
+
 ### Weather and lightning
 
 Earth curvature, weather, lightning and background noise are on by default in Site and Three ridges. Each can be turned off under **GameCode → Radio propagation → Realism**. The Realism panel shows what each one is doing. All of it reads the game's own weather, so no map needs setup. The original Hybrid model stays flat.

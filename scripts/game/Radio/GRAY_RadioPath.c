@@ -495,8 +495,11 @@ class GRAY_RadioPath
 		float weight = Math.Clamp((main - 10) * 0.1, 0, 1);
 		if (weight <= 0)
 			return single;
+		// ITU-R adds a flat 10 dB that suits long links. Over a short hill the ground wave
+		// keeps most of it. See RADIO-EXPERIMENTS.md#short-hills.
+		float extra = Math.Min(10, 0.004 * Step * Segments - 4);
 		float sides = KnifeLoss(m_fTxEdge / root) + KnifeLoss(m_fRxEdge / root);
-		float several = main + (1 - Math.Pow(2.7182818, -main / 6.0)) * (sides + 10 + 0.00004 * Step * Segments);
+		float several = main + (1 - Math.Pow(2.7182818, -main / 6.0)) * Math.Max(0, sides + extra);
 		return Math.Lerp(single, several, weight);
 	}
 
