@@ -131,16 +131,15 @@ A player on the same frequency with another faction's key disturbs calls there, 
 - Radios on a key that belongs to no faction are not covered. Flutter is not applied to the unknown transmitter.
 - Set `RadioInterference` to `false` in `$profile:VoiceSliderServer.json` to turn it off.
 
-Tested with a second client whose friend was simulated 592 m away behind a ridge. The host sat on the other faction's key and sent real position reports.
-
-The table predates the hardware model, so only the pattern still applies.
+Tested on 25 December 2026 with a second client, a simulated friend and the host 250 m away on the other faction's key. All used PRC-68s at 46 MHz.
 
 | Unknown transmitter | Friend's quality |
 | --- | ---: |
-| Beside the listener, 106 dB stronger | 0.00 |
-| Beside the friend, equally strong | 0.03 |
-| Behind another hill, 25 dB weaker | 0.20 |
-| Key released | 0.20 within about a second |
+| Silent | 1.00 |
+| Equally strong | 0.23 |
+| 16 dB weaker | 0.73 |
+
+An earlier run beside the listener, 106 dB stronger, gave 0.00. Releasing the key cleared the interference within about a second.
 
 The release was triggered by the test. A real key press and release has not been tried.
 
