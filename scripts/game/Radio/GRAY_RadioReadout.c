@@ -290,8 +290,8 @@ class GRAY_RadioReadout
 			word = "SIMULATION OFF";
 			bar = m_fNative;
 #ifdef ENABLE_DIAG
-			if (DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODE))
-				word = "SOURCE TEST IS ON";
+			if (GRAY_RadioDiagnostics.Listening())
+				word = "LISTENING TEST IS ON";
 #endif
 		}
 		else if (m_bMeasured)

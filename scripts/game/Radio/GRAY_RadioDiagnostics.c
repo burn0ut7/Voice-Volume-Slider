@@ -136,7 +136,7 @@ class GRAY_RadioDiagnostics
 		// First in the list. The choice is saved with the listener's other settings.
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_READOUT, "", "Signal quality", menu, "On,Off");
 		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_READOUT, !GRAY_ListenerSettings.Get().SignalReadout);
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay (Source off)", menu, "Profile,Off,Analog FM,Digital");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay", menu, "Profile,Off,Analog FM,Digital");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, "", "Gameplay model", menu, "Site,Original Hybrid,Three ridges");
 		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, 2);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL, "", "Gameplay terrain", menu, "Profile,Economy 64,Balanced 128,High 256");
@@ -208,6 +208,29 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RIVAL, "", "Rival at RX (dBm)", conditions, "None,-85,-70,-55,-40");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DUPLEX, "", "Receiver PTT", conditions, "Idle,Keyed");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DRAW, "", "World trace", menu, "Path and edges,Path only,Hidden,Horizons");
+		Defaults();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Workbench keeps menu choices between Play sessions. Start each one with the simulation on
+	// and the same effects as any other client.
+	protected void Defaults()
+	{
+		array<int> items = {
+			SCR_DebugMenuID.GRAY_RADIO_MODE,
+			SCR_DebugMenuID.GRAY_RADIO_FIELD,
+			SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL,
+			SCR_DebugMenuID.GRAY_RADIO_REAL_FADE,
+			SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE,
+			SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE,
+			SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE,
+			SCR_DebugMenuID.GRAY_RADIO_REAL_WEATHER,
+			SCR_DebugMenuID.GRAY_RADIO_REAL_STORM,
+			SCR_DebugMenuID.GRAY_RADIO_REAL_SKY,
+			SCR_DebugMenuID.GRAY_RADIO_REAL_CURVE
+		};
+		foreach (int item : items)
+			DiagMenu.SetValue(item, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -439,7 +462,14 @@ class GRAY_RadioDiagnostics
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool IsTrial(int panel)
+	// The listening panels drive the radio sound themselves. Other sources only draw a path.
+	static bool Listening()
+	{
+		return DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODE) != 0 && IsTrial(DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_PANEL));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsTrial(int panel)
 	{
 		return panel == GRAY_RadioTrials.PANEL || panel == GRAY_RadioReceiver.PANEL || panel == GRAY_RadioSignal.PANEL;
 	}

@@ -65,4 +65,4 @@ Keep transmitter microphone processing separate from receiver speaker or headset
 3. **Load-test delivery.** Compare traffic and frame times against stock on a busy channel. Include local and distant recipients, a fast transmitter and a burst of building collapses.
 4. **Check towns.** Sample the engine town map inside real towns, then tune the rooftop loss.
 
-**Inspect a call** — In Workbench choose **GameCode → Radio propagation → Source → Off**. Other sources override gameplay. Use **Live hardware (Source off)** and **Save gameplay CSV**. Check prediction status, sample age, readiness and bypass counts first. Compare Economy, Balanced (default) and High on the same path.
+**Inspect a call** — In Workbench choose **GameCode → Radio propagation → Source → Off**. Listening panels override gameplay while another source is active. Use **Live hardware (Source off)** and **Save gameplay CSV**. Check prediction status, sample age, readiness and bypass counts first. Compare Economy, Balanced (default) and High on the same path.

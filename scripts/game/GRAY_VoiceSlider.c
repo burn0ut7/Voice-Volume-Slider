@@ -167,7 +167,7 @@ class Gray_VoiceSlider : ScriptComponent
 		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD);
 		if (choice)
 			field = choice - 1;
-		if (DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODE))
+		if (GRAY_RadioDiagnostics.Listening())
 			field = 0;
 		if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE))
 		{
