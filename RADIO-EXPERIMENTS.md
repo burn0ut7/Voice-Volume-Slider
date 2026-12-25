@@ -51,6 +51,48 @@ A dedicated server with two game clients 3.5 km apart confirmed the exchange. Th
 
 Each answer costs one link calculation, about 60 µs. The server handles at most six per frame, and repeats wait while 64 or more are queued. Many listeners on one fast speaker have not been load tested.
 
+### Mountains, gullies and bounces
+
+Research only. No gameplay code changed. 25 December 2026, Everon and Kunar, 46 MHz, 1.5 m antennas.
+
+**Method.** The game exported its ground heights on a 10 m grid and its own loss on random 0.5 to 6 km links. A separate split-step wave simulation solved the first 700 dry links per map along the same terrain. It matched exact knife-edge theory within about 0.1 dB. Halving its step changed the mean by 0.2 dB or less. Both were tied at 3.25 km on flat ground. Woods and towns were removed from both sides.
+
+**Result.** The Site model is good in the open and too generous behind hills. Numbers are model loss minus simulated loss, mean and standard deviation in dB. Negative means our signal is too strong.
+
+| Highest ground above the direct line | Everon now | Everon, three-edge | Kunar now | Kunar, three-edge |
+| --- | ---: | ---: | ---: | ---: |
+| None | 0.7 / 4.0 | 0.7 / 4.0 | 1.1 / 1.4 | 1.1 / 1.4 |
+| 0–20 m | −2.2 / 4.3 | 2.3 / 5.5 | 2.3 / 3.4 | 10.7 / 3.4 |
+| 20–75 m | −9.7 / 7.2 | 2.5 / 7.2 | −5.5 / 8.7 | 7.7 / 6.6 |
+| 75–200 m | −19.0 / 9.2 | −2.1 / 8.7 | −9.3 / 10.4 | 3.1 / 6.6 |
+| Over 200 m | −27.4 / 10.4 | −3.2 / 12.5 | −18.7 / 14.5 | −2.0 / 12.5 |
+| One end 15 m or more below its surroundings | −15.7 / 10.4 | −0.5 / 8.8 | −21.1 / 14.1 | −2.5 / 13.0 |
+| Links wrongly open or closed at 1 W | 20% | 9% | 6% | 4% |
+
+Behind more than 75 m of ground on Everon, 33% of links open now. The simulation opens 6% and three-edge 1%.
+
+**Cause.** Bullington replaces all terrain with one imaginary ridge. [P.526-16 §4.6.2](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I!!PDF-E.pdf) says this generally underestimates loss except over a true single edge. The earlier ITU agreement check used Bullington on both sides, so it could not show this.
+
+**Three-edge candidate.** The cascaded knife edge in [P.526-9 §4.4.2](https://itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-9-200508-S!!PDF-E.pdf) adds the worst ridge on each side of the main one. It was used with ITU's constants and the game's 128-point cap, faded in as main-edge loss goes from 6 to 12 dB. Nothing was fitted to the simulation. It overshoots low ridges on Kunar. Later ITU editions replaced it for general use. It needs two more passes over stored heights and no extra terrain reads. In-game cost is not measured.
+
+**Bounces and other effects**
+
+| Effect | Finding | Verdict |
+| --- | --- | --- |
+| Mountain bounce | Estimated with [P.1406-2 §4.3](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1406-2-201507-I!!PDF-E.pdf) for every slope both ends can see. With forested slopes it beat the path over the ridge on 0–4% of blocked Everon links and 4–24% on Kunar. Bare slopes reach 33%. | Second. Matters most in steep valleys, once ridge loss is right. |
+| Bending around a hill | Median change −0.2 to −1.6 dB. One link in ten gained up to 1.1 to 3.5 dB. | Skip. |
+| Ground bounce, foot | Already inside the portable range fit. | Do not add twice. |
+| Ground bounce, aircraft | Two aircraft 150 m up have calculated flat-ground nulls near 6.9, 3.5 and 2.3 km. Not modeled. Real terrain softens them. | Later, as mild fading. |
+| Fast fading | P.1406-2 §3.3 describes minima at least half a wavelength apart and fades of 30 dB or more in woods and towns. At 46 MHz that is up to 0.5 per second walking, 8 driving at 25 m/s and 21 flying at 70 m/s. Our signal is smooth. | Strong candidate. Local audio effect, no terrain or network cost. |
+| Sky reflection | Near-vertical skywave is a 2–10 MHz effect and [fades out by 30 MHz](https://en.wikipedia.org/wiki/Near_vertical_incidence_skywave). Sporadic E returns low VHF [hundreds of kilometres away](https://en.wikipedia.org/wiki/Sporadic_E_propagation). | Skip for these radios. Possible for a future HF set. |
+| Ducting | [Mostly higher frequencies and long flat or sea paths](https://en.wikipedia.org/wiki/Tropospheric_propagation). | Skip. |
+
+ACRE2 also sums up to ten terrain reflections in its [multipath model](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Arma/signal/models/los_simple.cpp).
+
+**Limits.** The simulation is two-dimensional, over bare ground treated as a perfect reflector. It is not field measurement. Real gullies fill in somewhat from trees and nearby slopes, so treat the gap as large but not exact.
+
+**Next:** add three-edge as a selectable model, time it, and walk a ridge and a gully before changing the default. Then fading, then mountain bounce.
+
 ### Modded maps
 
 Fourteen Workshop maps and Everon ran on a headless 1.9.0.42 server with no per-map setup. Every map loaded, and 1,000 random links per map gave no invalid powers. The sample column is engine density divided by counted density over the same land points.
