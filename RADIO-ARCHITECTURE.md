@@ -63,7 +63,9 @@ Keep transmitter microphone processing separate from receiver speaker or headset
 
 1. **Isolate live audio.** Repeat identical input through the live codec. Vary only delivery radius and check [output](sounds/VON/GRAY_Slider.acp) for residual gain or filtering.
 2. **Validate hardware in motion.** Verify mounts and power settings. Cross modeled squelch during speech, then release and re-key. Check direct speech, mute, ear routing and Babel.
-3. **Load-test delivery.** Compare traffic and frame times against stock on a busy channel. Include local and distant recipients, a fast transmitter and a burst of building collapses. Check interference queue depth, cancellations and drops at 30 frames per second.
+3. **Load-test delivery.** Enable the [server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) and compare traffic and frame times against stock on a busy channel. Include local and distant recipients, a fast transmitter and a burst of building collapses. Check interference queue depth, cancellations and drops at 30 frames per second.
 4. **Check large buildings.** One room loss covers cottages and concrete blocks. Scale it by building size.
+
+**Measure a live server** — Add `"RadioBenchmarkSeconds": 10` to the host policy for the test mission. [Recorder checks](RADIO-EXPERIMENTS.md#server-benchmark-verification) cover a local peer and synthetic bursts. Populated-server performance remains open.
 
 **Inspect a call** — In Workbench choose **GameCode → Radio propagation → Source → Off**. Listening panels override gameplay while another source is active. Use **Live hardware (Source off)** and **Save gameplay CSV**. Check prediction status, sample age, readiness and bypass counts first. Compare Economy, Balanced (default) and High on the same path.

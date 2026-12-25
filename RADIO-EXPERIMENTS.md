@@ -2,6 +2,21 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Server benchmark verification
+
+25 December 2026, Workbench 1.9.0.42 with one Peer Tool client on SliderDistance. See [live server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) for setup and CSV definitions. The existing host policy omitted the setting and recording stayed off. A temporary companion addon used separate policy and CSV files to exercise the production reader and recorder on the host. It called the recorder's end handler to close each test. The two PRC-68s were 252.6 m apart on dry ground at 46 MHz. No live microphone traffic.
+
+| Check | Observation |
+| --- | --- |
+| Policy and cadence | Values 1 and 345 clamped to 5 and 300 seconds. The 5-second run wrote 14 regular rows and one partial row. Actual full intervals were 5.0–6.0 seconds, depending on when the one-second sampler ran. |
+| File and frame data | One header across both sessions. All 16 rows had 34 numeric fields. The first session reported two connected players throughout. Recalculating FPS from frames and duration agreed within 0.01 FPS. Quiet intervals reset to zero work. |
+| Routing | One matching hardware report and one background sound batch each reached a recipient. Repeated foreign transmissions generated 17 cache hits. Release and forced expiry each cancelled one queued job. Only the expired job counted as expired, aged 1,018 ms. |
+| Synthetic overload | The CSV and queue counters agreed on 643 deferred jobs, 128 replacements, two cancellations, peak depth 512, 104 drops and zero remaining. Synthetic jobs bypass native delivery and do not carry a report age. |
+| Cost check | Four 512-path bursts in off/on/on/off order completed in 206/214/222/236 ms across 26/27/28/28 frames. All powers matched. The second session's final row reported exactly 1,024 completed jobs and 982 deferrals. This small comparison cannot resolve the recorder's CPU cost. It excluded periodic writes during these bursts. |
+| Console output | No benchmark messages on successful writes. A simulated append failure produced one warning and no further attempts over the next interval. |
+
+**Open** — Check enabled startup, natural mission end, storage latency and observer cost on the real server. Match its network statistics to the same UTC windows during a crowded session. Peak work measures only the instrumented callbacks at millisecond resolution.
+
 ### Server interference bursts
 
 25 December 2026, Workbench 1.9.0.42, SliderDistance on Everon. The [earlier replay](#foreign-radio-paths) found that every path needed a new terrain profile when the transmitter moved. This test synchronized 1, 4 or 8 transmitters with 64 synthetic listeners each at 46 MHz. It compared fresh calculations in a single frame with [queued calculations](scripts/game/Radio/GRAY_RivalQueue.c) at the same coordinates. One Peer Tool client was connected.

@@ -256,6 +256,7 @@ modded class SCR_PlayerController
 	protected float m_GRAYNextHardware;
 	protected ref GRAY_RelayBudget m_GRAYHardwareReturns;
 	protected ref GRAY_RivalReport m_GRAYRivalReport;
+	protected GRAY_RadioWindow m_GRAYLastReportWindow;
 
 	//------------------------------------------------------------------------------------------------
 	protected void GRAY_ReportRival(BaseTransceiver dial)
@@ -316,6 +317,19 @@ modded class SCR_PlayerController
 		BaseTransceiver dial = GRAY_OwnedDial(radioId, index, freq);
 		if (!dial)
 			return;
+		GRAY_RadioWindow window = GRAY_RadioWindow.Active;
+		int started;
+		if (window)
+		{
+			started = System.GetTickCount();
+			window.Reports++;
+			if (window != m_GRAYLastReportWindow)
+			{
+				m_GRAYLastReportWindow = window;
+				window.Senders++;
+			}
+		}
+
 		GRAY_HardwareMessage message = new GRAY_HardwareMessage();
 		message.Source = dial;
 		message.Body = GetControlledEntity();
@@ -323,6 +337,8 @@ modded class SCR_PlayerController
 		message.SetEncryptionKey(dial.GetRadio().GetEncryptionKey());
 		dial.BeginTransmission(message);
 		GRAY_ReportRival(dial);
+		if (window)
+			window.DispatchMs += window.Measure(started);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -333,10 +349,16 @@ modded class SCR_PlayerController
 		if (!m_GRAYHardwareReturns)
 			m_GRAYHardwareReturns = new GRAY_RelayBudget();
 		if (!m_GRAYHardwareReturns.Admit(GetGame().GetWorld().GetWorldTime(), 1))
+		{
+			if (GRAY_RadioWindow.Active)
+				GRAY_RadioWindow.Active.Limited++;
 			return;
+		}
 		BaseTransceiver rx = GRAY_OwnedDial(receiverId, index, freq);
 		if (!rx || rx.IsMuted() || rx.GetRadio().GetEncryptionKey() != message.Source.GetRadio().GetEncryptionKey())
 			return;
+		if (GRAY_RadioWindow.Active)
+			GRAY_RadioWindow.Active.Forwarded++;
 		if (this == GetGame().GetPlayerController())
 			RpcDo_GRAYHardware(message.Sender, receiverId, index, freq, message.Equipment, message.Position, message.Velocity, message.Stamp);
 		else

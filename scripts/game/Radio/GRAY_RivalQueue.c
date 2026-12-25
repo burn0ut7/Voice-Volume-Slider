@@ -32,6 +32,14 @@ class GRAY_RivalQueue
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static int Waiting(BaseWorld world)
+	{
+		if (s_Queue && s_Queue.m_World == world)
+			return s_Queue.m_iCount;
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool Available()
 	{
 		int frame = m_World.GetFrameNumber();
@@ -50,8 +58,16 @@ class GRAY_RivalQueue
 	protected void Run(GRAY_RivalTask task, bool delayed)
 	{
 		m_iUsed++;
-		if (!task.Solve(delayed))
+		bool solved = task.Solve(delayed);
+		if (!solved)
 			m_iCancelled++;
+		if (GRAY_RadioWindow.Active)
+		{
+			if (solved)
+				GRAY_RadioWindow.Active.Solved++;
+			else
+				GRAY_RadioWindow.Active.Cancelled++;
+		}
 		m_iPeak = Math.Max(m_iPeak, System.GetTickCount(m_iStart));
 	}
 
@@ -72,12 +88,16 @@ class GRAY_RivalQueue
 			m_aTasks[task.Slot] = task;
 			task.Path.Pending = task;
 			m_iMerged++;
+			if (GRAY_RadioWindow.Active)
+				GRAY_RadioWindow.Active.Merged++;
 			return;
 		}
 
 		if (m_iCount >= LIMIT)
 		{
 			m_iDropped++;
+			if (GRAY_RadioWindow.Active)
+				GRAY_RadioWindow.Active.Dropped++;
 			return;
 		}
 
@@ -86,6 +106,8 @@ class GRAY_RivalQueue
 		m_aTasks[task.Slot] = task;
 		m_iCount++;
 		m_iDeferred++;
+		if (GRAY_RadioWindow.Active)
+			GRAY_RadioWindow.Active.Enqueued(m_iCount);
 		m_iHigh = Math.Max(m_iHigh, m_iCount);
 		if (m_iCount == 1)
 			GetGame().GetCallqueue().CallLater(Drain, 1, false);
@@ -97,6 +119,10 @@ class GRAY_RivalQueue
 		if (s_Queue != this || !m_World || GetGame().GetWorld() != m_World)
 			return;
 
+		GRAY_RadioWindow window = GRAY_RadioWindow.Active;
+		int started;
+		if (window)
+			started = System.GetTickCount();
 		while (m_iCount && Available())
 		{
 			GRAY_RivalTask task = m_aTasks[m_iHead];
@@ -107,6 +133,8 @@ class GRAY_RivalQueue
 				task.Path.Pending = null;
 			Run(task, true);
 		}
+		if (window)
+			window.DrainMs += window.Measure(started);
 		if (m_iCount)
 			GetGame().GetCallqueue().CallLater(Drain, 1, false);
 	}
@@ -129,6 +157,7 @@ class GRAY_RivalQueue
 // report invalidates the old work even if the same radio is keyed again.
 class GRAY_RivalTask
 {
+	static const int EXPIRY_MS = 500;
 	GRAY_RivalReport Report;
 	GRAY_RivalPath Path;
 	SCR_PlayerController Listener;
@@ -151,7 +180,10 @@ class GRAY_RivalTask
 		float now = world.GetWorldTime();
 		if (delayed)
 		{
-			if (now - Report.Stamp >= 500 || !Report.Sender.GRAY_CurrentRival(Report))
+			float age = now - Report.Stamp;
+			if (GRAY_RadioWindow.Active)
+				GRAY_RadioWindow.Active.Age(age);
+			if (age >= EXPIRY_MS || !Report.Sender.GRAY_CurrentRival(Report))
 				return false;
 			if (Listener.GetControlledEntity() != Body || !Listener.GRAY_RivalDial(Radio, Index, Report.KHz, Key))
 				return false;

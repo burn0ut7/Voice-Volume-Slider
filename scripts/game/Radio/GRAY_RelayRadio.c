@@ -427,6 +427,8 @@ modded class SCR_PlayerController
 			m_Admitted = new GRAY_RelayBudget();
 		if (!m_Admitted.Admit(now, GRAY_RelayBatch.Count(a, b, c, d)))
 		{
+			if (GRAY_RadioWindow.Active)
+				GRAY_RadioWindow.Active.Rejected++;
 			GRAY_VoiceLog.Warn("relay.limited", "Dropped effects at the sender limit of 16 batches or 32 effects per second.", GetPlayerId());
 			return;
 		}
@@ -434,6 +436,8 @@ modded class SCR_PlayerController
 		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
 		if (!mode || !mode.GRAY_AdmitBackgroundBatch(now, m_Admitted))
 		{
+			if (GRAY_RadioWindow.Active)
+				GRAY_RadioWindow.Active.Rejected++;
 			GRAY_VoiceLog.Warn("relay.capacity", "Server background sound budget reached. Excess effects dropped before radio delivery.");
 			return;
 		}
@@ -458,7 +462,17 @@ modded class SCR_PlayerController
 		msg.C = c;
 		msg.D = d;
 		msg.SetEncryptionKey(radio.GetEncryptionKey());
+		GRAY_RadioWindow window = GRAY_RadioWindow.Active;
+		int started;
+		if (window)
+			started = System.GetTickCount();
 		tx.BeginTransmission(msg);
+		if (window)
+		{
+			window.RelayMs += window.Measure(started);
+			window.Batches++;
+			window.Recipients += msg.Forwarded;
+		}
 		GRAY_VoiceLog.RelayTraffic(now, msg.Forwarded);
 	}
 

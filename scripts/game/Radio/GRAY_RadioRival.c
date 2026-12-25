@@ -169,6 +169,8 @@ class GRAY_RivalReport
 		vector position = listener.GetOrigin();
 		if (path.Matches(Position, position, Height, ear, tilt, KHz, Model, Cover, Stamp, Rack))
 		{
+			if (GRAY_RadioWindow.Active)
+				GRAY_RadioWindow.Active.Cached++;
 			Sender.GRAY_RivalSent(pc, radio, index, KHz, path.Power());
 			return;
 		}
@@ -312,6 +314,13 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	void GRAY_TellRival(int tag, RplId radio, int index, int freq, float dbm)
 	{
+		if (GRAY_RadioWindow.Active)
+		{
+			if (dbm == GRAY_RivalMessage.SILENT)
+				GRAY_RadioWindow.Active.Clears++;
+			else
+				GRAY_RadioWindow.Active.Updates++;
+		}
 		if (this == GetGame().GetPlayerController())
 			RpcDo_GRAYRival(tag, radio, index, freq, dbm);
 		else

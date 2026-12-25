@@ -22,6 +22,7 @@ class GRAY_Features
 	static const int RADIO_CONFIRMATION_TONES = 262144;
 	static const int DEFAULT_BATCH_LIMIT = 64;
 	static const string FILE = "$profile:VoiceSliderServer.json";
+	static int BenchmarkSeconds;
 
 	// Bit order matches the constants above. Only disabled options need replication.
 	protected static const ref array<string> NAMES = {
@@ -63,6 +64,7 @@ class GRAY_Features
 		limit = DEFAULT_BATCH_LIMIT;
 		GRAY_RadioReach.Cap = 0;
 		GRAY_RivalMessage.Enabled = true;
+		BenchmarkSeconds = 0;
 		if (!FileIO.FileExists(path))
 		{
 			JsonSaveContext defaults = new JsonSaveContext();
@@ -71,6 +73,7 @@ class GRAY_Features
 			defaults.WriteValue("RadioBackgroundBatchesPerSecond", limit);
 			defaults.WriteValue("RadioDeliveryMetres", 0);
 			defaults.WriteValue("RadioInterference", true);
+			defaults.WriteValue("RadioBenchmarkSeconds", 0);
 			if (!defaults.SaveToFile(path))
 				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using defaults.");
 			return BABEL;
@@ -94,6 +97,7 @@ class GRAY_Features
 		bool interference;
 		if (json.ReadValue("RadioInterference", interference))
 			GRAY_RivalMessage.Enabled = interference;
+		json.ReadValue("RadioBenchmarkSeconds", BenchmarkSeconds);
 
 		int disabled;
 		foreach (int index, string option : NAMES)
@@ -136,6 +140,7 @@ modded class SCR_BaseGameMode
 	// One authority-only budget for the whole mission, before radio fan-out.
 	protected int m_GRAYBatchLimit = GRAY_Features.DEFAULT_BATCH_LIMIT;
 	protected ref GRAY_RelayDispatch m_GRAYServerBudget;
+	protected ref GRAY_RadioBenchmark m_GRAYRadioBenchmark;
 
 	bool GRAY_AdmitBackgroundBatch(float now, GRAY_RelayBudget sender)
 	{
@@ -159,6 +164,11 @@ modded class SCR_BaseGameMode
 			return;
 
 		m_GRAYDisabledFeatures = GRAY_Features.LoadPolicy(GRAY_Features.FILE, m_GRAYBatchLimit);
+		if (GRAY_Features.BenchmarkSeconds > 0)
+		{
+			m_GRAYRadioBenchmark = new GRAY_RadioBenchmark();
+			m_GRAYRadioBenchmark.Start(this, GRAY_Features.BenchmarkSeconds);
+		}
 		if (m_GRAYDisabledFeatures != GRAY_Features.BABEL)
 			Replication.BumpMe();
 	}
