@@ -23,7 +23,7 @@ Reforger controls delivery. [Slider](scripts/game/GRAY_VoiceSlider.c) identifies
 
 ### 1. Signal propagation
 
-The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency-dependent free-space loss, portable calibration, height, posture, terrain, woods, towns and cover. **[Three ridges](RADIO-PROPAGATION.md#site-propagation-model)** is the default for replicated and predicted paths. Site and Original Hybrid remain selectable in Workbench. Cache terrain and charge each loss once.
+The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency-dependent free-space loss, ground wave, height, posture, terrain, woods, towns and cover. **[Three ridges](RADIO-PROPAGATION.md#site-propagation-model)** is the default for replicated and predicted paths. Site and Original Hybrid remain selectable in Workbench. Cache terrain and charge each loss once.
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ Keep transmitter microphone processing separate from receiver speaker or headset
 1. **Isolate live audio.** Repeat identical input through the live codec. Vary only delivery radius and check [output](sounds/VON/GRAY_Slider.acp) for residual gain or filtering.
 2. **Validate hardware in motion.** Verify vehicle mounts and retest antenna and power changes during motion. Cross modeled squelch during speech, then release and re-key. Check direct speech, mute, ear routing and Babel.
 3. **Load-test delivery.** Enable the [server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) and compare traffic and frame times against stock on a busy channel. Include local and distant recipients, a fast transmitter and a burst of building collapses. Check interference queue depth, cancellations and drops at 30 frames per second.
-4. **Check large buildings.** One room loss covers cottages and concrete blocks. Scale it by building size.
+4. **Check walls on live calls.** [Wall loss](RADIO-EXPERIMENTS.md#walls) passed headless tests only. Vehicle roofs, posture and the whip reference are still fixed values.
 
 **Measure a live server** — Add `"RadioBenchmarkSeconds": 10` to the host policy for the test mission. [Recorder checks](RADIO-EXPERIMENTS.md#server-benchmark-verification) cover a local peer and synthetic bursts. Populated-server performance remains open.
 
