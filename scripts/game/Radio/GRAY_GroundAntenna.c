@@ -65,6 +65,9 @@ class GRAY_GroundAntenna : ScriptComponent
 
 modded class SCR_RadioComponent
 {
+	// Weak, authority only. Both the mast and the derived kit layer update this source.
+	GRAY_RadioSpeaker GRAY_ActiveSpeaker;
+
 	// Antenna code of the mast this radio is plugged into, or zero.
 	[RplProp()]
 	protected int m_iGRAYMast;

@@ -30,7 +30,7 @@ modded class SCR_VoNComponent
 		m_GRAYICNode = first;
 		m_GRAYRackNode = second;
 		if (GRAY_NearbyDials)
-			GRAY_NearbyDials.Vehicle(ic, rack);
+			GRAY_NearbyDials.SetVehicleRadios(ic, rack);
 		Replication.BumpMe();
 	}
 

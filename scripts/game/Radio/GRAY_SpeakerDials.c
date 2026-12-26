@@ -14,7 +14,7 @@ class GRAY_SpeakerDials
 	{
 		Voice = voice;
 		voice.GRAY_NearbyDials = this;
-		Vehicle(voice.GRAY_ResolveVehicleRadio(false, body), voice.GRAY_ResolveVehicleRadio(true, body));
+		SetVehicleRadios(voice.GRAY_ResolveVehicleRadio(false, body), voice.GRAY_ResolveVehicleRadio(true, body));
 		Gadgets = SCR_GadgetManagerComponent.GetGadgetManager(body);
 		if (!Gadgets)
 			return;
@@ -59,7 +59,7 @@ class GRAY_SpeakerDials
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Vehicle(BaseRadioComponent intercom, BaseRadioComponent rack)
+	void SetVehicleRadios(BaseRadioComponent intercom, BaseRadioComponent rack)
 	{
 		if (m_Intercom != intercom)
 		{
