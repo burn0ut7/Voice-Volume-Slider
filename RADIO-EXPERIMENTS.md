@@ -88,6 +88,32 @@ The EQ-only candidate had the smallest mean absolute spectral difference from NT
 
 **Performance open.** Python and SciPy, 31 warmed runs on one second of mono audio per method. Median / 95th percentile ms were 0.117 / 0.124 for EQ, 0.424 / 0.507 for the light receiver, 1.094 / 1.113 for the weak proxy and 10.196 / 10.288 for detailed FM. No file access, codec process launch, multiplayer, script-control or game mixer cost is included. These are comparative offline measurements. Repeat in Peer Tool before assigning a performance pass.
 
+### Ground antenna check
+
+26 December 2026. The [Army manual page](https://armyintelligence.tpub.com/is11325/Antenna-System-Rc-292-30.htm) says an RC-292 increases the range of FM sets by 50 to 200 percent. The mast settings came from published figures before this comparison, and nothing was adjusted to fit it.
+
+| Flat ground, 46 MHz, mast at one end | Mast sends | Mast hears |
+| --- | ---: | ---: |
+| PRC-68 tape | +251% | +130% |
+| PRC-77 tape | +191% | +96% |
+| R-148 and R-107M whips | +100% | +82% |
+| RF-10 long whip | +100% | +60% |
+
+Hearing gains less because the better antenna also collects more outside noise.
+
+Calls that open on Everon, 300 random land pairs per distance, the other end standing with its issued whip:
+
+| Distance | PRC-68 none / mast sends / mast hears / both | PRC-77 none / mast sends / mast hears / both |
+| ---: | ---: | ---: |
+| 1 km | 69 / 98 / 94 / 99% | 83 / 99 / 97 / 100% |
+| 2 km | 38 / 77 / 62 / 94% | 56 / 86 / 72 / 97% |
+| 3 km | 30 / 59 / 46 / 75% | 42 / 67 / 55 / 80% |
+| 5 km | 13 / 32 / 20 / 55% | 17 / 45 / 27 / 62% |
+
+**Passed.** Headless debug and normal builds, with real soldiers and the stock mast: connect, refuse a second or distant user, hold at 9 m, release at 15 m, on death and when the mast is deleted. A connected client saw the connection, the 9 m height and the release.
+
+**Open.** The action prompt on screen, a voice call through the mast, dropping the radio and boarding a vehicle. The stock model's bounds reach 19.9 m, taller than the real 9 m mast, and its look in game is unchecked. The published height is used. The test copy's resource index was edited by hand to register the prefab. Workbench must register it in the real one.
+
 ### Short whips and the loading coil
 
 26 December 2026. Each published range was turned into the antenna loss it implies at 46 MHz over flat ground. Shared rules of the form `C + slope × log10(quarter wave / length)` were then compared over seven whips.

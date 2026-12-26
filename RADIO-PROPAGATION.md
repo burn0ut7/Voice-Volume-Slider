@@ -246,6 +246,18 @@ gadget.GRAY_IsFlat(dial);          // works on clients too
 
 It costs that radio about 12 dB, roughly half its range, for sending and receiving. All channels of one radio share it. Vehicle racks have no flat state. The state travels in the existing radio setup value, so it adds no traffic. The readout shows **Antenna laid flat**. [Reasons and tests](RADIO-EXPERIMENTS.md#antennas-and-stance).
 
+#### Ground antenna
+
+The stock RC-292 mast works as a real antenna. Walk up to one and choose **Connect radio to antenna**. The strongest powered radio you carry then sends and hears from the top of the mast. One radio fits per mast. The cable comes off if you walk more than 11 m from the foot, board a vehicle, die or drop the radio, or if the mast is destroyed.
+
+| Setting on `GRAY_GroundAntenna` | RC-292 | Source |
+| --- | ---: | --- |
+| `m_iHeightCm` | 900 | [9 m mast](https://armyintelligence.tpub.com/is11325/Antenna-System-Rc-292-30.htm) |
+| `m_fCable` | 20 | 20 m coaxial cable, same page. The run down the mast leaves 11 m. |
+| `m_fGainDbi` | -1.8 | [-3 dBd for the OE-254](https://www.rami.com/product/oe-254grc/), which replaced the RC-292, is -0.85 dBi. About 1 dB is allowed for the cable, which is an estimate. |
+
+[The code](scripts/game/Radio/GRAY_GroundAntenna.c) reuses the vehicle rack path, so terrain, noise and interference all see the raised antenna. To make another mast, add the component, a `GRAY_GroundAntennaAction` and an `RplComponent` to any prop. The stock Soviet mast is not connected yet because no published gain has been found for it. See [the check against the manual](RADIO-EXPERIMENTS.md#ground-antenna-check).
+
 ### Distance
 
 Loss along flat ground follows the ground wave between two low vertical antennas. The wave reflected off the ground nearly cancels the direct one, so loss grows by 40 dB for each tenfold distance. The surface wave makes a low antenna work as if it stood higher, about 4 m at 46 MHz over average ground (permittivity 15, conductivity 0.005 S/m).

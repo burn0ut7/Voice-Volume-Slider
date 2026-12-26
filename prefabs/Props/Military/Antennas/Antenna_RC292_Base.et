@@ -1,0 +1,31 @@
+GenericEntity : "{0ED45E4A5AF6CD38}Prefabs/Props/Core/Antenna_Base.et" {
+ ID "52628D6CED76D506"
+ components {
+  GRAY_GroundAntenna "{6C68C9E248D16A01}" {
+   m_iHeightCm 900
+   m_fGainDbi -1.8
+   m_fCable 20
+  }
+  ActionsManagerComponent "{6C68C9E248D16A02}" {
+   ActionContexts {
+    UserActionContext "{6C68C9E248D16A03}" {
+     ContextName "radio"
+     Position PointInfo "{6C68C9E248D16A04}" {
+      Offset 0 1.2 0
+     }
+     Radius 2
+    }
+   }
+   additionalActions {
+    GRAY_GroundAntennaAction "{6C68C9E248D16A05}" {
+     ParentContextList {
+      "radio"
+     }
+     UIInfo UIInfo "{6C68C9E248D16A06}" {
+      Name "Connect radio to antenna"
+     }
+    }
+   }
+  }
+ }
+}

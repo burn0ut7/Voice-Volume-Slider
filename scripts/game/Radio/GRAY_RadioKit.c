@@ -184,7 +184,15 @@ class GRAY_RadioKit
 
 		SCR_RadioComponent gadget = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
 		if (gadget)
-			return gadget.GRAY_Fit(dial, model);
+		{
+			int fit = gadget.GRAY_Fit(dial, model);
+			int mast = gadget.GRAY_Mast();
+			if (!mast)
+				return fit;
+			// Plugged into a ground antenna. It is mounted outside like a vehicle rack.
+			rack = true;
+			return Pack(Power(fit, model), mast);
+		}
 		model = GRAY_RadioHardware.Resolve(dial);
 		return 0;
 	}

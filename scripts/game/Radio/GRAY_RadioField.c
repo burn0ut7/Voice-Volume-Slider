@@ -196,15 +196,16 @@ class GRAY_FieldLink
 		vector receiver = rxBody.GetOrigin();
 		if (TxRack)
 		{
+			int txCm = GRAY_VehicleStation.DEFAULT_MOUNT_CM;
 			if (txBody)
 			{
-				TxMount = GRAY_VehicleStation.RackBase(txBody);
+				TxMount = GRAY_VehicleStation.RackBase(txBody, txCm);
 				at = TxMount.GetOrigin();
 			}
-			tx = GRAY_VehicleStation.DEFAULT_MOUNT_CM * 0.01;
+			tx = txCm * 0.01;
 			if (hint)
 				tx = hint.Height;
-			if (GRAY_RadioCover.Kind(originCover) == GRAY_RadioCover.ROOF)
+			if (GRAY_RadioCover.Kind(originCover) == GRAY_RadioCover.ROOF || GRAY_GroundAntenna.Of(TxMount))
 				originCover = GRAY_RadioCover.OUTSIDE;
 		}
 		if (RxRack)
@@ -213,6 +214,8 @@ class GRAY_FieldLink
 			RxMount = GRAY_VehicleStation.RackBase(rxBody, mountCm);
 			receiver = RxMount.GetOrigin();
 			rx = mountCm * 0.01;
+			if (GRAY_GroundAntenna.Of(RxMount))
+				cover = GRAY_RadioCover.OUTSIDE;
 		}
 		// Two handhelds in one cabin hear each other directly.
 		if (txBody && !TxRack && !RxRack && GRAY_RadioCover.Vehicle(cover) > 0 && CompartmentAccessComponent.GetVehicleIn(txBody) == CompartmentAccessComponent.GetVehicleIn(rxBody))

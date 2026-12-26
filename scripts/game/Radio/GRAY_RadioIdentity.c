@@ -30,6 +30,8 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 		{
 			anchor = GRAY_VehicleStation.RackBase(Body, mountCm);
 			Position = anchor.GetOrigin();
+			if (GRAY_GroundAntenna.Of(anchor))
+				cover.State = GRAY_RadioCover.OUTSIDE;
 		}
 		Velocity = GRAY_HardwareHint.Speed(anchor);
 		Equipment = GRAY_HardwareHint.Pack(model, rack, cover.State, height, mountCm);
@@ -247,14 +249,14 @@ modded class SCR_VoNComponent
 		if (endpoint && !endpoint.m_bRack)
 			return;
 		IEntity body = pc.GetControlledEntity();
-		IEntity anchor = body;
-		if (endpoint)
-			anchor = GRAY_VehicleStation.RackBase(body);
-		vector at = anchor.GetOrigin();
-		vector speed = GRAY_HardwareHint.Speed(anchor);
 		int model;
 		bool rack;
 		int fit = GRAY_RadioKit.Read(transmitter, model, rack);
+		IEntity anchor = body;
+		if (rack)
+			anchor = GRAY_VehicleStation.RackBase(body);
+		vector at = anchor.GetOrigin();
+		vector speed = GRAY_HardwareHint.Speed(anchor);
 		// Turning out or ducking changes the signal at once.
 		bool turned = GRAY_RadioCabin.TurnedOut(body);
 		if (same && fit == m_iGRAYReportedFit && turned == m_bGRAYReportedOut && !GRAY_HardwareHint.Report(now - m_GRAYSentAt, m_vGRAYOrigin, m_vGRAYSpeed, at, speed))

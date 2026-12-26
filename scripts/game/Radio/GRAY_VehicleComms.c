@@ -159,6 +159,20 @@ class GRAY_VehicleStation
 			cm = station.m_iMountCm;
 			return station.m_Owner;
 		}
+		if (body)
+		{
+			SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
+			if (mic)
+			{
+				IEntity mast = mic.GRAY_MastEntity();
+				GRAY_GroundAntenna antenna = GRAY_GroundAntenna.Of(mast);
+				if (antenna)
+				{
+					cm = antenna.HeightCm();
+					return mast;
+				}
+			}
+		}
 		cm = DEFAULT_MOUNT_CM;
 		return body;
 	}
@@ -386,6 +400,17 @@ modded class SCR_PlayerController
 				int mountCm;
 				position = GRAY_VehicleStation.RackBase(listener, mountCm).GetOrigin();
 				return mountCm * 0.01;
+			}
+		}
+		RplComponent carried = RplComponent.Cast(Replication.FindItem(radio));
+		if (carried && carried.GetEntity())
+		{
+			SCR_RadioComponent gadget = SCR_RadioComponent.Cast(carried.GetEntity().FindComponent(SCR_RadioComponent));
+			if (gadget && gadget.GRAY_Mast())
+			{
+				int mastCm;
+				position = GRAY_VehicleStation.RackBase(listener, mastCm).GetOrigin();
+				return mastCm * 0.01;
 			}
 		}
 		position = listener.GetOrigin();

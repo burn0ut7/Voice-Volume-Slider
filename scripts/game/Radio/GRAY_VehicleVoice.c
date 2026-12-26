@@ -19,6 +19,9 @@ modded class SCR_VoNComponent
 		}
 		if (id == m_GRAYOutsideId && rack == m_GRAYRackOutside)
 			return;
+		// One cable at a time. A vehicle connection replaces a ground antenna.
+		if (station)
+			GRAY_UnplugMast();
 		m_GRAYOutsideId = id;
 		m_GRAYRackOutside = rack;
 		Replication.BumpMe();

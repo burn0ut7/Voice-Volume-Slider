@@ -1,0 +1,295 @@
+// A mast on the ground that one carried radio at a time can plug into. The radio then sends and
+// hears from the top of the mast. See RADIO-PROPAGATION.md#ground-antenna.
+[ComponentEditorProps(category: "Voice Slider", description: "Raised antenna for one carried radio")]
+class GRAY_GroundAntennaClass : ScriptComponentClass
+{
+}
+
+class GRAY_GroundAntenna : ScriptComponent
+{
+	[Attribute("900", UIWidgets.EditBox, "Antenna height above the ground in cm (1 to 1000)")]
+	protected int m_iHeightCm;
+
+	[Attribute("-1.8", UIWidgets.EditBox, "Gain in dBi, from -40 to +10, after the loss in the cable")]
+	protected float m_fGainDbi;
+
+	[Attribute("20", UIWidgets.EditBox, "Cable length in metres. The run down the mast uses up part of it.")]
+	protected float m_fCable;
+
+	[RplProp()]
+	protected bool m_bTaken;
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_GroundAntenna Of(IEntity mast)
+	{
+		if (!mast)
+			return null;
+		return GRAY_GroundAntenna.Cast(mast.FindComponent(GRAY_GroundAntenna));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int HeightCm()
+	{
+		return Math.ClampInt(m_iHeightCm, 1, 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Code()
+	{
+		float gain = Math.Clamp(m_fGainDbi, -GRAY_Antenna.MAX_LOSS, -GRAY_Antenna.MIN_LOSS);
+		return GRAY_Antenna.Custom(GRAY_EAntenna.INSTALLED_DBI, gain);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Metres an operator can walk from the foot of the mast.
+	float Reach()
+	{
+		return Math.Max(2, m_fCable - HeightCm() * 0.01);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsTaken()
+	{
+		return m_bTaken;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetTaken(bool taken)
+	{
+		if (!Replication.IsServer() || m_bTaken == taken)
+			return;
+		m_bTaken = taken;
+		Replication.BumpMe();
+	}
+}
+
+modded class SCR_RadioComponent
+{
+	// Antenna code of the mast this radio is plugged into, or zero.
+	[RplProp()]
+	protected int m_iGRAYMast;
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_SetMast(int code)
+	{
+		if (!Replication.IsServer() || m_iGRAYMast == code)
+			return;
+		m_iGRAYMast = code;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GRAY_Mast()
+	{
+		return m_iGRAYMast;
+	}
+}
+
+modded class SCR_VoNComponent
+{
+	[RplProp()]
+	protected RplId m_GRAYMastId = RplId.Invalid();
+
+	protected IEntity m_GRAYMastUser;
+	protected SCR_RadioComponent m_GRAYMastRadio;
+	protected GRAY_GroundAntenna m_GRAYMastAntenna;
+
+	//------------------------------------------------------------------------------------------------
+	IEntity GRAY_MastEntity()
+	{
+		if (m_GRAYMastId == RplId.Invalid())
+			return null;
+		RplComponent node = RplComponent.Cast(Replication.FindItem(m_GRAYMastId));
+		if (!node)
+			return null;
+		return node.GetEntity();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The strongest powered radio takes the cable. A manpack wins over a handheld.
+	static SCR_RadioComponent GRAY_MastChoice(IEntity body)
+	{
+		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(body);
+		if (!gadgets)
+			return null;
+		array<SCR_GadgetComponent> items = {};
+		items.Copy(gadgets.GetGadgetsByType(EGadgetType.RADIO));
+		items.InsertAll(gadgets.GetGadgetsByType(EGadgetType.RADIO_BACKPACK));
+		SCR_RadioComponent best;
+		int most;
+		foreach (SCR_GadgetComponent item : items)
+		{
+			SCR_RadioComponent radio = SCR_RadioComponent.Cast(item);
+			if (!radio)
+				continue;
+			BaseRadioComponent device = BaseRadioComponent.Cast(radio.GetOwner().FindComponent(BaseRadioComponent));
+			if (!device || !device.IsPowered() || device.TransceiversCount() < 1)
+				continue;
+			int model;
+			int fit = radio.GRAY_Fit(device.GetTransceiver(0), model);
+			int power = GRAY_RadioKit.Power(fit, model);
+			if (power <= most)
+				continue;
+			most = power;
+			best = radio;
+		}
+		return best;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_PlugMast(IEntity body, GRAY_GroundAntenna mast)
+	{
+		if (!Replication.IsServer() || !body || !mast || mast.IsTaken())
+			return false;
+		SCR_RadioComponent radio = GRAY_MastChoice(body);
+		RplComponent node = RplComponent.Cast(mast.GetOwner().FindComponent(RplComponent));
+		if (!radio || !node || node.Id() == RplId.Invalid())
+			return false;
+		GRAY_UnplugMast();
+		m_GRAYMastUser = body;
+		m_GRAYMastRadio = radio;
+		m_GRAYMastAntenna = mast;
+		m_GRAYMastId = node.Id();
+		if (!GRAY_MastHolds())
+		{
+			GRAY_UnplugMast();
+			return false;
+		}
+		mast.SetTaken(true);
+		radio.GRAY_SetMast(mast.Code());
+		Replication.BumpMe();
+		GetGame().GetCallqueue().CallLater(GRAY_CheckMast, 500, true);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_UnplugMast()
+	{
+		if (!Replication.IsServer() || m_GRAYMastId == RplId.Invalid())
+			return;
+		if (GetGame() && GetGame().GetCallqueue())
+			GetGame().GetCallqueue().Remove(GRAY_CheckMast);
+		if (m_GRAYMastRadio)
+			m_GRAYMastRadio.GRAY_SetMast(0);
+		if (m_GRAYMastAntenna)
+			m_GRAYMastAntenna.SetTaken(false);
+		m_GRAYMastUser = null;
+		m_GRAYMastRadio = null;
+		m_GRAYMastAntenna = null;
+		m_GRAYMastId = RplId.Invalid();
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The cable comes off when the operator walks too far, dies, boards a vehicle, drops the
+	// radio, or the mast is destroyed.
+	protected bool GRAY_MastHolds()
+	{
+		if (!m_GRAYMastUser || !m_GRAYMastRadio || !m_GRAYMastAntenna)
+			return false;
+		IEntity body = m_GRAYMastUser;
+		IEntity holder = m_GRAYMastRadio.GetOwner();
+		while (holder && holder != body)
+			holder = holder.GetParent();
+		if (!holder || CompartmentAccessComponent.GetVehicleIn(body))
+			return false;
+		SCR_DamageManagerComponent health = SCR_DamageManagerComponent.Cast(m_GRAYMastAntenna.GetOwner().FindComponent(SCR_DamageManagerComponent));
+		if (health && health.GetState() == EDamageState.DESTROYED)
+			return false;
+		ChimeraCharacter character = ChimeraCharacter.Cast(body);
+		if (!character || !character.GetCharacterController() || character.GetCharacterController().GetLifeState() == ECharacterLifeState.DEAD)
+			return false;
+		return vector.Distance(body.GetOrigin(), m_GRAYMastAntenna.GetOwner().GetOrigin()) <= m_GRAYMastAntenna.Reach();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_CheckMast()
+	{
+		if (!GRAY_MastHolds())
+			GRAY_UnplugMast();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnDelete(IEntity owner)
+	{
+		GRAY_UnplugMast();
+		super.OnDelete(owner);
+	}
+}
+
+class GRAY_GroundAntennaAction : ScriptedUserAction
+{
+	//------------------------------------------------------------------------------------------------
+	protected SCR_VoNComponent Voice(IEntity user)
+	{
+		if (!user)
+			return null;
+		return SCR_VoNComponent.Cast(user.FindComponent(SCR_VoNComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Plugged(IEntity user)
+	{
+		SCR_VoNComponent voice = Voice(user);
+		return voice && voice.GRAY_MastEntity() == GetOwner();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool GetActionNameScript(out string outName)
+	{
+		outName = "Connect radio to antenna";
+		PlayerController pc = GetGame().GetPlayerController();
+		if (pc && Plugged(pc.GetControlledEntity()))
+			outName = "Disconnect radio from antenna";
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBeShownScript(IEntity user)
+	{
+		SCR_VoNComponent voice = Voice(user);
+		return voice && !voice.GRAY_ExternalStation() && GRAY_GroundAntenna.Of(GetOwner()) && !CompartmentAccessComponent.GetVehicleIn(user) && !GRAY_SpectatorVoice.Active(user);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBePerformedScript(IEntity user)
+	{
+		if (!CanBeShownScript(user))
+			return false;
+		if (Plugged(user))
+			return true;
+		if (GRAY_GroundAntenna.Of(GetOwner()).IsTaken())
+		{
+			SetCannotPerformReason("In use");
+			return false;
+		}
+		if (SCR_VoNComponent.GRAY_MastChoice(user))
+			return true;
+		SetCannotPerformReason("No powered radio");
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
+	{
+		if (!Replication.IsServer() || !CanBeShownScript(pUserEntity))
+			return;
+		SCR_VoNComponent voice = Voice(pUserEntity);
+		if (Plugged(pUserEntity))
+			voice.GRAY_UnplugMast();
+		else
+			voice.GRAY_PlugMast(pUserEntity, GRAY_GroundAntenna.Of(pOwnerEntity));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CheckOnServerFirstScript()
+	{
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBroadcastScript()
+	{
+		return false;
+	}
+}
