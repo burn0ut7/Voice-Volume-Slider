@@ -115,10 +115,10 @@ class GRAY_RadioReadout
 			m_iSender = heard.Sender;
 			m_iKHz = heard.KHz;
 			m_fQuality = field.Response.Input;
-			m_fDbm = heard.ReceivedDbm + heard.Real.Total;
+			m_fDbm = heard.SignalDbm();
 			m_sWord = Word(m_fQuality, field.Response.Open, m_iColor);
 			m_Reception = heard.Reception;
-			if (m_Reception.Foreign && !field.Response.Open && heard.Quality(false) > 0)
+			if (m_Reception.Foreign && !field.Response.Open && heard.Quality(field.Response.Digital) > 0)
 				m_sWord = "DROWNED OUT";
 			Explain(heard, m_fQuality, field.Response.Digital);
 			if (now < m_fStrikeUntil)
@@ -133,9 +133,7 @@ class GRAY_RadioReadout
 	//------------------------------------------------------------------------------------------------
 	protected void Strike(GRAY_FieldLink row, float now)
 	{
-		if (row.Real.Pulse <= GRAY_RadioStatic.NONE)
-			return;
-		float hit = GRAY_RadioStatic.Hit(row.Real.Pulse, row.ReceivedDbm + row.Real.Power);
+		float hit = row.PulseStrength();
 		if (hit <= 0)
 			return;
 		if (now >= m_fStrikeUntil || now < m_fStrikeUntil - 2000)
@@ -270,8 +268,14 @@ class GRAY_RadioReadout
 			Add(SPARE, dbm - perfect, "");
 		// Same caller and competing signal, with just the ripple removed.
 		float steady = alone;
-		if (row.Reception.Lead < GRAY_LinkReport.ALONE)
-			steady = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel, row.Reception.CarrierInterference);
+		if (row.Reception.CarrierInterference < GRAY_LinkReport.ALONE)
+		{
+			// Removing the wanted fade changes both C/N and C/I by the same dB.
+			float separation = row.Reception.CarrierInterference;
+			if (flutter >= 0)
+				separation -= real.Fade;
+			steady = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel, separation);
+		}
 		if (flutter >= 0)
 			Marks[flutter] = Signed(final - steady, 2);
 		float clash = steady - alone;
@@ -352,7 +356,7 @@ class GRAY_RadioReadout
 					continue;
 				string line = Name(row.Sender) + "    measuring";
 				if (row.Ready)
-					line = Name(row.Sender) + "    " + row.Quality(field.Response.Digital).ToString(-1, 2) + "    " + Math.Round(row.ReceivedDbm + row.Real.Total).ToString() + " dBm";
+					line = Name(row.Sender) + "    " + row.Quality(row.DigitalVoice(field.Response.Digital)).ToString(-1, 2) + "    " + Math.Round(row.SignalDbm()).ToString() + " dBm";
 				if (heard || row.Sender != m_iSender)
 					others.Insert("Also sending:  " + line);
 			}

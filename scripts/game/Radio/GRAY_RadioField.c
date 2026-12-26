@@ -336,7 +336,19 @@ class GRAY_FieldLink
 	// not turn another transmitter into a weaker source of interference.
 	float SignalDbm()
 	{
-		return ReceivedDbm + Real.Power + Real.Fade;
+		float signal = ReceivedDbm + Real.Power;
+		if (GRAY_RadioRealism.Fading)
+			signal += Real.Fade;
+		return signal;
+	}
+
+	// A short impulse competes with the instantaneous carrier. Continuous
+	// receiver noise belongs in the noise floor, not in that comparison.
+	float PulseStrength()
+	{
+		if (!Ready || Real.Pulse <= GRAY_RadioStatic.NONE)
+			return 0;
+		return GRAY_RadioStatic.Hit(Real.Pulse, SignalDbm());
 	}
 
 	// Received level that opens this receiver in ordinary countryside, in dBm.
@@ -1276,7 +1288,6 @@ class GRAY_RadioField
 		}
 		if (digital && best.Ready && best.Reception.CarrierInterference < GRAY_LinkReport.ALONE)
 			q *= Drown(best.Reception.CarrierInterference);
-		float signal = best.ReceivedDbm + best.Real.Power;
 		int ms = Math.ClampInt(now - m_Tick, 0, 100);
 		m_Tick = now;
 		// The first equipment report may arrive after speech starts. Pick up
@@ -1286,7 +1297,7 @@ class GRAY_RadioField
 		if (!best.Ready)
 			Response.Noise = 0;
 		else if (best.Real.Pulse > GRAY_RadioStatic.NONE)
-			Response.Hit(GRAY_RadioStatic.Hit(best.Real.Pulse, signal));
+			Response.Hit(best.PulseStrength());
 		if (!m_Bus.Apply(Response))
 		{
 			Clear();

@@ -78,7 +78,7 @@ class GRAY_LinkReport
 		float fade = 0;
 		if (GRAY_RadioRealism.Fading)
 			fade = real.Fade;
-		Signal = link.ReceivedDbm + real.Power + fade;
+		Signal = link.SignalDbm();
 		Floor = link.Base;
 		if (GRAY_RadioRealism.Noises)
 			Floor += real.Noise;
