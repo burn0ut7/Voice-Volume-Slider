@@ -640,6 +640,17 @@ The large losses come from ground that blocks the lower whip. The prone heading 
 
 **No antenna key.** Laying the whip flat only costs range. Its one real benefit is concealment, and the game shows no whip to hide.
 
+**Facing is left out on purpose.** ACRE2 models each whip as [one plain vertical wire](https://raw.githubusercontent.com/IDI-Systems/acre2/master/extras/antennas/Thales_100cm_Whip.inp), so turning an upright one changes nothing. A rough offline wave calculation of a soldier with each set, at 46 MHz on a 10 cm grid, gave these differences between facing the other radio and facing away:
+
+| Set | Front compared with back | Handbook |
+| --- | ---: | --- |
+| PRC-77 on the back | 3.7 dB better | Better to the front |
+| PRC-68 held to the face | 4.8 dB worse | No clear answer |
+| PRC-68 in a chest pocket | 9.7 dB better | Better over the back |
+
+- The best direction flips with how the set is carried, and one of the two cases the handbook covers disagrees with it. A finer grid was not finished. Published patterns found so far are near 150 MHz.
+- One fixed number would therefore be wrong for some sets, and a player sees no reason for a call fading as they look around.
+
 ### Call load
 
 25 December 2026. Headless server on this PC, Everon, four callers at once at 0.4 to 2.5 km, 46 MHz, 2,000 control ticks of 25 ms per row, one link refreshed per tick. The two passes ran in opposite order, the second release at the same time as another test.
