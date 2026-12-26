@@ -655,6 +655,34 @@ The large losses come from ground that blocks the lower whip. The prone heading 
 - The best direction flips with how the set is carried, and one of the two cases the handbook covers disagrees with it. A finer grid was not finished. Published patterns found so far are near 150 MHz.
 - One fixed number would therefore be wrong for some sets, and a player sees no reason for a call fading as they look around.
 
+### Two-player check of vehicles, stance and nearby radios
+
+25 December 2026, Workbench 1.9.0.42, SliderDistance and one Peer Tool client. Two PRC-68s at 46 MHz, 253 m apart. The client did the talking through its real talk handler and crossed the network. The host read what it received. From the third trial on, the host also got a steady stand-in for the audio event, because the engine sends nothing while the microphone delivers no voice packets.
+
+| Case | Body loss | Received |
+|---|---:|---:|
+| Standing, either player talking | 0 dB | −78.0 dBm |
+| Lying down | 0 dB | −78.9 dBm |
+| Lying down, antenna flat | 0 dB | −91.0 dBm |
+| Standing, antenna raised mid-call | 0 dB | −90.1 to −78.0 dBm |
+| BTR-70 commander, hatches shut | 67 dB | −145.6 dBm, silent |
+| Same call after turning out | 0 dB | −78.6 dBm |
+| Ducked back in, hatch left open | 9 dB | −87.6 dBm |
+| Standing on the BTR-70 | 0 dB | −77.1 dBm |
+| BTR-70 passenger | 67 dB | −145.0 dBm, silent |
+| LAV-25 driver, own PRC-68 | 67 dB | −145.9 dBm, silent |
+| LAV-25 driver, vehicle rack | 0 dB | −65.4 dBm |
+
+**Fixed: a sealed hull leaked at the start of a call.** The first 64 rays were judged as if they were the whole look, so loss began at 49 dB and took about a second to reach 67. It now reads 67 dB from the first sample at 0.25 s.
+
+**Fixed: ducking back in kept a stale answer.** The look was taken with the head still in the hatch and held for 30 seconds, giving 6 dB. A new answer is now checked again after 2 seconds. The kept value then matched a fresh look, 9 dB. The BTR hatch stays open after ducking and 24 of 256 rays escape through it.
+
+**Nearby radio** — `RadioCrowding` on, a simulated weak call from 1,002 m at 0.85, and the host keyed 100 kHz away. At 4 m the call fell to 0.06. At 31 m it was 0.74. With the option off it stayed at 0.85.
+
+**Audio gaps** — In some calls the engine's own receive event stopped while the talker still held the key and nobody moved. The mod did not drop those. A quiet microphone is the likely cause but was not proven. When events arrived they came at about 65 per second in both directions.
+
+Not covered: a person speaking and listening, more than two players, two handhelds inside one vehicle, and a dedicated server.
+
 ### Call load
 
 25 December 2026. Headless server on this PC, Everon, four callers at once at 0.4 to 2.5 km, 46 MHz, 2,000 control ticks of 25 ms per row, one link refreshed per tick. The two passes ran in opposite order, the second release at the same time as another test.

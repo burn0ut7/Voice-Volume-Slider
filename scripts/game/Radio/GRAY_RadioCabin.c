@@ -11,7 +11,7 @@ class GRAY_RadioCabin
 	static const int BATCH = 64;
 	// Damage is noticed after this many milliseconds.
 	static const int LIFE = 30000;
-	// A door that just moved is looked at again once it has finished swinging.
+	// A new answer is checked again once doors have finished swinging and the person has settled.
 	static const int SWING = 2000;
 	// Head movement that needs a new look, in metres.
 	static const float SHIFT = 0.5;
@@ -54,13 +54,14 @@ class GRAY_RadioCabin
 		vector local = vehicle.CoordToLocal(head);
 		int doors = Doors(seat, vehicle);
 		bool swung = cabin && cabin.m_iDoors != doors;
-		if (!cabin || swung || cabin.m_Vehicle != vehicle || now > cabin.m_iUntil || cabin.m_iUntil - now > LIFE || vector.DistanceSq(local, cabin.m_vHead) > SHIFT * SHIFT)
+		bool settled = cabin && !swung && cabin.m_Vehicle == vehicle && vector.DistanceSq(local, cabin.m_vHead) <= SHIFT * SHIFT;
+		if (!settled || now > cabin.m_iUntil || cabin.m_iUntil - now > LIFE)
 		{
 			if (s_mSeats.Count() >= SEATS)
 				s_mSeats.Clear();
 			cabin = new GRAY_RadioCabin();
 			cabin.m_iUntil = now + LIFE;
-			if (swung)
+			if (!settled)
 				cabin.m_iUntil = now + SWING;
 			cabin.m_iDoors = doors;
 			cabin.m_vHead = local;
@@ -108,8 +109,11 @@ class GRAY_RadioCabin
 	//------------------------------------------------------------------------------------------------
 	protected float Answer(float mhz)
 	{
-		// With no gap found, one could still hide between the rays.
-		float open = Math.Max(m_iOpen, 0.5) / m_iRays;
+		// With no gap found, one could still hide between the rays of the full look. Judge the first
+		// batches by that too, or a sealed hull leaks at the start of every call.
+		float open = 0.5 / RAYS;
+		if (m_iOpen > 0)
+			open = m_iOpen * 1.0 / m_iRays;
 		float size = 1;
 		if (m_iMetal > 0)
 			size = m_fMetal / m_iMetal;
