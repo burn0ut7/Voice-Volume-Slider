@@ -109,7 +109,7 @@ class GRAY_RadioBenchmark
 	static const int SLOW_MS = 50;
 	protected static const int CLIENTS = 128;
 	protected string m_sFile = "$profile:RadioServerV2.csv";
-	protected string m_sClients = "$profile:RadioClientsV1.csv";
+	protected string m_sClients = "$profile:RadioClientsV2.csv";
 	protected ref array<string> m_aRows = {};
 	protected ref map<int, int> m_mHeard = new map<int, int>();
 	protected int m_iFrameTick;
@@ -261,7 +261,7 @@ class GRAY_RadioBenchmark
 			}
 			m_aRows.Clear();
 			if (!Append(m_sClients, GRAY_ClientWindow.HEADER, rows))
-				GRAY_VoiceLog.Warn("radio.benchmark-clients", "Cannot write RadioClientsV1.csv.");
+				GRAY_VoiceLog.Warn("radio.benchmark-clients", "Cannot write RadioClientsV2.csv.");
 		}
 		Reset(tick, frame, waiting);
 	}

@@ -264,6 +264,8 @@ class GRAY_HardwareHint
 modded class SCR_VoNComponent
 {
 	protected BaseTransceiver m_GRAYPublished;
+	protected SCR_VONController m_GRAYKeyDriver;
+	protected BaseTransceiver m_GRAYAccepted;
 	protected float m_GRAYNextCheck;
 	protected float m_GRAYSentAt;
 	protected int m_GRAYReportedKHz;
@@ -283,6 +285,18 @@ modded class SCR_VoNComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The controller knows about key-up earlier than a gap in the native
+	// capture stream. Keep the timeout for routes without controller edges.
+	void GRAY_ControllerKey(SCR_VONController driver, BaseTransceiver tx)
+	{
+		if (m_bGRAYKeyWatch && (!tx || (m_GRAYPublished && m_GRAYPublished != tx)))
+			GRAY_EndRadioUse();
+		m_GRAYAccepted = tx;
+		m_GRAYKeyDriver = driver;
+		if (tx)
+			GRAY_ReportRadioUse(tx);
+	}
+
 	void GRAY_ReportRadioUse(BaseTransceiver transmitter)
 	{
 		if (!transmitter || !transmitter.GetRadio() || GRAY_IsSpectator())
@@ -323,6 +337,15 @@ modded class SCR_VoNComponent
 			wet = GRAY_HardwareHint.Immersed(body.GetWorld(), at, height);
 		if (same && fit == m_iGRAYReportedFit && wet == m_bGRAYReportedWet && height == m_fGRAYReportedHeight && !GRAY_HardwareHint.Report(now - m_GRAYSentAt, m_vGRAYOrigin, m_vGRAYSpeed, at, speed))
 			return;
+		// A quick re-key can fall inside the existing server report budget.
+		// Leave the new key unpublished and retry on capture or the watch.
+		if (!m_bGRAYKeyWatch)
+		{
+			m_bGRAYKeyWatch = true;
+			GetGame().GetCallqueue().CallLater(GRAY_WatchKey, 200, true);
+		}
+		if (!same && m_GRAYSentAt > 0 && now - m_GRAYSentAt < 250)
+			return;
 		m_GRAYPublished = transmitter;
 		m_GRAYReportedKHz = freq;
 		m_iGRAYReportedFit = fit;
@@ -332,18 +355,26 @@ modded class SCR_VoNComponent
 		m_vGRAYOrigin = at;
 		m_vGRAYSpeed = speed;
 		pc.GRAY_ReportHardware(transmitter);
-		if (m_bGRAYKeyWatch)
-			return;
-		m_bGRAYKeyWatch = true;
-		GetGame().GetCallqueue().CallLater(GRAY_WatchKey, 200, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Capture has no end event. Report the release so interference stops with it.
 	protected void GRAY_WatchKey()
 	{
-		if (GetGame().GetWorld().GetWorldTime() - m_fGRAYKeyed < 300)
+		if (m_GRAYAccepted && m_GRAYKeyDriver && m_GRAYKeyDriver.RelayRadioActive(m_GRAYAccepted)
+			&& m_GRAYAccepted.GetRadio() && m_GRAYAccepted.GetRadio().IsPowered())
+		{
+			GRAY_ReportRadioUse(m_GRAYAccepted);
 			return;
+		}
+		if (!m_GRAYAccepted && GetGame().GetWorld().GetWorldTime() - m_fGRAYKeyed < 300)
+			return;
+		GRAY_EndRadioUse();
+	}
+
+	protected void GRAY_EndRadioUse()
+	{
+		m_GRAYAccepted = null;
+		m_GRAYKeyDriver = null;
 		m_bGRAYKeyWatch = false;
 		m_GRAYPublished = null;
 		GetGame().GetCallqueue().Remove(GRAY_WatchKey);
@@ -438,7 +469,9 @@ modded class SCR_PlayerController
 		bool keyDown = m_GRAYMonitorTx != dial || m_iGRAYMonitorKHz != freq || now >= m_fGRAYMonitorUntil;
 		m_GRAYMonitorTx = dial;
 		m_iGRAYMonitorKHz = freq;
-		m_fGRAYMonitorUntil = now + 2500;
+		m_fGRAYMonitorUntil = now + GRAY_Rival.LIFE;
+		if (keyDown)
+			GRAY_RackPTT.Changed(this, dial);
 		GRAY_RadioWindow window = GRAY_RadioWindow.Active;
 		int started;
 		if (window)

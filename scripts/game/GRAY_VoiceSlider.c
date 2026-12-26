@@ -75,7 +75,10 @@ class Gray_VoiceSlider : ScriptComponent
 	protected int m_UnmarkedMaster = -1;
 	protected bool m_UnmarkedSpectator;
 	protected int m_DirectFailures;
-	protected ref map<int, float> m_RemoteUntil;
+	protected ref map<int, ref GRAY_Incoming> m_Callers;
+	protected ref GRAY_RadioDuplex m_Duplex;
+	protected SCR_VONController m_KeyControl;
+	protected bool m_HadCollision;
 	protected int m_HudFrequency;
 	protected BaseTransceiver m_AdjustedRadio;
 	protected IEntity m_Listener;
@@ -88,6 +91,101 @@ class Gray_VoiceSlider : ScriptComponent
 #endif
 
 	//------------------------------------------------------------------------------------------------
+	// Listen to accepted controller transitions, including changes of set
+	// during a press. A missing release is caught by the controller watch.
+	void GRAY_KeyChanged(SCR_VONController controller, BaseTransceiver tx)
+	{
+		if (!m_Duplex || GetOwner() != GetGame().GetPlayerController())
+			return;
+		m_KeyControl = controller;
+		if (!m_Duplex.Set(tx, GRAY_RadioDuplex.FullDuplex()))
+			return;
+		RefreshDuplex();
+	}
+
+	void GRAY_CrewKey(BaseRadioComponent receiver)
+	{
+		if (m_Duplex && m_Duplex.Crew(receiver))
+			RefreshDuplex();
+	}
+
+	protected void RefreshDuplex()
+	{
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (m_Duplex.Inhibiting())
+		{
+			foreach (GRAY_TransceiverMix mix : m_Dials)
+			{
+				if (m_Duplex.BlocksDial(mix.Dial))
+					mix.Until = 0;
+			}
+			if (m_Field)
+				m_Field.Inhibit(m_Duplex, now);
+		}
+		UpdateRadio(now);
+	}
+
+	bool GRAY_DialInhibited(BaseTransceiver dial)
+	{
+		return m_Duplex && m_Duplex.BlocksDial(dial);
+	}
+
+	protected void TrackCaller(int sender, BaseTransceiver dial, float now)
+	{
+		if (sender <= 0)
+			return;
+		GRAY_Incoming call = m_Callers.Get(sender);
+		if (!call)
+		{
+			call = new GRAY_Incoming();
+			m_Callers.Set(sender, call);
+		}
+		call.Packet(dial, now);
+	}
+
+	// Native delivery has already happened. Keep even a rejected packet in
+	// the brief route history so it cannot ride an unrelated open receiver.
+	void GRAY_RadioPacket(int sender, notnull BaseTransceiver dial, int frequency, float quality)
+	{
+		if (!m_Duplex || !dial.GetRadio())
+			return;
+		if (!m_Duplex.Receive(dial))
+		{
+			float now = GetGame().GetWorld().GetWorldTime();
+			TrackCaller(sender, dial, now);
+			UpdateRadio(now);
+			return;
+		}
+		GRAY_ObserveRadio(sender, dial, frequency, quality);
+		ReceiveFrequency(dial, sender, dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
+	}
+
+	// Only the RF branch is ever closed by this flag. The direct gain,
+	// Babel flag, spectator bank and player volume keep their own meanings.
+	protected void RadioMarker(GRAY_SpeakerGain source, bool blocked, float lead = 0)
+	{
+		if (!source)
+			return;
+		float scale = 1;
+		if (!blocked && lead > 0 && !source.Spectator)
+			scale -= GRAY_RadioCapture.Rejected(lead);
+		if (source.RadioBlocked == blocked && source.RadioScale == scale)
+			return;
+		source.RadioScale = scale;
+		source.RadioBlocked = blocked;
+		if (source.NeedsMarker())
+		{
+			if (!m_MarkedSpeakers.Contains(source))
+				m_MarkedSpeakers.Insert(source);
+			source.Apply();
+		}
+		else
+		{
+			m_MarkedSpeakers.RemoveItem(source);
+			source.Release();
+		}
+	}
+
 	void GRAY_ObserveRadio(int sender, BaseTransceiver dial, int frequency, float quality)
 	{
 #ifdef ENABLE_DIAG
@@ -180,7 +278,8 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Players = {};
 		m_MarkedSpeakers = {};
 		m_Dials = {};
-		m_RemoteUntil = new map<int, float>();
+		m_Callers = new map<int, ref GRAY_Incoming>();
+		m_Duplex = new GRAY_RadioDuplex();
 		GetGame().GetCallqueue().CallLater(UpdateSlider, 0, true);
 	}
 
@@ -195,7 +294,7 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 		int started = System.GetTickCount();
 		Tick(window);
-		window.Spent(System.GetTickCount(started), m_Field);
+		window.Spent(System.GetTickCount(started), m_Field, m_Duplex);
 	}
 
 	protected void Tick(GRAY_ClientWindow window)
@@ -227,6 +326,9 @@ class Gray_VoiceSlider : ScriptComponent
 			m_RadioDiagnostics = new GRAY_RadioDiagnostics();
 		m_RadioDiagnostics.Update(body, now);
 #endif
+		if (m_Duplex.Transmitting && (!m_KeyControl || !m_KeyControl.RelayRadioActive(m_Duplex.Key)
+			|| !m_Duplex.Key.GetRadio() || !m_Duplex.Key.GetRadio().IsPowered()))
+			GRAY_KeyChanged(m_KeyControl, null);
 		int field = GRAY_ListenerSettings.Get().FieldRadio;
 #ifdef ENABLE_DIAG
 		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD);
@@ -239,6 +341,8 @@ class Gray_VoiceSlider : ScriptComponent
 			DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE, 0);
 			if (m_Field)
 				m_Field.Export(now);
+			if (m_RadioDiagnostics)
+				m_RadioDiagnostics.SaveCapture(now, m_Field, m_Duplex);
 		}
 #endif
 		if (field && (m_CleanRadio == 1 || GRAY_SpectatorVoice.Active(body)))
@@ -254,11 +358,18 @@ class Gray_VoiceSlider : ScriptComponent
 			m_Field.Rest(now);
 		if (window)
 			window.ReceiverMs += window.Lap(started);
+		// A newly captured caller should not wait for the next player scan.
+		bool collision = m_Field && m_Field.Collision;
+		if (collision != m_HadCollision)
+		{
+			m_HadCollision = collision;
+			UpdateRadio(now);
+		}
 		m_Readout.Update(m_Field, field > 0, now);
 		if (window)
 			window.ReadoutMs += window.Lap(started);
 #ifdef ENABLE_DIAG
-		m_RadioDiagnostics.ShowHardware(m_Field, now);
+		m_RadioDiagnostics.ShowHardware(m_Field, now, m_Duplex);
 #endif
 		if (now >= m_NextMix)
 		{
@@ -548,11 +659,10 @@ class Gray_VoiceSlider : ScriptComponent
 				m_LastDial.ObserveSpectator(sender, now, now < m_OrdinaryUntil, m_Speakers.Contains(sender));
 		}
 		else
-			m_OrdinaryUntil = now + 250;
+			m_OrdinaryUntil = now + GRAY_RadioDuplex.MIX_MS;
 		m_LastDial.Frequency = dial.GetFrequency();
-		m_LastDial.Until = now + 250;
-		if (sender > 0)
-			m_RemoteUntil.Set(sender, now + 250);
+		m_LastDial.Until = now + GRAY_RadioDuplex.MIX_MS;
+		TrackCaller(sender, dial, now);
 		UpdateRadio(now);
 	}
 
@@ -663,7 +773,7 @@ class Gray_VoiceSlider : ScriptComponent
 				m_Dials.Remove(i);
 				continue;
 			}
-			if (!mix.Active(now))
+			if (!mix.Active(now) || m_Duplex.BlocksDial(mix.Dial))
 			{
 				mix.Until = 0;
 				continue;
@@ -686,6 +796,8 @@ class Gray_VoiceSlider : ScriptComponent
 				ear = GRAY_EarRouting.CENTER;
 			haveActive = true;
 		}
+		// An idle speaker must not open the bus for the set being keyed.
+		bool closed = m_Duplex.Inhibiting() && !haveActive && !loudspeaker;
 		// A packet can start rendering before OnReceive. Keep the idle
 		// speaker positioned across pauses without extending speech, opening
 		// the carrier or claiming a private call as an overlap.
@@ -697,21 +809,42 @@ class Gray_VoiceSlider : ScriptComponent
 			ear = m_LastDial.Ear;
 		}
 
-		// A remote speaker without a character has no per-stream marker.
-		// Never turn down an unrelated simultaneous talker on the shared bus.
+		// Decide per body first. When native audio has no individual marker,
+		// close its common return only if no unrelated caller would be lost.
 		int count;
 		int single;
-		for (int j = m_RemoteUntil.Count() - 1; j >= 0; j--)
+		bool silentRemote, openRemote;
+		for (int j = m_Callers.Count() - 1; j >= 0; j--)
 		{
-			int sender = m_RemoteUntil.GetKey(j);
-			if (now >= m_RemoteUntil.Get(sender))
-				m_RemoteUntil.Remove(sender);
-			else
+			int sender = m_Callers.GetKey(j);
+			GRAY_SpeakerGain source = m_Speakers.Get(sender);
+			bool blocked;
+			float lead;
+			if (!m_Callers.Get(sender).Live(sender, m_Duplex, m_Field, now, blocked, lead))
+			{
+				RadioMarker(source, false);
+				m_Callers.Remove(sender);
+				continue;
+			}
+			blocked = blocked || lead >= GRAY_RadioCapture.REJECTION_DB;
+			RadioMarker(source, blocked, lead);
+			if (!source || !source.HasMarker())
+			{
+				if (blocked)
+					silentRemote = true;
+				else
+					openRemote = true;
+			}
+			if (!blocked)
 			{
 				count++;
 				single = sender;
 			}
 		}
+		bool unresolved = silentRemote && openRemote;
+		if (unresolved && !m_Duplex.Unresolved)
+			m_Duplex.Mixed++;
+		m_Duplex.Unresolved = unresolved;
 		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
 			level = 10;
 		if (!GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING))
@@ -722,6 +855,10 @@ class Gray_VoiceSlider : ScriptComponent
 		int unmarked = radio;
 		if (m_UnmarkedSpectator)
 			unmarked = spectator;
+		if (silentRemote && !openRemote)
+			unmarked = 0;
+		if (closed)
+			level = 0;
 		SetSpeechMaster("GRAY_RadioMaster", radio, m_RadioMaster);
 		SetSpeechMaster("GRAY_SpectatorMaster", spectator, m_SpectatorMaster);
 		SetSpeechMaster("GRAY_UnmarkedMaster", unmarked, m_UnmarkedMaster);
@@ -832,7 +969,6 @@ class Gray_VoiceSlider : ScriptComponent
 	protected void RefreshMix(IEntity listener)
 	{
 		PlayerManager players = GetGame().GetPlayerManager();
-		m_MarkedSpeakers.Clear();
 		m_Players.Clear();
 		players.GetPlayers(m_Players);
 		for (int i = m_Speakers.Count() - 1; i >= 0; i--)
@@ -850,11 +986,18 @@ class Gray_VoiceSlider : ScriptComponent
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(listener.FindComponent(SCR_VoNComponent));
 		SCR_VONController control = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
 		if (control)
+		{
 			control.GRAY_SyncVehicleEntries(mic, listener);
+			GRAY_KeyChanged(control, control.GRAY_KeyedSet());
+		}
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
 		BaseTransceiver standby;
 		if (pc)
+		{
+			// The replicated rack can arrive before its attachment.
+			GRAY_CrewKey(pc.GRAY_KeyedRack());
 			standby = pc.GRAY_SyncListener(listener);
+		}
 		if (!standby)
 			m_StandbySpeaker = null;
 		else if (!m_StandbySpeaker || m_StandbySpeaker.Dial != standby)
@@ -868,6 +1011,7 @@ class Gray_VoiceSlider : ScriptComponent
 
 		vector origin = listener.GetOrigin();
 		bool translate = known && !known.IsEmpty();
+		m_MarkedSpeakers.Clear();
 		foreach (int playerId : m_Players)
 		{
 			IEntity body = players.GetPlayerControlledEntity(playerId);
@@ -889,8 +1033,6 @@ class Gray_VoiceSlider : ScriptComponent
 			entry.Gain = entry.Speaker.GRAY_Gain(origin, body.GetOrigin());
 			bool spectator = entry.Speaker.GRAY_IsSpectator();
 			entry.Spectator = spectator;
-			if (m_Field && m_Field.Collision && !spectator && !observing && entry.Gain <= 0)
-				entry.Percent = m_Field.CapturePercent(playerId, entry.Gain, entry.Percent, GetGame().GetWorld().GetWorldTime());
 			entry.SeparateRadio = separate;
 			if (spectator && !observing)
 				entry.Percent = 0;
@@ -939,7 +1081,10 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 		m_Listener = null;
 		m_Dials.Clear();
-		m_RemoteUntil.Clear();
+		m_Callers.Clear();
+		m_Duplex.Reset();
+		m_KeyControl = null;
+		m_HadCollision = false;
 		if (m_DirectMaster >= 0 && m_DirectMaster != 100)
 			AudioSystem.SetVariableByName("GRAY_DirectMaster", 1, VARIABLES);
 		m_DirectMaster = -1;

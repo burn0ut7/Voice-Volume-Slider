@@ -155,7 +155,10 @@ class GRAY_RadioExperiment
 	int Reflection;
 	int Rival;
 	int Noise;
+	// Packed experiments retain a single inhibition bit. A keyed full-duplex
+	// receiver has the same RF budget as an idle one.
 	int Duplex;
+	int KeyMode;
 	int Budget;
 	// Use the live receiver's distance fit and squelch instead of a lab budget.
 	bool Gameplay;
@@ -210,7 +213,10 @@ class GRAY_RadioExperiment
 		Reflection = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_BOUNCE);
 		Rival = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_RIVAL);
 		Noise = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_NOISE);
-		Duplex = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_DUPLEX);
+		KeyMode = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_DUPLEX);
+		Duplex = 0;
+		if (GRAY_RadioDuplex.Inhibited(KeyMode))
+			Duplex = 1;
 		// Preserve older setup IDs. The fifth noise preset cannot share
 		// the duplex bit used by the original four-preset encoding.
 		int floorId = 65536 * Noise;
@@ -334,7 +340,7 @@ class GRAY_RadioExperiment
 			Reason = "RX sensitivity";
 		else if (Noise || ReceiverFloor)
 			Reason = "Noise floor";
-		if (Rival && Capture - 6 < Received - Threshold)
+		if (Rival && Capture - GRAY_RadioCapture.WINDOW_DB < Received - Threshold)
 			Reason = "Co-channel";
 		if (Duplex)
 			Reason = "RX transmitting";
@@ -351,8 +357,10 @@ class GRAY_RadioExperiment
 	float BudgetMargin(float loss, int budget)
 	{
 		float margin = Power + Gain - loss - ExcessLoss - Threshold + (budget - Budget);
-		if (Rival)
-			margin = Math.Min(margin, Power + Gain - loss - ExcessLoss - RivalPower - 6);
+		// A fixed protection ratio is only a legacy coverage experiment.
+		// The live handset bench uses the FM demodulator below.
+		if (Rival && !Gameplay)
+			margin = Math.Min(margin, Power + Gain - loss - ExcessLoss - RivalPower - GRAY_RadioCapture.WINDOW_DB);
 		return margin;
 	}
 
@@ -386,7 +394,15 @@ class GRAY_RadioExperiment
 		{
 			Open = !Duplex && Margin >= 0;
 			Quality = 0;
-			if (Open && Handsets)
+			if (Open && Rival)
+			{
+				float floor = GRAY_FieldLink.ReferenceNoise();
+				if (Handsets)
+					floor = NoiseFloor;
+				Quality = GRAY_FieldLink.Clarity(Received - floor, GRAY_RadioHardware.PRC68, GRAY_RadioHardware.PRC68, Capture);
+				Open = Quality > 0;
+			}
+			else if (Open && Handsets)
 				Quality = GRAY_FieldLink.Clarity(Received - NoiseFloor, GRAY_RadioHardware.PRC68, GRAY_RadioHardware.PRC68);
 			else if (Open)
 				Quality = GRAY_FieldLink.Analog(Received);

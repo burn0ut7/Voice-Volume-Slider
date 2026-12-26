@@ -22,8 +22,10 @@ class GRAY_Features
 	static const int RADIO_CONFIRMATION_TONES = 262144;
 	static const int REALISTIC_VEHICLE_LOSS = 524288;
 	static const int RADIO_SPEAKERS = 1048576;
+	static const int RADIO_FULL_DUPLEX = 2097152;
+	static const int RADIO_INTERFERENCE = 4194304;
 	// Options that are off unless the server turns them on.
-	static const int DEFAULT_OFF = BABEL | REALISTIC_VEHICLE_LOSS;
+	static const int DEFAULT_OFF = BABEL | REALISTIC_VEHICLE_LOSS | RADIO_FULL_DUPLEX;
 	static const int DEFAULT_BATCH_LIMIT = 64;
 	static const string FILE = "$profile:VoiceSliderServer.json";
 	static int BenchmarkSeconds;
@@ -52,7 +54,9 @@ class GRAY_Features
 		"SpectatorMasterVolume",
 		"RadioConfirmationTones",
 		"RealisticVehicleLoss",
-		"RadioSpeakers"
+		"RadioSpeakers",
+		"RadioFullDuplex",
+		"RadioInterference"
 	};
 
 	static bool Enabled(int feature)
@@ -91,7 +95,6 @@ class GRAY_Features
 				defaults.WriteValue(name, ((1 << bit) & DEFAULT_OFF) == 0);
 			defaults.WriteValue("RadioBackgroundBatchesPerSecond", limit);
 			defaults.WriteValue("RadioDeliveryMetres", 0);
-			defaults.WriteValue("RadioInterference", true);
 			defaults.WriteValue("RadioCrowding", false);
 			defaults.WriteValue("RadioTerrainLoss", 1.0);
 			defaults.WriteValue("RadioBenchmarkSeconds", 0);
@@ -114,10 +117,6 @@ class GRAY_Features
 		int delivery;
 		if (json.ReadValue("RadioDeliveryMetres", delivery))
 			GRAY_RadioReach.Cap = Math.Max(0, delivery);
-		// Transmitters a radio cannot decode still disturb calls on their frequency.
-		bool interference;
-		if (json.ReadValue("RadioInterference", interference))
-			GRAY_RivalMessage.Enabled = interference;
 		// A radio talking right beside you on another channel can drown a weak call.
 		bool crowding;
 		if (json.ReadValue("RadioCrowding", crowding))
@@ -137,6 +136,8 @@ class GRAY_Features
 				disabled |= 1 << index;
 		}
 
+		// The same switch controls server reports and collisions between decodable calls.
+		GRAY_RivalMessage.Enabled = (disabled & RADIO_INTERFERENCE) == 0;
 		if (disabled & VOLUME_CONTROLS)
 			disabled |= SPEAKING_LEVELS | TRANSCEIVER_VOLUME | PLAYER_VOLUME | DIRECT_MASTER_VOLUME | RADIO_MASTER_VOLUME | SPECTATOR_MASTER_VOLUME;
 		if (disabled & CUSTOM_VOICE_PROCESSING)

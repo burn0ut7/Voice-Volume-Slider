@@ -59,7 +59,7 @@ modded class Gray_VoiceSlider
 		}
 
 		BaseRadioComponent radio = receiver.GetRadio();
-		if (!radio || !radio.IsPowered() || receiver.IsMuted() || receiver.GetFrequency() != frequency)
+		if (GRAY_DialInhibited(receiver) || !radio || !radio.IsPowered() || receiver.IsMuted() || receiver.GetFrequency() != frequency)
 			return false;
 
 		// Overheard audio should not disclose the caller's name, faction or frequency.
@@ -82,7 +82,7 @@ modded class Gray_VoiceSlider
 		// previous idle dial's cached gain for the first packet of a new call.
 		foreach (GRAY_TransceiverMix dial : m_Dials)
 		{
-			if (dial.Level <= 0 && (dial.Dial == receiver || dial.Active(now)))
+			if (dial.Level <= 0 && (dial.Dial == receiver || (dial.Active(now) && !GRAY_DialInhibited(dial.Dial))))
 				return false;
 		}
 		return true;

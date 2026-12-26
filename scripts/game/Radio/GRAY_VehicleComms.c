@@ -291,6 +291,7 @@ class GRAY_VehicleStation
 		return vehicle.GRAY_GetStation();
 	}
 
+	ref GRAY_RackPTT RackPTT;
 	protected ref array<int> m_Tuned = {};
 	protected string m_Network;
 
@@ -553,6 +554,74 @@ modded class SCR_PlayerController
 	protected bool m_GRAYOutside;
 	protected float m_GRAYRetry;
 
+	// Only the wearer learns that another crew member keyed this endpoint.
+	// Bind it to the issued radio so a late update cannot close a new rack.
+	[RplProp(condition: RplCondition.OwnerOnly, onRplName: "GRAY_RackChanged")]
+	protected RplId m_GRAYBusyRack = RplId.Invalid();
+
+	//------------------------------------------------------------------------------------------------
+	float GRAY_RackUntil(GRAY_RackPTT station)
+	{
+		if (!m_GRAYStation || station != m_GRAYStation.RackPTT || !m_GRAYRack || !m_GRAYRack.IsPowered()
+			|| !m_GRAYMonitorTx || m_GRAYMonitorTx.GetRadio() != m_GRAYRack)
+			return 0;
+		return m_fGRAYMonitorUntil;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_RackBusy(bool busy)
+	{
+		if (!Replication.IsServer())
+			return;
+		RplId id = RplId.Invalid();
+		if (busy && m_GRAYRack && m_GRAYRack.IsPowered())
+		{
+			RplComponent node = RplComponent.Cast(m_GRAYRack.GetOwner().FindComponent(RplComponent));
+			if (node)
+				id = node.Id();
+		}
+		if (id == m_GRAYBusyRack)
+			return;
+		m_GRAYBusyRack = id;
+		Replication.BumpMe();
+		GRAY_RackChanged();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_RackChanged()
+	{
+		if (this != GetGame().GetPlayerController())
+			return;
+		Gray_VoiceSlider mix = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
+		if (mix)
+			mix.GRAY_CrewKey(GRAY_KeyedRack());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	BaseRadioComponent GRAY_KeyedRack()
+	{
+		if (m_GRAYBusyRack == RplId.Invalid())
+			return null;
+		RplComponent node = RplComponent.Cast(Replication.FindItem(m_GRAYBusyRack));
+		if (!node || !node.GetEntity())
+			return null;
+		IEntity device = node.GetEntity();
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.Cast(device.FindComponent(GRAY_VehicleEndpoint));
+		if (!endpoint || !endpoint.m_bRack || !GetControlledEntity() || device.GetParent() != GetControlledEntity())
+			return null;
+		BaseRadioComponent radio = BaseRadioComponent.Cast(device.FindComponent(BaseRadioComponent));
+		if (!radio || !radio.IsPowered())
+			return null;
+		return radio;
+	}
+
+	void GRAY_RackSignal(BaseTransceiver tx)
+	{
+		if (m_GRAYStation && m_GRAYStation.RackPTT && m_GRAYRack && tx.GetRadio() == m_GRAYRack)
+			m_GRAYStation.RackPTT.Refresh(GetGame().GetWorld().GetWorldTime());
+	}
+
+
 	//------------------------------------------------------------------------------------------------
 	// A crew member can have both a portable and a rack. Match the actual
 	// receiving radio before using the external mount for the rival path.
@@ -768,6 +837,8 @@ modded class SCR_PlayerController
 				mic.GRAY_SetExternal(null, false);
 			}
 		}
+		if (m_GRAYStation && m_GRAYStation.RackPTT)
+			m_GRAYStation.RackPTT.Disconnect(this);
 		GRAY_Revoke(m_GRAYHeadset);
 		GRAY_Revoke(m_GRAYRack);
 		m_GRAYHeadset = null;
@@ -843,6 +914,8 @@ modded class SCR_PlayerController
 			faction = station.RackFaction(body);
 		if (m_GRAYRack && (!faction || m_GRAYRack.GetEncryptionKey() != faction.GetFactionRadioEncryptionKey() || !GRAY_VehicleEndpoint.From(m_GRAYRack.GetTransceiver(0)).Attached(body)))
 		{
+			if (station.RackPTT)
+				station.RackPTT.Disconnect(this);
 			GRAY_Revoke(m_GRAYRack);
 			m_GRAYRack = null;
 		}
@@ -855,10 +928,18 @@ modded class SCR_PlayerController
 			if (now < m_GRAYRetry)
 				return;
 			m_GRAYRack = GRAY_IssueRadio(body, station.RackRadio, faction.GetFactionRadioEncryptionKey(), faction.GetFactionRadioFrequency(), station.RackRange, true);
+			if (m_GRAYRack && !GRAY_RadioDuplex.FullDuplex())
+			{
+				if (!station.RackPTT)
+					station.RackPTT = new GRAY_RackPTT();
+				station.RackPTT.Connect(this);
+			}
 			if (mic)
 				mic.GRAY_PublishRadios(m_GRAYHeadset, m_GRAYRack);
 			return;
 		}
+		if (station.RackPTT)
+			station.RackPTT.Expire(now);
 		for (int i = 0; i < m_GRAYRack.TransceiversCount(); i++)
 		{
 			BaseTransceiver tx = m_GRAYRack.GetTransceiver(i);

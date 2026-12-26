@@ -458,7 +458,9 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void RpcAsk_GRAYRelease()
 	{
+		BaseTransceiver released = m_GRAYMonitorTx;
 		m_GRAYMonitorTx = null;
+		GRAY_RackPTT.Changed(this, released);
 		m_GRAYRivalReport = null;
 		if (m_mGRAYRivalListeners)
 		{

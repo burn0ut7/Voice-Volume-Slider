@@ -153,16 +153,13 @@ modded class SCR_VONController
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
 		if (!pc || pc != GetGame().GetPlayerController())
 			return;
-		BaseTransceiver tx;
-		if (m_VONComp && m_bIsActive)
-			tx = m_VONComp.GetTransmitRadio();
-		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
-		if (endpoint && !endpoint.m_bRack)
-			tx = null;
-		// Start the ordinary hardware report on accepted radio PTT. The
-		// first capture shares its deduplication and release watch.
-		if (tx && RelayRadioActive(tx) && GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
-			m_VONComp.GRAY_ReportRadioUse(tx);
+		BaseTransceiver tx = GRAY_KeyedSet();
+		Gray_VoiceSlider mix = Gray_VoiceSlider.Cast(pc.FindComponent(Gray_VoiceSlider));
+		if (mix)
+			mix.GRAY_KeyChanged(this, tx);
+		// A silent but keyed transmitter still occupies the channel.
+		if (m_VONComp)
+			m_VONComp.GRAY_ControllerKey(this, tx);
 		pc.RelayCapture(tx);
 	}
 
@@ -199,6 +196,21 @@ modded class SCR_VONController
 			GRAY_RadioTonePlayer.Play(SCR_PlayerController.Cast(GetOwner()), m_GRAYToneDial, false);
 			m_GRAYToneDial = null;
 		}
+	}
+
+	// The native transmit radio can survive release. Require the controller's
+	// accepted channel and operating state, independently of mic silence.
+	BaseTransceiver GRAY_KeyedSet()
+	{
+		if (!m_bIsActive || !m_VONComp)
+			return null;
+		BaseTransceiver tx = m_VONComp.GetTransmitRadio();
+		if (!RelayRadioActive(tx) || !tx.GetRadio() || !tx.GetRadio().IsPowered())
+			return null;
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
+		if (endpoint && !endpoint.m_bRack)
+			return null;
+		return tx;
 	}
 
 	bool RelayRadioActive(BaseTransceiver tx)

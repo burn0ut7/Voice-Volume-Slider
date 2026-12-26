@@ -271,7 +271,7 @@ class GRAY_RadioReadout
 		// Same caller and competing signal, with just the ripple removed.
 		float steady = alone;
 		if (row.Reception.Lead < GRAY_LinkReport.ALONE)
-			steady = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel, row.Reception.Lead);
+			steady = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel, row.Reception.CarrierInterference);
 		if (flutter >= 0)
 			Marks[flutter] = Signed(final - steady, 2);
 		float clash = steady - alone;

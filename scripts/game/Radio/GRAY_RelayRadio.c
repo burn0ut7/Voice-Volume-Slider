@@ -493,10 +493,7 @@ modded class SCR_PlayerController
 		}
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (slider)
-		{
-			slider.GRAY_ObserveRadio(id, channel, freq, quality);
-			slider.ReceiveFrequency(channel, id, channel.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
-		}
+			slider.GRAY_RadioPacket(id, channel, freq, quality);
 	}
 
 	protected GRAY_HeardRadio EffectRoute(int id, BaseTransceiver channel, int freq)
@@ -557,6 +554,8 @@ modded class SCR_PlayerController
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (!slider)
 			return 1;
+		if (slider.GRAY_DialInhibited(channel))
+			return 0;
 		return slider.RadioLevel(channel) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01 * slider.PlayerPercent(sender) * 0.01;
 	}
 

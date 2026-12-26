@@ -55,6 +55,7 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_FIELD_DETAIL,
 	GRAY_RADIO_FIELD_MODEL,
 	GRAY_RADIO_FIELD_PANEL,
+	GRAY_RADIO_CAPTURE_PANEL,
 	GRAY_RADIO_FIELD_SAVE,
 	GRAY_RADIO_MIC,
 	GRAY_RADIO_TREATMENT,
@@ -117,10 +118,32 @@ class GRAY_RadioDiagnostics
 	protected int m_iLastMs;
 	protected bool m_FieldVisible;
 	protected float m_FieldNext;
+	protected ref GRAY_DuplexTrace m_CaptureTrace;
 
-	void ShowHardware(GRAY_RadioField field, float now)
+	void SaveCapture(float now, GRAY_RadioField field, GRAY_RadioDuplex policy)
 	{
-		if (m_iMode || !DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL))
+		if (m_CaptureTrace)
+			m_CaptureTrace.Save(now);
+		else
+		{
+			GRAY_DuplexTrace snapshot = new GRAY_DuplexTrace();
+			snapshot.Read(now, field, policy);
+			snapshot.Save(now);
+		}
+	}
+
+	void ShowHardware(GRAY_RadioField field, float now, GRAY_RadioDuplex policy)
+	{
+		bool capture = !m_iMode && DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_CAPTURE_PANEL);
+		if (capture)
+		{
+			if (!m_CaptureTrace)
+				m_CaptureTrace = new GRAY_DuplexTrace();
+			m_CaptureTrace.Read(now, field, policy);
+		}
+		else
+			m_CaptureTrace = null;
+		if (m_iMode || (!capture && !DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL)))
 		{
 			if (field && field.Trace)
 				field.Trace = null;
@@ -135,7 +158,10 @@ class GRAY_RadioDiagnostics
 			return;
 		m_FieldVisible = true;
 		m_FieldNext = now + 200;
-		m_Plot.Hardware(field, now);
+		if (capture)
+			m_Plot.Duplex(field, policy, m_CaptureTrace, now);
+		else
+			m_Plot.Hardware(field, now);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -153,6 +179,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CHAIN, "", "Voice processing", menu, "Original,Speaker EQ,Light,Dynamic,Balanced,Hardware");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_OUTPUT, "", "Hardware output", menu, "From radio,Radio,Handset,Headset,Panel speaker");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL, "", "Live hardware (Source off)", menu);
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_CAPTURE_PANEL, "", "Duplex and capture (Source off)", menu);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE, "", "Save gameplay CSV", menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODE, "", "Source", menu, "Off,Pin here,Last receive,Look ahead");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_AHEAD, "", "Look ahead (m)", menu, "1000,250,500,2000,5000");
@@ -222,7 +249,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_BOUNCE, "", "Ground reflection", conditions, "Off,Moderate,Strong");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_NOISE, "", "Noise floor (dBm)", conditions, "-110,-100,-90,-80,-122");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RIVAL, "", "Rival at RX (dBm)", conditions, "None,-85,-70,-55,-40");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DUPLEX, "", "Receiver PTT", conditions, "Idle,Keyed");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DUPLEX, "", "Receiver PTT (bench)", conditions, "Idle,Keyed mission,Keyed half,Keyed full");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DRAW, "", "World trace", menu, "Path and edges,Path only,Hidden,Horizons");
 		Defaults();
 	}
@@ -332,6 +359,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_HOLD);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_AHEAD);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_CAPTURE_PANEL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE);

@@ -332,6 +332,13 @@ class GRAY_FieldLink
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Use the same applied fade as the link report. Receiver noise does
+	// not turn another transmitter into a weaker source of interference.
+	float SignalDbm()
+	{
+		return ReceivedDbm + Real.Power + Real.Fade;
+	}
+
 	// Received level that opens this receiver in ordinary countryside, in dBm.
 	float Squelch()
 	{
@@ -430,9 +437,8 @@ class GRAY_RadioField
 	// Senders whose position never arrived. Their speech is not held back again.
 	protected ref array<int> m_Unplaced = {};
 	protected GRAY_FieldLink m_Owner;
-	// Audition values for two authorized FM callers on this dial.
-	protected static const float HOLD_DB = 2;
-	protected static const int ACQUIRE_MS = 75;
+	// Co-channel capture belongs to the receiving set.
+	ref GRAY_RadioCapture Rivals = new GRAY_RadioCapture();
 	protected int m_iChallenger;
 	protected float m_fChallengeAt;
 	protected float m_fLastChallenge;
@@ -565,6 +571,46 @@ class GRAY_RadioField
 		}
 	}
 
+	// Retire existing traffic on a newly keyed physical set at the key edge.
+	// Other radios and an active wire keep their own receive state.
+	void Inhibit(GRAY_RadioDuplex policy, float now)
+	{
+		float latest = now - ROUTE_MS;
+		bool changed;
+		foreach (GRAY_FieldLink row : Links)
+		{
+			if (policy.BlocksDial(row.Dial))
+			{
+				row.Shown = 0;
+				if (now - row.Last < ROUTE_MS)
+				{
+					row.Last = now - ROUTE_MS;
+					changed = true;
+				}
+			}
+			else
+				latest = Math.Max(latest, row.Last);
+		}
+		if (!changed)
+			return;
+		m_LastPacket = latest;
+		m_Next = now;
+		m_iChallenger = 0;
+		Held = false;
+		Collision = false;
+		Rivals.Reset();
+		if (now < m_Plain || now < m_Untracked)
+			return;
+		if (now - latest >= RELEASE_MS)
+		{
+			Meter.Count(0);
+			Hush();
+			Busy = false;
+		}
+		else if (m_Owner && policy.BlocksDial(m_Owner.Dial))
+			Clear();
+	}
+
 	// True while this call can be heard. Hold briefly so a fading call does not blink.
 	bool Passes(int sender, BaseTransceiver dial, int freq, float now)
 	{
@@ -581,7 +627,11 @@ class GRAY_RadioField
 			if (m_On && row == m_Owner)
 				open = Response.Open;
 			else if (m_On)
-				open = row.Ready && row.Quality(Response.Digital) > 0 && m_Owner && m_Owner.ReceivedDbm + m_Owner.Real.Power - row.ReceivedDbm - row.Real.Power < 12;
+			{
+				if (LostBy(sender, dial, freq, now) >= GRAY_RadioCapture.REJECTION_DB)
+					return false;
+				open = row.Ready && row.Quality(Response.Digital) > 0;
+			}
 			else if (!m_Quiet)
 				open = !row.Ready || row.Quality(row.DigitalVoice(m_bDefaultDigital)) > 0;
 			if (open)
@@ -788,23 +838,19 @@ class GRAY_RadioField
 		}
 	}
 
-	// Only reduce the radio contribution of a speaker whose direct path is
-	// already silent. Match a current competitor, never other player gains.
-	int CapturePercent(int sender, float direct, int percent, float now)
+	// Per-body RF rejection is meaningful only on this receiver, on this
+	// frequency and inside the current voice window. Never compare dials.
+	float LostBy(int sender, BaseTransceiver dial, int freq, float now)
 	{
-		if (!Collision || !m_Owner || direct > 0 || sender == m_Owner.Sender || now - m_Owner.Last >= m_iVoiceWindow)
-			return percent;
-		if (Lead <= 0 && Response.Chain != GRAY_RadioResponse.HARDWARE)
-			return percent;
+		if (!Collision || !m_Owner || m_Owner.Sender == sender || now - m_Owner.Last >= m_iVoiceWindow
+			|| m_Owner.Dial != dial || m_Owner.KHz != freq)
+			return 0;
 		foreach (GRAY_FieldLink row : Links)
 		{
-			if (row.Sender != sender || !row.Ready || now - row.Last >= m_iVoiceWindow || row.Dial != m_Owner.Dial || row.KHz != m_Owner.KHz)
-				continue;
-			float lead = m_Owner.ReceivedDbm + m_Owner.Real.Power - row.ReceivedDbm - row.Real.Power;
-			float u = Math.Clamp(lead / 12, 0, 1);
-			return Math.Round(percent * (1 - u * u * (3 - 2 * u)));
+			if (row.Sender == sender && row.Ready && row.Dial == dial && row.KHz == freq && now - row.Last < m_iVoiceWindow)
+				return Math.Max(0, m_Owner.SignalDbm() - row.SignalDbm());
 		}
-		return percent;
+		return 0;
 	}
 
 	protected ref array<ref GRAY_Rival> m_aRivals = {};
@@ -839,37 +885,65 @@ class GRAY_RadioField
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Strongest transmitter on this dial that it cannot decode, in dBm.
-	protected float Strongest(GRAY_FieldLink best, float now)
+	// Sum the powers of all other transmitters seen by this front end.
+	// Each anonymous tag is one transmitter; no voice, name or location.
+	protected void Interference(GRAY_FieldLink best, int active, float now, bool enabled)
 	{
-		float most = GRAY_RivalMessage.SILENT;
-		for (int i = m_aRivals.Count() - 1; i >= 0; i--)
-		{
-			GRAY_Rival item = m_aRivals[i];
-			if (now >= item.Expires)
-				m_aRivals.Remove(i);
-			else if (item.Dial == best.Dial && item.KHz == best.KHz)
-				most = Math.Max(most, item.Dbm);
-		}
-		if (most == GRAY_RivalMessage.SILENT)
-			return most;
+		Rivals.Reset();
+		best.Reception.Lead = GRAY_LinkReport.ALONE;
+		best.Reception.CarrierInterference = GRAY_LinkReport.ALONE;
+		best.Reception.Foreign = false;
+		Lead = 0;
+		bool clash = enabled && active > 1;
+		if (clash && !Collision)
+			Collisions++;
+		Collision = clash;
+		if (!enabled || !best.Ready)
+			return;
 
-		// All matching rivals use the same receiving aerial and local cover.
-		float antenna = GRAY_Antenna.Loss(0, best.TunedMHz) - best.RxLoss;
-		return most + antenna - best.RxBuilding;
+		float wanted = best.SignalDbm();
+		if (clash)
+		{
+			foreach (GRAY_FieldLink row : Links)
+			{
+				if (row == best || !row.Ready || now - row.Last >= m_iVoiceWindow || row.Dial != best.Dial || row.KHz != best.KHz)
+					continue;
+				float signal = row.SignalDbm();
+				Rivals.Add(signal, row.Sender);
+				row.Reception.Lead = signal - wanted;
+			}
+			if (Rivals.Count)
+				Lead = wanted - Rivals.Strongest;
+		}
+		if (!m_aRivals.IsEmpty())
+		{
+			float local = GRAY_Antenna.Loss(0, best.TunedMHz) - best.RxLoss - best.RxBuilding;
+			for (int i = m_aRivals.Count() - 1; i >= 0; i--)
+			{
+				GRAY_Rival item = m_aRivals[i];
+				if (now >= item.Expires)
+					m_aRivals.Remove(i);
+				else if (item.Dial == best.Dial && item.KHz == best.KHz)
+					Rivals.Add(item.Dbm + local);
+			}
+		}
+		Rivals.Resolve(wanted);
+		best.Reception.Lead = Rivals.Lead;
+		best.Reception.CarrierInterference = Rivals.Ratio;
+		best.Reception.Foreign = Rivals.Count > 0 && !Rivals.Other;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	// Only for the digital demo. FM works from the hardware in GRAY_RadioHardware.Voice.
 	static float Drown(float lead)
 	{
-		return Capture(lead) * Math.Clamp(1 + lead / 6, 0, 1);
+		return Capture(lead) * Math.Clamp(1 + lead / GRAY_RadioCapture.WINDOW_DB, 0, 1);
 	}
 
 	static float Capture(float lead)
 	{
-		float u = Math.Clamp(lead / 12, 0, 1);
-		return 0.16 + 0.84 * u * u * (3 - 2 * u);
+		// Legacy digital demo retains 16% clarity at a tie.
+		return 0.16 + 0.84 * GRAY_RadioCapture.Rejected(lead);
 	}
 
 	void Update(IEntity body, float now, bool digital)
@@ -950,6 +1024,7 @@ class GRAY_RadioField
 			if (any)
 				row.Real.Advance(body.GetWorld(), row, tx, rx, false);
 			row.Reception.Lead = GRAY_LinkReport.ALONE;
+			row.Reception.CarrierInterference = GRAY_LinkReport.ALONE;
 			row.Reception.Foreign = false;
 			row.Reception.Take(row, tx, rx, now);
 		}
@@ -959,23 +1034,23 @@ class GRAY_RadioField
 	// receiver quality even when the selected sender is temporarily weaker.
 	protected bool HoldOwner(GRAY_FieldLink candidate, float advantage, float now)
 	{
-		if (advantage >= GRAY_RadioResponse.CAPTURE_WINDOW)
+		if (advantage >= GRAY_RadioCapture.WINDOW_DB)
 		{
 			m_iChallenger = 0;
 			return false;
 		}
-		if (advantage < HOLD_DB)
+		if (advantage < GRAY_RadioCapture.HOLD_DB)
 		{
 			m_iChallenger = 0;
 			return true;
 		}
-		if (m_iChallenger != candidate.Sender || now - m_fLastChallenge > 4 * GRAY_RadioResponse.STEP)
+		if (m_iChallenger != candidate.Sender || now - m_fLastChallenge > GRAY_RadioCapture.ACQUIRE_MS + GRAY_RadioResponse.STEP)
 		{
 			m_iChallenger = candidate.Sender;
 			m_fChallengeAt = now;
 		}
 		m_fLastChallenge = now;
-		return now - m_fChallengeAt < ACQUIRE_MS;
+		return now - m_fChallengeAt < GRAY_RadioCapture.ACQUIRE_MS;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1069,8 +1144,8 @@ class GRAY_RadioField
 		Sample(body, now, m_iVoiceWindow);
 		Embellish(body, now, m_iVoiceWindow);
 		// Missing geometry has to get a chance to resolve on every eligible tick.
-		float top = best.ReceivedDbm + best.Real.Power;
-		float next = -10000;
+		bool interference = GRAY_Features.Enabled(GRAY_Features.RADIO_INTERFERENCE);
+		float top = best.SignalDbm();
 		GRAY_FieldLink pending;
 		if (!best.Ready)
 			pending = best;
@@ -1085,15 +1160,12 @@ class GRAY_RadioField
 					pending = rival;
 					break;
 				}
-				float power = rival.ReceivedDbm + rival.Real.Power;
+				float power = rival.SignalDbm();
 				if (power > top)
 				{
-					next = top;
 					best = rival;
 					top = power;
 				}
-				else
-					next = Math.Max(next, power);
 			}
 		}
 		if (pending)
@@ -1128,16 +1200,14 @@ class GRAY_RadioField
 		digital = best.DigitalVoice(digital);
 		bool sameFM = m_On && m_Owner && !digital && !Response.Digital && Response.Chain == GRAY_RadioResponse.HARDWARE
 			&& m_Owner.Dial == best.Dial && m_Owner.KHz == best.KHz && now - m_Owner.Last < ROUTE_MS;
-		if (sameFM && m_Owner != best && now - m_Owner.Last < RELEASE_MS && m_Owner.Ready && Response.Open
+		if (interference && sameFM && m_Owner != best && now - m_Owner.Last < RELEASE_MS && m_Owner.Ready && Response.Open
 			&& m_Owner.ReceivedDbm + m_Owner.Real.Total >= m_Owner.Squelch())
 		{
-			float incumbent = m_Owner.ReceivedDbm + m_Owner.Real.Power;
+			float incumbent = m_Owner.SignalDbm();
 			Held = HoldOwner(best, top - incumbent, now);
 			if (Held)
 			{
 				best = m_Owner;
-				next = top;
-				top = incumbent;
 				HeldTicks++;
 			}
 		}
@@ -1174,38 +1244,8 @@ class GRAY_RadioField
 			m_On = true;
 			m_Quiet = false;
 		}
-		if (active > 1 && !Collision)
-			Collisions++;
-		Collision = active > 1;
+		Interference(best, active, now, interference);
 		float q;
-		Lead = 0;
-		// One shared bus. Apply collision noise and masking only on the same
-		// receiver and frequency. No claim of isolating individual talkers.
-		if (Collision)
-		{
-			Lead = top - next;
-			foreach (GRAY_FieldLink caller : Links)
-			{
-				if (now - caller.Last >= m_iVoiceWindow)
-					continue;
-				if (caller == best)
-					caller.Reception.Lead = Lead;
-				else
-					caller.Reception.Lead = caller.ReceivedDbm + caller.Real.Power - top;
-			}
-		}
-		float foreign = GRAY_RivalMessage.SILENT;
-		if (best.Ready)
-			foreign = Strongest(best, now);
-		if (foreign > GRAY_RivalMessage.SILENT)
-		{
-			foreign = top - foreign;
-			if (foreign < best.Reception.Lead)
-			{
-				best.Reception.Lead = foreign;
-				best.Reception.Foreign = true;
-			}
-		}
 		GRAY_FMParts parts;
 		if (Response.Chain == GRAY_RadioResponse.HARDWARE)
 		{
@@ -1227,15 +1267,15 @@ class GRAY_RadioField
 			}
 		}
 		if (best.Ready)
-			q = best.Quality(digital, best.Reception.Lead, parts);
+			q = best.Quality(digital, best.Reception.CarrierInterference, parts);
 		else
 		{
 			if (parts)
 				parts.Clear();
 			q = 1;
 		}
-		if (digital && best.Ready && best.Reception.Lead < GRAY_LinkReport.ALONE)
-			q *= Drown(best.Reception.Lead);
+		if (digital && best.Ready && best.Reception.CarrierInterference < GRAY_LinkReport.ALONE)
+			q *= Drown(best.Reception.CarrierInterference);
 		float signal = best.ReceivedDbm + best.Real.Power;
 		int ms = Math.ClampInt(now - m_Tick, 0, 100);
 		m_Tick = now;

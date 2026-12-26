@@ -287,261 +287,781 @@ AudioSignalResClass {
      "out" 1.118033989
     }
     IOPItemOpConvertorRange "52" {
+     min 0.011749148400
+     max 0.011808991400
+     "out" 0.000000000
+    }
+    IOPItemOpConvertorRange "53" {
+     min 0.011871218700
+     max 0.011931061700
+     "out" 0.004000000
+    }
+    IOPItemOpConvertorRange "54" {
+     min 0.011993289000
+     max 0.012053132100
+     "out" 0.005477226
+    }
+    IOPItemOpConvertorRange "55" {
+     min 0.012115359300
+     max 0.012175202400
+     "out" 0.007483315
+    }
+    IOPItemOpConvertorRange "56" {
+     min 0.012237429600
+     max 0.012297272700
+     "out" 0.010000000
+    }
+    IOPItemOpConvertorRange "57" {
+     min 0.012359499900
+     max 0.012419343000
+     "out" 0.013416408
+    }
+    IOPItemOpConvertorRange "58" {
+     min 0.012481570200
+     max 0.012541413300
+     "out" 0.017888544
+    }
+    IOPItemOpConvertorRange "59" {
+     min 0.012603640600
+     max 0.012663483600
+     "out" 0.023664319
+    }
+    IOPItemOpConvertorRange "60" {
+     min 0.012725710900
+     max 0.012785553900
+     "out" 0.031622777
+    }
+    IOPItemOpConvertorRange "61" {
+     min 0.012847781200
+     max 0.012907624200
+     "out" 0.042426407
+    }
+    IOPItemOpConvertorRange "62" {
+     min 0.012969851500
+     max 0.013029694600
+     "out" 0.054772256
+    }
+    IOPItemOpConvertorRange "63" {
+     min 0.013091921800
+     max 0.013151764900
+     "out" 0.074833148
+    }
+    IOPItemOpConvertorRange "64" {
+     min 0.013213992100
+     max 0.013273835200
+     "out" 0.100000000
+    }
+    IOPItemOpConvertorRange "65" {
+     min 0.013336062400
+     max 0.013395905500
+     "out" 0.134164079
+    }
+    IOPItemOpConvertorRange "66" {
+     min 0.013458132700
+     max 0.013517975800
+     "out" 0.173205081
+    }
+    IOPItemOpConvertorRange "67" {
+     min 0.013580203100
+     max 0.013640046100
+     "out" 0.223606798
+    }
+    IOPItemOpConvertorRange "68" {
+     min 0.013702273400
+     max 0.013762116400
+     "out" 0.282842712
+    }
+    IOPItemOpConvertorRange "69" {
+     min 0.013824343700
+     max 0.013884186700
+     "out" 0.353553391
+    }
+    IOPItemOpConvertorRange "70" {
+     min 0.013946414000
+     max 0.014006257100
+     "out" 0.447213595
+    }
+    IOPItemOpConvertorRange "71" {
+     min 0.014068484300
+     max 0.014128327400
+     "out" 0.547722558
+    }
+    IOPItemOpConvertorRange "72" {
+     min 0.014190554600
+     max 0.014250397700
+     "out" 0.670820393
+    }
+    IOPItemOpConvertorRange "73" {
+     min 0.014312624900
+     max 0.014372468000
+     "out" 0.774596669
+    }
+    IOPItemOpConvertorRange "74" {
+     min 0.014434695200
+     max 0.014494538300
+     "out" 1.000000000
+    }
+    IOPItemOpConvertorRange "75" {
+     min 0.014556765600
+     max 0.014616608600
+     "out" 1.024695077
+    }
+    IOPItemOpConvertorRange "76" {
+     min 0.014678835900
+     max 0.014738678900
+     "out" 1.072380529
+    }
+    IOPItemOpConvertorRange "77" {
+     min 0.014800906200
+     max 0.014860749200
+     "out" 1.118033989
+    }
+    IOPItemOpConvertorRange "78" {
+     min 0.015167117100
+     max 0.015226960200
+     "out" 0.000000000
+    }
+    IOPItemOpConvertorRange "79" {
+     min 0.015289187400
+     max 0.015349030500
+     "out" 0.004000000
+    }
+    IOPItemOpConvertorRange "80" {
+     min 0.015411257700
+     max 0.015471100800
+     "out" 0.005477226
+    }
+    IOPItemOpConvertorRange "81" {
+     min 0.015533328100
+     max 0.015593171100
+     "out" 0.007483315
+    }
+    IOPItemOpConvertorRange "82" {
+     min 0.015655398400
+     max 0.015715241400
+     "out" 0.010000000
+    }
+    IOPItemOpConvertorRange "83" {
+     min 0.015777468700
+     max 0.015837311700
+     "out" 0.013416408
+    }
+    IOPItemOpConvertorRange "84" {
+     min 0.015899539000
+     max 0.015959382100
+     "out" 0.017888544
+    }
+    IOPItemOpConvertorRange "85" {
+     min 0.016021609300
+     max 0.016081452400
+     "out" 0.023664319
+    }
+    IOPItemOpConvertorRange "86" {
+     min 0.016143679600
+     max 0.016203522700
+     "out" 0.031622777
+    }
+    IOPItemOpConvertorRange "87" {
+     min 0.016265749900
+     max 0.016325593000
+     "out" 0.042426407
+    }
+    IOPItemOpConvertorRange "88" {
+     min 0.016387820200
+     max 0.016447663300
+     "out" 0.054772256
+    }
+    IOPItemOpConvertorRange "89" {
+     min 0.016509890600
+     max 0.016569733600
+     "out" 0.074833148
+    }
+    IOPItemOpConvertorRange "90" {
+     min 0.016631960900
+     max 0.016691803900
+     "out" 0.100000000
+    }
+    IOPItemOpConvertorRange "91" {
+     min 0.016754031200
+     max 0.016813874200
+     "out" 0.134164079
+    }
+    IOPItemOpConvertorRange "92" {
+     min 0.016876101500
+     max 0.016935944600
+     "out" 0.173205081
+    }
+    IOPItemOpConvertorRange "93" {
+     min 0.016998171800
+     max 0.017058014900
+     "out" 0.223606798
+    }
+    IOPItemOpConvertorRange "94" {
+     min 0.017120242100
+     max 0.017180085200
+     "out" 0.282842712
+    }
+    IOPItemOpConvertorRange "95" {
+     min 0.017242312400
+     max 0.017302155500
+     "out" 0.353553391
+    }
+    IOPItemOpConvertorRange "96" {
+     min 0.017364382700
+     max 0.017424225800
+     "out" 0.447213595
+    }
+    IOPItemOpConvertorRange "97" {
+     min 0.017486453100
+     max 0.017546296100
+     "out" 0.547722558
+    }
+    IOPItemOpConvertorRange "98" {
+     min 0.017608523400
+     max 0.017668366400
+     "out" 0.670820393
+    }
+    IOPItemOpConvertorRange "99" {
+     min 0.017730593700
+     max 0.017790436700
+     "out" 0.774596669
+    }
+    IOPItemOpConvertorRange "100" {
+     min 0.017852664000
+     max 0.017912507100
+     "out" 1.000000000
+    }
+    IOPItemOpConvertorRange "101" {
+     min 0.017974734300
+     max 0.018034577400
+     "out" 1.024695077
+    }
+    IOPItemOpConvertorRange "102" {
+     min 0.018096804600
+     max 0.018156647700
+     "out" 1.072380529
+    }
+    IOPItemOpConvertorRange "103" {
+     min 0.018218874900
+     max 0.018278718000
+     "out" 1.118033989
+    }
+    IOPItemOpConvertorRange "104" {
+     min 0.981719851500
+     max 0.981779694600
+     "out" 1.118033989
+    }
+    IOPItemOpConvertorRange "105" {
+     min 0.981841921800
+     max 0.981901764900
+     "out" 1.072380529
+    }
+    IOPItemOpConvertorRange "106" {
+     min 0.981963992100
+     max 0.982023835200
+     "out" 1.024695077
+    }
+    IOPItemOpConvertorRange "107" {
+     min 0.982086062400
+     max 0.982145905500
+     "out" 1.000000000
+    }
+    IOPItemOpConvertorRange "108" {
+     min 0.982208132700
+     max 0.982267975800
+     "out" 0.774596669
+    }
+    IOPItemOpConvertorRange "109" {
+     min 0.982330203100
+     max 0.982390046100
+     "out" 0.670820393
+    }
+    IOPItemOpConvertorRange "110" {
+     min 0.982452273400
+     max 0.982512116400
+     "out" 0.547722558
+    }
+    IOPItemOpConvertorRange "111" {
+     min 0.982574343700
+     max 0.982634186700
+     "out" 0.447213595
+    }
+    IOPItemOpConvertorRange "112" {
+     min 0.982696414000
+     max 0.982756257100
+     "out" 0.353553391
+    }
+    IOPItemOpConvertorRange "113" {
+     min 0.982818484300
+     max 0.982878327400
+     "out" 0.282842712
+    }
+    IOPItemOpConvertorRange "114" {
+     min 0.982940554600
+     max 0.983000397700
+     "out" 0.223606798
+    }
+    IOPItemOpConvertorRange "115" {
+     min 0.983062624900
+     max 0.983122468000
+     "out" 0.173205081
+    }
+    IOPItemOpConvertorRange "116" {
+     min 0.983184695200
+     max 0.983244538300
+     "out" 0.134164079
+    }
+    IOPItemOpConvertorRange "117" {
+     min 0.983306765600
+     max 0.983366608600
+     "out" 0.100000000
+    }
+    IOPItemOpConvertorRange "118" {
+     min 0.983428835900
+     max 0.983488678900
+     "out" 0.074833148
+    }
+    IOPItemOpConvertorRange "119" {
+     min 0.983550906200
+     max 0.983610749200
+     "out" 0.054772256
+    }
+    IOPItemOpConvertorRange "120" {
+     min 0.983672976500
+     max 0.983732819600
+     "out" 0.042426407
+    }
+    IOPItemOpConvertorRange "121" {
+     min 0.983795046800
+     max 0.983854889900
+     "out" 0.031622777
+    }
+    IOPItemOpConvertorRange "122" {
+     min 0.983917117100
+     max 0.983976960200
+     "out" 0.023664319
+    }
+    IOPItemOpConvertorRange "123" {
+     min 0.984039187400
+     max 0.984099030500
+     "out" 0.017888544
+    }
+    IOPItemOpConvertorRange "124" {
+     min 0.984161257700
+     max 0.984221100800
+     "out" 0.013416408
+    }
+    IOPItemOpConvertorRange "125" {
+     min 0.984283328100
+     max 0.984343171100
+     "out" 0.010000000
+    }
+    IOPItemOpConvertorRange "126" {
+     min 0.984405398400
+     max 0.984465241400
+     "out" 0.007483315
+    }
+    IOPItemOpConvertorRange "127" {
+     min 0.984527468700
+     max 0.984587311700
+     "out" 0.005477226
+    }
+    IOPItemOpConvertorRange "128" {
+     min 0.984649539000
+     max 0.984709382100
+     "out" 0.004000000
+    }
+    IOPItemOpConvertorRange "129" {
+     min 0.984771609300
+     max 0.984831452400
+     "out" 0.000000000
+    }
+    IOPItemOpConvertorRange "130" {
+     min 0.985137820200
+     max 0.985197663300
+     "out" 1.118033989
+    }
+    IOPItemOpConvertorRange "131" {
+     min 0.985259890600
+     max 0.985319733600
+     "out" 1.072380529
+    }
+    IOPItemOpConvertorRange "132" {
+     min 0.985381960900
+     max 0.985441803900
+     "out" 1.024695077
+    }
+    IOPItemOpConvertorRange "133" {
+     min 0.985504031200
+     max 0.985563874200
+     "out" 1.000000000
+    }
+    IOPItemOpConvertorRange "134" {
+     min 0.985626101500
+     max 0.985685944600
+     "out" 0.774596669
+    }
+    IOPItemOpConvertorRange "135" {
+     min 0.985748171800
+     max 0.985808014900
+     "out" 0.670820393
+    }
+    IOPItemOpConvertorRange "136" {
+     min 0.985870242100
+     max 0.985930085200
+     "out" 0.547722558
+    }
+    IOPItemOpConvertorRange "137" {
+     min 0.985992312400
+     max 0.986052155500
+     "out" 0.447213595
+    }
+    IOPItemOpConvertorRange "138" {
+     min 0.986114382700
+     max 0.986174225800
+     "out" 0.353553391
+    }
+    IOPItemOpConvertorRange "139" {
+     min 0.986236453100
+     max 0.986296296100
+     "out" 0.282842712
+    }
+    IOPItemOpConvertorRange "140" {
+     min 0.986358523400
+     max 0.986418366400
+     "out" 0.223606798
+    }
+    IOPItemOpConvertorRange "141" {
+     min 0.986480593700
+     max 0.986540436700
+     "out" 0.173205081
+    }
+    IOPItemOpConvertorRange "142" {
+     min 0.986602664000
+     max 0.986662507100
+     "out" 0.134164079
+    }
+    IOPItemOpConvertorRange "143" {
+     min 0.986724734300
+     max 0.986784577400
+     "out" 0.100000000
+    }
+    IOPItemOpConvertorRange "144" {
+     min 0.986846804600
+     max 0.986906647700
+     "out" 0.074833148
+    }
+    IOPItemOpConvertorRange "145" {
+     min 0.986968874900
+     max 0.987028718000
+     "out" 0.054772256
+    }
+    IOPItemOpConvertorRange "146" {
+     min 0.987090945200
+     max 0.987150788300
+     "out" 0.042426407
+    }
+    IOPItemOpConvertorRange "147" {
+     min 0.987213015600
+     max 0.987272858600
+     "out" 0.031622777
+    }
+    IOPItemOpConvertorRange "148" {
+     min 0.987335085900
+     max 0.987394928900
+     "out" 0.023664319
+    }
+    IOPItemOpConvertorRange "149" {
+     min 0.987457156200
+     max 0.987516999200
+     "out" 0.017888544
+    }
+    IOPItemOpConvertorRange "150" {
+     min 0.987579226500
+     max 0.987639069600
+     "out" 0.013416408
+    }
+    IOPItemOpConvertorRange "151" {
+     min 0.987701296800
+     max 0.987761139900
+     "out" 0.010000000
+    }
+    IOPItemOpConvertorRange "152" {
+     min 0.987823367100
+     max 0.987883210200
+     "out" 0.007483315
+    }
+    IOPItemOpConvertorRange "153" {
+     min 0.987945437400
+     max 0.988005280500
+     "out" 0.005477226
+    }
+    IOPItemOpConvertorRange "154" {
+     min 0.988067507700
+     max 0.988127350800
+     "out" 0.004000000
+    }
+    IOPItemOpConvertorRange "155" {
+     min 0.988189578100
+     max 0.988249421100
+     "out" 0.000000000
+    }
+    IOPItemOpConvertorRange "156" {
      min 0.9914854765
      max 0.9915453196
      "out" 1.118033989
     }
-    IOPItemOpConvertorRange "53" {
+    IOPItemOpConvertorRange "157" {
      min 0.9916075468
      max 0.9916673899
      "out" 1.072380529
     }
-    IOPItemOpConvertorRange "54" {
+    IOPItemOpConvertorRange "158" {
      min 0.9917296171
      max 0.9917894602
      "out" 1.024695077
     }
-    IOPItemOpConvertorRange "55" {
+    IOPItemOpConvertorRange "159" {
      min 0.9918516874
      max 0.9919115305
      "out" 1.000000000
     }
-    IOPItemOpConvertorRange "56" {
+    IOPItemOpConvertorRange "160" {
      min 0.9919737577
      max 0.9920336008
      "out" 0.774596669
     }
-    IOPItemOpConvertorRange "57" {
+    IOPItemOpConvertorRange "161" {
      min 0.9920958281
      max 0.9921556711
      "out" 0.670820393
     }
-    IOPItemOpConvertorRange "58" {
+    IOPItemOpConvertorRange "162" {
      min 0.9922178984
      max 0.9922777414
      "out" 0.547722558
     }
-    IOPItemOpConvertorRange "59" {
+    IOPItemOpConvertorRange "163" {
      min 0.9923399687
      max 0.9923998117
      "out" 0.447213595
     }
-    IOPItemOpConvertorRange "60" {
+    IOPItemOpConvertorRange "164" {
      min 0.9924620390
      max 0.9925218821
      "out" 0.353553391
     }
-    IOPItemOpConvertorRange "61" {
+    IOPItemOpConvertorRange "165" {
      min 0.9925841093
      max 0.9926439524
      "out" 0.282842712
     }
-    IOPItemOpConvertorRange "62" {
+    IOPItemOpConvertorRange "166" {
      min 0.9927061796
      max 0.9927660227
      "out" 0.223606798
     }
-    IOPItemOpConvertorRange "63" {
+    IOPItemOpConvertorRange "167" {
      min 0.9928282499
      max 0.9928880930
      "out" 0.173205081
     }
-    IOPItemOpConvertorRange "64" {
+    IOPItemOpConvertorRange "168" {
      min 0.9929503202
      max 0.9930101633
      "out" 0.134164079
     }
-    IOPItemOpConvertorRange "65" {
+    IOPItemOpConvertorRange "169" {
      min 0.9930723906
      max 0.9931322336
      "out" 0.100000000
     }
-    IOPItemOpConvertorRange "66" {
+    IOPItemOpConvertorRange "170" {
      min 0.9931944609
      max 0.9932543039
      "out" 0.074833148
     }
-    IOPItemOpConvertorRange "67" {
+    IOPItemOpConvertorRange "171" {
      min 0.9933165312
      max 0.9933763742
      "out" 0.054772256
     }
-    IOPItemOpConvertorRange "68" {
+    IOPItemOpConvertorRange "172" {
      min 0.9934386015
      max 0.9934984446
      "out" 0.042426407
     }
-    IOPItemOpConvertorRange "69" {
+    IOPItemOpConvertorRange "173" {
      min 0.9935606718
      max 0.9936205149
      "out" 0.031622777
     }
-    IOPItemOpConvertorRange "70" {
+    IOPItemOpConvertorRange "174" {
      min 0.9936827421
      max 0.9937425852
      "out" 0.023664319
     }
-    IOPItemOpConvertorRange "71" {
+    IOPItemOpConvertorRange "175" {
      min 0.9938048124
      max 0.9938646555
      "out" 0.017888544
     }
-    IOPItemOpConvertorRange "72" {
+    IOPItemOpConvertorRange "176" {
      min 0.9939268827
      max 0.9939867258
      "out" 0.013416408
     }
-    IOPItemOpConvertorRange "73" {
+    IOPItemOpConvertorRange "177" {
      min 0.9940489531
      max 0.9941087961
      "out" 0.010000000
     }
-    IOPItemOpConvertorRange "74" {
+    IOPItemOpConvertorRange "178" {
      min 0.9941710234
      max 0.9942308664
      "out" 0.007483315
     }
-    IOPItemOpConvertorRange "75" {
+    IOPItemOpConvertorRange "179" {
      min 0.9942930937
      max 0.9943529367
      "out" 0.005477226
     }
-    IOPItemOpConvertorRange "76" {
+    IOPItemOpConvertorRange "180" {
      min 0.9944151640
      max 0.9944750071
      "out" 0.004000000
     }
-    IOPItemOpConvertorRange "77" {
+    IOPItemOpConvertorRange "181" {
      min 0.9945372343
      max 0.9945970774
      "out" 0.000000000
     }
-    IOPItemOpConvertorRange "78" {
+    IOPItemOpConvertorRange "182" {
      min 0.9949034452
      max 0.9949632883
      "out" 1.118033989
     }
-    IOPItemOpConvertorRange "79" {
+    IOPItemOpConvertorRange "183" {
      min 0.9950255156
      max 0.9950853586
      "out" 1.072380529
     }
-    IOPItemOpConvertorRange "80" {
+    IOPItemOpConvertorRange "184" {
      min 0.9951475859
      max 0.9952074289
      "out" 1.024695077
     }
-    IOPItemOpConvertorRange "81" {
+    IOPItemOpConvertorRange "185" {
      min 0.9952696562
      max 0.9953294992
      "out" 1.000000000
     }
-    IOPItemOpConvertorRange "82" {
+    IOPItemOpConvertorRange "186" {
      min 0.9953917265
      max 0.9954515696
      "out" 0.774596669
     }
-    IOPItemOpConvertorRange "83" {
+    IOPItemOpConvertorRange "187" {
      min 0.9955137968
      max 0.9955736399
      "out" 0.670820393
     }
-    IOPItemOpConvertorRange "84" {
+    IOPItemOpConvertorRange "188" {
      min 0.9956358671
      max 0.9956957102
      "out" 0.547722558
     }
-    IOPItemOpConvertorRange "85" {
+    IOPItemOpConvertorRange "189" {
      min 0.9957579374
      max 0.9958177805
      "out" 0.447213595
     }
-    IOPItemOpConvertorRange "86" {
+    IOPItemOpConvertorRange "190" {
      min 0.9958800077
      max 0.9959398508
      "out" 0.353553391
     }
-    IOPItemOpConvertorRange "87" {
+    IOPItemOpConvertorRange "191" {
      min 0.9960020781
      max 0.9960619211
      "out" 0.282842712
     }
-    IOPItemOpConvertorRange "88" {
+    IOPItemOpConvertorRange "192" {
      min 0.9961241484
      max 0.9961839914
      "out" 0.223606798
     }
-    IOPItemOpConvertorRange "89" {
+    IOPItemOpConvertorRange "193" {
      min 0.9962462187
      max 0.9963060617
      "out" 0.173205081
     }
-    IOPItemOpConvertorRange "90" {
+    IOPItemOpConvertorRange "194" {
      min 0.9963682890
      max 0.9964281321
      "out" 0.134164079
     }
-    IOPItemOpConvertorRange "91" {
+    IOPItemOpConvertorRange "195" {
      min 0.9964903593
      max 0.9965502024
      "out" 0.100000000
     }
-    IOPItemOpConvertorRange "92" {
+    IOPItemOpConvertorRange "196" {
      min 0.9966124296
      max 0.9966722727
      "out" 0.074833148
     }
-    IOPItemOpConvertorRange "93" {
+    IOPItemOpConvertorRange "197" {
      min 0.9967344999
      max 0.9967943430
      "out" 0.054772256
     }
-    IOPItemOpConvertorRange "94" {
+    IOPItemOpConvertorRange "198" {
      min 0.9968565702
      max 0.9969164133
      "out" 0.042426407
     }
-    IOPItemOpConvertorRange "95" {
+    IOPItemOpConvertorRange "199" {
      min 0.9969786406
      max 0.9970384836
      "out" 0.031622777
     }
-    IOPItemOpConvertorRange "96" {
+    IOPItemOpConvertorRange "200" {
      min 0.9971007109
      max 0.9971605539
      "out" 0.023664319
     }
-    IOPItemOpConvertorRange "97" {
+    IOPItemOpConvertorRange "201" {
      min 0.9972227812
      max 0.9972826242
      "out" 0.017888544
     }
-    IOPItemOpConvertorRange "98" {
+    IOPItemOpConvertorRange "202" {
      min 0.9973448515
      max 0.9974046946
      "out" 0.013416408
     }
-    IOPItemOpConvertorRange "99" {
+    IOPItemOpConvertorRange "203" {
      min 0.9974669218
      max 0.9975267649
      "out" 0.010000000
     }
-    IOPItemOpConvertorRange "100" {
+    IOPItemOpConvertorRange "204" {
      min 0.9975889921
      max 0.9976488352
      "out" 0.007483315
     }
-    IOPItemOpConvertorRange "101" {
+    IOPItemOpConvertorRange "205" {
      min 0.9977110624
      max 0.9977709055
      "out" 0.005477226
     }
-    IOPItemOpConvertorRange "102" {
+    IOPItemOpConvertorRange "206" {
      min 0.9978331327
      max 0.9978929758
      "out" 0.004000000
     }
-    IOPItemOpConvertorRange "103" {
+    IOPItemOpConvertorRange "207" {
      min 0.9979552031
      max 0.9980150461
      "out" 0.000000000

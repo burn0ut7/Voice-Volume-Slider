@@ -8,10 +8,15 @@ class GRAY_SpeakerGain
 	bool Unknown;
 	bool Spectator;
 	bool SeparateRadio;
+	// A second bank preserves direct speech and player levels when RF is suppressed.
+	// Normal 16..41 / 44..69, spectator 80, RF closed 96..121 / 124..149.
+	static const int RADIO_CLOSED = 80;
+	bool RadioBlocked;
+	float RadioScale = 1;
 
 	bool NeedsMarker()
 	{
-		return Spectator || SeparateRadio || Gain > 0 || Unknown || Percent != 100;
+		return Spectator || RadioBlocked || RadioScale < 1 || SeparateRadio || Gain > 0 || Unknown || Percent != 100;
 	}
 
 	bool HasMarker()
@@ -68,10 +73,17 @@ class GRAY_SpeakerGain
 		return GainIndex(gain) > 0;
 	}
 
-	static float Encode(float gain, bool unknown, bool vehicle, int percent = 100)
+	static float Encode(float gain, bool unknown, bool vehicle, int percent = 100, bool blocked = false)
 	{
 		// Integer slots and a binary scale keep every percentage exact in float32.
-		return EncodeSlot(GainIndex(gain), unknown, vehicle, percent);
+		return EncodeSlot(GainIndex(gain) + RadioOffset(blocked), unknown, vehicle, percent);
+	}
+
+	protected static int RadioOffset(bool blocked)
+	{
+		if (blocked)
+			return RADIO_CLOSED;
+		return 0;
 	}
 
 	protected static float EncodeSlot(int index, bool unknown, bool vehicle, int percent)
@@ -107,7 +119,14 @@ class GRAY_SpeakerGain
 		if (Spectator)
 			m_Marker = EncodeSlot(64, false, value > 0.5, Percent);
 		else
-			m_Marker = EncodeSlot(m_GainSlot, Unknown, value > 0.5, Percent);
+		{
+			// Partial masking can reuse the player branch only when direct
+			// speech is already silent. Never change the saved player volume.
+			int level = Percent;
+			if (Gain <= 0 && RadioScale < 1)
+				level = Math.Round(Percent * RadioScale);
+			m_Marker = EncodeSlot(m_GainSlot + RadioOffset(RadioBlocked), Unknown, value > 0.5, level);
+		}
 
 		if (value != m_Marker)
 			m_Signals.SetSignalValue(m_Signal, m_Marker);

@@ -42,16 +42,36 @@ AudioSignalResClass {
      "out" 0.000000
     }
     IOPItemOpConvertorRange "3" {
+     min 0.011749207973
+     max 0.014860689640
+     "out" 0.000000
+    }
+    IOPItemOpConvertorRange "4" {
+     min 0.015167176723
+     max 0.018278658390
+     "out" 0.000000
+    }
+    IOPItemOpConvertorRange "5" {
+     min 0.981719911098
+     max 0.984831392765
+     "out" 0.000000
+    }
+    IOPItemOpConvertorRange "6" {
+     min 0.985137879848
+     max 0.988249361515
+     "out" 0.000000
+    }
+    IOPItemOpConvertorRange "7" {
      min 0.990142762661
      max 0.990202486515
      "out" 0.000000
     }
-    IOPItemOpConvertorRange "4" {
+    IOPItemOpConvertorRange "8" {
      min 0.991485536098
      max 0.994597017765
      "out" 0.000000
     }
-    IOPItemOpConvertorRange "5" {
+    IOPItemOpConvertorRange "9" {
      min 0.994903504848
      max 0.998014986515
      "out" 0.000000

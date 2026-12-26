@@ -125,6 +125,97 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// 520 by 520, like the hardware panel. The history strip keeps brief
+	// reversals visible between redraws. Only authorized calls get numbers.
+	void Duplex(GRAY_RadioField field, GRAY_RadioDuplex policy, GRAY_DuplexTrace trace, float now)
+	{
+		if (!Begin(0, 520))
+			return;
+		GRAY_DuplexTick tick = trace.Latest;
+		string mode = "HALF DUPLEX";
+		if (tick.Full)
+			mode = "FULL DUPLEX";
+		string ptt = "PTT released";
+		if (policy.CrewKeyed)
+			ptt = "Crew keyed rack";
+		if (policy.Transmitting && policy.Key)
+			ptt = "TX  " + (policy.Key.GetFrequency() * 0.001).ToString(-1, 3) + " MHz";
+		Text(18, 12, "RADIO   /   " + mode, GOLD, 17, 1);
+		Text(326, 12, ptt, WHITE, 16, 1);
+		string flag = "On";
+		if (!tick.Interference)
+			flag = "Off";
+		Text(18, 44, "Interference   " + flag, MUTED);
+		Text(213, 44, tick.State(), BLUE, 17, 1);
+		Text(18, 73, string.Format("Keys %1      Same-set callbacks    blocked %2    passed %3", policy.Presses, policy.Blocks, policy.Concurrent), WHITE, 15);
+		Box(18, 105, 484, 1, RULE);
+		GRAY_DuplexTick sample = tick;
+		string tag = "LIVE";
+		if (!tick.Others && trace.LastClash)
+		{
+			sample = trace.LastClash;
+			tag = "LAST CONTEST    " + Math.Round(now - sample.At).ToString() + " ms ago";
+		}
+		Text(18, 120, tag, GOLD, 15, 1);
+		Text(302, 120, string.Format("Rivals %1     Anonymous %2", sample.Others, sample.Anonymous), MUTED, 15);
+		if (sample.Heard)
+		{
+			string other = "None";
+			if (sample.Others)
+			{
+				other = "Undecodable";
+				if (sample.Rival > 0)
+					other = "#" + sample.Rival.ToString();
+			}
+			Text(18, 149, "Selected   #" + sample.Selected.ToString(), WHITE, 18, 1);
+			Text(220, 149, "Strongest rival   " + other, WHITE, 18, 1);
+			Pair(182, "Selected at receiver", sample.Signal, "dBm");
+			Pair(209, "Receiver noise floor", sample.Floor, "dBm");
+			if (sample.Others)
+			{
+				Pair(236, "Lead over strongest rival", sample.Lead);
+				Pair(263, "Carrier / all interference", sample.Ratio);
+			}
+			Text(18, 297, sample.State(), BLUE, 17, 1);
+			Text(310, 297, "Voice Q    " + sample.Quality.ToString(-1, 3), WHITE, 17, 1);
+		}
+		else if (!field)
+			Text(18, 188, "RF processing off. PTT gate remains active.", MUTED);
+		else
+			Text(18, 188, "Waiting for an authorized signal and a measured path", MUTED);
+		Box(18, 333, 484, 1, RULE);
+		Text(18, 346, "Recent receiver history", MUTED, 15);
+		Text(209, 346, "RX", OPEN, 15);
+		Text(251, 346, "Contest", GOLD, 15);
+		Text(328, 346, "Closed", CLOSED, 15);
+		Text(405, 346, "PTT", BLUE, 15);
+		float width = 484.0 / GRAY_DuplexTrace.CAPACITY;
+		for (int i = 0; i < trace.Count; i++)
+		{
+			GRAY_DuplexTick past = trace.At(i);
+			float x = 18 + (GRAY_DuplexTrace.CAPACITY - trace.Count + i) * width;
+			int color = RULE;
+			if (past.Heard && !past.Open)
+				color = CLOSED;
+			else if (past.Others)
+				color = GOLD;
+			else if (past.Heard)
+				color = OPEN;
+			Box(x, 371, width, 17, color);
+			if (past.Keyed || past.Rack)
+				Box(x, 390, width, 6, BLUE);
+		}
+		if (field)
+			Text(18, 410, field.CaptureStats(), MUTED, 15);
+		if (policy.Unresolved)
+			Text(18, 440, "Cannot split simultaneous unmarked voices", CLOSED, 16, 1);
+		else
+			Text(18, 440, "Unresolved shared-audio intervals    " + policy.Mixed.ToString(), WHITE, 16);
+		Text(18, 477, string.Format("%1 samples    /    Save gameplay CSV writes RadioDuplexV1", trace.Count), MUTED, 15);
+		m_Canvas.SetDrawCommands(m_aCommands);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Hardware(GRAY_RadioField field, float now)
 	{
 		int height = 376;
@@ -619,7 +710,9 @@ class GRAY_RadioPlot
 			state = "OPEN   Q " + link.Quality.ToString(-1, 2);
 		}
 		if (link.Duplex)
-			state = "RX KEYED";
+			state = "HALF   TX ONLY";
+		else if (link.KeyMode && link.Open)
+			state = "FULL   RX + TX";
 		Box(0, 0, 4, 94, color);
 		Text(18, 10, source, MUTED, 15, 1);
 		if (held)
@@ -807,7 +900,7 @@ class GRAY_RadioPlot
 			Pair(333, "Lab reserve", link.Reserve);
 		Pair(358, "Required power", link.Threshold, "dBm");
 		if (link.Rival)
-			Pair(383, "Carrier advantage   /   need 6 dB", link.Capture);
+			Pair(383, "Carrier over rival", link.Capture);
 		else
 		{
 			Text(18, 383, "Squelch opens / closes", MUTED);

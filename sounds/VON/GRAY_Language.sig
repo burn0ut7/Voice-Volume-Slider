@@ -32,6 +32,16 @@ AudioSignalResClass {
      "out" 1.000000
     }
     IOPItemOpConvertorRange "1" {
+     min 0.015167117100
+     max 0.018278718000
+     "out" 1.000000
+    }
+    IOPItemOpConvertorRange "2" {
+     min 0.981719851500
+     max 0.984831452400
+     "out" 1.000000
+    }
+    IOPItemOpConvertorRange "3" {
      min 0.9914854765
      max 0.9945970774
      "out" 1.000000

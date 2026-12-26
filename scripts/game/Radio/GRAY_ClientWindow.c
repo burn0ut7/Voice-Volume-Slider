@@ -5,8 +5,9 @@ class GRAY_ClientWindow
 {
 	static const string HEADER = "session_utc,end_utc,player,elapsed_ms,frames,call_frames,call_ms,quiet_frames,quiet_ms,"
 		+ "worst_frame_ms,worst_frame_mod_ms,slow_frames,slow_mod_frames,mod_ms,peak_mod_ms,receiver_ms,mix_ms,readout_ms,"
-		+ "most_callers,terrain_paths,width,height,detail";
-	static const int FIELDS = 20;
+		+ "most_callers,terrain_paths,width,height,detail,"
+		+ "full_duplex,keyed_frames,blocked_callbacks,concurrent_callbacks,contested_frames,anonymous_frames,held_frames,shared_unmarked_frames,peak_interferers";
+	static const int FIELDS = 29;
 	// A frame under 20 per second.
 	static const int SLOW_MS = 50;
 	protected static ref GRAY_ClientWindow s_Window;
@@ -21,6 +22,9 @@ class GRAY_ClientWindow
 	protected int m_iWorkMs, m_iPeakWork;
 	protected int m_iCallers, m_iPaths;
 	protected int m_iScans = -1;
+	protected int m_iKeyed, m_iBlocks, m_iConcurrent, m_iContested, m_iAnonymous, m_iHeld, m_iShared, m_iPeakRivals;
+	protected int m_iLastBlocks = -1;
+	protected int m_iLastConcurrent = -1;
 
 	//------------------------------------------------------------------------------------------------
 	// Null unless the server is recording. Called once per frame by the local player's slider.
@@ -66,12 +70,34 @@ class GRAY_ClientWindow
 
 	//------------------------------------------------------------------------------------------------
 	// The slider's work inside the current frame.
-	void Spent(int ms, GRAY_RadioField field)
+	void Spent(int ms, GRAY_RadioField field, GRAY_RadioDuplex policy)
 	{
 		m_iWork = ms;
 		m_iWorkMs += ms;
 		m_iPeakWork = Math.Max(m_iPeakWork, ms);
+		if (policy)
+		{
+			if (policy.Transmitting)
+				m_iKeyed++;
+			if (policy.Unresolved)
+				m_iShared++;
+			if (m_iLastBlocks >= 0)
+				m_iBlocks += Math.Max(0, policy.Blocks - m_iLastBlocks);
+			if (m_iLastConcurrent >= 0)
+				m_iConcurrent += Math.Max(0, policy.Concurrent - m_iLastConcurrent);
+			m_iLastBlocks = policy.Blocks;
+			m_iLastConcurrent = policy.Concurrent;
+		}
 		m_bCall = field && field.Busy;
+		if (m_bCall && field.Rivals.Count && field.Heard())
+		{
+			m_iContested++;
+			if (field.Rivals.Hidden)
+				m_iAnonymous++;
+			if (field.Held)
+				m_iHeld++;
+			m_iPeakRivals = Math.Max(m_iPeakRivals, field.Rivals.Count);
+		}
 		if (!field)
 		{
 			m_iScans = -1;
@@ -123,10 +149,14 @@ class GRAY_ClientWindow
 			width = screen.GetWidth();
 			height = screen.GetHeight();
 		}
+		int duplex;
+		if (GRAY_RadioDuplex.FullDuplex())
+			duplex = 1;
 		array<int> values = {
 			m_iCallMs + m_iQuietMs, m_iFrames, m_iCallFrames, m_iCallMs, m_iQuietFrames, m_iQuietMs,
 			m_iWorst, m_iWorstWork, m_iSlow, m_iSlowWork, m_iWorkMs, m_iPeakWork, ReceiverMs, MixMs, ReadoutMs,
-			m_iCallers, m_iPaths, width, height, GRAY_ListenerSettings.Get().FieldDetail
+			m_iCallers, m_iPaths, width, height, GRAY_ListenerSettings.Get().FieldDetail,
+			duplex, m_iKeyed, m_iBlocks, m_iConcurrent, m_iContested, m_iAnonymous, m_iHeld, m_iShared, m_iPeakRivals
 		};
 		if (pc)
 			pc.GRAY_SendClientWindow(values);
@@ -147,6 +177,14 @@ class GRAY_ClientWindow
 		ReadoutMs = 0;
 		m_iCallers = 0;
 		m_iPaths = 0;
+		m_iKeyed = 0;
+		m_iBlocks = 0;
+		m_iConcurrent = 0;
+		m_iContested = 0;
+		m_iAnonymous = 0;
+		m_iHeld = 0;
+		m_iShared = 0;
+		m_iPeakRivals = 0;
 	}
 }
 

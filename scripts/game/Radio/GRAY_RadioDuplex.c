@@ -1,0 +1,163 @@
+// The mission decides whether a keyed RF set can receive. Independent sets
+// never share the lock, even when they are tuned to the same frequency.
+// The native VON controller remains authoritative for local PTT.
+class GRAY_RadioDuplex
+{
+	static const int IDLE = 0;
+	static const int MISSION = 1;
+	static const int HALF = 2;
+	static const int FULL = 3;
+	// Same callback grace as the existing ear / level mix. Not a PTT timer.
+	static const int MIX_MS = 250;
+
+	BaseTransceiver Key;
+	BaseRadioComponent CrewRack;
+	bool CrewKeyed;
+	bool Transmitting;
+	bool Full;
+	int Presses;
+	int Blocks;
+	int Concurrent;
+	int Mixed;
+	bool Unresolved;
+
+	//------------------------------------------------------------------------------------------------
+	static bool FullDuplex()
+	{
+		return SCR_BaseGameMode.GRAY_FeatureOwner() && GRAY_Features.Enabled(GRAY_Features.RADIO_FULL_DUPLEX);
+	}
+
+	// The bench can audition either mode. Live play uses only the host policy.
+	static bool Inhibited(int test)
+	{
+		return test == HALF || (test == MISSION && !FullDuplex());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Set(BaseTransceiver tx, bool full)
+	{
+		bool active = tx && tx.GetRadio();
+		if (Key == tx && Transmitting == active && Full == full)
+			return false;
+		if (active && (!Transmitting || Key != tx))
+			Presses++;
+		Transmitting = active;
+		Key = tx;
+		Full = full;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Crew(BaseRadioComponent radio)
+	{
+		bool keyed = radio != null;
+		if (CrewRack == radio && CrewKeyed == keyed)
+			return false;
+		CrewRack = radio;
+		CrewKeyed = keyed;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Inhibiting()
+	{
+		return !Full && (Transmitting || CrewKeyed);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool SameSet(BaseTransceiver rx)
+	{
+		if (!rx || (!Key && !CrewRack))
+			return false;
+		BaseRadioComponent radio = rx.GetRadio();
+		return radio && (radio == CrewRack || (Key && radio == Key.GetRadio()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool BlocksDial(BaseTransceiver rx)
+	{
+		return !Full && SameSet(rx);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Receive(BaseTransceiver rx)
+	{
+		if (!SameSet(rx))
+			return true;
+		if (Full)
+			Concurrent++;
+		else
+			Blocks++;
+		return Full;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Reset()
+	{
+		Set(null, false);
+		Crew(null);
+		Unresolved = false;
+		Presses = 0;
+		Blocks = 0;
+		Concurrent = 0;
+		Mixed = 0;
+	}
+}
+
+// A body has just one radio marker. Keep alternate routes only if the same
+// person actually arrives on multiple dials. An independent live route wins.
+// No player scan, time-based key release or change to native mute settings.
+class GRAY_Incoming
+{
+	BaseTransceiver Dial;
+	int KHz;
+	float Until;
+	ref GRAY_Incoming Next;
+
+	//------------------------------------------------------------------------------------------------
+	void Packet(BaseTransceiver dial, float now)
+	{
+		GRAY_Incoming item = this;
+		while (item.Dial && item.Dial != dial && now < item.Until)
+		{
+			if (!item.Next)
+				item.Next = new GRAY_Incoming();
+			item = item.Next;
+		}
+		item.Dial = dial;
+		item.KHz = dial.GetFrequency();
+		item.Until = now + GRAY_RadioDuplex.MIX_MS;
+	}
+
+	// Returns false when the sender has no remaining route. Out parameters
+	// distinguish an inhibited dial from losing capture to another caller.
+	bool Live(int sender, GRAY_RadioDuplex policy, GRAY_RadioField field, float now, out bool blocked, out float lead)
+	{
+		blocked = true;
+		lead = GRAY_LinkReport.ALONE;
+		bool live;
+		GRAY_Incoming item = this;
+		while (item)
+		{
+			BaseTransceiver rx = item.Dial;
+			if (rx && now < item.Until && item.KHz == rx.GetFrequency())
+			{
+				live = true;
+				if (!policy.BlocksDial(rx))
+				{
+					blocked = false;
+					if (!field || !field.Collision)
+					{
+						lead = 0;
+						return true;
+					}
+					lead = Math.Min(lead, field.LostBy(sender, rx, item.KHz, now));
+					if (lead <= 0)
+						return true;
+				}
+			}
+			item = item.Next;
+		}
+		return live;
+	}
+}

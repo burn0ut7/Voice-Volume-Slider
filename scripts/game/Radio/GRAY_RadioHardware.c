@@ -214,9 +214,15 @@ class GRAY_RadioHardware
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The wide-channel EN 300 086 test permits a 14 dB result with
+	// 8 dB separation. Use that point as our nominal capture curve anchor.
+	// The steeper losing side is a gameplay fit, not a receiver specification.
+	static const float CAPTURE_AT_TIE = 14 - 8;
+	static const float LOSING_SLOPE = 2;
+
 	// Voice over noise and distortion (SINAD, dB) out of an FM receiver, from Rice's click theory.
 	// It improves faster than the signal, then collapses in clicks near the threshold.
-	// carrier is over noise and lead over the strongest other transmitter, both in dB.
+	// carrier is over noise and lead over the sum of interfering powers, both in dB.
 	static float Voice(float carrier, int txModel, int rxModel, float lead = 200, GRAY_FMParts parts = null)
 	{
 		float ratio = Math.Pow(10, Math.Clamp(carrier, -30, 60) * 0.1);
@@ -233,13 +239,11 @@ class GRAY_RadioHardware
 		float wanted = Math.Max(0.000001, swing * swing * 0.5 * kept);
 		float noise = (hiss + clicks) / wanted;
 		float competing;
-		// EN 300 086 lets another transmitter 8 dB down pull the voice to 14 dB. The slope below
-		// an even match is a judgment for FM capture.
 		if (lead < 100)
 		{
-			float over = 6 + lead;
+			float over = CAPTURE_AT_TIE + lead;
 			if (lead < 0)
-				over = 6 + 2 * lead;
+				over = CAPTURE_AT_TIE + LOSING_SLOPE * lead;
 			competing = Math.Pow(10, Math.Max(over, -60) * -0.1);
 			noise += competing;
 		}

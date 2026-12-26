@@ -28,6 +28,8 @@ class GRAY_LinkReport
 	float Rate;
 	// Lead over the strongest other caller on the channel, in dB. Negative when the other is stronger.
 	float Lead = ALONE;
+	// Wanted over all interfering power combined. Equals Lead with only one rival.
+	float CarrierInterference = ALONE;
 	// The strongest other caller is one this radio cannot decode.
 	bool Foreign;
 	// Lightning right now, in dBm.
@@ -56,6 +58,7 @@ class GRAY_LinkReport
 		Swing = 0;
 		Rate = 0;
 		Lead = ALONE;
+		CarrierInterference = ALONE;
 		Foreign = false;
 		Pulse = GRAY_RadioStatic.NONE;
 		m_fWas = -1;
