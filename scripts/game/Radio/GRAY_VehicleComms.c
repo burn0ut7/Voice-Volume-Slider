@@ -761,7 +761,9 @@ modded class SCR_PlayerController
 	protected UserActionContext m_GRAYExternalIC;
 	protected UserActionContext m_GRAYExternalRack;
 	protected bool m_GRAYOutside;
-	protected float m_GRAYRetry;
+	// A missing headset or broken prefab must not delay a working radio.
+	// Index 0 is the intercom, 1 and 2 are the installed sets.
+	protected float m_GRAYRetry[3];
 
 	//------------------------------------------------------------------------------------------------
 	// A crew member can have both a portable and a rack. Match the actual
@@ -819,9 +821,10 @@ modded class SCR_PlayerController
 			GRAY_LeaveStation(body);
 		m_GRAYStation = station;
 		m_GRAYOutside = true;
-		m_GRAYRetry = 0;
 		if (rack)
 		{
+			m_GRAYRetry[1] = 0;
+			m_GRAYRetry[2] = 0;
 			if (m_GRAYExternalRack)
 				m_GRAYExternalRack = null;
 			else
@@ -829,6 +832,7 @@ modded class SCR_PlayerController
 		}
 		else
 		{
+			m_GRAYRetry[0] = 0;
 			if (m_GRAYExternalIC)
 				m_GRAYExternalIC = null;
 			else
@@ -900,6 +904,9 @@ modded class SCR_PlayerController
 	{
 		if (key.IsEmpty())
 			return null;
+		int service;
+		if (rack)
+			service = slot + 1;
 		EntitySpawnParams params = new EntitySpawnParams();
 		params.TransformMode = ETransformMode.WORLD;
 		params.Transform[3] = body.GetOrigin();
@@ -912,14 +919,14 @@ modded class SCR_PlayerController
 		if (!resource || !resource.IsValid())
 		{
 			GRAY_VoiceLog.Warn("vehicle.load", prefab, GetPlayerId());
-			m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 3000;
+			m_GRAYRetry[service] = GetGame().GetWorld().GetWorldTime() + 3000;
 			return null;
 		}
 		IEntity item = GetGame().SpawnEntityPrefab(resource, body.GetWorld(), params);
 		if (!item)
 		{
 			GRAY_VoiceLog.Warn("vehicle.spawn", prefab, GetPlayerId());
-			m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 3000;
+			m_GRAYRetry[service] = GetGame().GetWorld().GetWorldTime() + 3000;
 			return null;
 		}
 		BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
@@ -934,7 +941,7 @@ modded class SCR_PlayerController
 		if (!valid)
 		{
 			GRAY_VoiceLog.Warn("vehicle.invalid-endpoint", prefab, GetPlayerId());
-			m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 30000;
+			m_GRAYRetry[service] = GetGame().GetWorld().GetWorldTime() + 30000;
 			SCR_EntityHelper.DeleteEntityAndChildren(item);
 			return null;
 		}
@@ -957,7 +964,7 @@ modded class SCR_PlayerController
 		if (item.GetParent() == body)
 			return radio;
 		GRAY_VoiceLog.Warn("vehicle.attach", prefab, GetPlayerId());
-		m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 3000;
+		m_GRAYRetry[service] = GetGame().GetWorld().GetWorldTime() + 3000;
 		SCR_EntityHelper.DeleteEntityAndChildren(item);
 		return null;
 	}
@@ -1016,7 +1023,7 @@ modded class SCR_PlayerController
 			GRAY_DropRack(radio);
 		}
 
-		if (!faction || !supplied || now < m_GRAYRetry)
+		if (!faction || !supplied || now < m_GRAYRetry[slot + 1])
 			return null;
 		ResourceName prefab = m_GRAYStation.RackRadio;
 		if (slot)
@@ -1060,7 +1067,8 @@ modded class SCR_PlayerController
 		m_GRAYOutside = false;
 		m_GRAYExternalIC = null;
 		m_GRAYExternalRack = null;
-		m_GRAYRetry = 0;
+		for (int i = 0; i < 3; i++)
+			m_GRAYRetry[i] = 0;
 	}
 
 	protected void GRAY_CheckStation()
@@ -1105,7 +1113,7 @@ modded class SCR_PlayerController
 			GRAY_Revoke(m_GRAYHeadset);
 			m_GRAYHeadset = null;
 		}
-		if (supplied && headset && !m_GRAYHeadset && now >= m_GRAYRetry)
+		if (supplied && headset && !m_GRAYHeadset && now >= m_GRAYRetry[0])
 		{
 			m_GRAYHeadset = GRAY_IssueRadio(body, station.IntercomRadio, station.IntercomKey(), station.CrewFrequency(), station.IntercomRange, false);
 		}
