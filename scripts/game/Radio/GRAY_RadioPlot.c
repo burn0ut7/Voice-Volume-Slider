@@ -92,8 +92,14 @@ class GRAY_RadioPlot
 	//------------------------------------------------------------------------------------------------
 	protected string Processing(GRAY_RadioResponse response)
 	{
-		string names[5] = {"Original", "Speaker EQ", "Light", "Dynamic", "Balanced"};
+		string names[6] = {"Original", "Speaker EQ", "Light", "Dynamic", "Balanced", "Hardware"};
 		string caption = "Voice   " + names[response.Chain];
+		if (response.Chain == GRAY_RadioResponse.HARDWARE)
+		{
+			string tx = GRAY_RadioTimbre.Name(response.TxProfile);
+			string rx = GRAY_RadioTimbre.Name(response.Profile);
+			return caption + string.Format("    TX %1    RX %2    /    %3", tx, rx, response.Circuit.OutputName());
+		}
 		if (response.Chain == GRAY_RadioResponse.BALANCED && response.Digital)
 			return caption + string.Format("    Dips %1 ms    Lost %2 ms", response.SoftMs, response.LostMs);
 		if (response.Chain == GRAY_RadioResponse.BALANCED)
@@ -103,13 +109,34 @@ class GRAY_RadioPlot
 		return caption + string.Format("    Bursts %1    Hiss x%2", response.Bursts, response.Noise.ToString(-1, 2));
 	}
 
+	//------------------------------------------------------------------------------------------------
+	protected string Cause(GRAY_RadioResponse response)
+	{
+		GRAY_RadioCircuit circuit = response.Circuit;
+		if (response.Digital)
+			return string.Format("Damaged %1    Run %2    Grain %3    Soft %4 ms", circuit.Damaged, circuit.Run, circuit.Grain().ToString(-1, 2), response.SoftMs);
+		GRAY_FMParts parts = circuit.Parts;
+		if (!parts.Valid)
+			return "No detector split    /    Q only or below squelch";
+		string label = "Detector";
+		if (circuit.Source)
+			label = "Probe";
+		return label + string.Format(" (%)    Hiss %1    Clicks %2    Rival %3", Math.Round(parts.Hiss * 100), Math.Round(parts.Clicks * 100), Math.Round(parts.Rival * 100));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Hardware(GRAY_RadioField field, float now)
 	{
-		if (!Begin(0, 348))
+		int height = 348;
+		if (field && field.Response.Chain == GRAY_RadioResponse.HARDWARE)
+			height = 498;
+		if (!Begin(0, height))
 			return;
 		Text(18, 12, "RADIO   /   LIVE HARDWARE", GOLD, 17, 1);
 		GRAY_FieldLink row;
 		if (field)
+			row = field.Owner();
+		if (field && !row)
 		{
 			foreach (GRAY_FieldLink link : field.Links)
 			{
@@ -154,6 +181,28 @@ class GRAY_RadioPlot
 				Text(18, 282, "RX   " + AntennaLine(row.RxAntenna, row.RxLoss));
 			}
 			Text(18, 310, Processing(field.Response), BLUE, 15);
+			if (field.Response.Chain == GRAY_RadioResponse.HARDWARE)
+			{
+				GRAY_RadioResponse voice = field.Response;
+				GRAY_RadioCircuit circuit = voice.Circuit;
+				string gate = voice.State();
+				if (!field.Owner())
+					gate = "Last";
+				else if (field.Held)
+					gate = "Holding";
+				Box(18, 338, 480, 1, RULE);
+				Text(18, 348, Cause(voice), WHITE, 16);
+				Text(18, 376, string.Format("Mic %1    Limit %2    Post %3    De-emph %4", voice.Dynamics.ToString(-1, 2), circuit.Limiter.ToString(-1, 2), circuit.Post.ToString(-1, 2), circuit.Deemphasis.ToString(-1, 2)), MUTED, 15);
+				if (voice.Digital)
+					Text(18, 404, string.Format("%1    Drops %2    Lost %3 ms    Gain %4", gate, voice.Gaps, voice.LostMs, voice.Voice.ToString(-1, 2)), WHITE);
+				else
+					Text(18, 404, string.Format("%1    Motion %2    Rival mix %3    Bursts %4", gate, circuit.Motion.ToString(-1, 2), circuit.Collision.ToString(-1, 2), voice.Bursts), WHITE);
+				Text(18, 432, field.CaptureStats(), MUTED, 15);
+				int samples;
+				if (field.Trace)
+					samples = field.Trace.Count;
+				Text(18, 460, string.Format("Trace %1    Writes %2    Skips %3    Peak %4 ms", samples, field.Meter.Writes, field.Meter.Skipped, field.Meter.PeakWork), MUTED, 15);
+			}
 		}
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}
@@ -994,12 +1043,19 @@ class GRAY_RadioPlot
 		Text(18, 137, state, WHITE, 16, 1);
 		Text(18, 167, "Signal Q   " + env.Input.ToString(-1, 2), BLUE, 16, 1);
 		Text(163, 167, "Speech   " + env.Voice.ToString(-1, 2), OPEN, 16, 1);
-		Text(328, 167, "Last 2.4 s   /   25 ms", MUTED, 15);
+		bool showNoise = env.Chain == GRAY_RadioResponse.HARDWARE && !env.Digital;
+		if (showNoise)
+			Text(328, 167, "Noise / 4   " + lab.Envelope.Noise.ToString(-1, 2), GOLD, 15);
+		else
+			Text(328, 167, "Last 2.4 s   /   25 ms", MUTED, 15);
 		Box(18, 197, 480, 90, 0xFF15222B);
 		if (lab.Samples >= 2 && lab.Gate() != "Bypass")
 		{
 			LineDrawCommand q = Stroke(BLUE, 2);
 			LineDrawCommand voice = Stroke(OPEN, 2);
+			LineDrawCommand noise;
+			if (showNoise)
+				noise = Stroke(GOLD, 1.5);
 			for (int i = 0; i < lab.Samples; i++)
 			{
 				int index = (lab.Cursor + GRAY_RadioSignal.HISTORY - lab.Samples + i) % GRAY_RadioSignal.HISTORY;
@@ -1008,6 +1064,11 @@ class GRAY_RadioPlot
 				q.m_Vertices.Insert(282 - 80 * lab.Trace[index]);
 				voice.m_Vertices.Insert(x);
 				voice.m_Vertices.Insert(282 - 80 * lab.Gain[index]);
+				if (noise)
+				{
+					noise.m_Vertices.Insert(x);
+					noise.m_Vertices.Insert(282 - 20 * Math.Clamp(lab.NoiseAt(index), 0, 4));
+				}
 			}
 		}
 		else if (lab.Live)
@@ -1017,10 +1078,16 @@ class GRAY_RadioPlot
 			Text(35, 213, "Signal lab   /   Play signal or Compare radios", WHITE, 17, 1);
 			Text(35, 247, "Use Two dips to compare weak links.", MUTED);
 		}
-		Text(18, 298, string.Format("Hiss  x%1    Clip mix  %2    Opens  %3    Closes  %4", env.Noise.ToString(-1, 2), env.Clip.ToString(-1, 2), env.Opens, env.Closes), WHITE);
+		if (env.Chain == GRAY_RadioResponse.HARDWARE)
+			Text(18, 298, Cause(env), WHITE);
+		else
+			Text(18, 298, string.Format("Hiss  x%1    Clip mix  %2    Opens  %3    Closes  %4", env.Noise.ToString(-1, 2), env.Clip.ToString(-1, 2), env.Opens, env.Closes), WHITE);
 		Text(18, 325, string.Format("Gaps  %1    Lost  %2 ms    Missed ticks  %3", env.Gaps, env.LostMs, meter.LostTicks), MUTED);
 		Box(16, 355, 488, 1, RULE);
-		Text(18, 366, string.Format("Calls  %1     Peak  %2     Overlaps  %3", meter.Active, meter.MaxActive, meter.Overlaps), GOLD, 17, 1);
+		if (env.Chain == GRAY_RadioResponse.HARDWARE && !lab.Live)
+			Text(18, 366, string.Format("Mic %1    Limit %2    Post %3    De-emph %4", env.Dynamics.ToString(-1, 2), env.Circuit.Limiter.ToString(-1, 2), env.Circuit.Post.ToString(-1, 2), env.Circuit.Deemphasis.ToString(-1, 2)), WHITE);
+		else
+			Text(18, 366, string.Format("Calls  %1     Peak  %2     Overlaps  %3", meter.Active, meter.MaxActive, meter.Overlaps), GOLD, 17, 1);
 		Text(18, 394, string.Format("Writes  %1    Skipped  %2    Failed  %3    EQ sets  %4", meter.Writes, meter.Skipped, meter.Failed, meter.Changes), WHITE);
 		Text(18, 422, string.Format("Frame ms    Avg  %1    P95  %2    Max  %3", meter.Mean().ToString(-1, 2), meter.P95(), meter.Peak), WHITE);
 		Text(18, 451, string.Format("Control peak  %1 ms    /    %2 frames", meter.PeakWork, meter.Frames), MUTED);

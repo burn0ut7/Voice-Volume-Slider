@@ -12,11 +12,24 @@ enum GRAY_ERadioModel
 	FM_12_5_KHZ
 }
 
+// Local listening equipment only. This is independent of the transmitted
+// model ID and never occupies any of the packed power or antenna bits.
+enum GRAY_ERadioOutput
+{
+	RADIO,
+	HANDSET,
+	HEADSET,
+	PANEL_SPEAKER
+}
+
 [BaseContainerProps()]
 class GRAY_RadioKit
 {
 	[Attribute("0", UIWidgets.ComboBox, "Radio specifications and voice family. Auto follows the prefab ancestry.", "", ParamEnumArray.FromEnum(GRAY_ERadioModel))]
 	int Model;
+
+	[Attribute("0", UIWidgets.ComboBox, "Hardware voice trial. Local receiver tone only. Does not route sound to nearby players.", "", ParamEnumArray.FromEnum(GRAY_ERadioOutput))]
+	int Output;
 
 	[Attribute("0", UIWidgets.EditBox, "Full transmitter output in mW (1 to 1000000). Zero uses model power.")]
 	int PowerMW;
@@ -161,6 +174,32 @@ class GRAY_RadioKit
 			id = GRAY_Antenna.Next(Feed(model, false), id, GRAY_Antenna.Custom(Antenna, AntennaValue));
 
 		return Lay(Pack(mw, id), flat);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Resolve once at call start. The diagnostic menu can force any output,
+	// including plain radio tone on a prefab with an explicit headset.
+	static int Listen(BaseTransceiver dial, int choice)
+	{
+		if (choice > 0 && choice <= GRAY_ERadioOutput.PANEL_SPEAKER + 1)
+			return choice - 1;
+		if (!dial || !dial.GetRadio() || !dial.GetRadio().GetOwner())
+			return GRAY_ERadioOutput.RADIO;
+
+		IEntity item = dial.GetRadio().GetOwner();
+		GRAY_RadioKit kit;
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
+		if (endpoint && endpoint.m_bRack)
+			kit = endpoint.m_GRAYRackKit;
+		else if (!endpoint)
+		{
+			SCR_RadioComponent gadget = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
+			if (gadget)
+				kit = gadget.m_GRAYRadioKit;
+		}
+		if (kit && kit.Output >= 0 && kit.Output <= GRAY_ERadioOutput.PANEL_SPEAKER)
+			return kit.Output;
+		return GRAY_ERadioOutput.RADIO;
 	}
 
 	//------------------------------------------------------------------------------------------------

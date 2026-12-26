@@ -310,8 +310,10 @@ class GRAY_FieldLink
 	//------------------------------------------------------------------------------------------------
 	// Clarity of the voice out of this receiver, from 0 to 1. The squelch follows the signal over
 	// noise, so another transmitter can hold it open while it drowns the voice.
-	float Quality(bool digital = false, float lead = 200)
+	float Quality(bool digital = false, float lead = 200, GRAY_FMParts parts = null)
 	{
+		if (parts)
+			parts.Clear();
 		// Isolated bench. An unresolved link cannot establish power.
 		if (!Ready)
 			return 0;
@@ -319,15 +321,15 @@ class GRAY_FieldLink
 		// The optional digital demo uses the same RF link, with a steeper decode curve.
 		if (digital)
 			return Fade(level - Squelch());
-		return Clarity(level - Base, TxModel, RxModel, lead);
+		return Clarity(level - Base, TxModel, RxModel, lead, parts);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static float Clarity(float carrier, int txModel, int rxModel, float lead = 200)
+	static float Clarity(float carrier, int txModel, int rxModel, float lead = 200, GRAY_FMParts parts = null)
 	{
 		if (carrier < GRAY_RadioHardware.OpenAt(rxModel))
 			return 0;
-		float voice = GRAY_RadioHardware.Voice(carrier, txModel, rxModel, lead);
+		float voice = GRAY_RadioHardware.Voice(carrier, txModel, rxModel, lead, parts);
 		if (voice < GRAY_RadioHardware.BURIED)
 			return 0;
 		return Math.Clamp(voice / GRAY_RadioHardware.CLEAN, 0, 1);
@@ -377,6 +379,14 @@ class GRAY_RadioField
 	// Senders whose position never arrived. Their speech is not held back again.
 	protected ref array<int> m_Unplaced = {};
 	protected GRAY_FieldLink m_Owner;
+	// Audition values for two authorized FM callers on this dial.
+	protected static const float HOLD_DB = 2;
+	protected static const int ACQUIRE_MS = 75;
+	protected int m_iChallenger;
+	protected float m_fChallengeAt;
+	protected float m_fLastChallenge;
+	bool Held;
+	int HeldTicks;
 	int Cover;
 	float Lead;
 	int Scans;
@@ -385,6 +395,7 @@ class GRAY_RadioField
 	bool Collision;
 	bool Busy;
 #ifdef ENABLE_DIAG
+	ref GRAY_VoiceTrace Trace;
 	protected int m_iRadioCallbacks;
 	protected int m_iOverflowCallbacks;
 	protected int m_iOverlapControls;
@@ -756,8 +767,27 @@ class GRAY_RadioField
 			return;
 		m_Next = now + 25;
 		int start = System.GetTickCount();
+#ifdef ENABLE_DIAG
+		int before = Meter.Controls;
+#endif
 		Run(body, now, digital);
 		Meter.Work(start);
+#ifdef ENABLE_DIAG
+		if (Trace)
+		{
+			// Only state 1 is a new successful set of audio controls.
+			int state;
+			if (m_Error)
+				state = 4;
+			else if (m_Quiet)
+				state = 2;
+			else if (m_On && Meter.Controls != before)
+				state = 1;
+			else if (m_On)
+				state = 3;
+			Trace.Record(now, this, state, m_iHandoffs);
+		}
+#endif
 	}
 
 	// Runs every control tick, because a fast listener crosses a fade in a tenth of a second.
@@ -800,8 +830,33 @@ class GRAY_RadioField
 		}
 	}
 
+	// Hold the current electronics through a near tie. Use actual power for
+	// receiver quality even when the selected sender is temporarily weaker.
+	protected bool HoldOwner(GRAY_FieldLink candidate, float advantage, float now)
+	{
+		if (advantage >= GRAY_RadioResponse.CAPTURE_WINDOW)
+		{
+			m_iChallenger = 0;
+			return false;
+		}
+		if (advantage < HOLD_DB)
+		{
+			m_iChallenger = 0;
+			return true;
+		}
+		if (m_iChallenger != candidate.Sender || now - m_fLastChallenge > 4 * GRAY_RadioResponse.STEP)
+		{
+			m_iChallenger = candidate.Sender;
+			m_fChallengeAt = now;
+		}
+		m_fLastChallenge = now;
+		return now - m_fChallengeAt < ACQUIRE_MS;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Run(IEntity body, float now, bool digital)
 	{
+		Held = false;
 		// The inactive graph now has zero carrier. A new packet re-arms
 		// Busy even if it reuses a row within the overlap window.
 		if (now - m_LastPacket >= 70)
@@ -922,25 +977,51 @@ class GRAY_RadioField
 			placed.Began = now;
 			m_Unplaced.RemoveItem(placed.Sender);
 		}
+		bool sameFM = m_On && m_Owner && !digital && !Response.Digital && Response.Chain == GRAY_RadioResponse.HARDWARE
+			&& m_Owner.Dial == best.Dial && m_Owner.KHz == best.KHz && now - m_Owner.Last < 150;
+		if (sameFM && m_Owner != best && now - m_Owner.Last < 70 && m_Owner.Ready && Response.Open)
+		{
+			float incumbent = m_Owner.ReceivedDbm + m_Owner.Real.Power;
+			Held = HoldOwner(best, top - incumbent, now);
+			if (Held)
+			{
+				best = m_Owner;
+				next = top;
+				top = incumbent;
+				HeldTicks++;
+			}
+		}
+		else
+			m_iChallenger = 0;
+
 		if (m_Owner != best || !m_On)
 		{
+			m_iChallenger = 0;
 			int chain = 0;
 #ifdef ENABLE_DIAG
 			if (m_On && m_Owner && m_Owner != best)
 				m_iHandoffs++;
 			chain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
 #endif
-			Response.Start(GRAY_RadioHardware.VoiceFamily(best.RxModel), digital, 1, true, 0, chain);
-			Response.PowerFM = !digital;
+			// A capture on the same receiver should not restart its gate attack.
+			if (!sameFM)
+			{
+				Response.Start(GRAY_RadioHardware.VoiceFamily(best.RxModel), digital, 1, true, 0, chain);
+				Response.PowerFM = !digital;
+#ifdef ENABLE_DIAG
+				if (chain == GRAY_RadioResponse.HARDWARE)
+					Response.Circuit.Output = GRAY_RadioKit.Listen(best.Dial, DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_OUTPUT));
+#endif
+				m_Tick = now;
+			}
 			m_Owner = best;
-			m_Tick = now;
 			m_On = true;
 			m_Quiet = false;
 		}
 		if (active > 1 && !Collision)
 			Collisions++;
 		Collision = active > 1;
-		float q = best.Quality(digital);
+		float q;
 		Lead = 0;
 		// One shared bus. Apply collision noise and masking only on the same
 		// receiver and frequency. No claim of isolating individual talkers.
@@ -967,9 +1048,20 @@ class GRAY_RadioField
 				best.Reception.Foreign = true;
 			}
 		}
-		if (!digital)
-			q = best.Quality(false, best.Reception.Lead);
-		else if (best.Reception.Lead < GRAY_LinkReport.ALONE)
+		GRAY_FMParts parts;
+		if (Response.Chain == GRAY_RadioResponse.HARDWARE)
+		{
+			Response.TxModel = best.TxModel;
+			Response.RxModel = best.RxModel;
+			Response.Profile = GRAY_RadioHardware.VoiceFamily(best.RxModel);
+			if (!digital)
+			{
+				Response.Circuit.Movement(best.Reception.Swing, best.Reception.Rate);
+				parts = Response.Circuit.Parts;
+			}
+		}
+		q = best.Quality(digital, best.Reception.Lead, parts);
+		if (digital && best.Reception.Lead < GRAY_LinkReport.ALONE)
 			q *= Drown(best.Reception.Lead);
 		float signal = best.ReceivedDbm + best.Real.Power;
 		int ms = Math.ClampInt(now - m_Tick, 0, 100);
@@ -992,20 +1084,31 @@ class GRAY_RadioField
 #endif
 	}
 #ifdef ENABLE_DIAG
+	string CaptureStats()
+	{
+		return string.Format("Held %1 ticks    Handoffs %2    Overlap %3    Overflow %4", HeldTicks, m_iHandoffs, m_iOverlapControls, m_iOverflowCallbacks);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_FieldLink Owner()
+	{
+		return m_Owner;
+	}
+
 	void Export(float now)
 	{
 		if (Replication.IsServer())
 			PrintFormat("GRAY radio interference: %1", GRAY_RivalQueue.Stats());
-		string file = "$profile:RadioHardwareV12.csv";
+		string file = "$profile:RadioHardwareV13.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV12.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV13.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db,tx_antenna,rx_antenna,tx_loss_db,rx_loss_db,chain,bursts,gaps,lost_ms,controls,skipped,work_ms,mic_mix,emphasis,grain,noise_tilt,soft_ms,drives_bus,radio_callbacks,overflow_callbacks,overlap_controls,handoffs");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db,tx_antenna,rx_antenna,tx_loss_db,rx_loss_db,chain,bursts,gaps,lost_ms,controls,skipped,work_ms,mic_mix,emphasis,grain,noise_tilt,soft_ms,drives_bus,radio_callbacks,overflow_callbacks,overlap_controls,handoffs,hold_active,held_ticks,tx_family,voice_gain,noise_gain,clip_mix" + GRAY_RadioCircuit.Columns());
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
@@ -1037,9 +1140,12 @@ class GRAY_RadioField
 			line += string.Format(",%1,%2,%3,%4,%5,%6,%7", Response.Chain, Response.Bursts, Response.Gaps, Response.LostMs, Meter.Controls, Meter.Skipped, Meter.WorkMs);
 			line += string.Format(",%1,%2,%3,%4,%5", Response.Dynamics, Response.Emphasis, Response.Grain, Response.StaticMix, Response.SoftMs);
 			line += string.Format(",%1,%2,%3,%4,%5", m_On && m_Owner == row, m_iRadioCallbacks, m_iOverflowCallbacks, m_iOverlapControls, m_iHandoffs);
-			outFile.WriteLine(line);
+			line += string.Format(",%1,%2,%3,%4,%5,%6", Held, HeldTicks, Response.TxProfile, Response.Voice, Response.Noise, Response.Clip);
+			outFile.WriteLine(line + Response.Circuit.Values());
 		}
 		outFile.Close();
+		if (Trace && !Trace.Save(now))
+			GRAY_VoiceLog.Warn("field.trace", "Cannot open RadioVoiceTraceV1.csv");
 	}
 #endif
 }

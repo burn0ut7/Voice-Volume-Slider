@@ -11,6 +11,10 @@ class GRAY_RadioResponse
 	static const int LIGHT = 2;
 	static const int DYNAMIC = 3;
 	static const int BALANCED = 4;
+	static const int HARDWARE = 5;
+	ref GRAY_RadioCircuit Circuit = new GRAY_RadioCircuit();
+	int TxModel;
+	int RxModel;
 	// Audition settings. Slot lengths follow the existing control clock.
 	static const int LOSS_SLOT = 2 * STEP;
 	static const float DIGITAL_KNEE = 0.50;
@@ -85,6 +89,9 @@ class GRAY_RadioResponse
 	void Start(int profile, bool digital, int treatment = 0, bool edges = false, float dynamics = 0, int chain = 0)
 	{
 		Chain = chain;
+		Circuit.Reset();
+		TxModel = GRAY_RadioHardware.UNKNOWN;
+		RxModel = GRAY_RadioHardware.UNKNOWN;
 		m_iTunedTx = -1;
 		m_fMicOverride = dynamics;
 		Emphasis = 0;
@@ -173,18 +180,12 @@ class GRAY_RadioResponse
 	protected void Transmitter()
 	{
 		m_iTunedTx = TxProfile;
-		Emphasis = 0.45;
+		Emphasis = GRAY_RadioCircuit.Shelf(TxProfile);
 		Dynamics = 0.25;
 		if (TxProfile == CLASSIC)
-		{
-			Emphasis = 0.70;
 			Dynamics = 0.16;
-		}
 		else if (TxProfile == MODERN)
-		{
-			Emphasis = 0.28;
 			Dynamics = 0.40;
-		}
 		// Auto uses the hardware above. The lab reserves -1 for explicit Off.
 		if (m_fMicOverride != 0)
 			Dynamics = Math.Max(0, m_fMicOverride);
@@ -231,7 +232,7 @@ class GRAY_RadioResponse
 
 	//------------------------------------------------------------------------------------------------
 	// A repeatable order for comparisons. No shared RNG or audio-rate work.
-	protected static int Rank(int slot)
+	static int Rank(int slot)
 	{
 		int n = (slot % 8191) * 197 + 101;
 		return ((n ^ (n >> 7)) * 47 % 8191) % 100;
@@ -244,11 +245,23 @@ class GRAY_RadioResponse
 		float sinad = m_fLevel * GRAY_RadioHardware.CLEAN;
 		float weak = Math.Clamp((CLICK_LIMIT - sinad) / 10, 0, 1);
 		Noise *= QUIET + (1 - QUIET) * weak;
-		if (Chain != DYNAMIC && Chain != BALANCED)
+		if (Chain < DYNAMIC)
 			return;
 		float rival = Math.Max(0, 1 - Math.AbsFloat(lead) / CAPTURE_WINDOW);
 		float depth = Math.Max(weak, rival);
-		if (Chain == BALANCED)
+		int slot = Elapsed / STEP;
+		if (Chain == HARDWARE)
+		{
+			Circuit.Shape(weak, rival);
+			// Move energy from the steady bed into short peaks and co-channel
+			// roughness. Never modulate the speech gain or change squelch here.
+			depth = Math.Max(Circuit.Impulse, Circuit.Collision);
+			StaticMix = STATIC_MIX * weak * (1 - 0.65 * Circuit.Collision);
+			Noise *= (1 + STATIC_TRIM * StaticMix / STATIC_MIX) * (1 - 0.16 * depth);
+			if (Circuit.Collision > 0)
+				Noise *= 1 + Circuit.Collision * (Rank(slot / 2) - 49.5) * 0.005;
+		}
+		else if (Chain == BALANCED)
 		{
 			// Tilt only the generator. Keep speech and the RF estimate stable.
 			StaticMix = STATIC_MIX * depth;
@@ -258,14 +271,13 @@ class GRAY_RadioResponse
 			return;
 		if (depth <= 0)
 			return;
-		int slot = Elapsed / STEP;
 		int draw = Rank(slot);
 		if (draw + 0.5 >= depth * 24)
 			return;
 		// Cap events at one tick and leave a gap, even during a tie.
 		if (Rank(slot - 1) < 24)
 			return;
-		if (Chain == BALANCED)
+		if (Chain >= BALANCED)
 		{
 			// Put more energy into short peaks. Only rival power enters here.
 			Burst = hiss * depth * (0.90 + 0.04 * draw + 0.35 * rival);
@@ -286,8 +298,15 @@ class GRAY_RadioResponse
 		Burst = 0;
 		StaticMix = 0;
 		Dip = false;
-		if (Chain == BALANCED && TxProfile != m_iTunedTx)
+		if (Chain >= BALANCED && TxProfile != m_iTunedTx)
 			Transmitter();
+		if (Chain == HARDWARE)
+		{
+			Circuit.Tune(TxModel, RxModel, TxProfile, Profile, Digital);
+			Circuit.Impulse = 0;
+			Circuit.Collision = 0;
+			Clip = 0;
+		}
 		Input = Math.Clamp(quality, 0, 1);
 		Elapsed += ms;
 		m_iSince += ms;
@@ -325,25 +344,35 @@ class GRAY_RadioResponse
 		{
 			m_iDigitalStep = ms;
 			m_bPreviousGap = Gap;
-			bool impaired = Lost(m_fLevel);
-			Dip = Chain == BALANCED && impaired && !m_iBelow;
+			bool impaired;
+			float dipGain = SOFT_GAIN;
+			if (Chain == HARDWARE)
+			{
+				impaired = Circuit.Frame(Elapsed, m_fLevel, m_iBelow > 0);
+				dipGain = Circuit.DipGain;
+				Grain = Circuit.Grain();
+			}
+			else
+				impaired = Lost(m_fLevel);
+			Dip = Chain >= BALANCED && impaired && dipGain > 0 && !m_iBelow;
 			bool lost = m_iBelow > 0 || (impaired && !Dip);
 			if (lost && !Gap)
 				Gaps++;
 			Gap = lost;
 			Noise = 0;
-			Clip = 0.85;
+			if (Chain != HARDWARE)
+				Clip = 0.85;
 			Voice = attack;
 			if (Dip)
 			{
-				Voice *= SOFT_GAIN;
+				Voice *= dipGain;
 				SoftMs += ms;
 			}
 			else if (Gap)
 			{
 				Voice = 0;
 				// A partly concealed block precedes a hard erasure on some losses.
-				if (Chain != DYNAMIC && Chain != BALANCED && Treatment && !m_iBelow && (Elapsed / 50) % 3 == 0)
+				if (Chain < DYNAMIC && Treatment && !m_iBelow && (Elapsed / 50) % 3 == 0)
 				{
 					Voice = 0.08;
 					Clip = 1;
@@ -362,15 +391,12 @@ class GRAY_RadioResponse
 
 		// Approximate transmitter saturation with the existing clipper mix.
 		// Speaker EQ and hiss belong to the receiving set.
-		float clean = 0.9;
-		if (TxProfile == CLASSIC)
-			clean = 0.96;
-		else if (TxProfile == MODERN)
-			clean = 0.82;
-		// In Balanced the sender's limiter mix stays fixed as the path fades.
-		Clip = clean;
-		if (Chain != BALANCED)
-			Clip += (1 - clean) * dirt;
+		if (Chain != HARDWARE)
+		{
+			Clip = GRAY_RadioCircuit.ClipMix(TxProfile);
+			if (Chain < BALANCED)
+				Clip += (1 - Clip) * dirt;
+		}
 		Voice = attack * Math.Min(1, m_fLevel / 0.65);
 		Noise = hiss * (0.12 + 2.6 * dirt * dirt);
 		if (PowerFM)
@@ -396,7 +422,7 @@ class GRAY_RadioResponse
 			Noise = hiss * (0.10 + rough * (2.20 + wave * 0.70));
 			// Soften the last few metres ahead of native delivery cutoff.
 			Noise *= Math.Clamp(m_fLevel / 0.12, 0, 1);
-			if (Chain != BALANCED)
+			if (Chain < BALANCED)
 				Clip = Math.Clamp(Clip + 0.08 * flutter, 0, 1);
 		}
 		if (Chain >= LIGHT)
@@ -428,7 +454,7 @@ class GRAY_RadioResponse
 			if (amount <= 0.6)
 				return;
 			Voice = 0;
-			if (Chain == BALANCED)
+			if (Chain >= BALANCED)
 			{
 				// Hit follows Tick. Count this interval once at its final level.
 				if (Dip)

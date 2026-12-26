@@ -11,6 +11,8 @@ class GRAY_RadioSignal
 	static const int FIELD_CLEAR = 7;
 	static const int FIELD_WEAK = 8;
 	static const int FIELD_TIE = 9;
+	static const int DETECTOR = 10;
+	static const int DAMAGE = 11;
 	static const int PREVIEW_MS = 2100;
 	ref GRAY_RadioResponse Envelope = new GRAY_RadioResponse();
 	ref GRAY_RadioSignalMeter Meter = new GRAY_RadioSignalMeter();
@@ -21,6 +23,11 @@ class GRAY_RadioSignal
 	protected float m_aClip[HISTORY];
 	protected float m_aBurst[HISTORY];
 	protected float m_aTilt[HISTORY];
+	protected float m_aImpulse[HISTORY];
+	protected float m_aCollision[HISTORY];
+	protected float m_aPost[HISTORY];
+	protected float m_aGrain[HISTORY];
+	protected int m_aRun[HISTORY];
 	protected bool m_aOpen[HISTORY];
 	protected bool m_aGap[HISTORY];
 	protected bool m_aDip[HISTORY];
@@ -32,6 +39,14 @@ class GRAY_RadioSignal
 	bool Edges;
 	protected int m_iTreatment;
 	protected int m_iChain;
+	protected int m_iOutput;
+	protected int m_iSender;
+	protected int m_iCause;
+	protected int m_iDialModel;
+	protected int m_iMargin;
+	protected int m_iLead;
+	protected bool m_bFromDial;
+	protected bool m_bDetector;
 	protected bool m_bEdges;
 	protected float m_fMic;
 	bool Digital;
@@ -73,7 +88,7 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	static string Stimulus(int index)
 	{
-		string labels[10] = {"Path", "Clear", "Weak", "Fringe", "Two dips", "Driving", "Thunderstorm", "Field clear", "Field weak", "Field tie"};
+		string labels[12] = {"Path", "Clear", "Weak", "Fringe", "Two dips", "Driving", "Thunderstorm", "Field clear", "Field weak", "Field tie", "Detector", "Loss slots"};
 		return labels[index];
 	}
 
@@ -145,15 +160,65 @@ class GRAY_RadioSignal
 	{
 		m_iTreatment = Treatment;
 		m_iChain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
+		if (m_iChain == GRAY_RadioResponse.HARDWARE)
+		{
+			int outputChoice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_OUTPUT);
+			m_iSender = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_SENDER);
+			m_iCause = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CAUSE);
+			m_bFromDial = Choice == 3 && m_Dial != null;
+			BaseTransceiver dial;
+			if (m_bFromDial)
+			{
+				dial = m_Dial;
+				bool rack;
+				GRAY_RadioKit.Read(dial, m_iDialModel, rack);
+			}
+			m_iOutput = GRAY_RadioKit.Listen(dial, outputChoice);
+			int margins[5] = {0, 3, 9, 20, -1};
+			int leads[6] = {200, 12, 6, 2, 0, -3};
+			m_iMargin = margins[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MARGIN)];
+			m_iLead = leads[DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_COMPETITOR)];
+		}
 		m_bEdges = Edges;
 		m_fMic = Mic * 0.5;
 		if (Mic == 3)
 			m_fMic = -1;
 	}
 
-	protected void Begin(int profile, bool digital)
+	//------------------------------------------------------------------------------------------------
+	protected void Begin(int profile, bool digital, bool preview = false)
 	{
 		Envelope.Start(profile, digital, m_iTreatment, m_bEdges, m_fMic, m_iChain);
+		m_bDetector = preview && m_iInput == DETECTOR;
+		if (m_iChain == GRAY_RadioResponse.HARDWARE)
+		{
+			Envelope.Circuit.Output = m_iOutput;
+			Envelope.RxModel = GRAY_RadioHardware.PRC68;
+			if (profile == GRAY_RadioResponse.CLASSIC)
+				Envelope.RxModel = GRAY_RadioHardware.R148;
+			else if (profile == GRAY_RadioResponse.MODERN)
+				Envelope.RxModel = GRAY_RadioHardware.FM12;
+			if (m_bFromDial && (!preview || !m_iSequence))
+				Envelope.RxModel = m_iDialModel;
+			Envelope.TxModel = Envelope.RxModel;
+			if (preview && m_iSender > 0)
+			{
+				if (m_iSender < GRAY_RadioHardware.COUNT)
+				{
+					Envelope.TxModel = m_iSender;
+					Envelope.TxProfile = GRAY_RadioHardware.VoiceFamily(m_iSender);
+				}
+				else
+				{
+					Envelope.TxModel = GRAY_RadioHardware.FM12;
+					Envelope.TxProfile = GRAY_RadioResponse.MODERN;
+				}
+			}
+			if (preview && !digital && !m_bDetector)
+				Envelope.Circuit.Probe(m_iCause);
+			if (preview && digital && m_iInput == DAMAGE)
+				Envelope.Circuit.Source = GRAY_RadioCircuit.DIGITAL_PROBE;
+		}
 		m_bOverlap = false;
 		m_iStarted = System.GetTickCount();
 		m_iLastTick = m_iStarted;
@@ -165,7 +230,9 @@ class GRAY_RadioSignal
 	protected void Step(float q, int ms)
 	{
 		float lead = GRAY_LinkReport.ALONE;
-		if (Playing && m_iInput == FIELD_TIE)
+		if (m_bDetector)
+			lead = m_iLead;
+		else if ((Playing || !Live) && m_iInput == FIELD_TIE && (!Envelope.Circuit.Source || Envelope.Circuit.Source == 3))
 			lead = 0;
 		Envelope.Tick(q, ms, lead);
 		if (Playing && m_iInput == STORMY)
@@ -177,6 +244,11 @@ class GRAY_RadioSignal
 		m_aClip[Cursor] = Envelope.Clip;
 		m_aBurst[Cursor] = Envelope.Burst;
 		m_aTilt[Cursor] = Envelope.StaticMix;
+		m_aImpulse[Cursor] = Envelope.Circuit.Impulse;
+		m_aCollision[Cursor] = Envelope.Circuit.Collision;
+		m_aPost[Cursor] = Envelope.Circuit.Post;
+		m_aGrain[Cursor] = Envelope.Grain;
+		m_aRun[Cursor] = Envelope.Circuit.Run;
 		m_aOpen[Cursor] = Envelope.Open;
 		m_aGap[Cursor] = Envelope.Gap;
 		m_aDip[Cursor] = Envelope.Dip;
@@ -203,7 +275,12 @@ class GRAY_RadioSignal
 			int order[3] = {GRAY_RadioResponse.CLASSIC, GRAY_RadioResponse.PATROL, GRAY_RadioResponse.MODERN};
 			profile = order[m_iSequence - 1];
 		}
-		Begin(profile, m_bDigital);
+		Begin(profile, m_bDigital, true);
+		if (m_bDetector)
+		{
+			float carrierDb = GRAY_RadioHardware.OpenAt(Envelope.RxModel) + m_iMargin;
+			m_fFrozen = GRAY_FieldLink.Clarity(carrierDb, Envelope.TxModel, Envelope.RxModel, m_iLead, Envelope.Circuit.Parts);
+		}
 		Envelope.PowerFM = !m_bDigital && m_iInput >= FIELD_CLEAR;
 		float q = m_fFrozen;
 		if (Sweeping())
@@ -212,7 +289,7 @@ class GRAY_RadioSignal
 		// The event's native Q is fixed at launch. During a sweep, reserve
 		// headroom for the external noise envelope by using an intermediate Q.
 		float carrier = q;
-		if (Sweeping())
+		if (Sweeping() || m_bDetector)
 			carrier = 0.40;
 		if (m_bDigital)
 			carrier = 1;
@@ -232,7 +309,7 @@ class GRAY_RadioSignal
 		}
 		if (audible)
 		{
-			trials.PreviewSound(body, carrier, !m_bSecond, m_bSecond, "Signal", false, profile, Meter, Envelope.Chain, Envelope.Digital);
+			trials.PreviewSound(body, carrier, !m_bSecond, m_bSecond, "Signal", false, profile, Meter, Envelope.Chain, Envelope.Digital, Envelope.Circuit.Output);
 			if (!trials.HasSound())
 			{
 				Fail(trials);
@@ -280,6 +357,16 @@ class GRAY_RadioSignal
 			Status = "Disarm live FX first";
 			return;
 		}
+		if (Input == DETECTOR && (Digital || DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN) != GRAY_RadioResponse.HARDWARE))
+		{
+			Status = "Select Hardware and Analog FM";
+			return;
+		}
+		if (Input == DAMAGE && (!Digital || DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN) != GRAY_RadioResponse.HARDWARE))
+		{
+			Status = "Select Hardware and Digital";
+			return;
+		}
 		if (!Valid && !Input)
 		{
 			Status = "No path available";
@@ -298,7 +385,7 @@ class GRAY_RadioSignal
 		m_bSecond = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_SWAP);
 		// Matched FM inputs at 30, 10 and ~7 dB recovered SINAD. The last
 		// plays one phrase with a simulated equal-power interferer.
-		float levels[10] = {Prediction, 1, 0.30, 0.10, 1, 1, 0.4, 1, 0.33334, 0.2325};
+		float levels[12] = {Prediction, 1, 0.30, 0.10, 1, 1, 0.4, 1, 0.33334, 0.2325, 0, 1};
 		m_fFrozen = levels[Input];
 		StartSample(trials, body);
 	}
@@ -346,6 +433,7 @@ class GRAY_RadioSignal
 				Envelope.Clip = 1;
 				Envelope.Dynamics = 0;
 				Envelope.Chain = 0;
+				Envelope.Circuit.Reset();
 				if (!m_Air.Apply(Envelope))
 					Fail(trials);
 			}
@@ -467,22 +555,29 @@ class GRAY_RadioSignal
 	{
 		if (!Samples || m_bOverlap)
 			return true;
-		string path = "$profile:RadioSignalTraceV3.csv";
+		string path = "$profile:RadioSignalTraceV4.csv";
 		bool header = !FileIO.FileExists(path);
 		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
 		if (!file)
 			return false;
 		if (header)
-			file.WriteLine("session_s,profile,mode,elapsed_ms,input_q,voice,noise,clip,open,dropout,chain,burst_gain,noise_tilt,dip");
+			file.WriteLine("session_s,profile,mode,elapsed_ms,input_q,voice,noise,clip,open,dropout,chain,burst_gain,noise_tilt,dip,impulse,collision_mix,post_lp,grain,loss_run");
 		string prefix = string.Format("%1,%2,%3,", now * 0.001, tone, mode);
 		for (int i = 0; i < Samples; i++)
 		{
 			int k = (Cursor + HISTORY - Samples + i) % HISTORY;
 			string sample = string.Format("%1,%2,%3,%4,%5,%6,%7", m_aTime[k], Trace[k], Gain[k], m_aNoise[k], m_aClip[k], m_aOpen[k], m_aGap[k]);
-			file.WriteLine(prefix + sample + string.Format(",%1,%2,%3,%4", Envelope.Chain, m_aBurst[k], m_aTilt[k], m_aDip[k]));
+			sample += string.Format(",%1,%2,%3,%4", Envelope.Chain, m_aBurst[k], m_aTilt[k], m_aDip[k]);
+			file.WriteLine(prefix + sample + string.Format(",%1,%2,%3,%4,%5", m_aImpulse[k], m_aCollision[k], m_aPost[k], m_aGrain[k], m_aRun[k]));
 		}
 		file.Close();
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float NoiseAt(int index)
+	{
+		return m_aNoise[index];
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -498,7 +593,7 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	string Export(float now)
 	{
-		string path = "$profile:RadioTreatmentV3.csv";
+		string path = "$profile:RadioTreatmentV4.csv";
 		bool header = !FileIO.FileExists(path);
 		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
 		if (!file)
@@ -507,7 +602,7 @@ class GRAY_RadioSignal
 		{
 			string keys = "session_s,selected,selected_mode,armed,live,playing,active_profile,active_mode,status,valid,predicted_q,native_q,fade_db,tx_dbm,pair_loss_db,sensitivity_dbm,noise_dbm";
 			keys += ",input_q,gate,voice,noise,clip,opens,closes,drops,loss_ms,write_ok,write_failed,write_skipped,control_updates,profile_sets,previews,active,peak_active,overlaps";
-			file.WriteLine(keys + ",frames,mean_ms,p95_ms_cap100,peak_ms,control_ms,max_control_ms,missed_ticks,adaptive,edges,mic_mix,chain,bursts,emphasis,grain,soft_ms");
+			file.WriteLine(keys + ",frames,mean_ms,p95_ms_cap100,peak_ms,control_ms,max_control_ms,missed_ticks,adaptive,edges,mic_mix,chain,bursts,emphasis,grain,soft_ms,tx_family,tx_model,rx_model,detector_margin_db,detector_lead_db" + GRAY_RadioCircuit.Columns());
 		}
 		string tone = "None";
 		string mode = "None";
@@ -528,7 +623,12 @@ class GRAY_RadioSignal
 		line += string.Format("%1,%2,%3,%4,%5,", Meter.Active, Meter.MaxActive, Meter.Overlaps, Meter.Frames, Meter.Mean());
 		line += string.Format("%1,%2,%3,%4,%5,", Meter.P95(), Meter.Peak, Meter.WorkMs, Meter.PeakWork, Meter.LostTicks);
 		line += string.Format("%1,%2,%3,%4,%5", Envelope.Treatment, Envelope.SquelchFX, Envelope.Dynamics, Envelope.Chain, Envelope.Bursts);
-		file.WriteLine(line + string.Format(",%1,%2,%3", Envelope.Emphasis, Envelope.Grain, Envelope.SoftMs));
+		line += string.Format(",%1,%2,%3,%4,%5,%6", Envelope.Emphasis, Envelope.Grain, Envelope.SoftMs, Envelope.TxProfile, Envelope.TxModel, Envelope.RxModel);
+		if (m_bDetector)
+			line += string.Format(",%1,%2", m_iMargin, m_iLead);
+		else
+			line += ",,";
+		file.WriteLine(line + Envelope.Circuit.Values());
 		file.Close();
 		if (!ExportTrace(now, tone, mode))
 			return "Trace failed";

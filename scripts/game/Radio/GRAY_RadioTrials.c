@@ -346,7 +346,7 @@ class GRAY_RadioTrials
 	//------------------------------------------------------------------------------------------------
 	// Speech gains precede receiver noise, so a weak voice can sink into
 	// static. A closed gate must skip the event, even at native quality zero.
-	void PreviewSound(IEntity body, float q, float first, float second, string label, bool stock = false, int profile = 0, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false)
+	void PreviewSound(IEntity body, float q, float first, float second, string label, bool stock = false, int profile = 0, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false, int output = 0)
 	{
 		Stop();
 		Peak = 0;
@@ -363,7 +363,7 @@ class GRAY_RadioTrials
 			m_Handle = AudioSystem.PlayEvent(SAMPLE, "GRAY_RADIO_SAMPLE", mat, names, values);
 		else
 		{
-			if (!AudioSystem.PlayEventInitialize(RECEIVER) || !GRAY_RadioTimbre.Apply(profile, false, meter, chain, digital))
+			if (!AudioSystem.PlayEventInitialize(RECEIVER) || !GRAY_RadioTimbre.Apply(profile, false, meter, chain, digital, output))
 			{
 				Result = "Filter unavailable";
 				return;

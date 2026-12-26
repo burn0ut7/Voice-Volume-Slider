@@ -1,5 +1,37 @@
 AudioClass {
  vars {
+  VariableClass "251934" {
+   id 251934
+   name "GRAY_DemoLowCut"
+   version 5
+   tl -1570 -1960
+   varName "GRAY_DemoLowCut"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "252958" {
+   id 252958
+   name "GRAY_DemoLimit"
+   version 5
+   tl -1570 -1830
+   varName "GRAY_DemoLimit"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "253982" {
+   id 253982
+   name "GRAY_DemoPost"
+   version 5
+   tl -1570 -1700
+   varName "GRAY_DemoPost"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "255006" {
+   id 255006
+   name "GRAY_DemoDeemphasis"
+   version 5
+   tl -1570 -1570
+   varName "GRAY_DemoDeemphasis"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
   VariableClass "244766" {
    id 244766
    name "GRAY_DemoEmphasis"
@@ -138,6 +170,122 @@ AudioClass {
   }
  }
  filters {
+  FilterClass "247830" {
+   id 247830
+   name "Mic low cut"
+   version 5
+   tl -1320 -1960
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "251934:65" {
+       id 251934
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType HighPass
+    fc 230
+    Q 0.707
+   }
+  }
+  FilterClass "248854" {
+   id 248854
+   name "FM deviation limiter"
+   version 5
+   tl -1320 -1830
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "252958:65" {
+       id 252958
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   DSPObject DistortionDSPTypeClass dsp {
+    distortionType HardClipper
+    drive 11
+   }
+  }
+  FilterClass "249878" {
+   id 249878
+   name "Speech band after limiting"
+   version 5
+   tl -1320 -1700
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "253982:65" {
+       id 253982
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType LowPass
+    fc 3200
+    Q 0.707
+   }
+  }
+  FilterClass "250902" {
+   id 250902
+   name "FM receiver de-emphasis"
+   version 5
+   tl -1320 -1570
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "255006:65" {
+       id 255006
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType HighShelf
+    fc 1500
+    Q 1
+    gain -5
+   }
+  }
   FilterClass "240662" {
    id 240662
    name "Mic pre-emphasis"
@@ -417,8 +565,8 @@ AudioClass {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "240662:65" {
-       id 240662
+      ConnectionClass "247830:65" {
+       id 247830
        port 65
       }
      }
@@ -426,8 +574,8 @@ AudioClass {
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "228374:65" {
-       id 228374
+      ConnectionClass "240662:65" {
+       id 240662
        port 65
       }
      }
@@ -435,17 +583,44 @@ AudioClass {
     ConnectionsClass "con:3" {
      id 3
      links {
+      ConnectionClass "228374:65" {
+       id 228374
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:4" {
+     id 4
+     links {
+      ConnectionClass "248854:65" {
+       id 248854
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:5" {
+     id 5
+     links {
       ConnectionClass "241686:65" {
        id 241686
        port 65
       }
      }
     }
+    ConnectionsClass "con:6" {
+     id 6
+     links {
+      ConnectionClass "249878:65" {
+       id 249878
+       port 65
+      }
+     }
+    }
    }
    pi {
-    14 0
+    126 0
    }
-   ports 3
+   ports 6
   }
   FilterChainClass "32791" {
    id 32791
@@ -466,8 +641,8 @@ AudioClass {
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "63510:65" {
-       id 63510
+      ConnectionClass "250902:65" {
+       id 250902
        port 65
       }
      }
@@ -475,14 +650,23 @@ AudioClass {
     ConnectionsClass "con:3" {
      id 3
      links {
-      ConnectionClass "88086:65" {
-       id 88086
+      ConnectionClass "63510:65" {
+       id 63510
        port 65
       }
      }
     }
     ConnectionsClass "con:4" {
      id 4
+     links {
+      ConnectionClass "88086:65" {
+       id 88086
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:5" {
+     id 5
      links {
       ConnectionClass "64534:65" {
        id 64534
@@ -492,9 +676,9 @@ AudioClass {
     }
    }
    pi {
-    30 0
+    62 0
    }
-   ports 4
+   ports 5
   }
  }
  sounds {

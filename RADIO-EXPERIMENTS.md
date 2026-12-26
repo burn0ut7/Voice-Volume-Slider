@@ -2,6 +2,27 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Hardware voice prototype
+
+Research branch following `238c7d8` · [Voice path](RADIO-VOICE.md#hardware-voice-prototype) · [Controls and exports](RADIO-PROPAGATION.md#receiver-families-and-signal-lab). Implementation and experimental design only. Testing is paused. No compile result, recordings, player feedback or performance measurements for this revision.
+
+**Predictions for a future session.** These are expected controls derived from the implementation. Check the audio separately.
+
+| Change one variable | Expected observation |
+| --- | --- |
+| Field weak, Hiss then Clicks then Motion | Same Q and voice gain. Hiss has zero added bursts. Clicks favors short peaks. Motion has a smaller impulse weight. |
+| FM detector on PRC-68, alone, vary margin | Below opening the gate stays closed. On acquired calls the three valid power shares sum to one, within rounding. Increasing margin should reduce static. |
+| Same receiver, bring a competitor from 12 dB behind to a tie | Rival share grows. Compare a tie against a similarly weak isolated link. A competitor with no authorized voice must supply no speech. |
+| PRC-68 sender and Modern preview receiver | A 9 kHz test deviation fits 2.5 kHz of excursion after reserving 3 kHz for speech on either side of the 11 kHz band. Expect mismatch 0.722 and post-filter mix 0.889. Repeat with Match for zero mismatch. |
+| Digital damage, full phrase, uninterrupted 25 ms controls | Six damaged slots. Five softened slots total 250 ms, one muted slot totals 50 ms. Gain returns on the next clean slot. Check missing ticks before interpreting a mismatch. |
+| Change output alone on a matched pair | Receiver EQ changes. Signal, limiter, drop timing, routing and player gain stay fixed. Compare the default, prefab override and diagnostic override. |
+
+**Peer Tool.** On dry ground, compare both previous graphs and current Original, Balanced and Hardware using the same speech and delivery path. Check onset, stale static after PTT, subsequent calls, rapid retunes, native quality isolation, Babel, mute, ear routing, spectator transitions and direct speech. Compare shuffled level-matched clips with the [reference bank](RADIO-VOICE.md#listen-first). Preserve raw levels and ask independent listeners for transcription, realism and long-session comfort separately.
+
+Use two real transmitting clients on the same frequency. Hold the challenger within 2 dB, then exceed 2 dB briefly, sustain it past 75 ms and cross 6 dB. Reverse the order and stop the dominant transmitter. Save the rolling history while the panel is open. Check signed lead, held ticks, direct handoffs and control gaps. Repeat with different channels and during an unresolved path. The shared output cannot prove individual caller isolation.
+
+**Performance.** Compare control batches, native audio-thread CPU, whole-frame times, write counts, failures and missed ticks separately. Include the old graph, current zero-mix nodes, one active event and four local events. Keep trace collection off for baseline runs, then repeat with the panel on. Export between timing windows. The external replay helper has additional cases for Hardware. Synthetic local events cannot establish live networking cost or concurrent caller behavior. No change to production defaults is proposed before this comparison.
+
 ### Balanced voice prototype
 
 26 December 2026 · [Controls and tuning](RADIO-VOICE.md#balanced-voice-prototype) · Performance and realism both open. The earlier Workbench comparisons below cover Original through Dynamic only.

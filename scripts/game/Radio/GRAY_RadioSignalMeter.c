@@ -88,12 +88,15 @@ class GRAY_RadioSignalBus
 {
 	int Tone = -1;
 	protected int m_iChain;
+	protected int m_iOutput;
 	protected bool m_bDigital;
 	protected int m_iTxProfile;
 	protected bool m_bAir;
 	protected string m_sPrefix;
 	protected ResourceName m_Resource;
-	protected float m_aValue[7];
+	protected static const int CONTROL_COUNT = 11;
+	protected float m_aValue[CONTROL_COUNT];
+	protected bool m_bCircuit = true;
 	protected bool m_bExtended = true;
 	protected ref GRAY_RadioSignalMeter m_Meter;
 
@@ -111,7 +114,7 @@ class GRAY_RadioSignalBus
 		}
 		// Workbench can retain global controls across Play sessions. Never
 		// coalesce the first write against a presumed configuration default.
-		for (int i = 0; i < 7; i++)
+		for (int i = 0; i < CONTROL_COUNT; i++)
 			m_aValue[i] = -1;
 	}
 
@@ -143,16 +146,39 @@ class GRAY_RadioSignalBus
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool Stages(GRAY_RadioCircuit circuit = null)
+	{
+		float lowCut;
+		float limit;
+		float post;
+		float deemphasis;
+		if (circuit)
+		{
+			lowCut = circuit.LowCut;
+			limit = circuit.Limiter;
+			post = circuit.Post;
+			deemphasis = circuit.Deemphasis;
+		}
+		bool ok = Set(7, "LowCut", lowCut);
+		ok = Set(8, "Limit", limit) && ok;
+		ok = Set(9, "Post", post) && ok;
+		ok = Set(10, "Deemphasis", deemphasis) && ok;
+		m_bCircuit = !ok || circuit != null;
+		return ok;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool Apply(GRAY_RadioResponse response)
 	{
-		if (m_bAir && (Tone != response.Profile || m_iChain != response.Chain || m_bDigital != response.Digital))
+		if (m_bAir && (Tone != response.Profile || m_iChain != response.Chain || m_bDigital != response.Digital || m_iOutput != response.Circuit.Output))
 		{
 			for (int i = 0; i < 4; i++)
 				m_aValue[i] = -1;
 			Tone = response.Profile;
 			m_iChain = response.Chain;
 			m_bDigital = response.Digital;
-			if (!GRAY_RadioTimbre.Apply(Tone, true, m_Meter, m_iChain, m_bDigital))
+			m_iOutput = response.Circuit.Output;
+			if (!GRAY_RadioTimbre.Apply(Tone, true, m_Meter, m_iChain, m_bDigital, m_iOutput))
 				return false;
 			m_Meter.Changes++;
 		}
@@ -164,14 +190,22 @@ class GRAY_RadioSignalBus
 			m_aValue[2] = -1;
 		}
 		m_Meter.Controls++;
-		if (response.Chain == GRAY_RadioResponse.BALANCED)
+		if (response.Chain == GRAY_RadioResponse.HARDWARE)
+		{
+			if (!Stages(response.Circuit))
+				return false;
+		}
+		else if (m_bCircuit && !Stages())
+			return false;
+		if (response.Chain >= GRAY_RadioResponse.BALANCED)
 		{
 			if (!Mixes(response.Emphasis, response.Grain, response.StaticMix))
 				return false;
 		}
 		else if (m_bExtended && !Mixes(0, 0, 0))
 			return false;
-		// Both branches feed the same clipper. The preview already uses 11 dB.
+		// Preserve the live level pair. Hardware limits speech upstream
+		// at 11 dB and sends zero wet mix to the shared 20 dB clipper.
 		float pad = 1;
 		if (m_bAir && response.Chain >= GRAY_RadioResponse.LIGHT)
 			pad = GRAY_RadioResponse.AIR_PAD;
@@ -198,6 +232,8 @@ class GRAY_RadioSignalBus
 	bool Restore(bool quiet = false)
 	{
 		bool ok = Set(0, "Voice", 1);
+		if (m_bCircuit)
+			ok = Stages() && ok;
 		if (m_bExtended)
 			ok = Mixes(0, 0, 0) && ok;
 		ok = Set(3, "Mic", 0) && ok;

@@ -1,3 +1,37 @@
+// Relative contributions to the existing FM noise power. Optional receiver output.
+// Fractions describe the model, never a measured spectrum or an additional loss.
+class GRAY_FMParts
+{
+	bool Valid;
+	float Hiss;
+	float Clicks;
+	float Rival;
+
+	//------------------------------------------------------------------------------------------------
+	void Clear()
+	{
+		Valid = false;
+		Hiss = 0;
+		Clicks = 0;
+		Rival = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Set(float continuous, float impulses, float competing)
+	{
+		float total = continuous + impulses + competing;
+		if (total <= 0)
+		{
+			Clear();
+			return;
+		}
+		Hiss = continuous / total;
+		Clicks = impulses / total;
+		Rival = competing / total;
+		Valid = true;
+	}
+}
+
 // Published figures of the real sets, and the FM receiver theory that turns them into clarity.
 // Sources and gaps are in RADIO-PROPAGATION.md#radio-hardware. The delivery radius never enters this model.
 class GRAY_RadioHardware
@@ -178,7 +212,7 @@ class GRAY_RadioHardware
 	// Voice over noise and distortion (SINAD, dB) out of an FM receiver, from Rice's click theory.
 	// It improves faster than the signal, then collapses in clicks near the threshold.
 	// carrier is over noise and lead over the strongest other transmitter, both in dB.
-	static float Voice(float carrier, int txModel, int rxModel, float lead = 200)
+	static float Voice(float carrier, int txModel, int rxModel, float lead = 200, GRAY_FMParts parts = null)
 	{
 		float ratio = Math.Pow(10, Math.Clamp(carrier, -30, 60) * 0.1);
 		float band = BAND[rxModel];
@@ -191,7 +225,9 @@ class GRAY_RadioHardware
 		float k = 1 / (1 + 0.47047 * Math.Sqrt(ratio));
 		float tail = k * (0.3480242 + k * (0.7478556 * k - 0.0958798)) * drop;
 		float clicks = 2 * SPEECH * (band * 0.288675 * tail + 0.63662 * swing * drop);
-		float noise = (hiss + clicks) / Math.Max(0.000001, swing * swing * 0.5 * kept);
+		float wanted = Math.Max(0.000001, swing * swing * 0.5 * kept);
+		float noise = (hiss + clicks) / wanted;
+		float competing;
 		// EN 300 086 lets another transmitter 8 dB down pull the voice to 14 dB. The slope below
 		// an even match is a judgment for FM capture.
 		if (lead < 100)
@@ -199,8 +235,11 @@ class GRAY_RadioHardware
 			float over = 6 + lead;
 			if (lead < 0)
 				over = 6 + 2 * lead;
-			noise += Math.Pow(10, Math.Max(over, -60) * -0.1);
+			competing = Math.Pow(10, Math.Max(over, -60) * -0.1);
+			noise += competing;
 		}
+		if (parts)
+			parts.Set(hiss, clicks, competing * wanted);
 		return 10 * Math.Log10(1 + 1 / noise);
 	}
 

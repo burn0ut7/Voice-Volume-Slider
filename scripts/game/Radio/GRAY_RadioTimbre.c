@@ -53,7 +53,8 @@ class GRAY_RadioTimbre
 		return 1.585; // +4 dB
 	}
 
-	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false)
+	//------------------------------------------------------------------------------------------------
+	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false, int output = 0)
 	{
 		float hp[6] = {750, 350, 500, 1200, 625, 375};
 		float lp[6] = {4000, 3200, 3350, 3600, 2950, 3700};
@@ -79,6 +80,29 @@ class GRAY_RadioTimbre
 			lp[profile] = high * lp[profile] / lp[patrol];
 			hq[profile] = lowQ * hq[profile] / hq[patrol];
 			lq[profile] = highQ * lq[profile] / lq[patrol];
+		}
+		// Output hardware colors the existing speaker filters only. Keep
+		// listener gain, external routing, squelch and bandwidth independent.
+		if (chain == GRAY_RadioResponse.HARDWARE)
+		{
+			if (output == GRAY_ERadioOutput.HANDSET)
+			{
+				hp[profile] *= 1.18;
+				lp[profile] *= 0.94;
+				hq[profile] *= 1.12;
+			}
+			else if (output == GRAY_ERadioOutput.HEADSET)
+			{
+				hp[profile] *= 0.74;
+				lp[profile] *= 1.16;
+				hq[profile] *= 0.80;
+			}
+			else if (output == GRAY_ERadioOutput.PANEL_SPEAKER)
+			{
+				hp[profile] *= 0.92;
+				lp[profile] *= 0.86;
+				lq[profile] *= 1.35;
+			}
 		}
 		// Two measured phrases. These trims only balance the local AI bank.
 		float gain[6] = {0.224, 0.213, 0.196, 0.192, 0.215, 0.205};
