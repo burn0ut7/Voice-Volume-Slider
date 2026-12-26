@@ -112,7 +112,9 @@ class GRAY_RadioSpeaker
 	//------------------------------------------------------------------------------------------------
 	bool Matches(BaseRadioComponent radio)
 	{
-		if (!radio || !radio.IsPowered() || radio.GetEncryptionKey() != Key)
+		// A drop may precede the gadget removal callback. The box itself
+		// must never suppress its own speaker as a personal receiver.
+		if (!radio || (Dial && radio == Dial.GetRadio()) || !radio.IsPowered() || radio.GetEncryptionKey() != Key)
 			return false;
 		int count = radio.TransceiversCount();
 		for (int i = 0; i < count; i++)
@@ -236,7 +238,7 @@ class GRAY_SpeakerNetwork
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected GRAY_RadioSpeaker Nearest(IEntity body, GRAY_RadioSpeaker current)
+	protected GRAY_RadioSpeaker Nearest(IEntity body, GRAY_RadioSpeaker current, SCR_PlayerController pc = null, float now = 0)
 	{
 		vector ear = body.GetOrigin();
 		float best = float.MAX;
@@ -275,7 +277,7 @@ class GRAY_SpeakerNetwork
 			}
 			if (distanceSq >= best)
 				continue;
-			if (dials.Tuned(source))
+			if (dials.Tuned(source) && (!pc || !pc.GRAY_MonitorSpeaker(source, body, now)))
 			{
 				excluded = source;
 				continue;
@@ -341,7 +343,7 @@ class GRAY_SpeakerNetwork
 			IEntity body = pc.GetControlledEntity();
 			if (!ChimeraCharacter.Cast(body))
 				continue;
-			GRAY_RadioSpeaker pick = Nearest(body, pc.GRAY_SpeakerSource);
+			GRAY_RadioSpeaker pick = Nearest(body, pc.GRAY_SpeakerSource, pc, now);
 			if (!pick)
 				continue;
 			if (starting)

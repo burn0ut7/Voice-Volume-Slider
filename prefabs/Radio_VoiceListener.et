@@ -16,6 +16,16 @@ GenericEntity {
   }
   GRAY_SpeakerReceiver "{4B78B49D71502075}" {
   }
+  InventoryItemComponent "{4B78B49D71502078}" {
+   Attributes SCR_ItemAttributeCollection "{4B78B49D71502079}" {
+    CommonItemType "GRAY_SPEAKER_RECEIVER"
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0
+     SizeSetupStrategy Manual
+     ItemVolume 0
+    }
+   }
+  }
   RplComponent "{4B78B49D71502076}" {
    "Self Insert" 0
    "Rpl State Override" Runtime

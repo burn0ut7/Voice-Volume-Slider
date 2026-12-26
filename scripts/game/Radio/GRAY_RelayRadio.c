@@ -480,8 +480,17 @@ modded class SCR_PlayerController
 	// its own short-lived routes created only on delivery of actual sounds.
 	void RelayReceive(int id, BaseTransceiver channel, int freq, float quality = 0)
 	{
-		if (!channel || !channel.GetRadio() || !channel.GetRadio().IsPowered() || channel.GetFrequency() != freq || channel.IsMuted() || this != GetGame().GetPlayerController() || id == GetPlayerId())
+		if (!channel || !channel.GetRadio() || !channel.GetRadio().IsPowered() || channel.GetFrequency() != freq || channel.IsMuted() || this != GetGame().GetPlayerController())
 			return;
+		if (id == GetPlayerId())
+		{
+			// Only an actual VoN callback on our private speaker is a
+			// return path. Never route the local microphone into the mix.
+			GRAY_SpeakerReceiver box = GRAY_SpeakerReceiver.From(channel);
+			if (!box || !box.BelongsTo(GetControlledEntity()) || m_GRAYListenerId == RplId.Invalid()
+				|| GRAY_SpeakerReceiver.DeviceId(channel.GetRadio().GetOwner()) != m_GRAYListenerId)
+				return;
+		}
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (slider)
 		{

@@ -77,7 +77,7 @@ The [radio model](scripts/game/Radio/GRAY_RadioHardware.c) selects the voice fam
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
-| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — Earlier two-peer tests found private delivery and a median estimated 246 bytes to add a receiver. [Offline event replay](RADIO-EXPERIMENTS.md#speaker-performance-review) eliminated repeat list copies for stationary listeners. Measure entry spikes, busy-channel traffic, frames and first-word delay on the revised code. | **Open** — Earlier rendered speech panned, faded and respected mute. Recheck event-driven tuning, hardware changes, vehicle and spectator transitions, shared projection, interference and overlapping live calls in engine. |
+| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — [Event replay](RADIO-EXPERIMENTS.md#speaker-performance-review) eliminated repeat list copies for stationary listeners. The [new slot](RADIO-EXPERIMENTS.md#live-speaker-routing) changes the cost and replication assumptions. Remeasure idle characters, receiver privacy, entry spikes, busy-channel traffic, frames and first-word delay. | **Failed on the original listener, revision open** — [A nearby client heard no distant radio voice](RADIO-EXPERIMENTS.md#live-speaker-routing). Repeat both directions with a handheld control. Isolate rack and intercom reception, self-return, spectator transitions, movement, interference and overlapping live calls. |
 
 ## Next checks in order
 

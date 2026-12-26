@@ -1,6 +1,6 @@
 modded class SCR_PlayerController
 {
-	protected static const ResourceName GRAY_LISTENER = "{4B78B49D71502071}Prefabs/Radio_VoiceListener.et";
+	static const ResourceName GRAY_LISTENER = "{4B78B49D71502071}Prefabs/Radio_VoiceListener.et";
 
 	protected BaseRadioComponent m_GRAYListening;
 	protected GRAY_SpeakerReceiver m_GRAYReceiver;
@@ -122,7 +122,7 @@ modded class SCR_PlayerController
 		}
 		// A standalone node streamed to other peers in the plain game mode,
 		// even with OnlyRelevantTo. Share the controller's private replication
-		// hierarchy. VoN still needs the character as its physical parent.
+		// hierarchy. Keep the dial off until native inventory ownership resolves.
 		node.GetNode().SetParent(controller.GetNode());
 		if (node.GetNode().GetParent() != controller.GetNode())
 		{
@@ -130,11 +130,16 @@ modded class SCR_PlayerController
 			SCR_EntityHelper.DeleteEntityAndChildren(device);
 			return false;
 		}
+		if (!receiver.Equip(body, node, controller))
+		{
+			GRAY_VoiceLog.Warn("speaker.slot", "Could not place the receiver in the character's dedicated radio slot.", GetPlayerId());
+			SCR_EntityHelper.DeleteEntityAndChildren(device);
+			return false;
+		}
 		m_GRAYListening = radio;
 		m_GRAYReceiver = receiver;
 		receiver.Listener = this;
 		m_GRAYListenerId = node.Id();
-		m_fGRAYNextListener = 0;
 		Replication.BumpMe();
 		return true;
 	}
@@ -161,14 +166,18 @@ modded class SCR_PlayerController
 		BaseTransceiver dial = m_GRAYListening.GetTransceiver(0);
 		if (!dial || !m_GRAYReceiver)
 			return null;
-		m_GRAYReceiver.Bind(source, body);
-		IEntity device = m_GRAYListening.GetOwner();
-		if (device.GetParent() != body)
+		if (!m_GRAYReceiver.Seated(body))
 		{
-			m_GRAYReceiver.Attach(body);
-			if (device.GetParent() != body)
-				return null;
+			// Allow an asynchronous insert to finish, never a detached
+			// powered device. The original spawn cooldown bounds the wait.
+			if (!m_GRAYListening.IsPowered() && GetGame().GetWorld().GetWorldTime() < m_fGRAYNextListener)
+				return m_GRAYReceiver;
+			GRAY_VoiceLog.Warn("speaker.owner", "Receiver lost its slot or private replication parent.", GetPlayerId());
+			m_fGRAYNextListener = GetGame().GetWorld().GetWorldTime() + 3000;
+			return null;
 		}
+		m_fGRAYNextListener = 0;
+		m_GRAYReceiver.Bind(source, body);
 		bool retuned;
 		if (m_GRAYListening.GetEncryptionKey() != source.Key)
 		{
@@ -231,6 +240,7 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	override void OnControlledEntityChanged(IEntity from, IEntity to)
 	{
+		m_GRAYMonitorTx = null;
 		GRAY_StopListening();
 		super.OnControlledEntityChanged(from, to);
 	}

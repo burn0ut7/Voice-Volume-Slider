@@ -112,6 +112,33 @@ Selection matched the previous implementation for 20,000 independent cases and 1
 
 **Verification still open.** No compile, play session or audio capture accompanied this revision. On the next available engine run verify the events on the authority, delayed loadouts, stow/drop, radio transfers, rack changes, mast changes and shutdown. Compare cold entry, steady state and a moving crowd. Include a 128-person group already tuned to the same net. In a settled group the new `seeds` and `checks` interval totals should fall to zero. `hardware`, `relays` and `rivals` count speaker deliveries within the existing server totals, including local calls and interference clears. They add no messages or CSV fields. Compare frame-time tails, first-word latency and bytes with the speaker off and on for identical speech and simultaneous callers.
 
+#### Live speaker routing
+
+26 December 2026 · [Controller](scripts/game/Radio/GRAY_SpeakerController.c) · [Private receiver](scripts/game/Radio/GRAY_SpeakerReceiver.c) · [Voice callbacks](scripts/game/Radio/GRAY_RelayRadio.c)
+
+**Reported failure.** A standalone player switched on the speaker, dropped the radio and stood beside it. The Workbench player transmitted by radio beyond talking distance. The standalone listener heard nothing from the set. The Workbench player also reported silence near the set. The first observation already fails remote reception independently of self-return. There was no receiver trace for that attempt. The earlier scripted radio ping checked reachability, the forced receive call checked gain and the recorded phrase checked the graph. None exercised live VoN from capture through the dropped speaker.
+
+**Comparison with racks.** The previous speaker already followed the character like the rack and intercom. The G menu supplies transmit controls for those vehicle endpoints. A successful transmission from a rack, a menu test or a scripted radio delivery does not establish which device received native speech. Preserve the working vehicle setup. Isolate the receiving dial in a separate trial with no matching personal radio and no direct voice in range.
+
+**Native inspection.** Reforger MCP and Ghidra 12.1.4, installed 1.9.0.42. These are inferred paths for this build. The inspected delivery functions decompiled on all three targets. Analysis had warnings, incomplete coverage and indirect calls. Addresses are relative to the image base.
+
+| Step | Observation |
+| --- | --- |
+| Game `0x2a2ee0` | The direct audience excludes the sender. The radio branch constructs a native radio message and shares the recipient table. |
+| Game `0x5f5630`, Workbench `0xf7aa20`, dedicated server `0x5ce8b0` | The receiving entity's own VoN component is accepted through an active-editor check. Normal delivery looks up the inventory item, follows storage to the root character, then adds or updates that character's VoN entry with receiver ID and dial information. |
+| Game `0x448b90` and `0x271c00` | The registered `InventoryItemComponent.GetParentSlot` accessor follows the same link at item offset `0x60` as radio delivery. A hierarchy parent alone cannot establish that link. |
+| Game `0x2a2910` and `0x2a2ad0` | Dispatch checks social restrictions. Reception resolves the player and radio transceiver. On the ordinary unmuted path, stream processing precedes the script callback. The inspected radio dispatch has no obvious equivalent to the direct sender exclusion. Self-return remains unverified. |
+
+**Revision.** A dedicated equipment slot on base characters follows the stock pattern for restricted items excluded from saved loadouts. It accepts only the temporary zero-weight listener assigned to that character. No gadget or menu controls are added. The actual speaker stays on its carrier, vehicle or the ground. Only qualifying nearby listeners get a receiver. The server checks its parent slot and controller replication parent before power-up. Check `speaker.slot` for insertion failures and `speaker.owner` for an incomplete or lost attachment. A lingering gadget reference to the dropped radio cannot count as a competing personal dial.
+
+The existing validated hardware report and key release admit a caller near a second set on the same net. The report expires after 2.5 seconds. The exception requires a separate owned, powered and unmuted transmitter. The local mix accepts a self callback only on the assigned receiver for the current wearer. There is no microphone replay, new voice RPC or inventory polling. Setup can miss the start of a call. Intercom transmissions do not send the hardware report.
+
+**Offline checks.** The extracted selection, ownership and callback methods passed cases for an untuned bystander, a stale dropped reference, release, timeout, wrong device, wrong wearer, missing slot, wrong replication parent, mute, key, frequency and range. The broader selection and event replays passed again. Mocks cannot validate storage insertion, receiver visibility, native delivery or playback. The earlier 246-byte estimate predates this slot. Measure per-character overhead even with speakers off, traffic during entry and speech, and cleanup on pickup, death and disconnect.
+
+**Next listening test.** Restart both builds with matching scripts and prefabs. Use SliderDistance and manual PTT. Keep only the sending application's playback muted for the remote test. Confirm ordinary handheld reception first at the same frequency, key, distance and direction. Start with Workbench sending to the standalone player, then reverse. Drop that receiver with its speaker on and remove competing tuned dials. Compare 1 m, left and right at 3 m, and beyond 8 m. With a second tuned transmitter beside the box, leave its playback audible for the self test.
+
+The external diagnostic `GRAY_NativeVoiceProbe.c` provides `SpeakerTrace(playerId)` for the test addon. Compare the server snapshot and the owner's `SPK_OWNER` totals before, during and after speech. Check assignment, slot, power, matching ID, callback deltas, projection, mixer and actual words in order. Verify a third peer cannot resolve the private receiver. Check the G menu, accessible slots, weight, save/load and cleanup. Repeat with rack and intercom receivers isolated. A nonzero gain or callback count alone cannot pass the listening test.
+
 ### Hardware voice prototype
 
 Research branch following `238c7d8` · [Voice path](RADIO-VOICE.md#hardware-voice-prototype) · [Controls and exports](RADIO-PROPAGATION.md#receiver-families-and-signal-lab). Implementation and experimental design only. Testing is paused. No compile result, recordings, player feedback or performance measurements for this revision.

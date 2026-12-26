@@ -304,6 +304,9 @@ modded class SCR_PlayerController
 	protected RplId m_GRAYListenerId = RplId.Invalid();
 
 	protected float m_GRAYNextHardware;
+	protected BaseTransceiver m_GRAYMonitorTx;
+	protected int m_iGRAYMonitorKHz;
+	protected float m_fGRAYMonitorUntil;
 	protected ref GRAY_RelayBudget m_GRAYHardwareReturns;
 	protected ref GRAY_RivalReport m_GRAYRivalReport;
 	protected GRAY_RadioWindow m_GRAYLastReportWindow;
@@ -367,6 +370,11 @@ modded class SCR_PlayerController
 		BaseTransceiver dial = GRAY_OwnedDial(radioId, index, freq);
 		if (!dial)
 			return;
+		// Reuse the existing validated capture report and key-up. No new
+		// press RPC, and no monitoring for direct or spectator speech.
+		m_GRAYMonitorTx = dial;
+		m_iGRAYMonitorKHz = freq;
+		m_fGRAYMonitorUntil = now + 2500;
 		GRAY_RadioWindow window = GRAY_RadioWindow.Active;
 		int started;
 		if (window)
@@ -389,6 +397,19 @@ modded class SCR_PlayerController
 		GRAY_ReportRival(dial);
 		if (window)
 			window.DispatchMs += window.Measure(started);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// An active transmitter cannot hear itself on its own handheld. A
+	// separate physical set on this net can return the caller's voice.
+	bool GRAY_MonitorSpeaker(GRAY_RadioSpeaker source, IEntity body, float now)
+	{
+		if (!m_GRAYMonitorTx || now >= m_fGRAYMonitorUntil || source.Frequency != m_iGRAYMonitorKHz)
+			return false;
+		if (!source.Dial || m_GRAYMonitorTx.IsMuted() || !GRAY_StillOwned(m_GRAYMonitorTx, body, m_iGRAYMonitorKHz))
+			return false;
+		BaseRadioComponent tx = m_GRAYMonitorTx.GetRadio();
+		return source.Dial.GetRadio() != tx && tx.GetEncryptionKey() == source.Key;
 	}
 
 	//------------------------------------------------------------------------------------------------

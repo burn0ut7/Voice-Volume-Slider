@@ -1,6 +1,23 @@
 SCR_ChimeraCharacter {
  ID "520EC961A090B1EE"
  components {
+  SCR_CharacterInventoryStorageComponent "{520EA1D2DB118DAC}" {
+   components {
+    GRAY_SpeakerStorageComponent "{4B78B49D71502081}" {
+     StoragePurpose 0 0x1
+     SaveInLoadout 0
+     UseVirtualInventoryReplication 0
+     InitialStorageSlots {
+      SCR_EquipmentStorageSlot GRAY_SpeakerReceiverSlot {
+       Enabled 0
+       AllowedItemTypes {
+        "GRAY_SPEAKER_RECEIVER"
+       }
+      }
+     }
+    }
+   }
+  }
   GRAY_BabelComponent "{D2F4B31865A2BD33}" {
   }
   SCR_VoNComponent "{520EA1D2F659C856}" {

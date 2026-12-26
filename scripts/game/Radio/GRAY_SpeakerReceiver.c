@@ -1,4 +1,34 @@
-// A native dial for one nearby listener. No gadget, inventory, menu entry or mic.
+// Native VonRadioMessage resolves a normal listener through the receiving
+// item's parent slot. Give it a dedicated non-loadout slot on the character.
+class GRAY_SpeakerStorageComponentClass : SCR_EquipmentStorageComponentClass
+{
+}
+
+class GRAY_SpeakerStorageComponent : SCR_EquipmentStorageComponent
+{
+	override bool OnOverrideCanStoreItem() { return true; }
+	override bool OnOverrideCanStoreResource() { return true; }
+	override bool OnOverrideCanRemoveItem() { return true; }
+	override bool OnOverrideCanReplaceItem() { return true; }
+
+	override bool CanStoreItem(IEntity item, int slotID)
+	{
+		if (!item || slotID > 0)
+			return false;
+		GRAY_SpeakerReceiver receiver = GRAY_SpeakerReceiver.Cast(item.FindComponent(GRAY_SpeakerReceiver));
+		return receiver && receiver.BelongsTo(GetOwner());
+	}
+
+	override bool CanStoreResource(ResourceName resourceName, int slotID)
+	{
+		return resourceName == SCR_PlayerController.GRAY_LISTENER && slotID <= 0;
+	}
+
+	override bool CanRemoveItem(IEntity item) { return false; }
+	override bool CanReplaceItem(IEntity nextItem, int slotID) { return false; }
+}
+
+// A native dial for one nearby listener. No gadget, menu entry or mic.
 // The voice graph still owns the stream. Only its final stereo gains move.
 [ComponentEditorProps(category: "Voice Slider", description: "Listen to a nearby radio loudspeaker")]
 class GRAY_SpeakerReceiverClass : ScriptComponentClass
@@ -14,6 +44,9 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	// Authority only. A disconnect can destroy the controller before the next pass.
 	SCR_PlayerController Listener;
 	int LastPass;
+	protected InventoryItemComponent m_Equipment;
+	protected GRAY_SpeakerStorageComponent m_Storage;
+	protected RplComponent m_Node, m_Controller;
 
 	// Voice callbacks, the mixer and up to four background sounds in a
 	// batch can request the same camera-relative gains in one frame.
@@ -48,6 +81,41 @@ class GRAY_SpeakerReceiver : ScriptComponent
 
 	[RplProp()]
 	protected int m_iFit;
+
+	//------------------------------------------------------------------------------------------------
+	bool BelongsTo(IEntity body)
+	{
+		return body && m_Wearer != RplId.Invalid() && DeviceId(body) == m_Wearer;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Authority only. Inventory owns the physical relationship. Replication
+	// stays under the listener's controller even when a slot is occupied.
+	bool Equip(IEntity body, RplComponent node, RplComponent controller)
+	{
+		if (!Replication.IsServer() || !body || !node || !controller)
+			return false;
+		IEntity device = GetOwner();
+		m_Storage = GRAY_SpeakerStorageComponent.Cast(body.FindComponent(GRAY_SpeakerStorageComponent));
+		m_Equipment = InventoryItemComponent.Cast(device.FindComponent(InventoryItemComponent));
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(body.FindComponent(InventoryStorageManagerComponent));
+		if (!m_Storage || !m_Equipment || !manager || m_Storage.GetSlotsCount() != 1 || !m_Storage.GetSlot(0))
+			return false;
+		m_Node = node;
+		m_Controller = controller;
+		m_Wearer = DeviceId(body);
+		return manager.TryInsertItemInStorage(device, m_Storage, m_Storage.GetSlot(0).GetID());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Seated(IEntity body)
+	{
+		if (!m_Equipment || !m_Storage || m_Storage.GetOwner() != body || !m_Node || !m_Controller)
+			return false;
+		InventoryStorageSlot slot = m_Equipment.GetParentSlot();
+		return slot && slot.GetStorage() == m_Storage && m_Node.GetNode() && m_Controller.GetNode()
+			&& m_Node.GetNode().GetParent() == m_Controller.GetNode();
+	}
 
 	//------------------------------------------------------------------------------------------------
 	static GRAY_SpeakerReceiver From(BaseTransceiver dial)
@@ -265,7 +333,10 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	void Attach(IEntity listener)
 	{
 		IEntity device = GetOwner();
-		if (!listener || !device || DeviceId(listener) != m_Wearer)
+		if (Replication.IsServer() || !device || !BelongsTo(listener))
+			return;
+		InventoryItemComponent equipment = InventoryItemComponent.Cast(device.FindComponent(InventoryItemComponent));
+		if (equipment && equipment.GetParentSlot())
 			return;
 		// The initial stream-in can attach the proxy to the root controller.
 		// Reparent only our own device and only after the wearer matches.
