@@ -107,7 +107,6 @@ class GRAY_FieldLink
 	float ReceivedDbm;
 	int Measures;
 	ref GRAY_FieldCover Transmitter = new GRAY_FieldCover();
-	float StanceLoss;
 	int Reads;
 	bool Ready;
 	bool Remote;
@@ -129,6 +128,8 @@ class GRAY_FieldLink
 		return SITE;
 	}
 
+	// A trained operator bends the whip back to vertical in every stance, so lying down
+	// only lowers it. See RADIO-EXPERIMENTS.md#antennas-and-stance.
 	static float Height(IEntity body)
 	{
 		ChimeraCharacter soldier = ChimeraCharacter.Cast(body);
@@ -140,22 +141,6 @@ class GRAY_FieldLink
 		if (stance == ECharacterStance.CROUCH)
 			return 1.05;
 		return 1.5;
-	}
-
-	static float Orientation(IEntity a, IEntity b, float tx, float rx, float yaw = 0)
-	{
-		// Approximate a prone aerial along the back, a standing one upright.
-		if (tx > 0.5 && rx > 0.5)
-			return 0;
-		if (tx > 0.5 || rx > 0.5)
-			return 5;
-		vector forward;
-		if (a)
-			forward = a.GetTransformAxis(2);
-		else
-			forward = Vector(Math.Sin(yaw * Math.DEG2RAD), 0, Math.Cos(yaw * Math.DEG2RAD));
-		float aligned = vector.Dot(forward, b.GetTransformAxis(2));
-		return 5 * Math.Clamp(1 - aligned * aligned, 0, 1);
 	}
 
 	void Measure(IEntity txBody, IEntity rxBody, int cover, float now, GRAY_HardwareHint hint = null)
@@ -185,7 +170,7 @@ class GRAY_FieldLink
 			ReceivedDbm = 0;
 			return;
 		}
-		float tx, yaw;
+		float tx;
 		vector at;
 		if (txBody)
 		{
@@ -198,7 +183,6 @@ class GRAY_FieldLink
 			SampleAge = now - hint.Sampled;
 			at = hint.Locate(rxBody.GetWorld(), now);
 			tx = hint.Height;
-			yaw = hint.Yaw;
 			originCover = hint.TxCover;
 			Transmitter.State = originCover;
 		}
@@ -217,11 +201,11 @@ class GRAY_FieldLink
 			cover = GRAY_RadioCover.OUTSIDE;
 			originCover = GRAY_RadioCover.OUTSIDE;
 		}
-		Evaluate(rxBody.GetWorld(), at, rxBody.GetOrigin(), tx, rx, Orientation(txBody, rxBody, tx, rx, yaw), cover, RxRack, originCover);
+		Evaluate(rxBody.GetWorld(), at, rxBody.GetOrigin(), tx, rx, cover, RxRack, originCover);
 	}
 
 	// Isolate the link calculation so field trials can replay the same poses.
-	void Evaluate(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int cover, bool rack, int originCover = 0, bool fresh = false)
+	void Evaluate(BaseWorld world, vector a, vector b, float tx, float rx, int cover, bool rack, int originCover = 0, bool fresh = false)
 	{
 		Ready = false;
 		bool txMoved = a[0] != LastTx[0] || a[2] != LastTx[2];
@@ -235,7 +219,6 @@ class GRAY_FieldLink
 			return;
 		RxBuilding = GRAY_FieldCover.Loss(cover, world, b + Vector(0, rx, 0), KHz * 0.001);
 		BuildingLoss = RxBuilding + GRAY_FieldCover.Loss(originCover, world, a + Vector(0, tx, 0), KHz * 0.001);
-		StanceLoss = tilt;
 		float tolerance = Math.Clamp(Separation * 0.02, 0.1, 2);
 		// At the FM fringe a one-metre step can move the path across squelch.
 		if (Math.AbsFloat(ReceivedDbm + Real.Total - Squelch()) <= 3)
@@ -285,7 +268,7 @@ class GRAY_FieldLink
 		RxLoss = GRAY_Antenna.Loss(RxAntenna, TunedMHz);
 		Antennas = GRAY_RadioHardware.PAIR_LOSS - TxLoss - RxLoss;
 		Base = GRAY_RadioHardware.Thermal(RxModel) + GRAY_RadioRealism.Usual(TunedMHz, RxModel, RxRack, RxLoss);
-		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) + Antennas - Path.Free - ExcessLoss - TerrainLoss - StanceLoss - BuildingLoss;
+		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) + Antennas - Path.Free - ExcessLoss - TerrainLoss - BuildingLoss;
 		Ready = true;
 	}
 
@@ -966,13 +949,13 @@ class GRAY_RadioField
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,posture_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db,tx_antenna,rx_antenna,tx_loss_db,rx_loss_db");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db,tx_antenna,rx_antenna,tx_loss_db,rx_loss_db");
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
 			if (row.Ready)
 			{
-				line += string.Format("%1,%2,%3,%4,",row.Path.Distance,row.TerrainLoss,row.StanceLoss,row.Path.Free);
+				line += string.Format("%1,%2,%3,",row.Path.Distance,row.TerrainLoss,row.Path.Free);
 				line += string.Format("%1,%2,%3,",row.ExcessLoss,row.TxModel,row.RxModel);
 			}
 			else

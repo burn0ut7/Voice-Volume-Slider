@@ -170,7 +170,6 @@ class GRAY_RivalTask
 	string Key;
 	vector Position;
 	float Height;
-	float Tilt;
 	int Slot;
 
 	//------------------------------------------------------------------------------------------------
@@ -192,7 +191,7 @@ class GRAY_RivalTask
 				return false;
 		}
 
-		float power = Path.Strength(world, Report.Position, Position, Report.Height, Height, Tilt, Report.KHz, Report.Model, Report.Cover, now, Report.Rack, Report.Fit);
+		float power = Path.Strength(world, Report.Position, Position, Report.Height, Height, Report.KHz, Report.Model, Report.Cover, now, Report.Rack, Report.Fit);
 		Report.Sender.GRAY_RivalSent(Listener, Radio, Index, Tuned, power - Held);
 		return true;
 	}

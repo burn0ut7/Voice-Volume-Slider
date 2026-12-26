@@ -213,7 +213,6 @@ class GRAY_RadioReadout
 			Step("Open water", path.WaterGain, digital);
 			Step("Antenna under water", -path.Submerged, digital);
 		}
-		Step("Antenna tilted, lying down", -row.StanceLoss, digital);
 		Step("Indoors or under cover", -row.BuildingLoss, digital);
 		if (GRAY_RadioSky.Weather)
 			Step("Wet ground and leaves", real.Air, digital);

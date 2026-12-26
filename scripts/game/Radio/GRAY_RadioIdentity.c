@@ -25,7 +25,7 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 		int model;
 		bool rack;
 		Fit = GRAY_RadioKit.Read(Source, model, rack);
-		Equipment = GRAY_HardwareHint.Pack(model, rack, cover.State, height, Body.GetYawPitchRoll()[0]);
+		Equipment = GRAY_HardwareHint.Pack(model, rack, cover.State, height);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -55,7 +55,6 @@ class GRAY_HardwareHint
 	float Expires;
 	int TxCover;
 	float Height;
-	float Yaw;
 	float Sampled;
 	vector Velocity;
 	protected vector m_vPosition;
@@ -83,14 +82,13 @@ class GRAY_HardwareHint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Bits 0..18 carry the model, mount, cover, stance and prone heading. Nobody lies prone inside a
-	// vehicle, so there the heading bits carry the loss of its body in dB.
+	// Bits 0..18 carry the model, mount, cover, stance and the loss of a vehicle body in dB.
 	// Use the remaining positive bits for the receiving dial on the wire.
 	static const int INDEX_SHIFT = 19;
 	static const int POSE_MASK = (1 << INDEX_SHIFT) - 1;
 
 	//------------------------------------------------------------------------------------------------
-	static int Pack(int model, bool rack, int cover, float height, float yaw)
+	static int Pack(int model, bool rack, int cover, float height)
 	{
 		int state = model | (GRAY_RadioCover.Kind(cover) << 4);
 		if (rack)
@@ -99,10 +97,7 @@ class GRAY_HardwareHint
 		if (loss > 0)
 			state |= 256 | (loss << 9);
 		else if (height < 0.5)
-		{
-			int degrees = Math.Round(yaw + 360);
-			state |= 128 | ((degrees & 1023) << 9);
-		}
+			state |= 128;
 		else if (height < 1.5)
 			state |= 256;
 		return state;
@@ -136,15 +131,14 @@ class GRAY_HardwareHint
 		Fit = fit;
 		Rack = (equipment & 8) != 0;
 		TxCover = (equipment >> 4) & 7;
-		int heading = (equipment >> 9) & 1023;
+		int body = (equipment >> 9) & 1023;
 		if (TxCover == GRAY_RadioCover.ROOF)
-			TxCover = GRAY_RadioCover.Inside(heading);
+			TxCover = GRAY_RadioCover.Inside(body);
 		Height = 1.5;
 		if (equipment & 128)
 			Height = 0.38;
 		else if (equipment & 256)
 			Height = 1.05;
-		Yaw = heading - 360;
 		Update(position, speed, now, Math.Max(delay, 0), same);
 		return true;
 	}

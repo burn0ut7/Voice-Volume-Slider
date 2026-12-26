@@ -5,17 +5,17 @@ class GRAY_RivalPath
 	protected static ref GRAY_FieldLink s_Link;
 	GRAY_RivalTask Pending;
 	protected vector m_vFrom, m_vTo;
-	protected float m_fTx, m_fRx, m_fTilt, m_fBend;
+	protected float m_fTx, m_fRx, m_fBend;
 	protected int m_iFreq, m_iSet, m_iFit, m_iCover, m_iTerrain, m_iRubble;
 	protected bool m_bCurved, m_bRack;
 	protected float m_fUntil;
 	protected float m_fPower;
 
 	//------------------------------------------------------------------------------------------------
-	bool Matches(vector a, vector b, float tx, float rx, float tilt, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
+	bool Matches(vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
 	{
 		return now < m_fUntil && m_iFreq == freq && m_iSet == model && m_iFit == fit && m_iCover == cover && m_bRack == rack
-			&& m_fTx == tx && m_fRx == rx && m_fTilt == tilt
+			&& m_fTx == tx && m_fRx == rx
 			&& vector.DistanceSq(a, m_vFrom) == 0 && vector.DistanceSq(b, m_vTo) == 0
 			&& m_iTerrain == GRAY_FieldLink.Model && m_iRubble == GRAY_RadioRubble.Version
 			&& m_bCurved == GRAY_RadioPath.Curved && m_fBend == GRAY_RadioPath.Bend;
@@ -28,9 +28,9 @@ class GRAY_RivalPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
+	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
 	{
-		if (Matches(a, b, tx, rx, tilt, freq, model, cover, now, rack, fit))
+		if (Matches(a, b, tx, rx, freq, model, cover, now, rack, fit))
 			return m_fPower;
 
 		if (!s_Link)
@@ -42,7 +42,7 @@ class GRAY_RivalPath
 		s_Link.TxRack = rack;
 		s_Link.TxFit = fit;
 		// A different listener may have used this scratch path a metre away.
-		s_Link.Evaluate(world, a, b, tx, rx, tilt, GRAY_RadioCover.OUTSIDE, false, cover, true);
+		s_Link.Evaluate(world, a, b, tx, rx, GRAY_RadioCover.OUTSIDE, false, cover, true);
 		m_fUntil = 0;
 		if (!s_Link.Ready || s_Link.Path.PendingCover())
 			return s_Link.ReceivedDbm;
@@ -51,7 +51,6 @@ class GRAY_RivalPath
 		m_vTo = b;
 		m_fTx = tx;
 		m_fRx = rx;
-		m_fTilt = tilt;
 		m_iFreq = freq;
 		m_iSet = model;
 		m_iFit = fit;
@@ -219,9 +218,8 @@ class GRAY_RivalReport
 			tuned = KHz;
 		GRAY_RivalPath path = Sender.GRAY_RivalPathFor(pc.GetPlayerId());
 		float ear = GRAY_FieldLink.Height(listener);
-		float tilt = GRAY_FieldLink.Orientation(Body, listener, Height, ear);
 		vector position = listener.GetOrigin();
-		if (path.Matches(Position, position, Height, ear, tilt, KHz, Model, Cover, Stamp, Rack, Fit))
+		if (path.Matches(Position, position, Height, ear, KHz, Model, Cover, Stamp, Rack, Fit))
 		{
 			if (GRAY_RadioWindow.Active)
 				GRAY_RadioWindow.Active.Cached++;
@@ -241,7 +239,6 @@ class GRAY_RivalReport
 		task.Held = held;
 		task.Position = position;
 		task.Height = ear;
-		task.Tilt = tilt;
 		GRAY_RivalQueue.Get(listener.GetWorld()).Submit(task);
 	}
 }

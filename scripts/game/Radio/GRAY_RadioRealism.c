@@ -330,7 +330,7 @@ class GRAY_RadioRealism
 			if (Echo.Loss < GRAY_RadioBounce.NONE)
 			{
 				// A reflection can bypass the ridge, but still has to reach both antennas.
-				float echo = GRAY_RadioHardware.PowerDbm(link.PowerMW) + link.Antennas - Echo.Loss - link.StanceLoss - link.BuildingLoss;
+				float echo = GRAY_RadioHardware.PowerDbm(link.PowerMW) + link.Antennas - Echo.Loss - link.BuildingLoss;
 				if (link.Path.UseSite)
 					echo -= link.Path.Woods + link.Path.Town + link.Path.Submerged;
 				Bounce = 10 * Math.Log10(1 + Math.Pow(10, Math.Clamp((echo - direct) * 0.1, -9, 9)));
@@ -719,12 +719,12 @@ class GRAY_RadioRealismProbe
 			m_fMeasure = now + 200;
 			Link.KHz = Math.Round(mhz * 1000);
 			tx[1] = panel.Source[1];
-			Link.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, 0, false);
+			Link.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, false);
 			// The same link on a flat or curved Earth, whichever is not in use.
 			Other.KHz = Link.KHz;
 			bool curved = GRAY_RadioPath.Curved;
 			GRAY_RadioPath.Curved = !curved;
-			Other.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, 0, false);
+			Other.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, false);
 			GRAY_RadioPath.Curved = curved;
 			Curvature = Link.ReceivedDbm - Other.ReceivedDbm;
 			if (!curved)

@@ -597,13 +597,48 @@ In the game, at 46 MHz, across all seats:
 - [FM 7-7 (1985)](https://www.bits.de/NRANEU/others/amd-us-archive/FM7-7(85).pdf), sections D-6 and D-7, covers the M113. The squad's PRC-68 is issued for dismounted use. Mounted teams use the vehicle's GRC-160. Three people talk through the intercom and radios, and the rest of the squad listens on the radio's loudspeaker. The GRC-160 plans for 12 km in the vehicle and up to 8 km when carried as a PRC-77. The manual gives no figure for a handheld inside the hull.
 - A [1979 APCO letter](https://www.ojp.gov/pdffiles1/Digitization/87012NCJRS.pdf) to police agencies says portables work worse inside a vehicle because the body shields them, and better when plugged into an outside antenna. It gives no figure.
 - [General Electric figures](https://www.softwright.com/faq/engineering/Building%20and%20Body%20Loss%20Values.html), quoted second-hand, put a hip radio at 17 dB of loss outside and 25 dB in the driver's seat at 150 to 174 MHz. The difference suggests about 8 dB for a car at that frequency. A radio lying on the seat loses 36 dB, and one plugged into a roof antenna loses 2 dB.
-- Nothing was found for the BTR-70, LAV-25, R-148 or R-107M. The two Marine Corps radio handbooks refused automated reading.
+- Nothing was found for the BTR-70, LAV-25, R-148 or R-107M. The official copies of two Marine Corps radio handbooks refused automated reading. A [public copy](https://qsl.net/k/kg5zsu/resources/USMC_Radio_Operator's_Handbook.pdf) of the Radio Operator's Handbook has no figure for handhelds in vehicles either.
 
 So the direction and the free rack antenna are supported. The 0 dB for cars and jeeps may be too kind. The model covers the metal shell only, not a handheld antenna being detuned by metal close to it.
 
 Rack endpoints ignore this loss, because their antenna is outside. Passenger access to racks stays off by default, so passengers in closed armor depend on their handhelds.
 
-A new batch of 64 rays costs 0.25 to 0.74 ms. A seat needs four, at least 400 ms apart on a receiver. After that a lookup takes 1 to 2.4 microseconds. Answers last 30 seconds, so damage is noticed. Opening a door or hatch, or moving the head by 0.5 m, starts a new one. The server sends the sender's loss in the heading bits of the existing report, which only prone players use, so traffic does not grow. Not yet tested on a live call.
+A new batch of 64 rays costs 0.25 to 0.74 ms. A seat needs four, at least 400 ms apart on a receiver. After that a lookup takes 1 to 2.4 microseconds. Answers last 30 seconds, so damage is noticed. Opening a door or hatch, or moving the head by 0.5 m, starts a new one. The server sends the sender's loss in spare bits of the existing report, so traffic does not grow. Not yet tested on a live call.
+
+### Antennas and stance
+
+26 December 2026, Workbench 1.9.0.42. A flat 5 dB penalty for lying down is gone. The whip now stays upright in every stance and lying down only lowers it.
+
+**What soldiers are taught**
+
+- The [PRC-77 operator manual](https://www.cryptomuseum.com/radio/prc77/files/prc77_opr.pdf) (TM 11-5820-667-12, page 2-8, Figure 2-6) says the antenna should be vertical to the ground. When the operator or set is at an angle, adjust it back to vertical. The short whip has a spring base for this. The figure shows a prone man with an upright whip.
+- The same page allows a horizontal whip only when an upright one would give the operator away. It then works best broadside.
+- The Marine Corps [Radio Operator's Handbook](https://qsl.net/k/kg5zsu/resources/USMC_Radio_Operator's_Handbook.pdf) (MCRP 3-40.3B, pages 3-7, 3-8 and 4-6) says the body shapes the signal of short-whip sets. A backpack set works best to the front, a PRC-68 in a chest pocket best over the back. It gives no dB values, so facing is not modeled.
+
+**ACRE2** ties the antenna to the soldier's spine. A key bends it by 50 degrees, and an optional setting keeps it near upright automatically. Our rule matches that automatic setting.
+
+**Calculated** on flat average ground (permittivity 15, 0.005 S/m), per end, compared with an upright whip at the same height. Heights are 1.50, 1.05 and 0.38 m.
+
+| MHz | Standing to crouched | Standing to prone, whip upright | Whip laid flat, pointing at the other radio |
+| ---: | ---: | ---: | ---: |
+| 30 | 0.1 dB | 0.2 dB | 12 dB more |
+| 46 | 0.3 dB | 0.5 dB | 12 dB more |
+| 76 | 0.6 dB | 1.2 dB | 12 dB more |
+
+- The ground wave treats a low upright whip as if it stood about 4 m up at 46 MHz, so 1.1 m of real height hardly matters on open ground.
+- A flat whip launches the ground wave weaker by sqrt(e - 1)/e. Two flat whips side by side lose 16 to 21 dB per end. At 40 dB per tenfold distance, 12 dB halves the range. The old 5 dB was too harsh for an upright whip and too kind for a flat one.
+- The flat figures are formulas for a short whip over flat ground. They leave out the body and were not measured.
+
+**In game**, offline on Everon with real characters. Eye heights were 1.60, 1.07 and 0.31 m standing, crouched and prone. Over 400 random paths of 200 to 2,000 m at 46 MHz:
+
+| Lying down | Median | 90th percentile | Worst |
+| --- | ---: | ---: | ---: |
+| One player | 0.6 dB | 1.9 dB | 10.9 dB |
+| Both players | 1.2 dB | 3.2 dB | 12.2 dB |
+
+The large losses come from ground that blocks the lower whip. The prone heading left the network message, and the model, stance and vehicle loss still arrive intact. Compiled and run with and without debug tools. Not tested on a live call.
+
+**No antenna key.** Laying the whip flat only costs range. Its one real benefit is concealment, and the game shows no whip to hide.
 
 ### Call load
 
