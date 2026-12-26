@@ -94,9 +94,9 @@ class GRAY_LinkReport
 	{
 		if (!GRAY_RadioRealism.Fading)
 			return "off";
-		if (Swing < 1)
+		if (Swing < 0.1)
 			return "steady";
-		string text = Math.Round(Swing).ToString() + " dB swings";
+		string text = Swing.ToString(-1, 1) + " dB swings";
 		if (Rate >= 0.1)
 			text += ", " + Rate.ToString(-1, 1) + " a second";
 		return text;

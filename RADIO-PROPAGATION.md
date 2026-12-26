@@ -185,6 +185,20 @@ Flutter reuses its fixed wave directions and the last result for identical posit
 
 Keep weak paths in the contest. A signal below squelch can still narrow the lead of an audible caller. Bypassing processing also leaves routed speech audible, whereas a calculated closed gate silences it. A future shortcut based on received power must preserve both behaviors, account for the best possible antenna and environmental gains, and expire as either endpoint moves.
 
+### Signal flutter
+
+[Multipath](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1406-2-201507-I%21%21PDF-E.pdf#page=6) creates localized peaks and dips. At 46 MHz half a wavelength is 3.26 m. Crossing a dip while walking takes longer than driving through it. The model uses the same wave pattern for the same positions, frequency and scattering. It adds no per-tick random roll. Nearby moving reflectors are outside this model.
+
+Under **GameCode → Radio propagation → Realism → Signal flutter**, compare these settings on the same path. Only Workbench exposes the comparison. Normal players use **Gameplay**.
+
+| Setting | Sound and signal |
+| --- | --- |
+| Gameplay | Keeps the peaks and dips in place. Compresses ±3 dB to ±0.25 dB and ±10 dB to ±0.38 dB. Approaches ±0.5 dB at most. Within 1 dB of squelch the limit shrinks to half the distance to the threshold. Flutter alone cannot move the carrier through that threshold. |
+| Off | No flutter. Distance, terrain, antenna, noise and interference still apply. |
+| Full | Original depth, including deep nulls down to −30 dB. Useful as a stress test. |
+
+In **Panel → Realism**, the first amount is the applied change. **Raw** is the wave model before compression. **K** is the steady-to-scattered power ratio in dB. To listen, choose **Panel → Signal lab** and **Preview input → Driving behind a hill**. Select **Play signal** once per mode. It uses a PRC-68 at 46 MHz, 3 dB above squelch before flutter. See [comparisons and limits](RADIO-EXPERIMENTS.md#flutter-depth-and-speech-quality).
+
 ### Signal readout
 
 A box at the top right of every client shows how well that player hears the incoming call. It works in the normal game as well as Workbench. The large number is the final quality sent to the radio sound, from 0 (nothing) to 1 (perfect).
@@ -217,12 +231,12 @@ Quality is a summary for people. The radio model also reports these values for e
 
 Quality still drives the sound. None of these values changes the voice by itself.
 
-**What changes the quality** — Under the number is a live list of everything helping or hurting the call, redrawn five times a second. Each line shows its size in dB. Red hurts and green helps. The dB lines run from the weakest signal this radio hears perfectly to the one received. When quality is below 1.00, the loss is shared among the red lines by size, so they add up to it.
+**What changes the quality** — Under the number is a live list of everything helping or hurting the call, redrawn five times a second. Each line shows its size in dB. Red hurts and green helps. The dB lines run from the weakest signal this radio hears perfectly to the one received. The readout divides steady losses among the red lines by size, then accounts for interference. **Signal flutter** shows the actual FM quality change compared with the same call and interference without flutter. A change of −0.04 means four points on a 100-point scale.
 
 - **Distance** assumes flat open ground, two standing players and a 1 W set. The lines below it cover everything that differs from that. Very close calls show **Close range** with strength to spare.
 - **Antennas on both radios** compares the two whips with the pair in the distance fit.
 - **Hills in the way**, **Antenna height and ground**, **Trees**, **Town buildings**, **Open water**, **Antenna tilted**, **Indoors or under cover**, **Wet ground and leaves**, **Rain static** and radio noise appear only when they matter. **Quiet countryside** is a small gain because there is less man-made noise.
-- Anything under 0.35 dB goes into **Small effects together** if the sum is large enough to show.
+- The readout groups steps smaller than 0.35 dB into **Small effects together**. It shows flutter separately from 0.05 dB.
 - **Too weak for this radio** gives the dB missing to open it.
 - **Someone talking over it** is the loss from a second caller on the channel. **Unknown transmitter over it** is the loss from one this radio cannot decode. **DROWNED OUT** means it silenced the call.
 - The digital demo shows dB only, because its quality does not follow dB in a straight line.

@@ -442,7 +442,7 @@ class GRAY_RadioPlot
 		Text(18, 64, "Base " + link.ReceivedDbm.ToString(-1, 1) + " dBm", GOLD, 18, 1);
 		Text(190, 64, "Now " + level.ToString(-1, 1) + " dBm", color, 18, 1);
 		Text(400, 64, state, color, 18, 1);
-		Effect(98, "Signal flutter", GRAY_RadioRealism.Fading, DB(real.Fade), "Steady " + real.Steady.ToString(-1, 0) + " dB");
+		Effect(98, "Signal flutter", GRAY_RadioRealism.Fading, DB(real.Fade), "Raw " + DB(real.RawFade) + "   K " + DB(real.Steady));
 		string note = "Searching";
 		if (real.Echo && real.Echo.Searches)
 			note = string.Format("%1 slopes", real.Echo.Slopes);

@@ -269,6 +269,8 @@ class GRAY_RadioSignal
 			m_iSequence = 1;
 		Latch();
 		m_iInput = Input;
+		if (m_iInput == DRIVE)
+			GRAY_RadioRealism.FlutterSwitch();
 		m_iProfile = Selected();
 		m_bDigital = Digital;
 		m_bSecond = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_SWAP);

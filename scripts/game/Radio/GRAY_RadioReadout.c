@@ -174,8 +174,8 @@ class GRAY_RadioReadout
 
 	//------------------------------------------------------------------------------------------------
 	// Walks from the weakest signal this receiver hears perfectly to the one received. The steps
-	// in dB add up whichever terrain model is in use. FM clarity is far from linear in dB, so the
-	// quality lost is shared among the steps that hurt, by size.
+	// in dB add up whichever terrain model is in use. Share the steady loss by size,
+	// then measure interference and flutter separately with the actual FM receiver.
 	void Explain(GRAY_FieldLink row, float final, bool digital)
 	{
 		Causes.Clear();
@@ -226,8 +226,12 @@ class GRAY_RadioReadout
 		}
 		if (GRAY_RadioSky.Storms)
 			Step("Rain static", -real.Static, digital);
-		if (GRAY_RadioRealism.Fading)
-			Step("Signal flutter", real.Fade, digital);
+		int flutter = -1;
+		if (GRAY_RadioRealism.Fading && Math.AbsFloat(real.Fade) >= 0.05)
+		{
+			flutter = Steps.Count();
+			Add("Signal flutter", real.Fade, "");
+		}
 		if (GRAY_RadioRealism.Bounces)
 			Step("Mountain bounce", real.Bounce, digital);
 		if (GRAY_RadioRealism.Lobes)
@@ -239,15 +243,21 @@ class GRAY_RadioReadout
 		Step("Small effects together", rest, digital);
 		if (digital)
 			return;
-		float alone = row.Quality(false);
+		float carrier = dbm - row.Base;
+		if (flutter >= 0)
+			carrier -= real.Fade;
+		float alone = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel);
 		float hurt = 0;
-		foreach (float loss : Steps)
-			hurt += Math.Max(0, -loss);
+		foreach (int index, float loss : Steps)
+		{
+			if (index != flutter)
+				hurt += Math.Max(0, -loss);
+		}
 		if (hurt > 0 && alone < 0.995)
 		{
 			for (int i = 0; i < Steps.Count(); i++)
 			{
-				if (Steps[i] < 0)
+				if (i != flutter && Steps[i] < 0)
 					Marks[i] = Signed((1 - alone) * Steps[i] / hurt, 2);
 			}
 		}
@@ -256,7 +266,13 @@ class GRAY_RadioReadout
 			Add("Too weak for this radio by " + (-over).ToString(-1, 1) + " dB", 0, "");
 		else if (dbm > perfect + 1)
 			Add(SPARE, dbm - perfect, "");
-		float clash = final - alone;
+		// Same caller and competing signal, with just the ripple removed.
+		float steady = alone;
+		if (row.Reception.Lead < GRAY_LinkReport.ALONE)
+			steady = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel, row.Reception.Lead);
+		if (flutter >= 0)
+			Marks[flutter] = Signed(final - steady, 2);
+		float clash = steady - alone;
 		if (clash < -0.005)
 		{
 			string who = "Someone talking over it";

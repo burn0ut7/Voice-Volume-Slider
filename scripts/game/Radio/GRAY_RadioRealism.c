@@ -211,12 +211,17 @@ class GRAY_RadioBounce
 class GRAY_RadioRealism
 {
 	static bool Fading = true;
+	protected static bool s_bFullFlutter;
 	static bool Bounces;
 	static bool Lobes;
 	static bool Noises = true;
 	// Waves come in mirrored pairs, so swapping the ends gives the same fade.
 	static const int PAIRS = 6;
 	static const float DEEPEST = -30;
+	// Gameplay tuning in dB. The wave model still runs at full depth.
+	static const float FLUTTER_LIMIT = 0.5;
+	static const float FLUTTER_HALF = 3;
+	float RawFade;
 	// Every effect's size in dB, worked out even while its switch is off in the panel.
 	float Fade;
 	float Bounce;
@@ -253,9 +258,17 @@ class GRAY_RadioRealism
 	}
 #ifdef ENABLE_DIAG
 	//------------------------------------------------------------------------------------------------
+	static void FlutterSwitch()
+	{
+		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
+		Fading = choice != 1;
+		s_bFullFlutter = choice == 2;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void Switches()
 	{
-		Fading = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE) == 0;
+		FlutterSwitch();
 		Bounces = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
 		Lobes = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
 		Noises = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE) == 0;
@@ -268,6 +281,7 @@ class GRAY_RadioRealism
 	//------------------------------------------------------------------------------------------------
 	void Reset()
 	{
+		RawFade = 0;
 		Fade = 0;
 		Bounce = 0;
 		Lobe = 0;
@@ -333,13 +347,13 @@ class GRAY_RadioRealism
 				m_vFadeRx = rx;
 				m_fFadeMHz = mhz;
 				m_fFadeSteady = Steady;
-				Fade = FadeAt(tx, rx, mhz, Steady);
+				RawFade = FadeAt(tx, rx, mhz, Steady);
 			}
 		}
 		else
 		{
 			m_fFadeMHz = 0;
-			Fade = 0;
+			RawFade = 0;
 		}
 
 		if (Noises || everything)
@@ -379,12 +393,31 @@ class GRAY_RadioRealism
 		if (Bounces)
 			Power += Bounce;
 		Total = Power;
-		if (Fading)
-			Total += Fade;
 		if (Noises)
 			Total -= Noise;
 		if (GRAY_RadioSky.Storms)
 			Total -= Static;
+
+		// Reapply even at rest. Noise and the receiver can change at a fixed position.
+		Fade = 0;
+		if (Fading)
+		{
+			Fade = AppliedFade(RawFade, link.ReceivedDbm + Total - link.Squelch());
+			Total += Fade;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Keep the locations and signs of the fades. Within 1 dB of squelch the
+	// ripple uses at most half the remaining margin on either side of the gate.
+	static float AppliedFade(float raw, float margin)
+	{
+		if (!Fading)
+			return 0;
+		if (s_bFullFlutter)
+			return raw;
+		float depth = Math.Min(FLUTTER_LIMIT, 0.5 * Math.AbsFloat(margin));
+		return depth * raw / (FLUTTER_HALF + Math.AbsFloat(raw));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -650,7 +683,8 @@ class GRAY_RadioRealism
 	// Signal for the listening preview. A weak call behind a hill while driving at 54 km/h.
 	static float Drive(int age)
 	{
-		return GRAY_FieldLink.Analog(-98 + FadeAt("0 0 0", Vector(3000 + age * 0.015, 0, 800), 46, 0));
+		float raw = FadeAt("0 0 0", Vector(3000 + age * 0.015, 0, 800), 46, 0);
+		return GRAY_FieldLink.Analog(GRAY_FieldLink.ReferenceSquelch() + 3 + AppliedFade(raw, 3));
 	}
 }
 #ifdef ENABLE_DIAG

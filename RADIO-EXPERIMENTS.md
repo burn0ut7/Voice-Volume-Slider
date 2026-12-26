@@ -2,6 +2,30 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Flutter depth and speech quality
+
+25 December 2026, Workbench 1.9.0.42, SliderDistance and one Peer Tool client. A temporary companion addon replayed positions through the production wave model, FM receiver and 25 ms envelope. See [Signal flutter](RADIO-PROPAGATION.md#signal-flutter) for controls.
+
+**Real signal.** [ITU-R P.1406-2 §§3.2.2–3.3](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1406-2-201507-I%21%21PDF-E.pdf#page=6) describes rapid spatial fading and local nulls of 30 dB or more. At 46 MHz a half wavelength spans 3.26 m. The [Rayleigh model](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1057-7-202208-I%21%21PDF-E.pdf#page=9) gives a useful reference for many scattered waves with no dominant path. The probability of power falling at least D dB below the local median is `1 − 2^(−10^(−D/10))`. For 10, 20 and 30 dB the fractions are about 6.70%, 0.69% and 0.069%. These are theoretical spatial fractions. They do not predict lost words. [ACRE2](https://acre2.idi-systems.com/wiki/user/radio-signal-loss) uses LOS Multipath by default and gives no universal percentage target for speech loss.
+
+**Gameplay decision.** Keep the existing frequency-dependent spatial field and compress its effect on the receiver. A PRC-68 just 3 dB above squelch has 0.701 clarity. Subtracting 2 dB drops it to 0.435. With Gameplay the same dip costs 0.2 dB, about 0.03 clarity. The 0.5 dB limit is a playability choice. The full model also uses estimated scattering strengths, so neither mode is a calibration against a particular set in the field.
+
+**Moving tests.** At 46 MHz two PRC-68s had a constant underlying signal 3 dB above squelch. Each speed and scattering condition had 12 straight 10-second runs, 4,800 samples. The table shows equal steady and scattered power (K = 0 dB). Loss compares instantaneous quality with the same call without flutter. Gate closure includes the 100 ms hold. The closed fraction can be much smaller than the fraction of poor samples.
+
+| Speed | Full loss ≥0.30 | Gameplay loss ≥0.30 | Full time closed | Gameplay time closed | Worst Gameplay loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1.5 m/s | 30.7% | 0% | 25.5% | 0% | 0.067 |
+| 15 m/s | 32.6% | 0% | 7.9% | 0% | 0.067 |
+| 65 m/s | 33.4% | 0% | 0.5% | 0% | 0.067 |
+
+All 57,600 samples across K = +12, 0 and −10 dB, including stationary tests, lost less than 0.068 against the baseline on Gameplay. The old model lost at least 0.30 on 11,659 samples. A rapid trough-to-peak change can still exceed the loss against the baseline. The largest adjacent change was 0.120 at 65 m/s. In the 10-second driving preview, Gameplay spanned 0.635–0.757, Off held 0.701 and Full spanned 0–1.
+
+**Hardware sweep.** Across 25 transmitter and receiver pairs, 501 margins per pair from −5 to +20 dB in 0.05 dB steps and raw stress inputs of −30 and +12 dB, the largest drop was 0.0694 and the largest rise was 0.0611. No carrier crossed squelch from flutter alone. Range, antennas, terrain, weather, buildings, other callers and the receive envelope retain their existing rules.
+
+**Repeatability and cost.** At 75 positions there were no changes across 1,500 stationary repeats. Switching to Full, Off and back to Gameplay at each position reproduced the raw value, zero and the original softened value exactly. A first check using a literal 46 MHz instead of the live kHz conversion differed by up to 0.008 dB. Matching the conversion removed the discrepancy. All 12 displayed flutter marks agreed with independent comparisons to two decimals, including competing calls. A moving test showed a 0.6 dB swing and settled to steady at rest.
+
+Four batches of 5,000 moving wave calculations per mode took 11–13 ms per batch on Full and 12–13 ms on Gameplay. The clock resolves milliseconds. No new terrain probes, messages or audio callbacks were added. This isolated replay does not measure whole-client performance or spoken intelligibility. Listen on foot and in vehicles, especially as the underlying path crosses squelch.
+
 ### Server benchmark verification
 
 25 December 2026, Workbench 1.9.0.42 with one Peer Tool client on SliderDistance. See [live server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) for setup and CSV definitions. The existing host policy omitted the setting and recording stayed off. A temporary companion addon used separate policy and CSV files to exercise the production reader and recorder on the host. It called the recorder's end handler to close each test. The two PRC-68s were 252.6 m apart on dry ground at 46 MHz. No live microphone traffic.
