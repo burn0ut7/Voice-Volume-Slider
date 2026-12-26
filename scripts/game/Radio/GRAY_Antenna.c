@@ -28,11 +28,23 @@ enum GRAY_EAntenna
 	BNC_1M,
 	BNC_04M,
 	TNC_1M,
-	TNC_123M
+	TNC_123M,
+	WHIP_CM,
+	INSTALLED_DBI
 }
 
 class GRAY_Antenna
 {
+	// Installed gain has the opposite sign to terminal loss. Keep the server's
+	// interference shortcuts conservative for the whole configurable range.
+	static const float MIN_LOSS = -10;
+	static const float MAX_LOSS = 40;
+	// Reserve 0..255 for catalog entries. Other codes are self-contained in
+	// the radio report, including for a transmitter outside body replication.
+	protected static const int CM_BASE = 255;
+	protected static const int MAX_CM = 1000;
+	protected static const int ZERO_DBI = 1700;
+
 	// Order follows GRAY_EAntenna. Only the first compatible entry is issued by default.
 	protected static const ref array<int> SOCKET = {
 		GRAY_ERadioSocket.AUTO,
@@ -55,8 +67,21 @@ class GRAY_Antenna
 	{
 		if (rack)
 			return GRAY_ERadioSocket.VEHICLE;
-		// The five stock set IDs and their feed families share the same numbering.
+		// Only named sets have a known matching network. Generic FM models
+		// must not acquire a vehicle or BNC socket from their numeric ID.
+		if (model > GRAY_RadioHardware.RF10)
+			return GRAY_ERadioSocket.AUTO;
 		return model;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int Custom(int choice, float value)
+	{
+		if (choice == GRAY_EAntenna.WHIP_CM && value >= 1 && value <= MAX_CM)
+			return CM_BASE + Math.Round(value);
+		if (choice == GRAY_EAntenna.INSTALLED_DBI && value >= -MAX_LOSS && value <= -MIN_LOSS)
+			return ZERO_DBI + Math.Round(10 * value);
+		return 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -66,13 +91,18 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static int Next(int socket, int current)
+	static int Next(int socket, int current, int custom = 0)
 	{
 		if (socket == GRAY_ERadioSocket.AUTO)
-			return GRAY_EAntenna.AUTO;
+			return custom;
+		// The authored whip is an extra compatible option on this set alone.
+		if (current == custom)
+			current = 0;
 		for (int step = 1; step <= SOCKET.Count(); step++)
 		{
 			int id = (current + step) % SOCKET.Count();
+			if (!id && custom)
+				return custom;
 			if (Fits(socket, id))
 				return id;
 		}
@@ -80,8 +110,23 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool Installed(int id)
+	{
+		return id >= ZERO_DBI - MAX_LOSS * 10 && id <= ZERO_DBI - MIN_LOSS * 10;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static string Label(int id)
 	{
+		if (id > CM_BASE && id <= CM_BASE + MAX_CM)
+			return (id - CM_BASE).ToString() + " cm whip";
+		if (Installed(id))
+		{
+			string gain = ((id - ZERO_DBI) * 0.1).ToString(-1, 1) + " dBi";
+			if (id > ZERO_DBI)
+				return "+" + gain;
+			return gain;
+		}
 		if (id < 0 || id >= NAME.Count())
 			return NAME[0];
 		return NAME[id];
@@ -92,6 +137,16 @@ class GRAY_Antenna
 	// same value for incoming carriers, interference and outside noise.
 	static float Loss(int id, float mhz)
 	{
+		if (id > CM_BASE && id <= CM_BASE + MAX_CM)
+		{
+			// Estimate short-whip performance from length / wavelength. Keep
+			// the 46 MHz reference calibration and cap the estimate at the
+			// stock 3 m rack. Longer elements need real pattern data.
+			float cm = Math.Clamp((id - CM_BASE) * mhz / 46, 1, 300);
+			return Math.Min(MAX_LOSS, GRAY_RadioHardware.WHIP_LOSS + 20 * Math.Log10(150 / cm));
+		}
+		if (Installed(id))
+			return (ZERO_DBI - id) * 0.1;
 		if (!s_aLoss)
 		{
 			s_aLoss = {};

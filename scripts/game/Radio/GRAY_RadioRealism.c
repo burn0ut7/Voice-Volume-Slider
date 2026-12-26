@@ -422,9 +422,9 @@ class GRAY_RadioRealism
 
 	//------------------------------------------------------------------------------------------------
 	// Noise floor in ordinary countryside, in dB over thermal noise.
-	static float Usual(float mhz, int model, bool rack, float loss = -1)
+	static float Usual(float mhz, int model, bool rack, float loss = -100)
 	{
-		if (loss < 0)
+		if (loss < GRAY_Antenna.MIN_LOSS)
 			loss = GRAY_Antenna.Loss(GRAY_RadioKit.Aerial(0, model, rack), mhz);
 		return Floor(mhz, 67.2 - 27.7 * Math.Log10(mhz), model, loss);
 	}

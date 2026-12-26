@@ -293,15 +293,15 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Only the narrow interval between the shortest whip and the rack
-	// needs a hardware lookup. Leave the transmitted value on the reference scale.
+	// Skip the lookup only if all supported antennas agree. Leave the
+	// transmitted value on the reference scale.
 	protected bool GRAY_AboveRivalFloor(RplId radio, int index, int freq, float dbm)
 	{
 		float mhz = freq * 0.001;
 		float incident = dbm + GRAY_Antenna.Loss(0, mhz);
-		if (incident - GRAY_Antenna.Loss(GRAY_EAntenna.PRC68_SHORT, mhz) >= GRAY_RivalMessage.FAINT)
+		if (incident - GRAY_Antenna.MAX_LOSS >= GRAY_RivalMessage.FAINT)
 			return true;
-		if (incident - GRAY_Antenna.Loss(GRAY_EAntenna.VEHICLE_WHIP, mhz) < GRAY_RivalMessage.FAINT)
+		if (incident - GRAY_Antenna.MIN_LOSS < GRAY_RivalMessage.FAINT)
 			return false;
 
 		BaseTransceiver dial = GRAY_OwnedDial(radio, index, freq);

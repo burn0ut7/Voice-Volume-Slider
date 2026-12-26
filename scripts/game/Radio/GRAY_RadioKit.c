@@ -7,7 +7,9 @@ enum GRAY_ERadioModel
 	PRC77,
 	R148,
 	R107M,
-	RF10
+	RF10,
+	FM_25_KHZ,
+	FM_12_5_KHZ
 }
 
 [BaseContainerProps()]
@@ -25,8 +27,11 @@ class GRAY_RadioKit
 	[Attribute("0", UIWidgets.ComboBox, "Compatible antenna family. Auto follows the set or external rack.", "", ParamEnumArray.FromEnum(GRAY_ERadioSocket))]
 	int Socket;
 
-	[Attribute("0", UIWidgets.ComboBox, "Issued antenna. An incompatible choice falls back to the first matching antenna.", "", ParamEnumArray.FromEnum(GRAY_EAntenna))]
+	[Attribute("0", UIWidgets.ComboBox, "Issued antenna. Choose WHIP_CM or INSTALLED_DBI to use AntennaValue on this socket.", "", ParamEnumArray.FromEnum(GRAY_EAntenna))]
 	int Antenna;
+
+	[Attribute("0", UIWidgets.EditBox, "WHIP_CM uses 1 to 1000 cm. INSTALLED_DBI uses net gain from -40 to +10 dBi, including cable losses. Catalog antennas ignore this field.")]
+	float AntennaValue;
 
 	[Attribute("0", UIWidgets.CheckBox, "Keep the issued antenna installed")]
 	bool FixedAntenna;
@@ -44,7 +49,7 @@ class GRAY_RadioKit
 	//------------------------------------------------------------------------------------------------
 	int Resolve(BaseTransceiver dial)
 	{
-		if (Model > 0 && Model <= GRAY_RadioHardware.RF10)
+		if (Model > 0 && Model < GRAY_RadioHardware.COUNT)
 			return Model;
 		return GRAY_RadioHardware.Resolve(dial);
 	}
@@ -77,18 +82,18 @@ class GRAY_RadioKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Eight bits of antenna ID, then exact integer milliwatts. This travels with the
-	// normal position sample, so a listener never needs the remote inventory.
+	// Keep the original low byte and bits 8..27 for exact milliwatts. Custom
+	// antenna codes also use bits 28..30. Stock packets stay byte-for-byte equal.
 	static int Pack(int mw, int antenna)
 	{
-		return (mw << 8) | antenna;
+		return (mw << 8) | (antenna & 255) | ((antenna >> 8) << 28);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	static int Power(int fit, int model)
 	{
 		if (fit)
-			return fit >> 8;
+			return (fit >> 8) & 0xFFFFF;
 		return GRAY_RadioHardware.Milliwatts(model);
 	}
 
@@ -107,13 +112,16 @@ class GRAY_RadioKit
 	static int Aerial(int fit, int model, bool rack)
 	{
 		if (fit)
-			return fit & 255;
+			return (fit & 255) | ((fit >> 28) << 8);
 		return GRAY_Antenna.Next(GRAY_Antenna.Socket(model, rack), 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	int Issued(int model, bool rack)
 	{
+		int custom = GRAY_Antenna.Custom(Antenna, AntennaValue);
+		if (custom)
+			return Pack(Full(model), custom);
 		int socket = Feed(model, rack);
 		int id = Antenna;
 		if (!GRAY_Antenna.Fits(socket, id))
@@ -134,7 +142,7 @@ class GRAY_RadioKit
 				mw = Full(model);
 		}
 		else if (!FixedAntenna)
-			id = GRAY_Antenna.Next(Feed(model, false), id);
+			id = GRAY_Antenna.Next(Feed(model, false), id, GRAY_Antenna.Custom(Antenna, AntennaValue));
 
 		return Pack(mw, id);
 	}

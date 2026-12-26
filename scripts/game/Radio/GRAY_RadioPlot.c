@@ -82,6 +82,14 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected string AntennaLine(int id, float loss)
+	{
+		if (GRAY_Antenna.Installed(id))
+			return "Installed gain    " + GRAY_Antenna.Label(id);
+		return GRAY_Antenna.Label(id) + "    loss " + loss.ToString(-1, 1) + " dB";
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Hardware(GRAY_RadioField field, float now)
 	{
 		if (!Begin(0, 320))
@@ -129,8 +137,8 @@ class GRAY_RadioPlot
 				Text(18, 227, string.Format("TX rack %1    RX rack %2    active %3", row.TxRack, row.RxRack, field.Meter.Active), MUTED);
 			if (row.Ready)
 			{
-				Text(18, 255, string.Format("TX   %1    loss %2 dB", GRAY_Antenna.Label(row.TxAntenna), row.TxLoss.ToString(-1, 1)));
-				Text(18, 282, string.Format("RX   %1    loss %2 dB", GRAY_Antenna.Label(row.RxAntenna), row.RxLoss.ToString(-1, 1)));
+				Text(18, 255, "TX   " + AntennaLine(row.TxAntenna, row.TxLoss));
+				Text(18, 282, "RX   " + AntennaLine(row.RxAntenna, row.RxLoss));
 			}
 		}
 		m_Canvas.SetDrawCommands(m_aCommands);

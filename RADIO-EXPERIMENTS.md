@@ -2,6 +2,29 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Custom whips and FM presets
+
+25 December 2026, Workbench 1.9.0.42, SliderDistance with one Peer Tool client. See [configuration and assumptions](RADIO-PROPAGATION.md#choosing-a-radio-and-antenna). These tests checked calculations and native transport. They did not measure real antenna gain or record speech.
+
+**Length sweep.** The game reported these estimated terminal losses in dB. Smaller values pass more signal and more external noise. Length never increases the terrain sampling height.
+
+| Whip | 30 MHz | 46 MHz | 88 MHz |
+| --- | ---: | ---: | ---: |
+| 15 cm | 34.61 | 30.90 | 25.27 |
+| 90 cm | 19.05 | 15.34 | 9.70 |
+| 150 cm | 14.61 | 10.90 | 5.27 |
+| 238 cm | 10.60 | 6.89 | 4.88 |
+| 300 cm | 8.59 | 4.88 | 4.88 |
+| 1,000 cm | 4.88 | 4.88 | 4.88 |
+
+**Radio presets.** With ambient noise excluded, the FM 25 and FM 12.5 models opened at −119.04 and −120.15 dBm. The interference model predicted 35.15 and 52.91 dB of rejection at a 12.5 kHz offset. These are outputs of the existing filter approximation. Native channel steps and routing stayed unchanged.
+
+**Paired check.** On dry ground 252.56 m apart at 46 MHz, a temporary helper set the hardware on registered PRC-68s. One used FM 25, 3,500 mW and a 238 cm whip. The other used FM 12.5, 50,000 mW and +2.5 dBi. Native equipment reports supplied both ends to simulated voice callbacks. Host and peer agreed on both model IDs, power, antenna codes and losses in both directions. At 50 W the calculated received level was −30.59 dBm on the host and −30.58 dBm after reversing the configurations. Each observed link used one terrain scan. Returning both sets to Auto restored the 1 W tape configuration. Server delivery remained 18,828 m.
+
+**Controls and boundaries.** The server cycled the custom antenna through both BNC choices and back, and 3,500 → 100 → 3,500 mW preserved the antenna. The panel and HUD displayed both input types and the locked 1,000 cm and −40 dBi limits. The test called the adjustment handler directly. All 7,575 packing checks, including 70 legacy comparisons, 13,635 loss checks and 1,501 custom swap cycles passed. Four probes straddling the server traffic cutoff passed with +2.5 and −40 dBi. The receiver noise calculation distinguished +2.5 dBi from zero gain. Rack selection was checked numerically. A mounted vehicle and saved custom prefab remain field tests.
+
+**Cost.** Three local runs of 50,000 loss lookups took 7–8 ms for a catalog antenna and 6–7 ms for each numerical mode. This includes the benchmark loop. The wider gain bounds can require more server hardware lookups near the interference cutoff. Measure that cost during a crowded multiplayer test.
+
 ### Model voice selection
 
 25 December 2026, Workbench 1.9.0.42, SliderDistance and one Peer Tool client at 46 MHz. A temporary test applied different [model overrides](RADIO-PROPAGATION.md#receiver-families-and-signal-lab) to registered PRC-68s on both machines. Native equipment reports and synthetic receive callbacks drove the normal field and audio controls. No microphone capture or listening assessment.

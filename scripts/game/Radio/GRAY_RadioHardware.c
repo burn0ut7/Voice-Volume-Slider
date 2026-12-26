@@ -8,6 +8,10 @@ class GRAY_RadioHardware
 	static const int R148 = GRAY_ERadioModel.R148;
 	static const int R107M = GRAY_ERadioModel.R107M;
 	static const int RF10 = GRAY_ERadioModel.RF10;
+	static const int FM25 = GRAY_ERadioModel.FM_25_KHZ;
+	static const int FM12 = GRAY_ERadioModel.FM_12_5_KHZ;
+	// Three bits in GRAY_HardwareHint. Do not add a ninth ID without changing the wire format.
+	static const int COUNT = 8;
 
 	static int Match(string path)
 	{
@@ -54,8 +58,8 @@ class GRAY_RadioHardware
 
 	static string Label(int model)
 	{
-		string labels[6] = {"Proxy", "PRC-68", "PRC-77", "R-148", "R-107M", "RF-10"};
-		return labels[Math.ClampInt(model, 0, RF10)];
+		string labels[COUNT] = {"Proxy", "PRC-68", "PRC-77", "R-148", "R-107M", "RF-10", "FM 25", "FM 12.5"};
+		return labels[Math.ClampInt(model, 0, COUNT - 1)];
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -68,17 +72,17 @@ class GRAY_RadioHardware
 		return GRAY_RadioResponse.PATROL;
 	}
 
-	// Order of every table: unknown set, PRC-68, PRC-77, R-148, R-107M, RF-10.
-	// An unknown set is treated as a PRC-68.
-	static const float POWER[6] = {1000, 1000, 2000, 1000, 5000, 1000};
+	// GRAY_ERadioModel order. The last two columns approximate land mobile FM
+	// at 25 and 12.5 kHz channel spacing. The prefab supplies its actual power.
+	static const float POWER[COUNT] = {1000, 1000, 2000, 1000, 5000, 1000, 1000, 1000};
 	// Rated sensitivity in microvolts across 50 ohms, and the voice over noise it is rated for, in dB.
-	static const float SENSE[6] = {0.5, 0.5, 0.5, 1.5, 1.5, 0.5};
-	static const float RATED[6] = {10, 10, 10, 20, 20, 12};
+	static const float SENSE[COUNT] = {0.5, 0.5, 0.5, 1.5, 1.5, 0.5, 0.25, 0.22};
+	static const float RATED[COUNT] = {10, 10, 10, 20, 20, 12, 12, 12};
 	// Receiver bandwidth and test deviation in kHz.
-	static const float BAND[6] = {30, 30, 30, 16, 16, 22};
-	static const float SWING[6] = {9, 9, 7.2, 5, 5, 5};
+	static const float BAND[COUNT] = {30, 30, 30, 16, 16, 22, 16, 11};
+	static const float SWING[COUNT] = {9, 9, 7.2, 5, 5, 5, 3, 1.5};
 	// Voice over noise that opens the squelch, in dB. Zero is a set without one.
-	static const float SQUELCH[6] = {10, 10, 10, 0, 0, 12};
+	static const float SQUELCH[COUNT] = {10, 10, 10, 0, 0, 12, 12, 12};
 	// Voice this far over noise is as clean as these sets get. RF-10 manual, items 7 and 15.
 	static const float CLEAN = 30;
 	// Voice fainter than this under the noise counts as no signal.
@@ -146,7 +150,7 @@ class GRAY_RadioHardware
 		s_aFigure = {};
 		s_aOpen = {};
 		s_aClean = {};
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < COUNT; i++)
 		{
 			// Microvolts across 50 ohms to dBm.
 			float rated = 20 * Math.Log10(SENSE[i]) - 107;
