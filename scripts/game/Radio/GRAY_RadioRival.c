@@ -77,6 +77,8 @@ class GRAY_RivalMessage : GRAY_RelayMessage
 	static const float FAINT = -130;
 	// Host switch from VoiceSliderServer.json.
 	static bool Enabled = true;
+	// Radios beside the listener on other channels.
+	static bool Crowding;
 	GRAY_RivalReport Report;
 	string TargetKey;
 
@@ -97,6 +99,8 @@ class GRAY_RivalReport
 	int KHz;
 	string Key;
 	float Stamp;
+	// Beyond this a 5 W set no longer reaches the traffic cutoff through the filter.
+	static const float NEARBY = 120;
 	int Cover = -1;
 	int Model;
 	int Fit;
@@ -137,6 +141,52 @@ class GRAY_RivalReport
 			message.SetEncryptionKey(target);
 			source.BeginTransmission(message);
 		}
+		if (GRAY_RivalMessage.Crowding)
+			Crowd();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Offer the signal to every radio nearby that is tuned to something else, friend or foe.
+	protected void Crowd()
+	{
+		array<int> ids = {};
+		PlayerManager pm = GetGame().GetPlayerManager();
+		pm.GetPlayers(ids);
+		vector here = Body.GetOrigin();
+		foreach (int id : ids)
+		{
+			SCR_PlayerController pc = SCR_PlayerController.Cast(pm.GetPlayerController(id));
+			if (!pc || pc == Sender)
+				continue;
+			IEntity listener = pc.GetControlledEntity();
+			if (!listener || vector.DistanceSq(here, listener.GetOrigin()) > NEARBY * NEARBY)
+				continue;
+			SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(listener);
+			if (!gadgets)
+				continue;
+			array<SCR_GadgetComponent> radios = {};
+			radios.Copy(gadgets.GetGadgetsByType(EGadgetType.RADIO));
+			radios.InsertAll(gadgets.GetGadgetsByType(EGadgetType.RADIO_BACKPACK));
+			foreach (SCR_GadgetComponent item : radios)
+			{
+				if (!item)
+					continue;
+				BaseRadioComponent radio = BaseRadioComponent.Cast(item.GetOwner().FindComponent(BaseRadioComponent));
+				RplComponent node = RplComponent.Cast(item.GetOwner().FindComponent(RplComponent));
+				if (!radio || !radio.IsPowered() || !node)
+					continue;
+				for (int i = 0; i < radio.TransceiversCount(); i++)
+				{
+					BaseTransceiver dial = radio.GetTransceiver(i);
+					if (!dial || dial.IsMuted() || dial.GetFrequency() == KHz)
+						continue;
+					int model;
+					bool rack;
+					GRAY_RadioKit.Read(dial, model, rack);
+					Offer(pc, node.Id(), i, radio.GetEncryptionKey(), dial.GetFrequency(), GRAY_RadioHardware.Rejection(model, Math.AbsInt(dial.GetFrequency() - KHz)));
+				}
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -157,7 +207,7 @@ class GRAY_RivalReport
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Offer(SCR_PlayerController pc, RplId radio, int index, string target)
+	void Offer(SCR_PlayerController pc, RplId radio, int index, string target, int tuned = 0, float held = 0)
 	{
 		IEntity listener = pc.GetControlledEntity();
 		if (!listener || !Sender || !Body || !Source || !Source.GetRadio() || Source.GetFrequency() != KHz)
@@ -165,6 +215,8 @@ class GRAY_RivalReport
 		if (Cover < 0)
 			Sample();
 
+		if (!tuned)
+			tuned = KHz;
 		GRAY_RivalPath path = Sender.GRAY_RivalPathFor(pc.GetPlayerId());
 		float ear = GRAY_FieldLink.Height(listener);
 		float tilt = GRAY_FieldLink.Orientation(Body, listener, Height, ear);
@@ -173,7 +225,7 @@ class GRAY_RivalReport
 		{
 			if (GRAY_RadioWindow.Active)
 				GRAY_RadioWindow.Active.Cached++;
-			Sender.GRAY_RivalSent(pc, radio, index, KHz, path.Power());
+			Sender.GRAY_RivalSent(pc, radio, index, tuned, path.Power() - held);
 			return;
 		}
 
@@ -185,6 +237,8 @@ class GRAY_RivalReport
 		task.Radio = radio;
 		task.Index = index;
 		task.Key = target;
+		task.Tuned = tuned;
+		task.Held = held;
 		task.Position = position;
 		task.Height = ear;
 		task.Tilt = tilt;

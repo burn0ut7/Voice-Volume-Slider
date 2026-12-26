@@ -97,16 +97,16 @@ A listener uses the replicated body whenever available. Otherwise it advances th
 
 **Readable range by place**, 25 December 2026. Readable means 10 dB SINAD, or the set's own squelch level. The PRC-77, RF-10 and PRC-68 stop there anyway.
 
-| Set | Flat | Everon hills, half of paths | Dense town, both outdoors | One in a brick house | One in a concrete building |
+| Set | Flat | Everon hills, half of paths | Dense town, both outdoors | One in a house or office with windows | One in a heavy building with few windows |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| PRC-68 | 2.2 km | 1.7 km | 1.4 km | 0.9 km | 0.5 km |
-| PRC-77, 3 ft tape | 3.2 km | 2.6 km | 1.9 km | 1.3 km | 0.7 km |
-| RF-10 | 4.1 km | 2.8 km | 2.2 km | 1.5 km | 0.8 km |
-| R-148 | 3.2 km | 2.6 km | 2.2 km | 1.4 km | 0.8 km |
-| R-107M | 4.8 km | 3.0 km | 3.2 km | 2.2 km | 1.2 km |
+| PRC-68 | 2.2 km | 1.7 km | 1.4 km | 1.0 km | 0.4 km |
+| PRC-77, 3 ft tape | 3.2 km | 2.6 km | 1.9 km | 1.4 km | 0.6 km |
+| RF-10 | 4.1 km | 2.8 km | 2.2 km | 1.7 km | 0.7 km |
+| R-148 | 3.2 km | 2.6 km | 2.2 km | 1.6 km | 0.7 km |
+| R-107M | 4.8 km | 3.0 km | 3.2 km | 2.4 km | 1.0 km |
 
 - Hills come from 3,897 random land pairs on Everon in the Three ridges model. Trees did not load in that run, so wooded paths are shorter.
-- Town columns are calculated on flat ground: 2.3 dB of roof loss at each end, city noise from ITU-R P.372, and 7 dB for a brick house or 17 dB for a concrete building. They were not measured in game.
+- Town columns are calculated on flat ground: 2.3 dB of roof loss at each end, city noise from ITU-R P.372, and 5 dB for a house or windowed office or 20 dB for a heavy building with few windows. They were not measured in game.
 - [ACRE2](https://acre2.idi-systems.com/wiki/user/basic-concepts) lists the PRC-77 (4 W) at 3 to 5 km perfect and 1 to 3 km city, and the 1 W SEM 52 SL at 2 to 4 km and 1 to 2 km. The ground wave below does not use that guide.
 - No manual read so far gives a city distance. [FM 90-10](https://archive.org/stream/milmanual-fm-90-10-military-operations-on-urban-terrain-mout/fm_90-10_military_operations_on_urban_terrain_mout_djvu.txt) only says tactical radios are "extremely range-limited" in built-up areas. The US Army tested the PRC-68 and PRC-77 in towns in [ADA104540](https://apps.dtic.mil/sti/tr/pdf/ADA104540.pdf), but the site refused automated reading, so its tables are unread.
 - PRC-25 distances are quoted from its manual by [N6CC](http://www.n6cc.com/prc-25-radio/), which also gives 5 miles with the 10 ft whip. The R-148 figure is from [course notes](https://studfile.net/preview/9468327/page:35/).
@@ -216,6 +216,7 @@ A player on the same frequency with another faction's key disturbs calls there, 
 - The sender checks for at least 300 ms of capture inactivity every 200 ms. When the server receives a release it cancels outstanding work and signals the listeners immediately. A lost clear expires after 2.5 seconds.
 - On the Workbench host, **Save gameplay CSV** also logs `GRAY radio interference` with current and peak queue depth, deferred, merged, cancelled and dropped counts, and the largest elapsed span in a frame. See [burst tests and limits](RADIO-EXPERIMENTS.md#server-interference-bursts).
 - Radios on a key that belongs to no faction are not covered. Flutter is not applied to the unknown transmitter.
+- [Radios side by side](RADIO-EXPERIMENTS.md#radios-side-by-side) on other channels are an experiment, off by default.
 - Set `RadioInterference` to `false` in `$profile:VoiceSliderServer.json` to turn it off.
 
 Tested on 25 December 2026 with a second client, a simulated friend and the host 250 m away on the other faction's key. All used PRC-68s at 46 MHz.

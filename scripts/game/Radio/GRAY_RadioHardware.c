@@ -202,6 +202,21 @@ class GRAY_RadioHardware
 		return 10 * Math.Log10(1 + 1 / noise);
 	}
 
+	// How far a receiver holds off a transmitter on another channel, in dB over one on its own
+	// channel that hurts equally. The filter does the work close in, set by its width. Beyond that
+	// the limit is overload. ETSI EN 300 086-1 clauses 5.2.4, 5.2.5 and 5.2.8: 8, 70 and 84 dB.
+	static float Rejection(int model, float offset)
+	{
+		float half = BAND[model] * 0.5;
+		if (offset <= half)
+			return 0;
+		// The PRC-77 family is 6 dB down at 32 kHz wide and 60 dB down at 100 kHz.
+		float held = 6 + 54 * Math.Log10(offset / half) / Math.Log10(100.0 / 32);
+		held = Math.Min(held, 70 + 14 * Math.Clamp(Math.Log10(Math.Max(offset, 50) / 50) / Math.Log10(1000.0 / 50), 0, 1));
+		return held + 8;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static float PowerDbm(float mw)
 	{
 		return 10 * Math.Log10(mw);

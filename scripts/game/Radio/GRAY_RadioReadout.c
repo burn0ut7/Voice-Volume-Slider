@@ -277,7 +277,7 @@ class GRAY_RadioReadout
 		{
 			string who = "Someone talking over it";
 			if (row.Reception.Foreign)
-				who = "Unknown transmitter over it";
+				who = "Another radio over it";
 			Add(who, 0, Signed(clash, 2));
 		}
 	}

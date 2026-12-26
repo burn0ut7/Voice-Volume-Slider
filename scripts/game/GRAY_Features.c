@@ -64,6 +64,7 @@ class GRAY_Features
 		limit = DEFAULT_BATCH_LIMIT;
 		GRAY_RadioReach.Cap = 0;
 		GRAY_RivalMessage.Enabled = true;
+		GRAY_RivalMessage.Crowding = false;
 		BenchmarkSeconds = 0;
 		if (!FileIO.FileExists(path))
 		{
@@ -73,6 +74,7 @@ class GRAY_Features
 			defaults.WriteValue("RadioBackgroundBatchesPerSecond", limit);
 			defaults.WriteValue("RadioDeliveryMetres", 0);
 			defaults.WriteValue("RadioInterference", true);
+			defaults.WriteValue("RadioCrowding", false);
 			defaults.WriteValue("RadioBenchmarkSeconds", 0);
 			if (!defaults.SaveToFile(path))
 				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using defaults.");
@@ -97,6 +99,10 @@ class GRAY_Features
 		bool interference;
 		if (json.ReadValue("RadioInterference", interference))
 			GRAY_RivalMessage.Enabled = interference;
+		// A radio talking right beside you on another channel can drown a weak call.
+		bool crowding;
+		if (json.ReadValue("RadioCrowding", crowding))
+			GRAY_RivalMessage.Crowding = crowding;
 		json.ReadValue("RadioBenchmarkSeconds", BenchmarkSeconds);
 
 		int disabled;

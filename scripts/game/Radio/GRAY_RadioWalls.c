@@ -1,6 +1,6 @@
 // Loss into a building, from the real walls and ceilings around a point. Rays leave in all upward
-// directions and add up what each surface costs. A 6 m wave gets in by whichever side is easiest, so
-// the rays are averaged as power. Sources and limits are in RADIO-EXPERIMENTS.md#walls.
+// directions and add up what each surface lets through and soaks up. What a wall turns back stays inside
+// and tries again, so only soaked up power is lost. Sources and limits are in RADIO-EXPERIMENTS.md#walls.
 //
 // A place is worked out once, a few rays at a time, and shared by everyone near it. Outdoors costs nothing.
 class GRAY_RadioWalls
@@ -15,8 +15,8 @@ class GRAY_RadioWalls
 	static const int LIFE = 30000;
 	static const int PLACES = 256;
 	static const float REACH = 40;
-	// Sheet metal stops everything. The receiver could not use what is left past this many dB.
-	static const float OPAQUE = 40;
+	// Sheet metal stops everything. A share this small is of no use to a receiver.
+	static const float OPAQUE = 0.0001;
 	// Step past one wall before looking for the next, in metres.
 	static const float SKIP = 0.5;
 
@@ -29,6 +29,7 @@ class GRAY_RadioWalls
 	protected int m_iMade;
 	protected int m_iRays;
 	protected float m_fPower;
+	protected float m_fSoak;
 
 	//------------------------------------------------------------------------------------------------
 	static float Loss(BaseWorld world, vector at, float mhz)
@@ -51,7 +52,12 @@ class GRAY_RadioWalls
 			s_iBatchTick = now;
 			place.Look(world, at, mhz);
 		}
-		return -10 * Math.Log10(place.m_fPower / place.m_iRays);
+		// Power entering equals power leaking back out plus power soaked up. The floor soaks up as
+		// much as the open ground outside does, so with no walls at all this is zero.
+		float way = place.m_fPower / place.m_iRays;
+		float soak = place.m_fSoak / place.m_iRays;
+		float floor = Soil(mhz);
+		return 10 * Math.Log10((way + soak + floor) / (way * (1 + floor)));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -75,22 +81,32 @@ class GRAY_RadioWalls
 			float flat = Math.Sqrt(1 - up * up);
 			vector way = Vector(Math.Cos(step * 2.399963) * flat, up, Math.Sin(step * 2.399963) * flat);
 			float gone = 0;
-			float loss = 0;
-			while (gone < REACH && loss < OPAQUE)
+			// Share of the wave still going, and the share lost as heat.
+			float left = 1;
+			float took = 0;
+			while (gone < REACH && left > OPAQUE)
 			{
 				ray.Start = at + way * gone;
 				ray.End = at + way * REACH;
 				ray.SurfaceProps = null;
 				Traces++;
-				float part = world.TraceMove(ray, Solid);
-				if (part >= 1)
+				float hit = world.TraceMove(ray, Solid);
+				if (hit >= 1)
 					break;
 				GameMaterial skin = ray.SurfaceProps;
 				if (skin)
-					loss += Surface(skin.GetName(), mhz);
-				gone += part * (REACH - gone) + SKIP;
+				{
+					// Steel turns the wave back before the wall around it can soak up much.
+					float soak;
+					left *= Math.Pow(10, -Surface(skin.GetName(), mhz, soak) * 0.1);
+					float part = left * (1 - Math.Pow(10, -soak * 0.1));
+					took += part;
+					left -= part;
+				}
+				gone += hit * (REACH - gone) + SKIP;
 			}
-			m_fPower += Math.Pow(10, -Math.Min(loss, OPAQUE) * 0.1);
+			m_fPower += Math.Max(left, OPAQUE);
+			m_fSoak += took;
 			m_iRays++;
 		}
 	}
@@ -103,21 +119,38 @@ class GRAY_RadioWalls
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Loss of one crossing in dB, by the game's own surface material.
-	static float Surface(string name, float mhz)
+	// What one crossing costs in dB, by the game's own surface material. Returns the part turned back.
+	// soak is the part turned into heat.
+	static float Surface(string name, float mhz, out float soak)
 	{
+		soak = 0;
 		name.ToLower();
 		if (name.Contains("metal"))
-			return OPAQUE;
+			return 40;
 		if (name.Contains("concrete") || name.Contains("asphalt"))
-			return Slab(mhz, 5.24, 0.0462, 0.7822, 0.2) + Mesh(mhz, 0.25, 0.012);
+		{
+			soak = Slab(mhz, 5.24, 0.0462, 0.7822, 0.2);
+			return Mesh(mhz, 0.25, 0.012);
+		}
 		if (name.Contains("brick") || name.Contains("stone") || name.Contains("ceramic"))
-			return Slab(mhz, 3.91, 0.0238, 0.16, 0.3);
-		if (name.Contains("soil") || name.Contains("dirt") || name.Contains("grass"))
-			return Slab(mhz, 15, 0.005, 0, 1);
-		if (name.Contains("wood"))
-			return Slab(mhz, 1.99, 0.0047, 1.0718, 0.1);
+			soak = Slab(mhz, 3.91, 0.0238, 0.16, 0.3);
+		else if (name.Contains("soil") || name.Contains("dirt") || name.Contains("grass"))
+			soak = Slab(mhz, 15, 0.005, 0, 1);
+		else if (name.Contains("wood"))
+			soak = Slab(mhz, 1.99, 0.0047, 1.0718, 0.1);
 		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Share of a wave that average ground soaks up, from its reflection straight down.
+	static float Soil(float mhz)
+	{
+		// Square root of the complex permittivity 15 - i 0.005 S/m.
+		float lossy = 17975.1 * 0.005 / mhz;
+		float size = Math.Sqrt(225 + lossy * lossy);
+		float re = Math.Sqrt((size + 15) * 0.5);
+		float im = Math.Sqrt((size - 15) * 0.5);
+		return 1 - ((re - 1) * (re - 1) + im * im) / ((re + 1) * (re + 1) + im * im);
 	}
 
 	//------------------------------------------------------------------------------------------------

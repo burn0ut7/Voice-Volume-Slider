@@ -164,6 +164,9 @@ class GRAY_RivalTask
 	IEntity Body;
 	RplId Radio;
 	int Index;
+	// The listener's own channel, and what its receiver holds off when that differs.
+	int Tuned;
+	float Held;
 	string Key;
 	vector Position;
 	float Height;
@@ -185,12 +188,12 @@ class GRAY_RivalTask
 				GRAY_RadioWindow.Active.Age(age);
 			if (age >= EXPIRY_MS || !Report.Sender.GRAY_CurrentRival(Report))
 				return false;
-			if (Listener.GetControlledEntity() != Body || !Listener.GRAY_RivalDial(Radio, Index, Report.KHz, Key))
+			if (Listener.GetControlledEntity() != Body || !Listener.GRAY_RivalDial(Radio, Index, Tuned, Key))
 				return false;
 		}
 
 		float power = Path.Strength(world, Report.Position, Position, Report.Height, Height, Tilt, Report.KHz, Report.Model, Report.Cover, now, Report.Rack, Report.Fit);
-		Report.Sender.GRAY_RivalSent(Listener, Radio, Index, Report.KHz, power);
+		Report.Sender.GRAY_RivalSent(Listener, Radio, Index, Tuned, power - Held);
 		return true;
 	}
 }

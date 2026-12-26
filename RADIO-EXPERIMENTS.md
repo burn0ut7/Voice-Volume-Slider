@@ -467,11 +467,15 @@ One value cannot cover both a cottage and a concrete block. A size rule with 18 
 
 #### Walls
 
-25 December 2026. When the game says a player is indoors, 32 rays leave the antenna in all directions above the horizon. Each adds up the loss of every building surface it crosses. The rays are averaged as power, because a 6 m wave gets in by the easiest side. There is no list of buildings and no size rule.
+25 December 2026. When the game says a player is indoors, 32 rays leave the antenna in all directions above the horizon. Each tracks the share of the wave that gets through every building surface and the share turned into heat. There is no list of buildings and no size rule.
+
+`loss = 10 log10((through + soaked + floor) / (through (1 + floor)))`
+
+This is a power balance. What a wall turns back stays inside and tries again, so only soaked up power is lost. `floor` is the 65% of a wave that average ground soaks up. It also applies outside, so with no walls the loss is zero.
 
 | Surface, from the game's material | Loss per crossing at 46 MHz | Basis |
 | --- | ---: | --- |
-| Concrete, 0.2 m with steel bars | 17.4 dB | Bar grid, 12 mm bars every 250 mm, plus P.2040 absorption. A [laboratory paper](https://www.mdpi.com/2076-3417/16/14/7291) search listing gave about 16 dB. |
+| Concrete, 0.2 m with steel bars | 16.9 dB turned back, 1.4 dB of the rest soaked up | Bar grid, 12 mm bars every 250 mm, plus P.2040 absorption. A [laboratory paper](https://www.mdpi.com/2076-3417/16/14/7291) search listing gave about 16 dB. |
 | Brick, stone, tile, 0.3 m | 3.6 dB | P.2040. NTIA 92-155 lists 2 to 5 dB at 30 MHz. |
 | Soil, 1 m | 2.1 dB | Average ground |
 | Wood, glass, roof tiles | about 0 dB | P.2040 for wood. Glass and roof tiles are assumed clear. |
@@ -481,10 +485,28 @@ The [P.2040 constants](https://www.mathworks.com/help/antenna/ref/buildingmateri
 
 | Rooms sampled | Median | Middle 80% |
 | --- | ---: | ---: |
-| Everon, 401 | 6.2 dB | 1.0 to 20.7 dB |
-| Mogadishu, 452 | 9.0 dB | 1.3 to 26.0 dB |
+| Everon, 112 | 4.7 dB | 0.9 to 19.0 dB |
+| Mogadishu, 118 | 7.2 dB | 1.0 to 21.3 dB |
 
-[ITU-R BS.2214](https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BS.2214-5-2020-PDF-E.pdf) gives a mean of 8 dB for buildings at 47 to 68 MHz. That figure was not used to set anything. Wooden houses came out at 0 to 4 dB on average, brick village houses 3 to 8, the modern office 11, barracks 17 and metal warehouses about 30.
+[ITU-R BS.2214](https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BS.2214-5-2020-PDF-E.pdf) gives a mean of 8 dB for buildings at 47 to 68 MHz. That figure was not used to set anything. Wooden houses came out at 0 dB, brick village houses 2 to 10, barracks 6 to 8, municipal offices 25 and metal warehouses 30 to 36.
+
+**Exact check** — The first version averaged the rays and ignored trapped power. A 3-D wave solution (FDTD, 0.25 m cells, 2 m of average soil, vertical wave at 40 and 52 MHz from the end and the side) of eight empty sample buildings showed it was too harsh. A plain sheet of this concrete came out at 16.3 dB against 16.9 to 17.4 in theory.
+
+| 24 × 12 × 9 m unless noted | Exact | First version | Power balance |
+| --- | ---: | ---: | ---: |
+| Brick house, 10 × 8 × 6 m | 4.3 dB | 2.3 dB | 2.3 dB |
+| Reinforced concrete, half windows | 2.4 dB | 9.0 dB | 5.9 dB |
+| Reinforced concrete, big windows | 1.4 dB | 5.9 dB | 3.4 dB |
+| Reinforced concrete, no windows | 11.0 dB | 22.0 dB | 18.0 dB |
+| Plain concrete, half windows | 2.1 dB | 2.4 dB | 2.4 dB |
+| Metal shed, 4 × 4 m door | 10.1 dB | 14.8 dB | 11.4 dB |
+| Metal shed with windows | 12.4 dB | 11.5 dB | 8.1 dB |
+| Reinforced concrete, half windows and inner walls | 4.7 dB | 14.5 dB | 11.0 dB |
+| RMS error | | 6.2 dB | 4.0 dB |
+
+Field measurements collected in [NTIA 92-155](https://its.ntia.gov/publications/download/92-155.pdf) agree with the lower figures. A steel-framed concrete office with windows lost 0 dB at 70 and 80 MHz, and the report's curve for windowed commercial buildings bottoms out at about 2 dB near 60 MHz (pages 30 and 41). Windowless telephone offices lost 15 dB at 35 MHz near the wall and 34 dB 14 m inside. Eleven large New York buildings averaged 24 dB with a spread of 14 dB against the street outside. None of these set a value here.
+
+Within one building the exact level varied by 7 to 22 dB between good and bad spots, so stepping toward a window should matter. The 2 m cells show part of that.
 
 **Cost** — Headless server on this PC.
 
@@ -498,6 +520,40 @@ The [P.2040 constants](https://www.mathworks.com/help/antenna/ref/buildingmateri
 Results are shared by everyone in the same 2 m spot and kept for 30 s, so a destroyed wall is noticed. All 32 rays at once cost about 0.6 ms, which is why they are spread out.
 
 **Limits** — With 8 of 32 rays the answer is off by 3 to 6 dB (RMS) for up to a second. Windows count only where a ray meets one. The direction of the other radio is ignored. Bunkers depend on how their model's materials are named. Vehicle roofs are still a flat 8 dB.
+
+### Call load
+
+25 December 2026. Headless server on this PC, Everon, four callers at once at 0.4 to 2.5 km, 46 MHz, 2,000 control ticks of 25 ms per row, one link refreshed per tick. The two passes ran in opposite order, the second release at the same time as another test.
+
+| Four callers | Time per 25 ms tick |
+| --- | ---: |
+| Standing still | 0.009 to 0.011 ms |
+| Walking | 0.043 to 0.048 ms |
+| Cars, 20 m/s | 0.052 to 0.060 ms |
+| Aircraft, 70 m/s | 0.049 to 0.056 ms |
+| Walking inside buildings | 0.049 to 0.058 ms |
+| Walking, path only, no flutter, weather or noise | 0.027 to 0.032 ms |
+
+No tick took more than 1 ms, the resolution of the clock. A completely new path took 0.03 ms at 300 m and 0.12 ms at 3 to 6 km. Trees did not load in this server run. Mountain bounces were off. Audio, networking and frame rate with real players were not measured.
+
+### Radios side by side
+
+A strong transmitter nearby can drown a weak call even on another channel. Each receiver holds it off by its filter close in and by its overload limit further out. The [ETSI EN 300 086-1](https://www.etsi.org/deliver/etsi_en/300001_300099/30008601/01.02.01_60/en_30008601v010201p.pdf) minimums are 70 dB on the next channel and 84 dB beyond 1 MHz, on a scale where a same-channel signal 8 dB weaker does equal harm. The filter slope is the PRC-77's: [32 kHz wide at 6 dB and 100 kHz at 60 dB](https://rigreference.com/rigs/5080-military-anprc-770).
+
+Calculated quality of a PRC-68 call while a 2 W set talks over 1 MHz away in frequency:
+
+| Distance to the other set | Call 3 dB over squelch | 10 dB over | 20 dB over |
+| --- | ---: | ---: | ---: |
+| 2 m | 0.00 | 0.09 | 0.43 |
+| 5 m | 0.13 | 0.37 | 0.69 |
+| 10 m | 0.34 | 0.57 | 0.90 |
+| 20 m | 0.52 | 0.78 | 1.00 |
+| 50 m | 0.67 | 1.00 | 1.00 |
+| 100 m | 0.70 | 1.00 | 1.00 |
+
+The ETSI limits describe modern land mobile sets. No figures for these military sets were found. A [1967 procurement decision](https://www.gao.gov/products/b-161031) says the PRC-77 was redesigned to resist this better than the PRC-25. Vehicle racks and your own second radio are not covered.
+
+The prototype is off by default. Set `RadioCrowding` to `true` in `$profile:VoiceSliderServer.json` to try it. It compiles, but has not run with two players.
 
 ### Weather and lightning
 
