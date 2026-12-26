@@ -382,14 +382,6 @@ class GRAY_RadioPath
 		return -m_fMainEdge / Math.Sqrt(2 * Wavelength);
 	}
 
-#ifdef ENABLE_DIAG
-	//------------------------------------------------------------------------------------------------
-	// Surface captured with the profile. 0 land, 1 sea, 2 inland water.
-	int ReceiverWater()
-	{
-		return m_iRxWater;
-	}
-
 	//------------------------------------------------------------------------------------------------
 	// A few centimetres mean little on a road but can cost more than 10 dB
 	// under salt water. Reuse the profile and revisit only the antenna heights.
@@ -404,6 +396,14 @@ class GRAY_RadioPath
 		if (m_iTxWater && from != tx && Math.Min(from, tx) - Ground[0] < -SWELL)
 			return true;
 		return m_iRxWater && to != rx && Math.Min(to, rx) - Ground[Segments] < -SWELL;
+	}
+
+#ifdef ENABLE_DIAG
+	//------------------------------------------------------------------------------------------------
+	// Surface captured with the profile. 0 land, 1 sea, 2 inland water.
+	int ReceiverWater()
+	{
+		return m_iRxWater;
 	}
 
 	//------------------------------------------------------------------------------------------------
