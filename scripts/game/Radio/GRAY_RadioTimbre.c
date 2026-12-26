@@ -129,23 +129,29 @@ class GRAY_RadioTimbre
 					lp[profile] = 5200;
 				}
 			}
+			// Model the output device after the radio electronics. A close
+			// earpiece carries lower speech than a small, open panel driver.
+			// Preserve some of each set's original response when attaching it.
 			if (output == GRAY_ERadioOutput.HANDSET)
 			{
-				hp[profile] = hp[profile] * 1.18;
-				lp[profile] = lp[profile] * 0.94;
-				hq[profile] = hq[profile] * 1.12;
+				hp[profile] = 185 + 0.51 * hp[profile];
+				lp[profile] = 1800 + 0.38 * lp[profile];
+				hq[profile] = 0.71;
+				lq[profile] = 1.20;
 			}
 			else if (output == GRAY_ERadioOutput.HEADSET && wire < 0)
 			{
-				hp[profile] = hp[profile] * 0.74;
-				lp[profile] = lp[profile] * 1.16;
-				hq[profile] = hq[profile] * 0.80;
+				hp[profile] = 140 + 0.36 * hp[profile];
+				lp[profile] = 2220 + 0.44 * lp[profile];
+				hq[profile] = 0.84;
+				lq[profile] = 0.82;
 			}
 			else if (output == GRAY_ERadioOutput.PANEL_SPEAKER)
 			{
-				hp[profile] = hp[profile] * 0.92;
-				lp[profile] = lp[profile] * 0.86;
-				lq[profile] = lq[profile] * 1.35;
+				hp[profile] = 360 + 0.57 * hp[profile];
+				lp[profile] = 1270 + 0.40 * lp[profile];
+				hq[profile] = 1.16;
+				lq[profile] = 1.04;
 			}
 		}
 		// Two measured phrases. These trims only balance the local AI bank.

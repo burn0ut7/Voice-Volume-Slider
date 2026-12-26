@@ -593,7 +593,7 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	string Export(float now)
 	{
-		string path = "$profile:RadioTreatmentV4.csv";
+		string path = "$profile:RadioTreatmentV5.csv";
 		bool header = !FileIO.FileExists(path);
 		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
 		if (!file)
