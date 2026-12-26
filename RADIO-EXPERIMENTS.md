@@ -638,7 +638,11 @@ A new batch of 64 rays costs 0.25 to 0.74 ms. A seat needs four, at least 400 ms
 
 The large losses come from ground that blocks the lower whip. The prone heading left the network message, and the model, stance and vehicle loss still arrive intact. Compiled and run with and without debug tools. Not tested on a live call.
 
-**No antenna key.** Laying the whip flat only costs range. Its one real benefit is concealment, and the game shows no whip to hide.
+**Laying it flat is supported, with no player key.** A soldier may lay the whip down to stay hidden, at the cost of range. Each carried radio has an upright or flat state, upright by default. [How to switch it](RADIO-PROPAGATION.md#laying-the-antenna-flat).
+
+- Tested offline with a real PRC-68 and PRC-77 at 800 m and 46 MHz: 12.1 dB less with either end flat, 24.2 dB with both. The state survived a change of antenna, and power and antenna codes stayed intact in 9,000 combinations. Not tested on a live call.
+- One value applies in every direction. By calculation a flat whip is weaker still to its sides. The manual calls the sides the better direction, which suits open space more than two low antennas over soil.
+- Nothing hides the player yet. Neither the model nor AI spotting changes.
 
 **Facing is left out on purpose.** ACRE2 models each whip as [one plain vertical wire](https://raw.githubusercontent.com/IDI-Systems/acre2/master/extras/antennas/Thales_100cm_Whip.inp), so turning an upright one changes nothing. A rough offline wave calculation of a soldier with each set, at 46 MHz on a 10 cm grid, gave these differences between facing the other radio and facing away:
 

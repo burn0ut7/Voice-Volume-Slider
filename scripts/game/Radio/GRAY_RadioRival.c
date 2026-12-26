@@ -296,7 +296,7 @@ modded class SCR_PlayerController
 	{
 		float mhz = freq * 0.001;
 		float incident = dbm + GRAY_Antenna.Loss(0, mhz);
-		if (incident - GRAY_Antenna.MAX_LOSS >= GRAY_RivalMessage.FAINT)
+		if (incident - GRAY_Antenna.MAX_LOSS - GRAY_Antenna.FlatLoss(GRAY_Antenna.FLAT, mhz) >= GRAY_RivalMessage.FAINT)
 			return true;
 		if (incident - GRAY_Antenna.MIN_LOSS < GRAY_RivalMessage.FAINT)
 			return false;

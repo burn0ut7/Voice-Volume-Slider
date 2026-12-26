@@ -173,6 +173,17 @@ These examples illustrate inputs. The [Army manual, §§8-97 to 8-100](https://r
 
 **Length estimate.** The [short dipole approximation](https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electro-Optics/Book%3A_Electromagnetics_II_%28Ellingson%29/10%3A_Antennas/10.06%3A_Impedance_of_the_Electrically-Short_Dipole) motivates scaling with squared length relative to wavelength. It describes radiation resistance. At 46 MHz a quarter wavelength is about 163 cm. Loading can make a shorter whip electrically resonant. Actual gain also depends on losses, tuning and direction. For gameplay, scale cm by MHz / 46 and limit the result to 1–300. Per-end loss is `min(40, 10.9 + 20 log10(150 / scaled_cm))` dB. This reproduces the reference 150 cm portable and 300 cm rack at 46 MHz. The cap prevents unlimited gain from longer elements. No extra terrain height is applied. An installed gain uses its negative as loss and stays constant across frequencies. See [test results](RADIO-EXPERIMENTS.md#custom-whips-and-fm-presets).
 
+#### Laying the antenna flat
+
+Nothing in the mod does this yet. A key, a stance rule or another addon can. Call it on the server, on the `SCR_RadioComponent` of the carried radio:
+
+```c
+gadget.GRAY_LayFlat(dial, true);   // false stands it up again
+gadget.GRAY_IsFlat(dial);          // works on clients too
+```
+
+It costs that radio about 12 dB, roughly half its range, for sending and receiving. All channels of one radio share it. Vehicle racks have no flat state. The state travels in the existing radio setup value, so it adds no traffic. The readout shows **Antenna laid flat**. [Reasons and tests](RADIO-EXPERIMENTS.md#antennas-and-stance).
+
 ### Distance
 
 Loss along flat ground follows the ground wave between two low vertical antennas. The wave reflected off the ground nearly cancels the direct one, so loss grows by 40 dB for each tenfold distance. The surface wave makes a low antenna work as if it stood higher, about 4 m at 46 MHz over average ground (permittivity 15, conductivity 0.005 S/m).

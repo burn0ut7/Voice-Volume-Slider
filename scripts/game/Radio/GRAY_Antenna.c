@@ -44,6 +44,8 @@ class GRAY_Antenna
 	protected static const int CM_BASE = 255;
 	protected static const int MAX_CM = 1000;
 	protected static const int ZERO_DBI = 1700;
+	// Added to any code while the whip lies flat.
+	static const int FLAT = 4096;
 
 	// Order follows GRAY_EAntenna. Only the first compatible entry is issued by default.
 	protected static const ref array<int> SOCKET = {
@@ -116,8 +118,20 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A flat whip still launches a ground wave off its end, weaker by sqrt(e - 1) / e over average
+	// ground. See RADIO-EXPERIMENTS.md#antennas-and-stance.
+	static float FlatLoss(int id, float mhz)
+	{
+		if (id < FLAT)
+			return 0;
+		return 20 * Math.Log10(GRAY_RadioPath.SurfaceHeight(mhz, 15, 0.005) * Math.PI2 * mhz / 299.792458);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static string Label(int id)
 	{
+		if (id >= FLAT)
+			return Label(id - FLAT) + ", flat";
 		if (id > CM_BASE && id <= CM_BASE + MAX_CM)
 			return (id - CM_BASE).ToString() + " cm whip";
 		if (Installed(id))
@@ -137,6 +151,8 @@ class GRAY_Antenna
 	// same value for incoming carriers, interference and outside noise.
 	static float Loss(int id, float mhz)
 	{
+		if (id >= FLAT)
+			return Loss(id - FLAT, mhz) + FlatLoss(id, mhz);
 		if (id > CM_BASE && id <= CM_BASE + MAX_CM)
 		{
 			// Estimate short-whip performance from length / wavelength. Keep

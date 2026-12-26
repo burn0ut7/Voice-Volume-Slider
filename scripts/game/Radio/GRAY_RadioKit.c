@@ -84,6 +84,7 @@ class GRAY_RadioKit
 	//------------------------------------------------------------------------------------------------
 	// Keep the original low byte and bits 8..27 for exact milliwatts. Custom
 	// antenna codes also use bits 28..30. Stock packets stay byte-for-byte equal.
+	// The sign bit marks a whip laid flat.
 	static int Pack(int mw, int antenna)
 	{
 		return (mw << 8) | (antenna & 255) | ((antenna >> 8) << 28);
@@ -112,8 +113,22 @@ class GRAY_RadioKit
 	static int Aerial(int fit, int model, bool rack)
 	{
 		if (fit)
-			return (fit & 255) | ((fit >> 28) << 8);
+		{
+			int high = (fit >> 28) & 7;
+			int id = (fit & 255) | (high << 8);
+			if (fit < 0)
+				id += GRAY_Antenna.FLAT;
+			return id;
+		}
 		return GRAY_Antenna.Next(GRAY_Antenna.Socket(model, rack), 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int Lay(int fit, bool flat)
+	{
+		if (flat == (fit < 0))
+			return fit;
+		return fit ^ (1 << 31);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -132,7 +147,8 @@ class GRAY_RadioKit
 	//------------------------------------------------------------------------------------------------
 	int Cycle(int model, int fit, bool changePower)
 	{
-		int id = Aerial(fit, model, false);
+		bool flat = fit < 0;
+		int id = Aerial(Lay(fit, false), model, false);
 		int mw = Power(fit, model);
 		if (changePower)
 		{
@@ -144,7 +160,7 @@ class GRAY_RadioKit
 		else if (!FixedAntenna)
 			id = GRAY_Antenna.Next(Feed(model, false), id, GRAY_Antenna.Custom(Antenna, AntennaValue));
 
-		return Pack(mw, id);
+		return Lay(Pack(mw, id), flat);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -223,6 +239,29 @@ modded class SCR_RadioComponent
 		if (m_iGRAYSelected)
 			return m_iGRAYSelected;
 		return m_iGRAYIssued;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_IsFlat(BaseTransceiver dial)
+	{
+		int model;
+		return GRAY_Fit(dial, model) < 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Server only. Lays the whip flat or stands it up again. Nothing in the mod calls this yet.
+	bool GRAY_LayFlat(BaseTransceiver dial, bool flat)
+	{
+		if (!Replication.IsServer() || !dial || !dial.GetRadio() || dial.GetRadio().GetOwner() != GetOwner())
+			return false;
+		int model;
+		int fit = GRAY_Fit(dial, model);
+		int next = GRAY_RadioKit.Lay(fit, flat);
+		if (next == fit)
+			return false;
+		m_iGRAYSelected = next;
+		Replication.BumpMe();
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
