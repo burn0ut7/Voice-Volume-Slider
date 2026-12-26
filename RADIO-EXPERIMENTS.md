@@ -424,6 +424,57 @@ A separate best fit for each shortened whip lowered the normalized mean absolute
 
 The 4 m datum is an effective 0 dBi at the terminal, chosen with the receiver proxy. At 46 MHz the earlier broadband-whip estimate gave 12.2 km at the same voice criterion. The selected installation gives 20.6 km, or 29.1 km at the much weaker 1 dB unsquelched audibility floor. These model outputs are a calibration check against the source used to build the model. The manual supplies no installed gain plot, site profile, or identical speech criterion. The game never checks a table distance.
 
+### Live hardware reports
+
+A repeat two-player run kept ten silent observation callbacks 50 ms apart, then read the settled link. Five 48 MHz vehicle reports reached the 1 W reference over approximately 253 m. The last callback was 59–70 ms old. All five links were ready, with one terrain read each and zero building loss. The powers below are model results from actual game endpoints, not field measurements.
+
+| Vehicle | Mount height | TX | Received |
+| --- | ---: | ---: | ---: |
+| M998 covered | 1.09 m | 5 W | −62.35 dBm |
+| M998 uncovered | 1.09 m | 5 W | −62.35 dBm |
+| BTR-70, four sections | 2.12 m | 20 W | −49.42 dBm |
+| UH-1H on the ground | 3.54 m | 10 W | −58.16 dBm |
+| Test installation, 1.9 m aerial | 3.25 m | 25 W | −56.60 dBm |
+
+At 46 MHz with the same portable endpoints, a 5 W MBITR changed from −62.49 dBm with the VHF blade to −86.15 dBm with the short broadband antenna. Stepping down to 100 mW gave −103.14 dBm. The measured changes of 23.67 and 16.99 dB agreed with the catalog interpolation and output ratio. The 1 W manpack with the 265 cm sectional gave −65.61 dBm on the short path and −134.82 dBm with zero quality on the distant path.
+
+### Two-way equipment comparison
+
+The external test used the game's 46 MHz field model, 128 terrain intervals and 28 equipment choices at La Court on Everon (4536, 6264). Each remote site had a standing 1 W PRC-68. It ran both directions at each dry site on a 25 × 25 grid. A direction counted if the modeled receiver opened and quality reached one third, the 10 dB reference. Each direction used its actual receiver and ambient noise. The calculation omitted buildings, time-varying fades, player traffic and voice processing. It sampled terrain at the endpoints and along the path. These counts describe the sampled sites, with no guarantee of voice delivery.
+
+| Field equipment | Outgoing | Reply | Both ways | Both ways on wider grid |
+| --- | ---: | ---: | ---: | ---: |
+| PRC-68 tape | 253 | 253 | 253 | 68 |
+| PRC-77 tape | 303 | 271 | 271 | 78 |
+| PRC-77 sectional | 366 | 303 | 303 | 89 |
+| R-107M, 1 W | 323 | 279 | 279 | 80 |
+| R-107M, 5 W | 387 | 279 | 279 | 80 |
+| MBITR, 0.1 W VHF blade | 204 | 311 | 204 | 50 |
+| MBITR, 5 W short broadband | 146 | 165 | 146 | 38 |
+| AN/PRC-117F, 10 W sectional | 430 | 317 | 317 | 96 |
+| M1025, 5 W | 418 | 308 | 308 | 90 |
+| LAV-25, 35 W | 503 | 308 | 308 | 90 |
+| BTR-70, four sections | 519 | 316 | 316 | 96 |
+| BTR-70, one section | 401 | 244 | 244 | 61 |
+
+The main square was 4 km across with 563 usable sites. The wider square was 9 km across with 279. The VHF blade at 100 mW outperformed the short broadband antenna at 5 W here. Increasing output alone let more stations hear the call without improving reception of their replies.
+
+Reusing geometry across all equipment gave 1,126 terrain reads for 31,528 directed budgets on the smaller square and 558 for 15,624 on the larger. Summed test work took 705 and 456 ms respectively, with peaks of 9 and 8 ms per four-site batch. After subtracting transmitter power, reversing a link differed by at most 0.00132 dB and 0.00075 dB. These are offline study costs in Workbench, separate from live frame timing.
+
+### Shared vehicle controls
+
+These checks used a local Workbench host and the actual Peer Tool owner in SliderDistance. The test-only M1025 had a two-dial VRC-family installation set to 5 W, a second single-dial fixed 25 W installation and one common wired crew circuit. This extra radio is a test fit. The shipped M1025 has one set. Native power and frequency changes were made on the remote owner. The test read both terminals on the authority and requested fresh owner-side readbacks.
+
+- **Tuning and power.** The passenger set A1 to 46.8 MHz, A2 to 47.2 and B to 47.0. Both players agreed. Selecting 35 W on A changed both A dials. B stayed at 25 W. Switching A off stopped both A dials while B and both headsets remained available. Switching just the passenger line off left the driver's headset active. Both players left with B off and found B off on return. All three frequencies survived.
+- **Panel speaker.** One active panel gave one hull source for two seats. A second set gave a second source. The operators changed a single level from 10 to 8 to 9 while both personal levels stayed at 10. Requests for a different operator's endpoint or a stale frequency left it alone. Muting a headset did not turn the panel off. The first build copied the selecting operator's private level on a dial change. This exposed a missing volume control on the physical set.
+- **Nearby listeners.** After dismounting, the driver received one silent native test message on the panel receiver and none on the wired or other routes. A retune to 47.8 MHz and back followed the source. An empty hull kept one source and two listeners with the expected 35 W installation, panel output and opposite stereo balances. Re-entering showed level 8 and removed the duplicate reception. Switching the speaker off removed both the listener and its source.
+- **Supply.** The test M1025 had two battery hit zones, its engine off and no active power component. Destroying one battery left communications available. Taking out the second during a rack report cleared its shared keyed state and withdrew both rack entries and intercom. Repeating the outage with the handheld keyed left that report in place. A single battery repair restored the same native endpoint IDs and all tuning. A headset that had been switched off remained off. A powered headset resumed. The common line delivered one silent message to its intended receiver and no others.
+- **Work.** On this two-player fixture 10,000 cached station and supply checks took 4 ms. All 64 successive server-side retunes mirrored synchronously in 6 ms total, including restoration of the selected channel. These are local script timings. Neither result measures network round trip, simultaneous crews or a dedicated server.
+- **Exterior and damage.** The LAV-25 rear intercom handset received a single message. Disabling the only battery disconnected the handset and denied a new connection. Repair allowed the outside operator to reconnect. Moving 6 m from the 3 m cable disconnected again. Destroying an empty M1025 test hull more than 180 m from both players denied service despite two healthy batteries.
+- **Command trucks.** The M923A1 issued two 35 W sets at 48 and 32 MHz. The Ural-4320 issued two 20 W sets at 48 and 38 MHz. The owner saw distinct slot numbers. Retuning the second radio to 47 MHz left the first at 48 MHz on both trucks.
+
+The offline verifier passed 1,166 assertions over 168 saved calls, including component fields, record validity, access checks and cleanup. That is a check count, not a count of independent gameplay scenarios. The players returned on foot with the original 46 MHz radios and a 252.57 m separation. Workbench reported no script errors. Separate [duplex checks](RADIO-PHYSICS.md#multiple-transmitters) covered the keyed state. This run did not use the microphone or evaluate audibility by ear.
+
 ### Ground antenna check
 
 26 December 2026. The [Army manual page](https://armyintelligence.tpub.com/is11325/Antenna-System-Rc-292-30.htm) says an RC-292 increases the range of FM sets by 50 to 200 percent. The mast settings came from published figures before this comparison, and nothing was adjusted to fit it.
