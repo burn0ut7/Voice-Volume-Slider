@@ -6,7 +6,7 @@ Dated measurements and comparisons for the radio simulation. Settings and result
 
 25 December 2026, Workbench 1.9.0.42, SliderDistance with one Peer Tool client. See [configuration and assumptions](RADIO-PROPAGATION.md#choosing-a-radio-and-antenna). These tests checked calculations and native transport. They did not measure real antenna gain or record speech.
 
-**Length sweep.** These values predate the [published-range calibration](RADIO-PROPAGATION.md#radio-hardware). Uncapped whips now lose 2.6 dB less. The game reported these estimated terminal losses in dB. Smaller values pass more signal and more external noise. Length never increases the terrain sampling height.
+**Length sweep.** These values predate the [shared whip rule](RADIO-PROPAGATION.md#radio-hardware). The game reported these estimated terminal losses in dB. Smaller values pass more signal and more external noise. Length never increases the terrain sampling height.
 
 | Whip | 30 MHz | 46 MHz | 88 MHz |
 | --- | ---: | ---: | ---: |

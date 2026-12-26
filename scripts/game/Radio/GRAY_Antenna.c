@@ -39,6 +39,11 @@ class GRAY_Antenna
 	// interference shortcuts conservative for the whole configurable range.
 	static const float MIN_LOSS = -10;
 	static const float MAX_LOSS = 40;
+	// Loss of a quarter-wave whip on any carried set, in dB below an ideal point source. One number
+	// for every radio. See RADIO-PROPAGATION.md#radio-hardware.
+	static const float WHIP_LOSS = 7;
+	// Measured gain of a 2.4 m vehicle whip near 46 MHz is -5.8 dBi, Comrod VHF30512DB-HG.
+	static const float RACK_LOSS = 5.8;
 	// Reserve 0..255 for catalog entries. Other codes are self-contained in
 	// the radio report, including for a transmitter outside body replication.
 	protected static const int CM_BASE = 255;
@@ -60,9 +65,8 @@ class GRAY_Antenna
 		"Reference", "PRC-68 tape", "PRC-68 short", "AT-892", "AT-271", "R-148 whip", "R-107M whip",
 		"RF-10 1.5 m", "RF-10 0.5 m", "Rack 3 m", "BNC 1 m", "BNC 0.4 m", "TNC 1 m", "TNC 1.23 m"
 	};
-	// Length is only the fallback estimate. Measured trends and paired ranges take priority.
+	// Real lengths in metres. With frequency, they are all that separates one carried whip from another.
 	protected static const ref array<float> LENGTH = {0.71, 0.71, 0.15, 0.91, 2.88, 1.5, 1.5, 1.5, 0.5, 3, 1, 0.4, 1, 1.23};
-	protected static ref array<float> s_aLoss;
 
 	//------------------------------------------------------------------------------------------------
 	static int Socket(int model, bool rack)
@@ -153,44 +157,17 @@ class GRAY_Antenna
 	{
 		if (id >= FLAT)
 			return Loss(id - FLAT, mhz) + FlatLoss(id, mhz);
-		if (id > CM_BASE && id <= CM_BASE + MAX_CM)
-		{
-			// Estimate short-whip performance from length / wavelength. Keep
-			// the 46 MHz reference calibration and cap the estimate at the
-			// stock 3 m rack. Longer elements need real pattern data.
-			float cm = Math.Clamp((id - CM_BASE) * mhz / 46, 1, 300);
-			return Math.Min(MAX_LOSS, GRAY_RadioHardware.WHIP_LOSS + 20 * Math.Log10(150 / cm));
-		}
 		if (Installed(id))
 			return (ZERO_DBI - id) * 0.1;
-		if (!s_aLoss)
-		{
-			s_aLoss = {};
-			foreach (float length : LENGTH)
-				s_aLoss.Insert(GRAY_RadioHardware.WHIP_LOSS + 20 * Math.Log10(1.5 / length));
-
-			// The PRC-68 already passes its published 1.6 km, so length does not make it stronger.
-			s_aLoss[GRAY_EAntenna.PRC68_TAPE] = 17.4;
-			s_aLoss[GRAY_EAntenna.AUTO] = 17.4;
-			// Published 3 miles on flat ground with this whip.
-			s_aLoss[GRAY_EAntenna.PRC77_AT892] = 11;
-			// 300 m vs 1,600 m, two equal ends on the 40 dB/decade ground wave.
-			s_aLoss[GRAY_EAntenna.PRC68_SHORT] = s_aLoss[GRAY_EAntenna.PRC68_TAPE] + 20 * Math.Log10(1600.0 / 300);
-			// Same pair of whips as the PRC-25. Its planning distances were 3 and 5 miles.
-			s_aLoss[GRAY_EAntenna.PRC77_AT271] = s_aLoss[GRAY_EAntenna.PRC77_AT892] - 20 * Math.Log10(5.0 / 3);
-		}
-		if (id == GRAY_EAntenna.RF10_SHORT || id == GRAY_EAntenna.RF10_LONG)
-		{
-			// Approximate the trend of Fig. 54, relative to the long whip at 46 MHz.
-			// Hold the nearest endpoint outside the published band.
-			float low = Math.Clamp((46 - mhz) * 0.5, 0, 1);
-			float high = Math.Clamp((mhz - 46) * 0.125, 0, 1);
-			if (id == GRAY_EAntenna.RF10_SHORT)
-				return GRAY_RadioHardware.WHIP_LOSS + 9 + 5 * low - 2 * high;
-			return GRAY_RadioHardware.WHIP_LOSS + 2 * low - high;
-		}
-		if (id < 0 || id >= s_aLoss.Count())
-			return s_aLoss[0];
-		return s_aLoss[id];
+		if (id == GRAY_EAntenna.VEHICLE_WHIP)
+			return RACK_LOSS;
+		float length = LENGTH[0];
+		if (id > CM_BASE && id <= CM_BASE + MAX_CM)
+			length = (id - CM_BASE) * 0.01;
+		else if (id > 0 && id < LENGTH.Count())
+			length = LENGTH[id];
+		// Shorter than a quarter wave, a whip radiates in proportion to its length. Longer adds nothing.
+		float quarter = 74.948 / mhz;
+		return Math.Min(MAX_LOSS, WHIP_LOSS + 20 * Math.Log10(quarter / Math.Clamp(length, 0.01, quarter)));
 	}
 }

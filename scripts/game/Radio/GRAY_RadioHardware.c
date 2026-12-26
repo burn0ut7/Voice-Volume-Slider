@@ -89,9 +89,6 @@ class GRAY_RadioHardware
 	static const float BURIED = 1;
 	// Highest speech frequency in kHz.
 	static const float SPEECH = 3;
-	// Loss of a 1.5 m whip on a carried set, in dB, from published ranges on flat ground. The RF-10
-	// manual's 5 km needs 8.6 and the R-148's 6 km needs 8.3. GRAY_Antenna holds the other whips.
-	static const float WHIP_LOSS = 8.3;
 	// Loss of two 1.5 m carried whips and their operators, against ideal antennas. Calls replace it
 	// with the two sets' own antennas, so it cancels out.
 	static const float PAIR_LOSS = 28.3;
