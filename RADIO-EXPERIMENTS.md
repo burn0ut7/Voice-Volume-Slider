@@ -139,6 +139,20 @@ The existing validated hardware report and key release admit a caller near a sec
 
 The external diagnostic `GRAY_NativeVoiceProbe.c` provides `SpeakerTrace(playerId)` for the test addon. Compare the server snapshot and the owner's `SPK_OWNER` totals before, during and after speech. Check assignment, slot, power, matching ID, callback deltas, projection, mixer and actual words in order. Verify a third peer cannot resolve the private receiver. Check the G menu, accessible slots, weight, save/load and cleanup. Repeat with rack and intercom receivers isolated. A nonzero gain or callback count alone cannot pass the listening test.
 
+#### Receiver ownership after insertion
+
+26 December 2026 · [Receiver](scripts/game/Radio/GRAY_SpeakerReceiver.c) · [Controller](scripts/game/Radio/GRAY_SpeakerController.c)
+
+**Failed listening test on `ea7a735`.** The standalone listener still heard silence after dropping an enabled speaker. Workbench session `logs_2026-12-26_10-09-52` recorded `speaker.owner slot=2` at 10:59:01.927 and 11:01:08.516. Here `slot=2` identifies the player. The combined check rejected a receiver before it could serve that listener. It could not distinguish a missing inventory slot from a changed network parent. The second warning followed the inventory interaction by approximately the three-second startup timeout.
+
+**Investigation.** In the installed game, Ghidra traced `TryInsertItemInStorage` from RVA `0x460e00` to `0x460c50`. The request can return success after queuing the operation at `0x460980`. The storage path at `0x435b60` calls the same native parent setter at `0x9554f0` as `RplNode.SetParent`. A private parent checked only before insertion can therefore be replaced. The logs do not prove which ownership field changed in either run.
+
+**Change.** A completion callback checks the equipped item against its dedicated slot and wearer. The existing assignment pass covers synchronous insertion and late slot visibility. Only during setup can the server restore the controller parent, once per receiver. It checks the result before publishing the listener ID or applying power. Cancellation detaches the callback. Active receivers that lose ownership close. The rate-limited `speaker.owner` warning now distinguishes rejected operations, missing slots, wrong storage, wearer changes and replication failure.
+
+**Offline regression.** A substitute inventory operation moved the receiver from the private controller to the character while keeping the intended slot. The previous check failed. The revised methods restored the parent once and published one ID across 1,000 stable passes. An unchanged parent took zero repairs. Failed insertion, a refused parent change, cancellation, the wrong wearer or storage and a missing slot all kept the new receiver off. The model cannot measure native replication or demonstrate audible speech.
+
+**Still open.** Repeat the [listening sequence](#live-speaker-routing) with both peers on the revision. Check private visibility during insertion as well as after power-up. Verify the controller owns the replication node, the character still owns the item, the remote voice produces callbacks on the assigned receiver and the words are audible. Repeat after leaving and re-entering range.
+
 ### Hardware voice prototype
 
 Research branch following `238c7d8` · [Voice path](RADIO-VOICE.md#hardware-voice-prototype) · [Controls and exports](RADIO-PROPAGATION.md#receiver-families-and-signal-lab). Implementation and experimental design only. Testing is paused. No compile result, recordings, player feedback or performance measurements for this revision.

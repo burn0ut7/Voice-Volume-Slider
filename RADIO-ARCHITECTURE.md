@@ -77,7 +77,7 @@ The [radio model](scripts/game/Radio/GRAY_RadioHardware.c) selects the voice fam
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
-| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — [Event replay](RADIO-EXPERIMENTS.md#speaker-performance-review) eliminated repeat list copies for stationary listeners. The [new slot](RADIO-EXPERIMENTS.md#live-speaker-routing) changes the cost and replication assumptions. Remeasure idle characters, receiver privacy, entry spikes, busy-channel traffic, frames and first-word delay. | **Failed on the original listener, revision open** — [A nearby client heard no distant radio voice](RADIO-EXPERIMENTS.md#live-speaker-routing). Repeat both directions with a handheld control. Isolate rack and intercom reception, self-return, spectator transitions, movement, interference and overlapping live calls. |
+| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — [Event replay](RADIO-EXPERIMENTS.md#speaker-performance-review) eliminated repeat list copies for stationary listeners. The [inventory completion change](RADIO-EXPERIMENTS.md#receiver-ownership-after-insertion) needs a privacy check during insertion and after power-up. Remeasure idle characters, entry spikes, busy-channel traffic, frames and first-word delay. | **Two listening failures, repair open** — [A nearby client heard no distant radio voice](RADIO-EXPERIMENTS.md#live-speaker-routing). The [second attempt](RADIO-EXPERIMENTS.md#receiver-ownership-after-insertion) failed the server ownership check. Repeat both directions with a handheld control, then isolate self-return, rack and intercom reception. |
 
 ## Next checks in order
 

@@ -130,17 +130,16 @@ modded class SCR_PlayerController
 			SCR_EntityHelper.DeleteEntityAndChildren(device);
 			return false;
 		}
+		receiver.Listener = this;
 		if (!receiver.Equip(body, node, controller))
 		{
+			receiver.EndInsert();
 			GRAY_VoiceLog.Warn("speaker.slot", "Could not place the receiver in the character's dedicated radio slot.", GetPlayerId());
 			SCR_EntityHelper.DeleteEntityAndChildren(device);
 			return false;
 		}
 		m_GRAYListening = radio;
 		m_GRAYReceiver = receiver;
-		receiver.Listener = this;
-		m_GRAYListenerId = node.Id();
-		Replication.BumpMe();
 		return true;
 	}
 
@@ -166,17 +165,28 @@ modded class SCR_PlayerController
 		BaseTransceiver dial = m_GRAYListening.GetTransceiver(0);
 		if (!dial || !m_GRAYReceiver)
 			return null;
-		if (!m_GRAYReceiver.Seated(body))
+		bool starting = m_GRAYListenerId == RplId.Invalid();
+		if (!m_GRAYReceiver.Seated(body, starting))
 		{
 			// Allow an asynchronous insert to finish, never a detached
 			// powered device. The original spawn cooldown bounds the wait.
 			if (!m_GRAYListening.IsPowered() && GetGame().GetWorld().GetWorldTime() < m_fGRAYNextListener)
 				return m_GRAYReceiver;
-			GRAY_VoiceLog.Warn("speaker.owner", "Receiver lost its slot or private replication parent.", GetPlayerId());
+			GRAY_VoiceLog.Warn("speaker.owner", m_GRAYReceiver.OwnerIssue(body), GetPlayerId());
 			m_fGRAYNextListener = GetGame().GetWorld().GetWorldTime() + 3000;
 			return null;
 		}
-		m_fGRAYNextListener = 0;
+		if (starting)
+		{
+			// Publish only the final owner-private ID. The proxy must not
+			// manually attach a receiver while inventory is moving it.
+			m_GRAYReceiver.EndInsert();
+			m_GRAYListenerId = GRAY_SpeakerReceiver.DeviceId(m_GRAYListening.GetOwner());
+			if (m_GRAYListenerId == RplId.Invalid())
+				return null;
+			m_fGRAYNextListener = 0;
+			Replication.BumpMe();
+		}
 		m_GRAYReceiver.Bind(source, body);
 		bool retuned;
 		if (m_GRAYListening.GetEncryptionKey() != source.Key)
@@ -205,6 +215,8 @@ modded class SCR_PlayerController
 		GRAY_SpeakerSource = null;
 		if (!Replication.IsServer())
 			return;
+		if (m_GRAYReceiver)
+			m_GRAYReceiver.EndInsert();
 		if (m_GRAYListening)
 			GRAY_Revoke(m_GRAYListening);
 		m_GRAYListening = null;

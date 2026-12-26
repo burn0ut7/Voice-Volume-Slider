@@ -28,6 +28,25 @@ class GRAY_SpeakerStorageComponent : SCR_EquipmentStorageComponent
 	override bool CanReplaceItem(IEntity nextItem, int slotID) { return false; }
 }
 
+// Inserting an item can replace the replication parent set at spawn.
+// Finish on the inventory event, including when the request was queued.
+class GRAY_SpeakerInsert : ScriptedInventoryOperationCallback
+{
+	GRAY_SpeakerReceiver Receiver;
+	bool Failed, RestoreAttempted;
+
+	override protected void OnComplete()
+	{
+		if (Receiver && Receiver.Listener)
+			Receiver.Seated(Receiver.Listener.GetControlledEntity(), true);
+	}
+
+	override protected void OnFailed()
+	{
+		Failed = true;
+	}
+}
+
 // A native dial for one nearby listener. No gadget, menu entry or mic.
 // The voice graph still owns the stream. Only its final stereo gains move.
 [ComponentEditorProps(category: "Voice Slider", description: "Listen to a nearby radio loudspeaker")]
@@ -47,6 +66,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	protected InventoryItemComponent m_Equipment;
 	protected GRAY_SpeakerStorageComponent m_Storage;
 	protected RplComponent m_Node, m_Controller;
+	protected ref GRAY_SpeakerInsert m_Insert;
 
 	// Voice callbacks, the mixer and up to four background sounds in a
 	// batch can request the same camera-relative gains in one frame.
@@ -89,8 +109,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Authority only. Inventory owns the physical relationship. Replication
-	// stays under the listener's controller even when a slot is occupied.
+	// Authority only. Let inventory establish the native voice route.
 	bool Equip(IEntity body, RplComponent node, RplComponent controller)
 	{
 		if (!Replication.IsServer() || !body || !node || !controller)
@@ -104,17 +123,56 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		m_Node = node;
 		m_Controller = controller;
 		m_Wearer = DeviceId(body);
-		return manager.TryInsertItemInStorage(device, m_Storage, m_Storage.GetSlot(0).GetID());
+		m_Insert = new GRAY_SpeakerInsert();
+		m_Insert.Receiver = this;
+		return manager.TryInsertItemInStorage(device, m_Storage, m_Storage.GetSlot(0).GetID(), m_Insert);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool Seated(IEntity body)
+	// Restore the controller only during setup. Never move the item out of
+	// its slot, and never repair an active device onto a different player.
+	bool Seated(IEntity body, bool finish = false)
 	{
-		if (!m_Equipment || !m_Storage || m_Storage.GetOwner() != body || !m_Node || !m_Controller)
+		if (!body || !m_Equipment || !m_Storage || m_Storage.GetOwner() != body || !m_Node || !m_Controller || (m_Insert && m_Insert.Failed))
 			return false;
 		InventoryStorageSlot slot = m_Equipment.GetParentSlot();
-		return slot && slot.GetStorage() == m_Storage && m_Node.GetNode() && m_Controller.GetNode()
-			&& m_Node.GetNode().GetParent() == m_Controller.GetNode();
+		if (!slot || slot.GetStorage() != m_Storage)
+			return false;
+		RplNode device = m_Node.GetNode();
+		RplNode controller = m_Controller.GetNode();
+		if (!device || !controller)
+			return false;
+		if (device.GetParent() == controller)
+			return true;
+		if (!finish || !Replication.IsServer() || !m_Insert || m_Insert.Receiver != this || m_Insert.RestoreAttempted
+			|| !Listener || Listener.GetControlledEntity() != body || !BelongsTo(body))
+			return false;
+		m_Insert.RestoreAttempted = true;
+		device.SetParent(controller);
+		return device.GetParent() == controller;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void EndInsert()
+	{
+		if (m_Insert)
+			m_Insert.Receiver = null;
+		m_Insert = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string OwnerIssue(IEntity body)
+	{
+		if (m_Insert && m_Insert.Failed)
+			return "Inventory rejected the queued receiver insertion.";
+		if (!m_Equipment || !m_Storage || m_Storage.GetOwner() != body)
+			return "Listener or receiver storage changed.";
+		InventoryStorageSlot slot = m_Equipment.GetParentSlot();
+		if (!slot)
+			return "Receiver has no inventory slot.";
+		if (slot.GetStorage() != m_Storage)
+			return "Receiver is in the wrong storage.";
+		return "Receiver is equipped but its private replication parent is missing.";
 	}
 
 	//------------------------------------------------------------------------------------------------
