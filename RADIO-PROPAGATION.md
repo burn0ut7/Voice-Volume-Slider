@@ -184,7 +184,7 @@ These examples illustrate inputs. The [Army manual, §§8-97 to 8-100](https://r
 
 #### Terrain loss setting
 
-`RadioTerrainLoss` in `$profile:VoiceSliderServer.json` runs from 0 to 1 and defaults to 1, the full calculated loss. It scales what hills, woods and towns take. Distance, antenna height, water, rooms and vehicles are unchanged. The server shares it with every player. Restart the mission after changing it.
+`RadioTerrainLoss` in `$profile:VoiceSliderServer.json` runs from 0 to 1 and defaults to 1, the full calculated loss. It scales what hills, woods and towns take. Distance, antenna height, water, rooms and vehicles are unchanged. The server shares it with every player. Restart the mission after changing it. A client joining a headless server received both this and the vehicle setting, 26 December 2026.
 
 Share of calls that open between two PRC-68s on the same 300 Everon pairs per distance:
 
