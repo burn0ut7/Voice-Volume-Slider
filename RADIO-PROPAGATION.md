@@ -173,6 +173,31 @@ These examples illustrate inputs. The [Army manual, §§8-97 to 8-100](https://r
 
 **Length estimate.** The [short dipole approximation](https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electro-Optics/Book%3A_Electromagnetics_II_%28Ellingson%29/10%3A_Antennas/10.06%3A_Impedance_of_the_Electrically-Short_Dipole) motivates scaling with squared length relative to wavelength. It describes radiation resistance. At 46 MHz a quarter wavelength is about 163 cm. Loading can make a shorter whip electrically resonant. Actual gain also depends on losses, tuning and direction. For gameplay, scale cm by MHz / 46 and limit the result to 1–300. Per-end loss is `min(40, 10.9 + 20 log10(150 / scaled_cm))` dB. This reproduces the reference 150 cm portable and 300 cm rack at 46 MHz. The cap prevents unlimited gain from longer elements. No extra terrain height is applied. An installed gain uses its negative as loss and stays constant across frequencies. See [test results](RADIO-EXPERIMENTS.md#custom-whips-and-fm-presets).
 
+#### Vehicle loss setting
+
+`RealisticVehicleLoss` in `$profile:VoiceSliderServer.json` is `false` by default. The server shares it with every player. Restart the mission after changing it. Add the key by hand to a file made before this option existed.
+
+- **false** — A closed vehicle weakens a handheld heavily but does not kill it. The calculated loss `L` becomes `30 * (1 - e^(-L/30))` dB. The 30 dB ceiling (`GRAY_RadioCabin.SOFT`) is a gameplay choice, not a measurement.
+- **true** — The full calculated loss, up to 67 dB. That is the most the check can detect. It ignores leaks through hatch seams and wiring, so it is probably high for a real vehicle.
+
+| Seat | false | true |
+|---|---:|---:|
+| Jeep, or turned out, or on top | 0 dB | 0 dB |
+| Armored Humvee | 6–14 dB | 6–19 dB |
+| Closed BTR-70 or BRDM-2 | 22–27 dB | 40–67 dB |
+| Closed LAV-25 | 27 dB | 67 dB |
+
+Calls that stay readable (quality 0.3 or better) between two standing PRC-68s at 46 MHz, over 300 random Everon paths per distance:
+
+| Distance | Outside | 27 dB | 67 dB |
+|---:|---:|---:|---:|
+| 100 m | 100% | 99% | 0% |
+| 250 m | 100% | 84% | 0% |
+| 500 m | 97% | 26% | 0% |
+| 1,000 m | 66% | 9% | 0% |
+
+Vehicle racks lose nothing in either mode.
+
 #### Laying the antenna flat
 
 Nothing in the mod does this yet. A key, a stance rule or another addon can. Call it on the server, on the `SCR_RadioComponent` of the carried radio:
@@ -196,9 +221,9 @@ The loss of the whips themselves is still a fit: 10.9 dB for a 1.5 m carried whi
 
 The code carries 28.3 dB for a reference pair of whips. Live links replace it with the two sets' own, so it cancels out. These distances do not set or enlarge Reforger's transport limit. R-148 and AN/PRC-148 are distinct sets.
 
-During reception, one link can refresh per 25 ms control tick. Gameplay terrain overrides the local `fieldDetail` setting. Economy (0) caps samples at 64 intervals and refreshes after 500 ms, Balanced (1, default) uses 128 and 250 ms, High (2) uses 256 and 200 ms. After a 6 m move the respective minimum waits are 200, 125 and 100 ms. Refresh the terrain profile after horizontal movement of 2% of separation, clamped to 0.1–2 m. Within 3 dB of squelch the tolerance is at most 1 m. Each measurement updates the ground under moving antennas. Changing between land, sea and fresh water triggers a new profile. Height changes can update clearance against cached ground. Standing, crouching and prone antenna heights are 1.50, 1.05 and 0.38 m. One prone endpoint costs 5 dB. Two prone antennas use relative heading.
+During reception, one link can refresh per 25 ms control tick. Gameplay terrain overrides the local `fieldDetail` setting. Economy (0) caps samples at 64 intervals and refreshes after 500 ms, Balanced (1, default) uses 128 and 250 ms, High (2) uses 256 and 200 ms. After a 6 m move the respective minimum waits are 200, 125 and 100 ms. Refresh the terrain profile after horizontal movement of 2% of separation, clamped to 0.1–2 m. Within 3 dB of squelch the tolerance is at most 1 m. Each measurement updates the ground under moving antennas. Changing between land, sea and fresh water triggers a new profile. Height changes can update clearance against cached ground. Standing, crouching and prone antenna heights are 1.50, 1.05 and 0.38 m. The whip stays upright in every stance, so only its height changes.
 
-Both endpoints probe for rooms or occupied vehicle roofs at most once per 400 ms. A room costs what its [real walls](RADIO-EXPERIMENTS.md#walls) let through. A seat inside a vehicle costs what [its real body](RADIO-EXPERIMENTS.md#vehicles) lets through. Turning out costs nothing. Single walls between outdoor players are not traced. The Site model estimates towns and woods by density. An identified external rack uses a provisional 2.6 m height and skips the loss of its own vehicle, because the antenna is outside. Two handhelds in one vehicle hear each other directly.
+Both endpoints probe for rooms or occupied vehicle roofs at most once per 400 ms. A room costs what its [real walls](RADIO-EXPERIMENTS.md#walls) let through. A seat inside a vehicle costs what [its real body](RADIO-EXPERIMENTS.md#vehicles) lets through, limited by the [vehicle loss setting](#vehicle-loss-setting). Turning out costs nothing. Single walls between outdoor players are not traced. The Site model estimates towns and woods by density. An identified external rack uses a provisional 2.6 m height and skips the loss of its own vehicle, because the antenna is outside. Two handhelds in one vehicle hear each other directly.
 
 The radio rests closed between calls. The engine can play a packet before the first script tick sees it, so an open resting state let the start and tail of a dead call through. A new call stays silent for up to 750 ms while its sender's position arrives, then bypasses the envelope. A position lost during a call keeps the last treatment for the same time. The game's talker row uses the same decision, with a 400 ms hold so a fading call does not blink. With calls on two dials at once the shared output stays open if either has a signal, so a dead call on the other dial can still be heard.
 

@@ -6,7 +6,7 @@ For signal propagation, equipment profiles and received voice processing, start 
 
 The host creates `$profile:VoiceSliderServer.json` on first mission start. Edit the host's copy and restart the mission. The server replicates one integer with the game mode, including to late joiners. Use matching builds. Clients keep their own `VoiceSlider.json` preferences. Disabled controls ignore their saved values without deleting them.
 
-Babel defaults to false. All other switches default to true. Existing explicit values are preserved. Missing options use the default. A file that cannot be loaded produces a rate-limited warning and uses defaults. A switch permits its feature where already configured. It never issues spectator radios, adds languages or installs vehicle equipment by itself.
+Babel and RealisticVehicleLoss default to false. All other switches default to true. Existing explicit values are preserved. Missing options use the default. A file that cannot be loaded produces a rate-limited warning and uses defaults. A switch permits its feature where already configured. It never issues spectator radios, adds languages or installs vehicle equipment by itself.
 
 | Switch | Behavior when false |
 | --- | --- |
@@ -24,6 +24,7 @@ Babel defaults to false. All other switches default to true. Existing explicit v
 | `VehicleIntercom` / `VehicleRacks` | Disables the respective equipment, including exterior access. |
 | `ExternalIntercom` / `ExternalRacks` | Disables exterior access only. |
 | `HUD` | Hides Slider's adjustment display. |
+| `RealisticVehicleLoss` | Limits how much a vehicle body weakens handhelds inside it. See [vehicle loss setting](RADIO-PROPAGATION.md#vehicle-loss-setting). |
 
 `RadioBackgroundBatchesPerSecond` is a server-only integer, default 64, clamped to 16–256. It limits relay dispatches across **all** channels before native radio delivery. Use `RadioBackgroundSounds: false` to disable them. Existing JSON files do not get new keys automatically. Missing keys use defaults.
 

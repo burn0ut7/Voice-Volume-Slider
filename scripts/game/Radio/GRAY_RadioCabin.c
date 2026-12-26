@@ -23,6 +23,8 @@ class GRAY_RadioCabin
 	// Head height above the seat in metres.
 	static const float HEAD = 0.7;
 	static const float DEEPEST = 100;
+	// The most a vehicle costs unless the server asks for realistic loss, in dB. Chosen for play.
+	static const float SOFT = 30;
 
 	protected static ref map<string, ref GRAY_RadioCabin> s_mSeats = new map<string, ref GRAY_RadioCabin>();
 	// Counter for the cost check.
@@ -138,6 +140,13 @@ class GRAY_RadioCabin
 		float field = 3 * (Math.Atan2(1, deep) - deep / (1 + deep * deep)) / Math.PI;
 		field = field / (1 - rim * rim);
 		return Math.Clamp(-20 * Math.Log10(Math.Max(field, 0.000001)), 0, DEEPEST);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Eases loss toward SOFT. Small losses barely change and a closed hull stays worse than an open one.
+	static float Soften(float loss)
+	{
+		return SOFT * (1 - Math.Pow(Math.E, -loss / SOFT));
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -681,6 +681,8 @@ The large losses come from ground that blocks the lower whip. The prone heading 
 
 **Audio gaps** — In some calls the engine's own receive event stopped while the talker still held the key and nobody moved. The mod did not drop those. A quiet microphone is the likely cause but was not proven. When events arrived they came at about 65 per second in both directions.
 
+These numbers use the full calculated loss, now `RealisticVehicleLoss: true`. The [default](RADIO-PROPAGATION.md#vehicle-loss-setting) limits it.
+
 Not covered: a person speaking and listening, more than two players, two handhelds inside one vehicle, and a dedicated server.
 
 ### Call load

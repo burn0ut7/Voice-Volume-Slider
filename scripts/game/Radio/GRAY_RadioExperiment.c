@@ -32,6 +32,8 @@ class GRAY_RadioCover : InteriorRequestCallback
 				if (seat.IsOccupantTurnedOut())
 					return;
 				float loss = GRAY_RadioCabin.Loss(seat, mhz);
+				if (!GRAY_Features.Enabled(GRAY_Features.REALISTIC_VEHICLE_LOSS))
+					loss = GRAY_RadioCabin.Soften(loss);
 				if (loss >= 0.5)
 					State = Inside(loss);
 				return;

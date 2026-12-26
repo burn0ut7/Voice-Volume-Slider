@@ -20,6 +20,9 @@ class GRAY_Features
 	static const int MODDED_VEHICLES = 65536;
 	static const int SPECTATOR_MASTER_VOLUME = 131072;
 	static const int RADIO_CONFIRMATION_TONES = 262144;
+	static const int REALISTIC_VEHICLE_LOSS = 524288;
+	// Options that are off unless the server turns them on.
+	static const int DEFAULT_OFF = BABEL | REALISTIC_VEHICLE_LOSS;
 	static const int DEFAULT_BATCH_LIMIT = 64;
 	static const string FILE = "$profile:VoiceSliderServer.json";
 	static int BenchmarkSeconds;
@@ -44,7 +47,8 @@ class GRAY_Features
 		"EarConfirmation",
 		"ModdedVehicleProfiles",
 		"SpectatorMasterVolume",
-		"RadioConfirmationTones"
+		"RadioConfirmationTones",
+		"RealisticVehicleLoss"
 	};
 
 	static bool Enabled(int feature)
@@ -70,7 +74,7 @@ class GRAY_Features
 		{
 			JsonSaveContext defaults = new JsonSaveContext();
 			foreach (int bit, string name : NAMES)
-				defaults.WriteValue(name, (1 << bit) != BABEL);
+				defaults.WriteValue(name, ((1 << bit) & DEFAULT_OFF) == 0);
 			defaults.WriteValue("RadioBackgroundBatchesPerSecond", limit);
 			defaults.WriteValue("RadioDeliveryMetres", 0);
 			defaults.WriteValue("RadioInterference", true);
@@ -78,14 +82,14 @@ class GRAY_Features
 			defaults.WriteValue("RadioBenchmarkSeconds", 0);
 			if (!defaults.SaveToFile(path))
 				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using defaults.");
-			return BABEL;
+			return DEFAULT_OFF;
 		}
 
 		JsonLoadContext json = new JsonLoadContext(false);
 		if (!json.LoadFromFile(path))
 		{
 			GRAY_VoiceLog.Warn("settings.server-read", "Invalid VoiceSliderServer.json. Using defaults.");
-			return BABEL;
+			return DEFAULT_OFF;
 		}
 
 		int configured;
@@ -110,7 +114,7 @@ class GRAY_Features
 		{
 			bool enabled;
 			if (!json.ReadValue(option, enabled))
-				enabled = (1 << index) != BABEL;
+				enabled = ((1 << index) & DEFAULT_OFF) == 0;
 			if (!enabled)
 				disabled |= 1 << index;
 		}
@@ -141,7 +145,7 @@ modded class SCR_BaseGameMode
 	}
 
 	[RplProp()]
-	protected int m_GRAYDisabledFeatures = GRAY_Features.BABEL;
+	protected int m_GRAYDisabledFeatures = GRAY_Features.DEFAULT_OFF;
 
 	// One authority-only budget for the whole mission, before radio fan-out.
 	protected int m_GRAYBatchLimit = GRAY_Features.DEFAULT_BATCH_LIMIT;
@@ -175,7 +179,7 @@ modded class SCR_BaseGameMode
 			m_GRAYRadioBenchmark = new GRAY_RadioBenchmark();
 			m_GRAYRadioBenchmark.Start(this, GRAY_Features.BenchmarkSeconds);
 		}
-		if (m_GRAYDisabledFeatures != GRAY_Features.BABEL)
+		if (m_GRAYDisabledFeatures != GRAY_Features.DEFAULT_OFF)
 			Replication.BumpMe();
 	}
 }
