@@ -8,7 +8,7 @@ The gameplay receiver runs independently of the `ENABLE_DIAG` tools. The diagnos
 
 Analog FM is the default for normal radio traffic when the listener has no saved choice. Every session starts with it on. Source, gameplay terrain and the Realism switches also return to their defaults, so Workbench matches the other clients. In Radio propagation, **Gameplay → Profile** follows the saved choice. The local `fieldRadio` preference in `$profile:VoiceSlider.json` accepts 0 for no gameplay envelope, 1 for FM and 2 for experimental digital. Zero leaves the isolated graph active. It does not restore the original native radio filters. Diagnostic sources take over while selected. Menu overrides never rewrite the file. Clean radio and spectator mode bypass gameplay processing.
 
-**Save gameplay CSV** appends numeric snapshots to `RadioHardwareV13.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof, 6 large building), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. On an estimated link, `predicted_tx` is 1 and `tx_sample_age_ms` gives the age at the last path calculation. Geometry is estimated from the same sample. No coordinates are written. `tx_antenna` and `rx_antenna` are [antenna codes](scripts/game/Radio/GRAY_Antenna.c). Codes 0–13 are catalog entries. For 256–1255 subtract 255 for cm. For 1300–1800 subtract 1700 and divide by 10 for dBi. A negative loss represents positive gain. `tx_loss_db` and `rx_loss_db` are the applied terminal losses. All four are blank on unresolved paths.
+**Save gameplay CSV** appends numeric snapshots to `RadioHardwareV13.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof, 6 large building), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. On an estimated link, `predicted_tx` is 1 and `tx_sample_age_ms` gives the age at the last path calculation. Geometry is estimated from the same sample. No coordinates are written. `tx_antenna` and `rx_antenna` are [antenna codes](scripts/game/Radio/GRAY_Antenna.c). Codes 0–13 and 16–25 are catalog entries. Subtract 4096 first for a whip laid flat. For 256–1255 subtract 255 for cm. For 1300–1800 subtract 1700 and divide by 10 for dBi. A negative loss represents positive gain. `tx_loss_db` and `rx_loss_db` are the applied terminal losses. All four are blank on unresolved paths.
 
 **Voice and overlap.** `drives_bus` identifies the link controlling the shared radio sound. `chain`, `bursts`, `gaps`, `lost_ms`, `soft_ms` and the current mixes (`mic_mix`, `emphasis`, `grain`, `noise_tilt`) describe the current or last receiver treatment. Hardware FM preserves the treatment across same-receiver handoffs. Other owner changes restart it. On Balanced and Hardware digital, `soft_ms` counts reduced speech separately from full dropouts.
 
@@ -69,33 +69,33 @@ A listener uses the replicated body whenever available. Otherwise it advances th
 
 ### Radio hardware
 
-[GRAY_RadioHardware](scripts/game/Radio/GRAY_RadioHardware.c) holds one row of figures per set. The sender supplies power, whip and deviation. The receiver supplies whip, sensitivity, bandwidth and squelch. An unspecified set uses PRC-68 electrical defaults. [Changing hardware](#changing-hardware) covers the operator controls and prefab settings.
+[GRAY_RadioHardware](scripts/game/Radio/GRAY_RadioHardware.c) holds one row of figures per set. The sender supplies power, whip and deviation. The receiver supplies whip, sensitivity, bandwidth and squelch. An unspecified set uses PRC-68 electrical defaults. [Changing hardware](#changing-hardware) covers the operator controls and prefab settings. See [Radio equipment and crew stations](RADIO-HARDWARE.md) for preset choices and source data.
 
 | Set | Power | Whip | Sensitivity | Bandwidth / test deviation | Squelch opens at |
 | --- | ---: | ---: | --- | --- | --- |
 | PRC-68 | 1 W | 0.71 m | 0.5 µV for 10 dB SINAD | 30 / *9* kHz | 0.5 µV |
 | PRC-77 | 2 W | 0.91 m | 0.5 µV for 10 dB SINAD | 30 / *7.2* kHz | *10 dB SINAD* |
-| R-148 | 1 W | 1.5 m | 1.5 µV for *20 dB* | *16 / 5* kHz | *none* |
+| R-148 | 1 W | 1.5 m | 0.8 µV for 10:1 voltage S/N | *18* / 5 kHz | *10 dB SINAD* |
 | R-107M | 5 W | 1.5 m | 1.5 µV for 10:1 | *16* / 5 kHz | none |
 | RF-10 | 1 W | 1.5 m | 0.5 µV for 12 dB SINAD | *22* / 5 kHz | *12 dB SINAD* |
 
-*Italic* figures were not found and are inferred. Bandwidths follow Carson's rule from the largest deviation, test deviations are 60% of the largest, and the R-148 borrows from the R-107M. A squelch level not found is set to the rated sensitivity.
+*Italic* figures are estimates. Where no filter passband was available, bandwidth follows Carson's rule. Test deviation is generally 60% of the largest deviation. The R-148 uses the published 5 kHz condition and twice the minimum half-amplitude half-width as a bandwidth proxy. All sensitivity voltages use the common 50 Ω receiver scale.
 
-- **PRC-68** — [Specification table](https://prc68.com/I/PRC68.shtml). It lists 1.6 km with the long antenna. The squelch works from the signal, not the 150 Hz tone.
-- **PRC-77** — [Crypto Museum](https://www.cryptomuseum.com/radio/prc77/) gives 1.3 to 4 W and 0.5 µV, a search listing gave the 10 dB condition, and [Wikipedia](https://en.wikipedia.org/wiki/AN/PRC-77_Portable_Transceiver) gives 1.5 to 2 W and the 3 ft tape whip. The real squelch needs a 150 Hz tone, which is not modeled.
-- **R-148** — [Power](https://ru.wikipedia.org/wiki/%D0%A0-148) and up to 6 km. Its 1.5 µV came from one search result with no test condition.
-- **R-107M** — [Sensitivity and absence of a squelch](https://ru.wikipedia.org/wiki/%D0%A0-107%D0%9C), and [1 or 5 W](https://www.qrz.ru/catalog/detail/r-107m_884). The high setting is issued.
+- **PRC-68** — [TM 11-5820-882-23&P-1, equipment data](https://www.radionerds.com/images/2/2a/TM_11-5820-882-23%26P-1.pdf#page=15) gives 1 W, 0.5 µV for 10 dB SINAD and 0.5 µV squelch. The [range table](https://prc68.com/I/PRC68.shtml) lists 1.6 km with the long antenna. The simulation uses signal strength for the gate and omits the physical tone detector.
+- **PRC-77** — [TM 11-5820-667-35, receiver tests](https://www.radiomanual.info/schemi/Surplus_NATO/AN-PRC-77_serv_TM11-5820-667-35_1968.pdf#page=206) verifies 0.5 µV for at least 10 dB SINAD. The [squelch test](https://www.radiomanual.info/schemi/Surplus_NATO/AN-PRC-77_serv_TM11-5820-667-35_1968.pdf#page=210) includes a 150 Hz tone and retention at 0.35 µV. The gameplay gate approximates opening only. The [operator manual](https://www.cryptomuseum.com/radio/prc77/files/prc77_opr.pdf#page=28) describes the tape and sectional whips.
+- **R-148** — The [1982 technical manual, §§3.1–3.3 and test card 5](https://ru.djvu.online/file/iUT37RiZ0WeuM) specifies 1 W into the transmitter's 75 Ω test load, 5 kHz nominal deviation and 0.8 µV at 10:1 voltage S/N on ordinary channels. Four weaker channels are rated at 1.5 µV. The manual gives 1.5 µV as an upper bound for squelch opening. Use the ordinary rating and one representative 10 dB gate. Channel exceptions and the physical squelch switch are omitted. Receiver test voltage already accounts for the test fixture's attenuation.
+- **R-107M** — [1977 technical manual, §§2.17–2.18](https://djvu.online/file/nLUz7nfjCupCO) gives 1.5 µV at 10:1 voltage S/N with 5 kHz deviation and 1 or 5 W. The high setting is issued.
 - **RF-10** — [Manual](https://archive.org/details/rf10book1radiotechnicaldescription), items 1 to 15. It gives 5 km in moderately hilly, medium-forested country.
 
 **From signal to clarity**
 
-1. The rated sensitivity fixes how much noise the set adds, 12 dB for the Western sets and 20 dB for the Soviet ones.
+1. Rated sensitivity determines the receiver noise figure. The PRC-68 model adds about 12 dB above thermal, the R-148 about 14.5 dB and the R-107M about 20.4 dB.
 2. Outside noise passes through the same whip as the call and adds to it.
 3. Rice's click theory for FM gives voice over noise (SINAD) from signal over noise, bandwidth and deviation. It rises faster than the signal and collapses in clicks near the threshold.
 4. Quality is SINAD divided by 30 dB, the cleanest audio the RF-10 manual specifies.
 5. [EN 300 086](https://www.etsi.org/deliver/etsi_en/300001_300099/300086/02.01.02_60/en_300086v020102p.pdf) allows a rival 8 dB weaker to pull SINAD down to 14 dB. Equal strength leaves 0.23.
 
-**Whips** — Pick a whip for the radio and its installation. A longer whip keeps the same advantage over a shorter one as the operator retunes, up to the length and loss limits. The operator never has to retune a whip.
+**Whips** — The common length model below applies to ordinary whips. [Named response curves and measured installed gain](RADIO-HARDWARE.md#model-and-sources) replace the length and channel terms. Elevation is a separate directional effect on a clear path.
 
 Rate the length once at 46 MHz, the calibration point in the table below. The loss is `5.8 + max(0, 30 log10(162.93 / length_cm))` dB, for portables and racks alike. Past about 163 cm, adding length gives no further gain.
 
@@ -111,14 +111,14 @@ No loss is set per radio. The 5.8 dB is measured: the [Comrod VHF30512DB-HG](htt
 | PRC-68, 0.15 m | 1 W | 36.9 dB | 0.24 km | 0.3 km |
 | PRC-77, 0.91 m | 2 W | 13.4 dB | 3.9 km | 4.8 km on the PRC-25 |
 | PRC-77, 2.88 m | 2 W | 5.8 dB | 7.3 km | 8 km on the PRC-25 |
-| R-148, 1.5 m | 1 W | 6.9 dB | 6.9 km | at least 6 km, average relief and woods |
+| R-148, 1.5 m | 1 W | 6.9 dB | 5.9 km | at least 6 km, average relief and woods |
 | RF-10, 1.5 m | 1 W | 6.9 dB | 5.7 km | 5 km, moderately hilly and wooded |
 | RF-10, 0.5 m | 1 W | 21.2 dB | 1.4 km | about 1 km |
 | R-107M, 1.5 m | 5 W | 6.9 dB | 10.3 km | [Manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) lists several installations. The 6 km figure is for a shielded vehicle. |
 
 **Open** — Every set lands between 0.8 and 1.5 times its published range. The PRC-68 tape is the most generous and the PRC-77 tape and PRC-68 stub are short by about a fifth. None of this is a field measurement.
 
-**Share of calls that open on Everon**, both standing, 46 MHz, 300 random land pairs per distance in the Three ridges model:
+**Historical share of calls that opened on Everon** — Two standing players at 46 MHz, 300 random land pairs per distance in the Three ridges model, before the R-148 correction and elevation response.
 
 | Distance | PRC-68 | PRC-77 | R-148 | R-107M | RF-10 |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -156,16 +156,19 @@ Open the voice wheel and highlight a powered carried radio. `-` steps transmitte
 | R-148 | 1 W, 1.5 m | Fixed |
 | R-107M | 5 W, 1.5 m | 1 or 5 W. The 2.7 m stationary antenna needs a counterpoise and is deferred. |
 | RF-10 | 1 W, 1.5 m | 1.5 or 0.5 m |
-| Rack | Endpoint model, 3 m | Fixed by rack prefab. Each operator has a temporary endpoint. |
+| AN/PRC-148 FM | 5 W, VHF blade | Five power settings, three matching antennas |
+| AN/PRC-117F FM | 10 W, VHF blade | Three power settings, blade or sectional |
+| Rack | [Vehicle installation](RADIO-HARDWARE.md#installed-radios) | Fixed, shared by eligible crew. An explicit endpoint kit overrides the vehicle. |
 
 **Authoring** — On a carried prefab expand **SCR_RadioComponent → Radio hardware → m_GRAYRadioKit**. Set **m_GRAYRackKit** on the rack prefab's **GRAY_VehicleEndpoint**. Empty settings use the table. Configure the [kit](scripts/game/Radio/GRAY_RadioKit.c) once per prefab. A radio's selected equipment persists while the entity exists.
 
 | Attribute | Meaning |
 | --- | --- |
 | Model | Auto follows prefab ancestry. Choosing a model sets sensitivity, bandwidth, deviation, squelch and the [voice family](#receiver-families-and-signal-lab) for both transmission and reception. |
-| PowerMW / LowMW | Integer milliwatts, 1–1,000,000. Zero inherits the model. Set LowMW to −1 to disable the low step. A low value at or above full output is ignored. Invalid full output uses model power. 100 mW is 0.1 W and 100 W is 100,000 mW. |
+| PowerMW / LowMW | Full power in integer milliwatts, 1–1,000,000. Zero inherits the preset. LowMW of zero uses the preset steps below full power, −1 locks it, and a positive lower override gives two positions. |
 | Socket | Auto uses the set's matching network or vehicle mount. Use a specific feed for a custom set. BNC offers 1 and 0.4 m, TNC offers 1 and 1.23 m. A family means the complete supported connection, including matching. |
-| Antenna / FixedAntenna | Auto or an incompatible issued antenna selects the first compatible entry in [the catalog](scripts/game/Radio/GRAY_Antenna.c). FixedAntenna locks it. Unrecognized sets get the 1 W reference and no swaps until configured. |
+| Antenna / FixedAntenna | Auto or an incompatible selection uses the first entry for that feed. FixedAntenna also blocks a mast cable. Unknown sets use the 1 W reference until configured. |
+| SpareAntennas | Optional list of compatible catalog or numeric entries. A nonempty list replaces standard spares. The issued antenna stays in the cycle. |
 | AntennaValue | For `WHIP_CM` enter 1–1000 cm, rounded to whole cm. For `INSTALLED_DBI` enter −40 to +10 dBi, rounded to 0.1 dB. For +2.5 dBi type `2.5`. A custom antenna is issued first and can cycle through the matching catalog and back unless fixed. Invalid values fall back to Auto. Other choices ignore this value. |
 
 For example, a custom manpack can use PRC77 electronics, **PowerMW 3500**, **LowMW 100**, **Socket BNC** and **Antenna BNC_04M**. Its operator can select 0.1 or 3.5 W independently of the two BNC whips. The native frequency limits, tuning step, key and delivery cap still belong to Reforger.
@@ -192,7 +195,7 @@ Pick the electronics first. Then choose the installation, power and antenna. A h
 | `FM_25_KHZ` | 25 kHz | 16 kHz | 3 kHz | 0.25 µV |
 | `FM_12_5_KHZ` | 12.5 kHz | 11 kHz | 1.5 kHz | 0.22 µV |
 
-These use the [Icom IC-F5130D VHF specifications](https://www.icomjapan.com/lineup/products/IC-F5130D/?open=3) as a reference. The model uses occupied bandwidth as a filter-width estimate, 60% of peak deviation for speech and the rated 12 dB as squelch. Both start at 1 W and use Patrol voice. Narrower filtering rejects nearby channels sooner in the simulation. Smaller deviation also changes speech clarity. These presets add no new waveform. AM, HF skywave, frequency hopping, satellite links and digital codecs would need separate work. Digital in the lab remains a demonstration.
+These use the [Icom IC-F5130D VHF specifications](https://www.icomjapan.com/lineup/products/IC-F5130D/?open=3) as a reference. The model uses occupied bandwidth as a filter-width estimate, 60% of peak deviation for speech and the rated 12 dB as squelch. Both start at 1 W and use Modern analog voice. Narrower filtering rejects nearby channels sooner in the simulation. Smaller deviation also changes speech clarity. These presets add no new waveform. AM, HF skywave, frequency hopping, satellite links and digital codecs would need separate work. Digital in the lab remains a demonstration.
 
 **Antenna.** Prefer the named antenna when available. For an unlisted vertical whip use `WHIP_CM` and enter its deployed length from base to tip in centimeters. Exclude the mast, vehicle and feed cable. Use `INSTALLED_DBI` if you know the net gain toward the other radio at the operating frequency. Enter a signed value, subtracting known cable and installation losses once. dBi measures gain against an ideal isotropic radiator. A plain dB value is a relative change. Zero dBi is valid. This replaces the length estimate. A power rating in watts says how much power an antenna can handle.
 
@@ -258,12 +261,13 @@ It costs that radio about 12 dB, roughly half its range, for sending and receivi
 
 #### Ground antenna
 
-The stock RC-292 mast works as a real antenna. Walk up to one and choose **Connect radio to antenna**. The strongest powered radio you carry then sends and hears from the top of the mast. One radio fits per mast. The cable comes off if you walk more than 11 m from the foot, board a vehicle, die or drop the radio, or if the mast is destroyed.
+The stock RC-292 accepts **Connect radio to antenna**. The powered compatible radio with the highest selected output sends and receives through the mast. The antenna key cannot swap the disconnected whip. Power changes remain available. One radio fits per mast. Walking past cable reach, boarding, death, dropping the set or destroying the mast disconnects it.
 
 | Setting on `GRAY_GroundAntenna` | RC-292 | Source |
 | --- | ---: | --- |
 | `m_iHeightCm` | 900 | [9 m mast](https://armyintelligence.tpub.com/is11325/Antenna-System-Rc-292-30.htm) |
 | `m_fCable` | 20 | 20 m coaxial cable, same page. The run down the mast leaves 11 m. |
+| `Socket` | Auto | Accept any removable antenna feed or specify one family. |
 | `m_fGainDbi` | -1.8 | [-3 dBd for the OE-254](https://www.rami.com/product/oe-254grc/), which replaced the RC-292, is -0.85 dBi. About 1 dB is allowed for the cable, which is an estimate. |
 
 [The code](scripts/game/Radio/GRAY_GroundAntenna.c) reuses the vehicle rack path, so terrain, noise and interference all see the raised antenna. To make another mast, add the component, a `GRAY_GroundAntennaAction` and an `RplComponent` to any prop. The stock Soviet mast is not connected yet because no published gain has been found for it. See [the check against the manual](RADIO-EXPERIMENTS.md#ground-antenna-check).

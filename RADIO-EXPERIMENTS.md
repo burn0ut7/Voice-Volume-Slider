@@ -371,6 +371,22 @@ The server showed no measurable cost. The client landed near 2.9 or 3.6 ms with 
 
 Not covered: internet latency, real voice, more than five connections or a second PC.
 
+### Installed hardware and crew circuits
+
+26 December 2026. See [equipment choices and sources](RADIO-HARDWARE.md). These tests used VoiceVolumeSliderDev with the separate GraySliderIntegration addon on SliderDistance. The primary checks use the public endpoint, server and radio-message paths. The test addon supplies fixtures. No test methods or active timers are part of the release.
+
+**First hardware build** — At 46 MHz a 1 W PRC-68 pair kept 33.2446 dB of terminal loss and a −112.20 dBm countryside opening threshold. All 87 preset, control, compatibility, gain and calibration assertions passed. The 12,192 power and antenna round trips covered catalog entries, custom lengths and gains, and both whip poses. At 32, 46, 54, 68 and 76 MHz, changing the two terminals in all 405 combinations of the nine new antennas changed the budget as expected within 0.001 dB. The fixed link read terrain once.
+
+**Performance** — In a running two-player Workbench session, 30 batches of 50,000 antenna evaluations on 46 MHz took a median 12 ms, range 11–20 ms. The same 30 batches retuning every call across 32–68 MHz took a median 14 ms, range 11–43 ms. This includes script loop and timer noise. Ten cases covered the issued tape, custom 71 cm whip, three MBITR antennas, two manpack choices, AS-1729, short vehicle and airborne blade. This measures terminal cost. It does not measure the audio graph or network capacity.
+
+**First peer session** — At about 253 m two live controllers used new kits on stock dial entities. The owner cycled a 5 W MBITR blade to the short broadband antenna, then to 100 mW. The server and peer agreed, and the receiving hardware report contained each selection. The PRC-117F changed from 10 W and a blade to 1 W and a sectional. Foreign and stale dial checks failed closed. A mast rejected the wrong feed and accepted the correct one. Swapping was blocked while plugged in. Unplugging restored the issued blade with the selected 100 mW. Some first-pass diagnostic reads exceeded the 2.5 s report lifetime. Only fresh field samples count for power comparisons.
+
+**Elevation** — The offline replay used 34,632 poses from the propagation run, including 19,240 airborne and 18,173 obstructed samples across all modes. At 30°, 45°, 60° and 90° the clear vertical pair loses 2.30, 5.31, 9.28 and 12.27 dB. On a 70 m/s overhead pass the maximum change over 25 ms was 0.1214 dB and minimum dry margin remained +41.67 dB. No dry gate changed on these routes. The angular correction was zero on blocked profiles. The diffuse fraction and the transition to a clear ray are gameplay assumptions. Bank angles, body shadows and true aircraft radiation patterns remain unmeasured.
+
+**Interference parity** — The propagation team's 4,320 paths covered upright and horizontal combinations at 32, 46 and 68 MHz. Matching the 64-interval sampling budget gave maximum disagreement of 0.000031 dB between wanted and interfering calculations. The server reused 2,160 paths across receiver orientation changes. Comparing 64 against 128 intervals reached a 3.86 dB peak on the usual routes and 33.22 dB on a steep cliff. That sampling difference is independent of the antenna curve.
+
+**R-148 calibration** — At 46 MHz the 1 W model with a 1.5 m whip and 0.8 µV normal-channel sensitivity yields an estimated −108.63 dBm opening threshold and 5.87 km over level average ground. The handset manual describes a 6 km planning figure, with squelch preferably off at the fringe. A 10 dB gate is a design choice. Raising it to the full 20 dB sensitivity-test ratio would give 4.96 km in this calculation. The game retains one representative receiver and the native tuning plan.
+
 ### Ground antenna check
 
 26 December 2026. The [Army manual page](https://armyintelligence.tpub.com/is11325/Antenna-System-Rc-292-30.htm) says an RC-292 increases the range of FM sets by 50 to 200 percent. The mast settings came from published figures before this comparison, and nothing was adjusted to fit it.

@@ -111,14 +111,17 @@ class GRAY_RadioHardware
 	// GRAY_ERadioModel order. The last two columns approximate land mobile FM
 	// at 25 and 12.5 kHz channel spacing. The prefab supplies its actual power.
 	static const float POWER[COUNT] = {1000, 1000, 2000, 1000, 5000, 1000, 1000, 1000};
-	// Rated sensitivity in microvolts across 50 ohms, and the voice over noise it is rated for, in dB.
-	static const float SENSE[COUNT] = {0.5, 0.5, 0.5, 1.5, 1.5, 0.5, 0.25, 0.22};
+	// Terminal microvolts on the common 50 ohm scale. R-148 manual 3.3:
+	// 0.8 uV on ordinary channels at 10:1 voltage S/N, or 20 dB.
+	static const float SENSE[COUNT] = {0.5, 0.5, 0.5, 0.8, 1.5, 0.5, 0.25, 0.22};
 	static const float RATED[COUNT] = {10, 10, 10, 20, 20, 12, 12, 12};
 	// Receiver bandwidth and test deviation in kHz.
-	static const float BAND[COUNT] = {30, 30, 30, 16, 16, 22, 16, 11};
+	static const float BAND[COUNT] = {30, 30, 30, 18, 16, 22, 16, 11};
 	static const float SWING[COUNT] = {9, 9, 7.2, 5, 5, 5, 3, 1.5};
 	// Voice over noise that opens the squelch, in dB. Zero is a set without one.
-	static const float SQUELCH[COUNT] = {10, 10, 10, 0, 0, 12, 12, 12};
+	// The R-148 has switchable squelch. Use a representative open threshold
+	// for routine calls, distinct from the sensitivity test's voice ratio.
+	static const float SQUELCH[COUNT] = {10, 10, 10, 10, 0, 12, 12, 12};
 	// Voice this far over noise is as clean as these sets get. RF-10 manual, items 7 and 15.
 	static const float CLEAN = 30;
 	// Voice fainter than this under the noise counts as no signal.
