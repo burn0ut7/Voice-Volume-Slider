@@ -461,6 +461,22 @@ The main square was 4 km across with 563 usable sites. The wider square was 9 km
 
 Reusing geometry across all equipment gave 1,126 terrain reads for 31,528 directed budgets on the smaller square and 558 for 15,624 on the larger. Summed test work took 705 and 456 ms respectively, with peaks of 9 and 8 ms per four-site batch. After subtracting transmitter power, reversing a link differed by at most 0.00132 dB and 0.00075 dB. These are offline study costs in Workbench, separate from live frame timing.
 
+### RF-10 whips
+
+The [RF-10 technical description, figs. 53 and 54, printed p. 107](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) plots both whips against the same dipole. The frequency plot gives a more direct comparison than the [1 km and 5 km planning distances](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=4). The latter include terrain and operating conditions.
+
+| Frequency in MHz | 44 | 46 | 48 | 50 | 52 | 54 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.5 m loss relative to the dipole, dB | 3.4 | 3.0 | 2.5 | 2.8 | 3.6 | 4.9 |
+| 0.5 m loss relative to the dipole, dB | 16.0 | 13.3 | 9.4 | 10.0 | 11.1 | 13.3 |
+| Difference at one end, dB | 12.6 | 10.3 | 6.9 | 7.2 | 7.5 | 8.4 |
+
+Both curves use the same offset. The 1.5 m loss stays at 6.877 dB at 46 MHz. Subtract the graph's 3.0 dB reference from that value, then add the interpolated graph loss. Outside the graph, hold the nearest endpoint. The 54 MHz point bounds the last 53.975 MHz channel. This preserves the common equipment calibration and avoids charging for whip length or frequency a second time.
+
+A separate trace sampled the scan every 250 kHz at 41 frequencies. Relative to the long whip at 46 MHz, maximum discrepancies were 0.20 and 0.19 dB for the two curves. The maximum error in the gap between them fell from 7.39 to 0.22 dB. These numbers check interpolation of the printed curves. They cannot establish field accuracy. Body orientation in fig. 53 is a separate effect.
+
+At 46 MHz the calculated flat opening distance for two long whips stays at 5.71 km. With two short whips it changes from 1.43 to 2.21 km. Across the graph the predicted flat distances are 4.52–5.83 and 1.71–3.19 km. The short pair still exceeds the nominal wooded-terrain distance. A hard range limit would erase the channel effect and bypass the terrain calculation.
+
 ### Shared vehicle controls
 
 These checks used a local Workbench host and the actual Peer Tool owner in SliderDistance. The test-only M1025 had a two-dial VRC-family installation set to 5 W, a second single-dial fixed 25 W installation and one common wired crew circuit. This extra radio is a test fit. The shipped M1025 has one set. Native power and frequency changes were made on the remote owner. The test read both terminals on the authority and requested fresh owner-side readbacks.
