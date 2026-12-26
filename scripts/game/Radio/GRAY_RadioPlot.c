@@ -786,7 +786,10 @@ class GRAY_RadioPlot
 		Pair(125, "Free space", -path.Free);
 		Pair(150, "Terrain adjustment", path.Free - link.PathLoss);
 		Pair(175, "Antenna pair + extra losses", -link.PairDb - link.AntennaLoss - link.EfficiencyLoss);
-		Pair(200, "Polarization", -link.TiltLoss);
+		if (link.ElevationLoss > 0)
+			Pair(200, "Antenna elevation", -link.ElevationLoss);
+		else
+			Pair(200, "Polarization", -link.TiltLoss);
 		if (link.Clutter == GRAY_RadioCover.AUTO_RX)
 			Pair(225, GRAY_RadioCover.Label(link.AutoCover), -link.CoverLoss);
 		else

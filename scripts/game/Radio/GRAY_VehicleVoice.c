@@ -83,7 +83,7 @@ modded class SCR_VONEntryRadio
 		}
 		bool cargo;
 		GRAY_VehicleStation station = GRAY_VehicleStation.Connected(GetGame().GetPlayerController().GetControlledEntity(), cargo);
-		if (!station)
+		if (!station || station.CommonLine())
 			return;
 		int index = m_RadioTransceiver.GetFrequency() - GRAY_VehicleEndpoint.BASE;
 		index = Math.ClampInt(index + modifier, 0, GRAY_VehicleEndpoint.CHANNELS - 1);
@@ -107,7 +107,7 @@ modded class SCR_VONEntryRadio
 			else
 			{
 				SetChannelText("Intercom");
-				SetFrequencyTextOverwrite(GRAY_VehicleEndpoint.ChannelName(m_iFrequency));
+				SetFrequencyTextOverwrite(endpoint.LineName(m_iFrequency));
 			}
 		}
 		super.Update();

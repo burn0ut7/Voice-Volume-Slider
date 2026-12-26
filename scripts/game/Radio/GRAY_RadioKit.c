@@ -88,8 +88,14 @@ class GRAY_RadioKit
 	//------------------------------------------------------------------------------------------------
 	int Feed(int model, bool rack)
 	{
-		if (Socket > 0 && Socket <= GRAY_ERadioSocket.PRC117F_VHF)
-			return Socket;
+		if (Socket > 0 && Socket <= GRAY_ERadioSocket.AIRCRAFT)
+		{
+			// A portable connector alone cannot provide a hull or airframe.
+			if (rack || (Socket != GRAY_ERadioSocket.VEHICLE && Socket != GRAY_ERadioSocket.AIRCRAFT))
+				return Socket;
+		}
+		if (rack && GRAY_Antenna.Fits(GRAY_ERadioSocket.AIRCRAFT, Antenna))
+			return GRAY_ERadioSocket.AIRCRAFT;
 		if (!rack)
 		{
 			if (Model == GRAY_ERadioModel.PRC148_FM)
@@ -256,11 +262,10 @@ class GRAY_RadioKit
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
 		if (!endpoint || endpoint.m_bRack)
 			return GRAY_EIntercomSet.GENERIC;
-		bool cargo;
-		GRAY_VehicleStation station = GRAY_VehicleStation.Connected(endpoint.GetOwner().GetParent(), cargo);
-		if (station)
-			return station.IntercomSet;
-		return GRAY_EIntercomSet.GENERIC;
+		int crew = endpoint.CrewSet();
+		if (crew == GRAY_EIntercomSet.R124)
+			return GRAY_EIntercomSet.VEHICLE;
+		return crew;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -413,10 +418,10 @@ modded class SCR_RadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool GRAY_IsFlat(BaseTransceiver dial)
+	bool GRAY_IsFlat(BaseTransceiver dial = null)
 	{
-		int model;
-		return GRAY_Fit(dial, model) < 0;
+		// Issued whips are upright. The pose is shared by all dials.
+		return m_iGRAYSelected < 0 && !GRAY_Mast();
 	}
 
 	//------------------------------------------------------------------------------------------------

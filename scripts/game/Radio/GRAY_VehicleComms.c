@@ -11,12 +11,25 @@ enum GRAY_ERackInstallation
 	AMPLIFIED_FM_50W
 }
 
+// Only external antennas appear in the vehicle inspector. Share the catalog
+// codes so a choice resolves identically on an endpoint and its vehicle.
+enum GRAY_ERackAntenna
+{
+	STANDARD,
+	AS1729_VRC = GRAY_EAntenna.AS1729_VRC,
+	SECTIONAL_4M = GRAY_EAntenna.VEHICLE_4M,
+	LOW_PROFILE_190CM = GRAY_EAntenna.VEHICLE_LOW_PROFILE,
+	AIRCRAFT_BLADE_37CM = GRAY_EAntenna.AIRCRAFT_BLADE,
+	AIRCRAFT_WHIP_147CM = GRAY_EAntenna.AIRCRAFT_WHIP
+}
+
 // Local crew station. Wired intercom has no RF power, antenna or propagation.
 enum GRAY_EIntercomSet
 {
 	GENERIC,
 	VEHICLE,
-	AIRCRAFT
+	AIRCRAFT,
+	R124
 }
 
 [ComponentEditorProps(category: "Voice Slider", description: "Vehicle intercom and faction radio rack")]
@@ -29,7 +42,7 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("1", UIWidgets.CheckBox, "Issue an intercom headset to eligible occupants")]
 	bool Intercom;
 
-	[Attribute("0", UIWidgets.ComboBox, "Wired crew station. Generic keeps the six-channel party line. Vehicle and aircraft use crew headsets.", "", ParamEnumArray.FromEnum(GRAY_EIntercomSet))]
+	[Attribute("0", UIWidgets.ComboBox, "Generic has six selectable lines. Other stations share one crew circuit. R124 gives the driver intercom only.", "", ParamEnumArray.FromEnum(GRAY_EIntercomSet))]
 	int IntercomSet;
 
 	[Attribute("", UIWidgets.Auto, "Exact compartment object names for cargo seats serving as crew, e.g. Passenger_r01 or Commander. Applies to both services.")]
@@ -44,7 +57,7 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0", UIWidgets.EditBox, "Intercom range override in metres. Zero uses the selected radio.")]
 	int IntercomRange;
 
-	[Attribute("1", UIWidgets.Slider, "Initial intercom channel", "1 6 1")]
+	[Attribute("1", UIWidgets.Slider, "Crew circuit or starting channel on a generic station", "1 6 1")]
 	int InitialChannel;
 
 	[Attribute("1", UIWidgets.CheckBox, "Issue access to the vehicle faction radio")]
@@ -68,6 +81,9 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0", UIWidgets.ComboBox, "Installed radio and external antenna. An explicit kit on the rack endpoint takes priority.", "", ParamEnumArray.FromEnum(GRAY_ERackInstallation))]
 	int RackInstallation;
 
+	[Attribute("0", UIWidgets.ComboBox, "Optional replacement on this installation. Ground and aircraft mounts take different antennas. Unsupported choices keep the standard antenna.", "", ParamEnumArray.FromEnum(GRAY_ERackAntenna))]
+	int RackAntenna;
+
 	[Attribute("260", UIWidgets.EditBox, "Antenna base in cm above the vehicle origin (1 to 1000). Exclude the whip itself.")]
 	int RackMountCm;
 
@@ -88,6 +104,7 @@ class GRAY_VehicleStation
 	protected IEntity m_Owner;
 	protected int m_iMountCm = DEFAULT_MOUNT_CM;
 	protected int m_iInstallation;
+	protected int m_iRackAntenna;
 	bool Automatic;
 	bool Intercom;
 	int IntercomSet;
@@ -124,6 +141,7 @@ class GRAY_VehicleStation
 		RackRadio = settings.RackRadio;
 		RackRange = settings.RackRange;
 		m_iInstallation = settings.RackInstallation;
+		m_iRackAntenna = settings.RackAntenna;
 		m_iMountCm = MountCm(settings.RackMountCm);
 		ExternalIntercom = settings.ExternalIntercom;
 		ExternalRack = settings.ExternalRack;
@@ -182,6 +200,17 @@ class GRAY_VehicleStation
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected int Installed(int mw, int standard)
+	{
+		int feed = GRAY_ERadioSocket.VEHICLE;
+		if (m_iInstallation == GRAY_ERackInstallation.AIR_FM_10W)
+			feed = GRAY_ERadioSocket.AIRCRAFT;
+		if (GRAY_Antenna.Fits(feed, m_iRackAntenna))
+			return GRAY_RadioKit.Pack(mw, m_iRackAntenna);
+		return GRAY_RadioKit.Pack(mw, standard);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Use the closest existing receiver for each installation. The actual RF
 	//! output and antenna travel in the same fit as a carried radio.
 	int RackFit(BaseTransceiver dial, out int model)
@@ -192,21 +221,21 @@ class GRAY_VehicleStation
 			case GRAY_ERackInstallation.VRC12_HIGH_35W:
 				model = GRAY_RadioHardware.PRC77;
 				if (m_iInstallation == GRAY_ERackInstallation.VRC12_LOW_5W)
-					return GRAY_RadioKit.Pack(5000, GRAY_EAntenna.AS1729_VRC);
-				return GRAY_RadioKit.Pack(35000, GRAY_EAntenna.AS1729_VRC);
+					return Installed(5000, GRAY_EAntenna.AS1729_VRC);
+				return Installed(35000, GRAY_EAntenna.AS1729_VRC);
 			case GRAY_ERackInstallation.R123M_20W:
 				model = GRAY_RadioHardware.R107M;
-				return GRAY_RadioKit.Pack(20000, GRAY_EAntenna.VEHICLE_4M);
+				return Installed(20000, GRAY_EAntenna.VEHICLE_4M);
 			case GRAY_ERackInstallation.AMPLIFIED_FM_50W:
 				model = GRAY_RadioHardware.FM25;
-				return GRAY_RadioKit.Pack(50000, GRAY_EAntenna.VEHICLE_WHIP);
+				return Installed(50000, GRAY_EAntenna.VEHICLE_WHIP);
 		}
 		model = GRAY_RadioHardware.Resolve(dial);
 		if (m_iInstallation == GRAY_ERackInstallation.AIR_FM_10W)
-			return GRAY_RadioKit.Pack(10000, GRAY_EAntenna.AIRCRAFT_BLADE);
+			return Installed(10000, GRAY_EAntenna.AIRCRAFT_BLADE);
 		if (m_iInstallation == GRAY_ERackInstallation.MOBILE_5W)
-			return GRAY_RadioKit.Pack(5000, GRAY_EAntenna.VEHICLE_WHIP);
-		return GRAY_RadioKit.Default().Issued(model, true);
+			return Installed(5000, GRAY_EAntenna.VEHICLE_WHIP);
+		return Installed(GRAY_RadioHardware.Milliwatts(model), GRAY_EAntenna.VEHICLE_WHIP);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -314,6 +343,35 @@ class GRAY_VehicleStation
 		return wanted;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	bool CommonLine()
+	{
+		return IntercomSet != GRAY_EIntercomSet.GENERIC;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int CrewFrequency()
+	{
+		return GRAY_VehicleEndpoint.BASE + Math.ClampInt(InitialChannel, 1, GRAY_VehicleEndpoint.CHANNELS) - 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The R-124 driver's A-4 box is internal only. The commander and gunner
+	// use A-1 and A-2. Exterior jacks have their own authorization.
+	bool SeatRack(IEntity body, bool cargo)
+	{
+		if (!AllowsRack() || (cargo && !PassengerRack))
+			return false;
+		if (IntercomSet != GRAY_EIntercomSet.R124)
+			return true;
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
+		if (!access)
+			return false;
+		BaseCompartmentSlot seat = access.GetCompartment();
+		return seat && seat.GetOccupant() == body && seat.GetVehicle() == m_Owner && seat.GetType() != ECompartmentType.PILOT;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool AllowsIntercom()
 	{
 		return Intercom && GRAY_Features.Enabled(GRAY_Features.VEHICLE_INTERCOM);
@@ -387,6 +445,36 @@ class GRAY_VehicleEndpoint : ScriptComponent
 	[Attribute("0", UIWidgets.CheckBox, "Rack instead of intercom")]
 	bool m_bRack;
 
+	protected int m_iCrewSet = -1;
+
+	//------------------------------------------------------------------------------------------------
+	// The endpoint is destroyed on station change. Do not remember a
+	// placeholder if the parent arrives before the seat or exterior cable.
+	int CrewSet()
+	{
+		if (m_iCrewSet >= 0)
+			return m_iCrewSet;
+		bool cargo;
+		GRAY_VehicleStation station = GRAY_VehicleStation.Connected(GetOwner().GetParent(), cargo);
+		if (!station)
+			return GRAY_EIntercomSet.GENERIC;
+		m_iCrewSet = station.IntercomSet;
+		return m_iCrewSet;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string LineName(int frequency)
+	{
+		int crew = CrewSet();
+		if (crew == GRAY_EIntercomSet.AIRCRAFT)
+			return "ICS";
+		if (crew == GRAY_EIntercomSet.R124)
+			return "R-124";
+		if (crew == GRAY_EIntercomSet.VEHICLE)
+			return "Crew";
+		return ChannelName(frequency);
+	}
+
 	// Server spawns and replica arrivals both carry world coordinates.
 	// Anchor to the wearer before parenting, then convert to local once.
 	void AttachTo(IEntity body)
@@ -434,13 +522,15 @@ class GRAY_VehicleEndpoint : ScriptComponent
 			return false;
 		if (mic.GRAY_ExternalStation() == vehicle)
 		{
-			if (m_bRack && (!vehicle.AllowsExternalRack() || !mic.GRAY_ExternalRack()))
-				return false;
-			if (!m_bRack && !vehicle.AllowsExternalIntercom())
+			if (m_bRack)
+				return vehicle.AllowsExternalRack() && mic.GRAY_ExternalRack();
+			if (!vehicle.AllowsExternalIntercom())
 				return false;
 		}
 		if (m_bRack)
-			return vehicle.AllowsRack() && (!cargo || vehicle.PassengerRack);
+			return vehicle.SeatRack(body, cargo);
+		if (vehicle.CommonLine() && radio.GetTransceiver(0).GetFrequency() != vehicle.CrewFrequency())
+			return false;
 		return mic.GRAY_OnIntercom() && vehicle.AllowsIntercom() && (!cargo || vehicle.PassengerIntercom) && radio.GetEncryptionKey() == vehicle.IntercomKey();
 	}
 }
@@ -461,10 +551,16 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	// A crew member can have both a portable and a rack. Match the actual
 	// receiving radio before using the external mount for the rival path.
-	float GRAY_RivalHeight(RplId radio, IEntity listener, out vector position)
+	float GRAY_RivalHeight(RplId radio, IEntity listener, out vector position, out bool flat = false)
 	{
+		flat = false;
 		if (m_GRAYReceiver && radio == m_GRAYListenerId)
+		{
+			int model;
+			bool rack;
+			flat = m_GRAYReceiver.Fit(model, rack) < 0;
 			return m_GRAYReceiver.Antenna(position);
+		}
 		if (m_GRAYRack && m_GRAYRack.GetOwner())
 		{
 			RplComponent node = RplComponent.Cast(m_GRAYRack.GetOwner().FindComponent(RplComponent));
@@ -485,6 +581,8 @@ modded class SCR_PlayerController
 				position = GRAY_VehicleStation.RackBase(listener, mastCm).GetOrigin();
 				return mastCm * 0.01;
 			}
+			if (gadget)
+				flat = gadget.GRAY_IsFlat();
 		}
 		position = listener.GetOrigin();
 		return GRAY_FieldLink.Height(listener);
@@ -699,7 +797,7 @@ modded class SCR_PlayerController
 			return;
 		}
 		bool headset = station.AllowsIntercom() && (!cargo || station.PassengerIntercom);
-		bool rack = station.AllowsRack() && (!cargo || station.PassengerRack);
+		bool rack = station.SeatRack(body, cargo);
 		if (m_GRAYOutside)
 		{
 			headset = m_GRAYExternalIC != null;
@@ -719,8 +817,13 @@ modded class SCR_PlayerController
 		}
 		if (headset && !m_GRAYHeadset && now >= m_GRAYRetry)
 		{
-			int channel = Math.ClampInt(station.InitialChannel, 1, GRAY_VehicleEndpoint.CHANNELS);
-			m_GRAYHeadset = GRAY_IssueRadio(body, station.IntercomRadio, station.IntercomKey(), GRAY_VehicleEndpoint.BASE + channel - 1, station.IntercomRange, false);
+			m_GRAYHeadset = GRAY_IssueRadio(body, station.IntercomRadio, station.IntercomKey(), station.CrewFrequency(), station.IntercomRange, false);
+		}
+		if (m_GRAYHeadset && station.CommonLine())
+		{
+			BaseTransceiver line = m_GRAYHeadset.GetTransceiver(0);
+			if (line && line.GetFrequency() != station.CrewFrequency())
+				line.SetFrequency(station.CrewFrequency());
 		}
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
 		if (mic)

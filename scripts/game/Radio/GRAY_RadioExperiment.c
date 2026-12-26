@@ -162,6 +162,7 @@ class GRAY_RadioExperiment
 	// Optional calibrated bench pair. Power and artificial impairments stay adjustable.
 	bool Handsets;
 	float PairDb;
+	float ElevationLoss;
 	float ExcessLoss;
 	int Model;
 	bool Ridges;
@@ -283,6 +284,7 @@ class GRAY_RadioExperiment
 		Gain = Fade - AntennaLoss - EfficiencyLoss - TiltLoss - CoverLoss;
 		ExcessLoss = 0;
 		PairDb = 0;
+		ElevationLoss = 0;
 		if (Gameplay)
 		{
 			float txAGL = path.Source[1] - path.Ground[0];
@@ -294,8 +296,11 @@ class GRAY_RadioExperiment
 				int whip = GRAY_RadioKit.Aerial(0, GRAY_RadioHardware.PRC68, false);
 				PairDb = 2 * GRAY_Antenna.Loss(whip, mhz, false);
 				ExcessLoss += PairDb - GRAY_RadioHardware.PAIR_LOSS;
+				if (!Tilt)
+					ElevationLoss = GRAY_Antenna.Elevation(path);
 			}
 		}
+		Gain -= ElevationLoss;
 		Received = Power + Gain - PathLoss - ExcessLoss;
 		NoiseFloor = -110 + 10 * Noise;
 		if (Noise == 4)

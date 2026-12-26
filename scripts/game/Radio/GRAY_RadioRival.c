@@ -1,4 +1,4 @@
-// A scalar per foreign listener during one transmission. The full terrain arrays
+// A power and its elevation correction per foreign listener. The full terrain arrays
 // are scratch space shared by all cache misses on the server.
 class GRAY_RivalPath
 {
@@ -10,6 +10,7 @@ class GRAY_RivalPath
 	protected bool m_bCurved, m_bRack;
 	protected float m_fUntil;
 	protected float m_fPower;
+	protected float m_fElevation;
 
 	//------------------------------------------------------------------------------------------------
 	bool Matches(vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
@@ -22,16 +23,20 @@ class GRAY_RivalPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float Power()
+	float Power(bool receiverFlat = false)
 	{
+		// Share the path between receivers. Their antenna orientation can
+		// change without a new terrain read or a change to the wire format.
+		if (receiverFlat)
+			return m_fPower + m_fElevation;
 		return m_fPower;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
+	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0, bool receiverFlat = false)
 	{
 		if (Matches(a, b, tx, rx, freq, model, cover, now, rack, fit))
-			return m_fPower;
+			return Power(receiverFlat);
 
 		if (!s_Link)
 			s_Link = new GRAY_FieldLink();
@@ -44,8 +49,12 @@ class GRAY_RivalPath
 		// A different listener may have used this scratch path a metre away.
 		s_Link.Evaluate(world, a, b, tx, rx, GRAY_RadioCover.OUTSIDE, false, cover, true);
 		m_fUntil = 0;
-		if (!s_Link.Ready || s_Link.Path.PendingCover())
+		if (!s_Link.Ready)
 			return s_Link.ReceivedDbm;
+		m_fPower = s_Link.ReceivedDbm;
+		m_fElevation = s_Link.ElevationLoss;
+		if (s_Link.Path.PendingCover())
+			return Power(receiverFlat);
 
 		m_vFrom = a;
 		m_vTo = b;
@@ -61,8 +70,7 @@ class GRAY_RivalPath
 		m_bCurved = GRAY_RadioPath.Curved;
 		m_fBend = GRAY_RadioPath.Bend;
 		m_fUntil = now + 5000;
-		m_fPower = s_Link.ReceivedDbm;
-		return m_fPower;
+		return Power(receiverFlat);
 	}
 }
 
@@ -221,12 +229,13 @@ class GRAY_RivalReport
 			tuned = KHz;
 		GRAY_RivalPath path = Sender.GRAY_RivalPathFor(pc.GRAY_PathListener(radio));
 		vector position;
-		float ear = pc.GRAY_RivalHeight(radio, listener, position);
+		bool flat;
+		float ear = pc.GRAY_RivalHeight(radio, listener, position, flat);
 		if (path.Matches(Position, position, Height, ear, KHz, Model, Cover, Stamp, Rack, Fit))
 		{
 			if (GRAY_RadioWindow.Active)
 				GRAY_RadioWindow.Active.Cached++;
-			Sender.GRAY_RivalSent(pc, radio, index, tuned, path.Power() - held);
+			Sender.GRAY_RivalSent(pc, radio, index, tuned, path.Power(flat) - held);
 			return;
 		}
 
@@ -242,6 +251,7 @@ class GRAY_RivalReport
 		task.Held = held;
 		task.Position = position;
 		task.Height = ear;
+		task.ReceiverFlat = flat;
 		GRAY_RivalQueue.Get(listener.GetWorld()).Submit(task);
 	}
 }

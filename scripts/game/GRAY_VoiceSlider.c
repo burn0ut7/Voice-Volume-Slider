@@ -522,7 +522,7 @@ class Gray_VoiceSlider : ScriptComponent
 		string label = mhz + " MHz";
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_AdjustedRadio);
 		if (endpoint && !endpoint.m_bRack)
-			label = "Intercom " + GRAY_VehicleEndpoint.ChannelName(frequency);
+			label = "Intercom " + endpoint.LineName(frequency);
 		if (display)
 			display.ShowLevel(label, level, 10, (level * 10).ToString() + "%", RadioEar(m_AdjustedRadio), refresh);
 	}

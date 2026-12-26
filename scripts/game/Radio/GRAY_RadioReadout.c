@@ -196,6 +196,7 @@ class GRAY_RadioReadout
 		float flat = GRAY_Antenna.FlatLoss(row.TxAntenna) + GRAY_Antenna.FlatLoss(row.RxAntenna);
 		Step("Antennas on both radios", row.Antennas + flat, digital);
 		Step("Antenna laid flat", -flat, digital);
+		Step("Vertical antenna pattern", -row.ElevationLoss, digital);
 		float hills = row.TerrainLoss;
 		float height = open - row.ExcessLoss;
 		if (path.UseSite)

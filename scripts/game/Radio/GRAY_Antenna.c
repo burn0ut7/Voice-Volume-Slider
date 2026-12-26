@@ -12,7 +12,8 @@ enum GRAY_ERadioSocket
 	BNC,
 	TNC,
 	MBITR_TNC,
-	PRC117F_VHF
+	PRC117F_VHF,
+	AIRCRAFT
 }
 
 enum GRAY_EAntenna
@@ -41,7 +42,8 @@ enum GRAY_EAntenna
 	AS1729_VRC,
 	VEHICLE_4M,
 	VEHICLE_LOW_PROFILE,
-	AIRCRAFT_BLADE
+	AIRCRAFT_BLADE,
+	AIRCRAFT_WHIP
 }
 
 class GRAY_Antenna
@@ -77,18 +79,19 @@ class GRAY_Antenna
 		GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO,
 		GRAY_ERadioSocket.MBITR_TNC, GRAY_ERadioSocket.MBITR_TNC, GRAY_ERadioSocket.MBITR_TNC,
 		GRAY_ERadioSocket.PRC117F_VHF, GRAY_ERadioSocket.PRC117F_VHF,
-		GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE
+		GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE,
+		GRAY_ERadioSocket.AIRCRAFT, GRAY_ERadioSocket.AIRCRAFT
 	};
 	protected static const ref array<string> NAME = {
 		"Reference", "PRC-68 tape", "PRC-68 short", "AT-892", "AT-271", "R-148 whip", "R-107M whip",
 		"RF-10 1.5 m", "RF-10 0.5 m", "Rack 3 m", "BNC 1 m", "BNC 0.4 m", "TNC 1 m", "TNC 1.23 m",
 		"Reference", "Reference", "VHF 122 cm", "Wide 34 cm", "Dual 51 cm", "Blade 122 cm", "Whip 265 cm",
-		"AS-1729/VRC", "Rack 4 m", "Rack 1.9 m", "Air 37 cm"
+		"AS-1729/VRC", "Rack 4 m", "Rack 1.9 m", "Air 37 cm", "Air 147 cm"
 	};
 	// Zero length means the catalog supplies a response instead of the whip estimate.
 	protected static const ref array<int> LENGTH_CM = {
 		71, 71, 15, 91, 288, 150, 150, 150, 50, 300, 100, 40, 100, 123,
-		0, 0, 0, 0, 0, 122, 265, 300, 400, 0, 0
+		0, 0, 0, 0, 0, 122, 265, 300, 400, 0, 0, 147
 	};
 	protected static ref array<float> s_aShortfall;
 	protected static float s_fLastMHz = REFERENCE_MHZ;
@@ -256,6 +259,42 @@ class GRAY_Antenna
 				return Math.Lerp(9.5, 6, Math.Clamp((mhz - 42) / 34, 0, 1));
 		}
 		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Smooth the edge of the direct path and the near-field transition.
+	protected static float Blend(float t)
+	{
+		return t * t * (3 - 2 * t);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Two vertical short dipoles give cos^4(elevation) in power. Leave a
+	// diffuse component (12 dB direct to scattered power) to soften the
+	// overhead null. This is a direct-ray term, never a receiver noise loss.
+	static float Elevation(GRAY_RadioPath path)
+	{
+		float span = path.Distance;
+		float rise = Math.AbsFloat(path.Listener[1] - path.Source[1]);
+		if (span <= 2 || rise <= 0.02 * span)
+			return 0;
+		float weight = 1;
+		// A vertical shot has no terrain profile, even in clear air.
+		if (path.Step * path.Segments >= 2)
+		{
+			float gap = path.FresnelRatio;
+			if (path.UseSite)
+				gap = path.SiteRatio();
+			if (gap <= 0)
+				return 0;
+			if (gap < 0.6)
+				weight = Blend(gap / 0.6);
+		}
+		if (span < 10)
+			weight *= Blend((span - 2) * 0.125);
+		float sine = rise / span;
+		float transverse = 1 - sine * sine;
+		return -10 * weight * Math.Log10(0.059351 + 0.940649 * transverse * transverse);
 	}
 
 	//------------------------------------------------------------------------------------------------
