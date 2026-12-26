@@ -614,7 +614,16 @@ class GRAY_RadioPath
 			SmoothKnife = bent;
 		}
 		Cover(mhz);
-		Site = TerrainLoss() + SiteGround - local + Woods + Town + Submerged;
+		float hills = TerrainLoss();
+		// The host can ease what hills, woods and towns take. The smooth ground keeps its loss.
+		float kept = GRAY_Features.TerrainLoss();
+		if (kept < 1)
+		{
+			hills -= (1 - kept) * Math.Max(0, hills - Math.Max(0, SmoothKnife));
+			Woods *= kept;
+			Town *= kept;
+		}
+		Site = hills + SiteGround - local + Woods + Town + Submerged;
 	}
 
 	//------------------------------------------------------------------------------------------------

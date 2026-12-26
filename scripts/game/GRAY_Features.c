@@ -26,6 +26,8 @@ class GRAY_Features
 	static const int DEFAULT_BATCH_LIMIT = 64;
 	static const string FILE = "$profile:VoiceSliderServer.json";
 	static int BenchmarkSeconds;
+	// Read by the server only. Clients get the replicated copy.
+	static float ServerTerrainLoss = 1;
 
 	// Bit order matches the constants above. Only disabled options need replication.
 	protected static const ref array<string> NAMES = {
@@ -57,6 +59,15 @@ class GRAY_Features
 		return !mode || (mode.GRAY_DisabledFeatures() & feature) == 0;
 	}
 
+	// Share of the calculated hill, woods and town loss that calls keep, from 0 to 1.
+	static float TerrainLoss()
+	{
+		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
+		if (!mode)
+			return 1;
+		return mode.GRAY_TerrainLoss();
+	}
+
 	static int Load(string path)
 	{
 		int limit;
@@ -70,6 +81,7 @@ class GRAY_Features
 		GRAY_RivalMessage.Enabled = true;
 		GRAY_RivalMessage.Crowding = false;
 		BenchmarkSeconds = 0;
+		ServerTerrainLoss = 1;
 		if (!FileIO.FileExists(path))
 		{
 			JsonSaveContext defaults = new JsonSaveContext();
@@ -79,6 +91,7 @@ class GRAY_Features
 			defaults.WriteValue("RadioDeliveryMetres", 0);
 			defaults.WriteValue("RadioInterference", true);
 			defaults.WriteValue("RadioCrowding", false);
+			defaults.WriteValue("RadioTerrainLoss", 1.0);
 			defaults.WriteValue("RadioBenchmarkSeconds", 0);
 			if (!defaults.SaveToFile(path))
 				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using defaults.");
@@ -108,6 +121,9 @@ class GRAY_Features
 		if (json.ReadValue("RadioCrowding", crowding))
 			GRAY_RivalMessage.Crowding = crowding;
 		json.ReadValue("RadioBenchmarkSeconds", BenchmarkSeconds);
+		float terrain;
+		if (json.ReadValue("RadioTerrainLoss", terrain))
+			ServerTerrainLoss = Math.Clamp(terrain, 0, 1);
 
 		int disabled;
 		foreach (int index, string option : NAMES)
@@ -147,6 +163,9 @@ modded class SCR_BaseGameMode
 	[RplProp()]
 	protected int m_GRAYDisabledFeatures = GRAY_Features.DEFAULT_OFF;
 
+	[RplProp()]
+	protected float m_fGRAYTerrainLoss = 1;
+
 	// One authority-only budget for the whole mission, before radio fan-out.
 	protected int m_GRAYBatchLimit = GRAY_Features.DEFAULT_BATCH_LIMIT;
 	protected ref GRAY_RelayDispatch m_GRAYServerBudget;
@@ -157,6 +176,11 @@ modded class SCR_BaseGameMode
 		if (!m_GRAYServerBudget)
 			m_GRAYServerBudget = new GRAY_RelayDispatch();
 		return m_GRAYServerBudget.AdmitDispatch(now, m_GRAYBatchLimit, sender);
+	}
+
+	float GRAY_TerrainLoss()
+	{
+		return m_fGRAYTerrainLoss;
 	}
 
 	int GRAY_DisabledFeatures()
@@ -174,12 +198,13 @@ modded class SCR_BaseGameMode
 			return;
 
 		m_GRAYDisabledFeatures = GRAY_Features.LoadPolicy(GRAY_Features.FILE, m_GRAYBatchLimit);
+		m_fGRAYTerrainLoss = GRAY_Features.ServerTerrainLoss;
 		if (GRAY_Features.BenchmarkSeconds > 0)
 		{
 			m_GRAYRadioBenchmark = new GRAY_RadioBenchmark();
 			m_GRAYRadioBenchmark.Start(this, GRAY_Features.BenchmarkSeconds);
 		}
-		if (m_GRAYDisabledFeatures != GRAY_Features.DEFAULT_OFF)
+		if (m_GRAYDisabledFeatures != GRAY_Features.DEFAULT_OFF || m_fGRAYTerrainLoss < 1)
 			Replication.BumpMe();
 	}
 }

@@ -32,6 +32,8 @@ Babel and RealisticVehicleLoss default to false. All other switches default to t
 
 `RadioInterference` is server-only and on by default. Players on the same frequency with another faction's key disturb calls. See [other transmitters](RADIO-PROPAGATION.md#other-transmitters).
 
+`RadioTerrainLoss` runs from 0 to 1, default 1. Lower values ease what hills, woods and towns take. See [terrain loss setting](RADIO-PROPAGATION.md#terrain-loss-setting).
+
 `RadioBenchmarkSeconds` is a server-only interval. It defaults to 0 (off). Use 10 for a [live server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) in `$profile:RadioServerV1.csv`.
 
 Spectator support remains opt-in through the game mode. To leave only ear controls enabled among the radio adjustment controls, set `TransceiverVolume` to false and leave `EarRouting` enabled. To disable all Slider volume and ear adjustments, set both `VolumeControls` and `EarRouting` to false.

@@ -85,17 +85,26 @@ A listener uses the replicated body whenever available. Otherwise it advances th
 4. Quality is SINAD divided by 30 dB, the cleanest audio the RF-10 manual specifies.
 5. [EN 300 086](https://www.etsi.org/deliver/etsi_en/300001_300099/300086/02.01.02_60/en_300086v020102p.pdf) allows a rival 8 dB weaker to pull SINAD down to 14 dB. Equal strength leaves 0.23.
 
-**Whips** — The 1.5 m carried whip anchors the loss fit at 10.9 dB. The table below uses issued hardware.
+**Whips** — Published ranges on flat ground set each whip's loss. Two manuals agree on the 1.5 m whip: the RF-10's 5 km needs 8.6 dB and the R-148's 6 km needs 8.3 dB. All 1.5 m whips use 8.3 dB. The PRC-77 tape uses 11 dB, from its 3 miles. The PRC-68 tape stays at 17.4 dB, because it already passes its published range. Where sources are unsure, radios get the stronger end.
 
 | Set, 46 MHz, flat ground | Perfect to | Opens to | Published |
 | --- | ---: | ---: | ---: |
 | PRC-68 | 1.6 km | 2.2 km | 1.6 km, long antenna |
-| PRC-77 | 2.2 km | 3.2 km | 3 miles (4.8 km), 3 ft tape on the PRC-25 |
-| RF-10 | 2.4 km | 4.1 km | 5 km, moderately hilly and wooded |
-| R-148 | 1.6 km | 4.5 km | at least 6 km, average relief and woods |
-| R-107M | 2.4 km | 6.7 km | [Manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) lists several installations. The 6 km figure is for a shielded vehicle. |
+| PRC-77 | 3.4 km | 4.8 km | 3 miles (4.8 km), 3 ft tape on the PRC-25 |
+| RF-10 | 3.0 km | 5.1 km | 5 km, moderately hilly and wooded |
+| R-148 | 2.2 km | 6.0 km | at least 6 km, average relief and woods |
+| R-107M | 3.3 km | 8.9 km | [Manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) lists several installations. The 6 km figure is for a shielded vehicle. |
 
-**Readable range by place**, 25 December 2026. Readable means 10 dB SINAD, or the set's own squelch level. The PRC-77, RF-10 and PRC-68 stop there anyway.
+**Share of calls that open on Everon**, both standing, 46 MHz, 300 random land pairs per distance in the Three ridges model:
+
+| Distance | PRC-68 | PRC-77 | R-148 | R-107M | RF-10 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 500 m | 96% | 99% | 100% | 100% | 99% |
+| 1 km | 65% | 90% | 94% | 99% | 91% |
+| 2 km | 34% | 65% | 71% | 81% | 66% |
+| 3 km | 28% | 49% | 53% | 66% | 50% |
+
+**Readable range by place**, 25 December 2026, before the whips were matched to published ranges. Only the PRC-68 row still holds. The other sets now reach further. Readable means 10 dB SINAD, or the set's own squelch level. The PRC-77, RF-10 and PRC-68 stop there anyway.
 
 | Set | Flat | Everon hills, half of paths | Dense town, both outdoors | One in a house or office with windows | One in a heavy building with few windows |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -173,6 +182,19 @@ These examples illustrate inputs. The [Army manual, §§8-97 to 8-100](https://r
 
 **Length estimate.** The [short dipole approximation](https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electro-Optics/Book%3A_Electromagnetics_II_%28Ellingson%29/10%3A_Antennas/10.06%3A_Impedance_of_the_Electrically-Short_Dipole) motivates scaling with squared length relative to wavelength. It describes radiation resistance. At 46 MHz a quarter wavelength is about 163 cm. Loading can make a shorter whip electrically resonant. Actual gain also depends on losses, tuning and direction. For gameplay, scale cm by MHz / 46 and limit the result to 1–300. Per-end loss is `min(40, 10.9 + 20 log10(150 / scaled_cm))` dB. This reproduces the reference 150 cm portable and 300 cm rack at 46 MHz. The cap prevents unlimited gain from longer elements. No extra terrain height is applied. An installed gain uses its negative as loss and stays constant across frequencies. See [test results](RADIO-EXPERIMENTS.md#custom-whips-and-fm-presets).
 
+#### Terrain loss setting
+
+`RadioTerrainLoss` in `$profile:VoiceSliderServer.json` runs from 0 to 1 and defaults to 1, the full calculated loss. It scales what hills, woods and towns take. Distance, antenna height, water, rooms and vehicles are unchanged. The server shares it with every player. Restart the mission after changing it.
+
+Share of calls that open between two PRC-68s on the same 300 Everon pairs per distance:
+
+| Distance | 1 | 0.5 | 0 |
+| ---: | ---: | ---: | ---: |
+| 500 m | 96% | 100% | 100% |
+| 1 km | 65% | 90% | 100% |
+| 2 km | 34% | 69% | 100% |
+| 3 km | 28% | 55% | 93% |
+
 #### Vehicle loss setting
 
 `RealisticVehicleLoss` in `$profile:VoiceSliderServer.json` is `false` by default. The server shares it with every player. Restart the mission after changing it. Add the key by hand to a file made before this option existed.
@@ -217,7 +239,7 @@ Loss along flat ground follows the ground wave between two low vertical antennas
 
 `h` is each antenna's height above the smoothed ground, `g` the surface wave height and `λ` the wavelength. Nothing in it is fitted. It replaced a curve set from ACRE2's range guide. See [the check](RADIO-EXPERIMENTS.md#ground-wave).
 
-The loss of the whips themselves is still a fit: 10.9 dB for a 1.5 m carried whip, placed between the published ranges of the PRC-68 and RF-10.
+The loss of the whips themselves comes from [published ranges](#radio-hardware): 8.3 dB for a 1.5 m carried whip.
 
 The code carries 28.3 dB for a reference pair of whips. Live links replace it with the two sets' own, so it cancels out. These distances do not set or enlarge Reforger's transport limit. R-148 and AN/PRC-148 are distinct sets.
 

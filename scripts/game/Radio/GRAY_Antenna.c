@@ -169,6 +169,11 @@ class GRAY_Antenna
 			foreach (float length : LENGTH)
 				s_aLoss.Insert(GRAY_RadioHardware.WHIP_LOSS + 20 * Math.Log10(1.5 / length));
 
+			// The PRC-68 already passes its published 1.6 km, so length does not make it stronger.
+			s_aLoss[GRAY_EAntenna.PRC68_TAPE] = 17.4;
+			s_aLoss[GRAY_EAntenna.AUTO] = 17.4;
+			// Published 3 miles on flat ground with this whip.
+			s_aLoss[GRAY_EAntenna.PRC77_AT892] = 11;
 			// 300 m vs 1,600 m, two equal ends on the 40 dB/decade ground wave.
 			s_aLoss[GRAY_EAntenna.PRC68_SHORT] = s_aLoss[GRAY_EAntenna.PRC68_TAPE] + 20 * Math.Log10(1600.0 / 300);
 			// Same pair of whips as the PRC-25. Its planning distances were 3 and 5 miles.
