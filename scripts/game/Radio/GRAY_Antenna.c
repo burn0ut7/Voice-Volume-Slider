@@ -170,12 +170,18 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Average-ground horizontal penalty at 46 MHz. Keep the same cost on every channel.
-	static float FlatLoss(int id)
+	// Polarization belongs to the pair, not to either antenna's efficiency.
+	// Both flat assumes parallel whips broadside. One flat uses the median
+	// cross-polar discrimination estimate. Interpolate in log frequency from
+	// ITU-R P.1406 §5.1.1 (35 MHz) to the NTIA Colorado data (101.5 MHz).
+	static float PairPattern(bool txFlat, bool rxFlat, float uprightLoss, float mhz)
 	{
-		if (id < FLAT)
+		if (!txFlat && !rxFlat)
+			return uprightLoss;
+		if (txFlat && rxFlat)
 			return 0;
-		return 12.09453;
+		// (18 - 12.3) / log10(101.5 / 35)
+		return 18 - 12.327043 * Math.Log10(Math.Clamp(mhz, 35, 101.5) / 35);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -351,7 +357,7 @@ class GRAY_Antenna
 	static float Loss(int id, float mhz, bool rack = false)
 	{
 		if (id >= FLAT)
-			return Loss(id - FLAT, mhz, rack) + FlatLoss(id);
+			id -= FLAT;
 		if (Installed(id))
 			return (ZERO_DBI - id) * 0.1;
 		int cm = LENGTH_CM[0];

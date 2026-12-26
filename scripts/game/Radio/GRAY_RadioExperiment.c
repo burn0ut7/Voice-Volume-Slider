@@ -271,6 +271,8 @@ class GRAY_RadioExperiment
 		}
 		float tilt[4] = {0, 3.01, 6.02, 18};
 		TiltLoss = tilt[Tilt];
+		if (Gameplay && Handsets && Tilt == 3)
+			TiltLoss = GRAY_Antenna.PairPattern(false, true, 0, mhz);
 		float losses[5] = {0, 4, 8, 14, 24};
 		if (Clutter != GRAY_RadioCover.AUTO_RX)
 			CoverLoss = losses[Clutter];

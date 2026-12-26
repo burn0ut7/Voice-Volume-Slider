@@ -1,4 +1,4 @@
-// A power and its elevation correction per foreign listener. The full terrain arrays
+// A power and its antenna pattern per foreign listener. The full terrain arrays
 // are scratch space shared by all cache misses on the server.
 class GRAY_RivalPath
 {
@@ -10,7 +10,7 @@ class GRAY_RivalPath
 	protected bool m_bCurved, m_bRack;
 	protected float m_fUntil;
 	protected float m_fPower;
-	protected float m_fElevation;
+	protected float m_fPattern;
 
 	//------------------------------------------------------------------------------------------------
 	bool Matches(vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
@@ -28,7 +28,7 @@ class GRAY_RivalPath
 		// Share the path between receivers. Their antenna orientation can
 		// change without a new terrain read or a change to the wire format.
 		if (receiverFlat)
-			return m_fPower + m_fElevation;
+			return m_fPower + m_fPattern - GRAY_Antenna.PairPattern(m_iFit < 0, true, 0, m_iFreq * 0.001);
 		return m_fPower;
 	}
 
@@ -52,7 +52,11 @@ class GRAY_RivalPath
 		if (!s_Link.Ready)
 			return s_Link.ReceivedDbm;
 		m_fPower = s_Link.ReceivedDbm;
-		m_fElevation = s_Link.ElevationLoss;
+		m_fPattern = s_Link.ElevationLoss;
+		// A provisional path still needs the current transmitter axis and
+		// frequency. Only a finished path gets a positive cache lifetime.
+		m_iFit = fit;
+		m_iFreq = freq;
 		if (s_Link.Path.PendingCover())
 			return Power(receiverFlat);
 
@@ -60,9 +64,7 @@ class GRAY_RivalPath
 		m_vTo = b;
 		m_fTx = tx;
 		m_fRx = rx;
-		m_iFreq = freq;
 		m_iSet = model;
-		m_iFit = fit;
 		m_bRack = rack;
 		m_iCover = cover;
 		m_iTerrain = GRAY_FieldLink.Model;
@@ -319,7 +321,7 @@ modded class SCR_PlayerController
 	{
 		float mhz = freq * 0.001;
 		float incident = dbm + GRAY_Antenna.Loss(0, mhz);
-		if (incident - GRAY_Antenna.MAX_LOSS - GRAY_Antenna.FlatLoss(GRAY_Antenna.FLAT) >= GRAY_RivalMessage.FAINT)
+		if (incident - GRAY_Antenna.MAX_LOSS >= GRAY_RivalMessage.FAINT)
 			return true;
 		if (incident - GRAY_Antenna.MIN_LOSS < GRAY_RivalMessage.FAINT)
 			return false;

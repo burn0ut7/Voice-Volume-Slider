@@ -98,6 +98,8 @@ class GRAY_FieldLink
 	int RxAntenna;
 	float TxLoss;
 	float RxLoss;
+	// Applied pair loss. Crossed antennas use discrimination in place of
+	// the vertical pattern. It does not attenuate diffuse external noise.
 	float ElevationLoss;
 	protected float m_fUprightLoss;
 	bool TxRack;
@@ -316,10 +318,7 @@ class GRAY_FieldLink
 		TxLoss = GRAY_Antenna.Loss(TxAntenna, TunedMHz, TxRack);
 		RxLoss = GRAY_Antenna.Loss(RxAntenna, TunedMHz, RxRack);
 		Antennas = GRAY_RadioHardware.PAIR_LOSS - TxLoss - RxLoss;
-		// A horizontal whip already carries its polarization penalty.
-		ElevationLoss = 0;
-		if (TxFit >= 0 && RxFit >= 0)
-			ElevationLoss = m_fUprightLoss;
+		ElevationLoss = GRAY_Antenna.PairPattern(TxFit < 0, RxFit < 0, m_fUprightLoss, TunedMHz);
 		Base = GRAY_RadioHardware.Thermal(RxModel) + GRAY_RadioRealism.Usual(TunedMHz, RxModel, RxRack, RxLoss);
 		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) + Antennas - Path.Free - ExcessLoss - TerrainLoss - BuildingLoss - ElevationLoss;
 		Ready = true;
