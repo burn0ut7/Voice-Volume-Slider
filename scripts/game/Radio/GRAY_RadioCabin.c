@@ -87,10 +87,13 @@ class GRAY_RadioCabin
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool TurnedOut(IEntity body)
+	static bool Seated(IEntity body)
 	{
 		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
-		return access && access.GetCompartment() && access.GetCompartment().IsOccupantTurnedOut();
+		if (!access)
+			return false;
+		BaseCompartmentSlot seat = access.GetCompartment();
+		return seat && seat.GetOccupant() == body && seat.GetVehicle() && !seat.IsOccupantTurnedOut();
 	}
 
 	//------------------------------------------------------------------------------------------------

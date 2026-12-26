@@ -152,6 +152,9 @@ class GRAY_FieldLink
 			return 0.2;
 		if (!soldier || !soldier.GetCharacterController())
 			return 1.5;
+		// The seated character origin follows the seat, not the ground.
+		if (GRAY_RadioCabin.Seated(body))
+			return GRAY_RadioCabin.HEAD;
 		int stance = soldier.GetCharacterController().GetStance();
 		if (stance == ECharacterStance.PRONE)
 			return 0.38;

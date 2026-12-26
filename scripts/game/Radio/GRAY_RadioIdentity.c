@@ -96,6 +96,16 @@ class GRAY_HardwareHint
 	// Use the remaining positive bits for the receiving dial on the wire.
 	static const int INDEX_SHIFT = 19;
 	static const int POSE_MASK = (1 << INDEX_SHIFT) - 1;
+	// Unused combination of prone and crouch. The rack still owns all ten mount bits.
+	static const int SEATED = 128 | 256;
+
+	//------------------------------------------------------------------------------------------------
+	static bool Immersed(BaseWorld world, vector at, float height)
+	{
+		int water;
+		float surface = GRAY_RadioPath.Surface(world, at[0], at[2], water);
+		return water != 0 && at[1] + height < surface - GRAY_RadioPath.SWELL;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	static int Pack(int model, bool rack, int cover, float height, int mountCm = 0)
@@ -110,7 +120,9 @@ class GRAY_HardwareHint
 		}
 		int state = model | (kind << 4);
 		int loss = GRAY_RadioCover.Vehicle(cover);
-		if (loss > 0)
+		if (height == GRAY_RadioCabin.HEAD && (kind == GRAY_RadioCover.ROOF || kind == GRAY_RadioCover.EXPOSED))
+			state |= SEATED | (loss << 9);
+		else if (loss > 0)
 			state |= 256 | (loss << 9);
 		else if (height < 0.5)
 			state |= 128;
@@ -160,7 +172,9 @@ class GRAY_HardwareHint
 			if (TxCover == GRAY_RadioCover.ROOF)
 				TxCover = GRAY_RadioCover.Inside(body);
 			Height = 1.5;
-			if (equipment & 128)
+			if ((equipment & SEATED) == SEATED)
+				Height = GRAY_RadioCabin.HEAD;
+			else if (equipment & 128)
 				Height = 0.38;
 			else if (equipment & 256)
 				Height = 1.05;
@@ -207,13 +221,20 @@ class GRAY_HardwareHint
 	vector Motion(float now)
 	{
 		vector position = Predict(now);
-		if (!m_bGroundKnown || !m_iWater || m_fGround < -2)
+		if (!m_bGroundKnown || !m_iWater)
 			return position;
 		float origin = m_vPosition[1];
 		float floor = origin - Math.Max(0, m_fGround);
-		position[1] = Math.Max(position[1], floor);
-		float age = Math.Min(now - Sampled, HORIZON);
-		if (age <= BLEND || m_fGround > 2)
+		if (m_fGround > 2)
+		{
+			position[1] = Math.Max(position[1], floor);
+			return position;
+		}
+		// An actual dunk or recovery overrides the previous extrapolation.
+		// The hull origin can be well underwater while a roof mast stays dry.
+		float age = Math.Clamp(now - Sampled, 0, HORIZON);
+		position[1] = Math.Max(origin + Velocity[1] * age * 0.001, floor);
+		if (age <= BLEND || m_fGround + Height < -GRAY_RadioPath.SWELL)
 			return position;
 		float climb = Velocity[1] * (0.002 * BLEND / GRAY_RadioPath.SWELL) - 1;
 		float share = Math.Clamp(climb, BLEND / age, 1);
@@ -247,7 +268,8 @@ modded class SCR_VoNComponent
 	protected float m_GRAYSentAt;
 	protected int m_GRAYReportedKHz;
 	protected int m_iGRAYReportedFit;
-	protected bool m_bGRAYReportedOut;
+	protected bool m_bGRAYReportedWet;
+	protected float m_fGRAYReportedHeight;
 	protected vector m_vGRAYOrigin;
 	protected vector m_vGRAYSpeed;
 	protected float m_fGRAYKeyed;
@@ -283,18 +305,29 @@ modded class SCR_VoNComponent
 		bool rack;
 		int fit = GRAY_RadioKit.Read(transmitter, model, rack);
 		IEntity anchor = body;
+		float height;
 		if (rack)
-			anchor = GRAY_VehicleStation.RackBase(body);
+		{
+			int mount;
+			anchor = GRAY_VehicleStation.RackBase(body, mount);
+			height = mount * 0.01;
+		}
+		else
+			height = GRAY_FieldLink.Height(body);
 		vector at = anchor.GetOrigin();
 		vector speed = GRAY_HardwareHint.Speed(anchor);
-		// Turning out or ducking changes the signal at once.
-		bool turned = GRAY_RadioCabin.TurnedOut(body);
-		if (same && fit == m_iGRAYReportedFit && turned == m_bGRAYReportedOut && !GRAY_HardwareHint.Report(now - m_GRAYSentAt, m_vGRAYOrigin, m_vGRAYSpeed, at, speed))
+		// A wave or seat change can cross the waterline without moving
+		// three metres. Use the existing rate-limited report at either edge.
+		bool wet = m_bGRAYReportedWet;
+		if (!same || at != m_vGRAYOrigin || height != m_fGRAYReportedHeight)
+			wet = GRAY_HardwareHint.Immersed(body.GetWorld(), at, height);
+		if (same && fit == m_iGRAYReportedFit && wet == m_bGRAYReportedWet && height == m_fGRAYReportedHeight && !GRAY_HardwareHint.Report(now - m_GRAYSentAt, m_vGRAYOrigin, m_vGRAYSpeed, at, speed))
 			return;
 		m_GRAYPublished = transmitter;
 		m_GRAYReportedKHz = freq;
 		m_iGRAYReportedFit = fit;
-		m_bGRAYReportedOut = turned;
+		m_bGRAYReportedWet = wet;
+		m_fGRAYReportedHeight = height;
 		m_GRAYSentAt = now;
 		m_vGRAYOrigin = at;
 		m_vGRAYSpeed = speed;
