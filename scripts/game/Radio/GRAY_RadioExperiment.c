@@ -9,14 +9,9 @@ class GRAY_RadioCover : InteriorRequestCallback
 	static const int ROOF = 3;
 	static const int EXPOSED = 4;
 	static const int UNKNOWN = 5;
-	// A room under a heavy ceiling in a big building. Sent in three bits, so 7 is the last free value.
-	static const int LARGE = 6;
-	// Shorter side of a big building, in metres.
-	static const float BIG = 14;
 	// Walls needed around a synchronous transmitter probe to count as a room.
 	static const int WALLS = 6;
 	int State;
-	protected int m_iInside = ROOM;
 
 	//------------------------------------------------------------------------------------------------
 	void Probe(IEntity body, vector antenna, bool immediate = false)
@@ -44,7 +39,7 @@ class GRAY_RadioCover : InteriorRequestCallback
 		{
 			State = OUTSIDE;
 			if (Walls(world, antenna, body) >= WALLS)
-				State = Inside(world, antenna, body);
+				State = ROOM;
 			return;
 		}
 		SoundWorld sound = world.GetSoundWorld();
@@ -53,40 +48,7 @@ class GRAY_RadioCover : InteriorRequestCallback
 			State = UNKNOWN;
 			return;
 		}
-		m_iInside = Inside(world, antenna, body);
 		sound.CalculateInterirorAt(antenna, this);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	// ROOM or LARGE for a point already known to be indoors. Needs no list of buildings, so it works on
-	// any map. See RADIO-EXPERIMENTS.md#large-buildings.
-	static int Inside(BaseWorld world, vector at, IEntity body = null)
-	{
-		TraceParam ray = new TraceParam();
-		ray.Start = at;
-		ray.End = at + "0 20 0";
-		ray.Flags = TraceFlags.ENTS;
-		ray.LayerMask = EPhysicsLayerPresets.Projectile;
-		ray.Exclude = body;
-		if (world.TraceMove(ray, null) >= 1)
-			return ROOM;
-		IEntity house = House(ray.TraceEnt);
-		GameMaterial ceiling = ray.SurfaceProps;
-		if (!house || !ceiling)
-			return ROOM;
-		vector low, high;
-		house.GetBounds(low, high);
-		if (Math.Min(high[0] - low[0], high[2] - low[2]) < BIG)
-			return ROOM;
-		string name = ceiling.GetName();
-		name.ToLower();
-		array<string> heavy = {"concrete", "brick", "stone", "asphalt", "soil"};
-		foreach (string word : heavy)
-		{
-			if (name.Contains(word))
-				return LARGE;
-		}
-		return ROOM;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -118,7 +80,7 @@ class GRAY_RadioCover : InteriorRequestCallback
 
 	//------------------------------------------------------------------------------------------------
 	// Doors, windows and roof parts are children of their building.
-	protected static IEntity House(IEntity hit)
+	static IEntity House(IEntity hit)
 	{
 		IEntity house;
 		while (hit)
@@ -156,13 +118,13 @@ class GRAY_RadioCover : InteriorRequestCallback
 	{
 		State = OUTSIDE;
 		if (interior >= 0.5)
-			State = m_iInside;
+			State = ROOM;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	static string Label(int state)
 	{
-		string names[7] = {"Pending", "Outdoors", "Room", "Vehicle roof", "Exposed seat", "Unavailable", "Large building"};
+		string names[6] = {"Pending", "Outdoors", "Room", "Vehicle roof", "Exposed seat", "Unavailable"};
 		return "Auto RX   /   " + names[state];
 	}
 }
@@ -297,8 +259,6 @@ class GRAY_RadioExperiment
 			CoverLoss = 0;
 			if (!survey && AutoCover == GRAY_RadioCover.ROOM)
 				CoverLoss = losses[3];
-			if (!survey && AutoCover == GRAY_RadioCover.LARGE)
-				CoverLoss = losses[4];
 			if (!survey && AutoCover == GRAY_RadioCover.ROOF)
 				CoverLoss = losses[2];
 		}
@@ -312,7 +272,7 @@ class GRAY_RadioExperiment
 		{
 			float txAGL = path.Source[1] - path.Ground[0];
 			float rxAGL = path.Listener[1] - path.Ground[path.Segments];
-			ExcessLoss = GRAY_RadioHardware.Excess(path.Distance, GRAY_RadioHardware.HeightGain(mhz, txAGL, rxAGL));
+			ExcessLoss = GRAY_RadioHardware.GroundWave(mhz, path.Distance, txAGL, rxAGL);
 		}
 		Received = Power + Gain - PathLoss - ExcessLoss;
 		NoiseFloor = -110 + 10 * Noise;

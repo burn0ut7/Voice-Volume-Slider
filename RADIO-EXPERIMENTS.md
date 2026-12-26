@@ -399,6 +399,30 @@ Fitted on Everon alone, the term cut the Kunar bias from +5.0 to +1.1 dB. Fitted
 
 **Open** — Errors now lean slightly toward hearing calls that should be silent. Single paths still miss by about 7 dB. Paths over 3.5 km were not solved. No field measurement.
 
+#### Ground wave
+
+25 December 2026. The old distance curve was a line through ACRE2's range guide. It was compared with Norton's exact ground wave over flat average ground, for antennas from 0.38 to 100 m and 30 to 80 MHz.
+
+| Loss over free space, 46 MHz, antennas left out | 500 m | 1.5 km | 3.25 km | 8 km |
+| --- | ---: | ---: | ---: | ---: |
+| Exact, both standing | 22.8 dB | 32.3 dB | 39.0 dB | 46.8 dB |
+| Old curve | 26.6 dB | 33.7 dB | 38.8 dB | 44.6 dB |
+| New formula | 22.4 dB | 31.9 dB | 38.7 dB | 46.5 dB |
+
+The old curve met the exact answer at its 3.25 km anchor and drifted either side. It was up to 12 dB off for a prone player, because its height rule was meant for taller antennas.
+
+Checked on the 872 solved paths of [Steep ground](#steep-ground), with the hill constants left alone:
+
+| | Old curve | Ground wave |
+| --- | ---: | ---: |
+| RMS error | 6.8 dB | 6.0 dB |
+| Mean error, Everon under 1 km / 1.5 to 3.5 km | +0.1 / -2.5 dB | -0.3 / -1.1 dB |
+| Mean error, Kunar under 1 km / 1.5 to 3.5 km | +1.5 / +1.4 dB | +0.3 / +0.1 dB |
+| Silent, should be heard | 24 | 21 |
+| Heard, should be silent | 50 | 49 |
+
+The solved level was tied to the old curve at 3.25 km, where the two formulas agree, so the tie favors neither. Height no longer makes up for a short whip: two aircraft lose about 20 dB against the old curve. There is still no field measurement.
+
 #### Towns and rooms
 
 25 December 2026. Real roof heights were traced on a 2 m grid around 160 outdoor points near buildings on Everon, and around 160 each on Mogadishu and Chernarus. Each roof was treated as a screen the wave can pass over or round (ITU-R P.526 finite-width screen) at 46 MHz, from eight directions.
@@ -421,28 +445,41 @@ A dense street of three or four storeys would lose more, around 10 dB at VHF. Re
 - [NTIA 92-155](https://its.ntia.gov/publications/download/92-155.pdf) lists 2 to 5 dB for a brick wall at 30 MHz.
 - It lists 5 dB just inside and 16 dB deep inside telephone exchanges at 70 MHz, and about 24 dB on the main floor of large New York buildings at 35 MHz.
 
-One value cannot cover both a cottage and a concrete block, so large buildings have their own.
+One value cannot cover both a cottage and a concrete block. A size rule with 18 dB for large buildings was tried and replaced by the walls below.
 
-#### Large buildings
+#### Walls
 
-25 December 2026. A room costs 18 dB instead of 10 when both are true:
+25 December 2026. When the game says a player is indoors, 32 rays leave the antenna in all directions above the horizon. Each adds up the loss of every building surface it crosses. The rays are averaged as power, because a 6 m wave gets in by the easiest side. There is no list of buildings and no size rule.
 
-- The first thing overhead is concrete, brick, stone, asphalt or soil.
-- The building's shorter side is at least 14 m.
+| Surface, from the game's material | Loss per crossing at 46 MHz | Basis |
+| --- | ---: | --- |
+| Concrete, 0.2 m with steel bars | 17.4 dB | Bar grid, 12 mm bars every 250 mm, plus P.2040 absorption. A [laboratory paper](https://www.mdpi.com/2076-3417/16/14/7291) search listing gave about 16 dB. |
+| Brick, stone, tile, 0.3 m | 3.6 dB | P.2040. NTIA 92-155 lists 2 to 5 dB at 30 MHz. |
+| Soil, 1 m | 2.1 dB | Average ground |
+| Wood, glass, roof tiles | about 0 dB | P.2040 for wood. Glass and roof tiles are assumed clear. |
+| Sheet metal | opaque | Capped at 40 dB |
 
-It reads the building itself, so no map needs setup. The size, the 18 dB and the 30 dB cap for both ends together are judgment. 18 dB sits between the 16 dB deep inside telephone exchanges and the 24 dB on New York main floors listed above.
+The [P.2040 constants](https://www.mathworks.com/help/antenna/ref/buildingmaterialpermittivity.html) for brick and concrete are stated from 1 GHz up, so 46 MHz is an extrapolation. Thicknesses and bar spacing are typical values, not read from the model.
 
-Rooms were sampled in one building of every type at least 6 m wide.
+| Rooms sampled | Median | Middle 80% |
+| --- | ---: | ---: |
+| Everon, 401 | 6.2 dB | 1.0 to 20.7 dB |
+| Mogadishu, 452 | 9.0 dB | 1.3 to 26.0 dB |
 
-| Map | Rooms sampled | Large | Building types with a large room |
-| --- | ---: | ---: | ---: |
-| Everon | 878 | 188 | 41 of 113 |
-| Chernarus | 1,673 | 506 | 81 of 207 |
-| Mogadishu | 868 | 230 | 37 of 117 |
+[ITU-R BS.2214](https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BS.2214-5-2020-PDF-E.pdf) gives a mean of 8 dB for buildings at 47 to 68 MHz. That figure was not used to set anything. Wooden houses came out at 0 to 4 dB on average, brick village houses 3 to 8, the modern office 11, barracks 17 and metal warehouses about 30.
 
-Offices, barracks, schools, hospitals and apartment blocks count. Narrow houses, wooden buildings and rooms under a tiled or sheet-metal roof do not. The top floor of a barracks under a metal roof counts as an ordinary room.
+**Cost** — Headless server on this PC.
 
-**Limits** — Wide village houses and pubs with a concrete floor above also count as large. Small bunkers do not, although they should block well. Standing by a window costs the same as standing in the middle. The scripts compiled with and without the debug tools. The rule ran on a headless server, not with two clients on a call.
+| | Time |
+| --- | ---: |
+| New 2 m spot, first 8 rays, about 24 traces | 0.17 to 0.24 ms |
+| Three later visits that finish the spot | about the same each, at most one per 25 ms |
+| Finished spot | 0.0014 ms |
+| Outdoors | nothing |
+
+Results are shared by everyone in the same 2 m spot and kept for 30 s, so a destroyed wall is noticed. All 32 rays at once cost about 0.6 ms, which is why they are spread out.
+
+**Limits** — With 8 of 32 rays the answer is off by 3 to 6 dB (RMS) for up to a second. Windows count only where a ray meets one. The direction of the other radio is ignored. Bunkers depend on how their model's materials are named. Vehicle roofs are still a flat 8 dB.
 
 ### Weather and lightning
 

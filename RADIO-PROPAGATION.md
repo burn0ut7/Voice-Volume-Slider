@@ -89,25 +89,25 @@ A listener uses the replicated body whenever available. Otherwise it advances th
 
 | Set, 46 MHz, flat ground | Perfect to | Opens to | Published |
 | --- | ---: | ---: | ---: |
-| PRC-68 | 1.4 km | 2.0 km | 1.6 km, long antenna |
-| PRC-77 | 2.1 km | 3.2 km | 3 miles (4.8 km), 3 ft tape on the PRC-25 |
-| RF-10 | 2.3 km | 4.2 km | 5 km, moderately hilly and wooded |
-| R-148 | 1.5 km | 4.7 km | at least 6 km, average relief and woods |
-| R-107M | 2.3 km | 7.4 km | [Manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) lists several installations. The 6 km figure is for a shielded vehicle. |
+| PRC-68 | 1.6 km | 2.2 km | 1.6 km, long antenna |
+| PRC-77 | 2.2 km | 3.2 km | 3 miles (4.8 km), 3 ft tape on the PRC-25 |
+| RF-10 | 2.4 km | 4.1 km | 5 km, moderately hilly and wooded |
+| R-148 | 1.6 km | 4.5 km | at least 6 km, average relief and woods |
+| R-107M | 2.4 km | 6.7 km | [Manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) lists several installations. The 6 km figure is for a shielded vehicle. |
 
 **Readable range by place**, 25 December 2026. Readable means 10 dB SINAD, or the set's own squelch level. The PRC-77, RF-10 and PRC-68 stop there anyway.
 
-| Set | Flat | Everon hills, half of paths | Dense town, both outdoors | Dense town, one indoors |
-| --- | ---: | ---: | ---: | ---: |
-| PRC-68 | 2.0 km | 1.8 km | 1.2 km | 0.6 km |
-| PRC-77, 3 ft tape | 3.2 km | 2.6 km | 1.8 km | 0.9 km |
-| RF-10 | 4.2 km | 2.9 km | 2.1 km | 1.1 km |
-| R-148 | 3.2 km | 2.6 km | 2.0 km | 1.1 km |
-| R-107M | 5.0 km | 4.1 km | 3.2 km | 1.7 km |
+| Set | Flat | Everon hills, half of paths | Dense town, both outdoors | One in a brick house | One in a concrete building |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PRC-68 | 2.2 km | 1.7 km | 1.4 km | 0.9 km | 0.5 km |
+| PRC-77, 3 ft tape | 3.2 km | 2.6 km | 1.9 km | 1.3 km | 0.7 km |
+| RF-10 | 4.1 km | 2.8 km | 2.2 km | 1.5 km | 0.8 km |
+| R-148 | 3.2 km | 2.6 km | 2.2 km | 1.4 km | 0.8 km |
+| R-107M | 4.8 km | 3.0 km | 3.2 km | 2.2 km | 1.2 km |
 
 - Hills come from 3,897 random land pairs on Everon in the Three ridges model. Trees did not load in that run, so wooded paths are shorter.
-- Town columns are calculated on flat ground: 2.3 dB of roof loss at each end, city noise from ITU-R P.372, and 10 dB for a room. They were not measured in game. In a large building the last column shrinks by about 40%, so a PRC-68 reaches about 0.4 km.
-- [ACRE2](https://acre2.idi-systems.com/wiki/user/basic-concepts) lists the PRC-77 (4 W) at 3 to 5 km perfect and 1 to 3 km city, and the 1 W SEM 52 SL at 2 to 4 km and 1 to 2 km. The distance fit below was set from that guide, so agreement with it is not independent evidence.
+- Town columns are calculated on flat ground: 2.3 dB of roof loss at each end, city noise from ITU-R P.372, and 7 dB for a brick house or 17 dB for a concrete building. They were not measured in game.
+- [ACRE2](https://acre2.idi-systems.com/wiki/user/basic-concepts) lists the PRC-77 (4 W) at 3 to 5 km perfect and 1 to 3 km city, and the 1 W SEM 52 SL at 2 to 4 km and 1 to 2 km. The ground wave below does not use that guide.
 - No manual read so far gives a city distance. [FM 90-10](https://archive.org/stream/milmanual-fm-90-10-military-operations-on-urban-terrain-mout/fm_90-10_military_operations_on_urban_terrain_mout_djvu.txt) only says tactical radios are "extremely range-limited" in built-up areas. The US Army tested the PRC-68 and PRC-77 in towns in [ADA104540](https://apps.dtic.mil/sti/tr/pdf/ADA104540.pdf), but the site refused automated reading, so its tables are unread.
 - PRC-25 distances are quoted from its manual by [N6CC](http://www.n6cc.com/prc-25-radio/), which also gives 5 miles with the 10 ft whip. The R-148 figure is from [course notes](https://studfile.net/preview/9468327/page:35/).
 
@@ -142,20 +142,26 @@ For example, a custom manpack can use PRC77 electronics, **PowerMW 3500**, **Low
 
 **Antenna model** — [ACRE2](https://acre2.idi-systems.com/wiki/user/basic-concepts) lists feed types and compatible devices, and describes frequency-dependent gain patterns. Its guide says the attached antennas are fixed. Here the catalog allows a compatible swap. Effective terminal loss includes the existing carried-radio calibration. Apply it once at each end. Incoming interference, town noise, atmospheric noise and lightning pass through the selected receiving antenna too. Transmit power has no effect on the receiver noise floor.
 
-- [PRC-68 reference](https://www.prc68.com/I/PRC68.shtml) gives 300 m short and 1.6 km long. On the 35 dB/decade distance fit, splitting the difference equally gives `17.5 × log10(1600 / 300) = 12.72 dB` more loss per short antenna. This is a range-based estimate.
-- The [PRC-77 guide](https://auscadet.wordpress.com/wp-content/uploads/2013/11/cadet-instructors-handbook-radio-set-an-prc-77-2007.pdf#page=7) lists both whips. The [AT-271](https://www.prc68.com/I/AT271.shtml) is 2.88 m without its base. The [PRC-25 planning distances](https://www.n6cc.com/prc-25-radio/) with these two whips are 3 and 5 miles. Use the ratio as a proxy for the PRC-77, giving `17.5 × log10(5 / 3) = 3.88 dB` less loss per long antenna. Where paired data is missing, retain `10.9 + 20 × log10(1.5 / length in m)` dB. Antenna length does not also raise the terrain sample.
+- [PRC-68 reference](https://www.prc68.com/I/PRC68.shtml) gives 300 m short and 1.6 km long. On the 40 dB/decade ground wave, splitting the difference equally gives `20 × log10(1600 / 300) = 14.54 dB` more loss per short antenna. This is a range-based estimate.
+- The [PRC-77 guide](https://auscadet.wordpress.com/wp-content/uploads/2013/11/cadet-instructors-handbook-radio-set-an-prc-77-2007.pdf#page=7) lists both whips. The [AT-271](https://www.prc68.com/I/AT271.shtml) is 2.88 m without its base. The [PRC-25 planning distances](https://www.n6cc.com/prc-25-radio/) with these two whips are 3 and 5 miles. Use the ratio as a proxy for the PRC-77, giving `20 × log10(5 / 3) = 4.44 dB` less loss per long antenna. Where paired data is missing, retain `10.9 + 20 × log10(1.5 / length in m)` dB. Antenna length does not also raise the terrain sample.
 - [RF-10 technical description, §§299–303 and Fig. 54](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) gives two gain curves. Relative to the current long whip at 46 MHz we use approximate offsets at 44 / 46 / 54 MHz. Long adds +2 / 0 / −1 dB loss and short adds +14 / +9 / +7 dB. Interpolate between anchors and hold the nearest edge beyond them. These are provisional fits to the trend. The [operating instructions](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=23) give about 1 and 5 km. Check both against field data.
 - [R-107M power settings](https://excitapolonia.pl/en/museum-of-technics/technika-wojskowa/department_communications/r107m) and [manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) distinguish the carried whip from a static installation. Keep the latter for a deployment feature.
 
-### Distance fit
+### Distance
 
-Use the [ACRE2 range guide](https://acre2.idi-systems.com/wiki/user/basic-concepts) as a calibration envelope. Our low-band log-distance fit anchors two standing aerials at 46 MHz and 1 W to −113 dBm at 3.25 km. Each tenfold increase in distance costs 35 dB. Calculate power in dBm as 10 log10(mW). Subtract free-space loss, calibrated excess loss, the selected terrain correction, posture and endpoint cover. The excess term includes the reference installation and ground interaction. Adding the old reflection, 10 dB offset and pair loss again would count those effects twice. For the height term, borrow the rural slope from [ITU-R P.1546-6 §9, equation 28b](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1546-6-201908-I%21%21PDF-E.pdf). Subtract (3.2 + 6.2 log10(max(30, MHz))) × log10(TX height × RX height / 2.25) from excess loss and floor excess at zero. Both aerials use metres above terrain with a 0.1 m guard. The 1.5 m reference, symmetric use on both endpoints, frequencies below 30 MHz and extension to aircraft are gameplay adaptations. This is a gameplay fit. Elevated links need additional validation.
+Loss along flat ground follows the ground wave between two low vertical antennas. The wave reflected off the ground nearly cancels the direct one, so loss grows by 40 dB for each tenfold distance. The surface wave makes a low antenna work as if it stood higher, about 4 m at 46 MHz over average ground (permittivity 15, conductivity 0.005 S/m).
 
-The fit contains 28.3 dB for a pair of whips. Live links replace that with the two sets' own whips. These distances do not set or enlarge Reforger's transport limit. R-148 and AN/PRC-148 are distinct sets.
+`loss over free space = 10 log10(1 + (d λ / 4π)² / ((h1² + g²)(h2² + g²)))`
+
+`h` is each antenna's height above the smoothed ground, `g` the surface wave height and `λ` the wavelength. Nothing in it is fitted. It replaced a curve set from ACRE2's range guide. See [the check](RADIO-EXPERIMENTS.md#ground-wave).
+
+The loss of the whips themselves is still a fit: 10.9 dB for a 1.5 m carried whip, placed between the published ranges of the PRC-68 and RF-10.
+
+The code carries 28.3 dB for a reference pair of whips. Live links replace it with the two sets' own, so it cancels out. These distances do not set or enlarge Reforger's transport limit. R-148 and AN/PRC-148 are distinct sets.
 
 During reception, one link can refresh per 25 ms control tick. Gameplay terrain overrides the local `fieldDetail` setting. Economy (0) caps samples at 64 intervals and refreshes after 500 ms, Balanced (1, default) uses 128 and 250 ms, High (2) uses 256 and 200 ms. After a 6 m move the respective minimum waits are 200, 125 and 100 ms. Refresh the terrain profile after horizontal movement of 2% of separation, clamped to 0.1–2 m. Within 3 dB of squelch the tolerance is at most 1 m. Each measurement updates the ground under moving antennas. Changing between land, sea and fresh water triggers a new profile. Height changes can update clearance against cached ground. Standing, crouching and prone antenna heights are 1.50, 1.05 and 0.38 m. One prone endpoint costs 5 dB. Two prone antennas use relative heading.
 
-Both endpoints probe for rooms or occupied vehicle roofs at most once per 400 ms. A room costs 10 dB, a room in a [large building](RADIO-EXPERIMENTS.md#large-buildings) 18 dB and a roof 8 dB, capped together at 30 dB. These are gameplay values. Single walls between outdoor players are not traced. The Site model estimates towns and woods by density. An identified external rack uses a provisional 2.6 m height and skips its own roof penalty.
+Both endpoints probe for rooms or occupied vehicle roofs at most once per 400 ms. A room costs what its [real walls](RADIO-EXPERIMENTS.md#walls) let through. A vehicle roof costs a flat 8 dB, which is a gameplay value. Single walls between outdoor players are not traced. The Site model estimates towns and woods by density. An identified external rack uses a provisional 2.6 m height and skips its own roof penalty.
 
 The radio rests closed between calls. The engine can play a packet before the first script tick sees it, so an open resting state let the start and tail of a dead call through. A new call stays silent for up to 750 ms while its sender's position arrives, then bypasses the envelope. A position lost during a call keeps the last treatment for the same time. The game's talker row uses the same decision, with a 400 ms hold so a fading call does not blink. With calls on two dials at once the shared output stays open if either has a signal, so a dead call on the other dial can still be heard.
 
@@ -284,7 +290,7 @@ Quality still drives the sound. None of these values changes the voice by itself
 **What changes the quality** — Under the number is a live list of everything helping or hurting the call, redrawn five times a second. Each line shows its size in dB. Red hurts and green helps. The dB lines run from the weakest signal this radio hears perfectly to the one received. The readout divides steady losses among the red lines by size, then accounts for interference. **Signal flutter** shows the actual FM quality change compared with the same call and interference without flutter. A change of −0.04 means four points on a 100-point scale.
 
 - **Distance** assumes flat open ground, two standing players and a 1 W set. The lines below it cover everything that differs from that. Very close calls show **Close range** with strength to spare.
-- **Antennas on both radios** compares the two whips with the pair in the distance fit.
+- **Antennas on both radios** compares the two whips with the reference pair.
 - **Hills in the way**, **Antenna height and ground**, **Trees**, **Town buildings**, **Open water**, **Antenna tilted**, **Indoors or under cover**, **Wet ground and leaves**, **Rain static** and radio noise appear only when they matter. **Quiet countryside** is a small gain because there is less man-made noise.
 - The readout groups steps smaller than 0.35 dB into **Small effects together**. It shows flutter separately from 0.05 dB.
 - **Too weak for this radio** gives the dB missing to open it.

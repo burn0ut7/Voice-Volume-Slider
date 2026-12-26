@@ -49,12 +49,10 @@ class GRAY_FieldCover
 		return State;
 	}
 
-	static float Loss(int state)
+	static float Loss(int state, BaseWorld world, vector antenna, float mhz)
 	{
 		if (state == GRAY_RadioCover.ROOM)
-			return 10;
-		if (state == GRAY_RadioCover.LARGE)
-			return 18;
+			return GRAY_RadioWalls.Loss(world, antenna, mhz);
 		if (state == GRAY_RadioCover.ROOF)
 			return 8;
 		return 0;
@@ -103,6 +101,8 @@ class GRAY_FieldLink
 	int Limit = 128;
 	float TunedMHz;
 	float BuildingLoss;
+	// The receiving end's share of it.
+	float RxBuilding;
 	float Separation;
 	vector LastTx;
 	vector LastRx;
@@ -177,7 +177,8 @@ class GRAY_FieldLink
 			Limit = 256;
 			Due = now + 200;
 		}
-		BuildingLoss = GRAY_FieldCover.Loss(cover);
+		BuildingLoss = 0;
+		RxBuilding = 0;
 		Separation = 0;
 		int originCover = Transmitter.Sample(txBody, now);
 		Ready = false;
@@ -226,9 +227,10 @@ class GRAY_FieldLink
 		Separation = vector.Distance(a, b);
 		if (rack && cover == GRAY_RadioCover.ROOF)
 			cover = GRAY_RadioCover.OUTSIDE;
-		BuildingLoss = Math.Min(30, GRAY_FieldCover.Loss(cover) + GRAY_FieldCover.Loss(originCover));
 		if (KHz <= 0)
 			return;
+		RxBuilding = GRAY_FieldCover.Loss(cover, world, b + Vector(0, rx, 0), KHz * 0.001);
+		BuildingLoss = RxBuilding + GRAY_FieldCover.Loss(originCover, world, a + Vector(0, tx, 0), KHz * 0.001);
 		StanceLoss = tilt;
 		float tolerance = Math.Clamp(Separation * 0.02, 0.1, 2);
 		// At the FM fringe a one-metre step can move the path across squelch.
@@ -266,8 +268,8 @@ class GRAY_FieldLink
 		{
 			TxAGL = txY - Path.Ground[0];
 			RxAGL = rxY - Path.Ground[Path.Segments];
-			HeightGain = GRAY_RadioHardware.HeightGain(TunedMHz, TxAGL, RxAGL);
-			ExcessLoss = GRAY_RadioHardware.Excess(Path.Distance, HeightGain);
+			ExcessLoss = GRAY_RadioHardware.GroundWave(TunedMHz, Path.Distance, TxAGL, RxAGL);
+			HeightGain = GRAY_RadioHardware.GroundWave(TunedMHz, Path.Distance, 1.5, 1.5) - ExcessLoss;
 			TerrainLoss = Path.Hybrid;
 			if (model != HYBRID)
 				TerrainLoss = Path.Site;
@@ -701,7 +703,7 @@ class GRAY_RadioField
 
 		// All matching rivals use the same receiving aerial and local cover.
 		float antenna = GRAY_Antenna.Loss(0, best.TunedMHz) - best.RxLoss;
-		return most + antenna - GRAY_FieldCover.Loss(Cover);
+		return most + antenna - best.RxBuilding;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -184,7 +184,7 @@ class GRAY_RadioReadout
 		GRAY_RadioPath path = row.Path;
 		GRAY_RadioRealism real = row.Real;
 		// Flat open ground, both players standing, 1 W.
-		float open = GRAY_RadioHardware.Excess(path.Distance, 0);
+		float open = GRAY_RadioHardware.GroundWave(row.TunedMHz, path.Distance, 1.5, 1.5);
 		float perfect = row.Base + GRAY_RadioHardware.CleanAt(row.RxModel);
 		float range = 30 - perfect - path.Free - open;
 		string far = " (" + Math.Round(row.Separation).ToString() + " m)";

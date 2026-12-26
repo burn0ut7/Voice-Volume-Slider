@@ -98,10 +98,10 @@ class GRAY_Antenna
 			foreach (float length : LENGTH)
 				s_aLoss.Insert(GRAY_RadioHardware.WHIP_LOSS + 20 * Math.Log10(1.5 / length));
 
-			// 300 m vs 1,600 m, two equal ends on our 35 dB/decade reference.
-			s_aLoss[GRAY_EAntenna.PRC68_SHORT] = s_aLoss[GRAY_EAntenna.PRC68_TAPE] + 17.5 * Math.Log10(1600.0 / 300);
+			// 300 m vs 1,600 m, two equal ends on the 40 dB/decade ground wave.
+			s_aLoss[GRAY_EAntenna.PRC68_SHORT] = s_aLoss[GRAY_EAntenna.PRC68_TAPE] + 20 * Math.Log10(1600.0 / 300);
 			// Same pair of whips as the PRC-25. Its planning distances were 3 and 5 miles.
-			s_aLoss[GRAY_EAntenna.PRC77_AT271] = s_aLoss[GRAY_EAntenna.PRC77_AT892] - 17.5 * Math.Log10(5.0 / 3);
+			s_aLoss[GRAY_EAntenna.PRC77_AT271] = s_aLoss[GRAY_EAntenna.PRC77_AT892] - 20 * Math.Log10(5.0 / 3);
 		}
 		if (id == GRAY_EAntenna.RF10_SHORT || id == GRAY_EAntenna.RF10_LONG)
 		{

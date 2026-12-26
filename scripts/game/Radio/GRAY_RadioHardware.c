@@ -77,7 +77,8 @@ class GRAY_RadioHardware
 	static const float SPEECH = 3;
 	// Reference loss of a 1.5 m whip on a carried set. GRAY_Antenna holds the fits.
 	static const float WHIP_LOSS = 10.9;
-	// Loss of both antennas that the distance fit below already contains.
+	// Loss of two 1.5 m carried whips and their operators, against ideal antennas. Calls replace it
+	// with the two sets' own antennas, so it cancels out.
 	static const float PAIR_LOSS = 28.3;
 	protected static ref array<float> s_aFigure;
 	protected static ref array<float> s_aOpen;
@@ -196,35 +197,17 @@ class GRAY_RadioHardware
 		return 10 * Math.Log10(mw);
 	}
 
-	// Excess over free space at the 46 MHz reference, including PAIR_LOSS for the two antennas.
-	// Fit 1 W / 3.25 km to -113 dBm. A 35 dB/decade total slope gives 5 W / 5.15 km.
-	// Borrow the rural mobile-height slope from ITU-R P.1546-6 (28b).
-	// Both ends share the 1.5 m reference so reversing the link is reciprocal.
-	// Freeze the slope at 30 MHz below the recommendation's frequency domain.
-	static float HeightGain(float mhz, float txAGL, float rxAGL)
+	//------------------------------------------------------------------------------------------------
+	// Loss over free space along flat ground between two low vertical antennas, plus PAIR_LOSS.
+	// The wave off the ground nearly cancels the direct one, so loss grows with the square of
+	// distance. The surface wave keeps a low antenna working as if it stood a few metres up.
+	// Within 1 dB of the exact ground wave. See RADIO-EXPERIMENTS.md#ground-wave.
+	static float GroundWave(float mhz, float distance, float tx, float rx)
 	{
-		float slope = 3.2 + 6.2 * Math.Log10(Math.Max(30, mhz));
-		float heightProduct = Math.Max(0.1, txAGL) * Math.Max(0.1, rxAGL);
-		return slope * Math.Log10(heightProduct / 2.25);
-	}
-
-	static float Excess(float distance, float heightGain)
-	{
-		return Math.Max(0, Spread(distance, heightGain));
-	}
-
-	static float Spread(float distance, float heightGain)
-	{
-		float referenceFree = 20 * Math.Log10(4 * Math.PI * 3250 * 46 / 299.792458);
-		return 143 - referenceFree + 15 * Math.Log10(Math.Max(1, distance) / 3250) - heightGain;
-	}
-
-	// Loss that a low antenna keeps on any site. Open-ground height gain below 10 m
-	// (ITU-R P.2108 slope) plus the 8.4 dB left between the ITU flat-ground sum and
-	// the 3.25 km portable reference.
-	static float NearLoss(float mhz, float txAGL, float rxAGL)
-	{
-		float slope = 3.2 + 6.2 * Math.Log10(Math.Max(30, mhz));
-		return 8.4 - slope * (Math.Log10(Math.Clamp(txAGL, 0.1, 10) * 0.1) + Math.Log10(Math.Clamp(rxAGL, 0.1, 10) * 0.1));
+		float wave = 299.792458 / mhz;
+		float ground = GRAY_RadioPath.SurfaceHeight(mhz, 15, 0.005);
+		ground *= ground;
+		float part = Math.Max(1, distance) * wave / (4 * Math.PI);
+		return PAIR_LOSS + 10 * Math.Log10(1 + part * part / ((tx * tx + ground) * (rx * rx + ground)));
 	}
 }

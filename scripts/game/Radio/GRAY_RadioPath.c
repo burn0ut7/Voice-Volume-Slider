@@ -557,13 +557,12 @@ class GRAY_RadioPath
 
 	//------------------------------------------------------------------------------------------------
 	// Terrain and ground loss, combined like delta-Bullington in P.1812-8 eq. 39.
-	// The portable fit stands in for the spherical-Earth term. Loss close to a low
-	// antenna stays even on a summit.
+	// The flat ground wave stands in for the spherical-Earth term.
 	protected void Solve(float mhz)
 	{
 		float tx = Source[1] - Ground[0];
 		float rx = Listener[1] - Ground[Segments];
-		float local = GRAY_RadioHardware.Excess(Distance, GRAY_RadioHardware.HeightGain(mhz, tx, rx));
+		float local = GRAY_RadioHardware.GroundWave(mhz, Distance, tx, rx);
 		SiteGround = local;
 		Woods = 0;
 		Town = 0;
@@ -591,8 +590,9 @@ class GRAY_RadioPath
 		float span = Step * Segments;
 		float edge = Math.Sqrt(2.0 / (Wavelength * span * t * (1 - t)));
 		SmoothKnife = BullingtonLoss(-height * edge);
-		float near = GRAY_RadioHardware.NearLoss(mhz, tx, rx);
-		float smooth = GRAY_RadioHardware.Spread(Distance, GRAY_RadioHardware.HeightGain(mhz, txClear, rxClear));
+		// Height does not cure a short whip, so its loss stays on any site.
+		float near = GRAY_RadioHardware.PAIR_LOSS;
+		float smooth = GRAY_RadioHardware.GroundWave(mhz, Distance, txClear, rxClear);
 		SiteGround = near + Math.Max(smooth - near - SmoothKnife, 0);
 		if (m_fTxSea + m_fRxSea + m_fTxLake + m_fRxLake > 0)
 		{
