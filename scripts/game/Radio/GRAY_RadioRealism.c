@@ -474,7 +474,11 @@ class GRAY_RadioRealism
 	{
 		float blocked = link.TerrainLoss;
 		if (link.Path.UseSite)
-			blocked += link.ExcessLoss - link.Path.SiteGround;
+		{
+			// Smooth-ground cancellation is coherent. Only additional obstructions
+			// belong in the diffuse scattering estimate, including over open water.
+			blocked = link.Path.RidgeLoss + link.Path.Woods + link.Path.Town + link.Path.Submerged;
+		}
 		return Math.Clamp(12 - 0.6 * (Math.Max(blocked, 0) + link.BuildingLoss), -10, 12);
 	}
 
