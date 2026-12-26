@@ -39,8 +39,10 @@ class GRAY_Antenna
 	// interference shortcuts conservative for the whole configurable range.
 	static const float MIN_LOSS = -10;
 	static const float MAX_LOSS = 40;
-	// Loss of a quarter-wave whip on any carried set, in dB below an ideal point source. One number
-	// for every radio. See RADIO-PROPAGATION.md#radio-hardware.
+	// Rate every whip at the same point. Retuning cannot move one whip past
+	// the length limit while another still improves.
+	static const float REFERENCE_MHZ = 46;
+	protected static const float REFERENCE_CM = 7494.8 / REFERENCE_MHZ;
 	static const float WHIP_LOSS = 7;
 	// Measured gain of a 2.4 m vehicle whip near 46 MHz is -5.8 dBi, Comrod VHF30512DB-HG.
 	static const float RACK_LOSS = 5.8;
@@ -65,8 +67,11 @@ class GRAY_Antenna
 		"Reference", "PRC-68 tape", "PRC-68 short", "AT-892", "AT-271", "R-148 whip", "R-107M whip",
 		"RF-10 1.5 m", "RF-10 0.5 m", "Rack 3 m", "BNC 1 m", "BNC 0.4 m", "TNC 1 m", "TNC 1.23 m"
 	};
-	// Real lengths in metres. With frequency, they are all that separates one carried whip from another.
-	protected static const ref array<float> LENGTH = {0.71, 0.71, 0.15, 0.91, 2.88, 1.5, 1.5, 1.5, 0.5, 3, 1, 0.4, 1, 1.23};
+	// Deployed length uses the same whole centimetres as a custom whip.
+	protected static const ref array<int> LENGTH_CM = {71, 71, 15, 91, 288, 150, 150, 150, 50, 300, 100, 40, 100, 123};
+	protected static ref array<float> s_aShortfall;
+	protected static float s_fLastMHz = REFERENCE_MHZ;
+	protected static float s_fBandLoss;
 
 	//------------------------------------------------------------------------------------------------
 	static int Socket(int model, bool rack)
@@ -122,13 +127,12 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// A flat whip still launches a ground wave off its end, weaker by sqrt(e - 1) / e over average
-	// ground. See RADIO-EXPERIMENTS.md#antennas-and-stance.
-	static float FlatLoss(int id, float mhz)
+	// Average-ground horizontal penalty at 46 MHz. Keep the same cost on every channel.
+	static float FlatLoss(int id)
 	{
 		if (id < FLAT)
 			return 0;
-		return 20 * Math.Log10(GRAY_RadioPath.SurfaceHeight(mhz, 15, 0.005) * Math.PI2 * mhz / 299.792458);
+		return 12.09453;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -151,23 +155,54 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Effective loss at one terminal, including the portable calibration. Use the
-	// same value for incoming carriers, interference and outside noise.
-	static float Loss(int id, float mhz)
+	protected static float Shortfall(int cm)
+	{
+		if (cm >= REFERENCE_CM)
+			return 0;
+		// Only shorter whips reach the cache, so zero always means uncomputed.
+		if (!s_aShortfall)
+		{
+			s_aShortfall = {};
+			s_aShortfall.Resize(Math.Ceil(REFERENCE_CM));
+		}
+		if (s_aShortfall[cm] == 0)
+			s_aShortfall[cm] = 20 * Math.Log10(REFERENCE_CM / cm);
+		return s_aShortfall[cm];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The ground path already favours lower channels. One gentle response for
+	// all whips offsets most of that bias without any tuning or resonance traps.
+	// See RADIO-EXPERIMENTS.md#antenna-channel-sweep.
+	protected static float BandLoss(float mhz)
+	{
+		if (mhz != s_fLastMHz)
+		{
+			s_fBandLoss = 15 * Math.Log10(REFERENCE_MHZ / Math.Clamp(mhz, 30, 76));
+			s_fLastMHz = mhz;
+		}
+		return s_fBandLoss;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Apply once per terminal to signals, interference and external noise.
+	// Installed gain already includes the mount and feed.
+	static float Loss(int id, float mhz, bool rack = false)
 	{
 		if (id >= FLAT)
-			return Loss(id - FLAT, mhz) + FlatLoss(id, mhz);
+			return Loss(id - FLAT, mhz, rack) + FlatLoss(id);
 		if (Installed(id))
 			return (ZERO_DBI - id) * 0.1;
-		if (id == GRAY_EAntenna.VEHICLE_WHIP)
-			return RACK_LOSS;
-		float length = LENGTH[0];
+		float band = BandLoss(mhz);
+		float baseLoss = WHIP_LOSS + band;
+		// The raised mount already reduces the low-channel advantage.
+		if (rack || id == GRAY_EAntenna.VEHICLE_WHIP)
+			baseLoss = RACK_LOSS + 0.5 * band;
+		int cm = LENGTH_CM[0];
 		if (id > CM_BASE && id <= CM_BASE + MAX_CM)
-			length = (id - CM_BASE) * 0.01;
-		else if (id > 0 && id < LENGTH.Count())
-			length = LENGTH[id];
-		// Shorter than a quarter wave, a whip radiates in proportion to its length. Longer adds nothing.
-		float quarter = 74.948 / mhz;
-		return Math.Min(MAX_LOSS, WHIP_LOSS + 20 * Math.Log10(quarter / Math.Clamp(length, 0.01, quarter)));
+			cm = id - CM_BASE;
+		else if (id > 0 && id < LENGTH_CM.Count())
+			cm = LENGTH_CM[id];
+		return Math.Min(MAX_LOSS, baseLoss + Shortfall(cm));
 	}
 }

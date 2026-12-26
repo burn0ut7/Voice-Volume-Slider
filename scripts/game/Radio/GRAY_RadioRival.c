@@ -199,7 +199,9 @@ class GRAY_RivalReport
 		Cover = cover.State;
 		if (Rack)
 		{
-			Height = 2.6;
+			int mountCm;
+			Position = GRAY_VehicleStation.RackBase(Body, mountCm).GetOrigin();
+			Height = mountCm * 0.01;
 			if (GRAY_RadioCover.Kind(Cover) == GRAY_RadioCover.ROOF)
 				Cover = GRAY_RadioCover.OUTSIDE;
 		}
@@ -217,8 +219,8 @@ class GRAY_RivalReport
 		if (!tuned)
 			tuned = KHz;
 		GRAY_RivalPath path = Sender.GRAY_RivalPathFor(pc.GetPlayerId());
-		float ear = GRAY_FieldLink.Height(listener);
-		vector position = listener.GetOrigin();
+		vector position;
+		float ear = pc.GRAY_RivalHeight(radio, listener, position);
 		if (path.Matches(Position, position, Height, ear, KHz, Model, Cover, Stamp, Rack, Fit))
 		{
 			if (GRAY_RadioWindow.Active)
@@ -272,6 +274,25 @@ modded class SCR_PlayerController
 	protected ref GRAY_RivalPath m_GRAYExtraPath;
 
 	//------------------------------------------------------------------------------------------------
+	// A crew member can have both a portable and a rack. Match the actual
+	// receiving radio before using the external mount for the rival path.
+	float GRAY_RivalHeight(RplId radio, IEntity listener, out vector position)
+	{
+		if (m_GRAYRack && m_GRAYRack.GetOwner())
+		{
+			RplComponent node = RplComponent.Cast(m_GRAYRack.GetOwner().FindComponent(RplComponent));
+			if (node && node.Id() == radio)
+			{
+				int mountCm;
+				position = GRAY_VehicleStation.RackBase(listener, mountCm).GetOrigin();
+				return mountCm * 0.01;
+			}
+		}
+		position = listener.GetOrigin();
+		return GRAY_FieldLink.Height(listener);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool GRAY_CurrentRival(GRAY_RivalReport report)
 	{
 		if (report != m_GRAYRivalReport || report.Body != GetControlledEntity() || !GRAY_StillOwned(report.Source, report.Body, report.KHz))
@@ -296,7 +317,7 @@ modded class SCR_PlayerController
 	{
 		float mhz = freq * 0.001;
 		float incident = dbm + GRAY_Antenna.Loss(0, mhz);
-		if (incident - GRAY_Antenna.MAX_LOSS - GRAY_Antenna.FlatLoss(GRAY_Antenna.FLAT, mhz) >= GRAY_RivalMessage.FAINT)
+		if (incident - GRAY_Antenna.MAX_LOSS - GRAY_Antenna.FlatLoss(GRAY_Antenna.FLAT) >= GRAY_RivalMessage.FAINT)
 			return true;
 		if (incident - GRAY_Antenna.MIN_LOSS < GRAY_RivalMessage.FAINT)
 			return false;
@@ -308,7 +329,7 @@ modded class SCR_PlayerController
 		bool rack;
 		int fit = GRAY_RadioKit.Read(dial, model, rack);
 		int antenna = GRAY_RadioKit.Aerial(fit, model, rack);
-		return incident - GRAY_Antenna.Loss(antenna, mhz) >= GRAY_RivalMessage.FAINT;
+		return incident - GRAY_Antenna.Loss(antenna, mhz, rack) >= GRAY_RivalMessage.FAINT;
 	}
 
 	//------------------------------------------------------------------------------------------------

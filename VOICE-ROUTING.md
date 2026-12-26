@@ -71,6 +71,7 @@ Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compar
 | IntercomRange | 0 | Use the prefab range (60 m) or specify a positive override in metres |
 | RackRadio | VoiceRack | One dial at 20 km by default. AN/PRC-68 and R-148 each provide two independent dials at 1.3 km |
 | RackRange | 0 | Use each transceiver’s preset range or specify a positive override in metres |
+| RackMountCm | 260 | Height of the rack antenna base above the vehicle origin in cm, 1–1000. See [radio hardware](RADIO-PROPAGATION.md#changing-hardware). |
 | RackFrequency / RackSecondFrequency | 0 / 0 | Initial frequencies in kHz. Zero uses the faction net on the first dial and a distinct preset on the second. Out-of-band values fall back to the model preset |
 | ExternalIntercom / ExternalRack | Both off | Permit the matching action outside the vehicle |
 | CableLength | 3 m | Disconnect beyond the attached point, checked every 250 ms |

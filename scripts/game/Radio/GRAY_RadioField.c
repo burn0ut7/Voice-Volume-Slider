@@ -90,6 +90,10 @@ class GRAY_FieldLink
 	float RxLoss;
 	bool TxRack;
 	bool RxRack;
+	// Weak vehicle references, refreshed with the path. Motion and flutter
+	// follow the same point without resolving seats on every control tick.
+	IEntity TxMount;
+	IEntity RxMount;
 	float PowerMW = 1000;
 	float ExcessLoss;
 	float TxAGL;
@@ -165,6 +169,8 @@ class GRAY_FieldLink
 		Separation = 0;
 		int originCover = Transmitter.Sample(txBody, now, KHz * 0.001);
 		Ready = false;
+		TxMount = null;
+		RxMount = null;
 		if ((!txBody && (!hint || now >= hint.Expires)) || !rxBody || !Dial || !Dial.GetRadio() || KHz <= 0)
 		{
 			ReceivedDbm = 0;
@@ -187,21 +193,34 @@ class GRAY_FieldLink
 			Transmitter.State = originCover;
 		}
 		float rx = Height(rxBody);
+		vector receiver = rxBody.GetOrigin();
 		if (TxRack)
 		{
-			tx = 2.6;
+			if (txBody)
+			{
+				TxMount = GRAY_VehicleStation.RackBase(txBody);
+				at = TxMount.GetOrigin();
+			}
+			tx = GRAY_VehicleStation.DEFAULT_MOUNT_CM * 0.01;
+			if (hint)
+				tx = hint.Height;
 			if (GRAY_RadioCover.Kind(originCover) == GRAY_RadioCover.ROOF)
 				originCover = GRAY_RadioCover.OUTSIDE;
 		}
 		if (RxRack)
-			rx = 2.6;
+		{
+			int mountCm;
+			RxMount = GRAY_VehicleStation.RackBase(rxBody, mountCm);
+			receiver = RxMount.GetOrigin();
+			rx = mountCm * 0.01;
+		}
 		// Two handhelds in one cabin hear each other directly.
 		if (txBody && !TxRack && !RxRack && GRAY_RadioCover.Vehicle(cover) > 0 && CompartmentAccessComponent.GetVehicleIn(txBody) == CompartmentAccessComponent.GetVehicleIn(rxBody))
 		{
 			cover = GRAY_RadioCover.OUTSIDE;
 			originCover = GRAY_RadioCover.OUTSIDE;
 		}
-		Evaluate(rxBody.GetWorld(), at, rxBody.GetOrigin(), tx, rx, cover, RxRack, originCover);
+		Evaluate(rxBody.GetWorld(), at, receiver, tx, rx, cover, RxRack, originCover);
 	}
 
 	// Isolate the link calculation so field trials can replay the same poses.
@@ -264,8 +283,8 @@ class GRAY_FieldLink
 		PowerMW = GRAY_RadioKit.Power(TxFit, TxModel);
 		TxAntenna = GRAY_RadioKit.Aerial(TxFit, TxModel, TxRack);
 		RxAntenna = GRAY_RadioKit.Aerial(RxFit, RxModel, RxRack);
-		TxLoss = GRAY_Antenna.Loss(TxAntenna, TunedMHz);
-		RxLoss = GRAY_Antenna.Loss(RxAntenna, TunedMHz);
+		TxLoss = GRAY_Antenna.Loss(TxAntenna, TunedMHz, TxRack);
+		RxLoss = GRAY_Antenna.Loss(RxAntenna, TunedMHz, RxRack);
 		Antennas = GRAY_RadioHardware.PAIR_LOSS - TxLoss - RxLoss;
 		Base = GRAY_RadioHardware.Thermal(RxModel) + GRAY_RadioRealism.Usual(TunedMHz, RxModel, RxRack, RxLoss);
 		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) + Antennas - Path.Free - ExcessLoss - TerrainLoss - BuildingLoss;
@@ -542,6 +561,8 @@ class GRAY_RadioField
 		entry.Reception.Reset();
 		entry.TxModel = GRAY_RadioHardware.UNKNOWN;
 		entry.TxRack = false;
+		entry.TxMount = null;
+		entry.RxMount = null;
 		entry.TxFit = 0;
 		entry.RxFit = GRAY_RadioKit.Read(dial, entry.RxModel, entry.RxRack);
 		entry.PowerMW = 1000;
@@ -603,11 +624,16 @@ class GRAY_RadioField
 				if (!body || (!tx && !hardware))
 					continue;
 				vector origin;
-				if (tx)
+				if (tx && row.TxMount)
+					origin = row.TxMount.GetOrigin();
+				else if (tx)
 					origin = tx.GetOrigin();
 				else
 					origin = hardware.Predict(now);
-				if (row.Ready && row.Remote == (tx == null) && vector.DistanceSq(origin, row.LastTx) < 36 && vector.DistanceSq(body.GetOrigin(), row.LastRx) < 36)
+				vector listener = body.GetOrigin();
+				if (row.RxMount)
+					listener = row.RxMount.GetOrigin();
+				if (row.Ready && row.Remote == (tx == null) && vector.DistanceSq(origin, row.LastTx) < 36 && vector.DistanceSq(listener, row.LastRx) < 36)
 					continue;
 			}
 			row.TxModel = GRAY_RadioHardware.UNKNOWN;
@@ -731,7 +757,9 @@ class GRAY_RadioField
 				continue;
 			vector tx = row.LastTx;
 			IEntity sender = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
-			if (sender)
+			if (sender && row.TxMount)
+				tx = row.TxMount.GetOrigin();
+			else if (sender)
 				tx = sender.GetOrigin();
 			else
 			{
@@ -745,12 +773,15 @@ class GRAY_RadioField
 					}
 				}
 			}
+			vector rx = body.GetOrigin();
+			if (row.RxMount)
+				rx = row.RxMount.GetOrigin();
 			if (any)
-				row.Real.Advance(body.GetWorld(), row, tx, body.GetOrigin(), false);
+				row.Real.Advance(body.GetWorld(), row, tx, rx, false);
 			row.Reception.Lead = GRAY_LinkReport.ALONE;
 			row.Reception.Foreign = false;
 			if (row.Ready)
-				row.Reception.Take(row, tx, body.GetOrigin(), now);
+				row.Reception.Take(row, tx, rx, now);
 		}
 	}
 

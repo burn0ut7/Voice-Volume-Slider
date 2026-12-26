@@ -30,7 +30,7 @@ class GRAY_RadioKit
 	[Attribute("0", UIWidgets.ComboBox, "Issued antenna. Choose WHIP_CM or INSTALLED_DBI to use AntennaValue on this socket.", "", ParamEnumArray.FromEnum(GRAY_EAntenna))]
 	int Antenna;
 
-	[Attribute("0", UIWidgets.EditBox, "WHIP_CM uses 1 to 1000 cm. INSTALLED_DBI uses net gain from -40 to +10 dBi, including cable losses. Catalog antennas ignore this field.")]
+	[Attribute("0", UIWidgets.EditBox, "WHIP_CM uses deployed length in cm (1 to 1000), excluding the mount. INSTALLED_DBI uses net gain from -40 to +10 dBi including cable losses, replacing the whip estimate.")]
 	float AntennaValue;
 
 	[Attribute("0", UIWidgets.CheckBox, "Keep the issued antenna installed")]

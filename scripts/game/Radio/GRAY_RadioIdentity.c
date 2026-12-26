@@ -16,7 +16,6 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 	{
 		m_bSampled = true;
 		Position = Body.GetOrigin();
-		Velocity = GRAY_HardwareHint.Speed(Body);
 		ChimeraWorld world = GetGame().GetWorld();
 		Stamp = world.GetServerTimestamp();
 		float height = GRAY_FieldLink.Height(Body);
@@ -24,8 +23,16 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 		cover.Probe(Body, Position + Vector(0, height, 0), true, Source.GetFrequency() * 0.001);
 		int model;
 		bool rack;
+		int mountCm;
 		Fit = GRAY_RadioKit.Read(Source, model, rack);
-		Equipment = GRAY_HardwareHint.Pack(model, rack, cover.State, height);
+		IEntity anchor = Body;
+		if (rack)
+		{
+			anchor = GRAY_VehicleStation.RackBase(Body, mountCm);
+			Position = anchor.GetOrigin();
+		}
+		Velocity = GRAY_HardwareHint.Speed(anchor);
+		Equipment = GRAY_HardwareHint.Pack(model, rack, cover.State, height, mountCm);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -82,17 +89,23 @@ class GRAY_HardwareHint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Bits 0..18 carry the model, mount, cover, stance and the loss of a vehicle body in dB.
+	// Bits 0..18 carry the model, mount, cover, stance and cabin loss or rack height.
 	// Use the remaining positive bits for the receiving dial on the wire.
 	static const int INDEX_SHIFT = 19;
 	static const int POSE_MASK = (1 << INDEX_SHIFT) - 1;
 
 	//------------------------------------------------------------------------------------------------
-	static int Pack(int model, bool rack, int cover, float height)
+	static int Pack(int model, bool rack, int cover, float height, int mountCm = 0)
 	{
-		int state = model | (GRAY_RadioCover.Kind(cover) << 4);
+		int kind = GRAY_RadioCover.Kind(cover);
 		if (rack)
-			state |= 8;
+		{
+			// The external antenna has neither a cabin penalty nor an operator stance.
+			if (kind == GRAY_RadioCover.ROOF)
+				kind = GRAY_RadioCover.OUTSIDE;
+			return model | 8 | (kind << 4) | (GRAY_VehicleStation.MountCm(mountCm) << 9);
+		}
+		int state = model | (kind << 4);
 		int loss = GRAY_RadioCover.Vehicle(cover);
 		if (loss > 0)
 			state |= 256 | (loss << 9);
@@ -132,13 +145,23 @@ class GRAY_HardwareHint
 		Rack = (equipment & 8) != 0;
 		TxCover = (equipment >> 4) & 7;
 		int body = (equipment >> 9) & 1023;
-		if (TxCover == GRAY_RadioCover.ROOF)
-			TxCover = GRAY_RadioCover.Inside(body);
-		Height = 1.5;
-		if (equipment & 128)
-			Height = 0.38;
-		else if (equipment & 256)
-			Height = 1.05;
+		if (Rack)
+		{
+			// Earlier reports used these bits for the occupant's cabin loss.
+			if (TxCover == GRAY_RadioCover.ROOF)
+				body = 0;
+			Height = GRAY_VehicleStation.MountCm(body) * 0.01;
+		}
+		else
+		{
+			if (TxCover == GRAY_RadioCover.ROOF)
+				TxCover = GRAY_RadioCover.Inside(body);
+			Height = 1.5;
+			if (equipment & 128)
+				Height = 0.38;
+			else if (equipment & 256)
+				Height = 1.05;
+		}
 		Update(position, speed, now, Math.Max(delay, 0), same);
 		return true;
 	}
@@ -224,8 +247,11 @@ modded class SCR_VoNComponent
 		if (endpoint && !endpoint.m_bRack)
 			return;
 		IEntity body = pc.GetControlledEntity();
-		vector at = body.GetOrigin();
-		vector speed = GRAY_HardwareHint.Speed(body);
+		IEntity anchor = body;
+		if (endpoint)
+			anchor = GRAY_VehicleStation.RackBase(body);
+		vector at = anchor.GetOrigin();
+		vector speed = GRAY_HardwareHint.Speed(anchor);
 		int model;
 		bool rack;
 		int fit = GRAY_RadioKit.Read(transmitter, model, rack);

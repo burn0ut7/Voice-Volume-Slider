@@ -193,7 +193,7 @@ class GRAY_RadioReadout
 		else
 			Step("Distance" + far, range, digital, true);
 		Step("Radio power (" + GRAY_RadioKit.PowerLabel(row.PowerMW) + ")", GRAY_RadioHardware.PowerDbm(row.PowerMW) - 30, digital);
-		float flat = GRAY_Antenna.FlatLoss(row.TxAntenna, row.TunedMHz) + GRAY_Antenna.FlatLoss(row.RxAntenna, row.TunedMHz);
+		float flat = GRAY_Antenna.FlatLoss(row.TxAntenna) + GRAY_Antenna.FlatLoss(row.RxAntenna);
 		Step("Antennas on both radios", row.Antennas + flat, digital);
 		Step("Antenna laid flat", -flat, digital);
 		float hills = row.TerrainLoss;

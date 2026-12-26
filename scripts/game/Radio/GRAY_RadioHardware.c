@@ -104,7 +104,7 @@ class GRAY_RadioHardware
 	//------------------------------------------------------------------------------------------------
 	static float Whip(int model, bool rack)
 	{
-		return GRAY_Antenna.Loss(GRAY_RadioKit.Aerial(0, model, rack), 46);
+		return GRAY_Antenna.Loss(GRAY_RadioKit.Aerial(0, model, rack), GRAY_Antenna.REFERENCE_MHZ, rack);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -41,6 +41,9 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0", UIWidgets.EditBox, "Rack range override in metres. Zero uses the selected radio.")]
 	int RackRange;
 
+	[Attribute("260", UIWidgets.EditBox, "Antenna base in cm above the vehicle origin (1 to 1000). Exclude the whip itself.")]
+	int RackMountCm;
+
 	[Attribute("0", UIWidgets.CheckBox, "Allow an exterior intercom connection at assigned interaction points")]
 	bool ExternalIntercom;
 
@@ -54,7 +57,9 @@ class GRAY_VehicleComms : ScriptComponent
 // Runtime state is shared by all operators of a single vehicle.
 class GRAY_VehicleStation
 {
+	static const int DEFAULT_MOUNT_CM = 260;
 	protected IEntity m_Owner;
+	protected int m_iMountCm = DEFAULT_MOUNT_CM;
 	bool Automatic;
 	bool Intercom;
 	ref array<string> AdditionalCrewSeats;
@@ -88,6 +93,7 @@ class GRAY_VehicleStation
 		RackSecondFrequency = settings.RackSecondFrequency;
 		RackRadio = settings.RackRadio;
 		RackRange = settings.RackRange;
+		m_iMountCm = MountCm(settings.RackMountCm);
 		ExternalIntercom = settings.ExternalIntercom;
 		ExternalRack = settings.ExternalRack;
 		CableLength = settings.CableLength;
@@ -130,6 +136,31 @@ class GRAY_VehicleStation
 	IEntity GetOwner()
 	{
 		return m_Owner;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Ten bits on the wire. A missing setting retains the original rack height.
+	static int MountCm(int cm)
+	{
+		if (cm < 1 || cm > 1000)
+			return DEFAULT_MOUNT_CM;
+		return cm;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// All seats and exterior operators share one mast. Resolve only for rack
+	// traffic, never for a portable merely carried inside the same vehicle.
+	static IEntity RackBase(IEntity body, out int cm = 0)
+	{
+		bool cargo;
+		GRAY_VehicleStation station = Connected(body, cargo);
+		if (station && station.m_Owner)
+		{
+			cm = station.m_iMountCm;
+			return station.m_Owner;
+		}
+		cm = DEFAULT_MOUNT_CM;
+		return body;
 	}
 
 	//------------------------------------------------------------------------------------------------

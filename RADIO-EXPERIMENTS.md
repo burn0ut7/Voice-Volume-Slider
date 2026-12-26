@@ -2,6 +2,39 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Antenna channel sweep
+
+26 December 2026, offline comparison against `1a61cd2`. [Current rule and settings](RADIO-PROPAGATION.md#radio-hardware). The lab script `SliderPropagationLab/Isolation/antenna-sweep.cjs` translated the Enforce calculation bodies to JavaScript and used double precision. The inputs were level average ground, rural noise, identical sets at both ends, 1.5 m portables and a 2.6 m rack. The table excludes terrain obstacles, native delivery, weather and voice processing.
+
+For each pair, hold the distance where that pair just opens at 46 MHz. Sweep 30–76 MHz every 25 kHz. The figures are the difference between highest and lowest margin above squelch in dB. Smaller means less channel dependence. This wide sweep includes frequencies some sets cannot tune.
+
+| Pair | Previous | Fixed 46 MHz antenna loss | Prototype |
+| --- | ---: | ---: | ---: |
+| PRC-68 tape | 2.78 | 11.17 | 0.82 |
+| PRC-68 short | 2.11 | 13.89 | 1.90 |
+| PRC-77 tape | 3.14 | 9.90 | 0.36 |
+| PRC-77 sectional | 7.15 | 7.15 | 1.21 |
+| R-148 / R-107M, each paired with itself | 5.34 | 11.92 | 1.12 |
+| RF-10 long | 3.57 | 7.62 | 0.99 |
+| RF-10 short | 2.49 | 12.27 | 1.26 |
+| 1 W rack with reference electronics | 3.95 | 3.95 | 0.51 |
+| FM 25 with 1 m whip | 3.99 | 6.57 | 1.48 |
+| FM 12.5 with 1.23 m whip | 3.14 | 4.68 | 2.29 |
+
+**Choice.** Freezing all antenna losses exposed the strong low-frequency advantage of the ground path. We compared common slopes from 10 to 20 dB per decade on a 1 MHz grid. A slope of 15 gave the smallest worst spread across those 11 setups, 2.29 dB. Using that full correction on raised racks gave a 4.20 dB spread. Half the correction worked better at 2.6 m. At 46 MHz all catalog losses and the eleven opening distances were preserved.
+
+**Actual tuning steps.** At 200 kHz steps across 32–68 MHz, the PRC-68 tape spread fell from 2.14 to 0.71 dB. Its short whip went from 1.59 to 1.66 dB. The R-148 across 38–54 MHz fell from 1.00 to 0.52 dB. On all 1,841 wide-sweep samples, swapping one antenna changed the terminal loss by 13.50 dB for the PRC-68, 5.06 dB for the PRC-77 and 9.54 dB for the RF-10. A receiver also picks up more outside noise with the better antenna.
+
+**Limits.** At 3 km, PRC-68 tape to default rack spread fell from 2.73 to 1.80 dB, reverse from 3.89 to 2.35 dB. Two hypothetical 4.2 m mounts gave 3.66 dB and two 10 m mounts gave 8.96 dB. The response targets ordinary vehicles. The vertical offset ignores vehicle tilt and the location of the actual antenna socket. Measured installed gain stays constant. Neither estimates nor the correction are measured gain curves.
+
+**Regression checks.** 142,410 loss cases covered 14 catalog codes, 1,000 lengths and 501 installed gains on both mount types at 47 frequencies. Checked the flat penalty, gain bounds, monotonic length and the interference cutoff. 15,150 equipment combinations and 5,760 pose combinations round-tripped. A mock station shared the vehicle origin across two seats and an exterior operator and handled a swap and disconnect. These checks exercise the equations and bit layout only.
+
+**Performance open.** Counted calls to log10 in 50,000 warm, single-channel lookups per group. Catalog and custom length both fell from 50,000 to zero and flat catalog whips from 100,000 to zero. The cache holds 163 floats and one last channel correction. An alternating channel recomputes the correction. Rack height replaces cabin loss in existing reports. No extra RPC or periodic log. Measure actual script time and network cost in game.
+
+**Workbench pending.** The local GraySliderIntegration addon has a silent, on-demand `GRAY_AntennaCheck(int test)` on `GameMode_Plain1` → `SCR_AdditionalGameModeSettingsComponent`. Inputs 0–4 run tape, short, sectional, rack and custom 71 cm. Expect spreads of 0.82, 1.90, 1.21, 0.51 and 0.82 dB respectively, within 0.02 dB. Record the returned milliseconds for 50,000 warm lookups separately from the sweep.
+
+**Peer Tool pending.** On dry land, compare live hardware, margin and CSV at 32, 46 and 68 MHz for matching PRC-68s. Swap one whip, reverse the call, then repeat through the rack at two heights. Check driver, passenger with access, exterior operator, handheld in a cabin, foreign interference and a moving vehicle beyond body replication. Verify the same AGL for each operator on a parked vehicle and the absence of extra terrain reads on stationary retunes. Repeat at a crest and under load. The earlier Peer Tool results below predate this change.
+
 ### Custom whips and FM presets
 
 25 December 2026, Workbench 1.9.0.42, SliderDistance with one Peer Tool client. See [configuration and assumptions](RADIO-PROPAGATION.md#choosing-a-radio-and-antenna). These tests checked calculations and native transport. They did not measure real antenna gain or record speech.
