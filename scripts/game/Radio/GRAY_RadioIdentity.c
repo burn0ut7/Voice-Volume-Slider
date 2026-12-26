@@ -20,11 +20,11 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 		Stamp = world.GetServerTimestamp();
 		float height = GRAY_FieldLink.Height(Body);
 		GRAY_RadioCover cover = new GRAY_RadioCover();
-		cover.Probe(Body, Position + Vector(0, height, 0), true, Source.GetFrequency() * 0.001);
 		int model;
 		bool rack;
 		int mountCm;
 		Fit = GRAY_RadioKit.Read(Source, model, rack);
+		cover.Probe(Body, Position + Vector(0, height, 0), true, Source.GetFrequency() * 0.001, rack);
 		IEntity anchor = Body;
 		if (rack)
 		{
@@ -70,6 +70,7 @@ class GRAY_HardwareHint
 	protected vector m_vError;
 	protected float m_fReceived;
 	protected float m_fGround;
+	protected int m_iWater;
 	protected bool m_bGroundKnown;
 	protected WorldTimestamp m_Stamp;
 
@@ -198,20 +199,43 @@ class GRAY_HardwareHint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Keep a walking or driving radio at the same height above the local
-	// ground. Aircraft and raised structures retain their actual elevation.
-	vector Locate(BaseWorld world, float now)
+	// A single wave can put a floating hull on a steep downward trajectory.
+	// Never infer a dive from that velocity. Keep the measured draft and use
+	// only the blend interval for heave. Release that limit as a climb clears
+	// half to all the swell allowance in one blend interval (1.2 to 2.4 m/s).
+	// Use this between path updates too, without another terrain query.
+	vector Motion(float now)
 	{
 		vector position = Predict(now);
-		if (position == m_vPosition)
+		if (!m_bGroundKnown || !m_iWater || m_fGround < -2)
 			return position;
+		float origin = m_vPosition[1];
+		float floor = origin - Math.Max(0, m_fGround);
+		position[1] = Math.Max(position[1], floor);
+		float age = Math.Min(now - Sampled, HORIZON);
+		if (age <= BLEND || m_fGround > 2)
+			return position;
+		float climb = Velocity[1] * (0.002 * BLEND / GRAY_RadioPath.SWELL) - 1;
+		float share = Math.Clamp(climb, BLEND / age, 1);
+		position[1] = Math.Lerp(origin, position[1], share);
+		return position;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Follow the road or water surface, never the seabed. Preserve elevation
+	// above the ground for aircraft and raised structures.
+	vector Locate(BaseWorld world, float now)
+	{
 		if (!m_bGroundKnown)
 		{
-			m_fGround = m_vPosition[1] - world.GetSurfaceY(m_vPosition[0], m_vPosition[2]);
+			if (Velocity == vector.Zero && m_vError == vector.Zero)
+				return m_vPosition;
+			m_fGround = m_vPosition[1] - GRAY_RadioPath.Surface(world, m_vPosition[0], m_vPosition[2], m_iWater);
 			m_bGroundKnown = true;
 		}
-		if (Math.AbsFloat(m_fGround) <= 2 && Math.AbsFloat(Velocity[1]) < 8)
-			position[1] = world.GetSurfaceY(position[0], position[2]) + m_fGround;
+		vector position = Motion(now);
+		if (!m_iWater && Math.AbsFloat(m_fGround) <= 2 && Math.AbsFloat(Velocity[1]) < 8)
+			position[1] = GRAY_RadioPath.Surface(world, position[0], position[2]) + m_fGround;
 		return position;
 	}
 }

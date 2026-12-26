@@ -5,6 +5,7 @@ class GRAY_FieldCover
 	protected ref GRAY_RadioCover m_Request;
 	protected IEntity m_Body;
 	protected float m_Due;
+	protected float m_fCabinMHz;
 	protected vector m_At;
 	int State;
 	int Probes;
@@ -17,12 +18,16 @@ class GRAY_FieldCover
 		State = 0;
 	}
 
-	int Sample(IEntity body, float now, float mhz = 46)
+	int Sample(IEntity body, float now, float mhz = 46, bool rack = false)
 	{
 		if (body != m_Body || now > m_Due + 600)
 			Reset();
 		if (!body)
 			return 0;
+		// A rack and a handheld can share an operator. A mast outside the
+		// hull neither needs rays from this seat nor replaces its cached answer.
+		if (rack && CompartmentAccessComponent.GetVehicleIn(body))
+			return GRAY_RadioCover.OUTSIDE;
 		m_Body = body;
 		vector pos = body.GetOrigin();
 		if (m_Request)
@@ -33,8 +38,11 @@ class GRAY_FieldCover
 				State = m_Request.State;
 			m_Request = null;
 		}
-		if (now >= m_Due)
+		int kind = GRAY_RadioCover.Kind(State);
+		bool retune = m_fCabinMHz != mhz && (kind == GRAY_RadioCover.ROOF || kind == GRAY_RadioCover.EXPOSED);
+		if (now >= m_Due || retune)
 		{
+			m_fCabinMHz = mhz;
 			m_Due = now + 400;
 			m_At = pos;
 			Probes++;
@@ -106,6 +114,8 @@ class GRAY_FieldLink
 	float BuildingLoss;
 	// The receiving end's share of it.
 	float RxBuilding;
+	int TxCover;
+	int RxCover;
 	float Separation;
 	vector LastTx;
 	vector LastRx;
@@ -170,7 +180,7 @@ class GRAY_FieldLink
 		BuildingLoss = 0;
 		RxBuilding = 0;
 		Separation = 0;
-		int originCover = Transmitter.Sample(txBody, now, KHz * 0.001);
+		int originCover = Transmitter.Sample(txBody, now, KHz * 0.001, TxRack);
 		Ready = false;
 		TxMount = null;
 		RxMount = null;
@@ -240,6 +250,8 @@ class GRAY_FieldLink
 		Separation = vector.Distance(a, b);
 		if (rack && GRAY_RadioCover.Kind(cover) == GRAY_RadioCover.ROOF)
 			cover = GRAY_RadioCover.OUTSIDE;
+		TxCover = originCover;
+		RxCover = cover;
 		if (KHz <= 0)
 			return;
 		RxBuilding = GRAY_FieldCover.Loss(cover, world, b + Vector(0, rx, 0), KHz * 0.001);
@@ -626,17 +638,8 @@ class GRAY_RadioField
 		entry.Due = 0;
 	}
 
-	protected void Sample(IEntity body, float now, int window = ROUTE_MS, bool speakerOnly = false)
+	protected void Sample(IEntity body, float now, int window = ROUTE_MS)
 	{
-		// A speaker-only call measures cover at the actual set below. Mixed
-		// routes still need the listener's own cover for personal radios.
-		if (!speakerOnly)
-		{
-			float mhz = 46;
-			if (!Links.IsEmpty())
-				mhz = Links[0].KHz * 0.001;
-			Cover = m_Receiver.Sample(body, now, mhz);
-		}
 		int detail = GRAY_ListenerSettings.Get().FieldDetail;
 #ifdef ENABLE_DIAG
 		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
@@ -705,13 +708,18 @@ class GRAY_RadioField
 				IEntity anchor = row.Speaker.Anchor();
 				if (!m_SpeakerCover)
 					m_SpeakerCover = new GRAY_FieldCover();
-				int state = m_SpeakerCover.Sample(anchor, now, row.KHz * 0.001);
+				int state = m_SpeakerCover.Sample(anchor, now, row.KHz * 0.001, row.RxRack);
 				row.Measure(tx, anchor, state, now, hardware);
 				if (!row.RxRack)
 					row.RxMount = anchor;
 			}
 			else
+			{
+				// Evaluate the actual dial, even with a speaker or a second
+				// frequency at the head of the list.
+				Cover = m_Receiver.Sample(body, now, row.KHz * 0.001, row.RxRack);
 				row.Measure(tx, body, Cover, now, hardware);
+			}
 			Scans += row.Reads - reads;
 			break;
 		}
@@ -865,7 +873,7 @@ class GRAY_RadioField
 				{
 					if (hint.Sender == row.Sender && hint.Dial == row.Dial && hint.KHz == row.KHz && hint.Expires > now)
 					{
-						tx = hint.Predict(now);
+						tx = hint.Motion(now);
 						break;
 					}
 				}
@@ -996,7 +1004,7 @@ class GRAY_RadioField
 			GRAY_RadioSky.Update(body.GetWorld(), body.GetOrigin());
 		else
 			GRAY_RadioPath.Bend = GRAY_RadioPath.ORDINARY;
-		Sample(body, now, m_iVoiceWindow, best.Speaker != null);
+		Sample(body, now, m_iVoiceWindow);
 		Embellish(body, now, m_iVoiceWindow);
 		// Missing geometry has to get a chance to resolve on every eligible tick.
 		float top = best.ReceivedDbm + best.Real.Power;
@@ -1207,7 +1215,7 @@ class GRAY_RadioField
 			GRAY_FieldCover receiver = m_Receiver;
 			if (row.Speaker && m_SpeakerCover)
 				receiver = m_SpeakerCover;
-			line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,",GRAY_RadioCover.Kind(row.Transmitter.State),GRAY_RadioCover.Kind(receiver.State),row.BuildingLoss,row.Quality(Response.Digital),row.PowerMW,row.Measures,row.Transmitter.Probes,receiver.Probes);
+			line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,",GRAY_RadioCover.Kind(row.TxCover),GRAY_RadioCover.Kind(row.RxCover),row.BuildingLoss,row.Quality(Response.Digital),row.PowerMW,row.Measures,row.Transmitter.Probes,receiver.Probes);
 			if (row.Ready)
 				line += row.ReceivedDbm.ToString();
 			line += string.Format(",%1,%2,%3,%4,%5", row.Squelch(), row.TxRack, row.RxRack, row.Limit, row.Remote);

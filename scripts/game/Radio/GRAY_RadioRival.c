@@ -195,7 +195,7 @@ class GRAY_RivalReport
 		Height = GRAY_FieldLink.Height(Body);
 		Fit = GRAY_RadioKit.Read(Source, Model, Rack);
 		GRAY_RadioCover cover = new GRAY_RadioCover();
-		cover.Probe(Body, Position + Vector(0, Height, 0), true, KHz * 0.001);
+		cover.Probe(Body, Position + Vector(0, Height, 0), true, KHz * 0.001, Rack);
 		Cover = cover.State;
 		if (Rack)
 		{

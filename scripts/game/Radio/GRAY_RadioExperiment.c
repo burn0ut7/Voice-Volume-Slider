@@ -14,7 +14,7 @@ class GRAY_RadioCover : InteriorRequestCallback
 	int State;
 
 	//------------------------------------------------------------------------------------------------
-	void Probe(IEntity body, vector antenna, bool immediate = false, float mhz = 46)
+	void Probe(IEntity body, vector antenna, bool immediate = false, float mhz = 46, bool rack = false)
 	{
 		ChimeraWorld world = ChimeraWorld.CastFrom(body.GetWorld());
 		if (!world)
@@ -28,6 +28,11 @@ class GRAY_RadioCover : InteriorRequestCallback
 			BaseCompartmentSlot seat = access.GetCompartment();
 			if (seat && seat.GetOccupant() == body && seat.GetVehicle())
 			{
+				if (rack)
+				{
+					State = OUTSIDE;
+					return;
+				}
 				State = EXPOSED;
 				if (seat.IsOccupantTurnedOut())
 					return;

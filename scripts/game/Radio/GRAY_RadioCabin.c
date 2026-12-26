@@ -38,6 +38,8 @@ class GRAY_RadioCabin
 	protected int m_iMetal;
 	protected float m_fMetal;
 	protected IEntity m_Vehicle;
+	// Hold a complete view during a timed refresh of the same seat and door state.
+	protected ref GRAY_RadioCabin m_Previous;
 
 	//------------------------------------------------------------------------------------------------
 	static float Loss(BaseCompartmentSlot seat, float mhz)
@@ -61,10 +63,13 @@ class GRAY_RadioCabin
 		{
 			if (s_mSeats.Count() >= SEATS)
 				s_mSeats.Clear();
+			GRAY_RadioCabin previous = cabin;
 			cabin = new GRAY_RadioCabin();
 			cabin.m_iUntil = now + LIFE;
 			if (!settled)
 				cabin.m_iUntil = now + SWING;
+			else if (previous.m_iRays == RAYS)
+				cabin.m_Previous = previous;
 			cabin.m_iDoors = doors;
 			cabin.m_vHead = local;
 			cabin.m_Vehicle = vehicle;
@@ -72,6 +77,12 @@ class GRAY_RadioCabin
 		}
 		if (cabin.m_iRays < RAYS)
 			cabin.Look(vehicle.GetWorld(), head);
+		if (cabin.m_Previous)
+		{
+			if (cabin.m_iRays < RAYS)
+				return cabin.m_Previous.Answer(mhz);
+			cabin.m_Previous = null;
+		}
 		return cabin.Answer(mhz);
 	}
 
