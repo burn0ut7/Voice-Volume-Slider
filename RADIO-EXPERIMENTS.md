@@ -873,7 +873,13 @@ The frozen candidate scored 8.28 dB overall. Later checks reused the holdout, so
 
 ### Terminal exposure
 
-The low antenna comparison is still a **realism failure**. On 124 matched pairs the measured median gain from raising a 0.55–0.60 m antenna to 1.7 m was 2.1 dB (95% interval 0.95–3.65). The model gave 0.58 dB. The separate 101-pair cross-polarization comparison had median discrimination of 12.3 dB. Neither number is a universal crouching penalty. Terrain, local clutter, body loading and antenna orientation can change together.
+The low antenna comparison is still a **realism failure**. On 124 paired paths, moving from a 0.55–0.60 m bumper installation to a 1.7 m roof installation gave a median 2.10 dB improvement (95% interval 0.95–3.65). The model gave 0.58 dB. The [field setup](https://its.ntia.gov/publications/download/IER_38-ITSA_38-2.pdf#page=9) also changed the immediate surroundings of the antenna. A constant crouching penalty would confound height, installation and local cover.
+
+**Polarization.** At 101.5 MHz, 171 complete comparisons over 58 Colorado sites gave median cross-polarization discrimination of 12.3 dB (10th–90th percentile 6.15–20.05). For each comparison subtract average matched loss (VV and HH) from average crossed loss (VH and HV). This describes a mismatch between ends. It gives no basis for charging two independent mismatch penalties when both ends are horizontal.
+
+**Orientation check.** Across 376 pairs at 127 Colorado and Ohio locations with matched frequency, height and route at 101.5 or 101.8 MHz, the horizontal pair had 2.54 dB more loss on average (each location weighted equally, bootstrap interval 1.50–3.61). The same vertical solver scored 6.85 dB mean absolute error on the vertical observations and 7.10 on the horizontal observations. The horizontal bias was −2.23 dB. This is an out-of-band comparison. Do not add a universal offset.
+
+**High terminals.** An independent [Virginia study](https://its.ntia.gov/publications/download/91-282.pdf#page=11) used horizontal directional antennas at 75.98 MHz. Use the archive's nominal 15 m transmitter, 2, 12.1 or 15 m receiver, terrain profiles and excess loss. Take the median of repeated observations with the same path, receiver, siting and height. With the same distance screen and endpoint coordinates within 0.005°, 136 observations on 116 paths remained. Mean absolute error **increased** from 8.00 to 9.29 dB (95% interval for the increase 0.71–1.96). Bias was +8.17 dB. The largest systematic miss was on open, high installations. Its sign is opposite to the horizontal bias above. Keep this failure separate from the low vertical whip score.
 
 ### Canopy height
 
