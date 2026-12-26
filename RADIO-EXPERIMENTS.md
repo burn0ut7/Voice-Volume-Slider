@@ -402,6 +402,28 @@ Not covered: internet latency, real voice, more than five connections or a secon
 
 The receiver got hardware reports for the BTR-70 at 2.12 m and UH-1H at 3.54 m. An early probe sent isolated callbacks 200–250 ms apart and read immediately. Each gap exceeded the 150 ms link hold, so the readings mixed a newly initialized link with the preceding sample. Discard these field powers. The station and report checks above read separate live state. Silent messages do not establish microphone delivery or sound quality.
 
+### Sectional vehicle antennas
+
+[R-123M technical description, §2 and table 1](https://djvu.online/file/sydr7daMd6BVN), 1983. The 20 W set has a four-section whip and an emergency wire. The manual separates a 20 km minimum with the noise suppressor off from a table of approximate planning distances. The installation uses an R-107M receiver proxy. Its 1.5 µV rating differs from the R-123M limits of 2.5 µV with suppression off and 4 µV with it on. The native game still controls channel eligibility.
+
+**Relative check.** At long range on smooth ground the model loses approximately 40 dB per decade of distance. Assigning each reduced whip `20 log10(4 / length_m)` dB below the full one predicts a relative distance of `sqrt(length_a × length_b) / 4`. The following normalized column uses the manual's full pair as the reference. The last column is an independent calculation with the selected profiles, 2.12 m high bases, a rural noise floor, 46 MHz, dry average ground and a 10 dB modeled voice criterion in the indicated direction. It excludes native delivery, local interference and terrain obstructions.
+
+| First → second | Planning km | Normalized km | Modeled readable km |
+| --- | ---: | ---: | ---: |
+| 4 → 4 m | 28 | 28 | 20.6 |
+| 3 → 4 m | 25 | 24.2 | 17.8 |
+| 3 → 3 m | 20 | 21.0 | 16.6 |
+| 2 → 4 m | 20 | 19.8 | 14.6 |
+| 2 → 2 m | 14 | 14.0 | 11.9 |
+| 1 → 4 m | 10 | 14.0 | 10.3 |
+| 1 → 1 m | 8 | 7.0 | 6.3 |
+| Wire → 4 m | 4 | 5.0 | 3.7 |
+| Wire → wire | 1 | 0.9 | 0.8 |
+
+A separate best fit for each shortened whip lowered the normalized mean absolute error across six combinations from 1.16 to 1.12 km. The simple rule retains the ordering with fewer assumptions. The 1 → 4 m combination remains a poor relative match. Fitting the two emergency-wire rows gives a 29.9 dB penalty, rounded to 30 dB. Do not apply the ordinary short-whip curve again.
+
+The 4 m datum is an effective 0 dBi at the terminal, chosen with the receiver proxy. At 46 MHz the earlier broadband-whip estimate gave 12.2 km at the same voice criterion. The selected installation gives 20.6 km, or 29.1 km at the much weaker 1 dB unsquelched audibility floor. These model outputs are a calibration check against the source used to build the model. The manual supplies no installed gain plot, site profile, or identical speech criterion. The game never checks a table distance.
+
 ### Ground antenna check
 
 26 December 2026. The [Army manual page](https://armyintelligence.tpub.com/is11325/Antenna-System-Rc-292-30.htm) says an RC-292 increases the range of FM sets by 50 to 200 percent. The mast settings came from published figures before this comparison, and nothing was adjusted to fit it.
