@@ -12,6 +12,7 @@ class GRAY_RadioDuplex
 
 	BaseTransceiver Key;
 	BaseRadioComponent CrewRack;
+	BaseRadioComponent AuxRack;
 	bool CrewKeyed;
 	bool Transmitting;
 	bool Full;
@@ -48,12 +49,13 @@ class GRAY_RadioDuplex
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool Crew(BaseRadioComponent radio)
+	bool Crew(BaseRadioComponent radio, BaseRadioComponent aux = null)
 	{
-		bool keyed = radio != null;
-		if (CrewRack == radio && CrewKeyed == keyed)
+		bool keyed = radio || aux;
+		if (CrewRack == radio && AuxRack == aux && CrewKeyed == keyed)
 			return false;
 		CrewRack = radio;
+		AuxRack = aux;
 		CrewKeyed = keyed;
 		return true;
 	}
@@ -67,10 +69,10 @@ class GRAY_RadioDuplex
 	//------------------------------------------------------------------------------------------------
 	bool SameSet(BaseTransceiver rx)
 	{
-		if (!rx || (!Key && !CrewRack))
+		if (!rx || (!Key && !CrewKeyed))
 			return false;
 		BaseRadioComponent radio = rx.GetRadio();
-		return radio && (radio == CrewRack || (Key && radio == Key.GetRadio()));
+		return radio && (radio == CrewRack || radio == AuxRack || (Key && radio == Key.GetRadio()));
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -6,6 +6,9 @@ modded class SCR_PlayerController
 	[RplProp(condition: RplCondition.OwnerOnly, onRplName: "GRAY_RackChanged")]
 	protected RplId m_GRAYBusyRack = RplId.Invalid();
 
+	[RplProp(condition: RplCondition.OwnerOnly, onRplName: "GRAY_RackChanged")]
+	protected RplId m_GRAYBusyAuxRack = RplId.Invalid();
+
 	//------------------------------------------------------------------------------------------------
 	float GRAY_RackUntil(GRAY_RackPTT station)
 	{
@@ -41,15 +44,18 @@ modded class SCR_PlayerController
 			return;
 		Gray_VoiceSlider mix = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (mix)
-			mix.GRAY_CrewKey(GRAY_KeyedRack());
+			mix.GRAY_CrewKey(GRAY_KeyedRack(), GRAY_KeyedRack(1));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	BaseRadioComponent GRAY_KeyedRack()
+	BaseRadioComponent GRAY_KeyedRack(int slot = 0)
 	{
-		if (m_GRAYBusyRack == RplId.Invalid())
+		RplId id = m_GRAYBusyRack;
+		if (slot == 1)
+			id = m_GRAYBusyAuxRack;
+		if (id == RplId.Invalid())
 			return null;
-		RplComponent node = RplComponent.Cast(Replication.FindItem(m_GRAYBusyRack));
+		RplComponent node = RplComponent.Cast(Replication.FindItem(id));
 		if (!node || !node.GetEntity())
 			return null;
 		IEntity device = node.GetEntity();
@@ -62,6 +68,7 @@ modded class SCR_PlayerController
 		return radio;
 	}
 
+	//------------------------------------------------------------------------------------------------
 	void GRAY_RackSignal(BaseTransceiver tx)
 	{
 		if (m_GRAYStation && m_GRAYStation.RackPTT && m_GRAYRack && tx.GetRadio() == m_GRAYRack)

@@ -103,9 +103,9 @@ class Gray_VoiceSlider : ScriptComponent
 		RefreshDuplex();
 	}
 
-	void GRAY_CrewKey(BaseRadioComponent receiver)
+	void GRAY_CrewKey(BaseRadioComponent receiver, BaseRadioComponent aux = null)
 	{
-		if (m_Duplex && m_Duplex.Crew(receiver))
+		if (m_Duplex && m_Duplex.Crew(receiver, aux))
 			RefreshDuplex();
 	}
 
@@ -999,7 +999,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if (pc)
 		{
 			// The replicated rack can arrive before its attachment.
-			GRAY_CrewKey(pc.GRAY_KeyedRack());
+			GRAY_CrewKey(pc.GRAY_KeyedRack(), pc.GRAY_KeyedRack(1));
 			standby = pc.GRAY_SyncListener(listener);
 		}
 		if (!standby)
