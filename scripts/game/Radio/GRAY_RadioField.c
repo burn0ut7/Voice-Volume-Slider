@@ -280,8 +280,13 @@ class GRAY_FieldLink
 		{
 			TxAGL = txY - Path.Ground[0];
 			RxAGL = rxY - Path.Ground[Path.Segments];
-			ExcessLoss = GRAY_RadioHardware.GroundWave(TunedMHz, Path.Distance, TxAGL, RxAGL);
-			HeightGain = GRAY_RadioHardware.GroundWave(TunedMHz, Path.Distance, 1.5, 1.5) - ExcessLoss;
+			if (Path.UseSite && txY == Path.Source[1] && rxY == Path.Listener[1])
+				ExcessLoss = Path.LocalGround;
+			else
+				ExcessLoss = GRAY_RadioHardware.GroundWave(TunedMHz, Path.Distance, TxAGL, RxAGL);
+			HeightGain = 0;
+			if (TxAGL != 1.5 || RxAGL != 1.5)
+				HeightGain = GRAY_RadioHardware.GroundWave(TunedMHz, Path.Distance, 1.5, 1.5) - ExcessLoss;
 			TerrainLoss = Path.Hybrid;
 			if (model != HYBRID)
 				TerrainLoss = Path.Site;
@@ -340,9 +345,9 @@ class GRAY_FieldLink
 
 	//------------------------------------------------------------------------------------------------
 	// Two PRC-68s in ordinary countryside at 46 MHz, for the listening benches.
-	static float ReferenceNoise()
+	static float ReferenceNoise(float mhz = 46)
 	{
-		return GRAY_RadioHardware.Thermal(GRAY_RadioHardware.PRC68) + GRAY_RadioRealism.Usual(46, GRAY_RadioHardware.PRC68, false);
+		return GRAY_RadioHardware.Thermal(GRAY_RadioHardware.PRC68) + GRAY_RadioRealism.Usual(mhz, GRAY_RadioHardware.PRC68, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -837,6 +842,12 @@ class GRAY_RadioField
 				row.Real.Reset();
 			if (!body || now - row.Last >= window)
 				continue;
+			if (!row.Ready)
+			{
+				if (row.Reception.Ready)
+					row.Reception.Reset();
+				continue;
+			}
 			vector tx = row.LastTx;
 			IEntity sender = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
 			if (sender && row.TxMount)
@@ -858,12 +869,14 @@ class GRAY_RadioField
 			vector rx = body.GetOrigin();
 			if (row.RxMount)
 				rx = row.RxMount.GetOrigin();
+			// Track the measured antenna offsets between terrain updates.
+			tx[1] = tx[1] + (row.Path.Source[1] - row.LastTx[1]);
+			rx[1] = rx[1] + (row.Path.Listener[1] - row.LastRx[1]);
 			if (any)
 				row.Real.Advance(body.GetWorld(), row, tx, rx, false);
 			row.Reception.Lead = GRAY_LinkReport.ALONE;
 			row.Reception.Foreign = false;
-			if (row.Ready)
-				row.Reception.Take(row, tx, rx, now);
+			row.Reception.Take(row, tx, rx, now);
 		}
 	}
 
@@ -1149,16 +1162,16 @@ class GRAY_RadioField
 	{
 		if (Replication.IsServer())
 			PrintFormat("GRAY radio interference: %1", GRAY_RivalQueue.Stats());
-		string file = "$profile:RadioHardwareV13.csv";
+		string file = "$profile:RadioHardwareV14.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV13.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV14.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db,tx_antenna,rx_antenna,tx_loss_db,rx_loss_db,chain,bursts,gaps,lost_ms,controls,skipped,work_ms,mic_mix,emphasis,grain,noise_tilt,soft_ms,drives_bus,radio_callbacks,overflow_callbacks,overlap_controls,handoffs,hold_active,held_ticks,tx_family,voice_gain,noise_gain,clip_mix" + GRAY_RadioCircuit.Columns());
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db,tx_antenna,rx_antenna,tx_loss_db,rx_loss_db,chain,bursts,gaps,lost_ms,controls,skipped,work_ms,mic_mix,emphasis,grain,noise_tilt,soft_ms,drives_bus,radio_callbacks,overflow_callbacks,overlap_controls,handoffs,hold_active,held_ticks,tx_family,voice_gain,noise_gain,clip_mix" + GRAY_RadioCircuit.Columns() + GRAY_LinkReport.Columns());
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
@@ -1168,7 +1181,7 @@ class GRAY_RadioField
 				line += string.Format("%1,%2,%3,",row.ExcessLoss,row.TxModel,row.RxModel);
 			}
 			else
-				line += ",,,,,,,";
+				line += ",,,,,,";
 			line += string.Format("%1,%2,%3,%4,%5,%6,", Response.Input,Response.Digital,Response.Profile,Meter.Active,Meter.MaxActive,Meter.Overlaps);
 			line += string.Format("%1,%2,%3,%4,%5,%6,%7,",Collisions,Lead,Fallback,Scans,Meter.Writes,Meter.Failed,Meter.PeakWork);
 			GRAY_FieldCover receiver = m_Receiver;
@@ -1185,7 +1198,10 @@ class GRAY_RadioField
 			line += string.Format(",%1,%2,%3,%4,%5", row.Real.Fade, row.Real.Bounce, row.Real.Lobe, row.Real.Noise, row.Real.Total);
 			line += string.Format(",%1,%2,%3,%4,%5", GRAY_RadioPath.Curved, GRAY_RadioPath.Bend, row.Real.Air, row.Real.Static, row.Real.Pulse) + string.Format(",%1,%2,%3,%4", GRAY_RadioSky.Rain, GRAY_RadioSky.Wet, GRAY_RadioSky.Hour, GRAY_RadioSky.Strikes);
 			line += "," + row.SampleAge.ToString();
-			line += string.Format(",%1,%2,%3,%4,%5,%6", row.Reception.Signal, row.Reception.Floor, row.Reception.Margin, row.Reception.Swing, row.Reception.Rate, row.Reception.Lead);
+			if (row.Ready && row.Reception.Ready)
+				line += string.Format(",%1,%2,%3,%4,%5,%6", row.Reception.Signal, row.Reception.Floor, row.Reception.Margin, row.Reception.Swing, row.Reception.Rate, row.Reception.Lead);
+			else
+				line += ",,,,,,";
 			if (row.Ready)
 				line += string.Format(",%1,%2,%3,%4", row.TxAntenna, row.RxAntenna, row.TxLoss, row.RxLoss);
 			else
@@ -1194,7 +1210,7 @@ class GRAY_RadioField
 			line += string.Format(",%1,%2,%3,%4,%5", Response.Dynamics, Response.Emphasis, Response.Grain, Response.StaticMix, Response.SoftMs);
 			line += string.Format(",%1,%2,%3,%4,%5", m_On && m_Owner == row, m_iRadioCallbacks, m_iOverflowCallbacks, m_iOverlapControls, m_iHandoffs);
 			line += string.Format(",%1,%2,%3,%4,%5,%6", Held, HeldTicks, Response.TxProfile, Response.Voice, Response.Noise, Response.Clip);
-			outFile.WriteLine(line + Response.Circuit.Values());
+			outFile.WriteLine(line + Response.Circuit.Values() + row.Reception.Values(row));
 		}
 		outFile.Close();
 		if (Trace && !Trace.Save(now))

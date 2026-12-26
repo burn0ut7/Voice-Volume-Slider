@@ -38,11 +38,16 @@ class GRAY_RadioPath
 	// Site model. See GRAY_FieldLink.Model and RADIO-PROPAGATION.md.
 	float TxClear;
 	float RxClear;
+	// Heights credited to the ground wave, after checking the local slopes.
+	float TxSite;
+	float RxSite;
 	float SmoothKnife;
 	float Woods;
 	float Town;
 	// Site terrain and cover, booked above free space and the ground fit.
 	float Site;
+	// GroundWave at the antenna heights used in Solve, including the reference pair.
+	float LocalGround;
 	float SiteGround;
 	// Loss removed by sea or lake under the path, and loss of a submerged antenna.
 	float WaterGain;
@@ -87,6 +92,26 @@ class GRAY_RadioPath
 	protected float m_fMainEdge;
 	protected float m_fTxEdge;
 	protected float m_fRxEdge;
+	// The actual terrain point closest to the first Fresnel zone, including curvature.
+	int Crest;
+	int SiteTxHorizon;
+	int SiteRxHorizon;
+	// Centre of the edge weights, in samples. Zero when the side paths are unused.
+	float Split;
+	// For a strong edge, 0.8 of the peak squared Fresnel parameter is about 1 dB down.
+	protected static const float RIDGE_BAND = 0.8;
+	protected float m_fTiedBest;
+	protected float m_fShare;
+	protected float m_fOtherTx;
+	protected float m_fOtherRx;
+	float SplitA;
+	float SplitB;
+	float SplitShare;
+	protected float m_fUpperShare;
+	protected float m_fUpperTx;
+	protected float m_fUpperRx;
+	protected float m_fLastTx;
+	protected float m_fLastRx;
 	// How steeply each horizon stands above the ground around its antenna.
 	protected float m_fTxRise;
 	protected float m_fRxRise;
@@ -339,7 +364,61 @@ class GRAY_RadioPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// One pass over the terrain for everything the Site model needs.
+	// Positive clearance is above terrain. A vertical link has no profile (Crest == 0).
+	float SiteGap()
+	{
+		if (!UseSite || Crest <= 0)
+			return 0;
+		return Source[1] + (Listener[1] - Source[1]) / Segments * Crest - Level(Crest);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float SiteRatio()
+	{
+		if (!UseSite || Crest <= 0 || Wavelength <= 0)
+			return 0;
+		return -m_fMainEdge / Math.Sqrt(2 * Wavelength);
+	}
+
+#ifdef ENABLE_DIAG
+	//------------------------------------------------------------------------------------------------
+	// Surface captured with the profile. 0 land, 1 sea, 2 inland water.
+	int ReceiverWater()
+	{
+		return m_iRxWater;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string SiteColumns()
+	{
+		return ",site_gap_m,site_f1,crest_m,split_m,tx_credited_m,rx_credited_m,split_a_m,split_b_m,split_b_weight";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string EmptySite()
+	{
+		return ",,,,,,,,,";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string SiteValues()
+	{
+		if (!UseSite || !Crest)
+			return EmptySite();
+		string values = string.Format(",%1,%2,%3,", SiteGap(), SiteRatio(), Crest * Step);
+		if (Split > 0)
+			values += (Split * Step).ToString();
+		values += string.Format(",%1,%2,", TxSite, RxSite);
+		if (Split > 0)
+			values += (SplitA * Step).ToString();
+		if (Split > 0 && SplitShare > 0)
+			return values + string.Format(",%1,%2", SplitB * Step, SplitShare);
+		return values + ",,";
+	}
+#endif
+
+	//------------------------------------------------------------------------------------------------
+	// Fit the Site surface, horizons and strongest Fresnel obstruction in one pass.
 	// Antenna heights are above the smooth surface fitted to the profile, ITU-R
 	// P.1812-8 5.6. A hilltop stands far above that surface. Flat ground returns
 	// plain AGL. The same slopes give the point where the horizon rays meet.
@@ -352,10 +431,22 @@ class GRAY_RadioPath
 		TxClear = tx - first;
 		RxClear = rx - last;
 		m_fSiteBull = 0;
+		Crest = 0;
+		SiteTxHorizon = Segments;
+		SiteRxHorizon = 0;
+		Split = 0;
+		m_fTiedBest = 0;
+		m_fShare = 0;
+		SplitA = 0;
+		SplitB = 0;
+		SplitShare = 0;
+		m_fMainEdge = 0;
+		m_fTxRise = 0;
+		m_fRxRise = 0;
 		if (Step * Segments < 2)
 			return;
 		float slope = (rx - tx) / Segments;
-		float v1, v2, top, left, right;
+		float v1, v2, top, left, right, best, second;
 		// The same without the bulge.
 		float hill, hillLeft, hillRight;
 		// Nearest miss below the direct ray, as height squared over i * (n - i).
@@ -373,18 +464,37 @@ class GRAY_RadioPath
 				hillLeft = Math.Max(hillLeft, height / i);
 				hillRight = Math.Max(hillRight, height / (Segments - i));
 			}
-			height += Bulge * i * (Segments - i);
+			height += Bulge * (i * (Segments - i));
 			if (height > 0)
 			{
 				if (height > top)
 					top = height;
 				if (height > left * i)
+				{
 					left = height / i;
+					SiteTxHorizon = i;
+				}
 				if (height > right * (Segments - i))
+				{
 					right = height / (Segments - i);
+					SiteRxHorizon = i;
+				}
+				// Rank by squared Fresnel obstruction in the same pass as the horizons.
+				float score = height * height / (i * (Segments - i));
+				if (score > best)
+				{
+					second = best;
+					best = score;
+					Crest = i;
+				}
+				else if (score > second)
+					second = score;
 			}
 			else if (top <= 0 && height * height < miss * i * (Segments - i))
+			{
 				miss = height * height / (i * (Segments - i));
+				Crest = i;
+			}
 		}
 		float n = Segments;
 		v1 = 2 * v1 + first + last;
@@ -395,12 +505,27 @@ class GRAY_RadioPath
 		{
 			float x = right * n / (left + right);
 			m_fSiteBull = x * left * Math.Sqrt(2.0 / (Step * x * (1 - x / n)));
-			int near = Math.ClampInt(Math.Round(30 / Step), 1, Segments);
-			m_fTxRise = (left + slope - (Level(near) - first) / near) / Step;
-			m_fRxRise = (right - slope - (Level(Segments - near) - last) / near) / Step;
+			m_fMainEdge = Math.Sqrt(2 * n * best / Step);
+			if (second > RIDGE_BAND * best)
+				m_fTiedBest = best;
 		}
 		else
+		{
 			m_fSiteBull = -Math.Sqrt(2 * n * miss / Step);
+			m_fMainEdge = m_fSiteBull;
+		}
+		if (Ridges)
+		{
+			// Measure departure above local ground at both antennas, including line of sight.
+			// Interpolate so a small movement cannot jump to a different 30 m sample.
+			float near = Math.Clamp(30 / Step, 1, Segments);
+			int j = Math.Floor(near);
+			int next = Math.ClampInt(j + 1, 1, Segments);
+			float txLocal = Math.Lerp(Level(j), Level(next), near - j);
+			float rxLocal = Math.Lerp(Level(Segments - j), Level(Segments - next), near - j);
+			m_fTxRise = (left + slope - (txLocal - first) / near) / Step;
+			m_fRxRise = (right - slope - (rxLocal - last) / near) / Step;
+		}
 		if (hill > 0)
 		{
 			start -= hill * hillLeft / (hillLeft + hillRight);
@@ -438,14 +563,21 @@ class GRAY_RadioPath
 			return;
 		float width = Step * Segments / m_iCover;
 		float slope = (Listener[1] - Source[1]) / m_iCover;
-		float ratio = Segments * 1.0 / m_iCover;
 		for (int i = 0; i <= m_iCover; i++)
 		{
 			float forest = m_aForest[i];
 			float city = m_aCity[i];
 			if (forest <= 0 && city <= 0)
 				continue;
-			float above = Source[1] + slope * i - Level(Math.Round(i * ratio));
+			// Cover and terrain use different steps. Rounding half a step selected
+			// opposite slopes when the same path was traced in reverse.
+			int product = i * Segments;
+			int left = product / m_iCover;
+			int partStep = product % m_iCover;
+			float surface = Level(left);
+			if (partStep > 0)
+				surface = Math.Lerp(surface, Level(left + 1), 1.0 * partStep / m_iCover);
+			float above = Source[1] + slope * i - surface;
 			if (above > 15)
 				continue;
 			// Only the buildings around an antenna shade it.
@@ -479,36 +611,116 @@ class GRAY_RadioPath
 	// edge just below its ray still counts, so these can be negative.
 	protected void FindRidges()
 	{
-		m_fMainEdge = 0;
-		m_fTxEdge = -1000;
-		m_fRxEdge = -1000;
-		if (m_fSiteBull <= 0)
+		Split = Crest;
+		SplitA = Crest;
+		float best = m_fTiedBest;
+		if (best <= 0)
+		{
+			float high = Level(Crest);
+			m_fTxEdge = Edge(0, Crest, Source[1], high);
+			m_fRxEdge = Edge(Crest, Segments, high, Listener[1]);
 			return;
-		int main, side;
-		m_fMainEdge = Edge(0, Segments, Source[1], Listener[1], main);
-		m_fTxEdge = Edge(0, main, Source[1], Level(main), side);
-		m_fRxEdge = Edge(main, Segments, Level(main), Listener[1], side);
+		}
+
+		// Switching winners can change both side paths in a single step. Keep the
+		// measured obstruction and blend solutions near that maximum. A single
+		// averaged position can land in the valley between two distinct ridges.
+		float sum, first, second, third;
+		int start, end, count;
+		float tx = Source[1];
+		float slope = (Listener[1] - tx) / Segments;
+		float cut = RIDGE_BAND * best;
+		for (int i = 1; i < Segments; i++)
+		{
+			int product = i * (Segments - i);
+			float h = Ground[i] - tx - slope * i + Bulge * product;
+			if (h <= 0)
+				continue;
+			float weight = h * h / product - cut;
+			if (weight <= 0)
+				continue;
+			if (!count)
+				start = i;
+			end = i;
+			count++;
+			sum += weight;
+			float dx = i - Crest;
+			float weighted = weight * dx;
+			first += weighted;
+			second += weighted * dx;
+			third += weighted * dx * dx;
+		}
+		if (sum > 0)
+		{
+			float mean = first / sum;
+			Split = Math.Clamp(Crest + mean, start, end);
+			SplitA = Split;
+			float variance = second / sum - mean * mean;
+			if (count == 2)
+			{
+				SplitA = start;
+				SplitB = end;
+				SplitShare = (Split - start) / (end - start);
+			}
+			else if (variance > 0.0001)
+			{
+				// Two-point Gaussian quadrature matches the first three moments of
+				// the competing positions. Round-off below 0.01 sample RMS can use
+				// the mean. Coordinates are relative to the winning crest.
+				float skew = (third / sum - mean * (3 * variance + mean * mean)) / variance;
+				float length = Math.Sqrt(skew * skew + 4 * variance);
+				float shift = (length - skew) * 0.5;
+				SplitA = Math.Clamp(Split - shift, start, end);
+				SplitB = Math.Clamp(Split + length - shift, start, end);
+				SplitShare = shift / length;
+			}
+		}
+		// At most four integer positions, even on a plateau. Reuse across channels.
+		m_fShare = SideEdges(SplitA, tx, slope, best, m_fTxEdge, m_fRxEdge, m_fOtherTx, m_fOtherRx);
+		if (SplitShare > 0)
+			m_fUpperShare = SideEdges(SplitB, tx, slope, best, m_fUpperTx, m_fUpperRx, m_fLastTx, m_fLastRx);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Keep the dominant Fresnel obstruction at each trial position. Interpolate
+	// losses in dB across neighbouring samples, including the last path segment.
+	protected float SideEdges(float where, float tx, float slope, float best, out float nearTx, out float nearRx, out float farTx, out float farRx)
+	{
+		int a = Math.Floor(where);
+		float share = where - a;
+		float top = tx + slope * a + Math.Sqrt(best * a * (Segments - a));
+		nearTx = Edge(0, a, tx, top);
+		nearRx = Edge(a, Segments, top, Listener[1]);
+		if (share > 0)
+		{
+			int b = a + 1;
+			top = tx + slope * b + Math.Sqrt(best * b * (Segments - b));
+			farTx = Edge(0, b, tx, top);
+			farRx = Edge(b, Segments, top, Listener[1]);
+		}
+		return share;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	// Strongest edge between two points, before dividing by the root of the wavelength.
 	// Compares signed squares, so only the winner needs a root.
-	protected float Edge(int first, int last, float low, float high, out int at)
+	protected float Edge(int first, int last, float low, float high)
 	{
-		at = first;
 		if (last - first < 2)
 			return -1000;
 		float slope = (high - low) / (last - first);
 		float best = -float.MAX;
+		// Same as Level, inlined in this inner loop.
+		float bulge = Bulge;
+		int count = Segments;
 		for (int i = first + 1; i < last; i++)
 		{
-			float height = Level(i) - low - slope * (i - first);
+			float height = Ground[i] + bulge * i * (count - i) - low - slope * (i - first);
+			if (height <= 0 && best >= 0)
+				continue;
 			float score = height * Math.AbsFloat(height) / ((i - first) * (last - i));
 			if (score > best)
-			{
 				best = score;
-				at = i;
-			}
 		}
 		float size = Math.Sqrt(2 * (last - first) * Math.AbsFloat(best) / Step);
 		if (best < 0)
@@ -519,21 +731,32 @@ class GRAY_RadioPath
 	//------------------------------------------------------------------------------------------------
 	// One stand-in ridge is too kind behind real hills and three are too harsh on small
 	// rises. Blend from one to the other as the main ridge costs 10 to 20 dB.
-	protected float TerrainLoss()
+	protected float TerrainLoss(float root, float main, float weight)
 	{
-		float root = Math.Sqrt(Wavelength);
 		float single = BullingtonLoss(m_fSiteBull / root);
-		if (!Ridges || m_fSiteBull <= 0)
-			return single;
-		float main = KnifeLoss(m_fMainEdge / root);
-		float weight = Math.Clamp((main - 10) * 0.1, 0, 1);
 		if (weight <= 0)
+		{
+			Split = 0;
 			return single;
+		}
+		// Weak obstructions have no multi-edge term. Resolve the sides only on the
+		// first channel that needs them and reuse the result across strong retunes.
+		if (Split <= 0)
+			FindRidges();
 		// Replaces ITU-R's flat 10 dB. Grows with distance and shrinks where the horizon
 		// stands steeply above the ground nearby. See RADIO-EXPERIMENTS.md#steep-ground.
 		float extra = 0.0045 * Math.Min(3500, Step * Segments) - 10.5;
 		extra -= 0.2 * (Lifted(m_fTxRise, Source[1] - Ground[0]) + Lifted(m_fRxRise, Listener[1] - Ground[Segments]));
 		float sides = KnifeLoss(m_fTxEdge / root) + KnifeLoss(m_fRxEdge / root);
+		if (m_fShare > 0)
+			sides = Math.Lerp(sides, KnifeLoss(m_fOtherTx / root) + KnifeLoss(m_fOtherRx / root), m_fShare);
+		if (SplitShare > 0)
+		{
+			float upper = KnifeLoss(m_fUpperTx / root) + KnifeLoss(m_fUpperRx / root);
+			if (m_fUpperShare > 0)
+				upper = Math.Lerp(upper, KnifeLoss(m_fLastTx / root) + KnifeLoss(m_fLastRx / root), m_fUpperShare);
+			sides = Math.Lerp(sides, upper, SplitShare);
+		}
 		float several = main + (1 - Math.Pow(2.7182818, -main / 6.0)) * Math.Max(0, sides + extra);
 		return Math.Lerp(single, several, weight);
 	}
@@ -556,14 +779,35 @@ class GRAY_RadioPath
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A shallow valley can put the fitted plane tens of metres below a low whip.
+	// Bound its height gain by how steeply the wave leaves the local ground.
+	// The image amplitude 2kh sin(theta) squared divided by the grazing power
+	// factor 2kh²/d gives 2kd sin²(theta) per end. Keep the ground height term.
+	// This is a game approximation. See RADIO-EXPERIMENTS.md#terminal-exposure.
+	protected static float Exposed(float site, float height, float rise, float scale, float ground, float keep)
+	{
+		if (site <= height)
+			return site;
+		float angle = Math.Max(0, rise);
+		angle *= angle;
+		float h2 = height * height;
+		float limit = h2 + scale * (h2 + ground) * angle / (1 + angle);
+		if (limit >= site * site)
+			return site;
+		return Math.Lerp(Math.Sqrt(limit), site, keep);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Terrain and ground loss, combined like delta-Bullington in P.1812-8 eq. 39.
 	// The flat ground wave stands in for the spherical-Earth term.
 	protected void Solve(float mhz)
 	{
 		float tx = Source[1] - Ground[0];
 		float rx = Listener[1] - Ground[Segments];
-		float local = GRAY_RadioHardware.GroundWave(mhz, Distance, tx, rx);
-		SiteGround = local;
+		LocalGround = GRAY_RadioHardware.GroundWave(mhz, Distance, tx, rx);
+		SiteGround = LocalGround;
+		TxSite = Math.Max(0.1, TxClear);
+		RxSite = Math.Max(0.1, RxClear);
 		Woods = 0;
 		Town = 0;
 		WaterGain = 0;
@@ -573,8 +817,8 @@ class GRAY_RadioPath
 		Site = Submerged;
 		if (Step * Segments < 2)
 			return;
-		float txClear = Math.Max(0.1, TxClear);
-		float rxClear = Math.Max(0.1, RxClear);
+		float txClear = TxSite;
+		float rxClear = RxSite;
 		if (m_iTxWater)
 		{
 			tx = Math.Max(tx, SWELL);
@@ -585,9 +829,29 @@ class GRAY_RadioPath
 			rx = Math.Max(rx, SWELL);
 			rxClear = Math.Max(rxClear, SWELL);
 		}
+		float span = Step * Segments;
+		float root = Math.Sqrt(Wavelength);
+		float main, weight;
+		if (Ridges && m_fSiteBull > 0)
+		{
+			main = KnifeLoss(m_fMainEdge / root);
+			weight = Math.Clamp((main - 10) * 0.1, 0, 1);
+		}
+		// The multi-edge branch already accounts for local cancellation.
+		if (Ridges && weight < 1 && (txClear > tx || rxClear > rx))
+		{
+			float ground = SurfaceHeight(mhz, 15, 0.005);
+			ground *= ground;
+			float scale = 2 * Math.PI2 * span / Wavelength;
+			if (!m_iTxWater && tx >= 0.1)
+				txClear = Exposed(txClear, tx, m_fTxRise, scale, ground, weight);
+			if (!m_iRxWater && rx >= 0.1)
+				rxClear = Exposed(rxClear, rx, m_fRxRise, scale, ground, weight);
+		}
+		TxSite = txClear;
+		RxSite = rxClear;
 		float t = Math.Clamp(txClear / (txClear + rxClear), 1.0 / Segments, 1 - 1.0 / Segments);
 		float height = txClear * (1 - t) + rxClear * t;
-		float span = Step * Segments;
 		float edge = Math.Sqrt(2.0 / (Wavelength * span * t * (1 - t)));
 		SmoothKnife = BullingtonLoss(-height * edge);
 		// Height does not cure a short whip, so its loss stays on any site.
@@ -614,7 +878,7 @@ class GRAY_RadioPath
 			SmoothKnife = bent;
 		}
 		Cover(mhz);
-		float hills = TerrainLoss();
+		float hills = TerrainLoss(root, main, weight);
 		// The host can ease what hills, woods and towns take. The smooth ground keeps its loss.
 		float kept = GRAY_Features.TerrainLoss();
 		if (kept < 1)
@@ -623,7 +887,7 @@ class GRAY_RadioPath
 			Woods *= kept;
 			Town *= kept;
 		}
-		Site = hills + SiteGround - local + Woods + Town + Submerged;
+		Site = hills + SiteGround - LocalGround + Woods + Town + Submerged;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -661,8 +925,8 @@ class GRAY_RadioPath
 		float dry = SurfaceHeight(mhz, 15, 0.005);
 		float moist = SurfaceHeight(mhz, 15 + 5 * soaked, 0.005 + 0.005 * soaked);
 		float gain;
-		float tx = Math.Max(0.1, TxClear);
-		float rx = Math.Max(0.1, RxClear);
+		float tx = TxSite;
+		float rx = RxSite;
 		gain += Math.Max(0, 1 - m_fTxSea - m_fTxLake) * 10 * Math.Log10((tx * tx + moist * moist) / (tx * tx + dry * dry));
 		gain += Math.Max(0, 1 - m_fRxSea - m_fRxLake) * 10 * Math.Log10((rx * rx + moist * moist) / (rx * rx + dry * dry));
 		return Math.Clamp(gain, 0, Math.Max(0, SiteGround - SET_LOSS)) - 0.2 * soaked * Woods;
@@ -767,8 +1031,6 @@ class GRAY_RadioPath
 		if (UseSite)
 		{
 			Survey();
-			if (Ridges)
-				FindRidges();
 			Obstruct();
 			if (!Detailed)
 				return;

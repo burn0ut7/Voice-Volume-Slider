@@ -127,9 +127,9 @@ class GRAY_RadioPlot
 	//------------------------------------------------------------------------------------------------
 	void Hardware(GRAY_RadioField field, float now)
 	{
-		int height = 348;
+		int height = 376;
 		if (field && field.Response.Chain == GRAY_RadioResponse.HARDWARE)
-			height = 498;
+			height = 520;
 		if (!Begin(0, height))
 			return;
 		Text(18, 12, "RADIO   /   LIVE HARDWARE", GOLD, 17, 1);
@@ -154,23 +154,23 @@ class GRAY_RadioPlot
 				state = "LAST";
 			Text(317, 12, string.Format("%1   %2 ms", state, Math.Round(age)), BLUE);
 			Text(18, 44, string.Format("TX %1    %2 mW    /    RX %3    %4 MHz", GRAY_RadioHardware.Label(row.TxModel), row.PowerMW, GRAY_RadioHardware.Label(row.RxModel), row.KHz * 0.001));
-			if (row.Remote)
+			if (row.Remote && row.Ready)
 			{
-				Text(18, 74, string.Format("Predicted TX    %1 m    %2 dBm", Math.Round(row.Path.Distance), row.ReceivedDbm.ToString(-1, 1)), BLUE);
+				Text(18, 74, "Predicted TX    " + Received(row), BLUE);
 				Text(18, 104, string.Format("Sample %1 ms    terrain %2 dB    cover %3 dB", Math.Round(row.SampleAge), row.TerrainLoss.ToString(-1, 1), row.BuildingLoss), MUTED);
 				Text(18, 132, string.Format("Native %1    link %2    bus %3", row.Native.ToString(-1, 3), row.Quality(field.Response.Digital).ToString(-1, 3), field.Response.Input.ToString(-1, 3)), OPEN);
 			}
 			else if (row.Ready)
 			{
-				Text(18, 74, string.Format("%1 m    %2 dBm    margin %3 dB", Math.Round(row.Path.Distance), row.ReceivedDbm.ToString(-1, 1), (row.ReceivedDbm - row.Squelch()).ToString(-1, 1)), BLUE);
-				Text(18, 103, string.Format("Free %1    ground %2    terrain %3    cover %4 dB", row.Path.Free.ToString(-1, 1), row.ExcessLoss.ToString(-1, 1), row.TerrainLoss.ToString(-1, 1), row.BuildingLoss));
+				Text(18, 74, Received(row), BLUE);
+				Text(18, 103, string.Format("Free %1    ground %2    terrain %3    cover %4 dB", row.Path.Free.ToString(-1, 1), (row.ExcessLoss - GRAY_RadioHardware.PAIR_LOSS).ToString(-1, 1), row.TerrainLoss.ToString(-1, 1), row.BuildingLoss));
 				Text(18, 132, string.Format("Native %1    link %2    bus %3", row.Native.ToString(-1, 3), row.Quality(field.Response.Digital).ToString(-1, 3), field.Response.Input.ToString(-1, 3)), OPEN);
 			}
 			else
 				Text(18, 95, "Path unavailable    /    envelope bypassed", CLOSED);
 			Text(18, 164, string.Format("Intervals %1    scans %2    bypass %3    errors %4", row.Path.Segments, field.Scans, field.Fallback, field.Meter.Failed), MUTED);
 			if (row.Ready)
-				Text(18, 194, string.Format("AGL   TX %1 m   RX %2 m    height %3 dB", row.TxAGL.ToString(-1, 1), row.RxAGL.ToString(-1, 1), row.HeightGain.ToString(-1, 1)), BLUE);
+				Text(18, 194, string.Format("AGL   TX %1 m   RX %2 m    flat gain %3 dB", row.TxAGL.ToString(-1, 1), row.RxAGL.ToString(-1, 1), row.HeightGain.ToString(-1, 1)), BLUE);
 			if (!row.TxFit && !row.TxModel)
 				Text(18, 227, "TX unconfirmed    /    using 1 W reference", GOLD);
 			else
@@ -181,6 +181,8 @@ class GRAY_RadioPlot
 				Text(18, 282, "RX   " + AntennaLine(row.RxAntenna, row.RxLoss));
 			}
 			Text(18, 310, Processing(field.Response), BLUE, 15);
+			if (row.Ready && row.Reception.Ready)
+				Text(18, height - 32, Channel(row.Reception), BLUE, 15);
 			if (field.Response.Chain == GRAY_RadioResponse.HARDWARE)
 			{
 				GRAY_RadioResponse voice = field.Response;
@@ -207,6 +209,24 @@ class GRAY_RadioPlot
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}
 
+	//------------------------------------------------------------------------------------------------
+	protected static string Received(GRAY_FieldLink link)
+	{
+		if (!link.Reception.Ready)
+			return "Waiting for channel sample";
+		return string.Format("%1 m    %2 dBm    gate margin %3 dB", Math.Round(link.Path.Distance), link.Reception.Signal.ToString(-1, 1), link.Reception.OpenMargin.ToString(-1, 1));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string Channel(GRAY_LinkReport report)
+	{
+		string shift = "pending";
+		if (report.MotionValid)
+			shift = report.DopplerHz.ToString(-1, 2) + " Hz";
+		return string.Format("Floor %1 dBm    C/N %2 dB    Direct %3 us    Doppler %4", report.Floor.ToString(-1, 1), report.Margin.ToString(-1, 1), report.FlightUs.ToString(-1, 2), shift);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void RuleBar(float y, int rule, int selected, float q)
 	{
 		int color = WHITE;
@@ -485,6 +505,8 @@ class GRAY_RadioPlot
 			state = "ON";
 			color = OPEN;
 		}
+		else
+			amount = "est. " + amount;
 		Text(18, y, label, WHITE);
 		Text(205, y, state, color, 16, 1);
 		Text(252, y, amount, color, 16, 1);
@@ -494,6 +516,8 @@ class GRAY_RadioPlot
 	//------------------------------------------------------------------------------------------------
 	protected static string DB(float amount)
 	{
+		if (Math.AbsFloat(amount) < 0.05)
+			return "0.0 dB";
 		return amount.ToString(-1, 1) + " dB";
 	}
 
@@ -501,26 +525,26 @@ class GRAY_RadioPlot
 	// Base signal in gold and the signal with the enabled prototypes in green.
 	void Realism(GRAY_RadioRealismProbe probe, string source)
 	{
-		if (!Begin(GRAY_RadioRealismProbe.PANEL, 470))
+		if (!Begin(GRAY_RadioRealismProbe.PANEL, 520))
 			return;
 		GRAY_FieldLink link = probe.Link;
 		GRAY_RadioRealism real = link.Real;
-		Text(18, 12, "RADIO   /   REALISM", GOLD, 17, 1);
+		Text(18, 12, "RADIO   /   REALISM       1 W   PRC-68 PAIR", GOLD, 17, 1);
 		Text(18, 40, string.Format("%1    %2 m    %3 MHz", source, Math.Round(link.Path.Distance), (link.KHz * 0.001).ToString(-1, 1)), MUTED);
-		float level = link.ReceivedDbm + real.Total;
+		GRAY_LinkReport report = link.Reception;
 		int color = CLOSED;
 		string state = "CLOSED";
-		if (level >= link.Squelch())
+		if (report.Ready && report.OpenMargin >= 0)
 		{
 			color = OPEN;
 			state = "OPEN";
 		}
 		Text(18, 64, "Base " + link.ReceivedDbm.ToString(-1, 1) + " dBm", GOLD, 18, 1);
-		Text(190, 64, "Now " + level.ToString(-1, 1) + " dBm", color, 18, 1);
+		Text(190, 64, "Signal " + report.Signal.ToString(-1, 1) + " dBm", color, 18, 1);
 		Text(400, 64, state, color, 18, 1);
 		Effect(98, "Signal flutter", GRAY_RadioRealism.Fading, DB(real.Fade), "Raw " + DB(real.RawFade) + "   K " + DB(real.Steady));
 		string note = "Searching";
-		if (real.Echo && real.Echo.Searches)
+		if (real.Echo && real.Echo.Current)
 			note = string.Format("%1 slopes", real.Echo.Slopes);
 		Effect(122, "Mountain bounces", GRAY_RadioRealism.Bounces, DB(real.Bounce), note);
 		Effect(146, "Aircraft ground bounce", GRAY_RadioRealism.Lobes, DB(real.Lobe), string.Format("TX %1 RX %2 m", Math.Round(link.TxAGL), Math.Round(link.RxAGL)));
@@ -547,12 +571,21 @@ class GRAY_RadioPlot
 				int index = (probe.Cursor + GRAY_RadioRealismProbe.HISTORY - probe.Samples + i) % GRAY_RadioRealismProbe.HISTORY;
 				float x = 498 - (probe.Samples - 1 - i) * 4;
 				base.m_Vertices.Insert(x);
-				base.m_Vertices.Insert(Math.Clamp(367 - (probe.Base[index] - link.Squelch()) * 2.1, 303, 431));
+				base.m_Vertices.Insert(Math.Clamp(367 - probe.Base[index] * 2.1, 303, 431));
 				total.m_Vertices.Insert(x);
-				total.m_Vertices.Insert(Math.Clamp(367 - (probe.Level[index] - link.Squelch()) * 2.1, 303, 431));
+				total.m_Vertices.Insert(Math.Clamp(367 - probe.Level[index] * 2.1, 303, 431));
 			}
 		}
-		Text(18, 441, "Last 6 s    /    red line is squelch    /    gold is terrain only", MUTED, 15);
+		Text(18, 438, "Last 120 samples    /    red is squelch    /    gold is dry margin", MUTED, 15);
+		Text(18, 464, Channel(report), BLUE, 15);
+		string spread = "searching";
+		if (real.Echo && real.Echo.Current)
+		{
+			spread = real.Echo.Spread(real.Bounce).ToString(-1, 3) + " us";
+			if (!report.SpreadValid)
+				spread += " (preview)";
+		}
+		Text(18, 488, "Gate margin " + DB(report.OpenMargin) + "     Terrain RMS spread " + spread, WHITE, 15);
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}
 
@@ -596,17 +629,33 @@ class GRAY_RadioPlot
 		Text(18, 29, link.MHz.ToString(-1, 1) + " MHz", WHITE, 24, 1);
 		Text(160, 29, Math.Round(path.Distance).ToString() + " m", WHITE, 24, 1);
 		Text(334, 29, state, color, 24, 1);
-		Text(18, 64, GRAY_RadioExperiment.Name(link.Model, link.Ridges) + "    /    " + path.Mechanism);
-		string scale = "Gameplay";
-		if (!link.Gameplay)
+		bool site = link.Model == 5 && path.UseSite;
+		string mechanism = path.Mechanism;
+		if (site)
+		{
+			mechanism = "Vertical";
+			if (path.Crest > 0)
+			{
+				mechanism = "Shadow";
+				if (path.SiteRatio() >= 0.6)
+					mechanism = "Clear";
+				else if (path.SiteRatio() >= 0)
+					mechanism = "Fresnel";
+			}
+		}
+		Text(18, 64, GRAY_RadioExperiment.Name(link.Model, link.Ridges) + "    /    " + mechanism);
+		string scale = "Legacy pair";
+		if (link.Handsets)
+			scale = "PRC-68 pair";
+		else if (!link.Gameplay)
 			scale = "Lab " + link.Budget.ToString() + " dB";
-		Text(274, 64, scale, MUTED);
-		Text(384, 64, "Margin " + margin.ToString(-1, 1) + " dB");
+		Text(251, 64, scale, MUTED, 15);
+		Text(365, 64, "Margin " + margin.ToString(-1, 1) + " dB", WHITE, 15);
 		if (panel == 0)
 		{
-			Profile(path, color);
+			Profile(path, color, site);
 			Compare(path, link, 265, 3);
-			Details(path, ms, study.TerrainReads);
+			Details(path, ms, study.TerrainReads, site);
 		}
 		else if (panel == 3)
 			Models(path, study);
@@ -629,10 +678,15 @@ class GRAY_RadioPlot
 			rows = 6;
 		Compare(path, study.Link, 104, rows);
 		Box(16, 282, 488, 1, RULE);
-		Text(18, 294, "ATTENUATION ABOVE FREE SPACE", MUTED, 14, 1);
+		Text(18, 294, "TERRAIN ADJUSTMENT TO THE COMMON BASELINE    /    dB", MUTED, 14, 1);
 		float maximum = Math.Max(20, Math.Max(path.Deygout, Math.Max(path.Hybrid, path.Bullington)));
 		if (rows == 6)
 			maximum = Math.Max(maximum, path.Site);
+		float minimum;
+		if (rows == 6)
+			minimum = Math.Min(0, path.Site);
+		float factor = 302 / (maximum - minimum);
+		float zero = 135 - minimum * factor;
 		for (int i = 0; i < rows; i++)
 		{
 			int y = 322 + 25 * i;
@@ -643,7 +697,10 @@ class GRAY_RadioPlot
 			Box(135, y + 5, 302, 9, RULE);
 			float amount = path.Loss(i) - path.Free;
 			if (amount > 0)
-				Box(135, y + 5, 302 * amount / maximum, 9, tint);
+				Box(zero, y + 5, factor * amount, 9, tint);
+			else if (amount < 0)
+				Box(zero + factor * amount, y + 5, -factor * amount, 9, OPEN);
+			Box(zero, y + 2, 1, 15, MUTED);
 			Text(450, y, amount.ToString(-1, 1));
 		}
 		Text(18, 480, string.Format("Same path   /   %1 points   /   %2 m step", path.Segments + 1, path.Step.ToString(-1, 1)), MUTED);
@@ -727,8 +784,8 @@ class GRAY_RadioPlot
 	{
 		Pair(100, "Transmitter", link.Power, "dBm");
 		Pair(125, "Free space", -path.Free);
-		Pair(150, "Terrain", path.Free - link.PathLoss);
-		Pair(175, "Antenna match + pair loss", -link.AntennaLoss - link.EfficiencyLoss);
+		Pair(150, "Terrain adjustment", path.Free - link.PathLoss);
+		Pair(175, "Antenna pair + extra losses", -link.PairDb - link.AntennaLoss - link.EfficiencyLoss);
 		Pair(200, "Polarization", -link.TiltLoss);
 		if (link.Clutter == GRAY_RadioCover.AUTO_RX)
 			Pair(225, GRAY_RadioCover.Label(link.AutoCover), -link.CoverLoss);
@@ -742,7 +799,7 @@ class GRAY_RadioPlot
 		else if (link.Model == 5)
 			Text(18, 308, string.Format("Terrain row includes woods %1 and town %2 dB", path.Woods.ToString(-1, 1), path.Town.ToString(-1, 1)), MUTED);
 		if (link.Gameplay)
-			Pair(333, "Distance and height fit", -link.ExcessLoss);
+			Pair(333, "Flat ground at local heights", link.PairDb - link.ExcessLoss);
 		else
 			Pair(333, "Lab reserve", link.Reserve);
 		Pair(358, "Required power", link.Threshold, "dBm");
@@ -835,6 +892,10 @@ class GRAY_RadioPlot
 			int col = i % 25;
 			int row = i / 25;
 			Box(18 + col * 13, 144 + row * 13, 12, 12, color);
+			if (study.Surface[i])
+				Box(18 + col * 13, 153 + row * 13, 12, 3, BLUE);
+			if (study.Provisional[i])
+				Box(18 + col * 13, 144 + row * 13, 3, 3, WHITE);
 		}
 		Text(362, 150, "TX center", WHITE, 17, 1);
 		Text(362, 183, "15+ dB", OPEN);
@@ -843,29 +904,40 @@ class GRAY_RadioPlot
 		if (opens)
 			Text(362, 235, "0 to 3 dB", CLOSED);
 		Text(362, 261, "Below 0 dB", MUTED);
-		Text(362, 321, "Half-width", MUTED);
-		Text(362, 342, study.Radius.ToString() + " m");
-		Text(362, 379, "Cell spacing", MUTED);
-		Text(362, 400, (study.Radius / 12.0).ToString(-1, 1) + " m");
+		Text(362, 286, "Blue bar   water", BLUE, 15);
+		Text(362, 319, "Half-width  " + study.Radius.ToString() + " m", MUTED, 15);
+		Text(362, 343, "Spacing  " + (study.Radius / 12.0).ToString(-1, 1) + " m", MUTED, 15);
+		if (study.Pending)
+			Text(362, 368, string.Format("%1 cover pending", study.Pending), GOLD, 15);
 		if (!study.Scanning)
 		{
-			Text(362, 437, "Squelch opens", MUTED);
+			Text(362, 397, "Above gate", WHITE, 16, 1);
 			float percent = 100.0 * study.Reachable / (study.Grid.Count() - 1);
-			Text(362, 456, percent.ToString(-1, 1) + "%", OPEN, 18, 1);
+			Text(362, 422, "All   " + percent.ToString(-1, 1) + "%", OPEN, 17, 1);
+			if (study.DryCount > 0)
+			{
+				float dry = 100.0 * study.DryOpen / study.DryCount;
+				Text(362, 446, "Land   " + dry.ToString(-1, 1) + "%", OPEN, 17, 1);
+			}
+			else
+				Text(362, 446, "No land cells", MUTED, 15);
 		}
 		Text(18, 484, string.Format("%1 / 625 cells    /    4 per frame    /    %2 accumulated", study.Grid.Count(), Duration(study.GridMs)), MUTED);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Profile(GRAY_RadioPath path, int color)
+	protected void Profile(GRAY_RadioPath path, int color, bool site)
 	{
 		float tx = path.Source[1];
 		float rx = path.Listener[1];
 		float radius = Math.Sqrt(path.Wavelength * path.Step * path.Segments) * 0.5;
 		float top = Math.Max(tx, rx) + radius;
 		float bottom = Math.Min(tx, rx) - radius;
-		foreach (float elevation : path.Ground)
+		for (int index = 0; index <= path.Segments; index++)
 		{
+			float elevation = path.Ground[index];
+			if (site)
+				elevation = path.Level(index);
 			top = Math.Max(top, elevation);
 			bottom = Math.Min(bottom, elevation);
 		}
@@ -889,7 +961,10 @@ class GRAY_RadioPlot
 		{
 			float t = i * 1.0 / count;
 			float x = 26 + 468 * t;
-			float surface = 106 + (top - path.Ground[i]) * scale;
+			float y = path.Ground[i];
+			if (site)
+				y = path.Level(i);
+			float surface = 106 + (top - y) * scale;
 			float ray = 106 + (top - Math.Lerp(tx, rx, t)) * scale;
 			float r = radius * 2.0 * Math.Sqrt(t * (1 - t)) * scale;
 			ground.m_Vertices.Insert(x);
@@ -916,16 +991,32 @@ class GRAY_RadioPlot
 
 		LineDrawCommand direct = Stroke(color, 2);
 		direct.m_Vertices = {26, 106 + (top - tx) * scale, 494, 106 + (top - rx) * scale};
-		if (path.Single > 0)
-			Flag(ground, path.Primary, GOLD);
-		if (path.Secondary)
-			Flag(ground, path.Secondary, BLUE);
 		Text(26, 237, "TX", WHITE, 14, 1);
 		Text(66, 237, "Fresnel zone", BLUE, 14);
-		if (path.Single > 0)
-			Text(168, 237, "Edge 1", GOLD, 14);
-		if (path.Secondary)
-			Text(226, 237, "Edge 2", BLUE, 14);
+		if (site && path.Crest)
+		{
+			Flag(ground, path.Crest, GOLD);
+			Text(168, 237, "Crest", GOLD, 14);
+			if (path.Split > 0 && path.SplitShare > 0)
+			{
+				Box(25 + 468 * path.SplitA / count, 216, 2, 14, BLUE);
+				Box(25 + 468 * path.SplitB / count, 216, 2, 14, BLUE);
+				Text(226, 237, "Splits", BLUE, 14);
+			}
+		}
+		else if (!site)
+		{
+			if (path.Single > 0)
+			{
+				Flag(ground, path.Primary, GOLD);
+				Text(168, 237, "Edge 1", GOLD, 14);
+			}
+			if (path.Secondary)
+			{
+				Flag(ground, path.Secondary, BLUE);
+				Text(226, 237, "Edge 2", BLUE, 14);
+			}
+		}
 		Text(310, 237, "Vertical span " + Math.Round(top - bottom).ToString() + " m", MUTED, 14);
 		Text(474, 237, "RX", WHITE, 14, 1);
 	}
@@ -943,8 +1034,8 @@ class GRAY_RadioPlot
 	protected void Compare(GRAY_RadioPath path, GRAY_RadioExperiment link, int top, int rows)
 	{
 		Text(18, top, "MODEL", MUTED, 14, 1);
-		Text(165, top, "TERRAIN", MUTED, 14, 1);
-		Text(285, top, "PATH LOSS", MUTED, 14, 1);
+		Text(165, top, "ADJUSTMENT", MUTED, 14, 1);
+		Text(285, top, "FS + ADJ", MUTED, 14, 1);
 		Text(406, top, "MARGIN", MUTED, 14, 1);
 		for (int row = 0; row < rows; row++)
 		{
@@ -968,27 +1059,58 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Details(GRAY_RadioPath path, int ms, int reads)
+	protected void Details(GRAY_RadioPath path, int ms, int reads, bool site)
 	{
 		Box(16, 366, 488, 1, RULE);
-		Text(18, 374, "Ray clearance", MUTED);
-		Text(164, 374, path.Clearance.ToString(-1, 1) + " m");
-		Text(271, 374, "Fresnel clearance", MUTED);
-		Text(410, 374, Math.Round(100 * path.FresnelRatio).ToString() + "%");
-		Text(18, 398, "TX / RX horizon", MUTED);
-		Text(164, 398, string.Format("%1 / %2 m", Math.Round(path.TxHorizon * path.Step), Math.Round((path.Segments - path.RxHorizon) * path.Step)));
-		Text(18, 422, "TX / RX effective", MUTED);
-		Text(164, 422, path.TxEffective.ToString(-1, 1) + " / " + path.RxEffective.ToString(-1, 1) + " m");
-		Text(18, 446, "Terrain spread", MUTED);
-		Text(164, 446, path.Roughness.ToString(-1, 1) + " m");
-		Text(312, 398, "TX AGL", MUTED);
-		Text(410, 398, (path.Source[1] - path.Ground[0]).ToString(-1, 1) + " m");
-		Text(312, 422, "RX AGL", MUTED);
-		Text(410, 422, (path.Listener[1] - path.Ground[path.Segments]).ToString(-1, 1) + " m");
-		if (path.Secondary)
+		if (site)
 		{
-			Text(312, 446, "Edge 2", MUTED);
-			Text(410, 446, path.Extra.ToString(-1, 1) + " dB");
+			if (path.Crest)
+			{
+				Text(18, 374, "Gap at crest", MUTED);
+				Text(144, 374, path.SiteGap().ToString(-1, 1) + " m");
+				Text(285, 374, "F1 clearance", MUTED);
+				int percent = Math.Round(100 * path.SiteRatio());
+				Text(415, 374, percent.ToString() + "%");
+				string split = "none";
+				if (path.Split > 0)
+					split = Math.Round(path.Split * path.Step).ToString() + " m";
+				Text(18, 398, "Crest from TX", MUTED);
+				Text(144, 398, Math.Round(path.Crest * path.Step).ToString() + " m");
+				Text(285, 398, "Mean split", MUTED);
+				Text(415, 398, split);
+				Text(18, 422, "Fit TX / RX", MUTED);
+				Text(144, 422, path.TxClear.ToString(-1, 1) + " / " + path.RxClear.ToString(-1, 1) + " m");
+				Text(18, 446, "Used TX / RX", MUTED);
+				Text(144, 446, path.TxSite.ToString(-1, 1) + " / " + path.RxSite.ToString(-1, 1) + " m", BLUE);
+			}
+			else
+				Text(18, 374, "Vertical path    /    no horizontal diffraction profile", MUTED);
+			Text(285, 422, "Woods", MUTED);
+			Text(415, 422, DB(path.Woods));
+			Text(285, 446, "Town", MUTED);
+			Text(415, 446, DB(path.Town));
+		}
+		else
+		{
+			Text(18, 374, "Ray clearance", MUTED);
+			Text(164, 374, path.Clearance.ToString(-1, 1) + " m");
+			Text(271, 374, "Fresnel clearance", MUTED);
+			Text(410, 374, Math.Round(100 * path.FresnelRatio).ToString() + "%");
+			Text(18, 398, "TX / RX horizon", MUTED);
+			Text(164, 398, string.Format("%1 / %2 m", Math.Round(path.TxHorizon * path.Step), Math.Round((path.Segments - path.RxHorizon) * path.Step)));
+			Text(18, 422, "TX / RX effective", MUTED);
+			Text(164, 422, path.TxEffective.ToString(-1, 1) + " / " + path.RxEffective.ToString(-1, 1) + " m");
+			Text(18, 446, "Terrain spread", MUTED);
+			Text(164, 446, path.Roughness.ToString(-1, 1) + " m");
+			Text(312, 398, "TX AGL", MUTED);
+			Text(410, 398, (path.Source[1] - path.Ground[0]).ToString(-1, 1) + " m");
+			Text(312, 422, "RX AGL", MUTED);
+			Text(410, 422, (path.Listener[1] - path.Ground[path.Segments]).ToString(-1, 1) + " m");
+			if (path.Secondary)
+			{
+				Text(312, 446, "Edge 2", MUTED);
+				Text(410, 446, path.Extra.ToString(-1, 1) + " dB");
+			}
 		}
 		Box(16, 477, 488, 1, RULE);
 		Text(18, 486, string.Format("%1 points   /   %2 m step", path.Segments + 1, path.Step.ToString(-1, 1)), MUTED);

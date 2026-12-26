@@ -1,6 +1,6 @@
 // Slopes that both ends can see, each lit by one end and re-radiating to the other.
 // Terrain only, ITU-R P.1406-2 eq. 8. A full search reads the ground about 100,000
-// times, so a few bearings run per tick and the last finished answer stays in use.
+// times, so a few bearings run per tick. Publish only a complete, nearby solution.
 class GRAY_RadioBounce
 {
 	static const int BEARINGS = 180;
@@ -25,9 +25,14 @@ class GRAY_RadioBounce
 	float Woods;
 	int Searches;
 	bool Running;
+	bool Current;
 	protected float m_fBestPower;
 	protected vector m_vBest;
 	protected float m_fSum;
+	// First and second power-weighted moments of excess path length, metres.
+	protected float m_fDirect;
+	protected float m_fFirst;
+	protected float m_fSecond;
 	protected int m_iSlopes;
 	protected float m_fWoods;
 	protected int m_iRay;
@@ -44,11 +49,13 @@ class GRAY_RadioBounce
 	// Positions are the antennas. Restarts after an end moves 25 m, once the last search is done.
 	void Work(BaseWorld world, vector a, vector b, float mhz, int rays)
 	{
-		if (!Running)
+		bool nearby = vector.DistanceSq(a, m_vA) < RING * RING && vector.DistanceSq(b, m_vB) < RING * RING;
+		if (Current && nearby && mhz == m_fMHz)
+			return;
+		if (!Running || mhz != m_fMHz)
 		{
-			if (Searches && mhz == m_fMHz && vector.DistanceSq(a, m_vA) < 625 && vector.DistanceSq(b, m_vB) < 625)
-				return;
 			Begin(world, a, b, mhz);
+			nearby = true;
 		}
 		for (int i = 0; i < rays && Running; i++)
 		{
@@ -58,7 +65,10 @@ class GRAY_RadioBounce
 				Ray(world, m_vB, m_vA, m_iRay - BEARINGS);
 			m_iRay++;
 			if (m_iRay >= 2 * BEARINGS)
+			{
 				Finish();
+				Current = nearby;
+			}
 		}
 	}
 
@@ -68,6 +78,12 @@ class GRAY_RadioBounce
 		m_vA = a;
 		m_vB = b;
 		m_fMHz = mhz;
+		Current = false;
+		Loss = NONE;
+		m_vBest = vector.Zero;
+		m_fDirect = vector.Distance(a, b);
+		m_fFirst = 0;
+		m_fSecond = 0;
 		m_iRay = 0;
 		m_fSum = 0;
 		m_iSlopes = 0;
@@ -98,6 +114,18 @@ class GRAY_RadioBounce
 			return;
 		float wave = 299.792458 / m_fMHz;
 		Loss = SET_LOSS - 10 * Math.Log10(m_fSum) - 10 * Math.Log10(wave * wave / (32 * Math.PI * Math.PI * Math.PI));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// RMS delay spread of the direct ray and the resolved terrain returns only.
+	// The direct ray is at zero excess delay. Its power fraction is 10^(-gain/10).
+	float Spread(float gain)
+	{
+		if (!Current || m_fSum <= 0 || gain <= 0)
+			return 0;
+		float scale = (1 - Math.Pow(10, -0.1 * gain)) / m_fSum;
+		float mean = m_fFirst * scale;
+		return Math.Sqrt(Math.Max(0, m_fSecond * scale - mean * mean)) / GRAY_LinkReport.LIGHT;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -180,6 +208,9 @@ class GRAY_RadioBounce
 			float area = r * RING * Math.PI2 / BEARINGS * size;
 			float power = give * area * lit * seenBy * one * one * two * two / (near * near * far * far);
 			m_fSum += power;
+			float extra = Math.Max(0, near + far - m_fDirect);
+			m_fFirst += power * extra;
+			m_fSecond += power * extra * extra;
 			m_iSlopes++;
 			m_fWoods += forest;
 			if (power > m_fBestPower)
@@ -327,7 +358,7 @@ class GRAY_RadioRealism
 			if (!Echo)
 				Echo = new GRAY_RadioBounce();
 			Echo.Work(world, link.Path.Source, link.Path.Listener, mhz, rays);
-			if (Echo.Loss < GRAY_RadioBounce.NONE)
+			if (Echo.Current && Echo.Loss < GRAY_RadioBounce.NONE)
 			{
 				// A reflection can bypass the ridge, but still has to reach both antennas.
 				float echo = GRAY_RadioHardware.PowerDbm(link.PowerMW) + link.Antennas - Echo.Loss - link.BuildingLoss;
@@ -472,12 +503,12 @@ class GRAY_RadioRealism
 			}
 		}
 		float k = Math.PI2 * mhz / 299.792458;
-		float dx = rx[0] - tx[0];
-		float dz = rx[2] - tx[2];
 		float strong = Math.Pow(10, steady * 0.1);
 		float main = Math.Sqrt(strong / (strong + 1));
 		float weak = Math.Sqrt(1 / ((strong + 1) * 2 * PAIRS));
-		float phase = -k * Math.Sqrt(dx * dx + dz * dz);
+		// Aircraft and vertical separation change the direct ray. The diffuse
+		// directions still represent scatterers spread around the horizon.
+		float phase = -k * vector.Distance(tx, rx);
 		float real = main * Math.Cos(phase);
 		float imaginary = main * Math.Sin(phase);
 		for (int i = 0; i < PAIRS; i++)
@@ -487,12 +518,12 @@ class GRAY_RadioRealism
 			float bx = s_aWave[i * 5 + 2];
 			float bz = s_aWave[i * 5 + 3];
 			float extra = s_aWave[i * 5 + 4];
-			phase = k * (rx[0] * ax + rx[2] * az + tx[0] * bx + tx[2] * bz + extra);
-			real += weak * Math.Cos(phase);
-			imaginary += weak * Math.Sin(phase);
-			phase = k * (rx[0] * bx + rx[2] * bz + tx[0] * ax + tx[2] * az + extra);
-			real += weak * Math.Cos(phase);
-			imaginary += weak * Math.Sin(phase);
+			// Sum mirrored paths as a pair. Near a null even the order of rounded
+			// world-coordinate products can otherwise change the answer on reversal.
+			float forward = k * ((rx[0] * ax + rx[2] * az) + (tx[0] * bx + tx[2] * bz) + extra);
+			float reverse = k * ((rx[0] * bx + rx[2] * bz) + (tx[0] * ax + tx[2] * az) + extra);
+			real += weak * (Math.Cos(forward) + Math.Cos(reverse));
+			imaginary += weak * (Math.Sin(forward) + Math.Sin(reverse));
 		}
 		float level = 10 * Math.Log10(Math.Max(real * real + imaginary * imaginary, 0.000001));
 		return Math.Max(DEEPEST, level + 1.6 / (strong + 1));
@@ -706,6 +737,15 @@ class GRAY_RadioRealismProbe
 	protected float m_fMeasure;
 
 	//------------------------------------------------------------------------------------------------
+	void GRAY_RadioRealismProbe()
+	{
+		Link.TxModel = GRAY_RadioHardware.PRC68;
+		Link.RxModel = GRAY_RadioHardware.PRC68;
+		Other.TxModel = GRAY_RadioHardware.PRC68;
+		Other.RxModel = GRAY_RadioHardware.PRC68;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Antenna heights follow the panel's own path. True when there is something new to draw.
 	bool Update(BaseWorld world, vector tx, vector rx, GRAY_RadioPath panel, float mhz, float now)
 	{
@@ -714,11 +754,14 @@ class GRAY_RadioRealismProbe
 		m_fNext = now + 50;
 		GRAY_RadioRealism.Switches();
 		GRAY_RadioSky.Update(world, rx);
-		if (now >= m_fMeasure)
+		tx[1] = panel.Source[1];
+		int khz = Math.Round(mhz * 1000);
+		if (now >= m_fMeasure || Link.KHz != khz)
 		{
 			m_fMeasure = now + 200;
-			Link.KHz = Math.Round(mhz * 1000);
-			tx[1] = panel.Source[1];
+			if (Link.KHz != khz)
+				Samples = 0;
+			Link.KHz = khz;
 			Link.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, false);
 			// The same link on a flat or curved Earth, whichever is not in use.
 			Other.KHz = Link.KHz;
@@ -730,9 +773,12 @@ class GRAY_RadioRealismProbe
 			if (!curved)
 				Curvature = -Curvature;
 		}
+		rx[1] = rx[1] + GRAY_RadioDiagnostics.RxHeight();
 		Link.Real.Advance(world, Link, tx, rx, true, 16);
-		Base[Cursor] = Link.ReceivedDbm;
-		Level[Cursor] = Link.ReceivedDbm + Link.Real.Total;
+		Link.Reception.Take(Link, tx, rx, now);
+		// Store each sample relative to its own threshold, even as the floor moves.
+		Base[Cursor] = Link.ReceivedDbm - Link.Squelch();
+		Level[Cursor] = Link.Reception.OpenMargin;
 		Cursor = (Cursor + 1) % HISTORY;
 		Samples = Math.Min(Samples + 1, HISTORY);
 		if (Link.Real.Echo && Link.Real.Bounce > 0.5)

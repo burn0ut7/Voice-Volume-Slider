@@ -9,6 +9,7 @@ class GRAY_RadioReading
 	float MHz;
 	int Budget;
 	bool Gameplay;
+	bool Handsets;
 	float Margin;
 	float Clarity;
 	float Native;
@@ -28,6 +29,8 @@ class GRAY_RadioStudy
 	ref GRAY_RadioExperiment Link = new GRAY_RadioExperiment();
 	ref array<float> Sweep = {};
 	ref array<float> Grid = {};
+	ref array<int> Surface = {};
+	ref array<bool> Provisional = {};
 	ref array<ref GRAY_RadioReading> Readings = {};
 	protected ref GRAY_RadioPath m_Cell = new GRAY_RadioPath();
 	protected vector m_vCenter;
@@ -39,16 +42,32 @@ class GRAY_RadioStudy
 	int Reuse;
 	int GridMs;
 	int Reachable;
+	int DryCount;
+	int DryOpen;
+	int Pending;
 	int SweepMs;
 	int PeakMs;
 	bool Scanning;
 	string ExportState;
 
 	//------------------------------------------------------------------------------------------------
-	void Reset()
+	protected void ClearGrid()
 	{
 		Scanning = false;
 		Grid.Clear();
+		Surface.Clear();
+		Provisional.Clear();
+		GridMs = 0;
+		Reachable = 0;
+		DryCount = 0;
+		DryOpen = 0;
+		Pending = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Reset()
+	{
+		ClearGrid();
 		Readings.Clear();
 		m_iCursor = 0;
 		PeakMs = 0;
@@ -75,6 +94,7 @@ class GRAY_RadioStudy
 		entry.MHz = Link.MHz;
 		entry.Budget = Link.Budget;
 		entry.Gameplay = Link.Gameplay;
+		entry.Handsets = Link.Handsets;
 		entry.Margin = Link.Margin;
 		entry.Clarity = Link.Quality;
 		entry.Native = nativeQ;
@@ -114,13 +134,12 @@ class GRAY_RadioStudy
 	void StartGrid(GRAY_RadioPath path, float receiver, int cap, int radius)
 	{
 		m_Cell.Ridges = path.Ridges;
+		m_Cell.Detailed = Link.Model != 5 || Link.Reflection != 0;
 		m_vCenter = path.Source;
 		m_fReceiver = receiver;
 		m_iCap = cap;
 		Radius = radius;
-		Grid.Clear();
-		GridMs = 0;
-		Reachable = 0;
+		ClearGrid();
 		Scanning = true;
 	}
 
@@ -138,6 +157,8 @@ class GRAY_RadioStudy
 			if (!col && !row)
 			{
 				Grid.Insert(0);
+				Surface.Insert(0);
+				Provisional.Insert(false);
 				continue;
 			}
 			vector pos = m_vCenter + Vector(col, 0, row) * (Radius / 12.0);
@@ -146,12 +167,57 @@ class GRAY_RadioStudy
 			m_Cell.Tune(Link.MHz);
 			Link.Evaluate(m_Cell, Link.MHz, Link.Budget, Link.Model, true);
 			Grid.Insert(Link.Margin);
+			int water = m_Cell.ReceiverWater();
+			Surface.Insert(water);
+			Provisional.Insert(m_Cell.PendingCover());
+			if (m_Cell.PendingCover())
+				Pending++;
+			if (!water)
+				DryCount++;
 			if (Link.Margin >= Link.OpenMargin())
+			{
 				Reachable++;
+				if (!water)
+					DryOpen++;
+			}
 		}
 		Link.Evaluate(path, Link.MHz, Link.Budget, Link.Model);
 		GridMs += System.GetTickCount(start);
 		Scanning = Grid.Count() < SIDE * SIDE;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// An operator-requested snapshot. Grid offsets are relative to the virtual transmitter.
+	void ExportGrid(float now)
+	{
+		if (Scanning || Grid.Count() != SIDE * SIDE)
+		{
+			ExportState = "Scan busy";
+			return;
+		}
+		string fileName = "$profile:RadioCoverageV1.csv";
+		bool header = !FileIO.FileExists(fileName);
+		FileHandle file = FileIO.OpenFile(fileName, FileMode.APPEND);
+		if (!file)
+		{
+			ExportState = "Write failed";
+			return;
+		}
+		if (header)
+			file.WriteLine("session_s,model,mhz,tx_dbm,gameplay,prc68_pair,half_width_m,rx_m,east_m,north_m,surface,cover_pending,margin_db,opens_at_db,above_gate");
+		string setup = string.Format("%1,%2,%3,%4,%5,%6,%7,%8,", now * 0.001, GRAY_RadioExperiment.Name(Link.Model, Link.Ridges), Link.MHz, Link.Power, Link.Gameplay, Link.Handsets, Radius, m_fReceiver);
+		float gate = Link.OpenMargin();
+		float spacing = Radius / 12.0;
+		foreach (int i, float margin : Grid)
+		{
+			if (i == 312)
+				continue;
+			int east = i % SIDE - 12;
+			int north = 12 - i / SIDE;
+			file.WriteLine(setup + string.Format("%1,%2,%3,%4,%5,%6,%7", east * spacing, north * spacing, Surface[i], Provisional[i], margin, gate, margin >= gate));
+		}
+		file.Close();
+		ExportState = "Grid   624";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -163,7 +229,7 @@ class GRAY_RadioStudy
 			ExportState = "No history";
 			return;
 		}
-		string filename = "$profile:RadioHistoryV2.csv";
+		string filename = "$profile:RadioHistoryV3.csv";
 		bool header = !FileIO.FileExists(filename);
 		FileHandle file = FileIO.OpenFile(filename, FileMode.APPEND);
 		if (!file)
@@ -172,7 +238,7 @@ class GRAY_RadioStudy
 			return;
 		}
 		if (header)
-			file.WriteLine("export_s,age_s,model,mhz,distance_m,budget_db,held,margin_db,open,predicted_q,native_q,limit,terrain_scan,link_ms,gameplay");
+			file.WriteLine("export_s,age_s,model,mhz,distance_m,budget_db,held,margin_db,open,predicted_q,native_q,limit,terrain_scan,link_ms,gameplay,prc68_pair");
 		for (int i = 0; i < count; i++)
 		{
 			GRAY_RadioReading entry = At(i);
@@ -180,7 +246,7 @@ class GRAY_RadioStudy
 			line += string.Format("%1,%2,%3,", entry.Margin, entry.Open, entry.Clarity);
 			if (entry.Native >= 0)
 				line += entry.Native.ToString();
-			file.WriteLine(line + string.Format(",%1,%2,%3,%4", entry.Limit, entry.Sampled, entry.Cost, entry.Gameplay));
+			file.WriteLine(line + string.Format(",%1,%2,%3,%4,%5", entry.Limit, entry.Sampled, entry.Cost, entry.Gameplay, entry.Handsets));
 		}
 		file.Close();
 		ExportState = string.Format("History   %1", count);
@@ -190,7 +256,7 @@ class GRAY_RadioStudy
 	// User-triggered local snapshots contain no identities, coordinates, keys or audio.
 	void Export(GRAY_RadioPath path, float now, float nativeQ, int kind)
 	{
-		string filename = "$profile:RadioPath.csv";
+		string filename = "$profile:RadioPathV2.csv";
 		bool header = !FileIO.FileExists(filename);
 		FileHandle file = FileIO.OpenFile(filename, FileMode.APPEND);
 		if (!file)
@@ -200,7 +266,7 @@ class GRAY_RadioStudy
 		}
 
 		if (header)
-			file.WriteLine("session_s,model,mhz,distance_m,intervals,tx_agl_m,rx_agl_m,budget_db,tx_dbm,rx_preset,antenna,tilt,cover,reflection,noise_dbm,rival_dbm,rx_keyed,free_db,hybrid_db,single_db,deygout_db,bullington_db,reflection_db,antenna_db,tilt_db,cover_db,received_dbm,margin_db,reverse_db,native_q,efficiency_loss_db,sensitivity_dbm,gameplay,excess_db,predicted_q");
+			file.WriteLine("session_s,model,mhz,distance_m,intervals,tx_agl_m,rx_agl_m,budget_db,tx_dbm,rx_preset,antenna,tilt,cover,reflection,noise_dbm,rival_dbm,rx_keyed,free_db,hybrid_db,single_db,deygout_db,bullington_db,reflection_db,antenna_db,tilt_db,cover_db,received_dbm,margin_db,reverse_db,native_q,efficiency_loss_db,sensitivity_dbm,gameplay,excess_db,predicted_q,prc68_pair,pair_db,site_db" + GRAY_RadioPath.SiteColumns() + ",woods_db,town_db,water_gain_db,submerged_db");
 		int steps = 1;
 		if (kind == 2)
 			steps = 181;
@@ -223,7 +289,15 @@ class GRAY_RadioStudy
 			// A sweep must not carry the squelch state from one channel to the next.
 			if (steps > 1)
 				Link.Squelch(true);
-			file.WriteLine(line + string.Format(",%1,%2,%3,%4,%5", Link.EfficiencyLoss, Link.Sensitivity, Link.Gameplay, Link.ExcessLoss, Link.Quality));
+			line += string.Format(",%1,%2,%3,%4,%5,%6,%7", Link.EfficiencyLoss, Link.Sensitivity, Link.Gameplay, Link.ExcessLoss, Link.Quality, Link.Handsets, Link.PairDb);
+			if (path.UseSite)
+			{
+				line += "," + path.Site.ToString() + path.SiteValues();
+				line += string.Format(",%1,%2,%3,%4", path.Woods, path.Town, path.WaterGain, path.Submerged);
+			}
+			else
+				line += "," + GRAY_RadioPath.EmptySite() + ",,,,";
+			file.WriteLine(line);
 		}
 		file.Close();
 		path.Tune(previous);

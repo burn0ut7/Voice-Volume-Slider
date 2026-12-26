@@ -159,13 +159,13 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_HOLD, "", "Hold path", menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODEL, "", "Active model", menu, "Gameplay default,Single edge,Free space,Deygout,Bullington");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MHZ, "", "Test MHz", menu, "Auto,32,38,46,46.2,54,68");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_BUDGET, "", "Signal scale", menu, "Gameplay,Lab 82 dB,Lab 92 dB,Lab 102 dB");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_BUDGET, "", "Signal scale", menu, "PRC-68 pair,Lab 82 dB,Lab 92 dB,Lab 102 dB,Legacy pair");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TX, "", "TX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RX, "", "RX antenna (m)", menu, "1.5,0.5,3,10,30");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DETAIL, "", "Terrain segments", menu, "128,64,256");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage,Reception,Listening test,Receiver lab,Signal lab,Realism");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RADIUS, "", "Coverage radius (m)", menu, "1000,500,2000,5000");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception,Listening test,Receiver lab,Signal lab");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception,Listening test,Receiver lab,Signal lab,Coverage");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SAVE, "", "Save CSV now", menu);
 		string real = "Realism";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_REAL, real, menu);
@@ -772,6 +772,8 @@ class GRAY_RadioDiagnostics
 			m_fExportUntil = now + 4500;
 		if (save == 3)
 			m_Study.ExportHistory(now);
+		if (save == 8 && panel != 7)
+			m_Study.ExportState = "Use coverage";
 		bool switched = panel != m_iPanel;
 		if (switched && m_Trials)
 		{
@@ -837,8 +839,12 @@ class GRAY_RadioDiagnostics
 			mhz = m_iKHz * 0.001;
 		// Voice labs keep their recorded 82 dB reference. Path panels default to gameplay.
 		int scale = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_BUDGET);
+		bool legacy = scale == 4;
+		if (legacy)
+			scale = 0;
 		int budget = 82 + 10 * Math.Max(0, scale - 1);
 		bool gameplay = scale == 0 && !IsTrial(panel);
+		bool handsets = gameplay && !legacy;
 		int model = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MODEL);
 		// The first entry follows the live model. Lab scales keep their recorded Hybrid.
 		if (gameplay && model == 0 && GRAY_FieldLink.Model != GRAY_FieldLink.HYBRID)
@@ -869,6 +875,9 @@ class GRAY_RadioDiagnostics
 		ProbeCover(body, now, receiverChanged);
 		bool coverChanged = previousCover != m_Study.Link.AutoCover;
 		bool changed = mhz != m_fMHz || budget != m_iBudget || model != m_iModel || setup != m_iSetup || gameplay != m_Study.Link.Gameplay;
+		if (m_Study.Link.Handsets != handsets)
+			changed = true;
+		m_Study.Link.Handsets = handsets;
 		m_Study.Link.Gameplay = gameplay;
 		m_iSetup = setup;
 		if (moved || mhz != m_fMHz)
@@ -907,6 +916,8 @@ class GRAY_RadioDiagnostics
 			m_Study.StartGrid(m_Path, rx - m_vEnd[1], limit, radius);
 			update = true;
 		}
+		if (save == 8 && panel == 7)
+			m_Study.ExportGrid(now);
 		if (!update && !m_bDirty && panel != 6 && !save && m_bOpen == m_Study.Link.Open)
 			return;
 		if (panel == 4 && update)
@@ -934,15 +945,30 @@ class GRAY_RadioDiagnostics
 		points[1] = m_Path.Listener;
 		Shape.CreateLines(color, ShapeFlags.ONCE | ShapeFlags.NOZBUFFER, points, 2, 2);
 		Marker(points[0], color);
-		if (mode == 1 || (mode == 0 && m_Path.Single <= 0))
+		if (mode == 1)
 			return;
 
+		bool site = m_Study.Link.Model == 5 && m_Path.UseSite;
 		int first = m_Path.Primary;
 		int second = m_Path.Secondary;
+		if (site)
+		{
+			first = m_Path.Crest;
+			second = 0;
+			if (!first || (mode == 0 && m_Path.SiteRatio() >= 0.6))
+				return;
+		}
+		else if (mode == 0 && m_Path.Single <= 0)
+			return;
 		if (mode == 3)
 		{
 			first = m_Path.TxHorizon;
 			second = m_Path.RxHorizon;
+			if (site)
+			{
+				first = m_Path.SiteTxHorizon;
+				second = m_Path.SiteRxHorizon;
+			}
 			if (first == m_Path.Segments)
 				return;
 		}

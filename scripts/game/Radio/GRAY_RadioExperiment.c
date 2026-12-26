@@ -154,6 +154,9 @@ class GRAY_RadioExperiment
 	int Budget;
 	// Use the live receiver's distance fit and squelch instead of a lab budget.
 	bool Gameplay;
+	// Optional calibrated bench pair. Power and artificial impairments stay adjustable.
+	bool Handsets;
+	float PairDb;
 	float ExcessLoss;
 	int Model;
 	bool Ridges;
@@ -274,11 +277,19 @@ class GRAY_RadioExperiment
 		EfficiencyLoss = pairLoss[Efficiency];
 		Gain = Fade - AntennaLoss - EfficiencyLoss - TiltLoss - CoverLoss;
 		ExcessLoss = 0;
+		PairDb = 0;
 		if (Gameplay)
 		{
 			float txAGL = path.Source[1] - path.Ground[0];
 			float rxAGL = path.Listener[1] - path.Ground[path.Segments];
 			ExcessLoss = GRAY_RadioHardware.GroundWave(mhz, path.Distance, txAGL, rxAGL);
+			PairDb = GRAY_RadioHardware.PAIR_LOSS;
+			if (Handsets)
+			{
+				int whip = GRAY_RadioKit.Aerial(0, GRAY_RadioHardware.PRC68, false);
+				PairDb = 2 * GRAY_Antenna.Loss(whip, mhz, false);
+				ExcessLoss += PairDb - GRAY_RadioHardware.PAIR_LOSS;
+			}
 		}
 		Received = Power + Gain - PathLoss - ExcessLoss;
 		NoiseFloor = -110 + 10 * Noise;
@@ -294,7 +305,12 @@ class GRAY_RadioExperiment
 		{
 			Reserve = 0;
 			Sensitivity = GRAY_FieldLink.ReferenceSquelch();
-			Threshold = GRAY_FieldLink.ReferenceSquelch();
+			if (Handsets)
+			{
+				NoiseFloor = GRAY_FieldLink.ReferenceNoise(mhz);
+				Sensitivity = NoiseFloor + GRAY_RadioHardware.OpenAt(GRAY_RadioHardware.PRC68);
+			}
+			Threshold = Sensitivity;
 		}
 		float carriers[5] = {-200, -85, -70, -55, -40};
 		RivalPower = carriers[Rival];
@@ -360,7 +376,9 @@ class GRAY_RadioExperiment
 		{
 			Open = !Duplex && Margin >= 0;
 			Quality = 0;
-			if (Open)
+			if (Open && Handsets)
+				Quality = GRAY_FieldLink.Clarity(Received - NoiseFloor, GRAY_RadioHardware.PRC68, GRAY_RadioHardware.PRC68);
+			else if (Open)
 				Quality = GRAY_FieldLink.Analog(Received);
 			return;
 		}
