@@ -3,11 +3,13 @@ Vehicle {
  components {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    Intercom 1
+   IntercomSet 1
    AdditionalCrewSeats {
     "Commander"
    }
    RackRadio "{96BD2D219F010201}Prefabs/Radio_VoiceANPRC68.et"
    RackRange 12000
+   RackInstallation 2
    ExternalIntercom 1
   }
   ActionsManagerComponent "{C97BE5489221AE18}" {

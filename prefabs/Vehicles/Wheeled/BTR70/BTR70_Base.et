@@ -3,7 +3,10 @@ Vehicle {
  components {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    Intercom 1
+   IntercomSet 1
    RackRange 12000
+   RackInstallation 3
+   RackMountCm 212
   }
  }
 }

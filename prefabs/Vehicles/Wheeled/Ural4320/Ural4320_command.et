@@ -8,6 +8,7 @@ Vehicle {
    }
    RackRadio "{96BD2D219F010202}Prefabs/Radio_VoiceR148.et"
    RackRange 16000
+   RackInstallation 3
    ExternalRack 1
   }
   ActionsManagerComponent "{C97BE5489221AE18}" {

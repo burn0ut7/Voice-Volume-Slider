@@ -10,7 +10,9 @@ enum GRAY_ERadioSocket
 	RF10,
 	VEHICLE,
 	BNC,
-	TNC
+	TNC,
+	MBITR_TNC,
+	PRC117F_VHF
 }
 
 enum GRAY_EAntenna
@@ -30,7 +32,16 @@ enum GRAY_EAntenna
 	TNC_1M,
 	TNC_123M,
 	WHIP_CM,
-	INSTALLED_DBI
+	INSTALLED_DBI,
+	MBITR_VHF_BLADE,
+	MBITR_BROADBAND,
+	MBITR_DUAL_BAND,
+	PRC117F_BLADE,
+	PRC117F_SECTIONAL,
+	AS1729_VRC,
+	VEHICLE_4M,
+	VEHICLE_LOW_PROFILE,
+	AIRCRAFT_BLADE
 }
 
 class GRAY_Antenna
@@ -54,21 +65,31 @@ class GRAY_Antenna
 	// Added to any code while the whip lies flat.
 	static const int FLAT = 4096;
 
-	// Order follows GRAY_EAntenna. Only the first compatible entry is issued by default.
+	// Keep the two numeric editor choices (14, 15) out of the catalog.
+	// First entry per feed is the issued antenna. A feed includes its matching unit.
 	protected static const ref array<int> SOCKET = {
 		GRAY_ERadioSocket.AUTO,
 		GRAY_ERadioSocket.PRC68, GRAY_ERadioSocket.PRC68,
 		GRAY_ERadioSocket.PRC77, GRAY_ERadioSocket.PRC77,
 		GRAY_ERadioSocket.R148, GRAY_ERadioSocket.R107M,
 		GRAY_ERadioSocket.RF10, GRAY_ERadioSocket.RF10, GRAY_ERadioSocket.VEHICLE,
-		GRAY_ERadioSocket.BNC, GRAY_ERadioSocket.BNC, GRAY_ERadioSocket.TNC, GRAY_ERadioSocket.TNC
+		GRAY_ERadioSocket.BNC, GRAY_ERadioSocket.BNC, GRAY_ERadioSocket.TNC, GRAY_ERadioSocket.TNC,
+		GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO,
+		GRAY_ERadioSocket.MBITR_TNC, GRAY_ERadioSocket.MBITR_TNC, GRAY_ERadioSocket.MBITR_TNC,
+		GRAY_ERadioSocket.PRC117F_VHF, GRAY_ERadioSocket.PRC117F_VHF,
+		GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE
 	};
 	protected static const ref array<string> NAME = {
 		"Reference", "PRC-68 tape", "PRC-68 short", "AT-892", "AT-271", "R-148 whip", "R-107M whip",
-		"RF-10 1.5 m", "RF-10 0.5 m", "Rack 3 m", "BNC 1 m", "BNC 0.4 m", "TNC 1 m", "TNC 1.23 m"
+		"RF-10 1.5 m", "RF-10 0.5 m", "Rack 3 m", "BNC 1 m", "BNC 0.4 m", "TNC 1 m", "TNC 1.23 m",
+		"Reference", "Reference", "VHF 122 cm", "Wide 34 cm", "Dual 51 cm", "Blade 122 cm", "Whip 265 cm",
+		"AS-1729/VRC", "Rack 4 m", "Rack 1.9 m", "Air 37 cm"
 	};
-	// Deployed length uses the same whole centimetres as a custom whip.
-	protected static const ref array<int> LENGTH_CM = {71, 71, 15, 91, 288, 150, 150, 150, 50, 300, 100, 40, 100, 123};
+	// Zero length means the catalog supplies a response instead of the whip estimate.
+	protected static const ref array<int> LENGTH_CM = {
+		71, 71, 15, 91, 288, 150, 150, 150, 50, 300, 100, 40, 100, 123,
+		0, 0, 0, 0, 0, 122, 265, 300, 400, 0, 0
+	};
 	protected static ref array<float> s_aShortfall;
 	protected static float s_fLastMHz = REFERENCE_MHZ;
 	protected static float s_fBandLoss;
@@ -98,7 +119,18 @@ class GRAY_Antenna
 	//------------------------------------------------------------------------------------------------
 	static bool Fits(int socket, int antenna)
 	{
-		return antenna > 0 && antenna < SOCKET.Count() && SOCKET[antenna] == socket;
+		if (socket == GRAY_ERadioSocket.AUTO || antenna <= 0 || antenna >= SOCKET.Count())
+			return false;
+		return SOCKET[antenna] == socket;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A custom length or net gain describes an antenna already matched to this set.
+	static int Option(int socket, int choice, float value)
+	{
+		if (Fits(socket, choice))
+			return choice;
+		return Custom(choice, value);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -187,6 +219,46 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The older Thales manual and the later part-specific catalog disagree at
+	// low VHF. Use the catalog's dBi points, linearly interpolated in dB.
+	// These already include the matching network. No extra length or band term.
+	protected static float MatchedLoss(int id, float mhz)
+	{
+		switch (id)
+		{
+			case GRAY_EAntenna.MBITR_VHF_BLADE:
+				if (mhz <= 60)
+					return Math.Lerp(15, 5, Math.Clamp((mhz - 30) / 30, 0, 1));
+				if (mhz <= 90)
+					return (90 - mhz) / 6;
+				// Soft out-of-band falloff, not a hard tuning or delivery limit.
+				return Math.Min(MAX_LOSS, 40 * Math.Log10(mhz / 90));
+			case GRAY_EAntenna.MBITR_BROADBAND:
+				if (mhz <= 90)
+					return Math.Lerp(40, 15, Math.Clamp((mhz - 30) / 60, 0, 1));
+				if (mhz < 130)
+					return 15 - (mhz - 90) * 0.25;
+				// Smooth the catalog's step either side of 210 and 310 MHz.
+				return 5 - 3 * Math.Clamp((50 - Math.AbsFloat(mhz - 260)) * 0.1, 0, 1);
+			case GRAY_EAntenna.MBITR_DUAL_BAND:
+				if (mhz <= 90)
+					return Math.Lerp(25, 12, Math.Clamp((mhz - 30) / 30, 0, 1));
+				if (mhz < 220)
+					return Math.Lerp(12, 2, (mhz - 90) / 130);
+				return 2 + 3 * Math.Clamp((mhz - 380) / 132, 0, 1);
+			case GRAY_EAntenna.AIRCRAFT_BLADE:
+				// Representative top-loaded blade, 21-50-02. VHF low band only.
+				return Math.Lerp(17.5, 7, Math.Clamp((mhz - 30) / 58, 0, 1));
+			case GRAY_EAntenna.VEHICLE_LOW_PROFILE:
+				// Smooth the broad trend of the Comrod 1.9 m VHF curve.
+				if (mhz <= 42)
+					return Math.Lerp(7, 9.5, Math.Clamp((mhz - 30) / 12, 0, 1));
+				return Math.Lerp(9.5, 6, Math.Clamp((mhz - 42) / 34, 0, 1));
+		}
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Apply once per terminal to signals, interference and external noise.
 	// Installed gain already includes the mount and feed.
 	static float Loss(int id, float mhz, bool rack = false)
@@ -195,16 +267,25 @@ class GRAY_Antenna
 			return Loss(id - FLAT, mhz, rack) + FlatLoss(id);
 		if (Installed(id))
 			return (ZERO_DBI - id) * 0.1;
+		int cm = LENGTH_CM[0];
+		if (id > CM_BASE && id <= CM_BASE + MAX_CM)
+			cm = id - CM_BASE;
+		else if (id > 0 && id < LENGTH_CM.Count())
+		{
+			cm = LENGTH_CM[id];
+			if (!cm)
+			{
+				float loss = MatchedLoss(id, mhz);
+				if (loss >= 0)
+					return loss;
+				cm = LENGTH_CM[0];
+			}
+		}
 		float band = BandLoss(mhz);
 		float baseLoss = WHIP_LOSS + band;
 		// The raised mount already reduces the low-channel advantage.
 		if (rack || id == GRAY_EAntenna.VEHICLE_WHIP)
 			baseLoss = WHIP_LOSS + 0.5 * band;
-		int cm = LENGTH_CM[0];
-		if (id > CM_BASE && id <= CM_BASE + MAX_CM)
-			cm = id - CM_BASE;
-		else if (id > 0 && id < LENGTH_CM.Count())
-			cm = LENGTH_CM[id];
 		return Math.Min(MAX_LOSS, baseLoss + Shortfall(cm));
 	}
 }

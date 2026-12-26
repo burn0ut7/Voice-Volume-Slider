@@ -16,6 +16,9 @@ class GRAY_GroundAntenna : ScriptComponent
 	[Attribute("20", UIWidgets.EditBox, "Cable length in metres. The run down the mast uses up part of it.")]
 	protected float m_fCable;
 
+	[Attribute("0", UIWidgets.ComboBox, "Radio feed required by this cable. Auto includes adapters for all removable antennas.", "", ParamEnumArray.FromEnum(GRAY_ERadioSocket))]
+	int Socket;
+
 	[RplProp()]
 	protected bool m_bTaken;
 
@@ -111,12 +114,13 @@ modded class SCR_VoNComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// The strongest powered radio takes the cable. A manpack wins over a handheld.
-	static SCR_RadioComponent GRAY_MastChoice(IEntity body)
+	// Use current transmitter output, not the inventory slot or radio name.
+	static SCR_RadioComponent GRAY_MastChoice(IEntity body, int socket = 0)
 	{
 		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(body);
 		if (!gadgets)
 			return null;
+		SCR_VoNComponent voice = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
 		array<SCR_GadgetComponent> items = {};
 		items.Copy(gadgets.GetGadgetsByType(EGadgetType.RADIO));
 		items.InsertAll(gadgets.GetGadgetsByType(EGadgetType.RADIO_BACKPACK));
@@ -132,6 +136,10 @@ modded class SCR_VoNComponent
 				continue;
 			int model;
 			int fit = radio.GRAY_Fit(device.GetTransceiver(0), model);
+			if (radio.GRAY_Mast() && (!voice || voice.m_GRAYMastRadio != radio))
+				continue;
+			if (!radio.GRAY_AcceptsMast(model, socket))
+				continue;
 			int power = GRAY_RadioKit.Power(fit, model);
 			if (power <= most)
 				continue;
@@ -146,7 +154,7 @@ modded class SCR_VoNComponent
 	{
 		if (!Replication.IsServer() || !body || !mast || mast.IsTaken())
 			return false;
-		SCR_RadioComponent radio = GRAY_MastChoice(body);
+		SCR_RadioComponent radio = GRAY_MastChoice(body, mast.Socket);
 		RplComponent node = RplComponent.Cast(mast.GetOwner().FindComponent(RplComponent));
 		if (!radio || !node || node.Id() == RplId.Invalid())
 			return false;
@@ -268,9 +276,9 @@ class GRAY_GroundAntennaAction : ScriptedUserAction
 			SetCannotPerformReason("In use");
 			return false;
 		}
-		if (SCR_VoNComponent.GRAY_MastChoice(user))
+		if (SCR_VoNComponent.GRAY_MastChoice(user, GRAY_GroundAntenna.Of(GetOwner()).Socket))
 			return true;
-		SetCannotPerformReason("No powered radio");
+		SetCannotPerformReason("No compatible powered radio");
 		return false;
 	}
 

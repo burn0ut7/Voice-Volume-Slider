@@ -1,3 +1,24 @@
+// Physical installation only. Native channel count, tuning and delivery
+// continue to come from RackRadio and RackRange.
+enum GRAY_ERackInstallation
+{
+	ENDPOINT,
+	VRC12_LOW_5W,
+	VRC12_HIGH_35W,
+	R123M_20W,
+	MOBILE_5W,
+	AIR_FM_10W,
+	AMPLIFIED_FM_50W
+}
+
+// Local crew station. Wired intercom has no RF power, antenna or propagation.
+enum GRAY_EIntercomSet
+{
+	GENERIC,
+	VEHICLE,
+	AIRCRAFT
+}
+
 [ComponentEditorProps(category: "Voice Slider", description: "Vehicle intercom and faction radio rack")]
 class GRAY_VehicleCommsClass : ScriptComponentClass
 {
@@ -7,6 +28,9 @@ class GRAY_VehicleComms : ScriptComponent
 {
 	[Attribute("1", UIWidgets.CheckBox, "Issue an intercom headset to eligible occupants")]
 	bool Intercom;
+
+	[Attribute("0", UIWidgets.ComboBox, "Wired crew station. Generic keeps the six-channel party line. Vehicle and aircraft use crew headsets.", "", ParamEnumArray.FromEnum(GRAY_EIntercomSet))]
+	int IntercomSet;
 
 	[Attribute("", UIWidgets.Auto, "Exact compartment object names for cargo seats serving as crew, e.g. Passenger_r01 or Commander. Applies to both services.")]
 	ref array<string> AdditionalCrewSeats;
@@ -41,6 +65,9 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0", UIWidgets.EditBox, "Rack range override in metres. Zero uses the selected radio.")]
 	int RackRange;
 
+	[Attribute("0", UIWidgets.ComboBox, "Installed radio and external antenna. An explicit kit on the rack endpoint takes priority.", "", ParamEnumArray.FromEnum(GRAY_ERackInstallation))]
+	int RackInstallation;
+
 	[Attribute("260", UIWidgets.EditBox, "Antenna base in cm above the vehicle origin (1 to 1000). Exclude the whip itself.")]
 	int RackMountCm;
 
@@ -60,8 +87,10 @@ class GRAY_VehicleStation
 	static const int DEFAULT_MOUNT_CM = 260;
 	protected IEntity m_Owner;
 	protected int m_iMountCm = DEFAULT_MOUNT_CM;
+	protected int m_iInstallation;
 	bool Automatic;
 	bool Intercom;
+	int IntercomSet;
 	ref array<string> AdditionalCrewSeats;
 	bool PassengerIntercom;
 	ResourceName IntercomRadio;
@@ -82,6 +111,7 @@ class GRAY_VehicleStation
 	{
 		m_Owner = owner;
 		Intercom = settings.Intercom;
+		IntercomSet = settings.IntercomSet;
 		AdditionalCrewSeats = settings.AdditionalCrewSeats;
 		PassengerIntercom = settings.PassengerIntercom;
 		IntercomRadio = settings.IntercomRadio;
@@ -93,6 +123,7 @@ class GRAY_VehicleStation
 		RackSecondFrequency = settings.RackSecondFrequency;
 		RackRadio = settings.RackRadio;
 		RackRange = settings.RackRange;
+		m_iInstallation = settings.RackInstallation;
 		m_iMountCm = MountCm(settings.RackMountCm);
 		ExternalIntercom = settings.ExternalIntercom;
 		ExternalRack = settings.ExternalRack;
@@ -105,19 +136,31 @@ class GRAY_VehicleStation
 		Automatic = true;
 		m_Owner = owner;
 		Intercom = profile != "LIGHT" && profile != "BOAT" && profile != "GRAD";
+		if (Intercom)
+			IntercomSet = GRAY_EIntercomSet.VEHICLE;
 		IntercomRadio = "{832B3141D5C522A9}Prefabs/Radio_VoiceIntercom.et";
 		InitialChannel = 1;
 		Rack = true;
 		RackRadio = "{AF764BDE995E8727}Prefabs/Radio_VoiceRack.et";
 		RackRange = 8000;
+		m_iInstallation = GRAY_ERackInstallation.MOBILE_5W;
 		if (profile == "AIR_WEST" || profile == "ARMOR_WEST")
 			RackRadio = "{96BD2D219F010201}Prefabs/Radio_VoiceANPRC68.et";
 		if (profile == "AIR_EAST" || profile == "ARMOR_EAST")
 			RackRadio = "{96BD2D219F010202}Prefabs/Radio_VoiceR148.et";
 		if (profile == "AIR_WEST" || profile == "AIR_EAST")
+		{
 			RackRange = 16000;
+			IntercomSet = GRAY_EIntercomSet.AIRCRAFT;
+			m_iInstallation = GRAY_ERackInstallation.AIR_FM_10W;
+		}
 		else if (profile == "ARMOR_WEST" || profile == "ARMOR_EAST")
+		{
 			RackRange = 12000;
+			m_iInstallation = GRAY_ERackInstallation.VRC12_HIGH_35W;
+			if (profile == "ARMOR_EAST")
+				m_iInstallation = GRAY_ERackInstallation.R123M_20W;
+		}
 
 		AdditionalCrewSeats = {};
 		if (profile == "TRUCK" || profile == "LIGHT" || profile == "TYPHOON" || profile == "GRAD")
@@ -136,6 +179,34 @@ class GRAY_VehicleStation
 	IEntity GetOwner()
 	{
 		return m_Owner;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Use the closest existing receiver for each installation. The actual RF
+	//! output and antenna travel in the same fit as a carried radio.
+	int RackFit(BaseTransceiver dial, out int model)
+	{
+		switch (m_iInstallation)
+		{
+			case GRAY_ERackInstallation.VRC12_LOW_5W:
+			case GRAY_ERackInstallation.VRC12_HIGH_35W:
+				model = GRAY_RadioHardware.PRC77;
+				if (m_iInstallation == GRAY_ERackInstallation.VRC12_LOW_5W)
+					return GRAY_RadioKit.Pack(5000, GRAY_EAntenna.AS1729_VRC);
+				return GRAY_RadioKit.Pack(35000, GRAY_EAntenna.AS1729_VRC);
+			case GRAY_ERackInstallation.R123M_20W:
+				model = GRAY_RadioHardware.R107M;
+				return GRAY_RadioKit.Pack(20000, GRAY_EAntenna.VEHICLE_4M);
+			case GRAY_ERackInstallation.AMPLIFIED_FM_50W:
+				model = GRAY_RadioHardware.FM25;
+				return GRAY_RadioKit.Pack(50000, GRAY_EAntenna.VEHICLE_WHIP);
+		}
+		model = GRAY_RadioHardware.Resolve(dial);
+		if (m_iInstallation == GRAY_ERackInstallation.AIR_FM_10W)
+			return GRAY_RadioKit.Pack(10000, GRAY_EAntenna.AIRCRAFT_BLADE);
+		if (m_iInstallation == GRAY_ERackInstallation.MOBILE_5W)
+			return GRAY_RadioKit.Pack(5000, GRAY_EAntenna.VEHICLE_WHIP);
+		return GRAY_RadioKit.Default().Issued(model, true);
 	}
 
 	//------------------------------------------------------------------------------------------------

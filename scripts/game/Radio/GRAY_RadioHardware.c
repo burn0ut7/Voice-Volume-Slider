@@ -103,6 +103,8 @@ class GRAY_RadioHardware
 	{
 		if (model == R148 || model == R107M)
 			return GRAY_RadioResponse.CLASSIC;
+		if (model == FM25 || model == FM12)
+			return GRAY_RadioResponse.MODERN;
 		return GRAY_RadioResponse.PATROL;
 	}
 

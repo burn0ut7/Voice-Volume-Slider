@@ -137,7 +137,8 @@ modded class SCR_PlayerController
 			return;
 		bool changed = gadget.GRAY_Cycle(dial, power);
 		int model;
-		int fit = gadget.GRAY_Fit(dial, model);
+		bool mounted;
+		int fit = GRAY_RadioKit.Read(dial, model, mounted);
 		if (this == GetGame().GetPlayerController())
 			RpcDo_GRAYStep(radioId, index, freq, fit, power, changed);
 		else
