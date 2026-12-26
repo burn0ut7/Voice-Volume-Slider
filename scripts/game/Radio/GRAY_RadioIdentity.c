@@ -21,7 +21,7 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 		Stamp = world.GetServerTimestamp();
 		float height = GRAY_FieldLink.Height(Body);
 		GRAY_RadioCover cover = new GRAY_RadioCover();
-		cover.Probe(Body, Position + Vector(0, height, 0), true);
+		cover.Probe(Body, Position + Vector(0, height, 0), true, Source.GetFrequency() * 0.001);
 		int model;
 		bool rack;
 		Fit = GRAY_RadioKit.Read(Source, model, rack);
@@ -83,7 +83,8 @@ class GRAY_HardwareHint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Bits 0..18 carry the model, mount, cover, stance and prone heading.
+	// Bits 0..18 carry the model, mount, cover, stance and prone heading. Nobody lies prone inside a
+	// vehicle, so there the heading bits carry the loss of its body in dB.
 	// Use the remaining positive bits for the receiving dial on the wire.
 	static const int INDEX_SHIFT = 19;
 	static const int POSE_MASK = (1 << INDEX_SHIFT) - 1;
@@ -91,10 +92,13 @@ class GRAY_HardwareHint
 	//------------------------------------------------------------------------------------------------
 	static int Pack(int model, bool rack, int cover, float height, float yaw)
 	{
-		int state = model | (cover << 4);
+		int state = model | (GRAY_RadioCover.Kind(cover) << 4);
 		if (rack)
 			state |= 8;
-		if (height < 0.5)
+		int loss = GRAY_RadioCover.Vehicle(cover);
+		if (loss > 0)
+			state |= 256 | (loss << 9);
+		else if (height < 0.5)
 		{
 			int degrees = Math.Round(yaw + 360);
 			state |= 128 | ((degrees & 1023) << 9);
@@ -132,12 +136,14 @@ class GRAY_HardwareHint
 		Fit = fit;
 		Rack = (equipment & 8) != 0;
 		TxCover = (equipment >> 4) & 7;
+		int heading = (equipment >> 9) & 1023;
+		if (TxCover == GRAY_RadioCover.ROOF)
+			TxCover = GRAY_RadioCover.Inside(heading);
 		Height = 1.5;
 		if (equipment & 128)
 			Height = 0.38;
 		else if (equipment & 256)
 			Height = 1.05;
-		int heading = (equipment >> 9) & 1023;
 		Yaw = heading - 360;
 		Update(position, speed, now, Math.Max(delay, 0), same);
 		return true;

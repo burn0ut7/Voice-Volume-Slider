@@ -14,7 +14,7 @@ class GRAY_RadioCover : InteriorRequestCallback
 	int State;
 
 	//------------------------------------------------------------------------------------------------
-	void Probe(IEntity body, vector antenna, bool immediate = false)
+	void Probe(IEntity body, vector antenna, bool immediate = false, float mhz = 46)
 	{
 		ChimeraWorld world = ChimeraWorld.CastFrom(body.GetWorld());
 		if (!world)
@@ -29,8 +29,11 @@ class GRAY_RadioCover : InteriorRequestCallback
 			if (seat && seat.GetOccupant() == body && seat.GetVehicle())
 			{
 				State = EXPOSED;
-				if (!seat.IsOccupantTurnedOut() && HasRoof(body, seat))
-					State = ROOF;
+				if (seat.IsOccupantTurnedOut())
+					return;
+				float loss = GRAY_RadioCabin.Loss(seat, mhz);
+				if (loss >= 0.5)
+					State = Inside(loss);
 				return;
 			}
 		}
@@ -93,24 +96,25 @@ class GRAY_RadioCover : InteriorRequestCallback
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool HasRoof(IEntity body, BaseCompartmentSlot seat)
+	// A place inside a vehicle carries its loss in whole dB above the three state bits.
+	static int Inside(float loss)
 	{
-		TraceParam ray = new TraceParam();
-		ray.Start = seat.GetPosition() + Vector(0, 0.7, 0);
-		ray.End = ray.Start + Vector(0, 2, 0);
-		ray.Flags = TraceFlags.ENTS;
-		ray.LayerMask = EPhysicsLayerPresets.Projectile;
-		ray.Exclude = body;
-		body.GetWorld().TraceMove(ray, null);
-		IEntity hit = ray.TraceEnt;
-		IEntity vehicle = seat.GetVehicle();
-		while (hit)
-		{
-			if (hit == vehicle)
-				return true;
-			hit = hit.GetParent();
-		}
-		return false;
+		int whole = Math.Round(Math.Clamp(loss, 1, 100));
+		return ROOF | (whole << 3);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int Kind(int state)
+	{
+		return state & 7;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int Vehicle(int state)
+	{
+		if (Kind(state) != ROOF)
+			return 0;
+		return state >> 3;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -124,8 +128,8 @@ class GRAY_RadioCover : InteriorRequestCallback
 	//------------------------------------------------------------------------------------------------
 	static string Label(int state)
 	{
-		string names[6] = {"Pending", "Outdoors", "Room", "Vehicle roof", "Exposed seat", "Unavailable"};
-		return "Auto RX   /   " + names[state];
+		string names[6] = {"Pending", "Outdoors", "Room", "Inside vehicle", "Exposed seat", "Unavailable"};
+		return "Auto RX   /   " + names[Kind(state)];
 	}
 }
 
@@ -259,8 +263,8 @@ class GRAY_RadioExperiment
 			CoverLoss = 0;
 			if (!survey && AutoCover == GRAY_RadioCover.ROOM)
 				CoverLoss = losses[3];
-			if (!survey && AutoCover == GRAY_RadioCover.ROOF)
-				CoverLoss = losses[2];
+			if (!survey && GRAY_RadioCover.Kind(AutoCover) == GRAY_RadioCover.ROOF)
+				CoverLoss = GRAY_RadioCover.Vehicle(AutoCover);
 		}
 		Fade = ReflectionGain(path);
 		// Combined TX and RX antenna efficiency, in addition to detuning.

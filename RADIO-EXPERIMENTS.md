@@ -521,6 +521,47 @@ Results are shared by everyone in the same 2 m spot and kept for 30 s, so a dest
 
 **Limits** — With 8 of 32 rays the answer is off by 3 to 6 dB (RMS) for up to a second. Windows count only where a ray meets one. The direction of the other radio is ignored. Bunkers depend on how their model's materials are named. Vehicle roofs are still a flat 8 dB.
 
+#### Vehicles
+
+[GRAY_RadioCabin](scripts/game/Radio/GRAY_RadioCabin.c) replaces the flat 8 dB. It sends 256 rays from the occupant's head, 64 per visit. Metal and armor stop a ray. Glass, canvas, plastic and open doors let it out. An unknown material counts as metal. Two things then give the loss:
+
+- **Share of the view that is open.** It is treated as one round hole in a metal sheet with the same view. The static field behind such a hole has an exact answer. A metal body on the ground gathers three times the field, as a hemisphere does.
+- **Rim of the opening against the wave.** An opening whose rim reaches one wavelength (6.5 m at 46 MHz) lets the signal straight in. Smaller ones cut it off quickly.
+
+No number was fitted. Exact wave solves (0.15 m cells, 46 MHz, broadside and end-on, averaged over head positions) check it:
+
+| Shape | Exact loss, dB | Model, dB | Old |
+|---|---|---|---|
+| Car, glass all round | 1.1 | 0.0 | 8 |
+| Humvee, doors off | 2.7 | 0.4 | 8 |
+| Truck cab | 3.3 | 1.7 | 8 |
+| Open truck bed | 1.0 | 0.0 | 0 |
+| Helicopter, side doors open | -3.0 | 0.8 | 8 |
+| Van, windows in front only | 13.5 | 7.5 | 8 |
+| BTR, two hatches open | 34.1 | 23.7 | 8 |
+| BTR, one hatch open | 37.0 | 26.2 | 8 |
+| BTR, four small slits | 43.3 | 41.4 | 8 |
+
+The typical error is 5.7 dB, against 18.3 dB for the old value. The model is too kind to armor with an open hatch.
+
+In the game, at 46 MHz, across all seats:
+
+| Vehicle | Loss, dB |
+|---|---|
+| M151A2, M998, UAZ-469, UAZ-452, S105, S1203 | 0 |
+| M923A1 and Ural truck cabs and beds | 0 to 4 |
+| M1025 armored Humvee | 0 to 12 |
+| UH-1H | 0 to 16 |
+| Mi-8MT | 0 in the cockpit, 21 to 58 in the cabin |
+| BTR-70 | 43 to 67 |
+| BRDM-2, LAV-25 | 67 |
+
+67 dB means no gap was found between 256 rays. It is a floor set by the ray count, not a measurement. Over water a PRC-68 pair then reaches 54 m, against 547 m at 45 dB and 1.9 km at 30 dB. No published measurement of a handheld inside a closed armored vehicle was found.
+
+Rack endpoints ignore this loss, because their antenna is outside. Passenger access to racks stays off by default, so passengers in closed armor depend on their handhelds.
+
+A new batch of 64 rays costs 0.25 to 0.74 ms. A seat needs four, at least 400 ms apart on a receiver. After that a lookup takes 1 to 2.4 microseconds. Answers last 30 seconds, so damage is noticed. The server sends the sender's loss in the heading bits of the existing report, which only prone players use, so traffic does not grow. Not yet tested on a live call.
+
 ### Call load
 
 25 December 2026. Headless server on this PC, Everon, four callers at once at 0.4 to 2.5 km, 46 MHz, 2,000 control ticks of 25 ms per row, one link refreshed per tick. The two passes ran in opposite order, the second release at the same time as another test.
