@@ -2,6 +2,8 @@
 class GRAY_TransceiverMix
 {
 	BaseTransceiver Dial;
+	GRAY_SpeakerReceiver Speaker;
+	bool External;
 	int Frequency;
 	int Level = 10;
 	GRAY_EarRouting Ear = GRAY_EarRouting.CENTER;
@@ -55,6 +57,8 @@ class Gray_VoiceSlider : ScriptComponent
 	protected GRAY_TransceiverMix m_LastDial;
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
 	protected float m_Applied = 10;
+	protected float m_fSpeakerLeft = 1;
+	protected float m_fSpeakerRight = 1;
 	protected int m_CleanRadio = -1;
 	protected int m_RadioTones = -1;
 	protected float m_NextToneCheck;
@@ -90,13 +94,15 @@ class Gray_VoiceSlider : ScriptComponent
 		if (!dial || !dial.GetRadio() || dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
 			return;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
-		if (endpoint && !endpoint.m_bRack)
+		GRAY_SpeakerReceiver speaker = GRAY_SpeakerReceiver.From(dial);
+		if ((endpoint && !endpoint.m_bRack) || (speaker && speaker.Kind() == GRAY_SpeakerReceiver.INTERCOM))
 		{
 			if (m_Field)
 				m_Field.Intercom(GetGame().GetWorld().GetWorldTime());
 			return;
 		}
-		m_Readout.Hear(sender, frequency, quality, GetGame().GetWorld().GetWorldTime());
+		if (!speaker)
+			m_Readout.Hear(sender, frequency, quality, GetGame().GetWorld().GetWorldTime());
 		if (!m_FieldMode)
 			return;
 		if (!m_Field)
@@ -326,6 +332,8 @@ class Gray_VoiceSlider : ScriptComponent
 
 		GRAY_TransceiverMix created = new GRAY_TransceiverMix();
 		created.Dial = dial;
+		created.Speaker = GRAY_SpeakerReceiver.From(dial);
+		created.External = created.Speaker != null;
 		m_Dials.Insert(created);
 		return created;
 	}
@@ -611,6 +619,7 @@ class Gray_VoiceSlider : ScriptComponent
 		int level = 10;
 		GRAY_EarRouting ear = GRAY_EarRouting.CENTER;
 		bool haveActive;
+		GRAY_TransceiverMix loudspeaker;
 		for (int i = m_Dials.Count() - 1; i >= 0; --i)
 		{
 			GRAY_TransceiverMix mix = m_Dials[i];
@@ -625,6 +634,11 @@ class Gray_VoiceSlider : ScriptComponent
 				continue;
 			}
 
+			if (mix.External)
+			{
+				loudspeaker = mix;
+				continue;
+			}
 			level = Math.Min(level, mix.Level);
 			if (!haveActive)
 				ear = mix.Ear;
@@ -632,7 +646,7 @@ class Gray_VoiceSlider : ScriptComponent
 				ear = GRAY_EarRouting.CENTER;
 			haveActive = true;
 		}
-		if (!haveActive && m_LastDial && m_LastDial.Dial)
+		if (!haveActive && !loudspeaker && m_LastDial && m_LastDial.Dial && !m_LastDial.External)
 		{
 			level = m_LastDial.Level;
 			ear = m_LastDial.Ear;
@@ -669,7 +683,25 @@ class Gray_VoiceSlider : ScriptComponent
 		float scaled = level;
 		if (count == 1 && !m_Speakers.Contains(single))
 			scaled *= PlayerPercent(single) * 0.01;
-		ApplyRadio(scaled, ear);
+		// A mixed radio bus cannot move just one overlapping voice. Keep the
+		// private ear selection and cap both channels at the quieter route.
+		float left = 1;
+		float right = 1;
+		if (loudspeaker)
+		{
+			if (!loudspeaker.Speaker || !loudspeaker.Dial.GetRadio() || !loudspeaker.Dial.GetRadio().IsPowered() || loudspeaker.Dial.IsMuted()
+				|| !loudspeaker.Speaker.Channels(m_Listener, left, right))
+			{
+				left = 0;
+				right = 0;
+			}
+			if (haveActive)
+			{
+				left = (left + right) * 0.5;
+				right = left;
+			}
+		}
+		ApplyRadio(scaled, ear, left, right);
 	}
 
 	int PlayerPercent(int id)
@@ -721,13 +753,15 @@ class Gray_VoiceSlider : ScriptComponent
 	}
 
 	// The stereo bus uses channel gains. Feed each ear its final level.
-	protected void ApplyRadio(float level, GRAY_EarRouting ear)
+	protected void ApplyRadio(float level, GRAY_EarRouting ear, float speakerLeft = 1, float speakerRight = 1)
 	{
-		if (level == m_Applied && ear == m_AppliedEar)
+		if (level == m_Applied && ear == m_AppliedEar && speakerLeft == m_fSpeakerLeft && speakerRight == m_fSpeakerRight)
 			return;
 
 		float left, right;
 		RadioChannels(level, ear, left, right);
+		left *= speakerLeft;
+		right *= speakerRight;
 
 		if (!AudioSystem.SetVariableByName("GRAY_RadioLeft", left, VARIABLES))
 		{
@@ -745,6 +779,8 @@ class Gray_VoiceSlider : ScriptComponent
 
 		m_Applied = level;
 		m_AppliedEar = ear;
+		m_fSpeakerLeft = speakerLeft;
+		m_fSpeakerRight = speakerRight;
 	}
 
 	// Poll even while inaudible. A silent stream may never reach OnReceive.
@@ -770,6 +806,9 @@ class Gray_VoiceSlider : ScriptComponent
 		SCR_VONController control = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
 		if (control)
 			control.GRAY_SyncVehicleEntries(mic, listener);
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+		if (pc)
+			pc.GRAY_SyncListener(listener);
 		bool observing = mic && mic.GRAY_IsSpectator();
 		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
 		bool separate = observing && settings.RadioPercent() != settings.SpectatorPercent();

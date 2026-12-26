@@ -187,6 +187,9 @@ class GRAY_RadioKit
 			return GRAY_ERadioOutput.RADIO;
 
 		IEntity item = dial.GetRadio().GetOwner();
+		GRAY_SpeakerReceiver speaker = GRAY_SpeakerReceiver.Cast(item.FindComponent(GRAY_SpeakerReceiver));
+		if (speaker)
+			return speaker.Output();
 		GRAY_RadioKit kit;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
 		if (endpoint && endpoint.m_bRack)
@@ -212,6 +215,9 @@ class GRAY_RadioKit
 		if (!dial || !dial.GetRadio() || !dial.GetRadio().GetOwner())
 			return 0;
 		IEntity item = dial.GetRadio().GetOwner();
+		GRAY_SpeakerReceiver speaker = GRAY_SpeakerReceiver.Cast(item.FindComponent(GRAY_SpeakerReceiver));
+		if (speaker)
+			return speaker.Fit(model, rack);
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
 		if (endpoint)
 		{

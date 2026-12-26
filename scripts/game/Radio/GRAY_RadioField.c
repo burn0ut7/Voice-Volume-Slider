@@ -137,6 +137,8 @@ class GRAY_FieldLink
 	static float Height(IEntity body)
 	{
 		ChimeraCharacter soldier = ChimeraCharacter.Cast(body);
+		if (!soldier && body && body.FindComponent(SCR_RadioComponent))
+			return 0.2;
 		if (!soldier || !soldier.GetCharacterController())
 			return 1.5;
 		int stance = soldier.GetCharacterController().GetStance();
@@ -520,6 +522,7 @@ class GRAY_RadioField
 	}
 
 	protected ref array<ref GRAY_HardwareHint> m_Hints = {};
+	protected ref GRAY_FieldCover m_SpeakerCover;
 
 	//------------------------------------------------------------------------------------------------
 	void Hardware(int sender, BaseTransceiver dial, int freq, int equipment, vector position, vector speed, WorldTimestamp stamp, float now, float delay, int fit = 0)
@@ -681,7 +684,19 @@ class GRAY_RadioField
 			}
 			row.RxFit = GRAY_RadioKit.Read(row.Dial, row.RxModel, row.RxRack);
 			int reads = row.Reads;
-			row.Measure(tx, body, Cover, now, hardware);
+			GRAY_SpeakerReceiver speaker = GRAY_SpeakerReceiver.From(row.Dial);
+			if (speaker)
+			{
+				IEntity anchor = speaker.Anchor();
+				if (!m_SpeakerCover)
+					m_SpeakerCover = new GRAY_FieldCover();
+				int state = m_SpeakerCover.Sample(anchor, now, row.KHz * 0.001);
+				row.Measure(tx, anchor, state, now, hardware);
+				if (!row.RxRack)
+					row.RxMount = anchor;
+			}
+			else
+				row.Measure(tx, body, Cover, now, hardware);
 			Scans += row.Reads - reads;
 			break;
 		}

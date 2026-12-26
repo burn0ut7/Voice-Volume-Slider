@@ -71,6 +71,14 @@ The [radio model](scripts/game/Radio/GRAY_RadioHardware.c) selects the voice fam
 | [FM speech and noise](scripts/game/Radio/GRAY_RadioResponse.c) | **Open** — Measure audio thread cost with overlapping calls. | **Open** — [The FM controls](RADIO-EXPERIMENTS.md#radio-realism-review) held speech level as hiss rose and went silent after 100 ms below squelch. Compare intelligibility and tone with level-matched real radio speech. |
 | [Push-to-talk release](RADIO-EXPERIMENTS.md#paired-live-microphone-and-workbench-output) | **Open** — Measure release under load and packet loss. | **Open** — The earlier graph passed eight calls on one path, with no sustained hiss 350–650 ms after release. Repeat near squelch on both current chains. |
 
+### 2C. External radio speakers
+
+[G-menu speaker](VOICE-ROUTING.md#radio-loudspeakers) is opt-in per set. [Server selection](scripts/game/Radio/GRAY_RadioSpeaker.c) limits the native audience before delivery. Each affected client uses the box's receiver hardware and antenna, then applies [position and volume](scripts/game/Radio/GRAY_SpeakerReceiver.c) to the shared output. Keep the one-dial limit until a test can isolate simultaneous calls on different outputs.
+
+| Feature | Performance | Realism |
+| --- | --- | --- |
+| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — With a host and two peers, receiver nodes stayed private and native messages followed the nearby audience. The simulated crowd respected the caps. Measure dedicated voice traffic, frame cost and first-word delay at scale. | **Open** — The live stereo controls reversed across a dropped set. Carried, rack and intercom assignments passed. Compare clear and weak speech by ear, including the in-hand position and overlapping calls. |
+
 ## Next checks in order
 
 1. **Isolate live audio.** Repeat identical input through the live codec. Vary only delivery radius and check [output](sounds/VON/GRAY_Slider.acp) for residual gain or filtering. Compare Original, Balanced and Hardware against the earlier graphs. Follow the [Hardware protocol](RADIO-EXPERIMENTS.md#hardware-voice-prototype).

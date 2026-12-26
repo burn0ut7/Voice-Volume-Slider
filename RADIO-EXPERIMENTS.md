@@ -2,6 +2,45 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### External radio speakers
+
+26 December 2026 · [Controls](VOICE-ROUTING.md#radio-loudspeakers) · [Server selection](scripts/game/Radio/GRAY_RadioSpeaker.c) · [Listener](scripts/game/Radio/GRAY_SpeakerReceiver.c)
+
+**Choice of delivery.** The installed 1.9.0.42 declarations in `game/data/data007.pak`, catalogue `90448523757d4188af863affe0425b0f`, give `VoNComponent.OnReceive` a player, receiving dial, frequency and quality. They expose no decoded sample buffer or handle to move. The radio shader in [Slider](sounds/VON/GRAY_Slider.acp) has a shared stereo output. A listener-side pan alone would miss anyone without native radio delivery.
+
+| Option | Server work | Client work and limitations |
+| --- | --- | --- |
+| Use only the listener's own received audio | No new recipients | Cheap. A bystander without that net hears nothing. |
+| Give everyone a dial on every open speaker | Adds native radio recipients across the map | Distant clients receive unnecessary voice and event traffic. Muting those clients locally cannot save that bandwidth. |
+| Test one private dial near the listener | Check a bounded set of devices and players every 200 ms while enabled. Add native recipients only nearby. | Reuse the codec, field model, effects and mixer. One speaker wins. A new listener can miss the start while the device registers. |
+
+The prototype follows the third option. The server validates the operator and dial. The receiver's replication node belongs under the listener's player controller. Its physical entity follows the character on both machines. The server never sends scripted voice samples or a moving speaker coordinate. It still pays for the receiver, native packets, existing hardware reports, interference and background-event deliveries. Clients localize from the replicated item, carrier or station. Foreign-interference paths reuse up to 16 cache keys on each transmitter. No new timer runs when the speaker list is empty.
+
+**Bounds.** At 128 players and the 16-set limit there are at most 10,240 candidate distance comparisons per second at 5 Hz. The server requests each nearby character's two gadget lists once per pass. Each listener can hold one extra dial. The prototype admits up to four new listeners per pass and 24 concurrently across a mission. With five nearby eligible listeners a single caller could therefore add five native destinations, compared with up to 127 for all other players. Measure bytes separately. At the limit, established listeners retain service and player iteration order decides admission. A saturated group of 24 takes six passes to fill.
+
+**Replication experiment.** In SliderDistance on Workbench 1.9.0.42, two local Peer Tool clients checked each receiver ID with `Replication.FindItem`. A free node using only `GameRplSchedulerInsertionCtx.OnlyRelevantTo` was visible to the other client. Standalone streaming flags also failed the isolation check. Parenting the replication node to the listener's controller hid it on the other client. Initially the intended client could resolve its receiver but had no usable character attachment. The proxy now moves from its own controller to the matching character for VoN. The network parent stays private.
+
+**Vehicle check.** The temporary harness enabled intercom on the otherwise rack-only test M998 in memory. The remote listener at 3 m resolved its own powered, receive-only endpoint for intercom channel 1 and for a 46.4 MHz rack. The observer outside intercom range saw neither a personal receiver nor the listener's. Inside the wider rack radius, the observer resolved its own receiver and still could not resolve the first listener's. Both followed a live retune to 47.2 MHz with unchanged receiver IDs. Switching off released both. Dismount and moving from 3 to 8 m also removed the intercom receiver in earlier runs.
+
+In the vehicle run, a temporary recorder read the production server counters. Over 159 active updates the scheduler accumulated 20 ms with three starts, two simultaneous listeners at peak and a maximum recorded frame contribution of 1 ms. The count stayed at 159 after switch-off. This is a small hosted test on a millisecond clock. It excludes codec, engine replication, network bytes, client playback and the costs of real speech.
+
+**Portable check.** A remote player toggled a carried PRC-68 at 46.5 MHz through the production request RPC. Only the host at 3 m received a listener node. Neither remote client could resolve it. Reversing the roles at 44 MHz, the receiving peer reported a character parent, receive permission and no transmit permission. Tuning its own dial to 44 MHz removed the extra receiver.
+
+The host dropped the active radio. A peer roughly 250 m away sent a silent native `ScriptedRadioMessage` and a separate production hardware report at each step. The test counted only speaker receivers on the native message. No other carried set in the audience was tuned to the channel.
+
+| Host and second peer, horizontal offsets | Native deliveries | Hardware reports forwarded |
+| --- | ---: | ---: |
+| +3 m and +20 m | 1 | 1 |
+| −3 m and +5 m | 2 | 2 |
+| +15 m and +5 m | 1 | 1 |
+| +15 m and +20 m | 0 | 0 |
+
+With a synthetic receive callback on the actual listener dial, the host's left/right power controls changed from 0.06188/0.00946 to 0.00868/0.07607 when crossing the set. After the host returned, a different player picked up the set. All extra receivers disappeared and the timer stopped. The portable run accumulated 18 ms over 400 active updates, five starts, two simultaneous listeners at peak and at most 1 ms recorded in a frame. Neither run opened the microphone. The tests establish native message delivery, ownership, release and mixer state. Live speech, sound quality and production bandwidth remain open.
+
+**Offline checks.** A helper outside the addon evaluated the arithmetic from `Project` and the decisions from `Nearest` and `Assign` in JavaScript with substitute engine objects. All 38,520 azimuth and distance samples were bounded and symmetric with a monotone power sum and silent cutoff. A right-side source at 1 m produced 0.0676 left and 0.7774 right in mixer power units. At 1 m and 4 m in front the figures per ear were 0.4225 and 0.02641. The 128-player replay covered operator exclusion, matched dials, dead listeners, switching preference, 1,000 unchanged ticks without churn, the start and listener caps, and release at the boundary. These checks cannot exercise engine replication, native delivery or the audio thread.
+
+**Next live checks.** Use a distant sender, a speaker operator and an untuned bystander. Compare a fourth player outside earshot. Hold the radio in hand, turn, move, then repeat with a muted personal dial and overlapping traffic. Disconnect and switch to spectator. Repeat with a rack and intercom, including a second vehicle on the same displayed channel. Compare weak-link filtering, language, panning, PTT release and first-word clipping with the operator. With `RadioBenchmarkSeconds` enabled, compare equal dedicated runs with zero, one, eight and 24 extra listeners. The server reports `[VoiceSlider] speakers` ticks, peak listeners, starts and scheduling milliseconds alongside the normal benchmark. Measure network bytes independently.
+
 ### Hardware voice prototype
 
 Research branch following `238c7d8` · [Voice path](RADIO-VOICE.md#hardware-voice-prototype) · [Controls and exports](RADIO-PROPAGATION.md#receiver-families-and-signal-lab). Implementation and experimental design only. Testing is paused. No compile result, recordings, player feedback or performance measurements for this revision.

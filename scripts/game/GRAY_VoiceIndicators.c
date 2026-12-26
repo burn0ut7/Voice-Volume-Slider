@@ -62,6 +62,10 @@ modded class Gray_VoiceSlider
 		if (!radio || !radio.IsPowered() || receiver.IsMuted() || receiver.GetFrequency() != frequency)
 			return false;
 
+		// Overheard audio should not disclose the caller's name, faction or frequency.
+		if (GRAY_SpeakerReceiver.From(receiver))
+			return false;
+
 		// The receiving key still identifies the channel outside body replication.
 		if (radio.GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
 		{

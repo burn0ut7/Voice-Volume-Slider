@@ -392,6 +392,12 @@ modded class SCR_PlayerController
 	// receiving radio before using the external mount for the rival path.
 	float GRAY_RivalHeight(RplId radio, IEntity listener, out vector position)
 	{
+		if (m_GRAYListening && radio == m_GRAYListenerId)
+		{
+			GRAY_SpeakerReceiver receiver = GRAY_SpeakerReceiver.From(m_GRAYListening.GetTransceiver(0));
+			if (receiver)
+				return receiver.Antenna(position);
+		}
 		if (m_GRAYRack && m_GRAYRack.GetOwner())
 		{
 			RplComponent node = RplComponent.Cast(m_GRAYRack.GetOwner().FindComponent(RplComponent));
@@ -576,14 +582,6 @@ modded class SCR_PlayerController
 		m_GRAYRetry = GetGame().GetWorld().GetWorldTime() + 3000;
 		SCR_EntityHelper.DeleteEntityAndChildren(item);
 		return null;
-	}
-
-	protected void GRAY_Revoke(BaseRadioComponent radio)
-	{
-		if (!radio)
-			return;
-		radio.SetPower(false);
-		SCR_EntityHelper.DeleteEntityAndChildren(radio.GetOwner());
 	}
 
 	protected void GRAY_LeaveStation(IEntity body)

@@ -300,6 +300,9 @@ modded class SCR_VoNComponent
 
 modded class SCR_PlayerController
 {
+	[RplProp(condition: RplCondition.OwnerOnly)]
+	protected RplId m_GRAYListenerId = RplId.Invalid();
+
 	protected float m_GRAYNextHardware;
 	protected ref GRAY_RelayBudget m_GRAYHardwareReturns;
 	protected ref GRAY_RivalReport m_GRAYRivalReport;
@@ -337,7 +340,7 @@ modded class SCR_PlayerController
 		}
 	}
 
-	protected BaseTransceiver GRAY_OwnedDial(RplId radioId, int index, int freq)
+	protected BaseTransceiver GRAY_OwnedDial(RplId radioId, int index, int freq, bool receiving = false)
 	{
 		IEntity body = GetControlledEntity();
 		if (!body)
@@ -349,7 +352,7 @@ modded class SCR_PlayerController
 		if (!radio || index < 0 || index >= radio.TransceiversCount() || radio.GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
 			return null;
 		BaseTransceiver dial = radio.GetTransceiver(index);
-		if (!GRAY_StillOwned(dial, body, freq))
+		if (!GRAY_StillOwned(dial, body, freq, receiving))
 			return null;
 		return dial;
 	}
@@ -401,7 +404,7 @@ modded class SCR_PlayerController
 				GRAY_RadioWindow.Active.Limited++;
 			return;
 		}
-		BaseTransceiver rx = GRAY_OwnedDial(receiverId, index, freq);
+		BaseTransceiver rx = GRAY_OwnedDial(receiverId, index, freq, true);
 		if (!rx || rx.IsMuted() || rx.GetRadio().GetEncryptionKey() != message.Source.GetRadio().GetEncryptionKey())
 			return;
 		// Keep the eight-argument RPC and its byte count. The old index slot
@@ -425,7 +428,7 @@ modded class SCR_PlayerController
 		if (!listener || this != listener || listener.GRAY_IsVoiceBlocked(sender))
 			return;
 		int index = pose >> GRAY_HardwareHint.INDEX_SHIFT;
-		BaseTransceiver dial = GRAY_OwnedDial(receiverId, index, freq);
+		BaseTransceiver dial = GRAY_OwnedDial(receiverId, index, freq, true);
 		if (!dial || dial.IsMuted())
 			return;
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
@@ -433,14 +436,26 @@ modded class SCR_PlayerController
 			slider.GRAY_Hardware(sender, dial, freq, pose & GRAY_HardwareHint.POSE_MASK, position, speed, stamp, fit);
 	}
 
-	protected bool GRAY_StillOwned(BaseTransceiver dial, IEntity body, int freq)
+	protected bool GRAY_StillOwned(BaseTransceiver dial, IEntity body, int freq, bool receiving = false)
 	{
 		if (!body || !dial || !dial.GetRadio() || !dial.GetRadio().IsPowered() || dial.GetFrequency() != freq || GRAY_SpectatorVoice.Active(body))
 			return false;
 		IEntity owner = dial.GetRadio().GetOwner();
+		if (owner && owner.FindComponent(GRAY_SpeakerReceiver))
+			return receiving && owner.GetParent() == body && GRAY_SpeakerReceiver.DeviceId(owner) == m_GRAYListenerId;
 		while (owner && owner != body)
 			owner = owner.GetParent();
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
 		return owner && (!endpoint || (endpoint.m_bRack && endpoint.Allowed(body)));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Shared by the temporary vehicle and loudspeaker receivers.
+	protected void GRAY_Revoke(BaseRadioComponent radio)
+	{
+		if (!radio)
+			return;
+		radio.SetPower(false);
+		SCR_EntityHelper.DeleteEntityAndChildren(radio.GetOwner());
 	}
 }

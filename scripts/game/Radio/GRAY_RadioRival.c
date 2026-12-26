@@ -219,7 +219,7 @@ class GRAY_RivalReport
 
 		if (!tuned)
 			tuned = KHz;
-		GRAY_RivalPath path = Sender.GRAY_RivalPathFor(pc.GetPlayerId());
+		GRAY_RivalPath path = Sender.GRAY_RivalPathFor(pc.GRAY_PathListener(radio));
 		vector position;
 		float ear = pc.GRAY_RivalHeight(radio, listener, position);
 		if (path.Matches(Position, position, Height, ear, KHz, Model, Cover, Stamp, Rack, Fit))
@@ -288,7 +288,7 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	bool GRAY_RivalDial(RplId radio, int index, int freq, string key)
 	{
-		BaseTransceiver dial = GRAY_OwnedDial(radio, index, freq);
+		BaseTransceiver dial = GRAY_OwnedDial(radio, index, freq, true);
 		return dial && !dial.IsMuted() && dial.GetRadio().GetEncryptionKey() == key;
 	}
 
@@ -304,7 +304,7 @@ modded class SCR_PlayerController
 		if (incident - GRAY_Antenna.MIN_LOSS < GRAY_RivalMessage.FAINT)
 			return false;
 
-		BaseTransceiver dial = GRAY_OwnedDial(radio, index, freq);
+		BaseTransceiver dial = GRAY_OwnedDial(radio, index, freq, true);
 		if (!dial || dial.IsMuted())
 			return false;
 		int model;
@@ -395,7 +395,7 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
 	protected void RpcDo_GRAYRival(int tag, RplId radio, int index, int freq, float dbm)
 	{
-		BaseTransceiver dial = GRAY_OwnedDial(radio, index, freq);
+		BaseTransceiver dial = GRAY_OwnedDial(radio, index, freq, true);
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (dial && slider)
 			slider.GRAY_Rival(tag, dial, freq, dbm);

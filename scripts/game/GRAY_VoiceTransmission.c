@@ -111,6 +111,8 @@ modded class SCR_VONController
 		BaseTransceiver tx;
 		if (candidate)
 			tx = candidate.GetTransceiver();
+		if (GRAY_SpeakerReceiver.From(tx))
+			return false;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
 		if (endpoint)
 			return endpoint.Allowed(GetGame().GetPlayerController().GetControlledEntity());

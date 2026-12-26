@@ -294,6 +294,7 @@ class GRAY_EventReturn
 {
 	ref GRAY_RelayPool Pool;
 	GRAY_EarRouting Ear;
+	GRAY_SpeakerReceiver Speaker;
 	protected int m_NextShot;
 	protected int m_PlayFailures;
 	// One continuous motor per transmitting player, sharing the ordinary pool.
@@ -366,6 +367,10 @@ class GRAY_EventReturn
 		int i = GRAY_EventCode.Index(code);
 		if (receiverGain <= 0)
 			return;
+		float left = 1;
+		float right = 1;
+		if (Speaker && !Speaker.Channels(body, left, right))
+			return;
 		int step = GRAY_RelayBatch.Rank(code);
 		bool motor = catalog.Kind[i] == GRAY_RelayRouting.MOTOR;
 		int key;
@@ -418,7 +423,7 @@ class GRAY_EventReturn
 		if ((!motor || !HasMotor()) && !Pool.Reserve(this, key, priorityCode, now))
 			return;
 		vector mat[4];
-		// Keep the event at the listener. Only the transceiver sets its stereo balance.
+		// This return is stereo. The listener's ear choice or the box sets its balance.
 		CameraBase listener;
 		if (GetGame().GetCameraManager())
 			listener = GetGame().GetCameraManager().CurrentCamera();
@@ -454,8 +459,6 @@ class GRAY_EventReturn
 		// Limit the source, never the player's selected gain. The bus takes power.
 		float eventGain = Math.Min(amplitude, 0.96) * receiverGain;
 		eventGain *= eventGain;
-		float left = 1;
-		float right = 1;
 		if (Ear == GRAY_EarRouting.RIGHT)
 			left = 0;
 		if (Ear == GRAY_EarRouting.LEFT)

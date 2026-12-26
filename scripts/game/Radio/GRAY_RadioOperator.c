@@ -14,6 +14,23 @@ class GRAY_CarriedRadioCondition : SCR_VONMenuActiveActionCondition
 	}
 }
 
+[BaseContainerProps()]
+class GRAY_RadioSpeakerCondition : SCR_VONMenuActiveActionCondition
+{
+	//------------------------------------------------------------------------------------------------
+	override bool IsAvailable(notnull SCR_AvailableActionsConditionData data)
+	{
+		if (!GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS) || !super.IsAvailable(data) || !m_RadialMenu)
+			return false;
+		SCR_VONEntryRadio entry = SCR_VONEntryRadio.Cast(m_RadialMenu.GetSelectionEntry());
+		if (!entry)
+			return false;
+		BaseTransceiver dial = entry.GetTransceiver();
+		return dial && dial.GetRadio() && dial.GetRadio().IsPowered() && !dial.IsMuted()
+			&& dial.GetRadio().GetEncryptionKey() != GRAY_SpectatorVoice.KEY && !GRAY_SpectatorVoice.Active(SCR_PlayerController.GetLocalControlledEntity());
+	}
+}
+
 // Follow the native tune and mute controls. Only a highlighted radio can
 // change, and holding the key must not step a second time.
 [BaseContainerProps()]
@@ -24,6 +41,7 @@ modded class SCR_VONMenu
 	{
 		super.OnOpenMenu(menu);
 		InputManager input = GetGame().GetInputManager();
+		input.AddActionListener("GRAY_ToggleSpeaker", EActionTrigger.DOWN, GRAY_SwitchSpeaker);
 		input.AddActionListener("GRAY_CyclePower", EActionTrigger.DOWN, GRAY_StepPower);
 		input.AddActionListener("GRAY_CycleAntenna", EActionTrigger.DOWN, GRAY_StepAntenna);
 	}
@@ -32,9 +50,21 @@ modded class SCR_VONMenu
 	override protected void OnCloseMenu(SCR_SelectionMenu menu)
 	{
 		InputManager input = GetGame().GetInputManager();
+		input.RemoveActionListener("GRAY_ToggleSpeaker", EActionTrigger.DOWN, GRAY_SwitchSpeaker);
 		input.RemoveActionListener("GRAY_CyclePower", EActionTrigger.DOWN, GRAY_StepPower);
 		input.RemoveActionListener("GRAY_CycleAntenna", EActionTrigger.DOWN, GRAY_StepAntenna);
 		super.OnCloseMenu(menu);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_SwitchSpeaker(float value, EActionTrigger reason)
+	{
+		if (!m_RadialMenu || !m_RadialMenu.IsOpened())
+			return;
+		SCR_VONEntryRadio selected = SCR_VONEntryRadio.Cast(m_RadialMenu.GetSelectionEntry());
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (selected && pc)
+			pc.GRAY_RequestSpeaker(selected.GetTransceiver());
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -1,0 +1,232 @@
+// A native dial for one nearby listener. No gadget, inventory, menu entry or mic.
+// The voice graph still owns the stream. Only its final stereo gains move.
+[ComponentEditorProps(category: "Voice Slider", description: "Listen to a nearby radio loudspeaker")]
+class GRAY_SpeakerReceiverClass : ScriptComponentClass
+{
+}
+
+class GRAY_SpeakerReceiver : ScriptComponent
+{
+	static const int PORTABLE = 0;
+	static const int RACK = 1;
+	static const int INTERCOM = 2;
+
+	[RplProp()]
+	protected RplId m_Anchor = RplId.Invalid();
+
+	[RplProp()]
+	protected RplId m_Item = RplId.Invalid();
+
+	[RplProp()]
+	protected RplId m_Wearer = RplId.Invalid();
+
+	[RplProp()]
+	protected int m_iProfile;
+
+	[RplProp()]
+	protected int m_iFit;
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_SpeakerReceiver From(BaseTransceiver dial)
+	{
+		if (!dial || !dial.GetRadio() || !dial.GetRadio().GetOwner())
+			return null;
+		return GRAY_SpeakerReceiver.Cast(dial.GetRadio().GetOwner().FindComponent(GRAY_SpeakerReceiver));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static RplId DeviceId(IEntity entity)
+	{
+		if (entity)
+		{
+			RplComponent node = RplComponent.Cast(entity.FindComponent(RplComponent));
+			if (node)
+				return node.Id();
+		}
+		return RplId.Invalid();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static IEntity Resolve(RplId id)
+	{
+		if (id == RplId.Invalid())
+			return null;
+		RplComponent node = RplComponent.Cast(Replication.FindItem(id));
+		if (node)
+			return node.GetEntity();
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float Radius(int kind)
+	{
+		if (kind == RACK)
+			return 12;
+		if (kind == INTERCOM)
+			return 6;
+		return 8;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Kind()
+	{
+		return m_iProfile & 3;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Fit(out int model, out bool rack)
+	{
+		model = (m_iProfile >> 3) & 7;
+		rack = (m_iProfile & 4) != 0;
+		return m_iFit;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Output()
+	{
+		return m_iProfile >> 6;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	IEntity Anchor()
+	{
+		return Resolve(m_Anchor);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The antenna follows the actual set or its operator. A listener does not
+	// inherit the operator's seat, channel access, mast or cabin shielding.
+	float Antenna(out vector position)
+	{
+		IEntity body = Anchor();
+		if (!body)
+			return 0;
+		if (m_iProfile & 4)
+		{
+			int cm;
+			position = GRAY_VehicleStation.RackBase(body, cm).GetOrigin();
+			return cm * 0.01;
+		}
+		position = body.GetOrigin();
+		return GRAY_FieldLink.Height(body);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Position the sound at the box, never at the antenna or remote talker.
+	static bool Locate(IEntity anchor, IEntity item, int kind, out vector position)
+	{
+		if (!anchor)
+			return false;
+		if (kind != PORTABLE)
+		{
+			bool cargo;
+			GRAY_VehicleStation station = GRAY_VehicleStation.Connected(anchor, cargo);
+			if (!station || !station.GetOwner())
+				return false;
+			position = station.GetOwner().CoordToParent("0 1.1 0");
+			return true;
+		}
+		if (anchor == item)
+		{
+			position = item.GetOrigin();
+			return !item.GetParent();
+		}
+		if (!ChimeraCharacter.Cast(anchor) || GRAY_SpectatorVoice.Active(anchor))
+			return false;
+		position = anchor.GetOrigin() + Vector(0, GRAY_FieldLink.Height(anchor) * 0.8, 0);
+		if (item)
+		{
+			SCR_RadioComponent radio = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
+			if (radio && radio.GetMode() == EGadgetMode.IN_HAND && vector.DistanceSq(position, item.GetOrigin()) < 2.25)
+				position = item.GetOrigin();
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static vector Ear(IEntity body)
+	{
+		return body.GetOrigin() + Vector(0, GRAY_FieldLink.Height(body), 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Power coefficients. Smooth the last 20% of the radius, and narrow
+	// the stereo image for sources overhead and directly underneath the ear.
+	static void Project(vector offset, vector right, vector forward, float radius, out float leftGain, out float rightGain)
+	{
+		leftGain = 0;
+		rightGain = 0;
+		float distance = offset.Length();
+		if (distance >= radius || radius <= 0)
+			return;
+		vector direction = offset * (1.0 / Math.Max(distance, 0.35));
+		float pan = Math.Clamp(vector.Dot(direction, right), -1, 1) * 0.84;
+		float rear = Math.Clamp(-vector.Dot(direction, forward), 0, 1);
+		float fade = Math.Min(1, (radius - distance) / (0.2 * radius));
+		float level = 0.65 * (1 - 0.22 * rear) / Math.Max(1, distance);
+		level *= fade * fade * (3 - 2 * fade);
+		leftGain = level * level * (1 - pan);
+		rightGain = level * level * (1 + pan);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Channels(IEntity listener, out float leftGain, out float rightGain)
+	{
+		leftGain = 0;
+		rightGain = 0;
+		if (!listener || GetOwner().GetParent() != listener || GRAY_SpectatorVoice.Active(listener))
+			return false;
+		vector position;
+		if (!Locate(Anchor(), Resolve(m_Item), Kind(), position))
+			return false;
+
+		// Turning the head changes the balance. A detached camera must not extend earshot.
+		vector mat[4];
+		CameraBase camera;
+		if (GetGame().GetCameraManager())
+			camera = GetGame().GetCameraManager().CurrentCamera();
+		if (camera)
+			camera.GetWorldTransform(mat);
+		else
+			listener.GetWorldTransform(mat);
+		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind()), leftGain, rightGain);
+		return leftGain + rightGain > 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Bind(GRAY_RadioSpeaker source, IEntity listener)
+	{
+		if (!Replication.IsServer())
+			return;
+		RplId wearer = DeviceId(listener);
+		if (m_Anchor == source.AnchorId && m_Item == source.ItemId && m_iProfile == source.Profile && m_iFit == source.Fit && m_Wearer == wearer)
+			return;
+		m_Wearer = wearer;
+		m_Anchor = source.AnchorId;
+		m_Item = source.ItemId;
+		m_iProfile = source.Profile;
+		m_iFit = source.Fit;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Keep the controller as replication parent. Attach the local entity
+	// to the character for native VoN without registering a menu entry.
+	void Attach(IEntity listener)
+	{
+		IEntity device = GetOwner();
+		if (!listener || !device || DeviceId(listener) != m_Wearer)
+			return;
+		// The initial stream-in can attach the proxy to the root controller.
+		// Reparent only our own device and only after the wearer matches.
+		IEntity parent = device.GetParent();
+		if (parent && !Replication.IsServer() && parent == GetGame().GetPlayerController())
+			parent.RemoveChild(device, true);
+		if (device.GetParent())
+			return;
+		vector mat[4];
+		listener.GetWorldTransform(mat);
+		device.SetWorldTransform(mat);
+		listener.AddChild(device, -1, EAddChildFlags.AUTO_TRANSFORM | EAddChildFlags.RECALC_LOCAL_TRANSFORM);
+	}
+}

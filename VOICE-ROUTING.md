@@ -12,6 +12,7 @@ Babel and RealisticVehicleLoss default to false. All other switches default to t
 | --- | --- |
 | `RadioBackgroundSounds` | Stops pickup, server forwarding and playback of environmental events. Voice still works. The installed audio projects and static meter definitions remain. |
 | `RadioConfirmationTones` | Suppresses native and Slider transmission tones and hides their selector. Ear routing feedback has its own switch. |
+| `RadioSpeakers` | Disables the [loudspeaker control](#radio-loudspeakers) and nearby receivers. Wired exterior connections keep their own switches. |
 | `CustomVoiceProcessing` | Disables selectable voice profiles. Uses one fixed inverse-distance curve for ordinary direct speech, approximating the stock range with a 68 m cutoff. The shared audio graph stays installed for radio, isolation and the other independent settings. |
 | `VolumeControls` | Disables the six volume controls below together. Native game settings and mute remain available. |
 | `SpeakingLevels` | Locks speech to Normal on the standard prefab when custom processing is enabled. |
@@ -44,6 +45,7 @@ Search the affected machine's console.log for `[VoiceSlider]` around the inciden
 
 | Warning | What to check |
 | --- | --- |
+| `speaker.resource` / `speaker.insert` | Check the listener connection, mounted Slider version, resource database and `Radio_VoiceListener.et`. A failed private receiver is never replaced by a broadcast. |
 | `relay.meters` | Some effect meters failed to resolve on three consecutive retry checks. Verify EventMeters.conf and optional audio packs on the transmitting client. |
 | `relay.playback` | Three playback attempts on one receiving route returned invalid handles without an intervening success. Quiet requests below 0.01 power do not count. Check the last event and index against the loaded sound project and audio voice limits. |
 | `relay.catalog` | Optional pack event IDs do not extend the local catalog in order. Verify matching pack versions and load order. |
@@ -125,6 +127,22 @@ On the vehicle's existing ActionsManagerComponent, add **GRAY_ExternalRadioActio
 Use the same action to disconnect. The server requires a controlled character on foot within 2.5 m or the configured cable length, whichever is shorter. Each connection follows its own nearest assigned point. Walking away, boarding or changing vehicles releases access. Exterior access is available to any nearby eligible player, regardless of passenger permissions. Keep external rack access disabled where the vehicle radio must remain private.
 
 Design references include the ACRE2 [vehicle intercom](https://acre2.idi-systems.com/wiki/user/vehicle-intercom) and [vehicle racks](https://acre2.idi-systems.com/wiki/user/vehicle-racks). This implementation uses Reforger inventory, seat events and native VoN.
+
+## Radio loudspeakers
+
+**Prototype.** Hold G, highlight the dial and press **L** to switch the speaker on or off. Rebind **Toggle radio speaker** under Voice Volume Slider. The host permits this by default. Every set starts private. Using a speaker deliberately lets nearby players hear the channel, including opponents. It grants no transmit controls.
+
+| Set | Audible radius | What moves the sound |
+| --- | ---: | --- |
+| Portable | 8 m | The held radio, the carrier when stowed, or the dropped set |
+| Rack | 12 m | The vehicle, while that operator has access |
+| Intercom | 6 m | The vehicle, on the operator's current channel |
+
+One dial per physical set can play aloud. Switching dials replaces the old choice. Retuning follows the selected dial. Power loss, dial mute detected by the server, a new carrier, cargo storage or loss of vehicle access ends the setting. Pick a dropped radio up to operate it. Spectator channels and spectator listeners are excluded.
+
+The operator and anyone already tuned to that key and frequency keep their own mix, including a muted dial. Other listeners hear the nearest eligible speaker. A small preference for the current one reduces switching. Even an idle nearer set can win. The listener's Radio Volume, player controls, native blocks and applicable language effects still apply. The speaker does not add an incoming name or frequency row.
+
+The prototype approximates position with stereo gains after the radio filters. Turning changes the balance. Distance includes height, with a smooth fade at the edge. It does not model acoustic walls or provide independent surround emitters. During simultaneous private and speaker calls the shared bus keeps private ear selection and attenuates both voices. Radio background effects use the speaker balance at sample start. See [delivery and limits](RADIO-EXPERIMENTS.md#external-radio-speakers).
 
 ## Spectator radio for integrating modes
 

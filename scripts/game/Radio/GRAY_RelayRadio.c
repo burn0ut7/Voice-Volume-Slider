@@ -421,7 +421,7 @@ modded class SCR_PlayerController
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
 		if (endpoint && (!endpoint.m_bRack || !endpoint.Allowed(GetControlledEntity())))
 			return;
-		if (!tx)
+		if (!tx || GRAY_SpeakerReceiver.From(tx))
 			return;
 		if (!m_Admitted)
 			m_Admitted = new GRAY_RelayBudget();
@@ -580,6 +580,7 @@ modded class SCR_PlayerController
 		if (!s_RelayCatalog)
 			s_RelayCatalog = new GRAY_EventCatalog();
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
+		route.Output.Speaker = GRAY_SpeakerReceiver.From(channel);
 		if (slider)
 			route.Output.Ear = slider.RadioEar(route.Channel);
 		route.Output.ApplyBatch(s_RelayCatalog, a, b, c, d, GetControlledEntity(), now, receiveGain);
@@ -594,6 +595,11 @@ modded class SCR_PlayerController
 		{
 			GRAY_HeardRadio route = m_Heard.GetElement(i);
 			bool active = listening && route.Audible();
+			if (active && route.Output.Speaker)
+			{
+				float leftGain, rightGain;
+				active = route.Output.Speaker.Channels(GetControlledEntity(), leftGain, rightGain);
+			}
 			float level;
 			if (active)
 				level = RelayGain(route.Channel, m_Heard.GetKey(i));

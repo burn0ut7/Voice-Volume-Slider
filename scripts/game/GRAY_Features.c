@@ -21,6 +21,7 @@ class GRAY_Features
 	static const int SPECTATOR_MASTER_VOLUME = 131072;
 	static const int RADIO_CONFIRMATION_TONES = 262144;
 	static const int REALISTIC_VEHICLE_LOSS = 524288;
+	static const int RADIO_SPEAKERS = 1048576;
 	// Options that are off unless the server turns them on.
 	static const int DEFAULT_OFF = BABEL | REALISTIC_VEHICLE_LOSS;
 	static const int DEFAULT_BATCH_LIMIT = 64;
@@ -50,7 +51,8 @@ class GRAY_Features
 		"ModdedVehicleProfiles",
 		"SpectatorMasterVolume",
 		"RadioConfirmationTones",
-		"RealisticVehicleLoss"
+		"RealisticVehicleLoss",
+		"RadioSpeakers"
 	};
 
 	static bool Enabled(int feature)
