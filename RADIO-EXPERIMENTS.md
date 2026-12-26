@@ -20,6 +20,21 @@ The prototype follows the third option. The server validates the operator and di
 
 **Replication experiment.** In SliderDistance on Workbench 1.9.0.42, two local Peer Tool clients checked each receiver ID with `Replication.FindItem`. A free node using only `GameRplSchedulerInsertionCtx.OnlyRelevantTo` was visible to the other client. Standalone streaming flags also failed the isolation check. Parenting the replication node to the listener's controller hid it on the other client. Initially the intended client could resolve its receiver but had no usable character attachment. The proxy now moves from its own controller to the matching character for VoN. The network parent stays private.
 
+**Local traffic.** The host held a silent 44 MHz PRC-68. Two Peer Tool clients connected through separate loopback counters that forwarded each datagram unchanged and recorded only byte totals and counts in 100 ms bins. The server log confirmed both ports. The clients stood 3 m and 20 m away horizontally, then traded places. Only the nearer one got a private receiver in either arrangement.
+
+| Six-second sample windows | Windows | Median to the near peer | Median to the far peer |
+| --- | ---: | ---: | ---: |
+| Speaker off | 9 | 8,402 B/s | 8,366 B/s |
+| Speaker on, no speech | 8 | 8,381 B/s | 8,446 B/s |
+
+Each sample started 1.3 seconds after the bin containing a toggle or status result. Both peers received the same datagram count in every paired window. Background traffic varied more than the change in the medians. The test could not resolve an ongoing cost for a stationary idle speaker. The figures include other game traffic and exclude UDP/IP headers. They cannot estimate live voice bandwidth.
+
+Across 14 starts and 14 stops the scheduler counted 14 receiver creations, 574 updates and 52 ms of scheduling. For each toggle, compare server payload bytes to the near and far clients over the 500 ms starting in the control result's bin. Subtract the average near-minus-far difference over the preceding and following 500 ms. The median estimated increment was **246 bytes to start** and **43 bytes to stop**. Individual estimates ranged from 149 to 325 bytes for starts and −168 to 258 for stops. The negative values show the background variation. These are estimates for this scene, not fixed packet sizes.
+
+To reduce creation traffic at the cutoff, a new listener must cross inside 97% of the audible radius. Existing listeners keep the full fade and leave at the original radius. At 97% a source directly ahead is already 43 to 49 dB below the private reference by the gain formula. Alternating 50 times between 99% and 101% of each radius caused 50 unnecessary starts per set in the original offline replay and zero with this margin. A return to 96% reconnected and moving to 100% released the receiver.
+
+In a separate Workbench run, a dropped PRC-68 retained the original receiver at 7.902 m and released it at 8.101 m. On return the listener had no receiver at 7.901 m and got a new one at 7.653 m. A tighter second approach confirmed no receiver at 7.772 m and a new receiver at 7.751 m. Powering down the set removed it. These distances are from the character's ear to the radio.
+
 **Vehicle check.** The temporary harness enabled intercom on the otherwise rack-only test M998 in memory. The remote listener at 3 m resolved its own powered, receive-only endpoint for intercom channel 1 and for a 46.4 MHz rack. The observer outside intercom range saw neither a personal receiver nor the listener's. Inside the wider rack radius, the observer resolved its own receiver and still could not resolve the first listener's. Both followed a live retune to 47.2 MHz with unchanged receiver IDs. Switching off released both. Dismount and moving from 3 to 8 m also removed the intercom receiver in earlier runs.
 
 In the vehicle run, a temporary recorder read the production server counters. Over 159 active updates the scheduler accumulated 20 ms with three starts, two simultaneous listeners at peak and a maximum recorded frame contribution of 1 ms. The count stayed at 159 after switch-off. This is a small hosted test on a millisecond clock. It excludes codec, engine replication, network bytes, client playback and the costs of real speech.

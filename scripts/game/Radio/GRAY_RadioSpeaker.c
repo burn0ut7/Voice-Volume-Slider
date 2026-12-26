@@ -219,6 +219,10 @@ class GRAY_SpeakerNetwork
 			// Avoid retuning between two sets on the same table every tick.
 			if (source == current)
 				distanceSq *= 0.81;
+			// Start just inside the quiet end of the fade. A listener swaying
+			// across the cutoff should not keep spawning a private radio.
+			else if (distanceSq >= source.RadiusSq * (0.97 * 0.97))
+				continue;
 			if (!checked)
 			{
 				if (!ReadDials(body))
