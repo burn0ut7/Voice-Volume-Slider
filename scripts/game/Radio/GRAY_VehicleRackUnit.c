@@ -5,6 +5,7 @@ class GRAY_RackUnit
 	protected GRAY_VehicleStation m_Station;
 	protected int m_iSlot;
 	protected int m_iPowerMW;
+	protected int m_iSpeakerLevel = 10;
 	protected bool m_bKnobOn = true;
 	protected bool m_bSyncing;
 	protected ref array<GRAY_VehicleEndpoint> m_Terminals = {};
@@ -229,7 +230,7 @@ class GRAY_RackUnit
 		m_iPowerMW = next;
 		if (m_Speaker)
 			m_Speaker.Fit = GRAY_RadioKit.Pack(next, GRAY_RadioKit.Aerial(fit, model, true));
-		SetSpeaker(m_Speaker);
+		PublishPanel();
 		return true;
 	}
 
@@ -239,9 +240,27 @@ class GRAY_RackUnit
 	protected GRAY_RadioSpeaker m_Speaker;
 
 	//------------------------------------------------------------------------------------------------
+	// Changing the monitored channel or operator leaves the physical knob
+	// where the previous crew set it, independent of headset preferences.
+	int PanelLevel()
+	{
+		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+			return 10;
+		return m_iSpeakerLevel;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void SetSpeaker(GRAY_RadioSpeaker source)
 	{
 		m_Speaker = source;
+		if (source)
+			m_iSpeakerLevel = source.Level;
+		PublishPanel();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void PublishPanel()
+	{
 		foreach (GRAY_VehicleEndpoint terminal : m_Terminals)
 		{
 			if (terminal)

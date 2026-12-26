@@ -91,6 +91,7 @@ class GRAY_RadioSpeaker
 				Key = Panel.Network();
 				if (Channel < 0 || Channel >= 127 || !PanelPosition())
 					return false;
+				Level = Panel.PanelLevel();
 				float reach = GRAY_SpeakerReceiver.Radius(Kind);
 				RadiusSq = reach * reach;
 				ReadHardware();
