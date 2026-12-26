@@ -386,7 +386,28 @@ A dense street of three or four storeys would lose more, around 10 dB at VHF. Re
 - [NTIA 92-155](https://its.ntia.gov/publications/download/92-155.pdf) lists 2 to 5 dB for a brick wall at 30 MHz.
 - It lists 5 dB just inside and 16 dB deep inside telephone exchanges at 70 MHz, and about 24 dB on the main floor of large New York buildings at 35 MHz.
 
-One value cannot cover both a cottage and a concrete block. Large buildings are too easy to hear from.
+One value cannot cover both a cottage and a concrete block, so large buildings have their own.
+
+#### Large buildings
+
+25 December 2026. A room costs 18 dB instead of 10 when both are true:
+
+- The first thing overhead is concrete, brick, stone, asphalt or soil.
+- The building's shorter side is at least 14 m.
+
+It reads the building itself, so no map needs setup. The size, the 18 dB and the 30 dB cap for both ends together are judgment. 18 dB sits between the 16 dB deep inside telephone exchanges and the 24 dB on New York main floors listed above.
+
+Rooms were sampled in one building of every type at least 6 m wide.
+
+| Map | Rooms sampled | Large | Building types with a large room |
+| --- | ---: | ---: | ---: |
+| Everon | 878 | 188 | 41 of 113 |
+| Chernarus | 1,673 | 506 | 81 of 207 |
+| Mogadishu | 868 | 230 | 37 of 117 |
+
+Offices, barracks, schools, hospitals and apartment blocks count. Narrow houses, wooden buildings and rooms under a tiled or sheet-metal roof do not. The top floor of a barracks under a metal roof counts as an ordinary room.
+
+**Limits** — Wide village houses and pubs with a concrete floor above also count as large. Small bunkers do not, although they should block well. Standing by a window costs the same as standing in the middle. The scripts compiled with and without the debug tools. The rule ran on a headless server, not with two clients on a call.
 
 ### Weather and lightning
 

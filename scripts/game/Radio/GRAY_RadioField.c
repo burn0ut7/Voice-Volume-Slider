@@ -53,6 +53,8 @@ class GRAY_FieldCover
 	{
 		if (state == GRAY_RadioCover.ROOM)
 			return 10;
+		if (state == GRAY_RadioCover.LARGE)
+			return 18;
 		if (state == GRAY_RadioCover.ROOF)
 			return 8;
 		return 0;
@@ -218,7 +220,7 @@ class GRAY_FieldLink
 		Separation = vector.Distance(a, b);
 		if (rack && cover == GRAY_RadioCover.ROOF)
 			cover = GRAY_RadioCover.OUTSIDE;
-		BuildingLoss = Math.Min(20, GRAY_FieldCover.Loss(cover) + GRAY_FieldCover.Loss(originCover));
+		BuildingLoss = Math.Min(30, GRAY_FieldCover.Loss(cover) + GRAY_FieldCover.Loss(originCover));
 		if (KHz <= 0)
 			return;
 		StanceLoss = tilt;
