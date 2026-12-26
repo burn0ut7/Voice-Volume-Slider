@@ -468,6 +468,16 @@ The main square was 4 km across with 563 usable sites. The wider square was 9 km
 
 Reusing geometry across all equipment gave 1,126 terrain reads for 31,528 directed budgets on the smaller square and 558 for 15,624 on the larger. Summed test work took 854 and 544 ms respectively, with peaks of 11 and 10 ms per four-site batch. After subtracting transmitter power, reversing a link differed by at most 0.00132 dB and 0.00075 dB. These are offline study costs in Workbench, separate from live frame timing.
 
+#### Manpack orientation
+
+[Peter Mangiacotti's Ohio State thesis, table 3-2](https://etd.ohiolink.edu/acprod/odb_etd/ws/send_file/send?accession=osu1755856164851455&disposition=inline) compares a manpack antenna model with measurements from a Naval Regional Procurement Office study. At 40 and 50 MHz the measured front-to-back differences were 1 and 2.5 dB. In that arrangement the direction through the wearer was stronger. Treating the body as a fixed obstruction on that side would give the wrong sign.
+
+A sensitivity check used the 46 MHz terrain margins from the 4 km square. With the original PRC-77 tape and a remote PRC-68 it reproduced all 563 two-direction classifications. Interpolating the measured difference gave 1.9 dB. The trial distributed that contrast in one broad cosine lobe, normalized to unit mean power in azimuth. This gives +0.85 dB forward and −1.05 dB rearward. For each of 360 headings the same correction applied in either direction at the pack. The remote antenna and ambient noise stayed fixed.
+
+The reference gave 271 sites with two-way reception. With the illustrative lobe the range was 268–275. The median number of sites that changed classification was five, with a maximum of eight. Substituting the larger 5.5 dB contrast measured at 60 MHz changed at most 23 sites on the same **46 MHz** paths. That last case isolates the effect of lobe depth while retaining 46 MHz propagation.
+
+The game keeps azimuth independent of the wearer. The study gives no installed pattern for the current equipment and stance. Replicating heading while stationary would add work at both ends and require matching changes to interfering signals. The results above bound the effect of this particular approximation on one grid.
+
 ### Polarization of two whips
 
 Use the orientation **of the pair**. For the same terminal gains and a level path, VV and HH have no mismatch. VH and HV each pay one cross-polarization loss. V means upright, H means laid flat. The code treats two horizontal whips as parallel and broadside to the path. It cannot tell whether a real whip points at the other station.
