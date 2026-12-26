@@ -89,11 +89,27 @@ A listener uses the replicated body whenever available. Otherwise it advances th
 
 | Set, 46 MHz, flat ground | Perfect to | Opens to | Published |
 | --- | ---: | ---: | ---: |
-| PRC-68 | 1.4 km | 2.0 km | 1.6 km |
-| PRC-77 | 2.1 km | 3.2 km | 8 km, antenna not stated |
-| RF-10 | 2.3 km | 4.2 km | 5 km |
-| R-148 | 1.5 km | 4.7 km | up to 6 km |
-| R-107M | 2.3 km | 7.4 km | not found |
+| PRC-68 | 1.4 km | 2.0 km | 1.6 km, long antenna |
+| PRC-77 | 2.1 km | 3.2 km | 3 miles (4.8 km), 3 ft tape on the PRC-25 |
+| RF-10 | 2.3 km | 4.2 km | 5 km, moderately hilly and wooded |
+| R-148 | 1.5 km | 4.7 km | at least 6 km, average relief and woods |
+| R-107M | 2.3 km | 7.4 km | *at least 6 km*, 1.5 m whip |
+
+**Readable range by place**, 25 December 2026. Readable means 10 dB SINAD, or the set's own squelch level. The PRC-77, RF-10 and PRC-68 stop there anyway.
+
+| Set | Flat | Everon hills, half of paths | Dense town, both outdoors | Dense town, one indoors |
+| --- | ---: | ---: | ---: | ---: |
+| PRC-68 | 2.0 km | 1.8 km | 1.2 km | 0.6 km |
+| PRC-77, 3 ft tape | 3.2 km | 2.6 km | 1.8 km | 0.9 km |
+| RF-10 | 4.2 km | 2.9 km | 2.1 km | 1.1 km |
+| R-148 | 3.2 km | 2.6 km | 2.0 km | 1.1 km |
+| R-107M | 5.0 km | 4.1 km | 3.2 km | 1.7 km |
+
+- Hills come from 3,897 random land pairs on Everon in the Three ridges model. Trees did not load in that run, so wooded paths are shorter.
+- Town columns are calculated on flat ground: 2.3 dB of roof loss at each end, city noise from ITU-R P.372, and 10 dB for a room. They were not measured in game.
+- [ACRE2](https://acre2.idi-systems.com/wiki/user/basic-concepts) lists the PRC-77 (4 W) at 3 to 5 km perfect and 1 to 3 km city, and the 1 W SEM 52 SL at 2 to 4 km and 1 to 2 km. The distance fit below was set from that guide, so agreement with it is not independent evidence.
+- No manual read so far gives a city distance. [FM 90-10](https://archive.org/stream/milmanual-fm-90-10-military-operations-on-urban-terrain-mout/fm_90-10_military_operations_on_urban_terrain_mout_djvu.txt) only says tactical radios are "extremely range-limited" in built-up areas. The US Army tested the PRC-68 and PRC-77 in towns in [ADA104540](https://apps.dtic.mil/sti/tr/pdf/ADA104540.pdf), but the site refused automated reading, so its tables are unread.
+- PRC-25 distances are quoted from its manual by [N6CC](http://www.n6cc.com/prc-25-radio/), which also gives 5 miles with the 10 ft whip. The R-148 figure is from [course notes](https://studfile.net/preview/9468327/page:35/). The R-107M figure came from a search summary and was not confirmed on a page.
 
 Still judgment, not hardware: roof loss, rain on the whip, a 3 m whip on vehicles, and the slope of FM capture below an even match. Terrain, trees and towns are described in their own sections.
 
