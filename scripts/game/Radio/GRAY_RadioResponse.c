@@ -7,6 +7,7 @@ class GRAY_RadioResponse
 	static const int MODERN = 5;
 	static const int STEP = 25;
 	int Profile;
+	int TxProfile;
 	int Treatment;
 	bool SquelchFX;
 	float Dynamics;
@@ -39,19 +40,22 @@ class GRAY_RadioResponse
 		return PATROL;
 	}
 
-	// Cache the answer when the receiver changes. Unknown receivers use Patrol.
+	// The signal lab has a dial but no field link. Use the same carried or rack
+	// configuration as gameplay, including an explicit model on a child prefab.
 	static int Device(BaseTransceiver dial)
 	{
-		int model = GRAY_RadioHardware.Resolve(dial);
-		if (model == GRAY_RadioHardware.R148 || model == GRAY_RadioHardware.R107M)
-			return CLASSIC;
-		return PATROL;
+		int model;
+		bool rack;
+		GRAY_RadioKit.Read(dial, model, rack);
+		return GRAY_RadioHardware.VoiceFamily(model);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void Start(int profile, bool digital, int treatment = 0, bool edges = false, float dynamics = 0)
 	{
 		Profile = profile;
+		// A single-family lab comparison represents a matched pair.
+		TxProfile = profile;
 		Treatment = treatment;
 		SquelchFX = edges;
 		Dynamics = dynamics;
@@ -198,17 +202,18 @@ class GRAY_RadioResponse
 
 		float dirt = 1 - m_fLevel;
 		float hiss = 1;
-		float clean = 0.9;
 		if (Profile == CLASSIC)
-		{
 			hiss = 1.35;
-			clean = 0.96;
-		}
-		if (Profile == MODERN)
-		{
+		else if (Profile == MODERN)
 			hiss = 0.65;
+
+		// Approximate transmitter saturation with the existing clipper mix.
+		// Speaker EQ and hiss belong to the receiving set.
+		float clean = 0.9;
+		if (TxProfile == CLASSIC)
+			clean = 0.96;
+		else if (TxProfile == MODERN)
 			clean = 0.82;
-		}
 		Clip = clean + (1 - clean) * dirt;
 		Voice = attack * Math.Min(1, m_fLevel / 0.65);
 		Noise = hiss * (0.12 + 2.6 * dirt * dirt);

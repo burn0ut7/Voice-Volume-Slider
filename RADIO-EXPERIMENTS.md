@@ -2,6 +2,24 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Model voice selection
+
+25 December 2026, Workbench 1.9.0.42, SliderDistance and one Peer Tool client at 46 MHz. A temporary test applied different [model overrides](RADIO-PROPAGATION.md#receiver-families-and-signal-lab) to registered PRC-68s on both machines. Native equipment reports and synthetic receive callbacks drove the normal field and audio controls. No microphone capture or listening assessment.
+
+All 42 checks passed across six transmitter IDs and seven receiver selections, including Auto and an invalid selection. The receiver fell back to the PRC-68 for both. **From radio** followed the resolved model. Manual Modern previews remained selectable. Matched-family settings, gate closure and the digital response passed numerical checks.
+
+At 252.57 m on dry ground the following controls were observed at full modeled clarity.
+
+| Sender → listener | Clipper mix | Receiver passband | Hiss control |
+| --- | ---: | ---: | ---: |
+| PRC-68 → PRC-68 | 90% | 500–3350 Hz | 0.25 |
+| R-107M → PRC-68 | 96% | 500–3350 Hz | 0.25 |
+| PRC-68 → R-107M | 90% | 625–2950 Hz | 0.3375 |
+
+Delaying the R-148 report by 450 ms changed the PRC-68 listener's clipper mix from 90% to 96%. The open count stayed at one and the envelope advanced from 157 to 674 ms. The receiver EQ and hiss held steady. At the original 605.32 m position, two PRC-68s were below modeled squelch. These results check routing and control values. Test perceived differences with matched speech and real hardware references.
+
+**Small changes** — The audio bus normally skips changes under 0.01. Switching transmitter families at 605.32 m initially kept the previous clip mix of 0.971788 instead of 0.967403. The first write on a family change now bypasses that tolerance for the clipper alone. On the repeat the bus matched 0.971791 then 0.967404 with the same receiving R-107M model. Both clients reported zero failed control writes.
+
 ### Power and antenna swaps
 
 25 December 2026, Workbench 1.9.0.42, SliderDistance and one Peer Tool client. [Controls, prefab settings and sources](RADIO-PROPAGATION.md#changing-hardware). Both players stood on dry ground 605.32 m apart. This is a hardware test. Silent native messages exercised delivery. Repeated synthetic receive events held a field link open while real radio reports supplied power and antenna settings. No microphone, listening test or change to voice processing.
@@ -729,7 +747,7 @@ A local Everon Play run captured 24 AI events through the Workbench output with 
 
 The [Utah VHF Society analog FM comparison](https://utahvhfs.org/dstar_codec_behavior.html) has more low-frequency voice energy than Stock EQ. [25th Infantry Division recordings](https://www.25thida.org/audio/) also include field noise and recording artifacts. Different microphones, words and playback hardware preclude a single target curve. Start with Patrol for a balance of voice body and consonant detail. Try Field FM first when intelligibility is the priority. Keep the original live EQ until caller tests justify a change.
 
-To reproduce the earlier lab comparison, use Auto frequency, Hybrid with 128 cached intervals, 1.5 m handhelds, 1 W, flat antenna response and the 86 dB graded fade under the native ceiling. Gameplay FM uses the [power model](RADIO-PROPAGATION.md#distance-fit) independently of that ceiling. Use Solo without a competitor. For a paired preview compare Capture over a 0–12 dB advantage against Both voices. Keep additional losses and ground reflection off for this control. Only change one setting at a time. In embedded Play 400 direct filter assignments took 1 ms total with no failed writes. This measures control updates at millisecond timer resolution. It excludes audio processing and network cost. The 4 Hz panel skips writes for unchanged settings.
+To reproduce the earlier lab comparison, use Auto frequency, Hybrid with 128 cached intervals, 1.5 m handhelds, 1 W, flat antenna response and the 86 dB graded fade under the native ceiling. Gameplay FM uses the [power model](RADIO-PROPAGATION.md#distance) independently of that ceiling. Use Solo without a competitor. For a paired preview compare Capture over a 0–12 dB advantage against Both voices. Keep additional losses and ground reflection off for this control. Only change one setting at a time. In embedded Play 400 direct filter assignments took 1 ms total with no failed writes. This measures control updates at millisecond timer resolution. It excludes audio processing and network cost. The 4 Hz panel skips writes for unchanged settings.
 
 ### Signal lab measurements on Everon
 

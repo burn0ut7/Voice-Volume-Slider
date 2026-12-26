@@ -888,7 +888,7 @@ class GRAY_RadioField
 		}
 		if (m_Owner != best || !m_On)
 		{
-			Response.Start(GRAY_RadioResponse.Device(best.Dial), digital, 1, true, 0);
+			Response.Start(GRAY_RadioHardware.VoiceFamily(best.RxModel), digital, 1, true, 0);
 			Response.PowerFM = !digital;
 			m_Owner = best;
 			m_Tick = now;
@@ -932,6 +932,9 @@ class GRAY_RadioField
 		float signal = best.ReceivedDbm + best.Real.Power;
 		int ms = Math.ClampInt(now - m_Tick, 0, 100);
 		m_Tick = now;
+		// The first equipment report may arrive after speech starts. Pick up
+		// the sender's model without restarting the gate or the receiver EQ.
+		Response.TxProfile = GRAY_RadioHardware.VoiceFamily(best.TxModel);
 		Response.Tick(q, ms);
 		if (best.Real.Pulse > GRAY_RadioStatic.NONE)
 			Response.Hit(GRAY_RadioStatic.Hit(best.Real.Pulse, signal));

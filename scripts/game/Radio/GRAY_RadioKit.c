@@ -13,7 +13,7 @@ enum GRAY_ERadioModel
 [BaseContainerProps()]
 class GRAY_RadioKit
 {
-	[Attribute("0", UIWidgets.ComboBox, "Receiver and transmitter specifications. Auto follows the prefab ancestry.", "", ParamEnumArray.FromEnum(GRAY_ERadioModel))]
+	[Attribute("0", UIWidgets.ComboBox, "Radio specifications and voice family. Auto follows the prefab ancestry.", "", ParamEnumArray.FromEnum(GRAY_ERadioModel))]
 	int Model;
 
 	[Attribute("0", UIWidgets.EditBox, "Full transmitter output in mW (1 to 1000000). Zero uses model power.")]
@@ -30,9 +30,6 @@ class GRAY_RadioKit
 
 	[Attribute("0", UIWidgets.CheckBox, "Keep the issued antenna installed")]
 	bool FixedAntenna;
-
-	[Attribute("", UIWidgets.Auto, "Reserved voice profile ID. Metadata only. Has no effect on RF or sound.")]
-	string VoiceProfile;
 
 	protected static ref GRAY_RadioKit s_Default;
 

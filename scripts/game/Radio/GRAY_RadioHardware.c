@@ -58,6 +58,16 @@ class GRAY_RadioHardware
 		return labels[Math.ClampInt(model, 0, RF10)];
 	}
 
+	//------------------------------------------------------------------------------------------------
+	// One model determines both ends of a set's voice response. Unknown sets
+	// share the PRC-68 defaults. The equipment report already carries this ID.
+	static int VoiceFamily(int model)
+	{
+		if (model == R148 || model == R107M)
+			return GRAY_RadioResponse.CLASSIC;
+		return GRAY_RadioResponse.PATROL;
+	}
+
 	// Order of every table: unknown set, PRC-68, PRC-77, R-148, R-107M, RF-10.
 	// An unknown set is treated as a PRC-68.
 	static const float POWER[6] = {1000, 1000, 2000, 1000, 5000, 1000};

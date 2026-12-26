@@ -41,7 +41,7 @@ The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency
 
 [Hardware settings](RADIO-PROPAGATION.md#changing-hardware) belong to the radio. The operator can step through the power and antenna options supplied by the prefab. The server validates changes. Both dials share one setting. The link uses actual milliwatts and one effective loss per antenna. An unrecognized set defaults to the 1 W reference. External racks keep their fixed installation and skip their own roof penalty.
 
-**Scope** — Keep power steps, compatible feeds, antenna gain by frequency where supported, mount, sensitivity, deviation, filtering and squelch. Reuse the existing posture, height, noise and terrain model. Reserve voice profile metadata for a separate audio pass. Leave physical antenna inventory, deployable masts, battery drain, adapter chains and detailed directional patterns until they offer a measurable gameplay benefit.
+**Scope** — Keep power steps, compatible feeds, antenna gain by frequency where supported, mount, sensitivity, deviation, filtering and squelch. Reuse the existing posture, height, noise and terrain model. Derive the voice family from the same model on each end of the call. Leave physical antenna inventory, deployable masts, battery drain, adapter chains and detailed directional patterns until they offer a measurable gameplay benefit.
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency
 
 ### 2B. Voice processing
 
-Keep transmitter microphone processing separate from receiver speaker or headset EQ. Default FM holds speech level while open and increases hiss as quality falls. [Receiver EQ](scripts/game/Radio/GRAY_RadioTimbre.c) uses Classic for R-148 and R-107M, Patrol otherwise. Digital dropouts are opt-in. Modern tone and microphone compression remain [lab comparisons](RADIO-PROPAGATION.md#receiver-families-and-signal-lab).
+The [radio model](scripts/game/Radio/GRAY_RadioHardware.c) selects the voice family. R-148 and R-107M use Classic and other sets use Patrol. For analog FM, the [sender sets the clipper mix](RADIO-EXPERIMENTS.md#model-voice-selection) and the listener's radio sets [EQ](scripts/game/Radio/GRAY_RadioTimbre.c) and hiss. The shared bus follows the strongest caller on one channel. Speech level holds while open and hiss increases as quality falls. Digital dropouts are opt-in. Modern tone and microphone compression remain [lab comparisons](RADIO-PROPAGATION.md#receiver-families-and-signal-lab).
 
 | Feature | Performance | Realism |
 | --- | --- | --- |

@@ -130,11 +130,10 @@ Open the voice wheel and highlight a powered carried radio. `-` steps transmitte
 
 | Attribute | Meaning |
 | --- | --- |
-| Model | Auto follows prefab ancestry. An override chooses an RF specification including sensitivity, bandwidth, deviation and squelch. Existing audio family selection stays independent. |
+| Model | Auto follows prefab ancestry. Choosing a model sets sensitivity, bandwidth, deviation, squelch and the [voice family](#receiver-families-and-signal-lab) for both transmission and reception. |
 | PowerMW / LowMW | Integer milliwatts, 1–1,000,000. Zero inherits the model. Set LowMW to −1 to disable the low step. A low value at or above full output is ignored. Invalid full output uses model power. 100 mW is 0.1 W and 100 W is 100,000 mW. |
 | Socket | Auto uses the set's matching network or vehicle mount. Use a specific feed for a custom set. BNC offers 1 and 0.4 m, TNC offers 1 and 1.23 m. A family means the complete supported connection, including matching. |
 | Antenna / FixedAntenna | Auto or an incompatible issued antenna selects the first compatible entry in [the catalog](scripts/game/Radio/GRAY_Antenna.c). FixedAntenna locks it. Unrecognized sets get the 1 W reference and no swaps until configured. |
-| VoiceProfile | Reserved text identifier. Unused by signal, audio and replication. |
 
 For example, a custom manpack can use PRC77 electronics, **PowerMW 3500**, **LowMW 100**, **Socket BNC** and **Antenna BNC_04M**. Its operator can select 0.1 or 3.5 W independently of the two BNC whips. The native frequency limits, tuning step, key and delivery cap still belong to Reforger.
 
@@ -381,7 +380,9 @@ Select **Source → Look ahead**, **Panel → Receiver lab** and **Hold path**. 
 
 ### Receiver families and signal lab
 
-Keep one propagation model. Treat the radio, its speaker or headset, and its mode as separate choices. Use the receiving transceiver to choose a local voice response. Use the actual channel for reach and tuning. A clearer speaker should never extend native range.
+**Gameplay** uses the [same model](scripts/game/Radio/GRAY_RadioHardware.c) for signal calculations and voice. R-148 and R-107M use Classic. PRC-68, PRC-77, RF-10 and unknown sets use Patrol. This includes model overrides on carried radios and racks. The old unused `VoiceProfile` text field has been removed. Power and antenna swaps change reception through the signal model and keep the same voice family.
+
+On analog FM the transmitter selects the existing clipper mix, starting at 96% for Classic and 90% for Patrol on a clean link. The receiver sets the filters and hiss. An R-148 calling a PRC-68 therefore gets Classic clipping and Patrol EQ. The listener approximates both on one effects bus. During same-channel overlap the strongest modeled caller supplies the transmitter setting. A missing transmitter report defaults to Patrol and can update during speech without reopening squelch. No extra network field or microphone compression is required. The effects are listening estimates.
 
 The game archive under `Prefabs/Items/Equipment/Radios` gives the AN/PRC-68 and R-148 two 1,300 m transceivers each, with 32–68 and 38–54 MHz bands respectively. The AN/PRC-77, R-107M and RF-10 inherit the 2,000 m deployable channel and define another 2,000 m channel. Use native per-dial data, including inherited values. Do not assign more watts or better audio simply because an item is larger.
 
@@ -391,7 +392,7 @@ The game archive under `Prefabs/Items/Equipment/Radios` gives the AN/PRC-68 and 
 | Classic | 625 Hz / 1.0 | 2950 Hz / 1.10 | Narrow speaker option |
 | Modern | 375 Hz / 0.79 | 3700 Hz / 0.85 | Clearer headset option |
 
-The table describes three trial responses in the same engine graph. **From radio** uses the receiving prefab when available. R-148 and R-107M select Classic, other and unknown radios use Patrol. This is a listening hypothesis. Modern and Digital require explicit choices. A modern set can still use analog FM. The receiver does not identify the remote microphone.
+**Signal lab** compares matched pairs. **From radio** uses the resolved receiving model for both ends of the comparison, with Patrol as the fallback. Explicit family choices remain available for comparisons. Modern and Digital require explicit choices. A modern set can still use analog FM.
 
 Use **GameCode → Radio propagation → Source → Look ahead** and **Panel → Signal lab**. In the **Signal lab** submenu, choose **Preview input → Two dips**, then **Compare radios**. Listen to Classic, Patrol and Modern in that order. Repeat with **Mode → Digital**. Choose one **Receiver** and **Play signal** for a single take. Change **Receiver lab → Swap phrases** to check a second voice. The older four-way comparison remains separate.
 

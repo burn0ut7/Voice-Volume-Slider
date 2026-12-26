@@ -87,6 +87,7 @@ class GRAY_RadioSignalMeter
 class GRAY_RadioSignalBus
 {
 	int Tone = -1;
+	protected int m_iTxProfile;
 	protected bool m_bAir;
 	protected string m_sPrefix;
 	protected ResourceName m_Resource;
@@ -137,6 +138,13 @@ class GRAY_RadioSignalBus
 			if (!GRAY_RadioTimbre.Apply(Tone, true, m_Meter))
 				return false;
 			m_Meter.Changes++;
+		}
+		// Send the first clip mix for a different transmitter family even if
+		// the old mix is within the ramp tolerance. Leave the receiver EQ alone.
+		if (m_iTxProfile != response.TxProfile)
+		{
+			m_iTxProfile = response.TxProfile;
+			m_aValue[2] = -1;
 		}
 		m_Meter.Controls++;
 		return Set(3, "Mic", response.Dynamics) && Set(0, "Voice", response.Voice) && Set(1, "Noise", response.Noise) && Set(2, "Clip", response.Clip);
