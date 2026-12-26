@@ -77,7 +77,7 @@ The [radio model](scripts/game/Radio/GRAY_RadioHardware.c) selects the voice fam
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
-| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — With a host and two peers, receiver nodes stayed private and native messages followed the nearby audience. The simulated crowd respected the caps. Measure dedicated voice traffic, frame cost and first-word delay at scale. | **Open** — The live stereo controls reversed across a dropped set. Carried, rack and intercom assignments passed. Compare clear and weak speech by ear, including the in-hand position and overlapping calls. |
+| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — With a host and two peers, receiver nodes stayed private and native messages followed the nearby audience. A disconnect released both listeners. The simulated crowd respected the caps. Measure dedicated voice traffic, frame cost and first-word delay at scale. | **Open** — A rendered phrase changed sides, faded with distance and went silent on mute. The in-hand position matched the item. Carried, dropped, rack, intercom and spectator assignments passed. Compare live clear and weak speech by ear, including overlap. |
 
 ## Next checks in order
 

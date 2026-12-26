@@ -138,7 +138,7 @@ Design references include the ACRE2 [vehicle intercom](https://acre2.idi-systems
 | Rack | 12 m | The vehicle, while that operator has access |
 | Intercom | 6 m | The vehicle, on the operator's current channel |
 
-One dial per physical set can play aloud. Switching dials replaces the old choice. Retuning follows the selected dial. Power loss, dial mute detected by the server, a new carrier, cargo storage or loss of vehicle access ends the setting. Pick a dropped radio up to operate it. Spectator channels and spectator listeners are excluded.
+One dial per physical set can play aloud. Switching dials replaces the old choice. Retuning follows the selected dial. Power loss, dial mute detected by the server, a new carrier, cargo storage or loss of vehicle access ends the setting. Carried sets switch back to private when the operator disconnects or loses control of the character. A radio already dropped keeps playing. Pick it up to operate it. Spectator channels and spectator listeners are excluded.
 
 The operator and anyone already tuned to that key and frequency keep their own mix, including a muted dial. Other listeners hear the nearest eligible speaker. A small preference for the current one reduces switching. Even an idle nearer set can win. The listener's Radio Volume, player controls, native blocks and applicable language effects still apply. The speaker does not add an incoming name or frequency row.
 

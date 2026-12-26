@@ -6,7 +6,6 @@ modded class SCR_PlayerController
 	protected float m_fGRAYNextSpeaker;
 	protected float m_fGRAYNextListener;
 	GRAY_RadioSpeaker GRAY_SpeakerSource;
-	int GRAY_SpeakerPass;
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_RequestSpeaker(BaseTransceiver dial)
@@ -149,32 +148,33 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool GRAY_ListenTo(GRAY_RadioSpeaker source, IEntity body)
+	GRAY_SpeakerReceiver GRAY_ListenTo(GRAY_RadioSpeaker source, IEntity body)
 	{
 		if (!Replication.IsServer() || !source || !body || GetControlledEntity() != body)
-			return false;
+			return null;
 		if (!m_GRAYListening && !GRAY_CreateListener(body))
-			return false;
+			return null;
 		BaseTransceiver dial = m_GRAYListening.GetTransceiver(0);
 		GRAY_SpeakerReceiver receiver = GRAY_SpeakerReceiver.From(dial);
 		if (!receiver)
-			return false;
+			return null;
 		receiver.Bind(source, body);
 		receiver.Attach(body);
 		if (m_GRAYListening.GetOwner().GetParent() != body)
-			return false;
+			return null;
 		if (m_GRAYListening.GetEncryptionKey() != source.Key)
 			m_GRAYListening.SetEncryptionKey(source.Key);
 		if (dial.GetFrequency() != source.Frequency)
 			dial.SetFrequency(source.Frequency);
 		if (dial.GetFrequency() != source.Frequency || m_GRAYListening.GetEncryptionKey() != source.Key)
-			return false;
+			return null;
 		if (dial.IsMuted())
 			dial.SetMuteState(false);
 		if (!m_GRAYListening.IsPowered())
 			m_GRAYListening.SetPower(true);
 		GRAY_SpeakerSource = source;
-		return true;
+		receiver.Listener = this;
+		return receiver;
 	}
 
 	//------------------------------------------------------------------------------------------------

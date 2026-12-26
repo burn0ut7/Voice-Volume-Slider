@@ -39,7 +39,36 @@ With a synthetic receive callback on the actual listener dial, the host's left/r
 
 **Offline checks.** A helper outside the addon evaluated the arithmetic from `Project` and the decisions from `Nearest` and `Assign` in JavaScript with substitute engine objects. All 38,520 azimuth and distance samples were bounded and symmetric with a monotone power sum and silent cutoff. A right-side source at 1 m produced 0.0676 left and 0.7774 right in mixer power units. At 1 m and 4 m in front the figures per ear were 0.4225 and 0.02641. The 128-player replay covered operator exclusion, matched dials, dead listeners, switching preference, 1,000 unchanged ticks without churn, the start and listener caps, and release at the boundary. These checks cannot exercise engine replication, native delivery or the audio thread.
 
-**Next live checks.** Use a distant sender, a speaker operator and an untuned bystander. Compare a fourth player outside earshot. Hold the radio in hand, turn, move, then repeat with a muted personal dial and overlapping traffic. Disconnect and switch to spectator. Repeat with a rack and intercom, including a second vehicle on the same displayed channel. Compare weak-link filtering, language, panning, PTT release and first-word clipping with the operator. With `RadioBenchmarkSeconds` enabled, compare equal dedicated runs with zero, one, eight and 24 extra listeners. The server reports `[VoiceSlider] speakers` ticks, peak listeners, starts and scheduling milliseconds alongside the normal benchmark. Measure network bytes independently.
+**Selection cost in Workbench.** A temporary subclass timed 16 calls to the production source refresh followed by repeated nearest-set checks. It reused a single player's real PRC-68 and inventory with synthetic source positions. Each cell lists the total milliseconds for two runs of 120 passes each, on a millisecond clock. These are repeated calls on one character. Player enumeration, receiver creation, radio traffic, codec and playback are outside the measurement.
+
+| Work per pass | Original | Preformatted channel strings | Skip a previously matched channel |
+| --- | ---: | ---: | ---: |
+| 128 checks outside all radii | 37, 31 | 53, 42 | 39, 40 |
+| 128 nearby checks, all 16 sets on the listener's own channel | 368, 371 | 446, 454 | 119, 118 |
+| 24 nearby checks on a different frequency | 37, 36 | 83, 75 | 35, 39 |
+
+The prototype keeps the last version. A matching personal dial excludes later sets with the same frequency and key for that listener in this pass. The crowded case fell from 3.08 to 0.99 ms per pass on average, with a maximum of 2 ms in the final runs. No checks returned a speaker in the first two cases. All 2,880 eligible checks per run returned one in the third. Another 2,880 checks on the same frequency with a different key also returned a speaker. The small differences outside range are inconclusive. This test does not establish a 128-client frame budget.
+
+**Rendered speech.** In a separate single-player SliderDistance run, three temporary copies of the current voice graph substituted the stock English `CP_MOVE_ENGAGE_CONTACTS_S1_P1_V1` phrase for the network stream. The probes excluded direct speech, bounded the noise source and measured the sound event's amplitude every 10 ms for 2.12 s. One retained the stereo mapping. The two ear probes duplicated the selected ear's gain across both outputs. The hardware response was fixed to Patrol FM at quality 1 or 0.35. The normal mix followed a real private dial and then the listener dial created by dropping that set. Workbench stayed muted in Windows. These are in-engine event amplitudes before the final device mix.
+
+| Listener relative to dropped set | Left probe peak | Right probe peak | Stereo peak | Stereo vs private |
+| --- | ---: | ---: | ---: | ---: |
+| Private reference | 0.3849 | 0.3854 | 0.3857 | 0 dB |
+| Standing over it | 0.1981 | 0.1969 | 0.1976 | −5.8 dB |
+| 3 m east | 0.0956 | 0.0374 | 0.0728 | −14.5 dB |
+| 3 m west | 0.0353 | 0.1045 | 0.0781 | −13.9 dB |
+| 6 m west | 0.0170 | 0.0560 | 0.0414 | −19.4 dB |
+| Player muted, 3 m east | 0 | 0 | 0 | Silent |
+
+Offsets are horizontal. Uneven ground and head position affect the actual separation. At 11 m the listener node was gone. The weak-link run raised the noise control from 0.125 to 0.818 for both routes. At 3 m east the weak phrase peaked at 0.0733, 14.4 dB under its weak private reference. This confirms the spatial gain after filtering for a repeated phrase. It does not establish codec behavior, intelligibility or isolation during overlapping live calls.
+
+**Hand, spectator and disconnect checks.** The stock gadget manager moved the PRC-68 from storage to the operator's hand and back. The sound position matched the held item on both samples. The listener kept the same receiver. Inspecting a stowed radio used the torso position because the item still reported a location at the character's feet. Entering spectator mode as the listener released the receiver and leaving allowed it back. Entering as the operator closed the speaker and leaving kept it private.
+
+Two disconnects exposed separate problems. An AI-controlled soldier kept its former player's speaker open. A hidden receiver could also outlive its controller by over 30 seconds. The server now checks who controls each carrier and tracks the receiver itself for cleanup. With two players listening to each other's sets, the host had no receiver on the first check after disconnection and the departed player's recorded receiver ID no longer resolved on the next lookup. In a repeat with the peer's radio dropped first, only the departed player's receiver disappeared. The host could leave range, return and hear the same set again. Powering down the set stopped the scheduler. The combined retest recorded 576 active passes, 67 ms accumulated, five starts, two listeners at peak and a maximum measured 1 ms per pass.
+
+After the selection change, a dropped set followed a retune from 44 to 45 MHz with one receiver ID. Muting the source removed the receiver and the counter stayed at 80 passes. The final script reload without the temporary harness succeeded. Workbench still reported three unrelated resource errors for `TrenchAssault.ent`.
+
+**Next live checks.** Use a distant microphone sender, a speaker operator and an untuned bystander. Compare a fourth player outside earshot. Turn and move while listening, then repeat with a muted personal dial and overlapping traffic. Repeat with a rack and intercom, including a second vehicle on the same displayed channel. Compare weak-link filtering, language, panning, PTT release and first-word clipping with the operator. With `RadioBenchmarkSeconds` enabled, compare equal dedicated runs with zero, one, eight and 24 extra listeners. The server reports `[VoiceSlider] speakers` ticks, peak listeners, starts and scheduling milliseconds alongside the normal benchmark. Measure network bytes independently.
 
 ### Hardware voice prototype
 

@@ -451,9 +451,9 @@ modded class SCR_PlayerController
 
 	//------------------------------------------------------------------------------------------------
 	// Shared by the temporary vehicle and loudspeaker receivers.
-	protected void GRAY_Revoke(BaseRadioComponent radio)
+	static void GRAY_Revoke(BaseRadioComponent radio)
 	{
-		if (!radio)
+		if (!Replication.IsServer() || !radio)
 			return;
 		radio.SetPower(false);
 		SCR_EntityHelper.DeleteEntityAndChildren(radio.GetOwner());

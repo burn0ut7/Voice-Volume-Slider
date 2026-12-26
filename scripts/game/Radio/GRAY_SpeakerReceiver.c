@@ -11,6 +11,20 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	static const int RACK = 1;
 	static const int INTERCOM = 2;
 
+	// Authority only. A disconnect can destroy the controller before the next pass.
+	SCR_PlayerController Listener;
+	int LastPass;
+
+	void Release()
+	{
+		if (!Replication.IsServer())
+			return;
+		if (Listener)
+			Listener.GRAY_StopListening();
+		else
+			SCR_PlayerController.GRAY_Revoke(BaseRadioComponent.Cast(GetOwner().FindComponent(BaseRadioComponent)));
+	}
+
 	[RplProp()]
 	protected RplId m_Anchor = RplId.Invalid();
 

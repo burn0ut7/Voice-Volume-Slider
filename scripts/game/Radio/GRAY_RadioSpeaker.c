@@ -4,6 +4,7 @@ class GRAY_RadioSpeaker
 {
 	BaseTransceiver Dial;
 	IEntity Operator;
+	int OperatorId;
 	IEntity Anchor;
 	RplId AnchorId;
 	RplId ItemId;
@@ -45,6 +46,10 @@ class GRAY_RadioSpeaker
 				Anchor = Anchor.GetParent();
 			// A new owner must opt in again. Cargo storage is never a speaker.
 			if (!Anchor || Anchor != Operator || !Alive(Anchor))
+				return false;
+			// A disconnected player's soldier can remain alive under AI control.
+			// Only an unparented set may keep playing without its operator.
+			if (OperatorId <= 0 || GetGame().GetPlayerManager().GetPlayerControlledEntity(OperatorId) != Anchor)
 				return false;
 		}
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(Dial);
@@ -110,7 +115,8 @@ class GRAY_SpeakerNetwork
 	static const int STARTS = 4;
 	protected SCR_BaseGameMode m_Mode;
 	protected ref array<ref GRAY_RadioSpeaker> m_aSources = {};
-	protected ref array<SCR_PlayerController> m_aListeners = {};
+	// The controller can vanish while the radio is still attached to a living soldier.
+	protected ref array<GRAY_SpeakerReceiver> m_aListeners = {};
 	protected ref array<int> m_aPlayers = {};
 	protected ref array<BaseRadioComponent> m_aPersonal = {};
 	protected bool m_bRunning;
@@ -140,6 +146,7 @@ class GRAY_SpeakerNetwork
 
 		GRAY_RadioSpeaker source = new GRAY_RadioSpeaker();
 		source.Operator = body;
+		source.OperatorId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(body);
 		source.Dial = dial;
 		if (!source.Refresh() || source.Anchor != body)
 			return -1;
@@ -200,9 +207,11 @@ class GRAY_SpeakerNetwork
 		float best = float.MAX;
 		bool checked;
 		GRAY_RadioSpeaker selected;
+		GRAY_RadioSpeaker excluded;
 		foreach (GRAY_RadioSpeaker source : m_aSources)
 		{
-			if (source.Anchor == body)
+			// One matching personal dial rules out every set on that channel.
+			if (source.Anchor == body || (excluded && source.Frequency == excluded.Frequency && source.Key == excluded.Key))
 				continue;
 			float distanceSq = vector.DistanceSq(ear, source.Position);
 			if (distanceSq >= source.RadiusSq)
@@ -216,8 +225,13 @@ class GRAY_SpeakerNetwork
 					return null;
 				checked = true;
 			}
-			if (distanceSq >= best || source.AlreadyTuned(m_aPersonal))
+			if (distanceSq >= best)
 				continue;
+			if (source.AlreadyTuned(m_aPersonal))
+			{
+				excluded = source;
+				continue;
+			}
 			selected = source;
 			best = distanceSq;
 		}
@@ -268,11 +282,8 @@ class GRAY_SpeakerNetwork
 			SCR_PlayerController pc = SCR_PlayerController.Cast(players.GetPlayerController(id));
 			if (!pc)
 				continue;
-			bool existing = m_aListeners.Contains(pc);
-			if (!existing && m_aListeners.Count() >= LISTENERS)
-				continue;
 			bool starting = !pc.GRAY_HasListener();
-			if (starting && (starts >= STARTS || !pc.GRAY_CanStartListener(now)))
+			if (starting && (m_aListeners.Count() >= LISTENERS || starts >= STARTS || !pc.GRAY_CanStartListener(now)))
 				continue;
 			IEntity body = pc.GetControlledEntity();
 			if (!ChimeraCharacter.Cast(body))
@@ -282,25 +293,28 @@ class GRAY_SpeakerNetwork
 				continue;
 			if (starting)
 				starts++;
-			if (!pc.GRAY_ListenTo(pick, body))
+			GRAY_SpeakerReceiver receiver = pc.GRAY_ListenTo(pick, body);
+			if (!receiver)
 			{
 				pc.GRAY_StopListening();
 				continue;
 			}
-			pc.GRAY_SpeakerPass = m_iPass;
-			if (starting && window)
-				window.SpeakerStarts++;
-			if (!existing)
-				m_aListeners.Insert(pc);
+			receiver.LastPass = m_iPass;
+			if (starting)
+			{
+				m_aListeners.Insert(receiver);
+				if (window)
+					window.SpeakerStarts++;
+			}
 		}
 		m_aPersonal.Clear();
 		for (int j = m_aListeners.Count() - 1; j >= 0; j--)
 		{
-			SCR_PlayerController listener = m_aListeners[j];
-			if (listener && listener.GRAY_SpeakerPass == m_iPass)
+			GRAY_SpeakerReceiver listener = m_aListeners[j];
+			if (listener && listener.LastPass == m_iPass)
 				continue;
 			if (listener)
-				listener.GRAY_StopListening();
+				listener.Release();
 			m_aListeners.Remove(j);
 		}
 	}
@@ -311,10 +325,10 @@ class GRAY_SpeakerNetwork
 		GetGame().GetCallqueue().Remove(Tick);
 		if (m_Mode)
 			m_Mode.GetOnGameEnd().Remove(Stop);
-		foreach (SCR_PlayerController pc : m_aListeners)
+		foreach (GRAY_SpeakerReceiver listener : m_aListeners)
 		{
-			if (pc)
-				pc.GRAY_StopListening();
+			if (listener)
+				listener.Release();
 		}
 		m_aListeners.Clear();
 		m_aSources.Clear();
