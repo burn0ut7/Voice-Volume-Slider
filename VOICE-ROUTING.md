@@ -219,7 +219,7 @@ The listener samples every 75 ms. Beyond the full-level radius, Quiet through Ye
 
 Whisper alone estimates the gap between characters by subtracting a fixed 0.5 m from the distance between their origins. It keeps its close level through 1.15 m between origins, then fades smoothly to silence at 1.50 m. This approximates body depth without tracking head poses. The 1 m HUD label describes the estimated gap. A positive m_fBodyAllowance opts a profile into this single fade instead of the distance exponent and end taper.
 
-The marker retains 26 power levels with extra resolution at low volumes. Both direct gain stages use the square root of each power value. Keep the signal, script and graph together. A single stage measured zero at 35 m on Normal and 75 m on Yell. Rounding can still silence the final fraction before the cutoff.
+The marker has 26 direct levels with extra resolution at low volumes. Each of the two gain stages uses the square root of the encoded value, so the total amplitude multiplier equals that value. Keep the signal, script and graph together. A single stage measured zero at 35 m on Normal and 75 m on Yell. Rounding can still silence the final fraction before the cutoff.
 
 Workbench measured peak amplitude relative to Normal at 1 m with a stock speech sample and simulated distances. All seven modes measured zero at their cutoffs. These checks isolate the audio stages. They cannot establish perceived loudness or network delivery.
 
@@ -250,7 +250,7 @@ For a replicated speaker whose RF must be silent, slots 96–121 and 124–149 r
 
 For replicated speakers the voice graph separates ordinary and spectator radio volume before stereo routing. Slot 80 in the existing speaker marker identifies spectator speech, with no direct or Babel contribution. The individual player level stays in the low bits. Unmarked streams share a fallback gain selected by the last unmarked reception's radio key. If a spectator and an ordinary radio speaker both lack replicated bodies and transmit together, the engine cannot provide independent gains for those two streams. The clean filter hold does not select the volume setting.
 
-The slider uses the receiving transceiver even when the sender has no replicated body. Radio speech shares one stereo bus. Its left and right channel controls receive the squared slider fraction for enabled ears and zero for disabled ears. A channel input of 0.25 measured about half the full output amplitude. During simultaneous reception the lowest level among transceivers heard in the previous 250 ms wins. This avoids one channel turning up a muted channel, but also turns down the other speaker during overlap. A change of receiving frequency can briefly retain the previous gain until the callback. Native mute, power, encryption and direct speech settings are left alone.
+The slider uses the receiving transceiver even when the sender has no replicated body. Radio speech shares one stereo bus. Each enabled ear receives the dial fraction multiplied by its speaker gain. The other ear receives zero. The [sample measurements](#listener-checks) found that a channel input of 0.25 produces about a quarter of full amplitude. During simultaneous reception the lowest level among transceivers heard in the previous 250 ms wins. This avoids one channel turning up a muted channel, but also turns down the other speaker during overlap. A change of receiving frequency can briefly retain the previous gain until the callback. Native mute, power, encryption and direct speech settings are left alone.
 
 When overlapping transceivers have different ear settings, shared radio speech plays in both ears until only one route remains. Each combat return folds the sample down to mono before applying the receiving transceiver left and right gains. Playback starts at the listener with shader positioning and interaural delay disabled. Changing the ear affects subsequent events.
 
@@ -331,6 +331,21 @@ For actual group delivery, use dedicated tuned transceivers for each audience an
 Babel and this slider both need the character VoN Filename and the same carrier signal. Keep them separate during evaluation. For integration use one graph and one owner encoding gain and language together. Test vehicle transitions and any competing signal writers first. An engine-provided per-stream input keyed by sender ID or a server recipient filter would remove the main limitations.
 
 ## Listener checks
+
+**26 December 2026.** The [player converter](sounds/VON/GRAY_PlayerLevel.sig) and [listener controls](scripts/game/GRAY_VoiceSlider.c) use linear amplitude. 50% means half the sample amplitude (−6.02 dB). It says nothing about perceived loudness. A 50% player combined with a 50% radio control yields 25% before any additional gain or limiting. The 0–500% settings, mute, ear selection and the packed marker format stay the same.
+
+For each run, 26 timed events used identical recorded speech through a copy of the VON graph in Workbench. We isolated the host process, stopped the local peer, aligned each phrase with its full-scale control on the same route and measured the sample ratio in the 400–3,500 Hz band. Both runs had zero discontinuities. No microphone or system mix was recorded.
+
+| Player setting | Old radio | Revised radio | Old direct | Revised direct |
+| --- | ---: | ---: | ---: | ---: |
+| 25% | −24.09 dB | −12.11 dB | −24.31 dB | −12.14 dB |
+| 50% | −12.06 dB | −6.04 dB | −12.08 dB | −6.10 dB |
+| 150% | +7.03 dB | +3.50 dB | +7.01 dB | +3.47 dB |
+| 200% | +11.97 dB | +5.95 dB | +12.02 dB | +5.96 dB |
+
+The first comparison changed only the individual converter. In the second, 0.5 at the radio master, direct master and stereo inputs gave −6.09, −6.04 and −6.09 dB. The two-stage direct marker path also reproduced its encoded values. This measured the graph inputs independently. Direct distance tuning, related feedback sounds and live codec behavior need separate checks. All 104,208 ordinary and blocked markers, 1,002 spectator markers and seven boundary or foreign inputs passed the decoder checks.
+
+The earlier Mix90 and Meter87 figures below are historical meter readings. Use the sample measurements above for transfer gain.
 
 The listener snapshot includes meter logs and disabled fixtures. Mix90 used a stock voice sample in the same audio buses with manual marker inputs. Both paths measured zero at 0%, approximately half at 50%, twice at 200% and five times at 500%. Direct and Radio each muted only their own path. Pair93 played simultaneous radio samples with independent meters and then exercised the shared fallback with a simulated missing sender. Roster91 used a test identity in the live Players menu and reloaded a separate test file. A 375% preference followed that identity from player 2 to 72 while a replacement in slot 2 received 100%. Audio94 exercised native slider events and persisted 75% and 35%. Offline validation checked all 52,104 combinations of distance level, language flag, vehicle state and listener setting. Live account migration between authenticated servers and simultaneous distant microphone streams remain unverified.
 
