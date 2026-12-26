@@ -153,6 +153,33 @@ The external diagnostic `GRAY_NativeVoiceProbe.c` provides `SpeakerTrace(playerI
 
 **Still open.** Repeat the [listening sequence](#live-speaker-routing) with both peers on the revision. Check private visibility during insertion as well as after power-up. Verify the controller owns the replication node, the character still owns the item, the remote voice produces callbacks on the assigned receiver and the words are audible. Repeat after leaving and re-entering range.
 
+#### Speaker volume and call starts
+
+26 December 2026 · [Dial controls](VOICE-ROUTING.md#radio-loudspeakers) · [Selection](scripts/game/Radio/GRAY_RadioSpeaker.c) · [Gain](scripts/game/Radio/GRAY_SpeakerReceiver.c)
+
+**Listening report.** After the ownership repair in `9bea243`, the player heard speech from a dropped radio. They reported a loud or centered start, different processing from the handheld, and missing speaker audio when the transmitter was also within direct hearing range. They also reported no self-return on the transmitter. A later report described good playback and requested more volume. It did not separately confirm nearby reception or self-return.
+
+**Call starts.** An offline replay of the previous mixer found both channels back at unity after a 250 ms gap. The owner now keeps the assigned receiver positioned between calls. This does not open the carrier. A recently dropped dial stops counting as a second receiver on the same physical set. Genuine private overlap keeps the private ear selection and cannot boost it above its own level. For a single call without geometry after the normal grace period, both routes keep the same receiver processing at clear quality without added noise. The first validated hardware report can admit the transmitter to a different set on the same net using the existing startup budget. A silent radio press can now cause an initial hardware report. Actual playback still requires native delivery.
+
+**Source volume.** The toggle includes the selected dial's 0–10 step. Changes on that dial alone send an adjustment while the speaker is enabled. The server checks possession, device, access, frequency and bounds. Adjustments cannot enable a speaker. The last accepted step stays with a dropped set. The private receiver carries the step in bits 8–11 of its existing profile. Hardware and volume changes reach listeners on the next assignment pass. Zero frees the receiver and stops player enumeration when all sources are silent. Changing a nonzero step does not require a new listener.
+
+**Distance.** Portables and racks use 20 m, with a smooth fade from 16 m and entry below 19.4 m. The intercom retains 6 m. At full volume the front amplitude per ear is `1.46 / sqrt(1 + 0.4 × max(0, distance − 1))` before the fade. This doubles the previous 1 m amplitude and flattens the old distance loss. Multiply by the dial fraction before squaring for the stereo bus. The boost applies after voice processing. The table is relative to a full private dial with identical inputs and listener settings.
+
+| Distance ahead | Dial 100% | Dial 50% |
+| --- | ---: | ---: |
+| 1 m | 1.460 | 0.730 |
+| 5 m | 0.905 | 0.453 |
+| 10 m | 0.681 | 0.340 |
+| 15 m | 0.568 | 0.284 |
+| 18 m | 0.261 | 0.131 |
+| 20 m | 0 | 0 |
+
+**Offline scope.** Extracted script methods with substitute entities, clocks and audio controls passed 38,160 position cases at all eleven levels and 2,112 combinations of level and receiver metadata. Rebinding an unchanged profile 40 times caused no further replication bumps. The mixer kept its balance through a 13 s pause. The field controller gave matching handheld and speaker inputs to the response and bus in 32 FM, digital, diagnostic and position cases. An adjacent listener and a keyed transmitter both qualified in the assignment replay. These checks cannot establish audible output.
+
+**Load.** In a synthetic 16 × 8 grid of untuned players at 4 m spacing around one dropped radio, 12 qualified at 8 m and 68 at 20 m before admission limits. Repeating selection 1,000 times at rest caused no further radio list copies. Four starts per 200 ms and 24 simultaneous listeners still bound the service. The older idle and startup traffic measurements above predate the ownership and range changes. Measure actual voice bandwidth again with a crowded channel.
+
+**Open checks.** Compare the same transmission on the handheld and dropped set. Listen at 1 m for clipping, then turn left and right across a pause. Set 100%, 50% and 0% before dropping and while carried. Check words at 15 m and silence beyond 20 m. Keep the listener beside the set and move the transmitter through the direct voice cutoff. Test the transmitter's own playback separately on a second set. Repeat with a rack, then test the intercom at its shorter radius.
+
 ### Hardware voice prototype
 
 Research branch following `238c7d8` · [Voice path](RADIO-VOICE.md#hardware-voice-prototype) · [Controls and exports](RADIO-PROPAGATION.md#receiver-families-and-signal-lab). Implementation and experimental design only. Testing is paused. No compile result, recordings, player feedback or performance measurements for this revision.

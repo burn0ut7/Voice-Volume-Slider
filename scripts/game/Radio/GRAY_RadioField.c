@@ -519,10 +519,10 @@ class GRAY_RadioField
 		return false;
 	}
 
-	// The call now driving the voice, or null while speech passes untreated.
+	// Readouts need a measured path. A filter-only call has no valid dBm.
 	GRAY_FieldLink Heard()
 	{
-		if (m_On)
+		if (m_On && m_Owner && m_Owner.Ready)
 			return m_Owner;
 		return null;
 	}
@@ -563,7 +563,7 @@ class GRAY_RadioField
 		}
 	}
 
-	void Observe(int sender, BaseTransceiver dial, int freq, float quality, float now)
+	void Observe(int sender, BaseTransceiver dial, int freq, float quality, float now, GRAY_SpeakerReceiver speaker = null)
 	{
 		if (m_Error || sender <= 0 || !dial || !dial.GetRadio() || freq <= 0)
 			return;
@@ -575,7 +575,11 @@ class GRAY_RadioField
 		GRAY_FieldLink entry;
 		foreach (GRAY_FieldLink row : Links)
 		{
-			if (now - row.Last >= 150)
+			// The held dial and its dropped replacement are one radio.
+			// A stale row otherwise bypasses the filters as a mixed call.
+			if (speaker && !row.Speaker && now - row.Last < ROUTE_MS && speaker.Replaces(row.Dial, row.KHz))
+				row.Last = now - ROUTE_MS;
+			if (now - row.Last >= ROUTE_MS)
 				entry = row;
 			else if (row.Sender == sender && row.Dial == dial && row.KHz == freq)
 			{
@@ -611,7 +615,7 @@ class GRAY_RadioField
 		entry.PowerMW = 1000;
 		entry.Sender = sender;
 		entry.Dial = dial;
-		entry.Speaker = GRAY_SpeakerReceiver.From(dial);
+		entry.Speaker = speaker;
 		entry.KHz = freq;
 		entry.Native = Math.Clamp(quality, 0, 1);
 		entry.Ready = false;
@@ -1036,8 +1040,13 @@ class GRAY_RadioField
 			if (!m_Unplaced.Contains(pending.Sender))
 				m_Unplaced.Insert(pending.Sender);
 			Fallback++;
-			Clear();
-			return;
+			if (active > 1)
+			{
+				Clear();
+				return;
+			}
+			// An unplaced single call still has a real receiving dial.
+			// Keep its voice chain, without inventing propagation or static.
 		}
 		foreach (GRAY_FieldLink placed : Links)
 		{
@@ -1106,7 +1115,9 @@ class GRAY_RadioField
 					caller.Reception.Lead = caller.ReceivedDbm + caller.Real.Power - top;
 			}
 		}
-		float foreign = Strongest(best, now);
+		float foreign = GRAY_RivalMessage.SILENT;
+		if (best.Ready)
+			foreign = Strongest(best, now);
 		if (foreign > GRAY_RivalMessage.SILENT)
 		{
 			foreign = top - foreign;
@@ -1128,8 +1139,15 @@ class GRAY_RadioField
 				parts = Response.Circuit.Parts;
 			}
 		}
-		q = best.Quality(digital, best.Reception.Lead, parts);
-		if (digital && best.Reception.Lead < GRAY_LinkReport.ALONE)
+		if (best.Ready)
+			q = best.Quality(digital, best.Reception.Lead, parts);
+		else
+		{
+			if (parts)
+				parts.Clear();
+			q = 1;
+		}
+		if (digital && best.Ready && best.Reception.Lead < GRAY_LinkReport.ALONE)
 			q *= Drown(best.Reception.Lead);
 		float signal = best.ReceivedDbm + best.Real.Power;
 		int ms = Math.ClampInt(now - m_Tick, 0, 100);
@@ -1138,7 +1156,9 @@ class GRAY_RadioField
 		// the sender's model without restarting the gate or the receiver EQ.
 		Response.TxProfile = GRAY_RadioHardware.VoiceFamily(best.TxModel);
 		Response.Tick(q, ms, best.Reception.Lead);
-		if (best.Real.Pulse > GRAY_RadioStatic.NONE)
+		if (!best.Ready)
+			Response.Noise = 0;
+		else if (best.Real.Pulse > GRAY_RadioStatic.NONE)
 			Response.Hit(GRAY_RadioStatic.Hit(best.Real.Pulse, signal));
 		if (!m_Bus.Apply(Response))
 		{

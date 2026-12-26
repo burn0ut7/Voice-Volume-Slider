@@ -11,6 +11,7 @@ class GRAY_RadioSpeaker
 	vector Position;
 	int Kind;
 	int Profile;
+	int Level = 10;
 	int PathId;
 	int Fit;
 	int Frequency;
@@ -154,9 +155,10 @@ class GRAY_SpeakerNetwork
 	protected ref array<ref GRAY_SpeakerDials> m_aNearby = {};
 	protected bool m_bRunning;
 	protected int m_iPass;
+	protected int m_iStarts;
 
 	//------------------------------------------------------------------------------------------------
-	int Toggle(SCR_BaseGameMode mode, IEntity body, BaseTransceiver dial)
+	int Toggle(SCR_BaseGameMode mode, IEntity body, BaseTransceiver dial, int level)
 	{
 		if (!Replication.IsServer() || !dial || !dial.GetRadio() || !GRAY_RadioSpeaker.Alive(body))
 			return -1;
@@ -179,6 +181,7 @@ class GRAY_SpeakerNetwork
 
 		GRAY_RadioSpeaker source = new GRAY_RadioSpeaker();
 		source.Operator = body;
+		source.Level = level;
 		source.OperatorId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(body);
 		if (!source.Open(dial))
 			return -1;
@@ -199,6 +202,20 @@ class GRAY_SpeakerNetwork
 			GetGame().GetCallqueue().CallLater(Tick, 200, true);
 		}
 		return 1;
+	}
+
+	// The owning controller validated physical possession. An adjustment
+	// must never enable a speaker or follow the operator after a drop.
+	bool SetLevel(IEntity body, BaseTransceiver dial, int level)
+	{
+		foreach (GRAY_RadioSpeaker source : m_aSources)
+		{
+			if (source.Operator != body || source.Dial != dial)
+				continue;
+			source.Level = level;
+			return true;
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -249,7 +266,7 @@ class GRAY_SpeakerNetwork
 		foreach (GRAY_RadioSpeaker source : m_aSources)
 		{
 			// One matching personal dial rules out every set on that channel.
-			if (source.Anchor == body || (excluded && source.Frequency == excluded.Frequency && source.Key == excluded.Key))
+			if (source.Level == 0 || source.Anchor == body || (excluded && source.Frequency == excluded.Frequency && source.Key == excluded.Key))
 				continue;
 			// Ear height changes only Y. Distant players need no controller or stance reads.
 			if (!haveEar)
@@ -299,6 +316,7 @@ class GRAY_SpeakerNetwork
 
 		GRAY_RadioWindow window = GRAY_RadioWindow.Active;
 		int started;
+		bool audible;
 		if (window)
 			started = System.GetTickCount();
 		for (int i = m_aSources.Count() - 1; i >= 0; i--)
@@ -307,14 +325,19 @@ class GRAY_SpeakerNetwork
 			int frequency = source.Frequency;
 			string key = source.Key;
 			if (!source.Refresh())
+			{
 				m_aSources.Remove(i);
-			else if (source.Frequency != frequency || source.Key != key)
+				continue;
+			}
+			if (source.Level > 0)
+				audible = true;
+			if (source.Frequency != frequency || source.Key != key)
 				Invalidate(source);
 		}
 		if (m_aSources.IsEmpty())
 			Stop();
-		else
-			Assign(window);
+		else if (audible || !m_aListeners.IsEmpty() || !m_aNearby.IsEmpty())
+			Assign(window, audible);
 		if (window)
 		{
 			window.SpeakerTicks++;
@@ -324,43 +347,75 @@ class GRAY_SpeakerNetwork
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Assign(GRAY_RadioWindow window)
+	// The first native packet can precede the next 200 ms pass. Use its
+	// existing admission budget, and only inspect the new transmitter.
+	void KeyDown(SCR_PlayerController pc, float now)
+	{
+		if (!m_bRunning || !pc || pc.GRAY_HasListener() || !Replication.IsServer())
+			return;
+		AssignPlayer(pc, now, GRAY_RadioWindow.Active, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AssignPlayer(SCR_PlayerController pc, float now, GRAY_RadioWindow window, bool keyDown = false)
+	{
+		bool starting = !pc.GRAY_HasListener();
+		if (starting && (m_aListeners.Count() >= LISTENERS || m_iStarts >= STARTS || !pc.GRAY_CanStartListener(now)))
+			return;
+		IEntity body = pc.GetControlledEntity();
+		if (!ChimeraCharacter.Cast(body))
+			return;
+		GRAY_RadioSpeaker pick = Nearest(body, pc.GRAY_SpeakerSource, pc, now);
+		if (!pick)
+			return;
+		if (keyDown)
+		{
+			// A drop or retune can fall between passes. Never start on a
+			// stale position or leave other listeners' dial matches stale.
+			int freq = pick.Frequency;
+			string key = pick.Key;
+			if (!pick.Refresh())
+				return;
+			if (freq != pick.Frequency || key != pick.Key)
+			{
+				Invalidate(pick);
+				return;
+			}
+			if (pick.Anchor == body || vector.DistanceSq(GRAY_SpeakerReceiver.Ear(body), pick.Position) >= pick.RadiusSq || !pc.GRAY_MonitorSpeaker(pick, body, now))
+				return;
+		}
+		if (starting)
+			m_iStarts++;
+		GRAY_SpeakerReceiver receiver = pc.GRAY_ListenTo(pick, body);
+		if (!receiver)
+		{
+			pc.GRAY_StopListening();
+			return;
+		}
+		receiver.LastPass = m_iPass;
+		if (starting)
+		{
+			m_aListeners.Insert(receiver);
+			if (window)
+				window.SpeakerStarts++;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Assign(GRAY_RadioWindow window, bool audible = true)
 	{
 		m_iPass++;
+		m_iStarts = 0;
 		PlayerManager players = GetGame().GetPlayerManager();
 		m_aPlayers.Clear();
-		players.GetPlayers(m_aPlayers);
+		if (audible)
+			players.GetPlayers(m_aPlayers);
 		float now = GetGame().GetWorld().GetWorldTime();
-		int starts;
 		foreach (int id : m_aPlayers)
 		{
 			SCR_PlayerController pc = SCR_PlayerController.Cast(players.GetPlayerController(id));
-			if (!pc)
-				continue;
-			bool starting = !pc.GRAY_HasListener();
-			if (starting && (m_aListeners.Count() >= LISTENERS || starts >= STARTS || !pc.GRAY_CanStartListener(now)))
-				continue;
-			IEntity body = pc.GetControlledEntity();
-			if (!ChimeraCharacter.Cast(body))
-				continue;
-			GRAY_RadioSpeaker pick = Nearest(body, pc.GRAY_SpeakerSource, pc, now);
-			if (!pick)
-				continue;
-			if (starting)
-				starts++;
-			GRAY_SpeakerReceiver receiver = pc.GRAY_ListenTo(pick, body);
-			if (!receiver)
-			{
-				pc.GRAY_StopListening();
-				continue;
-			}
-			receiver.LastPass = m_iPass;
-			if (starting)
-			{
-				m_aListeners.Insert(receiver);
-				if (window)
-					window.SpeakerStarts++;
-			}
+			if (pc)
+				AssignPlayer(pc, now, window);
 		}
 		// Keep subscriptions briefly across movement at the edge. A watch
 		// never extends the lifetime or range of the private receiver.
@@ -400,6 +455,7 @@ class GRAY_SpeakerNetwork
 		}
 		m_aListeners.Clear();
 		m_aSources.Clear();
+		m_iStarts = 0;
 		m_bRunning = false;
 		m_Mode = null;
 	}
@@ -410,12 +466,25 @@ modded class SCR_BaseGameMode
 	protected ref GRAY_SpeakerNetwork m_GRAYSpeakers;
 
 	//------------------------------------------------------------------------------------------------
-	int GRAY_ToggleSpeaker(IEntity body, BaseTransceiver dial)
+	void GRAY_SpeakerKeyDown(SCR_PlayerController pc, float now)
+	{
+		if (m_GRAYSpeakers)
+			m_GRAYSpeakers.KeyDown(pc, now);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_SetSpeakerLevel(IEntity body, BaseTransceiver dial, int level)
+	{
+		return Replication.IsServer() && m_GRAYSpeakers && m_GRAYSpeakers.SetLevel(body, dial, level);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GRAY_ToggleSpeaker(IEntity body, BaseTransceiver dial, int level = 10)
 	{
 		if (!Replication.IsServer() || !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
 			return -1;
 		if (!m_GRAYSpeakers)
 			m_GRAYSpeakers = new GRAY_SpeakerNetwork();
-		return m_GRAYSpeakers.Toggle(this, body, dial);
+		return m_GRAYSpeakers.Toggle(this, body, dial, level);
 	}
 }

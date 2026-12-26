@@ -5,6 +5,7 @@ class GRAY_TransceiverMix
 	GRAY_SpeakerReceiver Speaker;
 	GRAY_VehicleEndpoint Endpoint;
 	bool External;
+	bool SpeakerEnabled;
 	int Frequency;
 	int Level = 10;
 	GRAY_EarRouting Ear = GRAY_EarRouting.CENTER;
@@ -56,6 +57,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected static const ResourceName CONFIRM = "{684B53D2F63BA9C1}sounds/VON/GRAY_EarConfirm.acp";
 	protected ref array<ref GRAY_TransceiverMix> m_Dials;
 	protected GRAY_TransceiverMix m_LastDial;
+	protected GRAY_TransceiverMix m_StandbySpeaker;
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
 	protected float m_Applied = 10;
 	protected float m_fSpeakerLeft = 1;
@@ -107,7 +109,7 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		if (!m_Field)
 			m_Field = new GRAY_RadioField();
-		m_Field.Observe(sender, dial, frequency, quality, GetGame().GetWorld().GetWorldTime());
+		m_Field.Observe(sender, dial, frequency, quality, GetGame().GetWorld().GetWorldTime(), mix.Speaker);
 	}
 
 	void GRAY_Hardware(int sender, BaseTransceiver dial, int freq, int equipment, vector position, vector speed, WorldTimestamp stamp, int fit = 0)
@@ -349,6 +351,32 @@ class Gray_VoiceSlider : ScriptComponent
 		return DialMix(dial).Level;
 	}
 
+	// Only a confirmed speaker sends subsequent knob changes. A set can
+	// have several dials, but only one of them can be on speaker at a time.
+	void GRAY_SpeakerState(notnull BaseTransceiver dial, bool enabled, int sent)
+	{
+		GRAY_TransceiverMix selected = DialMix(dial);
+		if (enabled)
+		{
+			foreach (GRAY_TransceiverMix mix : m_Dials)
+			{
+				if (mix.Dial && mix.Dial.GetRadio() == dial.GetRadio())
+					mix.SpeakerEnabled = false;
+			}
+		}
+		selected.SpeakerEnabled = enabled;
+		// The operator may have moved the dial while the toggle was in flight.
+		if (enabled && RadioLevel(dial) != sent)
+			PublishSpeakerLevel(selected);
+	}
+
+	protected void PublishSpeakerLevel(GRAY_TransceiverMix mix)
+	{
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+		if (pc)
+			pc.GRAY_RequestSpeaker(mix.Dial, true);
+	}
+
 	GRAY_EarRouting RadioEar(notnull BaseTransceiver dial)
 	{
 		if (!GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING))
@@ -451,7 +479,10 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 
 		GRAY_TransceiverMix mix = DialMix(dial);
+		int before = mix.Level;
 		mix.Level = Math.ClampInt(mix.Level + delta, 0, 10);
+		if (mix.SpeakerEnabled && mix.Level != before)
+			PublishSpeakerLevel(mix);
 		PreviewFrequency(mix);
 	}
 
@@ -643,6 +674,11 @@ class Gray_VoiceSlider : ScriptComponent
 				loudspeaker = mix;
 				continue;
 			}
+			if (m_StandbySpeaker && m_StandbySpeaker.Speaker && m_StandbySpeaker.Speaker.Replaces(mix.Dial, mix.Frequency))
+			{
+				mix.Until = 0;
+				continue;
+			}
 			level = Math.Min(level, mix.Level);
 			if (!haveActive)
 				ear = mix.Ear;
@@ -650,6 +686,11 @@ class Gray_VoiceSlider : ScriptComponent
 				ear = GRAY_EarRouting.CENTER;
 			haveActive = true;
 		}
+		// A packet can start rendering before OnReceive. Keep the idle
+		// speaker positioned across pauses without extending speech, opening
+		// the carrier or claiming a private call as an overlap.
+		if (!observing && !haveActive && !loudspeaker && m_StandbySpeaker && m_StandbySpeaker.Dial)
+			loudspeaker = m_StandbySpeaker;
 		if (!haveActive && !loudspeaker && m_LastDial && m_LastDial.Dial && !m_LastDial.External)
 		{
 			level = m_LastDial.Level;
@@ -701,7 +742,7 @@ class Gray_VoiceSlider : ScriptComponent
 			}
 			if (haveActive)
 			{
-				left = (left + right) * 0.5;
+				left = Math.Min(1, (left + right) * 0.5);
 				right = left;
 			}
 		}
@@ -811,8 +852,13 @@ class Gray_VoiceSlider : ScriptComponent
 		if (control)
 			control.GRAY_SyncVehicleEntries(mic, listener);
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+		BaseTransceiver standby;
 		if (pc)
-			pc.GRAY_SyncListener(listener);
+			standby = pc.GRAY_SyncListener(listener);
+		if (!standby)
+			m_StandbySpeaker = null;
+		else if (!m_StandbySpeaker || m_StandbySpeaker.Dial != standby)
+			m_StandbySpeaker = DialMix(standby);
 		bool observing = mic && mic.GRAY_IsSpectator();
 		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
 		bool separate = observing && settings.RadioPercent() != settings.SpectatorPercent();
@@ -906,6 +952,7 @@ class Gray_VoiceSlider : ScriptComponent
 		m_UnmarkedMaster = -1;
 		m_DirectFailures = 0;
 		m_LastDial = null;
+		m_StandbySpeaker = null;
 		m_HudFrequency = 0;
 		m_AdjustedRadio = null;
 		ApplyRadio(10, GRAY_EarRouting.CENTER);

@@ -233,6 +233,12 @@ modded class SCR_VoNComponent
 	override protected event void OnCapture(BaseTransceiver transmitter)
 	{
 		super.OnCapture(transmitter);
+		GRAY_ReportRadioUse(transmitter);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_ReportRadioUse(BaseTransceiver transmitter)
+	{
 		if (!transmitter || !transmitter.GetRadio() || GRAY_IsSpectator())
 			return;
 		float now = GetGame().GetWorld().GetWorldTime();
@@ -372,6 +378,7 @@ modded class SCR_PlayerController
 			return;
 		// Reuse the existing validated capture report and key-up. No new
 		// press RPC, and no monitoring for direct or spectator speech.
+		bool keyDown = m_GRAYMonitorTx != dial || m_iGRAYMonitorKHz != freq || now >= m_fGRAYMonitorUntil;
 		m_GRAYMonitorTx = dial;
 		m_iGRAYMonitorKHz = freq;
 		m_fGRAYMonitorUntil = now + 2500;
@@ -388,6 +395,12 @@ modded class SCR_PlayerController
 			}
 		}
 
+		if (keyDown && GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
+		{
+			SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
+			if (mode)
+				mode.GRAY_SpeakerKeyDown(this, now);
+		}
 		GRAY_HardwareMessage message = new GRAY_HardwareMessage();
 		message.Source = dial;
 		message.Body = GetControlledEntity();

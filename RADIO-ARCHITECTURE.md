@@ -77,7 +77,7 @@ The [radio model](scripts/game/Radio/GRAY_RadioHardware.c) selects the voice fam
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
-| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — [Event replay](RADIO-EXPERIMENTS.md#speaker-performance-review) eliminated repeat list copies for stationary listeners. The [inventory completion change](RADIO-EXPERIMENTS.md#receiver-ownership-after-insertion) needs a privacy check during insertion and after power-up. Remeasure idle characters, entry spikes, busy-channel traffic, frames and first-word delay. | **Two listening failures, repair open** — [A nearby client heard no distant radio voice](RADIO-EXPERIMENTS.md#live-speaker-routing). The [second attempt](RADIO-EXPERIMENTS.md#receiver-ownership-after-insertion) failed the server ownership check. Repeat both directions with a handheld control, then isolate self-return, rack and intercom reception. |
+| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — [Event replay](RADIO-EXPERIMENTS.md#speaker-performance-review) eliminated repeat list copies for stationary listeners. [Wider coverage](RADIO-EXPERIMENTS.md#speaker-volume-and-call-starts) can fill the 24 private receivers sooner. Check visibility during insertion and after power-up, entry spikes, live traffic, frames and first-word delay. | **Partial** — A player heard voice from the dropped set after the [ownership repair](RADIO-EXPERIMENTS.md#receiver-ownership-after-insertion). [Offline checks](RADIO-EXPERIMENTS.md#speaker-volume-and-call-starts) cover gain and processing. Listen at 15 m and isolate nearby speech, self-return, rack and intercom. |
 
 ## Next checks in order
 

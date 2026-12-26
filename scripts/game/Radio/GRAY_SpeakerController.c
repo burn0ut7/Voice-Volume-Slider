@@ -4,12 +4,15 @@ modded class SCR_PlayerController
 
 	protected BaseRadioComponent m_GRAYListening;
 	protected GRAY_SpeakerReceiver m_GRAYReceiver;
+	protected RplId m_GRAYProxyId = RplId.Invalid();
+	protected BaseTransceiver m_GRAYProxyDial;
 	protected float m_fGRAYNextSpeaker;
+	protected ref GRAY_RelayBudget m_GRAYLevelChanges;
 	protected float m_fGRAYNextListener;
 	GRAY_RadioSpeaker GRAY_SpeakerSource;
 
 	//------------------------------------------------------------------------------------------------
-	void GRAY_RequestSpeaker(BaseTransceiver dial)
+	void GRAY_RequestSpeaker(BaseTransceiver dial, bool adjust = false)
 	{
 		if (this != GetGame().GetPlayerController() || !dial || !dial.GetRadio() || !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
 			return;
@@ -17,31 +20,54 @@ modded class SCR_PlayerController
 		RplId id = GRAY_SpeakerReceiver.DeviceId(radio.GetOwner());
 		if (id == RplId.Invalid())
 			return;
+		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
+		if (!slider)
+			return;
+		int level = slider.RadioLevel(dial);
 		for (int i = 0; i < radio.TransceiversCount(); i++)
 		{
 			if (radio.GetTransceiver(i) != dial)
 				continue;
 			if (Replication.IsServer())
-				RpcAsk_GRAYSpeaker(id, i, dial.GetFrequency());
+				RpcAsk_GRAYSpeaker(id, i, dial.GetFrequency(), level, adjust);
 			else
-				Rpc(RpcAsk_GRAYSpeaker, id, i, dial.GetFrequency());
+				Rpc(RpcAsk_GRAYSpeaker, id, i, dial.GetFrequency(), level, adjust);
 			return;
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Only the current operator can put a set on speaker. Never accept a client
-	// position, key, gain, audience or an arbitrary vehicle in place of its endpoint.
+	// Only the current operator can set a dial step. Position, range,
+	// hardware, key and audience remain server decisions.
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void RpcAsk_GRAYSpeaker(RplId id, int index, int frequency)
+	protected void RpcAsk_GRAYSpeaker(RplId id, int index, int frequency, int level, bool adjust)
 	{
 		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
 		if (!Replication.IsServer() || !mode || !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
 			return;
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (now < m_fGRAYNextSpeaker)
+		if (level < 0 || level > 10)
 			return;
-		m_fGRAYNextSpeaker = now + 400;
+		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+		{
+			if (adjust)
+				return;
+			level = 10;
+		}
+		if (adjust)
+		{
+			if (!m_GRAYLevelChanges)
+				m_GRAYLevelChanges = new GRAY_RelayBudget();
+			// Allow three complete sweeps of the ten-step control in a second.
+			if (!m_GRAYLevelChanges.Admit(now, 1, false, 32, 32))
+				return;
+		}
+		else
+		{
+			if (now < m_fGRAYNextSpeaker)
+				return;
+			m_fGRAYNextSpeaker = now + 400;
+		}
 		IEntity body = GetControlledEntity();
 		IEntity item = GRAY_SpeakerReceiver.Resolve(id);
 		if (!item || !GRAY_RadioSpeaker.Alive(body))
@@ -61,18 +87,36 @@ modded class SCR_PlayerController
 		}
 		else if (!item.FindComponent(SCR_RadioComponent) || !GRAY_StillOwned(dial, body, frequency))
 			return;
-		int result = mode.GRAY_ToggleSpeaker(body, dial);
-		if (this == GetGame().GetPlayerController())
-			RpcDo_GRAYSpeaker(result);
+		int result;
+		if (adjust)
+		{
+			if (mode.GRAY_SetSpeakerLevel(body, dial, level))
+				return;
+			// The set may have stopped after power loss or a change of owner.
+		}
 		else
-			Rpc(RpcDo_GRAYSpeaker, result);
+			result = mode.GRAY_ToggleSpeaker(body, dial, level);
+		if (this == GetGame().GetPlayerController())
+			RpcDo_GRAYSpeaker(result, id, index, level, adjust);
+		else
+			Rpc(RpcDo_GRAYSpeaker, result, id, index, level, adjust);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void RpcDo_GRAYSpeaker(int result)
+	protected void RpcDo_GRAYSpeaker(int result, RplId id, int index, int level, bool adjust)
 	{
 		if (this != GetGame().GetPlayerController())
+			return;
+		IEntity item = GRAY_SpeakerReceiver.Resolve(id);
+		if (item)
+		{
+			BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
+			Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
+			if (slider && radio && index >= 0 && index < radio.TransceiversCount() && radio.GetTransceiver(index))
+				slider.GRAY_SpeakerState(radio.GetTransceiver(index), result > 0, level);
+		}
+		if (adjust)
 			return;
 		GRAY_VoiceSliderDisplay hud = GRAY_VoiceSliderDisplay.GetInstance();
 		if (!hud)
@@ -229,16 +273,33 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void GRAY_SyncListener(IEntity body)
+	// Prime the local mix before the first VoN callback. Resolve the
+	// controller's owner-only ID once, including on a listen server.
+	BaseTransceiver GRAY_SyncListener(IEntity body)
 	{
-		if (m_GRAYListenerId == RplId.Invalid() || Replication.IsServer() || this != GetGame().GetPlayerController())
-			return;
-		IEntity device = GRAY_SpeakerReceiver.Resolve(m_GRAYListenerId);
-		if (!device || device.GetParent() == body)
-			return;
-		GRAY_SpeakerReceiver receiver = GRAY_SpeakerReceiver.Cast(device.FindComponent(GRAY_SpeakerReceiver));
-		if (receiver)
-			receiver.Attach(body);
+		if (!body || this != GetGame().GetPlayerController() || m_GRAYListenerId == RplId.Invalid())
+			return null;
+		if (m_GRAYProxyId != m_GRAYListenerId || !m_GRAYProxyDial || !m_GRAYProxyDial.GetRadio())
+		{
+			IEntity device = GRAY_SpeakerReceiver.Resolve(m_GRAYListenerId);
+			if (!device || !device.FindComponent(GRAY_SpeakerReceiver))
+				return null;
+			BaseRadioComponent radio = BaseRadioComponent.Cast(device.FindComponent(BaseRadioComponent));
+			if (!radio || radio.TransceiversCount() != 1)
+				return null;
+			m_GRAYProxyDial = radio.GetTransceiver(0);
+			m_GRAYProxyId = m_GRAYListenerId;
+		}
+		if (!m_GRAYProxyDial)
+			return null;
+		IEntity item = m_GRAYProxyDial.GetRadio().GetOwner();
+		if (item && item.GetParent() != body && !Replication.IsServer())
+		{
+			GRAY_SpeakerReceiver receiver = GRAY_SpeakerReceiver.From(m_GRAYProxyDial);
+			if (receiver)
+				receiver.Attach(body);
+		}
+		return m_GRAYProxyDial;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -252,6 +313,8 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	override void OnControlledEntityChanged(IEntity from, IEntity to)
 	{
+		m_GRAYProxyDial = null;
+		m_GRAYProxyId = RplId.Invalid();
 		m_GRAYMonitorTx = null;
 		GRAY_StopListening();
 		super.OnControlledEntityChanged(from, to);

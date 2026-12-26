@@ -159,6 +159,10 @@ modded class SCR_VONController
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
 		if (endpoint && !endpoint.m_bRack)
 			tx = null;
+		// Start the ordinary hardware report on accepted radio PTT. The
+		// first capture shares its deduplication and release watch.
+		if (tx && RelayRadioActive(tx) && GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
+			m_VONComp.GRAY_ReportRadioUse(tx);
 		pc.RelayCapture(tx);
 	}
 

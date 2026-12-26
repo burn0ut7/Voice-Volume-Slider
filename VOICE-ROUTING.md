@@ -134,15 +134,17 @@ Design references include the ACRE2 [vehicle intercom](https://acre2.idi-systems
 
 | Set | Audible radius | What moves the sound |
 | --- | ---: | --- |
-| Portable | 8 m | The held radio, the carrier when stowed, or the dropped set |
-| Rack | 12 m | The vehicle, while that operator has access |
+| Portable | 20 m | The held radio, the carrier when stowed, or the dropped set |
+| Rack | 20 m | The vehicle, while that operator has access |
 | Intercom | 6 m | The vehicle, on the operator's current channel |
+
+Use the **selected dial's volume** before switching on or while carrying the radio. The speaker keeps that setting after a drop. At a given position, 50% gives half the amplitude of 100%. At 0% the speaker stays selected but gives up its listeners until turned up. If the host disables per-dial volume, speakers use 100%. Radio speech should remain intelligible around 15 m at full volume, with an extra fade over the last 4 m. The listener's own master volume stays local.
 
 One dial per physical set can play aloud. Switching dials replaces the old choice. Retuning follows the selected dial. Power loss, dial mute detected by the server, a new carrier, cargo storage or loss of vehicle access ends the setting. Carried sets switch back to private when the operator disconnects or loses control of the character. A radio already dropped keeps playing. Pick it up to operate it. Spectator channels and spectator listeners are excluded.
 
 The operator of a carried set and anyone already tuned to that key and frequency normally keep their own mix, including a muted dial. Dropping a radio makes its former operator eligible to listen beside it. Other listeners get the nearest eligible speaker. Reception starts just inside the fade, at 97% of the listed radius, and stops at the full radius. This avoids repeated connections when someone stands near the edge. A small preference for the current speaker reduces switching. Even an idle nearer set can win. The listener's Radio Volume, player controls, native blocks and applicable language effects still apply. The speaker does not add an incoming name or frequency row.
 
-**Live voice is under investigation.** Two-player tests heard silence from the dropped set. The server rejected the temporary listener during setup on the second attempt. The [revised listener](RADIO-EXPERIMENTS.md#receiver-ownership-after-insertion) checks private ownership after its zero-weight receiver enters a dedicated non-loadout slot. The physical radio stays where it was dropped. Transmitting on a second handheld or rack on that net can temporarily override the tuned-radio exclusion. Hearing yourself still requires the engine to deliver your voice to the separate nearby receiver. This cannot make one radio play its own microphone, and the exception does not cover intercom transmissions. Both distant reception and self-return await listening tests on the latest revision.
+**Listening status.** A player heard remote speech from the dropped set after the [receiver ownership repair](RADIO-EXPERIMENTS.md#receiver-ownership-after-insertion). Transmitting on a second handheld or rack on that net can temporarily override the tuned-radio exclusion. Hearing yourself still requires the engine to deliver your voice to the separate nearby receiver. One radio cannot play its own microphone. This exception excludes intercom transmissions. [Nearby reception, self-return and the new volume curve](RADIO-EXPERIMENTS.md#speaker-volume-and-call-starts) still need isolated listening checks.
 
 The prototype approximates position with stereo gains after the radio filters. Turning changes the balance. Distance includes height, with a smooth fade at the edge. It does not model acoustic walls or provide independent surround emitters. During simultaneous private and speaker calls the shared bus keeps private ear selection and attenuates both voices. Radio background effects use the speaker balance at sample start. See [delivery and limits](RADIO-EXPERIMENTS.md#external-radio-speakers).
 

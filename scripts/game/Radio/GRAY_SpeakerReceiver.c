@@ -212,11 +212,9 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	static float Radius(int kind)
 	{
-		if (kind == RACK)
-			return 12;
 		if (kind == INTERCOM)
 			return 6;
-		return 8;
+		return 20;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -236,13 +234,24 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	int Output()
 	{
-		return m_iProfile >> 6;
+		return (m_iProfile >> 6) & 3;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	IEntity Anchor()
 	{
 		return Resolve(m_Anchor);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A dial can still have a live mixer row for a short time after its
+	// physical set was dropped. It is no longer a second, private call.
+	bool Replaces(BaseTransceiver previous, int frequency)
+	{
+		if (m_Anchor != m_Item || m_Item == RplId.Invalid() || !previous || previous.GetFrequency() != frequency)
+			return false;
+		BaseRadioComponent radio = previous.GetRadio();
+		return radio && radio.GetOwner() && !radio.GetOwner().GetParent() && DeviceId(radio.GetOwner()) == m_Item;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -305,21 +314,24 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	// Power coefficients. Smooth the last 20% of the radius, and narrow
 	// the stereo image for sources overhead and directly underneath the ear.
-	static void Project(vector offset, vector right, vector forward, float radius, out float leftGain, out float rightGain)
+	static void Project(vector offset, vector right, vector forward, float radius, out float leftGain, out float rightGain, int volume = 10)
 	{
 		leftGain = 0;
 		rightGain = 0;
 		float distance = offset.Length();
-		if (distance >= radius || radius <= 0)
+		if (volume <= 0 || distance >= radius || radius <= 0)
 			return;
 		vector direction = offset * (1.0 / Math.Max(distance, 0.35));
 		float pan = Math.Clamp(vector.Dot(direction, right), -1, 1) * 0.84;
 		float rear = Math.Clamp(-vector.Dot(direction, forward), 0, 1);
 		float fade = Math.Min(1, (radius - distance) / (0.2 * radius));
-		float level = 0.65 * (1 - 0.22 * rear) / Math.Max(1, distance);
+		// Twice the former close amplitude, about 57% of a private dial at
+		// 15 m. Apply the box's linear volume once, before conversion to power.
+		float level = 1.46 * (volume * 0.1) * (1 - 0.22 * rear);
 		level *= fade * fade * (3 - 2 * fade);
-		leftGain = level * level * (1 - pan);
-		rightGain = level * level * (1 + pan);
+		float power = level * level / (1 + 0.4 * Math.Max(0, distance - 1));
+		leftGain = power * (1 - pan);
+		rightGain = power * (1 + pan);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -358,7 +370,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 			camera.GetWorldTransform(mat);
 		else
 			listener.GetWorldTransform(mat);
-		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind()), leftGain, rightGain);
+		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind()), leftGain, rightGain, m_iProfile >> 8);
 		m_iMixFrame = frame;
 		m_MixListener = listener;
 		m_MixAnchor = m_Anchor;
@@ -375,12 +387,15 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		if (!Replication.IsServer())
 			return;
 		RplId wearer = DeviceId(listener);
-		if (m_Anchor == source.AnchorId && m_Item == source.ItemId && m_iProfile == source.Profile && m_iFit == source.Fit && m_Wearer == wearer)
+		// Low byte holds kind, mount, model and output. Only assigned
+		// listeners need the operator's dial level in the next four bits.
+		int profile = source.Profile | (source.Level << 8);
+		if (m_Anchor == source.AnchorId && m_Item == source.ItemId && m_iProfile == profile && m_iFit == source.Fit && m_Wearer == wearer)
 			return;
 		m_Wearer = wearer;
 		m_Anchor = source.AnchorId;
 		m_Item = source.ItemId;
-		m_iProfile = source.Profile;
+		m_iProfile = profile;
 		m_iFit = source.Fit;
 		Replication.BumpMe();
 	}
