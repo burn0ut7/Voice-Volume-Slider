@@ -852,6 +852,24 @@ A script replayed 819 receiver combinations in Workbench. Seven presets × three
 
 These checks use the reports' SINAD criteria. Neither establishes a universal capture ratio, a speech intelligibility score, or the behavior of a digital decoder. The [ETSI limit](RADIO-PHYSICS.md#multiple-transmitters) constrains a starting point. Keep strong and near-sensitivity results separate when testing changes.
 
+#### Receiver weighting and impulses
+
+The revised FM25 and FM12 presets use the [reference de-emphasis curve](RADIO-PHYSICS.md#receiver-noise-and-signal-strength). At sensitivity +3 dB the nine predictions now span 6.06–7.18 dB. Mean absolute error fell from 2.62 to 1.52 dB. They remain too pessimistic. The strong interference-only results above are unchanged. A blanket 2 dB capture advantage improved the original weak-signal score to 0.62 dB and worsened the strong 12 dB score to 2.38 dB. We rejected it.
+
+On ten [single-carrier readings](https://its.ntia.gov/publications/download/99-358_ocr.pdf#page=10) from 6 to 30 dB SINAD, normalized to the measured 12 dB sensitivity point, mean absolute error fell from 1.18 to 1.04 dB. This tests the shape and includes the reference point. The 35 dB reading lies above the simulation's clean-speech reference and is excluded. Ten approximate nonzero points through 30 dB read from [NTIA 79-27, Fig. 3](https://its.ntia.gov/publications/download/79-27_ocr.pdf#page=15) gave 9.26 → 4.84 dB. The test IF and deviation differ from our hardware. Keep those tests separate.
+
+A second 819-case Workbench sweep passed. Across 7,448 combinations of seven transmitters, seven receivers, 19 C/N and eight C/I values, the greatest difference from the independent calculation was 0.00045 dB including the rounded field threshold. The other five radios had no gate changes in the sweep. At 46 MHz with 14.15 dB antenna loss, the rural opening level shifted by −0.20 dB for FM25 and −1.88 dB for FM12. The corresponding town shifts were −0.31 and −2.61 dB. Both need 5.23 dB less C/N to reach 30 dB SINAD. Terminated sensitivity stayed fixed.
+
+Timed in Workbench on the same host with a local peer starting. Each of 32 blocks per receiver ran 4,096 calls in each of four batches, alternating original, revised, revised and original. The 95% intervals resample whole blocks. Costs cover only receiver arithmetic.
+
+| Receiver | Original µs per call | Revised µs per call | 95% interval for added µs |
+| --- | ---: | ---: | ---: |
+| PRC-68 | 0.587 | 0.595 | −0.034 to +0.053 |
+| FM25 | 0.568 | 0.561 | −0.076 to +0.057 |
+| FM12 | 0.595 | 0.622 | −0.031 to +0.088 |
+
+A separate 325-case check varied applied fading, path power, floor and impulse strength. A −99 dBm impulse against a −100 dBm carrier with −6, 0 and +6 dB fade drove 0.65, 0.35 and 0.05 respectively. All matched, including disabled flutter. These are normalized controls, not probabilities of a lightning strike. The 980 contests, 480 handoff samples and eight first-packet checks also repeated without disagreement.
+
 ### Terrain measurements and wave checks
 
 26 December 2026. Compare **excess transmission loss in dB above free space** on matched terrain profiles. The [NTIA legacy archive](https://its.ntia.gov/data/legacy-radio-propagation-data) includes [Colorado measurements](https://its.ntia.gov/publications/download/IER_38-ITSA_38.pdf#page=20) and the [Ohio study](https://its.ntia.gov/publications/details?pub=2006). Use vertical polarization at 49.70 MHz in Ohio and 49.72 MHz in Colorado, over 1 through 20 km and at most 5% discrepancy between recorded and profile distance. Keep the five one-sided limits separate. The available profiles do not resolve every tree, wall, terminal or antenna pattern.
@@ -871,6 +889,12 @@ The frozen candidate scored 8.28 dB overall. Later checks reused the holdout, so
 
 **Map and continuity.** The Workbench Coverage panel at Lacourt predicted 260 of 624 cells open in the 4 km view, against 302 with the earlier model. At TX (4536, 6264), three dry receivers exactly 1 km away at (5336, 5664), (4536, 5264) and (3936, 7064) showed +19.84, +18.41 and −20.07 dB margin at 46 MHz. A 2,940-case reversal sweep differed by at most 0.002 dB. In a 128-segment walking replay, step changes above 3 dB fell from 34 to seven and those above 6 dB from seven to zero. A larger 65,280-step replay still had three above 6 dB, worst 11.07 dB. Do not promise smooth movement through a cliff.
 
+#### Six Everon profiles
+
+Use the PRC-68 pair at 1 W with 1.5 m transmit height, default terrain, standard receiver and no time-varying effects. Ground elevations came from Workbench on Everon. The first test origin was X 4536, Z 6264. Its three 1 km receivers were at (5336, 5664), (4536, 5264) and (3936, 7064). At 46 MHz and 1.5 m receive height, their margins above squelch were +19.84, +18.41 and −20.07 dB. The last route had a 71.49 m obstruction above the straight ray. A 30 m receiver reached +1.61 dB there. This is a height change in the path solver, with no change to the engine delivery radius.
+
+Three additional 2 km links started at (6048, 6112) and ended at (7248, 4512), (7648, 4912) and (6048, 8112). For all six paths compare 64, 128 and 256 segment limits, 32, 46 and 68 MHz, and 0.7, 1.5, 2.6, 30 and 120 m receivers. Across 270 results and 1,986 terrain points the power budget closed within 0.00053 dB. An independent check of the ray and first Fresnel radius at the selected obstacle agreed within 0.001 m and 0.000064 of the radius. The largest margin change between the 128 and 256 limits was 0.96 dB on these paths.
+
 ### Terminal exposure
 
 The low antenna comparison is still a **realism failure**. On 124 paired paths, moving from a 0.55–0.60 m bumper installation to a 1.7 m roof installation gave a median 2.10 dB improvement (95% interval 0.95–3.65). The model gave 0.58 dB. The [field setup](https://its.ntia.gov/publications/download/IER_38-ITSA_38-2.pdf#page=9) also changed the immediate surroundings of the antenna. A constant crouching penalty would confound height, installation and local cover.
@@ -880,6 +904,8 @@ The low antenna comparison is still a **realism failure**. On 124 paired paths, 
 **Orientation check.** Across 376 pairs at 127 Colorado and Ohio locations with matched frequency, height and route at 101.5 or 101.8 MHz, the horizontal pair had 2.54 dB more loss on average (each location weighted equally, bootstrap interval 1.50–3.61). The same vertical solver scored 6.85 dB mean absolute error on the vertical observations and 7.10 on the horizontal observations. The horizontal bias was −2.23 dB. This is an out-of-band comparison. Do not add a universal offset.
 
 **High terminals.** An independent [Virginia study](https://its.ntia.gov/publications/download/91-282.pdf#page=11) used horizontal directional antennas at 75.98 MHz. Use the archive's nominal 15 m transmitter, 2, 12.1 or 15 m receiver, terrain profiles and excess loss. Take the median of repeated observations with the same path, receiver, siting and height. With the same distance screen and endpoint coordinates within 0.005°, 136 observations on 116 paths remained. Mean absolute error **increased** from 8.00 to 9.29 dB (95% interval for the increase 0.71–1.96). Bias was +8.17 dB. The largest systematic miss was on open, high installations. Its sign is opposite to the horizontal bias above. Keep this failure separate from the low vertical whip score.
+
+The 283 Virginia profiles replayed at all three nominal heights agreed with the external calculation within 0.00005 dB. A separate scalar wave check reproduced the analytic flat-ground solution to 0.041 dB in 24 tests. On the 111 high open measurements, the average excess loss was 5.11 dB measured, 11.28 dB in the horizontal wave calculation, 11.94 dB in the vertical one and 14.88 dB in the game. Omitting the extra ground loss cut the game's error on that group from 9.95 to 5.55 dB, but worsened the 13 low measurements from 8.72 to 14.55 dB. Reconstructing the physics from a single terrain slice does not resolve site selection, pointing or lateral paths.
 
 ### Canopy height
 
