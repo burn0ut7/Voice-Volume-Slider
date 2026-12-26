@@ -729,12 +729,12 @@ class Gray_VoiceSlider : ScriptComponent
 		float left = AudioSystem.GetVariableValue("GRAY_RadioLeft", VARIABLES);
 		float right = AudioSystem.GetVariableValue("GRAY_RadioRight", VARIABLES);
 		float expectedLeft, expectedRight;
-		RadioChannels(m_Applied, m_AppliedEar, expectedLeft, expectedRight);
+		RadioChannels(m_Applied, m_AppliedEar, expectedLeft, expectedRight, m_fSpeakerLeft, m_fSpeakerRight);
 		if (Math.AbsFloat(left - expectedLeft) < 0.00001 && Math.AbsFloat(right - expectedRight) < 0.00001)
 			return;
 		float level = m_Applied;
 		m_Applied = -1;
-		ApplyRadio(level, m_AppliedEar);
+		ApplyRadio(level, m_AppliedEar, m_fSpeakerLeft, m_fSpeakerRight);
 		GRAY_VoiceLog.Warn("spectator.gain", string.Format("Unexpected stereo gain %1/%2, expected %3/%4. Reapplied=%5", left, right, expectedLeft, expectedRight, m_Applied >= 0));
 	}
 
@@ -907,13 +907,15 @@ class Gray_VoiceSlider : ScriptComponent
 		return mode.GRAY_PlayerLevel(id);
 	}
 
+	// The speech graph multiplies samples by amplitude. In a matched playback
+	// a raw value of 0.5 gave -6.09 dB on radio and -6.04 dB on direct.
 	protected void SetSpeechMaster(string variable, int percent, inout int applied)
 	{
 		if (applied == percent)
 			return;
 
 		float gain = percent * 0.01;
-		if (AudioSystem.SetVariableByName(variable, gain * gain, VARIABLES))
+		if (AudioSystem.SetVariableByName(variable, gain, VARIABLES))
 			applied = percent;
 		else if (m_DirectMaster >= 0)
 			GRAY_VoiceLog.Warn("audio.master", variable + " is unavailable.");
@@ -925,7 +927,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if (direct == m_DirectMaster)
 			return;
 		float gain = direct * 0.01;
-		if (AudioSystem.SetVariableByName("GRAY_DirectMaster", gain * gain, VARIABLES))
+		if (AudioSystem.SetVariableByName("GRAY_DirectMaster", gain, VARIABLES))
 		{
 			m_DirectMaster = direct;
 			m_DirectFailures = 0;
@@ -935,12 +937,11 @@ class Gray_VoiceSlider : ScriptComponent
 			GRAY_VoiceLog.Warn("audio.direct", "GRAY_DirectMaster still unavailable after 14 mixer updates.");
 	}
 
-	protected void RadioChannels(float level, GRAY_EarRouting ear, out float left, out float right)
+	protected void RadioChannels(float level, GRAY_EarRouting ear, out float left, out float right, float speakerLeft = 1, float speakerRight = 1)
 	{
-		// A 0.5 channel value measured about 0.71 of full amplitude.
 		float gain = level * 0.1;
-		left = gain * gain;
-		right = left;
+		left = gain * speakerLeft;
+		right = gain * speakerRight;
 		if (ear == GRAY_EarRouting.LEFT)
 			right = 0;
 		else if (ear == GRAY_EarRouting.RIGHT)
@@ -954,9 +955,7 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 
 		float left, right;
-		RadioChannels(level, ear, left, right);
-		left *= speakerLeft;
-		right *= speakerRight;
+		RadioChannels(level, ear, left, right, speakerLeft, speakerRight);
 
 		if (!AudioSystem.SetVariableByName("GRAY_RadioLeft", left, VARIABLES))
 		{
