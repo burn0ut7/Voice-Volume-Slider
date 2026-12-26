@@ -92,8 +92,12 @@ class GRAY_RadioPlot
 	//------------------------------------------------------------------------------------------------
 	protected string Processing(GRAY_RadioResponse response)
 	{
-		string names[4] = {"Original", "Speaker EQ", "Light", "Dynamic"};
+		string names[5] = {"Original", "Speaker EQ", "Light", "Dynamic", "Balanced"};
 		string caption = "Voice   " + names[response.Chain];
+		if (response.Chain == GRAY_RadioResponse.BALANCED && response.Digital)
+			return caption + string.Format("    Dips %1 ms    Lost %2 ms", response.SoftMs, response.LostMs);
+		if (response.Chain == GRAY_RadioResponse.BALANCED)
+			return caption + string.Format("    Mic %1    Tilt %2    Bursts %3", response.Dynamics.ToString(-1, 2), response.StaticMix.ToString(-1, 2), response.Bursts);
 		if (response.Digital)
 			return caption + string.Format("    Gaps %1    Lost %2 ms", response.Gaps, response.LostMs);
 		return caption + string.Format("    Bursts %1    Hiss x%2", response.Bursts, response.Noise.ToString(-1, 2));
@@ -983,7 +987,7 @@ class GRAY_RadioPlot
 			color = OPEN;
 			if (!env.Open || env.Gap)
 				color = CLOSED;
-			if (lab.Gate() == "Bypass")
+			if (env.Dip || lab.Gate() == "Bypass")
 				color = GOLD;
 			Text(408, 137, lab.Gate(), color, 17, 1);
 		}

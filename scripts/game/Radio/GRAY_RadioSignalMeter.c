@@ -93,7 +93,8 @@ class GRAY_RadioSignalBus
 	protected bool m_bAir;
 	protected string m_sPrefix;
 	protected ResourceName m_Resource;
-	protected float m_aValue[4];
+	protected float m_aValue[7];
+	protected bool m_bExtended = true;
 	protected ref GRAY_RadioSignalMeter m_Meter;
 
 	//------------------------------------------------------------------------------------------------
@@ -110,7 +111,7 @@ class GRAY_RadioSignalBus
 		}
 		// Workbench can retain global controls across Play sessions. Never
 		// coalesce the first write against a presumed configuration default.
-		for (int i = 0; i < 4; i++)
+		for (int i = 0; i < 7; i++)
 			m_aValue[i] = -1;
 	}
 
@@ -127,6 +128,18 @@ class GRAY_RadioSignalBus
 			return false;
 		m_aValue[i] = value;
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Always clear the three external mixes on first use, after the trial
+	// and on teardown. No extra graph calls for steady legacy treatments.
+	protected bool Mixes(float emphasis, float grain, float noiseTilt)
+	{
+		bool ok = Set(4, "Emphasis", emphasis);
+		ok = Set(5, "Grain", grain) && ok;
+		ok = Set(6, "Static", noiseTilt) && ok;
+		m_bExtended = !ok || emphasis > 0 || grain > 0 || noiseTilt > 0;
+		return ok;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -151,6 +164,13 @@ class GRAY_RadioSignalBus
 			m_aValue[2] = -1;
 		}
 		m_Meter.Controls++;
+		if (response.Chain == GRAY_RadioResponse.BALANCED)
+		{
+			if (!Mixes(response.Emphasis, response.Grain, response.StaticMix))
+				return false;
+		}
+		else if (m_bExtended && !Mixes(0, 0, 0))
+			return false;
 		// Both branches feed the same clipper. The preview already uses 11 dB.
 		float pad = 1;
 		if (m_bAir && response.Chain >= GRAY_RadioResponse.LIGHT)
@@ -178,6 +198,8 @@ class GRAY_RadioSignalBus
 	bool Restore(bool quiet = false)
 	{
 		bool ok = Set(0, "Voice", 1);
+		if (m_bExtended)
+			ok = Mixes(0, 0, 0) && ok;
 		ok = Set(3, "Mic", 0) && ok;
 		if (quiet || m_bAir)
 			ok = Set(1, "Noise", 0) && ok;

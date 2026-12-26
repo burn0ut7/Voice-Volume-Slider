@@ -1,5 +1,29 @@
 AudioClass {
  vars {
+  VariableClass "244766" {
+   id 244766
+   name "GRAY_DemoEmphasis"
+   version 5
+   tl -1570 -1410
+   varName "GRAY_DemoEmphasis"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "245790" {
+   id 245790
+   name "GRAY_DemoGrain"
+   version 5
+   tl -1570 -1290
+   varName "GRAY_DemoGrain"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "246814" {
+   id 246814
+   name "GRAY_DemoStatic"
+   version 5
+   tl -1570 -1170
+   varName "GRAY_DemoStatic"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
   VariableClass "231454" {
    id 231454
    name "GRAY_DemoMic"
@@ -114,6 +138,92 @@ AudioClass {
   }
  }
  filters {
+  FilterClass "240662" {
+   id 240662
+   name "Mic pre-emphasis"
+   version 5
+   tl -1320 -1410
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "244766:65" {
+       id 244766
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType HighShelf
+    fc 1500
+    Q 1
+    gain 5
+   }
+  }
+  FilterClass "241686" {
+   id 241686
+   name "Digital voice texture"
+   version 5
+   tl -1320 -1290
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "245790:65" {
+       id 245790
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   DSPObject BitCrusherDSPTypeClass dsp {
+    bitMask "11010101"
+   }
+  }
+  FilterClass "242710" {
+   id 242710
+   name "Receiver noise tilt"
+   version 5
+   tl -1320 -1170
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "246814:65" {
+       id 246814
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType HighPass
+    fc 1100
+    Q 0.707
+   }
+  }
   FilterClass "228374" {
    id 228374
    name "Radio mic dynamics"
@@ -277,17 +387,17 @@ AudioClass {
   }
  }
  filter_chain {
-  FilterChainClass "229399" {
-   id 229399
-   name "Voice only"
+  FilterChainClass "243735" {
+   id 243735
+   name "Carrier only"
    version 5
-   tl -968 -1168
+   tl -1010 -1040
    ins {
     ConnectionsClass "con:1" {
      id 1
      links {
-      ConnectionClass "228374:65" {
-       id 228374
+      ConnectionClass "242710:65" {
+       id 242710
        port 65
       }
      }
@@ -297,6 +407,45 @@ AudioClass {
     2 0
    }
    ports 1
+  }
+  FilterChainClass "229399" {
+   id 229399
+   name "Voice only"
+   version 5
+   tl -968 -1168
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "240662:65" {
+       id 240662
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "228374:65" {
+       id 228374
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "241686:65" {
+       id 241686
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    14 0
+   }
+   ports 3
   }
   FilterChainClass "32791" {
    id 32791
@@ -452,6 +601,15 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "243735:65" {
+       id 243735
+       port 65
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -463,7 +621,7 @@ AudioClass {
     }
    }
    pi {
-    1 0
+    3 0
    }
    pu {
     1 0

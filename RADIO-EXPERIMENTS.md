@@ -2,6 +2,21 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Balanced voice prototype
+
+26 December 2026 · [Controls and tuning](RADIO-VOICE.md#balanced-voice-prototype) · Performance and realism both open. The earlier Workbench comparisons below cover Original through Dynamic only.
+
+**Preliminary evidence.** Before the testing pause, an intermediate build loaded scripts in GraySliderIntegration without reported script errors. An offline C++ translation compared the four existing settings with `391b492` across 6,912,000 control comparisons and found no mismatch. A separate sweep exercised 1,440,000 envelope updates and 3,600 reset and closure cases. Those checks predate the final transmitter, dip reporting, compression override and overlap counter edits. They provide no timing or listening result for the new audio graph. The final revision awaits compilation and in-game validation.
+
+**Next session, when requested**
+
+1. Compare the graph at `391b492`, current Original and Balanced. Keep the same dry-ground positions, device pair, mic input, receiver gain and phrase. Check mute, direct speech, ear routing, spectator transitions, channel changes and return to Original. Vary native quality with modeled Q held fixed. Check for static after weak-link release against the pre-call noise floor, separately from the PTT click.
+2. Compare clear, weak and equal-power FM with two different voices. Change the sender alone, then the receiver alone. Include Light and Dynamic. Save raw levels before loudness matching. Use shuffled anonymous clips alongside the [reference recordings](RADIO-VOICE.md) and score word accuracy, realism and fatigue independently. For digital, compare clear and marginal speech against the offline codec proxies. Count missed words separately from partial dips and full losses.
+3. Record idle, one-call and overlapping-call windows in shuffled order. Separate script control time and failed or skipped writes from process, audio-thread and frame-time deltas. Include the dry graph to expose any native work at zero mix. Simultaneous local replays exercise mixing only. They cannot establish voice networking cost.
+4. Use two actual Peer Tool clients on one frequency. Stagger their starts, overlap, reverse the stronger caller and release each in turn. Repeat on different channels to check fallback. Take [gameplay snapshots](RADIO-PROPAGATION.md) during each phase and compare counter deltas once per receiver. Require actual receive callbacks from both clients, check for overflow and compare audible transitions to bus ownership. Save a separate server benchmark for a populated session.
+
+Keep all listening material and replay helpers outside the addon. No Balanced recordings, independent listening scores, multiplayer results or mixer timings are available yet.
+
 ### Workbench voice trial
 
 26 December 2026 · Diagnostic prototype on GraySliderIntegration, SliderDistance, Workbench 1.9.0.42. [Listening controls](RADIO-VOICE.md#workbench-voice-trial). All listening files, the test helper and raw traces stay outside the release. No new microphone capture.

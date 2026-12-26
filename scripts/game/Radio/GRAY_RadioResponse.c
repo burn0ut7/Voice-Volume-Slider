@@ -10,10 +10,29 @@ class GRAY_RadioResponse
 	static const int SPEAKER = 1;
 	static const int LIGHT = 2;
 	static const int DYNAMIC = 3;
+	static const int BALANCED = 4;
+	// Audition settings. Slot lengths follow the existing control clock.
+	static const int LOSS_SLOT = 2 * STEP;
+	static const float DIGITAL_KNEE = 0.50;
+	static const float DIGITAL_FLOOR = 0.14;
+	static const float MAX_LOSS_RATE = 0.45;
+	static const float SOFT_GAIN = 0.32;
+	static const float GRAIN_MIX = 0.12;
+	static const float STATIC_MIX = 0.48;
+	static const float STATIC_TRIM = 0.42;
 	static const float AIR_PAD = 0.354813; // -9 dB ahead of the live 20 dB clipper
 	static const float QUIET = 0.501187; // -6 dB of residual hiss on clear links
 	static const float CLICK_LIMIT = 16; // audition ceiling in recovered SINAD, dB
 	static const float CAPTURE_WINDOW = 6; // strongest rival within this many dB
+	float Emphasis;
+	float Grain;
+	float StaticMix;
+	bool Dip;
+	int SoftMs;
+	protected int m_iDigitalStep;
+	protected bool m_bPreviousGap;
+	protected int m_iTunedTx;
+	protected float m_fMicOverride;
 	int Chain;
 	int Bursts;
 	float Burst;
@@ -66,6 +85,15 @@ class GRAY_RadioResponse
 	void Start(int profile, bool digital, int treatment = 0, bool edges = false, float dynamics = 0, int chain = 0)
 	{
 		Chain = chain;
+		m_iTunedTx = -1;
+		m_fMicOverride = dynamics;
+		Emphasis = 0;
+		Grain = 0;
+		StaticMix = 0;
+		Dip = false;
+		SoftMs = 0;
+		m_iDigitalStep = 0;
+		m_bPreviousGap = false;
 		Bursts = 0;
 		Burst = 0;
 		m_iBurstSlot = -1;
@@ -74,7 +102,7 @@ class GRAY_RadioResponse
 		TxProfile = profile;
 		Treatment = treatment;
 		SquelchFX = edges;
-		Dynamics = dynamics;
+		Dynamics = Math.Max(0, dynamics);
 		Digital = digital;
 		PowerFM = false;
 		Open = false;
@@ -118,7 +146,7 @@ class GRAY_RadioResponse
 	float CloseAt()
 	{
 		if (Digital)
-			return 0.14;
+			return DIGITAL_FLOOR;
 		if (Treatment)
 			return 0.018;
 		return 0.055;
@@ -131,11 +159,40 @@ class GRAY_RadioResponse
 			return "Closed";
 		if (Gap)
 			return "Dropout";
+		if (Dip)
+			return "Dip";
 		if (m_iBelow)
 			return "Hang";
 		if (m_iSince < 40)
 			return "Opening";
 		return "Open";
+	}
+
+	// Radio microphone response before the receiver mixes in carrier noise.
+	// The receiving client models the sender. No second network audio path.
+	protected void Transmitter()
+	{
+		m_iTunedTx = TxProfile;
+		Emphasis = 0.45;
+		Dynamics = 0.25;
+		if (TxProfile == CLASSIC)
+		{
+			Emphasis = 0.70;
+			Dynamics = 0.16;
+		}
+		else if (TxProfile == MODERN)
+		{
+			Emphasis = 0.28;
+			Dynamics = 0.40;
+		}
+		// Auto uses the hardware above. The lab reserves -1 for explicit Off.
+		if (m_fMicOverride != 0)
+			Dynamics = Math.Max(0, m_fMicOverride);
+		if (Digital)
+		{
+			Emphasis = 0;
+			Grain = GRAIN_MIX;
+		}
 	}
 
 	// Repeatable, contiguous losses. Increasing Q can only remove lost blocks.
@@ -145,6 +202,13 @@ class GRAY_RadioResponse
 		if (Elapsed < 120)
 			return false;
 		// Fixed interleaving permits matched A/B listening tests at every Q.
+		if (Chain == BALANCED)
+		{
+			// A short reduction in level stands in for a damaged block. Never
+			// extend the call, copy old audio or soften an actual gate closure.
+			float depth = Math.Clamp((DIGITAL_KNEE - q) / (DIGITAL_KNEE - DIGITAL_FLOOR), 0, 1);
+			return Rank((Elapsed - 120) / LOSS_SLOT) + 0.5 < 100 * MAX_LOSS_RATE * depth * depth;
+		}
 		if (Chain == DYNAMIC)
 		{
 			// Hold an erasure for three control ticks. No access to decoded frames.
@@ -180,10 +244,18 @@ class GRAY_RadioResponse
 		float sinad = m_fLevel * GRAY_RadioHardware.CLEAN;
 		float weak = Math.Clamp((CLICK_LIMIT - sinad) / 10, 0, 1);
 		Noise *= QUIET + (1 - QUIET) * weak;
-		if (Chain != DYNAMIC || m_iBelow || m_iSince < 2 * STEP)
+		if (Chain != DYNAMIC && Chain != BALANCED)
 			return;
 		float rival = Math.Max(0, 1 - Math.AbsFloat(lead) / CAPTURE_WINDOW);
 		float depth = Math.Max(weak, rival);
+		if (Chain == BALANCED)
+		{
+			// Tilt only the generator. Keep speech and the RF estimate stable.
+			StaticMix = STATIC_MIX * depth;
+			Noise *= 1 + STATIC_TRIM * depth;
+		}
+		if (m_iBelow || m_iSince < 2 * STEP)
+			return;
 		if (depth <= 0)
 			return;
 		int slot = Elapsed / STEP;
@@ -193,7 +265,13 @@ class GRAY_RadioResponse
 		// Cap events at one tick and leave a gap, even during a tie.
 		if (Rank(slot - 1) < 24)
 			return;
-		Burst = hiss * depth * (0.45 + 0.05 * draw);
+		if (Chain == BALANCED)
+		{
+			// Put more energy into short peaks. Only rival power enters here.
+			Burst = hiss * depth * (0.90 + 0.04 * draw + 0.35 * rival);
+		}
+		else
+			Burst = hiss * depth * (0.45 + 0.05 * draw);
 		Noise += Burst;
 		if (m_iBurstSlot != slot)
 		{
@@ -206,6 +284,10 @@ class GRAY_RadioResponse
 	void Tick(float quality, int ms, float lead = 200)
 	{
 		Burst = 0;
+		StaticMix = 0;
+		Dip = false;
+		if (Chain == BALANCED && TxProfile != m_iTunedTx)
+			Transmitter();
 		Input = Math.Clamp(quality, 0, 1);
 		Elapsed += ms;
 		m_iSince += ms;
@@ -241,18 +323,27 @@ class GRAY_RadioResponse
 		float attack = Math.Clamp((m_iSince + STEP) / 40.0, 0, 1);
 		if (Digital)
 		{
-			bool lost = Lost(m_fLevel) || m_iBelow > 0;
+			m_iDigitalStep = ms;
+			m_bPreviousGap = Gap;
+			bool impaired = Lost(m_fLevel);
+			Dip = Chain == BALANCED && impaired && !m_iBelow;
+			bool lost = m_iBelow > 0 || (impaired && !Dip);
 			if (lost && !Gap)
 				Gaps++;
 			Gap = lost;
 			Noise = 0;
 			Clip = 0.85;
 			Voice = attack;
-			if (Gap)
+			if (Dip)
+			{
+				Voice *= SOFT_GAIN;
+				SoftMs += ms;
+			}
+			else if (Gap)
 			{
 				Voice = 0;
 				// A partly concealed block precedes a hard erasure on some losses.
-				if (Chain != DYNAMIC && Treatment && !m_iBelow && (Elapsed / 50) % 3 == 0)
+				if (Chain != DYNAMIC && Chain != BALANCED && Treatment && !m_iBelow && (Elapsed / 50) % 3 == 0)
 				{
 					Voice = 0.08;
 					Clip = 1;
@@ -276,7 +367,10 @@ class GRAY_RadioResponse
 			clean = 0.96;
 		else if (TxProfile == MODERN)
 			clean = 0.82;
-		Clip = clean + (1 - clean) * dirt;
+		// In Balanced the sender's limiter mix stays fixed as the path fades.
+		Clip = clean;
+		if (Chain != BALANCED)
+			Clip += (1 - clean) * dirt;
 		Voice = attack * Math.Min(1, m_fLevel / 0.65);
 		Noise = hiss * (0.12 + 2.6 * dirt * dirt);
 		if (PowerFM)
@@ -302,7 +396,8 @@ class GRAY_RadioResponse
 			Noise = hiss * (0.10 + rough * (2.20 + wave * 0.70));
 			// Soften the last few metres ahead of native delivery cutoff.
 			Noise *= Math.Clamp(m_fLevel / 0.12, 0, 1);
-			Clip = Math.Clamp(Clip + 0.08 * flutter, 0, 1);
+			if (Chain != BALANCED)
+				Clip = Math.Clamp(Clip + 0.08 * flutter, 0, 1);
 		}
 		if (Chain >= LIGHT)
 			Texture(hiss, lead);
@@ -330,8 +425,20 @@ class GRAY_RadioResponse
 		amount = Math.Min(1, amount) * Math.RandomFloat(0.35, 1);
 		if (Digital)
 		{
-			if (amount > 0.6)
-				Voice = 0;
+			if (amount <= 0.6)
+				return;
+			Voice = 0;
+			if (Chain == BALANCED)
+			{
+				// Hit follows Tick. Count this interval once at its final level.
+				if (Dip)
+					SoftMs -= m_iDigitalStep;
+				Dip = false;
+				if (!m_bPreviousGap)
+					Gaps++;
+				Gap = true;
+				LostMs += m_iDigitalStep;
+			}
 			return;
 		}
 		Noise += amount * 4;

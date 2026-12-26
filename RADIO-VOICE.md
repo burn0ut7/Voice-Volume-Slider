@@ -59,10 +59,31 @@ Choose **GameCode → Radio propagation → Voice processing** in a diagnostic b
 | Speaker EQ | Patrol FM high-pass 415 Hz / Q 1.11 and low-pass 2,515 Hz / Q 0.50. Digital uses 300–3,000 Hz / Q 0.707. Apply each family's existing ratios to Patrol. These are candidate sound signatures. |
 | Light | Add a 9 dB input pad to the live 20 dB clipper. Pad both speech and carrier to preserve their ratio. Reduce clear FM hiss by 6 dB, returning to the original level by 6 dB recovered SINAD. |
 | Dynamic | Add short, irregular increases in FM noise below 16 dB recovered SINAD or within 6 dB of a rival. On digital, group weak-link losses in three 25 ms slots. |
+| [Balanced](#balanced-voice-prototype) | Use the sender's microphone tuning, brighten weak FM static in short bursts and soften damaged digital syllables. Listening and mixer measurements are pending. |
 
 All changes use the current shared receiver. Fixed output trims compensate for the different drive and passband. They sit after the clipper and before player gain, ear routing and the master. The signal lab has its own 11 dB clipper, pink noise and native quality processing. Its sample uses only the speaker trim. The live graph uses brown noise. These differences matter when listening for hiss or saturation.
 
 The [receiver](scripts/game/Radio/GRAY_RadioResponse.c) never generates audio samples. FM bursts change the native noise control, leave the voice envelope alone and stop on closure. The 16 dB knee, burst density and 75 ms digital grouping are listening choices. Gameplay uses the existing modeled SINAD normalized by 30 dB. Diagnostic sweeps supply synthetic Q. Dynamic does not implement a discriminator, a vocoder or frame concealment. The receiver never mixes in an otherwise unavailable talker.
+
+### Balanced voice prototype
+
+The question is whether brief, brighter interference can convey a marginal FM link without a tiring bed of hiss. For digital the priority is to keep short words intelligible. These are candidate settings for the [next comparison](RADIO-EXPERIMENTS.md#balanced-voice-prototype). The similarly named offline FM render and terrain detail setting are separate experiments.
+
+The listener models the sending set on the existing radio speech path. A late equipment report can change the transmitter controls during a call. The receiving set still selects the speaker EQ and hiss. Simultaneous voices share that processing, so the strongest eligible caller supplies the transmitter settings for the whole bus.
+
+| Sender family | FM high shelf mix | Mic compressor mix | FM clipper mix |
+| --- | ---: | ---: | ---: |
+| Classic | 70% | 16% | 96% |
+| Patrol | 45% | 25% | 90% |
+| Modern | 28% | 40% | 82% |
+
+**Transmitter.** A +5 dB shelf at 1.5 kHz approximates FM pre-emphasis. It precedes the existing compressor (−26 dB threshold, 2.5:1 ratio, 6 ms attack, 90 ms release). FM clip mix stays tied to the sender during fades. The shared clipper still processes speech and carrier together. Balanced inherits Light's input pad and output trims pending level matching. In Signal lab, **Mic compression → Auto** uses the table for Balanced and zero elsewhere. Half, Full and Off force 50%, 100% and 0% respectively. Off leaves the other effects active.
+
+**FM receiver.** The noise branch mixes in a 1.1 kHz high-pass at up to 48%. Depth rises from zero to full as estimated recovered SINAD falls from 16 to 6 dB or a rival closes from 6 dB separation to a tie. The larger depth wins. A gain correction of up to 42% partially compensates for the filter. After 50 ms open, occasional single control slots add static peaks, with at least one intervening quiet slot. These controls leave the estimated signal, speech envelope and squelch thresholds alone.
+
+**Digital receiver.** Replace the FM shelf with a 12% mix of the engine's bit crusher after compression. This approximates a grainy voice using decoded audio. There is no new codec, buffering or packet recovery. After 120 ms, a repeatable sequence selects nominal 50 ms slots with a target fraction of `0.45 × clamp((0.50 − Q) / 0.36, 0, 1)²` using smoothed Q. Selected slots retain 32% of speech amplitude (about −10 dB) while above the close threshold. Falling below threshold still silences speech immediately. The gate closes after the existing 100 ms hold. If a separate lightning pulse silences a slot, Balanced counts that interval as lost only.
+
+**Cost boundary.** Scripts update controls every 25 ms at most, coalesce small mix changes and clear the added controls when leaving Balanced. The native graph contains the new filters even at zero mix. Measure that cost against the previous graph before drawing conclusions about Original or Balanced.
 
 ### Original trial design
 

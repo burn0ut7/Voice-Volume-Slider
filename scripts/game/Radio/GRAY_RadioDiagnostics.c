@@ -141,7 +141,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, "", "Gameplay model", menu, "Site,Original Hybrid,Three ridges");
 		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, 2);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL, "", "Gameplay terrain", menu, "Profile,Economy 64,Balanced 128,High 256");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CHAIN, "", "Voice processing", menu, "Original,Speaker EQ,Light,Dynamic");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CHAIN, "", "Voice processing", menu, "Original,Speaker EQ,Light,Dynamic,Balanced");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL, "", "Live hardware (Source off)", menu);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE, "", "Save gameplay CSV", menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODE, "", "Source", menu, "Off,Pin here,Last receive,Look ahead");
@@ -178,7 +178,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_SIGNAL, signal, menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FAMILY, "", "Receiver", signal, "Patrol,Classic,Modern,From radio");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DIGITAL, "", "Mode", signal, "Analog FM,Digital");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MIC, "", "Mic compression", signal, "Off,Half,Full");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MIC, "", "Mic compression", signal, "Auto,Half,Full,Off");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TREATMENT, "", "Degradation", signal, "Original,Adaptive");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_EDGES, "", "FM squelch noise", signal);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_INPUT, "", "Preview input", signal, "Path,Clear 1.00,Weak 0.30,Fringe 0.10,Two dips,Driving behind a hill,Thunderstorm,Field clear,Field weak,Field tie FM");

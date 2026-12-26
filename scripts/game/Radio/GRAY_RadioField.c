@@ -384,6 +384,12 @@ class GRAY_RadioField
 	int Collisions;
 	bool Collision;
 	bool Busy;
+#ifdef ENABLE_DIAG
+	protected int m_iRadioCallbacks;
+	protected int m_iOverflowCallbacks;
+	protected int m_iOverlapControls;
+	protected int m_iHandoffs;
+#endif
 
 	void GRAY_RadioField()
 	{
@@ -533,6 +539,9 @@ class GRAY_RadioField
 	{
 		if (m_Error || sender <= 0 || !dial || !dial.GetRadio() || freq <= 0)
 			return;
+#ifdef ENABLE_DIAG
+		m_iRadioCallbacks++;
+#endif
 		Busy = true;
 		m_LastPacket = now;
 		GRAY_FieldLink entry;
@@ -551,6 +560,9 @@ class GRAY_RadioField
 		{
 			if (Links.Count() >= LIMIT)
 			{
+#ifdef ENABLE_DIAG
+				m_iOverflowCallbacks++;
+#endif
 				m_Untracked = now + 150;
 				return;
 			}
@@ -912,10 +924,13 @@ class GRAY_RadioField
 		}
 		if (m_Owner != best || !m_On)
 		{
-			Response.Start(GRAY_RadioHardware.VoiceFamily(best.RxModel), digital, 1, true, 0);
+			int chain = 0;
 #ifdef ENABLE_DIAG
-			Response.Chain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
+			if (m_On && m_Owner && m_Owner != best)
+				m_iHandoffs++;
+			chain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
 #endif
+			Response.Start(GRAY_RadioHardware.VoiceFamily(best.RxModel), digital, 1, true, 0, chain);
 			Response.PowerFM = !digital;
 			m_Owner = best;
 			m_Tick = now;
@@ -971,22 +986,26 @@ class GRAY_RadioField
 			m_Error = true;
 			GRAY_VoiceLog.Warn("field.audio", "Radio field processing disabled after an audio control error");
 		}
+#ifdef ENABLE_DIAG
+		else if (active > 1)
+			m_iOverlapControls++;
+#endif
 	}
 #ifdef ENABLE_DIAG
 	void Export(float now)
 	{
 		if (Replication.IsServer())
 			PrintFormat("GRAY radio interference: %1", GRAY_RivalQueue.Stats());
-		string file = "$profile:RadioHardwareV11.csv";
+		string file = "$profile:RadioHardwareV12.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV11.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV12.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db,tx_antenna,rx_antenna,tx_loss_db,rx_loss_db,chain,bursts,gaps,lost_ms,controls,skipped,work_ms");
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db,tx_antenna,rx_antenna,tx_loss_db,rx_loss_db,chain,bursts,gaps,lost_ms,controls,skipped,work_ms,mic_mix,emphasis,grain,noise_tilt,soft_ms,drives_bus,radio_callbacks,overflow_callbacks,overlap_controls,handoffs");
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
@@ -1016,6 +1035,8 @@ class GRAY_RadioField
 			else
 				line += ",,,,";
 			line += string.Format(",%1,%2,%3,%4,%5,%6,%7", Response.Chain, Response.Bursts, Response.Gaps, Response.LostMs, Meter.Controls, Meter.Skipped, Meter.WorkMs);
+			line += string.Format(",%1,%2,%3,%4,%5", Response.Dynamics, Response.Emphasis, Response.Grain, Response.StaticMix, Response.SoftMs);
+			line += string.Format(",%1,%2,%3,%4,%5", m_On && m_Owner == row, m_iRadioCallbacks, m_iOverflowCallbacks, m_iOverlapControls, m_iHandoffs);
 			outFile.WriteLine(line);
 		}
 		outFile.Close();

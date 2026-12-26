@@ -20,8 +20,10 @@ class GRAY_RadioSignal
 	protected float m_aNoise[HISTORY];
 	protected float m_aClip[HISTORY];
 	protected float m_aBurst[HISTORY];
+	protected float m_aTilt[HISTORY];
 	protected bool m_aOpen[HISTORY];
 	protected bool m_aGap[HISTORY];
+	protected bool m_aDip[HISTORY];
 	int Cursor;
 	int Samples;
 	int Choice;
@@ -145,6 +147,8 @@ class GRAY_RadioSignal
 		m_iChain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
 		m_bEdges = Edges;
 		m_fMic = Mic * 0.5;
+		if (Mic == 3)
+			m_fMic = -1;
 	}
 
 	protected void Begin(int profile, bool digital)
@@ -172,8 +176,10 @@ class GRAY_RadioSignal
 		m_aNoise[Cursor] = Envelope.Noise;
 		m_aClip[Cursor] = Envelope.Clip;
 		m_aBurst[Cursor] = Envelope.Burst;
+		m_aTilt[Cursor] = Envelope.StaticMix;
 		m_aOpen[Cursor] = Envelope.Open;
 		m_aGap[Cursor] = Envelope.Gap;
+		m_aDip[Cursor] = Envelope.Dip;
 		Cursor = (Cursor + 1) % HISTORY;
 		Samples = Math.Min(Samples + 1, HISTORY);
 	}
@@ -331,6 +337,10 @@ class GRAY_RadioSignal
 				Envelope.Input = row.CurrentQ;
 				Envelope.Open = false;
 				Envelope.Gap = false;
+				Envelope.Dip = false;
+				Envelope.Emphasis = 0;
+				Envelope.Grain = 0;
+				Envelope.StaticMix = 0;
 				Envelope.Voice = 1;
 				Envelope.Noise = 1;
 				Envelope.Clip = 1;
@@ -457,18 +467,19 @@ class GRAY_RadioSignal
 	{
 		if (!Samples || m_bOverlap)
 			return true;
-		string path = "$profile:RadioSignalTraceV2.csv";
+		string path = "$profile:RadioSignalTraceV3.csv";
 		bool header = !FileIO.FileExists(path);
 		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
 		if (!file)
 			return false;
 		if (header)
-			file.WriteLine("session_s,profile,mode,elapsed_ms,input_q,voice,noise,clip,open,dropout,chain,burst_gain");
+			file.WriteLine("session_s,profile,mode,elapsed_ms,input_q,voice,noise,clip,open,dropout,chain,burst_gain,noise_tilt,dip");
 		string prefix = string.Format("%1,%2,%3,", now * 0.001, tone, mode);
 		for (int i = 0; i < Samples; i++)
 		{
 			int k = (Cursor + HISTORY - Samples + i) % HISTORY;
-			file.WriteLine(prefix + string.Format("%1,%2,%3,%4,%5,%6,%7", m_aTime[k], Trace[k], Gain[k], m_aNoise[k], m_aClip[k], m_aOpen[k], m_aGap[k]) + string.Format(",%1,%2", Envelope.Chain, m_aBurst[k]));
+			string sample = string.Format("%1,%2,%3,%4,%5,%6,%7", m_aTime[k], Trace[k], Gain[k], m_aNoise[k], m_aClip[k], m_aOpen[k], m_aGap[k]);
+			file.WriteLine(prefix + sample + string.Format(",%1,%2,%3,%4", Envelope.Chain, m_aBurst[k], m_aTilt[k], m_aDip[k]));
 		}
 		file.Close();
 		return true;
@@ -487,7 +498,7 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	string Export(float now)
 	{
-		string path = "$profile:RadioTreatmentV2.csv";
+		string path = "$profile:RadioTreatmentV3.csv";
 		bool header = !FileIO.FileExists(path);
 		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
 		if (!file)
@@ -496,7 +507,7 @@ class GRAY_RadioSignal
 		{
 			string keys = "session_s,selected,selected_mode,armed,live,playing,active_profile,active_mode,status,valid,predicted_q,native_q,fade_db,tx_dbm,pair_loss_db,sensitivity_dbm,noise_dbm";
 			keys += ",input_q,gate,voice,noise,clip,opens,closes,drops,loss_ms,write_ok,write_failed,write_skipped,control_updates,profile_sets,previews,active,peak_active,overlaps";
-			file.WriteLine(keys + ",frames,mean_ms,p95_ms_cap100,peak_ms,control_ms,max_control_ms,missed_ticks,adaptive,edges,mic_mix,chain,bursts");
+			file.WriteLine(keys + ",frames,mean_ms,p95_ms_cap100,peak_ms,control_ms,max_control_ms,missed_ticks,adaptive,edges,mic_mix,chain,bursts,emphasis,grain,soft_ms");
 		}
 		string tone = "None";
 		string mode = "None";
@@ -516,7 +527,8 @@ class GRAY_RadioSignal
 		line += string.Format("%1,%2,%3,%4,%5,%6,", Meter.Writes, Meter.Failed, Meter.Skipped, Meter.Controls, Meter.Changes, Meter.PreviewCount);
 		line += string.Format("%1,%2,%3,%4,%5,", Meter.Active, Meter.MaxActive, Meter.Overlaps, Meter.Frames, Meter.Mean());
 		line += string.Format("%1,%2,%3,%4,%5,", Meter.P95(), Meter.Peak, Meter.WorkMs, Meter.PeakWork, Meter.LostTicks);
-		file.WriteLine(line + string.Format("%1,%2,%3,%4,%5", Envelope.Treatment, Envelope.SquelchFX, Envelope.Dynamics, Envelope.Chain, Envelope.Bursts));
+		line += string.Format("%1,%2,%3,%4,%5", Envelope.Treatment, Envelope.SquelchFX, Envelope.Dynamics, Envelope.Chain, Envelope.Bursts);
+		file.WriteLine(line + string.Format(",%1,%2,%3", Envelope.Emphasis, Envelope.Grain, Envelope.SoftMs));
 		file.Close();
 		if (!ExportTrace(now, tone, mode))
 			return "Trace failed";
