@@ -758,6 +758,73 @@ This is a controlled fallback test on Everon. Its wall time cannot predict frame
 
 **Remaining risks** — Profile network bytes and frame percentiles with many real listeners, especially near a moving speaker. Compare client tree counts on Chernarus and Arghandab with actual streamed assets. Test aircraft turning behind ridges with real latency. Building destruction still queries nearby buildings after a collapse and revisits the accumulated damage list. Measure a barrage separately before changing that system.
 
+### Duplex and capture checks
+
+26 December 2026, SliderDistance on the GraySliderIntegration Workbench host and one Peer Tool client, dry ground on Everon. Build through `be95081`. [Policy, units and limits](RADIO-PHYSICS.md#duplex-and-capture). The experiments below distinguish native voice, injected radio reports, receiver calculations and a shared playback graph.
+
+**Live microphone.** Two PRC-68s at 46 MHz, 252.56 m apart. Only counters were saved for this call. The first and last unkeyed periods received 174 and 157 callbacks. During two simultaneous half-duplex periods the host received 157 and 153 callbacks from the peer. Slider blocked all 310 on that set. Reforger therefore delivered speech during PTT in this build. Full duplex allowed 130 of 133 during the intervening period. Three arrived while the previous policy was still effective. The test ended back in half duplex. These counts measure admission before mixing. They cannot establish audible silence or show when a listener heard the transition.
+
+**First packet.** Reread the policy on the packet path while keyed. Eight immediate changes in the two-player fixture passed on the first synthetic packet and restored the original policy. The combined policy and marker checks passed 1,014 cases. Repeat the policy transition with live speech before marking the live case fixed. An offline enumeration checked 104,208 normal and inhibited markers, 1,002 spectator encodings and seven boundary or foreign values.
+
+**Two sets in one vehicle.** Two real occupants of an M1025 test installation used validated key reports without microphone audio. The primary 5 W set watched 48 and 32 MHz. An independent 25 W set also listened on 32 MHz. On the remote seat, half duplex closed both primary dials and left the other set open. A switch to the auxiliary without an explicit release reversed the masks. With opposite operators on separate sets, each saw the other set busy. Normal release and a missed release checked at 2.75 s both cleared the state. Full duplex retained physical key state with every receive mask open. A separate wired message delivered once. The test restored the original policy, vehicle and handheld setup. Simultaneous operation of the *same* transmitter still needs arbitration.
+
+**Capture and power.** Synthetic paths used production ranking, receiver and control code. Across 980 cases all 824 unambiguous winners matched independent calculations. Reversing order preserved the result. Worst aggregate C/I difference was 0.000013 dB, worst quality difference 0.00000056. Two competitors 6 dB below the caller gave 2.990 dB total C/I. Two, three and four equal signals gave 0.232, 0.100 and 0.053 quality in this fixture. In 480 handoff samples an advantage under 2 dB held the incumbent until it expired in the fixture. A sustained 2 to under 6 dB reversal took 75 ms and a 6 dB reversal was immediate. The hold time is a gameplay choice. No physical time constant was measured.
+
+**Debugging.** A synthetic panel replay used −85 dBm wanted, −89 dBm decoded and −91 dBm anonymous. The lead was 4.00 dB, aggregate C/I 1.876 dB and quality 0.284. The panel's LIVE tag means its sampled state was fresh. The signal levels were injected. The trace exported 128 rows of 22 numeric fields without player identity or frequency. Hardware V15 exported 138 unique columns and five rows. The path and history checks exported 184 rows × 51 fields and four rows × 16 fields.
+
+**Timing.** Paired ABBA batches on the Workbench host isolated the processing after ranking. Each case had 65,536 iterations per arm. Zero, one and three decoded rivals changed from 0.259 to 0.580, 0.473 to 0.855 and 0.656 to 1.328 µs per evaluation. Three decoded plus eight anonymous changed from 1.679 to 3.052 µs, an increase of 1.373 µs with a 95% interval of 1.19–1.56. No networking, mixer, voice decoding, terrain or server queue times are included. Use the [interval recorder](RADIO-PROPAGATION.md#live-server-benchmark) on a populated server.
+
+### FM receiver reference checks
+
+A script replayed 819 receiver combinations in Workbench. Seven presets × three carrier-to-noise ratios × 39 interference conditions covered C/I from −12 to +25 dB and a quiet channel. SINAD differed by at most 0.000053 dB from independent arithmetic. The three noise fractions summed to one when valid. This verifies implementation consistency. The measurements below test the model itself.
+
+| Published bench | Measurement | Initial curve | Reading |
+| --- | --- | --- | --- |
+| [NTIA 79-27, Tables 1–2](https://its.ntia.gov/publications/download/79-27_ocr.pdf#page=19) | For 12 dB SINAD, nine strong-signal cases needed 2–8.5 dB of carrier over the sum of interferers. At 20 dB C/I they measured 24–30 dB SINAD. | With the interference term alone, 5.72 dB required and 26.01 dB SINAD. Mean absolute errors 1.81 and 2.17 dB. | One 171.8 MHz receiver with a 10.1 kHz IF, −80 dBm wanted, 1 kHz wanted and 400 Hz interfering tones, 1/3/5 kHz deviation, one to three unwanted carriers. No 171.8 MHz hardware was inferred. |
+| [NTIA 99-358, §4 and Table 3](https://its.ntia.gov/publications/download/99-358_ocr.pdf#page=20) | Analog into analog at sensitivity +3 dB needed 4.5–5.5 dB C/I in nine cases. The table measures unwanted relative to sensitivity, so subtract its signed entry from 3 dB. | 6.72–8.73 dB, mean error +2.62 dB. | Too pessimistic near threshold. Use the 12.5 and 25 kHz presets and an interpolated middle bandwidth for comparison only. The test radio and our hardware differ. |
+
+These checks use the reports' SINAD criteria. Neither establishes a universal capture ratio, a speech intelligibility score, or the behavior of a digital decoder. The [ETSI limit](RADIO-PHYSICS.md#multiple-transmitters) constrains a starting point. Keep strong and near-sensitivity results separate when testing changes.
+
+### Terrain measurements and wave checks
+
+26 December 2026. Compare **excess transmission loss in dB above free space** on matched terrain profiles. The [NTIA legacy archive](https://its.ntia.gov/data/legacy-radio-propagation-data) includes [Colorado measurements](https://its.ntia.gov/publications/download/IER_38-ITSA_38.pdf#page=20) and the [Ohio study](https://its.ntia.gov/publications/details?pub=2006). Use vertical polarization at 49.70 and 72 MHz, over 1 through 20 km and at most 5% discrepancy between recorded and profile distance. Keep the five one-sided limits separate. The available profiles do not resolve every tree, wall, terminal or antenna pattern.
+
+| Region | Observations | Previous mean absolute error | Revised error | What changed |
+| --- | ---: | ---: | ---: | --- |
+| Plains | 84 | 19.65 dB | 8.07 dB | Much less optimistic. A flat baseline reached 6.74 dB here. |
+| Mountains | 32 | 13.20 dB | 12.60 dB | Too few independent sites to establish improvement. |
+| Ohio | 133 | 7.84 dB | 7.31 dB | Initial geographic holdout. The paired interval for improvement crosses zero. Bias changed from −3.25 to +4.10 dB. |
+| All | 249 at 125 sites | 12.51 dB | 8.24 dB | Site bootstrap 95% interval for improvement 2.94–5.62 dB. Bias −0.82 dB. The 90th percentile absolute error is 17.39 dB. |
+
+The frozen candidate scored 8.28 dB overall. Later checks reused the holdout, so the final figure is exploratory. About half the revised predictions were within 6 dB. Three of five censored limits were violated. Interpret a marginal path as uncertain. The Workbench solver and external replay agreed within 0.00043 dB on 2,874 values from 479 profiles.
+
+[NTIA ITM](https://github.com/NTIA/itm) in the comparison configuration gave 16.14 dB mean absolute error with warnings on 172 cases. The official verification cases matched within 0.0048 dB. The [P.1812-8](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1812-8-202509-I!!PDF-E.pdf) diffraction term alone gave 13.94 dB. These numbers describe these inputs and assumptions. They do not rank the complete standards.
+
+**Independent wave check.** A scalar parabolic-equation reference reproduced 18 flat cases within 0.051 dB and eight knife edges within 0.005 dB. On two terrain samples with convergence and slope checks, mean absolute disagreement fell from 3.99 to 3.46 dB across 528 accepted cases and from 4.25 to 3.70 dB across 611. Steep faces and isolated short ridges remain weak points. In a separate triangular obstruction sweep, a correction reduced mean error from 2.04 to 1.36 dB but missed one held-out path by 19.40 dB. Keep it out of gameplay. See [ITU-R P.1145](https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-P.1145-1990-PDF-E.pdf#page=5) for the terrain and wave mechanisms.
+
+**Map and continuity.** The Workbench Coverage panel at Lacourt predicted 260 of 624 cells open in the 4 km view, against 302 with the earlier model. At TX (4536, 6264), three dry receivers exactly 1 km away at (5336, 5664), (4536, 5264) and (3936, 7064) showed +19.84, +18.41 and −20.07 dB margin at 46 MHz. A 2,940-case reversal sweep differed by at most 0.002 dB. In a 128-segment walking replay, step changes above 3 dB fell from 34 to seven and those above 6 dB from seven to zero. A larger 65,280-step replay still had three above 6 dB, worst 11.07 dB. Do not promise smooth movement through a cliff.
+
+### Terminal exposure
+
+The low antenna comparison is still a **realism failure**. On 124 matched pairs the measured median gain from raising a 0.55–0.60 m antenna to 1.7 m was 2.1 dB (95% interval 0.95–3.65). The model gave 0.58 dB. The separate 101-pair cross-polarization comparison had median discrimination of 12.3 dB. Neither number is a universal crouching penalty. Terrain, local clutter, body loading and antenna orientation can change together.
+
+### Canopy height
+
+Canopy and rooftop relief is a geometric estimate. A map density value gives no exact tree species, building height or material. Apply the height taper to the corresponding end only. In the Workbench doorway replay two 8 s approaches were usable and one was obstructed. Peak additional loss was 5.69 dB against 5.71 dB from a 32-ray comparison. Intermediate samples differed by up to 1.83 dB. The comparison is against more rays in the same scene. Real wall attenuation still needs measurements.
+
+### Moving radios and water
+
+**Seating and motion.** Six vehicles and two control cases gave 20 seat checks. Using a seated 0.7 m handheld reference reduced median vertical error relative to the observed eye from 0.780 to 0.033 m, with 0.106 m worst error. The [mounted radio](RADIO-HARDWARE.md) uses its own installation. The 2,442 packing checks passed. Replaying 18 routes × four stations × 481 samples in Workbench used a 1 W PRC-68 and compared the scheduled updates with a fresh solution every 25 ms. Scripted tracks supplied the motion on game terrain.
+
+- Over 32,708 ordinary samples with a simulated 100 ms report delay, remote prediction had 0.269 dB absolute error at the 95th percentile, worst 3.003 dB. The 21 different gate decisions lay within 0.812 dB of threshold. The streamed comparison had 0.214 dB at the 95th percentile and 28 gate differences within 1.792 dB.
+- Road and air routes had 0.322 and 0.195 dB remote error at the 95th percentile. Over water it fell from 0.857 to 0.416 dB and on the heave track from 1.826 to 0.564 dB. The excluded cliff had 2.355 dB at the 95th percentile and a 5.315 dB peak.
+- In 4,320 path comparisons, desired and interfering solves at the same 64-segment budget agreed within 0.000031 dB with 2,160 cache hits. Changing from 64 to 128 segments produced an ordinary 95th percentile difference of 2.035 dB and a 33.22 dB cliff outlier. Equal formulas alone cannot correct undersampling.
+- In 360 paired timing batches, fresh calculations averaged 202.55 → 198.38 µs and cached 6.47 → 6.34 µs. Retunes rose from 14.84 to 18.58 µs with no new reads. The interval for the increase was 1.30–6.25 µs. Report processing was 10.31 → 10.61 µs. These are microbenchmarks on one host.
+
+**Water.** Use mean surface level for the path and separate antenna immersion. A 1,746-case 1 cm sweep through the wave tolerance at 32, 46 and 68 MHz reduced saltwater gate differences from 24 of 582 to zero and worst loss error from 20.11 to 0.115 dB. Freshwater worst error fell from 4.61 to 0.144 dB. A floating, unoccupied BTR supplied 4,961 physics samples. False submergence of two synthetic high antennas fell from 240 and 74 to zero at the tested report delays. A low handheld remained difficult. In the delay matrix, false wet samples fell from 2,303 to 1,566 and missed wet samples from 1,567 to 1,210. A 500 ms delay missed every onset in that test. Never place a player underwater to calibrate the reference pair.
+
+The 30 MHz land-to-sea gain check improved from 16.40 to 5.51 dB mean absolute disagreement against [NTIA LFMF](https://github.com/NTIA/LFMF). That is the end of the reference's band. A separate [150.0625 MHz ship study](https://engjournal.kics.or.kr/digital-library/35603) with 53 m and 6 m terminals measured a 3.79 path-loss exponent over 0.7–20 km. The model went from 3.59 to 3.50, a regression. Treat the water correction as an approximation with explicit frequency and terminal limits.
+
 ### Radio realism review
 
 25 December 2026, Workbench 1.9.0.42, SliderDistance on Everon. A temporary test addon ran the production signal and receiver code on virtual endpoints. No player moved into water. Results below describe signal calculations and control values. Live audio, network handoff and performance under load are separate checks.
