@@ -43,9 +43,9 @@ class GRAY_Antenna
 	// the length limit while another still improves.
 	static const float REFERENCE_MHZ = 46;
 	protected static const float REFERENCE_CM = 7494.8 / REFERENCE_MHZ;
-	static const float WHIP_LOSS = 7;
-	// Measured gain of a 2.4 m vehicle whip near 46 MHz is -5.8 dBi, Comrod VHF30512DB-HG.
-	static const float RACK_LOSS = 5.8;
+	// Loss of a whip long enough to need no loading coil, on any set or vehicle. Measured gain of a
+	// 2.4 m whip near 46 MHz is -5.8 dBi, Comrod VHF30512DB-HG.
+	static const float WHIP_LOSS = 5.8;
 	// Reserve 0..255 for catalog entries. Other codes are self-contained in
 	// the radio report, including for a transmitter outside body replication.
 	protected static const int CM_BASE = 255;
@@ -155,6 +155,8 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Radiation resistance falls with length squared, while the coil that tunes a short whip grows
+	// and wastes more. Together the loss follows length cubed. See RADIO-PROPAGATION.md#radio-hardware.
 	protected static float Shortfall(int cm)
 	{
 		if (cm >= REFERENCE_CM)
@@ -166,7 +168,7 @@ class GRAY_Antenna
 			s_aShortfall.Resize(Math.Ceil(REFERENCE_CM));
 		}
 		if (s_aShortfall[cm] == 0)
-			s_aShortfall[cm] = 20 * Math.Log10(REFERENCE_CM / cm);
+			s_aShortfall[cm] = 30 * Math.Log10(REFERENCE_CM / cm);
 		return s_aShortfall[cm];
 	}
 
@@ -197,7 +199,7 @@ class GRAY_Antenna
 		float baseLoss = WHIP_LOSS + band;
 		// The raised mount already reduces the low-channel advantage.
 		if (rack || id == GRAY_EAntenna.VEHICLE_WHIP)
-			baseLoss = RACK_LOSS + 0.5 * band;
+			baseLoss = WHIP_LOSS + 0.5 * band;
 		int cm = LENGTH_CM[0];
 		if (id > CM_BASE && id <= CM_BASE + MAX_CM)
 			cm = id - CM_BASE;

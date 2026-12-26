@@ -88,6 +88,27 @@ The EQ-only candidate had the smallest mean absolute spectral difference from NT
 
 **Performance open.** Python and SciPy, 31 warmed runs on one second of mono audio per method. Median / 95th percentile ms were 0.117 / 0.124 for EQ, 0.424 / 0.507 for the light receiver, 1.094 / 1.113 for the weak proxy and 10.196 / 10.288 for detailed FM. No file access, codec process launch, multiplayer, script-control or game mixer cost is included. These are comparative offline measurements. Repeat in Peer Tool before assigning a performance pass.
 
+### Short whips and the loading coil
+
+26 December 2026. Each published range was turned into the antenna loss it implies at 46 MHz over flat ground. Shared rules of the form `C + slope × log10(quarter wave / length)` were then compared over seven whips.
+
+| Rule | RMS error per whip | Range against published |
+| --- | ---: | ---: |
+| 7 dB, slope 20 (before) | 4.6 dB | 0.83 to 2.28 |
+| 5.8 dB measured, slope 20 | 5.3 dB | 0.91 to 2.61 |
+| 5.8 dB measured, slope 25 | 3.4 dB | 0.90 to 1.89 |
+| **5.8 dB measured, slope 30** | **2.4 dB** | **0.79 to 1.47** |
+| 5.8 dB measured, slope 35 | 3.3 dB | 0.43 to 1.21 |
+
+- **Why 30.** Radiation resistance falls with length squared and coil loss rises as length falls, which together give length cubed. The slope was not free to take any value, but the same ranges also favor it, so they are not an independent proof.
+- **Outside check.** The [Comrod APX05](https://www.comrod.com/wp-content/uploads/APX05.pdf) 0.5 m whip has a plotted gain from 30 to 54 MHz. Slope 30 fits its shape best of 20, 25 and 30, with 1.2 dB error against 1.7 for 20. Its absolute gain is about 8 to 12 dB better than ours. It is a modern matched whip with no stated body or test mount.
+- **Against it.** Direct pairs of whips on one set suggest a gentler slope: 14.5 dB for the PRC-68 against 20.3 here, 4.4 for the PRC-77 against 7.6, and about 9 on the RF-10 gain curves against 14.3. The RF-10 range pair suggests more than 14.
+- **Tried and dropped.** A fuller wire model with case size, coil quality and body resistance reached 2.4 dB at best with three fitted numbers.
+
+**In game.** Debug and normal builds gave identical results. Six made-up radios from 100 mW with a 20 cm whip to 50 W with 250 cm opened from 0.3 to 17.9 km without any radio-specific setting. A custom length matches a catalog whip of the same length. The channel spread stays within 2.0 dB from 30 to 76 MHz. No live call.
+
+The [channel sweep](#antenna-channel-sweep) below used the earlier 7 dB and slope 20.
+
 ### Antenna channel sweep
 
 26 December 2026, offline comparison against `1a61cd2`. [Current rule and settings](RADIO-PROPAGATION.md#radio-hardware). The lab script `SliderPropagationLab/Isolation/antenna-sweep.cjs` translated the Enforce calculation bodies to JavaScript and used double precision. The inputs were level average ground, rural noise, identical sets at both ends, 1.5 m portables and a 2.6 m rack. The table excludes terrain obstacles, native delivery, weather and voice processing.

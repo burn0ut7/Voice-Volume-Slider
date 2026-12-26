@@ -87,35 +87,35 @@ A listener uses the replicated body whenever available. Otherwise it advances th
 
 **Whips** — Pick a whip for the radio and its installation. A longer whip keeps the same advantage over a shorter one as the operator retunes, up to the length and loss limits. The operator never has to retune a whip.
 
-Rate the length once at 46 MHz, the calibration point in the table below. The length penalty is `max(0, 20 log10(162.93 / length_cm))` dB. Past about 163 cm, adding length gives no further gain. Add 7 dB for a portable or 5.8 dB for an external rack.
+Rate the length once at 46 MHz, the calibration point in the table below. The loss is `5.8 + max(0, 30 log10(162.93 / length_cm))` dB, for portables and racks alike. Past about 163 cm, adding length gives no further gain.
 
 A [channel sweep](RADIO-EXPERIMENTS.md#antenna-channel-sweep) showed that using just those fixed values made low channels much stronger on flat ground. To keep ordinary calls consistent, add `15 log10(46 / f)` dB per portable whip and half that on rack whips. Here `f` is MHz limited to 30–76 for this correction alone. The whip estimate stops at 40 dB loss. A deliberately horizontal whip costs another 12.09 dB. Crouching and going prone only lower the antenna.
 
 These are gameplay approximations. The path, terrain, noise and interference still use the tuned channel. The diagnostic **Antenna match** control remains an isolated experiment. Live hardware and the CSV show each terminal’s applied loss, including the correction. Compare margin over squelch when judging a retune.
 
-The 7 dB portable fit is shared by all carried sets. It covers the soldier's body and the small metal case standing in for a ground. Four published ranges need 5.9 to 7.9 dB (PRC-77 with each whip, RF-10, R-148). As a separate check, the [Comrod VHF30512DB-HG](https://www.comrod.com/wp-content/uploads/VHF30512DB-HG.pdf) datasheet plots about -5.8 dBi near 46 MHz for a 2.38 m vehicle whip. Racks use that figure. A carried whip should be a little worse.
+No loss is set per radio. The 5.8 dB is measured: the [Comrod VHF30512DB-HG](https://www.comrod.com/wp-content/uploads/VHF30512DB-HG.pdf) datasheet plots about -5.8 dBi near 46 MHz for a 2.38 m whip. The 30 is physics: a short whip's radiation resistance falls with length squared, and the coil that tunes it grows as it shortens and wastes more. A new or made-up radio needs only its power, whip length and receiver figures. See [the comparison](RADIO-EXPERIMENTS.md#short-whips-and-the-loading-coil).
 
 | Set and whip, 46 MHz, flat ground | Power | Loss per end | Opens to | Published |
 | --- | ---: | ---: | ---: | ---: |
-| PRC-68, 0.71 m | 1 W | 14.2 dB | 3.0 km | 1.6 km |
-| PRC-68, 0.15 m | 1 W | 27.7 dB | 0.7 km | 0.3 km |
-| PRC-77, 0.91 m | 2 W | 12.1 dB | 4.4 km | 4.8 km on the PRC-25 |
-| PRC-77, 2.88 m | 2 W | 7.0 dB | 6.7 km | 8 km on the PRC-25 |
-| R-148, 1.5 m | 1 W | 7.7 dB | 6.3 km | at least 6 km, average relief and woods |
-| RF-10, 1.5 m | 1 W | 7.7 dB | 5.4 km | 5 km, moderately hilly and wooded |
-| RF-10, 0.5 m | 1 W | 17.3 dB | 2.2 km | about 1 km |
-| R-107M, 1.5 m | 5 W | 7.7 dB | 9.5 km | [Manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) lists several installations. The 6 km figure is for a shielded vehicle. |
+| PRC-68, 0.71 m | 1 W | 16.6 dB | 2.4 km | 1.6 km |
+| PRC-68, 0.15 m | 1 W | 36.9 dB | 0.24 km | 0.3 km |
+| PRC-77, 0.91 m | 2 W | 13.4 dB | 3.9 km | 4.8 km on the PRC-25 |
+| PRC-77, 2.88 m | 2 W | 5.8 dB | 7.3 km | 8 km on the PRC-25 |
+| R-148, 1.5 m | 1 W | 6.9 dB | 6.9 km | at least 6 km, average relief and woods |
+| RF-10, 1.5 m | 1 W | 6.9 dB | 5.7 km | 5 km, moderately hilly and wooded |
+| RF-10, 0.5 m | 1 W | 21.2 dB | 1.4 km | about 1 km |
+| R-107M, 1.5 m | 5 W | 6.9 dB | 10.3 km | [Manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) lists several installations. The 6 km figure is for a shielded vehicle. |
 
-**Open** — The three shortest whips reach about twice their published range. Losses in a loading coil would make short whips worse than this rule, but that steeper rule leaves the PRC-77 tape well short. The gentler rule is kept because radios should err generous. None of this is a field measurement.
+**Open** — Every set lands between 0.8 and 1.5 times its published range. The PRC-68 tape is the most generous and the PRC-77 tape and PRC-68 stub are short by about a fifth. None of this is a field measurement.
 
 **Share of calls that open on Everon**, both standing, 46 MHz, 300 random land pairs per distance in the Three ridges model:
 
 | Distance | PRC-68 | PRC-77 | R-148 | R-107M | RF-10 |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 500 m | 99% | 99% | 100% | 100% | 99% |
-| 1 km | 77% | 87% | 96% | 99% | 92% |
-| 2 km | 46% | 62% | 72% | 83% | 68% |
-| 3 km | 35% | 47% | 55% | 67% | 52% |
+| 500 m | 98% | 99% | 100% | 100% | 100% |
+| 1 km | 69% | 83% | 97% | 99% | 94% |
+| 2 km | 38% | 56% | 75% | 85% | 70% |
+| 3 km | 30% | 42% | 59% | 69% | 52% |
 
 **Readable range by place**, 25 December 2026, before all sets shared one whip rule. Every set now reaches further. Readable means 10 dB SINAD, or the set's own squelch level. The PRC-77, RF-10 and PRC-68 stop there anyway.
 
@@ -166,9 +166,9 @@ For example, a custom manpack can use PRC77 electronics, **PowerMW 3500**, **Low
 
 **Antenna model** — [ACRE2](https://acre2.idi-systems.com/wiki/user/basic-concepts) lists feed types and compatible devices, and describes frequency-dependent gain patterns. Its guide says the attached antennas are fixed. Here the catalog allows a compatible swap. Effective terminal loss includes the existing carried-radio calibration. Apply it once at each end. Incoming interference, town noise, atmospheric noise and lightning pass through the selected receiving antenna too. Transmit power has no effect on the receiver noise floor.
 
-- [PRC-68 reference](https://www.prc68.com/I/PRC68.shtml) gives 300 m short and 1.6 km long. On the 40 dB/decade ground wave, splitting the difference equally gives `20 × log10(1600 / 300) = 14.54 dB` more loss per short antenna. The shared rule gives 13.5 dB.
-- The [PRC-77 guide](https://auscadet.wordpress.com/wp-content/uploads/2013/11/cadet-instructors-handbook-radio-set-an-prc-77-2007.pdf#page=7) lists both whips. The [AT-271](https://www.prc68.com/I/AT271.shtml) is 2.88 m without its base. The [PRC-25 planning distances](https://www.n6cc.com/prc-25-radio/) with these two whips are 3 and 5 miles. That ratio means `20 × log10(5 / 3) = 4.44 dB` between them. The shared rule gives 5.1 dB. Antenna length does not also raise the terrain sample.
-- [RF-10 technical description, §§299–303 and Fig. 54](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) gives two gain curves. Its short whip is about 9 dB worse than the long one at 46 MHz. The shared rule gives 9.5 dB. The [operating instructions](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=23) give about 1 and 5 km. Check both against field data.
+- [PRC-68 reference](https://www.prc68.com/I/PRC68.shtml) gives 300 m short and 1.6 km long. On the 40 dB/decade ground wave, splitting the difference equally gives `20 × log10(1600 / 300) = 14.54 dB` more loss per short antenna. The shared rule gives 20.3 dB.
+- The [PRC-77 guide](https://auscadet.wordpress.com/wp-content/uploads/2013/11/cadet-instructors-handbook-radio-set-an-prc-77-2007.pdf#page=7) lists both whips. The [AT-271](https://www.prc68.com/I/AT271.shtml) is 2.88 m without its base. The [PRC-25 planning distances](https://www.n6cc.com/prc-25-radio/) with these two whips are 3 and 5 miles. That ratio means `20 × log10(5 / 3) = 4.44 dB` between them. The shared rule gives 7.6 dB. Antenna length does not also raise the terrain sample.
+- [RF-10 technical description, §§299–303 and Fig. 54](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) gives two gain curves. Its short whip is about 9 dB worse than the long one at 46 MHz. The shared rule gives 14.3 dB. The [operating instructions](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=23) give about 1 and 5 km. Check both against field data.
 - [R-107M power settings](https://excitapolonia.pl/en/museum-of-technics/technika-wojskowa/department_communications/r107m) and [manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) distinguish the carried whip from a static installation. Keep the latter for a deployment feature.
 
 #### Choosing a radio and antenna
@@ -205,10 +205,10 @@ Share of calls that open between two PRC-68s on the same 300 Everon pairs per di
 
 | Distance | 1 | 0.5 | 0 |
 | ---: | ---: | ---: | ---: |
-| 500 m | 99% | 100% | 100% |
-| 1 km | 77% | 99% | 100% |
-| 2 km | 46% | 80% | 100% |
-| 3 km | 35% | 68% | at least 93% |
+| 500 m | 98% | 100% | 100% |
+| 1 km | 69% | 94% | 100% |
+| 2 km | 38% | 73% | 100% |
+| 3 km | 30% | 57% | at least 93% |
 
 #### Vehicle loss setting
 
@@ -228,10 +228,10 @@ Calls that stay readable (quality 0.3 or better) between two standing PRC-68s at
 
 | Distance | Outside | 27 dB | 67 dB |
 |---:|---:|---:|---:|
-| 100 m | 100% | 100% | 0% |
-| 250 m | 100% | 94% | 0% |
-| 500 m | 99% | 48% | 0% |
-| 1,000 m | 77% | 17% | 0% |
+| 100 m | 100% | 99% | 0% |
+| 250 m | 100% | 86% | 0% |
+| 500 m | 98% | 33% | 0% |
+| 1,000 m | 70% | 11% | 0% |
 
 Vehicle racks lose nothing in either mode.
 
