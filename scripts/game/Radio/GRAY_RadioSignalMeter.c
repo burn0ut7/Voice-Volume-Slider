@@ -133,6 +133,16 @@ class GRAY_RadioSignalBus
 		return true;
 	}
 
+#ifdef ENABLE_DIAG
+	// The last successful writes include the input pad and coalescing. They
+	// are distinct from the desired envelope and from measured audio samples.
+	void LastGains(out float voice, out float noise)
+	{
+		voice = m_aValue[0];
+		noise = m_aValue[1];
+	}
+#endif
+
 	//------------------------------------------------------------------------------------------------
 	// Always clear the three external mixes on first use, after the trial
 	// and on teardown. No extra graph calls for steady legacy treatments.

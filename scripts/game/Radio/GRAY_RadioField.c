@@ -358,6 +358,9 @@ class GRAY_FieldLink
 class GRAY_RadioField
 {
 	static const int LIMIT = 4;
+	// A route can remain ambiguous after a particular voice has gone quiet.
+	static const int RELEASE_MS = 70;
+	static const int ROUTE_MS = 150;
 	// How long a call may wait silently for its sender's position, in ms.
 	static const int GRACE = 750;
 	ref array<ref GRAY_FieldLink> Links = {};
@@ -374,6 +377,7 @@ class GRAY_RadioField
 	protected bool m_Quiet;
 	protected bool m_Error;
 	protected float m_Plain;
+	protected int m_iVoiceWindow = ROUTE_MS;
 	protected float m_Retry;
 	protected bool m_Late;
 	// Senders whose position never arrived. Their speech is not held back again.
@@ -410,6 +414,8 @@ class GRAY_RadioField
 	// Open the radio untreated. Only for voices this field cannot judge.
 	void Clear()
 	{
+		m_iChallenger = 0;
+		Held = false;
 		if ((m_On || m_Quiet) && !m_Bus.Restore())
 			m_Error = true;
 		m_On = false;
@@ -422,6 +428,8 @@ class GRAY_RadioField
 	// sees it, so an open bus would let the start and tail of a dead call through.
 	void Hush()
 	{
+		m_iChallenger = 0;
+		Held = false;
 		if (m_Error)
 			return;
 		if (!m_Quiet && !m_Bus.Mute())
@@ -471,9 +479,9 @@ class GRAY_RadioField
 	{
 		if (m_Error)
 			return;
-		m_Plain = now + 150;
+		m_Plain = now + ROUTE_MS;
 		Busy = true;
-		if (m_Quiet)
+		if (m_Quiet || m_On)
 			Clear();
 	}
 
@@ -604,7 +612,7 @@ class GRAY_RadioField
 		entry.Due = 0;
 	}
 
-	protected void Sample(IEntity body, float now)
+	protected void Sample(IEntity body, float now, int window = ROUTE_MS)
 	{
 		float mhz = 46;
 		if (!Links.IsEmpty())
@@ -631,7 +639,7 @@ class GRAY_RadioField
 				row.Detail = detail;
 				row.Due = 0;
 			}
-			if (now - row.Last >= 150 || now < row.Due - early)
+			if (now - row.Last >= window || now < row.Due - early)
 				continue;
 			IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
 			GRAY_HardwareHint hardware;
@@ -683,11 +691,13 @@ class GRAY_RadioField
 	// already silent. Match a current competitor, never other player gains.
 	int CapturePercent(int sender, float direct, int percent, float now)
 	{
-		if (!Collision || !m_Owner || Lead <= 0 || direct > 0 || sender == m_Owner.Sender || now - m_Owner.Last >= 150)
+		if (!Collision || !m_Owner || direct > 0 || sender == m_Owner.Sender || now - m_Owner.Last >= m_iVoiceWindow)
+			return percent;
+		if (Lead <= 0 && Response.Chain != GRAY_RadioResponse.HARDWARE)
 			return percent;
 		foreach (GRAY_FieldLink row : Links)
 		{
-			if (row.Sender != sender || !row.Ready || now - row.Last >= 150 || row.Dial != m_Owner.Dial || row.KHz != m_Owner.KHz)
+			if (row.Sender != sender || !row.Ready || now - row.Last >= m_iVoiceWindow || row.Dial != m_Owner.Dial || row.KHz != m_Owner.KHz)
 				continue;
 			float lead = m_Owner.ReceivedDbm + m_Owner.Real.Power - row.ReceivedDbm - row.Real.Power;
 			float u = Math.Clamp(lead / 12, 0, 1);
@@ -765,7 +775,7 @@ class GRAY_RadioField
 	{
 		if (!Busy || m_Error || now < m_Next)
 			return;
-		m_Next = now + 25;
+		m_Next = now + GRAY_RadioResponse.STEP;
 		int start = System.GetTickCount();
 #ifdef ENABLE_DIAG
 		int before = Meter.Controls;
@@ -785,20 +795,26 @@ class GRAY_RadioField
 				state = 1;
 			else if (m_On)
 				state = 3;
-			Trace.Record(now, this, state, m_iHandoffs);
+			GRAY_VoiceTick tick = Trace.Record(now, this, state, m_iHandoffs);
+			tick.PacketAge = now - m_LastPacket;
+			tick.Intercom = now < m_Plain;
+			tick.ChallengeMs = -1;
+			if (Held && m_iChallenger)
+				tick.ChallengeMs = now - m_fChallengeAt;
+			m_Bus.LastGains(tick.SentVoice, tick.SentNoise);
 		}
 #endif
 	}
 
 	// Runs every control tick, because a fast listener crosses a fade in a tenth of a second.
-	protected void Embellish(IEntity body, float now)
+	protected void Embellish(IEntity body, float now, int window = ROUTE_MS)
 	{
 		bool any = GRAY_RadioRealism.Any() && body;
 		foreach (GRAY_FieldLink row : Links)
 		{
 			if (!any && (row.Real.Total != 0 || row.Real.Power != 0 || row.Real.Ear))
 				row.Real.Reset();
-			if (!body || now - row.Last >= 150)
+			if (!body || now - row.Last >= window)
 				continue;
 			vector tx = row.LastTx;
 			IEntity sender = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
@@ -859,7 +875,7 @@ class GRAY_RadioField
 		Held = false;
 		// The inactive graph now has zero carrier. A new packet re-arms
 		// Busy even if it reuses a row within the overlap window.
-		if (now - m_LastPacket >= 70)
+		if (now - m_LastPacket >= RELEASE_MS)
 		{
 			Meter.Count(0);
 			if (now < m_Plain)
@@ -873,18 +889,36 @@ class GRAY_RadioField
 		}
 		// One shared bus can only process a single receiver and channel.
 		// Check the route once before sampling either endpoint or the terrain.
+		int chain = 0;
+#ifdef ENABLE_DIAG
+		if (m_On)
+			chain = Response.Chain;
+		else
+			chain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
+#endif
+		m_iVoiceWindow = ROUTE_MS;
+		if (chain == GRAY_RadioResponse.HARDWARE)
+			m_iVoiceWindow = RELEASE_MS;
 		GRAY_FieldLink best;
-		bool bypass = now < m_Untracked;
+		GRAY_FieldLink route;
+		bool bypass = now < m_Untracked || now < m_Plain;
 		int active;
 		foreach (GRAY_FieldLink row : Links)
 		{
-			if (now - row.Last >= 150)
+			float age = now - row.Last;
+			if (age >= ROUTE_MS)
+				continue;
+			// Keep the mixed-dial safety window even when a stale sender
+			// no longer contributes power or competes for the receiver.
+			if (!route)
+				route = row;
+			else if (route.Dial != row.Dial || route.KHz != row.KHz)
+				bypass = true;
+			if (age >= m_iVoiceWindow)
 				continue;
 			active++;
 			if (!best)
 				best = row;
-			else if (best.Dial != row.Dial || best.KHz != row.KHz)
-				bypass = true;
 		}
 		Meter.Count(active);
 		Busy = active > 0 || now < m_Untracked || now < m_Plain;
@@ -924,8 +958,8 @@ class GRAY_RadioField
 			GRAY_RadioSky.Update(body.GetWorld(), body.GetOrigin());
 		else
 			GRAY_RadioPath.Bend = GRAY_RadioPath.ORDINARY;
-		Sample(body, now);
-		Embellish(body, now);
+		Sample(body, now, m_iVoiceWindow);
+		Embellish(body, now, m_iVoiceWindow);
 		// Missing geometry has to get a chance to resolve on every eligible tick.
 		float top = best.ReceivedDbm + best.Real.Power;
 		float next = -10000;
@@ -936,7 +970,7 @@ class GRAY_RadioField
 		{
 			foreach (GRAY_FieldLink rival : Links)
 			{
-				if (now - rival.Last >= 150 || rival == best)
+				if (now - rival.Last >= m_iVoiceWindow || rival == best)
 					continue;
 				if (!rival.Ready)
 				{
@@ -956,11 +990,12 @@ class GRAY_RadioField
 		}
 		if (pending)
 		{
+			m_iChallenger = 0;
 			// The sender's position usually follows the first packet by one round trip.
 			// A lost position keeps the last treatment for as long.
 			if (Waiting(pending, now))
 			{
-				if (!m_On)
+				if (!m_On || !m_Owner || now - m_Owner.Last >= m_iVoiceWindow)
 					Hush();
 				return;
 			}
@@ -972,14 +1007,15 @@ class GRAY_RadioField
 		}
 		foreach (GRAY_FieldLink placed : Links)
 		{
-			if (!placed.Ready || now - placed.Last >= 150)
+			if (!placed.Ready || now - placed.Last >= m_iVoiceWindow)
 				continue;
 			placed.Began = now;
 			m_Unplaced.RemoveItem(placed.Sender);
 		}
 		bool sameFM = m_On && m_Owner && !digital && !Response.Digital && Response.Chain == GRAY_RadioResponse.HARDWARE
-			&& m_Owner.Dial == best.Dial && m_Owner.KHz == best.KHz && now - m_Owner.Last < 150;
-		if (sameFM && m_Owner != best && now - m_Owner.Last < 70 && m_Owner.Ready && Response.Open)
+			&& m_Owner.Dial == best.Dial && m_Owner.KHz == best.KHz && now - m_Owner.Last < ROUTE_MS;
+		if (sameFM && m_Owner != best && now - m_Owner.Last < RELEASE_MS && m_Owner.Ready && Response.Open
+			&& m_Owner.ReceivedDbm + m_Owner.Real.Total >= m_Owner.Squelch())
 		{
 			float incumbent = m_Owner.ReceivedDbm + m_Owner.Real.Power;
 			Held = HoldOwner(best, top - incumbent, now);
@@ -997,11 +1033,9 @@ class GRAY_RadioField
 		if (m_Owner != best || !m_On)
 		{
 			m_iChallenger = 0;
-			int chain = 0;
 #ifdef ENABLE_DIAG
 			if (m_On && m_Owner && m_Owner != best)
 				m_iHandoffs++;
-			chain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
 #endif
 			// A capture on the same receiver should not restart its gate attack.
 			if (!sameFM)
@@ -1030,7 +1064,7 @@ class GRAY_RadioField
 			Lead = top - next;
 			foreach (GRAY_FieldLink caller : Links)
 			{
-				if (now - caller.Last >= 150)
+				if (now - caller.Last >= m_iVoiceWindow)
 					continue;
 				if (caller == best)
 					caller.Reception.Lead = Lead;
@@ -1090,11 +1124,6 @@ class GRAY_RadioField
 	}
 
 	//------------------------------------------------------------------------------------------------
-	GRAY_FieldLink Owner()
-	{
-		return m_Owner;
-	}
-
 	void Export(float now)
 	{
 		if (Replication.IsServer())

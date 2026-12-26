@@ -27,6 +27,13 @@ class GRAY_VoiceTick
 	bool Gap;
 	int Run;
 	int Writes;
+	float PacketAge;
+	float OwnerAge;
+	float ChallengeMs;
+	bool Intercom;
+	bool Foreign;
+	float SentVoice;
+	float SentNoise;
 
 	//------------------------------------------------------------------------------------------------
 	string Row(float snapshot)
@@ -35,7 +42,9 @@ class GRAY_VoiceTick
 		line += string.Format(",%1,%2,%3,%4,%5,%6", Chain, Digital, Tx, Rx, Output, Lead);
 		line += string.Format(",%1,%2,%3,%4", Quality, Voice, Noise, Burst);
 		line += string.Format(",%1,%2,%3,%4", Valid, Hiss, Clicks, Rival);
-		return line + string.Format(",%1,%2,%3,%4,%5,%6", Motion, Tilt, Dip, Gap, Run, Writes);
+		line += string.Format(",%1,%2,%3,%4,%5,%6", Motion, Tilt, Dip, Gap, Run, Writes);
+		line += string.Format(",%1,%2,%3,%4,%5", PacketAge, OwnerAge, ChallengeMs, Intercom, Foreign);
+		return line + string.Format(",%1,%2", SentVoice, SentNoise);
 	}
 }
 
@@ -55,12 +64,12 @@ class GRAY_VoiceTrace
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Record(float now, GRAY_RadioField field, int state, int changes)
+	GRAY_VoiceTick Record(float now, GRAY_RadioField field, int state, int changes)
 	{
 		GRAY_VoiceTick tick = m_aTicks[m_iNext];
 		GRAY_RadioResponse voice = field.Response;
 		GRAY_RadioCircuit circuit = voice.Circuit;
-		GRAY_FieldLink owner = field.Owner();
+		GRAY_FieldLink owner = field.Heard();
 		tick.At = now;
 		tick.State = state;
 		tick.Active = field.Meter.Active;
@@ -72,9 +81,13 @@ class GRAY_VoiceTrace
 		tick.Rx = GRAY_RadioHardware.UNKNOWN;
 		tick.Output = circuit.Output;
 		tick.Lead = GRAY_LinkReport.ALONE;
+		tick.OwnerAge = -1;
+		tick.Foreign = false;
 		if (owner)
 		{
 			tick.Lead = owner.Reception.Lead;
+			tick.OwnerAge = now - owner.Last;
+			tick.Foreign = owner.Reception.Foreign;
 			tick.Tx = owner.TxModel;
 			tick.Rx = owner.RxModel;
 		}
@@ -94,6 +107,7 @@ class GRAY_VoiceTrace
 		tick.Writes = field.Meter.Writes;
 		m_iNext = (m_iNext + 1) % CAPACITY;
 		Count = Math.Min(Count + 1, CAPACITY);
+		return tick;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -101,13 +115,13 @@ class GRAY_VoiceTrace
 	{
 		if (!Count)
 			return true;
-		string path = "$profile:RadioVoiceTraceV1.csv";
+		string path = "$profile:RadioVoiceTraceV2.csv";
 		bool header = !FileIO.FileExists(path);
 		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
 		if (!file)
 			return false;
 		if (header)
-			file.WriteLine("snapshot_ms,world_ms,state,active,handoffs,held,chain,digital,tx_model,rx_model,output,lead_db,q,voice,noise,burst_gain,parts_valid,hiss_share,click_share,rival_share,motion,noise_tilt,dip,gap,loss_run,writes");
+			file.WriteLine("snapshot_ms,world_ms,state,active,handoffs,held,chain,digital,tx_model,rx_model,output,lead_db,q,voice,noise,burst_gain,parts_valid,hiss_share,click_share,rival_share,motion,noise_tilt,dip,gap,loss_run,writes,packet_age_ms,owner_age_ms,challenge_ms,intercom,foreign_rival,sent_voice,sent_noise");
 		for (int i = 0; i < Count; i++)
 		{
 			int index = (m_iNext + CAPACITY - Count + i) % CAPACITY;

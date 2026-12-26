@@ -135,7 +135,7 @@ class GRAY_RadioPlot
 		Text(18, 12, "RADIO   /   LIVE HARDWARE", GOLD, 17, 1);
 		GRAY_FieldLink row;
 		if (field)
-			row = field.Owner();
+			row = field.Heard();
 		if (field && !row)
 		{
 			foreach (GRAY_FieldLink link : field.Links)
@@ -150,7 +150,7 @@ class GRAY_RadioPlot
 		{
 			float age = now - row.Last;
 			string state = "LIVE";
-			if (age >= 70)
+			if (age >= GRAY_RadioField.RELEASE_MS)
 				state = "LAST";
 			Text(317, 12, string.Format("%1   %2 ms", state, Math.Round(age)), BLUE);
 			Text(18, 44, string.Format("TX %1    %2 mW    /    RX %3    %4 MHz", GRAY_RadioHardware.Label(row.TxModel), row.PowerMW, GRAY_RadioHardware.Label(row.RxModel), row.KHz * 0.001));
@@ -186,7 +186,7 @@ class GRAY_RadioPlot
 				GRAY_RadioResponse voice = field.Response;
 				GRAY_RadioCircuit circuit = voice.Circuit;
 				string gate = voice.State();
-				if (!field.Owner())
+				if (!field.Heard())
 					gate = "Last";
 				else if (field.Held)
 					gate = "Holding";
