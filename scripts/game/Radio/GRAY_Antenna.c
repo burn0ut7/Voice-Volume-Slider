@@ -98,7 +98,7 @@ class GRAY_Antenna
 	};
 	// Zero length means the catalog supplies a response instead of the whip estimate.
 	protected static const ref array<int> LENGTH_CM = {
-		71, 71, 15, 91, 288, 150, 150, 150, 50, 300, 100, 40, 100, 123,
+		71, 71, 15, 91, 288, 150, 150, 0, 0, 300, 100, 40, 100, 123,
 		0, 0, 0, 0, 0, 122, 265, 320, 0, 0, 0, 147, 0, 0, 0, 0, 0
 	};
 	protected static ref array<float> s_aShortfall;
@@ -230,11 +230,32 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// RF-10 technical description, fig. 54. Loss against the same reference
+	// dipole at 44..54 MHz in 2 MHz steps. Calibrate only the differences,
+	// retaining the game's 1.5 m whip reference at 46 MHz.
+	protected static const float RF10_ROD[6] = {3.4, 3.0, 2.5, 2.8, 3.6, 4.9};
+	protected static const float RF10_LOADED[6] = {16, 13.3, 9.4, 10, 11.1, 13.3};
+
+	//------------------------------------------------------------------------------------------------
+	protected static float RF10Loss(float mhz, bool shortened)
+	{
+		float step = Math.Clamp((mhz - 44) * 0.5, 0, 5);
+		int i = Math.Min(Math.Floor(step), 4);
+		float datum = WHIP_LOSS + Shortfall(150) - RF10_ROD[1];
+		if (shortened)
+			return datum + Math.Lerp(RF10_LOADED[i], RF10_LOADED[i + 1], step - i);
+		return datum + Math.Lerp(RF10_ROD[i], RF10_ROD[i + 1], step - i);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Net assembly response. No extra length or band term.
 	protected static float MatchedLoss(int id, float mhz)
 	{
 		switch (id)
 		{
+			case GRAY_EAntenna.RF10_LONG:
+			case GRAY_EAntenna.RF10_SHORT:
+				return RF10Loss(mhz, id == GRAY_EAntenna.RF10_SHORT);
 			// The R-123M manual, table 1, gives relative planning ranges.
 			// Use 20 log10(4 / metres) per end, precomputed. The 0 dBi datum
 			// and emergency wire are effective fits, not measured antenna gains.

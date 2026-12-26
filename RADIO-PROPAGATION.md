@@ -119,7 +119,7 @@ The ordinary whip calculation uses the [Comrod VHF30512DB-HG](https://www.comrod
 | PRC-77, 2.88 m | 2 W | 5.8 dB | 7.3 km | 8 km |
 | R-148, 1.5 m | 1 W | 6.9 dB | 5.9 km | at least 6 km, average relief and woods |
 | RF-10, 1.5 m | 1 W | 6.9 dB | 5.7 km | 5 km, moderately hilly and wooded |
-| RF-10, 0.5 m | 1 W | 21.2 dB | 1.4 km | about 1 km |
+| RF-10, 0.5 m | 1 W | 17.2 dB | 2.2 km | about 1 km, moderately hilly and wooded |
 | R-107M, 1.5 m | 5 W | 6.9 dB | 10.3 km | [Manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) lists several installations. The 6 km figure is for a shielded vehicle. |
 
 **Open** — Every set lands between 0.8 and 1.5 times its published range. The PRC-68 tape is the most generous and the PRC-77 tape and PRC-68 stub are short by about a fifth. None of this is a field measurement.
@@ -187,7 +187,7 @@ For example, a custom manpack can use PRC77 electronics, **PowerMW 3500**, **Low
 
 - [PRC-68 reference](https://www.prc68.com/I/PRC68.shtml) gives 300 m short and 1.6 km long. On the 40 dB/decade ground wave, splitting the difference equally gives `20 × log10(1600 / 300) = 14.54 dB` more loss per short antenna. The shared rule gives 20.3 dB.
 - The [PRC-77 guide](https://auscadet.wordpress.com/wp-content/uploads/2013/11/cadet-instructors-handbook-radio-set-an-prc-77-2007.pdf#page=7) lists both whips. The [AT-271](https://www.prc68.com/I/AT271.shtml) is 2.88 m without its base. The [PRC-25 planning distances](https://www.n6cc.com/prc-25-radio/) with these two whips are 3 and 5 miles. That ratio means `20 × log10(5 / 3) = 4.44 dB` between them. The shared rule gives 7.6 dB. Antenna length does not also raise the terrain sample.
-- [RF-10 technical description, §§299–303 and Fig. 54](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) gives two gain curves. Its short whip is about 9 dB worse than the long one at 46 MHz. The shared rule gives 14.3 dB. The [operating instructions](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=23) give about 1 and 5 km. Check both against field data.
+- [RF-10 technical description, §§299–304, figs. 53–54](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) gives gains relative to a reference dipole. The short whip loses 10.3 dB relative to the long one at 46 MHz. The [six-point curves](RADIO-EXPERIMENTS.md#rf-10-whips) replace the generic length and channel corrections on this pair. The [operating instructions](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=4) give about 1 and 5 km in moderately wooded terrain. Field validation remains open.
 - [R-107M power settings](https://excitapolonia.pl/en/museum-of-technics/technika-wojskowa/department_communications/r107m) and [manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) distinguish the carried whip from a static installation. Keep the latter for a deployment feature.
 
 #### Choosing a radio and antenna
