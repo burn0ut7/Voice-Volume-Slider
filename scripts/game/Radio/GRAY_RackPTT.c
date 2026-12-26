@@ -5,6 +5,12 @@ class GRAY_RackPTT
 {
 	protected ref array<SCR_PlayerController> m_Users = {};
 	protected float m_NextExpiry;
+	protected int m_iSlot;
+
+	void GRAY_RackPTT(int slot = 0)
+	{
+		m_iSlot = slot;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void Connect(SCR_PlayerController owner)
@@ -18,7 +24,7 @@ class GRAY_RackPTT
 	void Disconnect(SCR_PlayerController owner)
 	{
 		m_Users.RemoveItem(owner);
-		owner.GRAY_RackBusy(false);
+		owner.GRAY_RackBusy(false, m_iSlot);
 		Refresh(GetGame().GetWorld().GetWorldTime());
 	}
 
@@ -27,6 +33,13 @@ class GRAY_RackPTT
 	{
 		if (m_NextExpiry > 0 && now >= m_NextExpiry)
 			Refresh(now);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Keyed(float now)
+	{
+		Expire(now);
+		return now < m_NextExpiry;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -43,7 +56,7 @@ class GRAY_RackPTT
 				m_Users.Remove(i);
 				continue;
 			}
-			float until = crew.GRAY_RackUntil(this);
+			float until = crew.GRAY_RackUntil(this, m_iSlot);
 			if (until <= now)
 				continue;
 			if (first)
@@ -54,7 +67,7 @@ class GRAY_RackPTT
 		}
 		// Local key-up is immediate. Do not reflect our own delayed key back.
 		foreach (SCR_PlayerController other : m_Users)
-			other.GRAY_RackBusy(multiple || (first && other != first));
+			other.GRAY_RackBusy(multiple || (first && other != first), m_iSlot);
 	}
 
 	// The report and release hooks precede the vehicle controller extension.

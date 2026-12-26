@@ -466,7 +466,11 @@ modded class SCR_PlayerController
 			return;
 		// Reuse the existing validated capture report and key-up. No new
 		// press RPC, and no monitoring for direct or spectator speech.
-		bool keyDown = m_GRAYMonitorTx != dial || m_iGRAYMonitorKHz != freq || now >= m_fGRAYMonitorUntil;
+		// A valid change of set or tuning supersedes the old report, even
+		// when an explicit key-up has not reached the server yet.
+		if (m_GRAYMonitorTx && (m_GRAYMonitorTx != dial || m_iGRAYMonitorKHz != freq))
+			GRAY_RivalReport.End(this);
+		bool keyDown = !m_GRAYMonitorTx || now >= m_fGRAYMonitorUntil;
 		m_GRAYMonitorTx = dial;
 		m_iGRAYMonitorKHz = freq;
 		m_fGRAYMonitorUntil = now + GRAY_Rival.LIFE;

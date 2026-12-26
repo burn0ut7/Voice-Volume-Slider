@@ -1,8 +1,9 @@
-// Resolve the station and the validated transmitter on the final controller.
+// The station owns the physical transmitters. A wearer has separate radio
+// endpoints for the two sets and a wired intercom outside this policy.
 modded class SCR_PlayerController
 {
-	// Only the wearer learns that another crew member keyed this endpoint.
-	// Bind it to the issued radio so a late update cannot close a new rack.
+	// Only the wearer learns that another crew member keyed a set. Use the
+	// wearer's own endpoint ID so a late update cannot close a new rack.
 	[RplProp(condition: RplCondition.OwnerOnly, onRplName: "GRAY_RackChanged")]
 	protected RplId m_GRAYBusyRack = RplId.Invalid();
 
@@ -10,29 +11,44 @@ modded class SCR_PlayerController
 	protected RplId m_GRAYBusyAuxRack = RplId.Invalid();
 
 	//------------------------------------------------------------------------------------------------
-	float GRAY_RackUntil(GRAY_RackPTT station)
+	float GRAY_RackUntil(GRAY_RackPTT transmitter, int slot = 0)
 	{
-		if (!m_GRAYStation || station != m_GRAYStation.RackPTT || !m_GRAYRack || !m_GRAYRack.IsPowered()
-			|| !m_GRAYMonitorTx || m_GRAYMonitorTx.GetRadio() != m_GRAYRack)
+		if (!m_GRAYStation || !m_GRAYMonitorTx)
+			return 0;
+		BaseRadioComponent radio = GRAY_RackAt(slot);
+		if (!radio || !radio.IsPowered() || m_GRAYMonitorTx.GetRadio() != radio)
+			return 0;
+		GRAY_RackUnit unit = m_GRAYStation.Unit(slot);
+		if (!unit || unit.RackPTT != transmitter)
 			return 0;
 		return m_fGRAYMonitorUntil;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void GRAY_RackBusy(bool busy)
+	void GRAY_RackBusy(bool busy, int slot = 0)
 	{
 		if (!Replication.IsServer())
 			return;
 		RplId id = RplId.Invalid();
-		if (busy && m_GRAYRack && m_GRAYRack.IsPowered())
+		BaseRadioComponent radio = GRAY_RackAt(slot);
+		if (busy && radio && radio.IsPowered() && radio.GetOwner())
 		{
-			RplComponent node = RplComponent.Cast(m_GRAYRack.GetOwner().FindComponent(RplComponent));
+			RplComponent node = RplComponent.Cast(radio.GetOwner().FindComponent(RplComponent));
 			if (node)
 				id = node.Id();
 		}
-		if (id == m_GRAYBusyRack)
-			return;
-		m_GRAYBusyRack = id;
+		if (slot == 0)
+		{
+			if (id == m_GRAYBusyRack)
+				return;
+			m_GRAYBusyRack = id;
+		}
+		else
+		{
+			if (id == m_GRAYBusyAuxRack)
+				return;
+			m_GRAYBusyAuxRack = id;
+		}
 		Replication.BumpMe();
 		GRAY_RackChanged();
 	}
@@ -71,7 +87,18 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	void GRAY_RackSignal(BaseTransceiver tx)
 	{
-		if (m_GRAYStation && m_GRAYStation.RackPTT && m_GRAYRack && tx.GetRadio() == m_GRAYRack)
-			m_GRAYStation.RackPTT.Refresh(GetGame().GetWorld().GetWorldTime());
+		if (!m_GRAYStation || !tx || !tx.GetRadio())
+			return;
+		BaseRadioComponent radio = tx.GetRadio();
+		int slot;
+		if (radio != GRAY_RackAt(0))
+		{
+			if (radio != GRAY_RackAt(1))
+				return;
+			slot = 1;
+		}
+		GRAY_RackUnit unit = m_GRAYStation.Unit(slot);
+		if (unit && unit.RackPTT)
+			unit.RackPTT.Refresh(GetGame().GetWorld().GetWorldTime());
 	}
 }

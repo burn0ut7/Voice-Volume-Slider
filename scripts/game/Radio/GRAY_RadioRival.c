@@ -115,6 +115,13 @@ class GRAY_RivalReport
 	bool Rack;
 	vector Position;
 
+	// Retire the previous carrier and its crew indication when a validated
+	// report changes radio or channel before the old release arrives.
+	static void End(SCR_PlayerController sender)
+	{
+		sender.GRAY_ReportRelease();
+	}
+
 	//------------------------------------------------------------------------------------------------
 	void Send(SCR_PlayerController sender, BaseTransceiver source)
 	{
