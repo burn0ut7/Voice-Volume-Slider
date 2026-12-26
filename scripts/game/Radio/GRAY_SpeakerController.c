@@ -150,7 +150,10 @@ modded class SCR_PlayerController
 			state = "On";
 		else if (result < 0)
 			state = "Unavailable";
-		hud.ShowLevel("Speaker", 0, 0, state);
+		if (terminal && terminal.m_bRack)
+			hud.ShowLevel("Rack " + (terminal.Slot() + 1).ToString() + " speaker", 0, 0, state);
+		else
+			hud.ShowLevel("Speaker", 0, 0, state);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -503,17 +503,18 @@ class Gray_VoiceSlider : ScriptComponent
 	{
 		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
 			return;
-		BaseTransceiver target = AdjustmentTarget();
+		bool highlighted;
+		BaseTransceiver target = AdjustmentTarget(highlighted);
 		if (target)
-			AdjustFrequency(target, delta);
+			AdjustFrequency(target, delta, highlighted);
 	}
 
-	protected BaseTransceiver AdjustmentTarget()
+	protected BaseTransceiver AdjustmentTarget(out bool highlighted = false)
 	{
 		SCR_VONController von = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
 		if (!von)
 			return null;
-		return von.GRAY_TargetTransceiver();
+		return von.GRAY_TargetTransceiver(highlighted);
 	}
 
 	void CycleEar(notnull BaseTransceiver dial)
@@ -586,7 +587,7 @@ class Gray_VoiceSlider : ScriptComponent
 		return AudioSystem.PlayEvent(CONFIRM, eventName, mat);
 	}
 
-	void AdjustFrequency(notnull BaseTransceiver dial, int delta)
+	void AdjustFrequency(notnull BaseTransceiver dial, int delta, bool highlighted = true)
 	{
 		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
 			return;
@@ -594,9 +595,9 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 
 		GRAY_TransceiverMix mix = DialMix(dial);
-		// With the rack loudspeaker selected the knob is on the panel.
-		// Leave every operator's private level and ear choice untouched.
-		if (mix.Endpoint && mix.Endpoint.SpeakerLevel(dial) >= 0)
+		// Point at SPK to turn the shared knob. With the wheel centered,
+		// the active radio still controls only this operator's headset.
+		if (highlighted && mix.Endpoint && mix.Endpoint.SpeakerLevel(dial) >= 0)
 		{
 			SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
 			if (pc && delta)
@@ -647,6 +648,8 @@ class Gray_VoiceSlider : ScriptComponent
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_AdjustedRadio);
 		if (endpoint && !endpoint.m_bRack)
 			label = "Intercom " + endpoint.LineName(frequency);
+		else if (endpoint && endpoint.SpeakerLevel(m_AdjustedRadio) >= 0)
+			label = "Rack " + (endpoint.Slot() + 1).ToString() + " headset";
 		if (display)
 			display.ShowLevel(label, level, 10, (level * 10).ToString() + "%", RadioEar(m_AdjustedRadio), refresh);
 	}
@@ -892,7 +895,9 @@ class Gray_VoiceSlider : ScriptComponent
 			}
 			if (haveActive)
 			{
-				left = Math.Min(1, (left + right) * 0.5);
+				// Preserve the panel's energy when the shared bus must use
+				// the private headset's direction.
+				left = Math.Min(1, Math.Sqrt((left * left + right * right) * 0.5));
 				right = left;
 			}
 		}

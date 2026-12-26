@@ -64,11 +64,107 @@ modded class SCR_VoNComponent
 
 class GRAY_VehicleChannel : SCR_VONEntryRadio
 {
+	protected int m_iPanelShown = -1;
+	protected int m_iTuningShown;
+	protected bool m_bPowerShown;
+
+	//------------------------------------------------------------------------------------------------
+	// The native wheel refreshes on local input. A second operator can
+	// change the set while this row stays highlighted or the wheel is shut.
+	void RefreshControls(bool visible)
+	{
+		if (!m_RadioTransceiver || !m_RadioTransceiver.GetRadio())
+			return;
+		bool powered = m_RadioTransceiver.GetRadio().IsPowered();
+		int khz = m_RadioTransceiver.GetFrequency();
+		if (!visible)
+		{
+			m_iFrequency = khz;
+			if (IsUsable() != powered)
+				SetUsable(powered);
+			return;
+		}
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
+		if (endpoint && (m_bPowerShown != powered || khz != m_iTuningShown || m_iPanelShown != endpoint.SpeakerLevel(m_RadioTransceiver)))
+			Update();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void AdjustEntry(int modifier)
+	{
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
+		if (endpoint && !endpoint.m_bRack)
+			AdjustEntryModif(modifier);
+		else
+			super.AdjustEntry(modifier);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void AdjustEntryModif(int modifier)
+	{
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
+		if (!endpoint || endpoint.m_bRack)
+		{
+			if (endpoint && m_RadioTransceiver.GetFrequencyResolution() == 1)
+				modifier *= 100;
+			super.AdjustEntryModif(modifier);
+			return;
+		}
+		bool cargo;
+		GRAY_VehicleStation station = GRAY_VehicleStation.Connected(GetGame().GetPlayerController().GetControlledEntity(), cargo);
+		if (!station || station.CommonLine())
+			return;
+		int index = m_RadioTransceiver.GetFrequency() - GRAY_VehicleEndpoint.BASE;
+		index = Math.ClampInt(index + modifier, 0, GRAY_VehicleEndpoint.CHANNELS - 1);
+		m_iFrequency = GRAY_VehicleEndpoint.BASE + index;
+		m_sText = GRAY_VehicleEndpoint.ChannelName(m_iFrequency);
+		if (modifier != 0 && IsUsable())
+			m_RadioTransceiver.SetFrequency(m_iFrequency);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void Update()
+	{
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
+		if (endpoint)
+		{
+			m_iFrequency = m_RadioTransceiver.GetFrequency();
+			m_iTuningShown = m_iFrequency;
+			m_bPowerShown = m_RadioTransceiver.GetRadio().IsPowered();
+			if (IsUsable() != m_bPowerShown)
+				SetUsable(m_bPowerShown);
+			if (endpoint.m_bRack)
+			{
+				string rackName = "Rack " + (endpoint.Slot() + 1).ToString();
+				int panel = endpoint.SpeakerLevel(m_RadioTransceiver);
+				m_iPanelShown = panel;
+				if (panel >= 0)
+					rackName += "  SPK " + panel.ToString();
+				SetChannelText(rackName);
+				SetFrequencyTextOverwrite((m_iFrequency / 1000).ToString() + "." + (m_iFrequency % 1000).ToString(3) + " MHz");
+			}
+			else
+			{
+				SetChannelText("Intercom");
+				SetFrequencyTextOverwrite(endpoint.LineName(m_iFrequency));
+			}
+		}
+		super.Update();
+		if (endpoint && !endpoint.m_bRack)
+		{
+			SCR_VONEntryComponent row = SCR_VONEntryComponent.Cast(m_EntryComponent);
+			if (row)
+				row.SetTransceiverText(string.Empty);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override bool IsLongRange()
 	{
 		return false;
 	}
 
+	//------------------------------------------------------------------------------------------------
 	override UIInfo GetUIInfo()
 	{
 		return null;
@@ -99,7 +195,11 @@ modded class SCR_VONController
 		if (aux)
 			count += aux.TransceiversCount();
 		if (m_GRAYMenuIC == ic && m_GRAYMenuRack == rack && m_GRAYMenuAux == aux && m_GRAYMenuChannels == count)
+		{
+			if (count)
+				GRAY_RefreshControls();
 			return;
+		}
 
 		for (int i = m_aEntries.Count() - 1; i >= 0; i--)
 		{
@@ -122,6 +222,27 @@ modded class SCR_VONController
 		m_GRAYMenuChannels = count;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	// Reuse the existing owner check. A closed menu needs only the
+	// active channel. No polling of other players or extra RPCs.
+	protected void GRAY_RefreshControls()
+	{
+		if (!m_VONMenu || !m_VONMenu.GetRadialMenu() || !m_VONMenu.GetRadialMenu().IsOpened())
+		{
+			GRAY_VehicleChannel active = GRAY_VehicleChannel.Cast(GetActiveEntry());
+			if (active)
+				active.RefreshControls(false);
+			return;
+		}
+		foreach (SCR_VONEntry item : m_aEntries)
+		{
+			GRAY_VehicleChannel row = GRAY_VehicleChannel.Cast(item);
+			if (row)
+				row.RefreshControls(true);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void GRAY_AddChannels(BaseRadioComponent radio)
 	{
 		for (int i = 0; i < radio.TransceiversCount(); i++)

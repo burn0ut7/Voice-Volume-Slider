@@ -327,7 +327,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Power coefficients. Smooth the last 20% of the radius, and narrow
+	// Linear channel gains. Smooth the last 20% of the radius, and narrow
 	// the stereo image for sources overhead and directly underneath the ear.
 	static void Project(vector offset, vector right, vector forward, float radius, out float leftGain, out float rightGain, int volume = 10)
 	{
@@ -340,13 +340,13 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		float pan = Math.Clamp(vector.Dot(direction, right), -1, 1) * 0.84;
 		float rear = Math.Clamp(-vector.Dot(direction, forward), 0, 1);
 		float fade = Math.Min(1, (radius - distance) / (0.2 * radius));
-		// Twice the former close amplitude, about 57% of a private dial at
-		// 15 m. Apply the box's linear volume once, before conversion to power.
+		// The channel variables scale amplitude. Preserve the distance law
+		// and equal-power pan, applying the public knob exactly once.
 		float level = 1.46 * (volume * 0.1) * (1 - 0.22 * rear);
 		level *= fade * fade * (3 - 2 * fade);
-		float power = level * level / (1 + 0.4 * Math.Max(0, distance - 1));
-		leftGain = power * (1 - pan);
-		rightGain = power * (1 + pan);
+		float spread = 1.0 / (1 + 0.4 * Math.Max(0, distance - 1));
+		leftGain = level * Math.Sqrt(spread * (1 - pan));
+		rightGain = level * Math.Sqrt(spread * (1 + pan));
 	}
 
 	//------------------------------------------------------------------------------------------------
