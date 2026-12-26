@@ -6,13 +6,15 @@ For signal propagation, equipment profiles and received voice processing, start 
 
 The host creates `$profile:VoiceSliderServer.json` on first mission start. Edit the host's copy and restart the mission. The server replicates one integer with the game mode, including to late joiners. Use matching builds. Clients keep their own `VoiceSlider.json` preferences. Disabled controls ignore their saved values without deleting them.
 
-Babel and RealisticVehicleLoss default to false. All other switches default to true. Existing explicit values are preserved. Missing options use the default. A file that cannot be loaded produces a rate-limited warning and uses defaults. A switch permits its feature where already configured. It never issues spectator radios, adds languages or installs vehicle equipment by itself.
+Babel, RealisticVehicleLoss and RadioFullDuplex default to false. Other switches in the table default to true. Existing explicit values are preserved. Missing options use the default. A file that cannot be loaded produces a rate-limited warning and uses defaults. A switch permits its feature where already configured. It never issues spectator radios, adds languages or installs vehicle equipment by itself.
 
 | Switch | Behavior when false |
 | --- | --- |
 | `RadioBackgroundSounds` | Stops pickup, server forwarding and playback of environmental events. Voice still works. The installed audio projects and static meter definitions remain. |
 | `RadioConfirmationTones` | Suppresses native and Slider transmission tones and hides their selector. Ear routing feedback has its own switch. |
 | `RadioSpeakers` | Disables the [loudspeaker control](#radio-loudspeakers) and nearby receivers. Wired exterior connections keep their own switches. |
+| `RadioFullDuplex` | Default. Keying a radio closes reception on that physical set, including its other dials. An independent set, intercom and direct speech stay available. |
+| `RadioInterference` | Stops anonymous interference reports and disables modeled competition between authorized callers on the same receiver. PTT and the receiver's ordinary noise floor still apply. |
 | `CustomVoiceProcessing` | Disables selectable voice profiles. Uses one fixed inverse-distance curve for ordinary direct speech, approximating the stock range with a 68 m cutoff. The shared audio graph stays installed for radio, isolation and the other independent settings. |
 | `VolumeControls` | Disables the six volume controls below together. Native game settings and mute remain available. |
 | `SpeakingLevels` | Locks speech to Normal on the standard prefab when custom processing is enabled. |
@@ -31,11 +33,11 @@ Babel and RealisticVehicleLoss default to false. All other switches default to t
 
 `RadioDeliveryMetres` is a server-only cap on radio delivery distance. Zero (default) covers the map. See [delivery coverage](RADIO-PROPAGATION.md#delivery-coverage-check).
 
-`RadioInterference` is server-only and on by default. Players on the same frequency with another faction's key disturb calls. See [other transmitters](RADIO-PROPAGATION.md#other-transmitters).
+For simultaneous transmit and receive, set `"RadioFullDuplex": true` on the host. Leave `"RadioInterference": true` to keep [co-channel capture](RADIO-PHYSICS.md#multiple-transmitters). This lets the listener use any packets Reforger delivers during PTT. The mod cannot recover speech the engine withheld. Full duplex adds no sidetone, repeater, extra frequency or second transmit key. The two switches are independent. A server that previously disabled only foreign reports with `RadioInterference` also opts out of local collision modeling in this build.
 
 `RadioTerrainLoss` runs from 0 to 1, default 1. Lower values ease what hills, woods and towns take. See [terrain loss setting](RADIO-PROPAGATION.md#terrain-loss-setting).
 
-`RadioBenchmarkSeconds` is a server-only interval. It defaults to 0 (off). Use 10 for a [live server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) in `$profile:RadioServerV2.csv` and `$profile:RadioClientsV1.csv`.
+`RadioBenchmarkSeconds` is a server-only interval. It defaults to 0 (off). Use 10 for a [live server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) in `$profile:RadioServerV2.csv` and `$profile:RadioClientsV2.csv`.
 
 Spectator support remains opt-in through the game mode. To leave only ear controls enabled among the radio adjustment controls, set `TransceiverVolume` to false and leave `EarRouting` enabled. To disable all Slider volume and ear adjustments, set both `VolumeControls` and `EarRouting` to false.
 
@@ -236,6 +238,10 @@ ACRE2 [routes unknown speech](https://github.com/IDI-Systems/acre2/blob/master/e
 The integration addon assigns player 1 English and player 2 German in the test world only. The production addon retains faction and character settings. Babel99 compared two stock spoken lines, including dry references and controls with the modulator absent. Projects 63 and 69 match the selected filter chain. The language control uses signal node 112653. The earlier node 92401 gave dry output even when unknown was set. Meters show signal levels, not word recognition.
 
 ## Radio and nearby events
+
+All dials on a keyed handheld or shared vehicle rack follow the [duplex policy](scripts/game/Radio/GRAY_RadioDuplex.c). A validated crew report closes that rack for other connected seats. Releasing the key or leaving the station frees it. A separate wire remains independent. None of these decisions changes the player's mute state or selected dial. Native VON delivers callbacks after starting a stream. Watch for a short leading packet on a second active route.
+
+For a replicated speaker whose RF must be silent, slots 96–121 and 124–149 reproduce the direct-gain and language banks 80 slots higher, mirrored about 8191 in a vehicle. Both radio gates and the unmarked return reject that marker. A partially masked voice can use the shared player gain only when direct speech is already silent. A second eligible route from the same speaker takes priority. Several unmarked voices share one return, so an allowed voice can also let a blocked one through. The [diagnostic view](RADIO-PHYSICS.md#duplex-and-capture) flags this case.
 
 For replicated speakers the voice graph separates ordinary and spectator radio volume before stereo routing. Slot 80 in the existing speaker marker identifies spectator speech, with no direct or Babel contribution. The individual player level stays in the low bits. Unmarked streams share a fallback gain selected by the last unmarked reception's radio key. If a spectator and an ordinary radio speaker both lack replicated bodies and transmit together, the engine cannot provide independent gains for those two streams. The clean filter hold does not select the volume setting.
 

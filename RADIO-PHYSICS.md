@@ -1,0 +1,63 @@
+# How a radio call reaches the listener
+
+[Architecture and status](RADIO-ARCHITECTURE.md) · [Controls](VOICE-ROUTING.md) · [Measurements](RADIO-EXPERIMENTS.md#duplex-and-capture-checks) · [Path model](RADIO-PROPAGATION.md#site-propagation-model)
+
+The receiver answers three questions in order.
+
+1. **Can this set listen?** Check physical equipment, accepted push-to-talk (PTT) and the host's duplex policy.
+2. **What reaches this antenna?** Predict the received power of each carrier at this listener. Reforger controls delivery. Its range and native quality stay out of the power calculation.
+3. **What survives demodulation?** Compare the selected signal with noise and competing carriers. Give the voice processor separate measurements of motion, fading, hiss, threshold clicks, collisions and gate state.
+
+The same two callers can trade places at listeners on opposite sides of a hill. Two crew members operating the same rack share one physical transmitter. Someone with two independent sets can talk on one while listening on the other.
+
+## Duplex and capture
+
+Edit the host's `$profile:VoiceSliderServer.json` and restart the mission. Missing settings use these defaults.
+
+```json
+{
+  "RadioFullDuplex": false,
+  "RadioInterference": true,
+  "RadioCrowding": false
+}
+```
+
+| Setting | What the listener experiences |
+| --- | --- |
+| Half duplex, default | Radio PTT inhibits reception on the physical set being used. Its second dial shares the lock. A separate radio, direct speech and a wired crew circuit keep their own routes. |
+| Full duplex | The mod permits simultaneous transmit and receive. Native delivery, permissions, mute, power, reception and interference still apply. This option assumes adequate isolation between transmitter and receiver. It adds no sidetone, second frequency, repeater or second PTT. |
+| Interference on | Multiple carriers on one channel compete, including signals the receiver cannot decode. |
+| Interference off | The server stops sending anonymous reports. The listener also skips co-channel masking of authorized calls. The strongest measured call still supplies the shared filter. Duplex, path loss and receiver noise remain active. |
+| Crowding on | Include the existing close off-channel blocker experiment when interference reports are enabled. Its search and network costs need a populated-server trial. |
+
+The service is often called **simplex** when both stations take turns on one frequency. **Half duplex** here describes the set's inability to receive while transmitting, following [ACRE's guide](https://acre2.idi-systems.com/wiki/user/basic-concepts#half-duplex-radios) and its [server settings](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_core/initSettings.inc.sqf). The gameplay override does not imply that a PRC-68 has full-duplex hardware.
+
+[The controller](scripts/game/GRAY_VoiceTransmission.c) follows an accepted radio key through microphone silence. A selected dial can survive release. The controller also checks broadcast mode, power, pause, spectator status and incapacity. The [listener](scripts/game/Radio/GRAY_RadioDuplex.c) retires the keyed set's active links on the key edge and checks the replicated policy again when a packet arrives. It leaves native mute and tuning alone.
+
+**Shared sets.** A [rack](scripts/game/Radio/GRAY_RackPTT.c) registers the crew authorized for that physical unit. The server reuses a validated transmitter report and release. Other [connected users](scripts/game/Radio/GRAY_VehicleRackPTT.c) receive the identifier of their own affected endpoint. Switching sets releases the old carrier. A missing release expires after the 2.5 s report lifetime and the next check. Each unit has separate state. The key signal inhibits receivers. Two operators keying the same transmitter simultaneously can still generate two native streams.
+
+**Inspect a call.** In Workbench open **GameCode → Radio propagation**, set **Source → Off** and enable **Duplex and capture (Source off)**. It takes priority over Live hardware. Blue marks a local or shared key. Green means open, gold marks competing power and red means the gate is closed. Compare the selected caller, strongest rival, received level, noise floor and aggregate interference. Authorized callers use session numbers on the local panel. Anonymous interference has no identity. A busy radio with zero incoming callbacks is insufficient evidence of local rejection.
+
+**Save gameplay CSV** writes `RadioDuplexV1.csv`. The panel retains 128 samples, normally about 3.2 s at 25 ms per sample. Exports can overlap. With the panel closed, saving takes one snapshot. Use `measured` and `interferers` before interpreting power. Zero without a measurement and the 200 dB no-rival sentinel are placeholders. The callback counters are cumulative for the listener. The [live benchmark](RADIO-PROPAGATION.md#live-server-benchmark) has interval counts. **Receiver PTT (bench)** lets a developer try the policy on a hypothetical receiver without changing live settings.
+
+## Multiple transmitters
+
+[ACRE's PRC-77 receiver](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_handleMultipleTransmissions.sqf) checks PTT, ranks calls and accounts for competitors. Its [start-speaking path](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_core/fnc_localStartSpeaking.sqf) handles reception already in progress. Slider separates the same decisions using received powers in dBm. See the [ITU spectrum management handbook, §5.4](https://www.itu.int/dms_pub/itu-r/opb/hdb/R-HDB-21-2015-PDF-E.pdf#page=142) and [NTIA's multi-carrier measurement procedure, p. 8](https://its.ntia.gov/publications/download/79-27_ocr.pdf#page=14).
+
+For wanted level **C**, strongest rival **M** and individual rival levels **Iᵢ** in dBm, [the receiver](scripts/game/Radio/GRAY_RadioCapture.c) computes three distinct quantities.
+
+- **Lead** = C − M, the separation from the strongest individual rival. The voice processor uses this to describe a close contest.
+- **C/I** = C − M − 10 log₁₀ Σ 10^((Iᵢ − M)/10), the carrier relative to **all** interfering power. A single rival needs no conversion.
+- **C/N** = C − the receiver noise floor. The FM model uses this for hiss and threshold clicks. Count noise once.
+
+A −80 dBm call against a single −86 dBm interferer has a lead and C/I of 6 dB. Adding a second −86 dBm interferer leaves the lead at 6 dB and reduces C/I to 2.99 dB. The selected power includes applied fading. An undecodable carrier adds power without supplying speech. Anonymous reports have coarser geometry and timing.
+
+[ETSI EN 300 086 §8.3](https://www.etsi.org/deliver/etsi_EN/300001_300099/300086/02.01.02_60/en_300086v020102p.pdf#page=34) specifies a co-channel rejection test. The wide-channel limit allows 8 dB of separation for a 14 dB test result. Slider uses 14 − 8 = 6 dB as an initial intercept for the competing term. The losing side has twice the slope. Noise still matters. The [two NTIA checks](RADIO-EXPERIMENTS.md#fm-receiver-reference-checks) quantify how much real sets and modulation conditions differ from this fit.
+
+| Control | Interpretation |
+| --- | --- |
+| 2 dB reversal, 3 control intervals | Keep the current open hardware FM receiver through a near tie. A sustained reversal from 2 to under 6 dB can take 75 ms. At 6 dB the stronger voice takes over immediately. The power difference remains signed during a hold. These timing and hysteresis choices limit chatter in the shared filter. |
+| 6 dB contest, 12 dB rejection | The first is the existing close-contest window. The second is twice that window. Reduce the weaker marked stream smoothly where direct speech is silent. Fully reject its RF branch at the outer boundary. These choices affect presentation. |
+| 70 ms speech, 150 ms route, 250 ms mixer | The hardware speech window determines which packets contribute. The longer route window guards against applying one channel's filter to another. Ear and player-level history has a separate grace period. None sets PTT duration. |
+
+**Engine limits.** Reforger can start rendering before `OnReceive`. One VON radio bus provides one shared filter. One replicated body can carry only one radio decision. Protect a second legitimate route and count unmarked overlaps that the graph cannot separate. Two near-equal authorized voices can still mix. Missing geometry, simultaneous receivers, wired traffic and overflow beyond four tracked links can force a shared fallback. Full duplex can pass only the packets the game delivers.
