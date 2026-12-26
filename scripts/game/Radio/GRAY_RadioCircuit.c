@@ -6,6 +6,7 @@ class GRAY_RadioCircuit
 	static const int MAX_RUN = 3;
 	static const int BLOCK_MS = 60;
 	static const int ACQUIRE_MS = 120;
+	static const int SYNC_MS = 6 * BLOCK_MS;
 
 	ref GRAY_FMParts Parts = new GRAY_FMParts();
 	int Output;
@@ -34,6 +35,8 @@ class GRAY_RadioCircuit
 	protected int m_iTx = -1;
 	protected int m_iRx = -1;
 	protected int m_iFrame = -1;
+	protected int m_iSyncSlot;
+	protected int m_iErased = -1;
 	protected float m_fBaseGrain;
 
 	//------------------------------------------------------------------------------------------------
@@ -66,6 +69,8 @@ class GRAY_RadioCircuit
 		m_iTx = -1;
 		m_iRx = -1;
 		m_iFrame = -1;
+		m_iSyncSlot = 0;
+		m_iErased = -1;
 		m_fBaseGrain = 0;
 	}
 
@@ -151,6 +156,8 @@ class GRAY_RadioCircuit
 		}
 		if (digital)
 		{
+			// Keep some lower vowel energy before the receiver earpiece.
+			MicHz = 175;
 			Preemphasis = 0;
 			Deemphasis = 0;
 			Limiter = 0;
@@ -255,6 +262,67 @@ class GRAY_RadioCircuit
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A cold start can miss the first sync burst. After full loss of lock,
+	// rejoin on the next opportunity in this call, without buffering speech.
+	// Six 60 ms bursts follow the DMR voice cadence. The miss curve is a
+	// listening model, independent of the RF solver and the engine codec.
+	void Unlock(int elapsed)
+	{
+		m_iSyncSlot = elapsed / SYNC_MS + 1;
+		m_iFrame = -1;
+		Run = 0;
+		DipGain = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Waiting()
+	{
+		return m_iSyncSlot > 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The propagation layer supplies a separate impulse level. Give it
+	// receiver-local variation without advancing the simulation's RNG.
+	float Pulse(int elapsed, float size)
+	{
+		return size * (0.35 + 0.65 * Draw(elapsed / GRAY_RadioResponse.STEP, 4987));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Erase(int elapsed)
+	{
+		m_iErased = elapsed / BLOCK_MS;
+		DipGain = 0;
+		Smear = 0;
+		Roughness = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Erased(int elapsed)
+	{
+		return m_iErased == elapsed / BLOCK_MS;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool MissedSync(int elapsed, float quality, bool below)
+	{
+		if (m_iSyncSlot < 0)
+			return false;
+		int slot = elapsed / SYNC_MS;
+		if (slot < m_iSyncSlot)
+			return true;
+
+		float risk = Math.Clamp((0.42 - quality) / 0.16, 0, 1);
+		if (below || Draw(slot, 22531) < 0.48 * risk * risk)
+		{
+			m_iSyncSlot = slot + 1;
+			return true;
+		}
+		m_iSyncSlot = -1;
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// A soft first loss and progressively less information on adjacent losses.
 	// Each slot is classified once even when a control arrives late. No replay.
 	bool Frame(int elapsed, float quality, bool below)
@@ -301,11 +369,10 @@ class GRAY_RadioCircuit
 		else if (Run >= MAX_RUN)
 			DipGain = 0;
 		// Damage affects the surviving speech, never the silent gap.
-		Post = 0.78;
-		SpeechHz = 3350;
+		Post = 1;
+		SpeechHz = 3050;
 		if (Run && DipGain > 0)
 		{
-			Post = 1;
 			SpeechHz = 2800 - 650 * Run;
 			Smear = 0.58 + 0.16 * Run;
 			BeatHz = 49 + 48 * Draw(frame, 1901);

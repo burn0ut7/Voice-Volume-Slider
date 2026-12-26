@@ -172,6 +172,8 @@ class GRAY_RadioResponse
 	{
 		if (!Open)
 			return "Closed";
+		if (Digital && Chain == HARDWARE && Circuit.Waiting())
+			return "Acquiring";
 		if (Gap)
 			return "Dropout";
 		if (Dip)
@@ -259,10 +261,12 @@ class GRAY_RadioResponse
 		Circuit.Shape(weakness, rival, slot);
 		float ratio = Math.Pow(10, 0.1 * Math.Max(2, sinad));
 		float bed = hiss / Math.Sqrt(ratio - 1);
-		// Offset the brown source's spectral slope. A discriminator near
-		// threshold spits brighter transients than two competing carriers.
-		StaticMix = 0.69 + 0.15 * weakness - 0.29 * Circuit.Collision;
-		Noise = bed * (1 + 1.28 * StaticMix) * (1 - 0.23 * Circuit.Impulse);
+		// The quieter discriminator hiss is bright. At threshold, more
+		// low-mid energy survives the receiver's de-emphasis. Spread that
+		// change across the bed so isolated pops do not sound like knocks.
+		float tilt = 0.69 + 0.15 * weakness - 0.29 * Circuit.Collision;
+		Noise = bed * (1 + 1.28 * tilt) * (1 - 0.23 * Circuit.Impulse);
+		StaticMix = Math.Max(0.36, tilt - 0.59 * Circuit.Impulse);
 		if (m_iBelow)
 		{
 			// Loss of carrier during a live call. A deep shadow removes
@@ -281,9 +285,9 @@ class GRAY_RadioResponse
 		Noise = Math.Min(2.3, Noise);
 		if (peak <= 0)
 			return;
-		StaticMix = 1;
-		Circuit.Spikes = 0.92;
-		Burst = Math.Min(4.8 - Noise, bed * peak * 4.3);
+		StaticMix = 0.48;
+		Circuit.Spikes = 0.95;
+		Burst = Math.Min(4.8 - Noise, bed * peak * 3.5);
 		Noise += Burst;
 		if (m_iBurstSlot != slot)
 		{
@@ -380,6 +384,8 @@ class GRAY_RadioResponse
 
 		if (!Open)
 		{
+			if (Digital && Chain == HARDWARE && Opens > 0)
+				Circuit.Unlock(Elapsed);
 			Voice = 0;
 			Noise = 0;
 			Gap = false;
@@ -395,8 +401,16 @@ class GRAY_RadioResponse
 			float dipGain = SOFT_GAIN;
 			if (Chain == HARDWARE)
 			{
-				impaired = Circuit.Frame(Elapsed, m_fLevel, m_iBelow > 0);
-				if (m_iSince < 2 * STEP)
+				bool seeking = Circuit.MissedSync(Elapsed, m_fLevel, m_iBelow > 0);
+				impaired = Circuit.Frame(Elapsed, m_fLevel, m_iBelow > 0 || seeking);
+				if (seeking || Circuit.Erased(Elapsed))
+				{
+					impaired = true;
+					Circuit.DipGain = 0;
+					Circuit.Roughness = 0;
+					Circuit.Smear = 0;
+				}
+				if (m_iSince < 2 * STEP || m_bPreviousGap)
 					Circuit.Smear = 0;
 				dipGain = Circuit.DipGain;
 				Grain = Circuit.Grain();
@@ -427,6 +441,16 @@ class GRAY_RadioResponse
 					Clip = 1;
 				}
 				LostMs += ms;
+			}
+			else if (Chain == HARDWARE && m_bPreviousGap && m_fLevel < DIGITAL_KNEE)
+			{
+				// A marginal decoder can return partway through a syllable.
+				// Ease in the first surviving interval. No stale delayed audio.
+				float recovery = (DIGITAL_KNEE - m_fLevel) / (DIGITAL_KNEE - DIGITAL_FLOOR);
+				recovery = Math.Clamp(recovery, 0, 1);
+				Voice *= 1 - 0.38 * recovery;
+				Circuit.SpeechHz -= 800 * recovery;
+				Grain += 0.12 * recovery;
 			}
 			return;
 		}
@@ -503,12 +527,18 @@ class GRAY_RadioResponse
 	{
 		if (!Open || Gap || amount <= 0)
 			return;
-		amount = Math.Min(1, amount) * Math.RandomFloat(0.35, 1);
+		amount = Math.Min(1, amount);
+		if (Chain == HARDWARE)
+			amount = Circuit.Pulse(Elapsed, amount);
+		else
+			amount *= Math.RandomFloat(0.35, 1);
 		if (Digital)
 		{
 			if (amount <= 0.6)
 				return;
 			Voice = 0;
+			if (Chain == HARDWARE)
+				Circuit.Erase(Elapsed);
 			if (Chain >= BALANCED)
 			{
 				// Hit follows Tick. Count this interval once at its final level.
@@ -523,6 +553,13 @@ class GRAY_RadioResponse
 			return;
 		}
 		Noise += amount * 4;
+		if (Chain == HARDWARE)
+		{
+			// A lightning pulse belongs on the receiver noise branch. Leave
+			// its gate and detector-burst count alone, even on a quiet link.
+			Circuit.Spikes = Math.Max(Circuit.Spikes, 0.94 * Math.Sqrt(amount));
+			Noise = Math.Min(4.8, Noise);
+		}
 		Voice *= 1 - 0.75 * amount;
 	}
 }

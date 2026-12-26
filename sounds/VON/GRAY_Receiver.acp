@@ -352,16 +352,13 @@ AudioClass {
     1 0
    }
    wetDry 0
-   DSPObject QuadDelayDSPTypeClass dsp {
-    delayTime1 25
-    delayTime2 25
-    delayTime3 25
-    delayTime4 25
-    attenuationFactor 0
-    dampingMin 0.15
-    dampingMax 0.15
-    feedbackMin 0
-    feedbackMax 0
+   DSPObject FlangerDSPTypeClass dsp {
+    delayTime 6.5
+    feedback 0
+    frequency 7.2
+    depth 0.87
+    damping 2900
+    spread 0
    }
   }
   FilterClass "265238" {
