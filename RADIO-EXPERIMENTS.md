@@ -2,6 +2,44 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Voice listening study
+
+26 December 2026 · Offline, using hardware from `de983ec`. [Reference recordings, circuit terminology and next trial](RADIO-VOICE.md). Open the sibling `RadioAcousticsLab/VoiceBench/Listen.html` with its local exports folder. No changes to live audio. Scores below apply only to these inputs.
+
+**Reference and method.** The Utah IC-91AD slow sweep gave +5.56 dB at 450 Hz and −11.37 dB at 2,450 Hz relative to 1 kHz. Fit a high-pass and low-pass biquad to 14 samples of the right FM channel from 325–2,450 Hz. RMS error was 0.14 dB on those points. Fitting halfway between Patrol and this response gave 0.13 dB error against that midpoint. The test source and recording are part of the response. No calibration of a PRC-68 is implied.
+
+The detailed FM path uses speech filtering, complementary emphasis, deviation limiting, complex FM at 96 kHz, band-limited receiver noise, phase-difference detection and output EQ. The listening tests use the generic 3 kHz rated swing, 5 kHz limit and 16 kHz IF. Hardware examples use the actual table. Two authorized local voices compete in the collision with a 300 Hz carrier offset and a scripted change of lead. Neither the offset nor the fades are claimed as typical field measurements.
+
+**Blind listening.** Two independent AI reviewers heard the same 14 candidates under separate randomized assignments with five reference excerpts. A third heard nine candidates and three references in a new draw, swapping talkers and including two revisions. Each received just numbered audio, the type of link and which clips served as context. No methods, scores, expected answers, previous verdicts or identity keys. The candidates were 4.85 or 5 s long. These are listening judgments, not a panel of players. No paired weak-link or collision capture was available.
+
+| Question | Most comfortable or preferred | Most realistic |
+| --- | --- | --- |
+| Clear FM, NTIA words | Both included Balanced FM first. One tied it with the darker fit. | One tied Balanced with the darker fit. One chose EQ change only. |
+| Clear FM, recorded mic follow-up | Light receiver above Patrol and Balanced. | Light receiver tied with Patrol. |
+| Weak FM, both rounds | First two chose steady hiss and detailed FM respectively. Third chose steady hiss. | All three chose stronger crackle. Both first-round listeners ranked it last for comfort. The quieter follow-up crackle lost on both counts. |
+| Digital, clear | All three chose filtered speech alone. | All three included AMR-NB first. One tied it with Codec 2. |
+| Digital, missing bursts | Both tied the hard mute and one-frame repeat. | Same tie. Several bursts fell in quiet speech. No basis to buy a delay buffer yet. |
+| Two analog stations | Split between mixing and capture. | Both chose capture. One found the pitched buzz tiring. |
+
+**Level control.** Mono 24 kHz exports target −27 LUFS with a [BS.1770-style meter](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1770-5-202311-I%21%21PDF-E.pdf). FFmpeg independently measured −27.3 to −26.6 LUFS and at most −2.9 dBTP across 61 files. The page offers 59 distinct clips. Two additional Classic renders use the generic channel fixture. The original blinded excerpts were downsampled to 16 kHz and inadvertently metered as 24 kHz. Rechecking the saved draws at the right rate found at most 0.254 LU within a candidate group and 1.165 LU across contextual references. Retained the original draws and corrected future exports. The reviews refer to the original draws.
+
+**Speech detail.** [Short-Time Objective Intelligibility](https://sps.ewi.tudelft.nl/pubs/Taal2011_1.pdf) against the same input after a single bounded delay alignment. These comparisons used 7.35 s excerpts. Scores are not word accuracy, realism ratings or comparisons of identical RF conditions. The microphone and NTIA full-band Opus demo have different starting spectra.
+
+| Candidate | Recorded mic | Test words |
+| --- | ---: | ---: |
+| Patrol graph approximation | .929 | .889 |
+| Balanced detailed FM | .919 | .957 |
+| Light receiver | .979 | .978 |
+| Strong crackle | .891 | .774 |
+| AMR-NB | .898 | .908 |
+| Codec 2 | .864 | .898 |
+
+The EQ-only candidate had the smallest mean absolute spectral difference from NTIA simulated FM on matched words, 1.86 dB in twelve log bands from 300–3,200 Hz. The dark fit differed by 7.59 dB. Filtered-only digital was spectrally closer to P25 half rate than AMR-NB, yet listeners favored the codec texture for realism. A single spectrum does not select a winner.
+
+**Signal and gating.** With a 1 kHz tone, the detailed FM detector's median SINAD over five noise seeds fell from 25.83 dB at 10 dB carrier/noise to 20.79 at 8, 13.31 at 6 and 6.81 at 4. This illustrates threshold behavior, not a replacement for the game's squelch. All 1,072 simulated releases reached exact zero after a 5 ms final ramp. Native VoN buffers and the game's PTT callback delay are outside that test. The device matrix passed 64 analog, four synthetic digital and 32 incompatible silent cases.
+
+**Performance open.** Python and SciPy, 31 warmed runs on one second of mono audio per method. Median / 95th percentile ms were 0.117 / 0.124 for EQ, 0.424 / 0.507 for the light receiver, 1.094 / 1.113 for the weak proxy and 10.196 / 10.288 for detailed FM. No file access, codec process launch, multiplayer, script-control or game mixer cost is included. These are comparative offline measurements. Repeat in Peer Tool before assigning a performance pass.
+
 ### Antenna channel sweep
 
 26 December 2026, offline comparison against `1a61cd2`. [Current rule and settings](RADIO-PROPAGATION.md#radio-hardware). The lab script `SliderPropagationLab/Isolation/antenna-sweep.cjs` translated the Enforce calculation bodies to JavaScript and used double precision. The inputs were level average ground, rural noise, identical sets at both ends, 1.5 m portables and a 2.6 m rack. The table excludes terrain obstacles, native delivery, weather and voice processing.

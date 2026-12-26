@@ -57,11 +57,14 @@ The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency
 
 ### 2B. Voice processing
 
+**Next trial.** [Radio voice research](RADIO-VOICE.md) maps real speech circuits to the existing audio graph. Compare the light receiver against Patrol on the same microphone. Keep the detailed FM and speech codec simulations in the offline bench. Voice is the only source in this slice.
+
 The [radio model](scripts/game/Radio/GRAY_RadioHardware.c) selects the voice family. R-148 and R-107M use Classic and other sets use Patrol. For analog FM, the [sender sets the clipper mix](RADIO-EXPERIMENTS.md#model-voice-selection) and the listener's radio sets [EQ](scripts/game/Radio/GRAY_RadioTimbre.c) and hiss. The shared bus follows the strongest caller on one channel. Speech level holds while open and hiss increases as quality falls. Digital dropouts are opt-in. Modern tone and microphone compression remain [lab comparisons](RADIO-PROPAGATION.md#receiver-families-and-signal-lab).
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
 | [Live audio isolation](RADIO-EXPERIMENTS.md#paired-live-microphone-and-workbench-output) | **Open** — Compare mixer cost with the original graph. | **Open** — Eight calls held modeled quality at 0.542 as native quality varied from 0.056 to 0.962. Identical speech still needs testing. |
+| [Voice listening study](RADIO-EXPERIMENTS.md#voice-listening-study) | **Open** — Timed offline renders only. Check native graph cost, release and overlapping speech in Peer Tool. | **Open** — Three blind AI reviews favored different choices for comfort and realism. Verify light FM, capture and digital texture with players. |
 | [FM speech and noise](scripts/game/Radio/GRAY_RadioResponse.c) | **Open** — Measure audio thread cost with overlapping calls. | **Open** — [The FM controls](RADIO-EXPERIMENTS.md#radio-realism-review) held speech level as hiss rose and went silent after 100 ms below squelch. Compare intelligibility and tone with level-matched real radio speech. |
 | [Push-to-talk release](RADIO-EXPERIMENTS.md#paired-live-microphone-and-workbench-output) | **Open** — Measure release under load and packet loss. | **Pass** — No sustained hiss 350–650 ms after release in eight calls on one path. Repeat near modeled squelch. |
 
