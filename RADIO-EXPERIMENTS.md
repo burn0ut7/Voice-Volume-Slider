@@ -122,6 +122,18 @@ The EQ-only candidate had the smallest mean absolute spectral difference from NT
 
 The control shows the frame clock can see a cost of that size. Differences under about 0.05 ms are within the spread. A build with diagnostics gave the same results in one run.
 
+**Repeated at 2560 x 1440** on an RTX 5090, with default graphics settings, full resolution scale and vertical sync off. The log confirmed a 2560 x 1440 back buffer in every run.
+
+| Real game client, 2560 x 1440 | Whole frame |
+| --- | ---: |
+| No mod, six launches | 3.41-3.63 ms, mean 3.51 |
+| Mod alone, no call, three launches | 3.39-3.73 ms, mean 3.55 |
+| Mod with the caller script, no call, readout off or on, three launches | 3.59-3.73 ms |
+| One moving caller, same launches | 3.64-3.72 ms |
+| Four moving callers, same launches | 3.57-3.82 ms |
+
+Launches differed by up to 0.3 ms, more than the effect. A second test switched the mod's per-frame client loop on and off every 3.5 seconds inside one running game. With no call, the loop cost 0.006 ms and 0.036 ms per frame in two runs, about 0.02 ms on average or 0.6% of a frame. The script clock gave 0.018 ms idle, 0.025 ms with one caller and 0.033 ms with four. Judge client changes with the switched test, not by comparing launches.
+
 | Dedicated server | Result |
 | --- | --- |
 | Nobody talking, three pairs | 0.74 ms per frame with the mod, 0.79 ms without. The difference is run-to-run variation. |
