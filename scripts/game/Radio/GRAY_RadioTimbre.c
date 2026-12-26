@@ -87,21 +87,21 @@ class GRAY_RadioTimbre
 		{
 			if (output == GRAY_ERadioOutput.HANDSET)
 			{
-				hp[profile] *= 1.18;
-				lp[profile] *= 0.94;
-				hq[profile] *= 1.12;
+				hp[profile] = hp[profile] * 1.18;
+				lp[profile] = lp[profile] * 0.94;
+				hq[profile] = hq[profile] * 1.12;
 			}
 			else if (output == GRAY_ERadioOutput.HEADSET)
 			{
-				hp[profile] *= 0.74;
-				lp[profile] *= 1.16;
-				hq[profile] *= 0.80;
+				hp[profile] = hp[profile] * 0.74;
+				lp[profile] = lp[profile] * 1.16;
+				hq[profile] = hq[profile] * 0.80;
 			}
 			else if (output == GRAY_ERadioOutput.PANEL_SPEAKER)
 			{
-				hp[profile] *= 0.92;
-				lp[profile] *= 0.86;
-				lq[profile] *= 1.35;
+				hp[profile] = hp[profile] * 0.92;
+				lp[profile] = lp[profile] * 0.86;
+				lq[profile] = lq[profile] * 1.35;
 			}
 		}
 		// Two measured phrases. These trims only balance the local AI bank.
