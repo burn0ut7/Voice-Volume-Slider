@@ -838,7 +838,7 @@ These checks use the reports' SINAD criteria. Neither establishes a universal ca
 
 ### Terrain measurements and wave checks
 
-26 December 2026. Compare **excess transmission loss in dB above free space** on matched terrain profiles. The [NTIA legacy archive](https://its.ntia.gov/data/legacy-radio-propagation-data) includes [Colorado measurements](https://its.ntia.gov/publications/download/IER_38-ITSA_38.pdf#page=20) and the [Ohio study](https://its.ntia.gov/publications/details?pub=2006). Use vertical polarization at 49.70 and 72 MHz, over 1 through 20 km and at most 5% discrepancy between recorded and profile distance. Keep the five one-sided limits separate. The available profiles do not resolve every tree, wall, terminal or antenna pattern.
+26 December 2026. Compare **excess transmission loss in dB above free space** on matched terrain profiles. The [NTIA legacy archive](https://its.ntia.gov/data/legacy-radio-propagation-data) includes [Colorado measurements](https://its.ntia.gov/publications/download/IER_38-ITSA_38.pdf#page=20) and the [Ohio study](https://its.ntia.gov/publications/details?pub=2006). Use vertical polarization at 49.70 MHz in Ohio and 49.72 MHz in Colorado, over 1 through 20 km and at most 5% discrepancy between recorded and profile distance. Keep the five one-sided limits separate. The available profiles do not resolve every tree, wall, terminal or antenna pattern.
 
 | Region | Observations | Previous mean absolute error | Revised error | What changed |
 | --- | ---: | ---: | ---: | --- |
