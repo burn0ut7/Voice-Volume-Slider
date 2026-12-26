@@ -107,6 +107,9 @@ class GRAY_VehicleStation
 {
 	static const int DEFAULT_MOUNT_CM = 260;
 	protected IEntity m_Owner;
+	protected SCR_PowerComponent m_Supply;
+	protected SCR_DamageManagerComponent m_Damage;
+	protected ref array<HitZone> m_Batteries;
 	protected int m_iMountCm = DEFAULT_MOUNT_CM;
 	protected int m_iInstallation;
 	protected int m_iRackAntenna;
@@ -129,9 +132,57 @@ class GRAY_VehicleStation
 	float CableLength;
 
 	//------------------------------------------------------------------------------------------------
-	void Configure(IEntity owner, notnull GRAY_VehicleComms settings)
+	// The stock vehicle base disables SCR_PowerComponent. Some derived
+	// vehicles still have real battery hit zones. Resolve those once on
+	// first use, after vehicle initialization. The engine can remain off.
+	protected void SetVehicle(IEntity owner)
 	{
 		m_Owner = owner;
+		if (!owner)
+			return;
+		m_Supply = SCR_PowerComponent.Cast(owner.FindComponent(SCR_PowerComponent));
+		m_Damage = SCR_DamageManagerComponent.Cast(owner.FindComponent(SCR_DamageManagerComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Wrecked()
+	{
+		return !m_Owner || (m_Damage && m_Damage.GetState() == EDamageState.DESTROYED);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool HasSupply()
+	{
+		if (Wrecked())
+			return false;
+		if (m_Supply)
+			return m_Supply.HasPower();
+		if (!m_Damage)
+			return true;
+		if (!m_Batteries)
+		{
+			m_Batteries = {};
+			array<HitZone> zones = {};
+			m_Damage.GetAllHitZones(zones);
+			foreach (HitZone zone : zones)
+			{
+				if (SCR_BatteryHitZone.Cast(zone))
+					m_Batteries.Insert(zone);
+			}
+		}
+		// Same rule as SCR_PowerComponent.UpdatePowerState.
+		foreach (HitZone battery : m_Batteries)
+		{
+			if (battery && battery.GetDamageState() != EDamageState.DESTROYED)
+				return true;
+		}
+		return m_Batteries.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Configure(IEntity owner, notnull GRAY_VehicleComms settings)
+	{
+		SetVehicle(owner);
 		Intercom = settings.Intercom;
 		IntercomSet = settings.IntercomSet;
 		AdditionalCrewSeats = settings.AdditionalCrewSeats;
@@ -157,7 +208,7 @@ class GRAY_VehicleStation
 	void ConfigureProfile(IEntity owner, string profile)
 	{
 		Automatic = true;
-		m_Owner = owner;
+		SetVehicle(owner);
 		Intercom = profile != "LIGHT" && profile != "BOAT" && profile != "GRAD";
 		if (Intercom)
 			IntercomSet = GRAY_EIntercomSet.VEHICLE;
@@ -390,12 +441,12 @@ class GRAY_VehicleStation
 
 	bool AllowsExternalIntercom()
 	{
-		return ExternalIntercom && AllowsIntercom() && GRAY_Features.Enabled(GRAY_Features.EXTERNAL_INTERCOM);
+		return ExternalIntercom && AllowsIntercom() && GRAY_Features.Enabled(GRAY_Features.EXTERNAL_INTERCOM) && HasSupply();
 	}
 
 	bool AllowsExternalRack()
 	{
-		return ExternalRack && AllowsRack() && GRAY_Features.Enabled(GRAY_Features.EXTERNAL_RACKS);
+		return ExternalRack && AllowsRack() && GRAY_Features.Enabled(GRAY_Features.EXTERNAL_RACKS) && HasSupply();
 	}
 
 	static GRAY_VehicleStation Connected(IEntity body, out bool cargo)
@@ -452,6 +503,28 @@ class GRAY_VehicleEndpoint : ScriptComponent
 	bool m_bRack;
 
 	protected int m_iCrewSet = -1;
+	protected bool m_bResumeOnRepair;
+
+	//------------------------------------------------------------------------------------------------
+	// An interrupted supply silences the existing terminal. Preserve its
+	// dials and leave a deliberately switched-off radio off after repair.
+	static bool Maintain(BaseRadioComponent radio, IEntity body, bool supplied)
+	{
+		GRAY_VehicleEndpoint endpoint = From(radio.GetTransceiver(0));
+		if (!endpoint || !endpoint.Attached(body))
+			return false;
+		if (!supplied && radio.IsPowered())
+		{
+			endpoint.m_bResumeOnRepair = true;
+			radio.SetPower(false);
+		}
+		else if (supplied && endpoint.m_bResumeOnRepair)
+		{
+			endpoint.m_bResumeOnRepair = false;
+			radio.SetPower(true);
+		}
+		return true;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	// The endpoint is destroyed on station change. Do not remember a
@@ -518,7 +591,7 @@ class GRAY_VehicleEndpoint : ScriptComponent
 	{
 		bool cargo;
 		GRAY_VehicleStation vehicle = GRAY_VehicleStation.Connected(body, cargo);
-		if (!vehicle || !Attached(body) || GRAY_SpectatorVoice.Active(body))
+		if (!vehicle || !vehicle.HasSupply() || !Attached(body) || GRAY_SpectatorVoice.Active(body))
 			return false;
 		BaseRadioComponent radio = BaseRadioComponent.Cast(GetOwner().FindComponent(BaseRadioComponent));
 		if (!radio || !radio.IsPowered())
@@ -823,8 +896,19 @@ modded class SCR_PlayerController
 		return null;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	// Release only a report made on this rack. Losing the station must
+	// never end a concurrent call made with the operator's own set.
+	protected void GRAY_ReleaseRackKey()
+	{
+		if (m_GRAYRack && m_GRAYMonitorTx && m_GRAYMonitorTx.GetRadio() == m_GRAYRack)
+			GRAY_ReportRelease();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void GRAY_LeaveStation(IEntity body)
 	{
+		GRAY_ReleaseRackKey();
 		GetGame().GetCallqueue().Remove(GRAY_JoinStation);
 		GetGame().GetCallqueue().Remove(GRAY_CheckStation);
 		if (body && (m_GRAYOutside || m_GRAYStation || m_GRAYHeadset || m_GRAYRack))
@@ -879,19 +963,23 @@ modded class SCR_PlayerController
 			headset = m_GRAYExternalIC != null;
 			rack = m_GRAYExternalRack != null;
 		}
-		// Ordinary passengers need no repeating timer. Seat events re-evaluate access.
-		if (!headset && !rack)
+		// Keep the normal seat check through a repairable battery outage.
+		// Wrecks and ordinary passengers have no station to maintain.
+		bool supplied = station.HasSupply();
+		if (!supplied)
+			GRAY_ReleaseRackKey();
+		if ((!headset && !rack) || (!supplied && station.Wrecked()))
 		{
 			GRAY_LeaveStation(body);
 			return;
 		}
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (m_GRAYHeadset && (!headset || !GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0)).Attached(body)))
+		if (m_GRAYHeadset && (!headset || !GRAY_VehicleEndpoint.Maintain(m_GRAYHeadset, body, supplied)))
 		{
 			GRAY_Revoke(m_GRAYHeadset);
 			m_GRAYHeadset = null;
 		}
-		if (headset && !m_GRAYHeadset && now >= m_GRAYRetry)
+		if (supplied && headset && !m_GRAYHeadset && now >= m_GRAYRetry)
 		{
 			m_GRAYHeadset = GRAY_IssueRadio(body, station.IntercomRadio, station.IntercomKey(), station.CrewFrequency(), station.IntercomRange, false);
 		}
@@ -912,12 +1000,19 @@ modded class SCR_PlayerController
 		SCR_Faction faction;
 		if (rack)
 			faction = station.RackFaction(body);
-		if (m_GRAYRack && (!faction || m_GRAYRack.GetEncryptionKey() != faction.GetFactionRadioEncryptionKey() || !GRAY_VehicleEndpoint.From(m_GRAYRack.GetTransceiver(0)).Attached(body)))
+		if (m_GRAYRack && (!faction || m_GRAYRack.GetEncryptionKey() != faction.GetFactionRadioEncryptionKey() || !GRAY_VehicleEndpoint.Maintain(m_GRAYRack, body, supplied)))
 		{
+			GRAY_ReleaseRackKey();
 			if (station.RackPTT)
 				station.RackPTT.Disconnect(this);
 			GRAY_Revoke(m_GRAYRack);
 			m_GRAYRack = null;
+		}
+		if (!supplied)
+		{
+			if (mic)
+				mic.GRAY_PublishRadios(null, null);
+			return;
 		}
 		if (mic)
 			mic.GRAY_PublishRadios(m_GRAYHeadset, m_GRAYRack);
