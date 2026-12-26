@@ -2,6 +2,54 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Workbench voice trial
+
+26 December 2026 · Diagnostic prototype on GraySliderIntegration, SliderDistance, Workbench 1.9.0.42. [Listening controls](RADIO-VOICE.md#workbench-voice-trial). All listening files, the test helper and raw traces stay outside the release. No new microphone capture.
+
+**Control cost.** With the host and SliderPeer1 connected through Peer Tool, run the same 16,384 receiver updates per batch across eight fixed inputs from Q 1 to 0. Use four mixed-order batches per mode. Time with the engine millisecond clock, include starts, gating and a checksum, exclude the graph and its variable writes. Each mode reproduced its checksum. The first two columns exercise the same envelope because EQ is set at call start on the bus.
+
+| 16,384 updates, ms | Original | Speaker EQ | Light | Dynamic |
+| --- | --- | --- | --- | --- |
+| Analog FM | 5, 6, 6, 6 | 6, 5, 5, 6 | 7, 7, 6, 7 | 9, 8, 8, 10 |
+| Digital | 7, 7, 6, 7 | 5, 5, 6, 5 | 6, 6, 6, 6 | 6, 6, 6, 7 |
+
+Median FM cost was about 0.37 µs per Original update and 0.52 µs per Dynamic update. This batch estimate applies to a shared receiver. Total frame time was outside the test. The Python reference simulates RF samples offline. The game updates a control envelope at up to 40 Hz and uses native audio effects. The audio thread, network and multiple simultaneous talkers remain unmeasured here.
+
+**Baseline.** Compare the arithmetic of the original envelope at `967752b` with the new Original mode, translating both to C++ outside the game. Across 1,728,000 calls to Tick, voice, clip, noise, gaps, loss, gate and dropout matched. A further 1,152,000 updates and 2,880 close/reset cases checked ranges, strong-signal behavior and silence. This check covers scalar logic only. The first run caught the legacy digital model's occasional dropout at 0.55. Kept that behavior on Original. Dynamic rounds out very low probabilities.
+
+**Playback.** A test-only copy of the live audio graph substitutes an earlier 1.94 s microphone recording for the incoming stream. It limits the otherwise continuous noise generator to 2.49 s. The same carrier, speech, HP, LP, clip and routing controls remain connected. Each event uses one injected phrase at normal player gain. Stop both controls after 2.13 s and leave a gap before the next event. Measure unnormalized 44.1 kHz process output, then make matched listening copies. No claim about the live network codec follows from this test.
+
+Windows muted the first stock-voice recording despite 322 successful writes. Discarded it. Two-player replay on dry ground, 252.562 m apart at 46 MHz, gave 16 aligned takes, 317 successful writes including fixture setup and restoration, 4,747 coalesced writes, 1,240 control updates and zero failures. The 16 ms accumulated callback time excludes initial setup, release and audio mixing. Light reduced measured clear FM loudness by 11.07 LU. Added fixed gain after the clipper, isolated from direct voice, with unity on Original. See the matched rerun below.
+
+**Rerun with output trim.** Restarted the same project to reload the graph. Workbench returned to single-player. Automatic approval review blocked a menu action to restore multiplayer, so the following measurements use local embedded Play. The bank bypasses network transport in both runs. Raw audio came from Workbench process loopback with no reported discontinuities. Each take was aligned to the input, measured before loudness matching and checked for the end of the carrier. The diagnostic audio handle and output volume functions returned zero even during successful playback.
+
+| Output difference from Original on the same phrase, LU | Speaker EQ | Light | Dynamic |
+| --- | ---: | ---: | ---: |
+| FM, Q 1 | −0.45 | −0.70 | −0.70 |
+| FM, Q 0.33334 | +0.38 | −0.62 | −0.36 |
+| Digital, Q 1 | −0.03 | −0.18 | −0.18 |
+| Digital, Q 0.30 | −0.21 | −0.32 | −1.50 |
+
+- All 16 takes aligned. The fixed FM trim produced +10.31 dB RMS on clear Light compared with the untrimmed run. Clear Original differed by 0.01 dB. At equal listening loudness, Light increased 300–600 Hz by 5.88 dB and reduced 2.2–3.2 kHz by 4.13 dB relative to Original. Across 14 points on the measured IC-91AD sweep, calculated biquad error decreased from 7.49 to 3.71 dB RMS. That comparison excludes clipping and does not specify a PRC-68 response.
+- Dynamic generated ten brief bursts on weak FM, zero on clear FM and 591 ms of erased digital speech in the weak test window. Median output at 2.26–2.48 s was −71.76 dBFS versus −72.05 dBFS before calls. This verifies the scripted mute in the replay. Live PTT latency still needs a separate test.
+- Across these 16 events the helper recorded 1,327 updates, 332 successful writes including setup and cleanup, 5,097 skips and zero failures. Accumulated time in the timed update and bus calls was 7 ms, maximum 1 ms. Those millisecond timings are coarse. No new automatic console logging.
+- Eight additional events verified native-quality isolation, mute, receiver families and equal-power interference. Holding the model at Q 1, changing the event's native quality between 0.056, 0.41 and 0.96 varied raw RMS by 0.017 dB total. Aligned 350–3,500 Hz correlations against 0.96 exceeded 0.99. A 0% player marker returned −71.36 dBFS against a −69.96 dBFS ambient window. Classic and Modern gave different output on the same input. At Q 0.2325 and zero dB lead, Light had no impulses and Dynamic had 17. This was one speech source with simulated rival power. Two real transmitters and changing replication radius still need live checks.
+
+**Independent listening.** Two fresh AI reviewers each heard 11 randomized candidates and three references twice, with separately shuffled labels. The references were the [Utah IC-91AD FM and D-STAR pair](https://utahvhfs.org/dstar_codec_behavior.html) and [historic field traffic](https://www.25thida.org/audio/). FFmpeg verified −27.0 to −26.9 LUFS and a maximum true peak of −8.2 dBFS across the 28 files. The common input contains the end of a preceding syllable. Faint outdoor ambience, including a chirp on one digital take, is present in the process output. Do not attribute every transient to radio processing. Weak-link references were unmatched. One short voice, two AI reviews and no player panel limit these conclusions.
+
+| Case | Closest to radio | Preferred in play |
+| --- | --- | --- |
+| Clear FM | Speaker EQ for both, one tie with Light | Both tied Speaker EQ with Light |
+| Marginal FM | Both chose Original's brighter hiss | Both tied Light with Dynamic and found Original tiring |
+| Clear digital | Original, one near tie | Light, one near tie |
+| Marginal digital | Dynamic, one tie with Original | Both chose Original. Dynamic interrupted “test” |
+
+Keep Original as the control. Try Speaker EQ first on clear FM, then compare Light with Original near squelch. The listeners did not reliably separate Dynamic from Light on marginal FM. Increasing dropout severity would cost words. Favor clearer digital speech and test an actual supported codec separately.
+
+**Final check.** Restored the Windows Workbench session to muted at 15% volume. Script reload with the fixtures removed compiled 5,815 game files with zero script errors. Workbench logged unrelated TrenchAssault GUID errors and a PacejkaPlotTool teardown leak. Play stopped on the clean SliderDistance world. The new menu controls and CSV format compiled. A manual UI and export pass remains open.
+
+**Local evidence.** Under `RadioAcousticsLab/VoiceBench/Engine`, `voicecost.csv` contains the timing runs. `mic01` is the pre-trim peer run, `mic02` the corrected local run and `mic04` the extra eight events. Each has raw WAV, timed text and CSV. The incomplete `mic03` capture was excluded. See the local README for the three listening reels. The private replay bank and helper have been removed from the loaded test addon.
+
 ### Voice listening study
 
 26 December 2026 · Offline, using hardware from `de983ec`. [Reference recordings, circuit terminology and next trial](RADIO-VOICE.md). Open the sibling `RadioAcousticsLab/VoiceBench/Listen.html` with its local exports folder. No changes to live audio. Scores below apply only to these inputs.

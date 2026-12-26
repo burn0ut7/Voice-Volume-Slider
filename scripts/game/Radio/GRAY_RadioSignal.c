@@ -8,6 +8,9 @@ class GRAY_RadioSignal
 	static const int DIPS = 4;
 	static const int DRIVE = 5;
 	static const int STORMY = 6;
+	static const int FIELD_CLEAR = 7;
+	static const int FIELD_WEAK = 8;
+	static const int FIELD_TIE = 9;
 	static const int PREVIEW_MS = 2100;
 	ref GRAY_RadioResponse Envelope = new GRAY_RadioResponse();
 	ref GRAY_RadioSignalMeter Meter = new GRAY_RadioSignalMeter();
@@ -16,6 +19,7 @@ class GRAY_RadioSignal
 	protected int m_aTime[HISTORY];
 	protected float m_aNoise[HISTORY];
 	protected float m_aClip[HISTORY];
+	protected float m_aBurst[HISTORY];
 	protected bool m_aOpen[HISTORY];
 	protected bool m_aGap[HISTORY];
 	int Cursor;
@@ -25,6 +29,7 @@ class GRAY_RadioSignal
 	int Mic;
 	bool Edges;
 	protected int m_iTreatment;
+	protected int m_iChain;
 	protected bool m_bEdges;
 	protected float m_fMic;
 	bool Digital;
@@ -66,11 +71,16 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	static string Stimulus(int index)
 	{
-		string labels[7] = {"Path", "Clear", "Weak", "Fringe", "Two dips", "Driving", "Thunderstorm"};
+		string labels[10] = {"Path", "Clear", "Weak", "Fringe", "Two dips", "Driving", "Thunderstorm", "Field clear", "Field weak", "Field tie"};
 		return labels[index];
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool Sweeping()
+	{
+		return m_iInput >= DIPS && m_iInput < FIELD_CLEAR;
+	}
+
 	protected float Moving(int age)
 	{
 		if (m_iInput == DRIVE)
@@ -132,13 +142,14 @@ class GRAY_RadioSignal
 	protected void Latch()
 	{
 		m_iTreatment = Treatment;
+		m_iChain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
 		m_bEdges = Edges;
 		m_fMic = Mic * 0.5;
 	}
 
 	protected void Begin(int profile, bool digital)
 	{
-		Envelope.Start(profile, digital, m_iTreatment, m_bEdges, m_fMic);
+		Envelope.Start(profile, digital, m_iTreatment, m_bEdges, m_fMic, m_iChain);
 		m_bOverlap = false;
 		m_iStarted = System.GetTickCount();
 		m_iLastTick = m_iStarted;
@@ -149,7 +160,10 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	protected void Step(float q, int ms)
 	{
-		Envelope.Tick(q, ms);
+		float lead = GRAY_LinkReport.ALONE;
+		if (Playing && m_iInput == FIELD_TIE)
+			lead = 0;
+		Envelope.Tick(q, ms, lead);
 		if (Playing && m_iInput == STORMY)
 			Envelope.Hit(GRAY_RadioStatic.Rumble(Envelope.Elapsed));
 		Trace[Cursor] = Envelope.Input;
@@ -157,6 +171,7 @@ class GRAY_RadioSignal
 		m_aTime[Cursor] = Envelope.Elapsed;
 		m_aNoise[Cursor] = Envelope.Noise;
 		m_aClip[Cursor] = Envelope.Clip;
+		m_aBurst[Cursor] = Envelope.Burst;
 		m_aOpen[Cursor] = Envelope.Open;
 		m_aGap[Cursor] = Envelope.Gap;
 		Cursor = (Cursor + 1) % HISTORY;
@@ -183,20 +198,21 @@ class GRAY_RadioSignal
 			profile = order[m_iSequence - 1];
 		}
 		Begin(profile, m_bDigital);
+		Envelope.PowerFM = !m_bDigital && m_iInput >= FIELD_CLEAR;
 		float q = m_fFrozen;
-		if (m_iInput >= DIPS)
+		if (Sweeping())
 			q = Moving(0);
 		Step(q, 0);
 		// The event's native Q is fixed at launch. During a sweep, reserve
 		// headroom for the external noise envelope by using an intermediate Q.
 		float carrier = q;
-		if (m_iInput >= DIPS)
+		if (Sweeping())
 			carrier = 0.40;
 		if (m_bDigital)
 			carrier = 1;
 		// The engine can refuse an event whose voice and noise both start
 		// at zero. A stationary closed gate needs no audio handle at all.
-		bool audible = Envelope.Open || m_iInput >= DIPS;
+		bool audible = Envelope.Open || Sweeping();
 		if (!audible)
 		{
 			trials.Stop();
@@ -210,7 +226,7 @@ class GRAY_RadioSignal
 		}
 		if (audible)
 		{
-			trials.PreviewSound(body, carrier, !m_bSecond, m_bSecond, "Signal", false, profile, Meter);
+			trials.PreviewSound(body, carrier, !m_bSecond, m_bSecond, "Signal", false, profile, Meter, Envelope.Chain, Envelope.Digital);
 			if (!trials.HasSound())
 			{
 				Fail(trials);
@@ -274,7 +290,9 @@ class GRAY_RadioSignal
 		m_iProfile = Selected();
 		m_bDigital = Digital;
 		m_bSecond = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_SWAP);
-		float levels[7] = {Prediction, 1, 0.30, 0.10, 1, 1, 0.4};
+		// Matched FM inputs at 30, 10 and ~7 dB recovered SINAD. The last
+		// plays one phrase with a simulated equal-power interferer.
+		float levels[10] = {Prediction, 1, 0.30, 0.10, 1, 1, 0.4, 1, 0.33334, 0.2325};
 		m_fFrozen = levels[Input];
 		StartSample(trials, body);
 	}
@@ -317,6 +335,7 @@ class GRAY_RadioSignal
 				Envelope.Noise = 1;
 				Envelope.Clip = 1;
 				Envelope.Dynamics = 0;
+				Envelope.Chain = 0;
 				if (!m_Air.Apply(Envelope))
 					Fail(trials);
 			}
@@ -413,7 +432,7 @@ class GRAY_RadioSignal
 					Status = "Last   " + Stimulus(m_iInput);
 			}
 			else if (Envelope.Elapsed < PREVIEW_MS)
-				Advance(trials, m_Demo, m_fFrozen, m_iInput >= DIPS);
+				Advance(trials, m_Demo, m_fFrozen, Sweeping());
 		}
 
 		if (now < m_fNext)
@@ -438,18 +457,18 @@ class GRAY_RadioSignal
 	{
 		if (!Samples || m_bOverlap)
 			return true;
-		string path = "$profile:RadioSignalTrace.csv";
+		string path = "$profile:RadioSignalTraceV2.csv";
 		bool header = !FileIO.FileExists(path);
 		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
 		if (!file)
 			return false;
 		if (header)
-			file.WriteLine("session_s,profile,mode,elapsed_ms,input_q,voice,noise,clip,open,dropout");
+			file.WriteLine("session_s,profile,mode,elapsed_ms,input_q,voice,noise,clip,open,dropout,chain,burst_gain");
 		string prefix = string.Format("%1,%2,%3,", now * 0.001, tone, mode);
 		for (int i = 0; i < Samples; i++)
 		{
 			int k = (Cursor + HISTORY - Samples + i) % HISTORY;
-			file.WriteLine(prefix + string.Format("%1,%2,%3,%4,%5,%6,%7", m_aTime[k], Trace[k], Gain[k], m_aNoise[k], m_aClip[k], m_aOpen[k], m_aGap[k]));
+			file.WriteLine(prefix + string.Format("%1,%2,%3,%4,%5,%6,%7", m_aTime[k], Trace[k], Gain[k], m_aNoise[k], m_aClip[k], m_aOpen[k], m_aGap[k]) + string.Format(",%1,%2", Envelope.Chain, m_aBurst[k]));
 		}
 		file.Close();
 		return true;
@@ -468,7 +487,7 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	string Export(float now)
 	{
-		string path = "$profile:RadioTreatment.csv";
+		string path = "$profile:RadioTreatmentV2.csv";
 		bool header = !FileIO.FileExists(path);
 		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
 		if (!file)
@@ -477,7 +496,7 @@ class GRAY_RadioSignal
 		{
 			string keys = "session_s,selected,selected_mode,armed,live,playing,active_profile,active_mode,status,valid,predicted_q,native_q,fade_db,tx_dbm,pair_loss_db,sensitivity_dbm,noise_dbm";
 			keys += ",input_q,gate,voice,noise,clip,opens,closes,drops,loss_ms,write_ok,write_failed,write_skipped,control_updates,profile_sets,previews,active,peak_active,overlaps";
-			file.WriteLine(keys + ",frames,mean_ms,p95_ms_cap100,peak_ms,control_ms,max_control_ms,missed_ticks,adaptive,edges,mic_mix");
+			file.WriteLine(keys + ",frames,mean_ms,p95_ms_cap100,peak_ms,control_ms,max_control_ms,missed_ticks,adaptive,edges,mic_mix,chain,bursts");
 		}
 		string tone = "None";
 		string mode = "None";
@@ -497,7 +516,7 @@ class GRAY_RadioSignal
 		line += string.Format("%1,%2,%3,%4,%5,%6,", Meter.Writes, Meter.Failed, Meter.Skipped, Meter.Controls, Meter.Changes, Meter.PreviewCount);
 		line += string.Format("%1,%2,%3,%4,%5,", Meter.Active, Meter.MaxActive, Meter.Overlaps, Meter.Frames, Meter.Mean());
 		line += string.Format("%1,%2,%3,%4,%5,", Meter.P95(), Meter.Peak, Meter.WorkMs, Meter.PeakWork, Meter.LostTicks);
-		file.WriteLine(line + string.Format("%1,%2,%3", Envelope.Treatment, Envelope.SquelchFX, Envelope.Dynamics));
+		file.WriteLine(line + string.Format("%1,%2,%3,%4,%5", Envelope.Treatment, Envelope.SquelchFX, Envelope.Dynamics, Envelope.Chain, Envelope.Bursts));
 		file.Close();
 		if (!ExportTrace(now, tone, mode))
 			return "Trace failed";

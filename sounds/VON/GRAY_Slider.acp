@@ -960,6 +960,14 @@ AudioClass {
   }
  }
  vars {
+  VariableClass "232478" {
+   id 232478
+   name "GRAY_AirTrim"
+   version 5
+   tl -720 -98
+   varName "GRAY_AirTrim"
+   varResource "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf"
+  }
   VariableClass "231454" {
    id 231454
    name "GRAY_AirMic"
@@ -1386,8 +1394,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "50183:65" {
-       id 50183
+      ConnectionClass "233479:65" {
+       id 233479
        port 65
       }
      }
@@ -1488,6 +1496,38 @@ AudioClass {
       }
       ConnectionClass "132103:65" {
        id 132103
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "233479" {
+   id 233479
+   name "Receiver output trim"
+   version 7
+   tl -496 -104
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "232478:65" {
+       id 232478
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "50183:65" {
+       id 50183
        port 65
       }
      }

@@ -87,6 +87,8 @@ class GRAY_RadioSignalMeter
 class GRAY_RadioSignalBus
 {
 	int Tone = -1;
+	protected int m_iChain;
+	protected bool m_bDigital;
 	protected int m_iTxProfile;
 	protected bool m_bAir;
 	protected string m_sPrefix;
@@ -130,12 +132,14 @@ class GRAY_RadioSignalBus
 	//------------------------------------------------------------------------------------------------
 	bool Apply(GRAY_RadioResponse response)
 	{
-		if (m_bAir && Tone != response.Profile)
+		if (m_bAir && (Tone != response.Profile || m_iChain != response.Chain || m_bDigital != response.Digital))
 		{
 			for (int i = 0; i < 4; i++)
 				m_aValue[i] = -1;
 			Tone = response.Profile;
-			if (!GRAY_RadioTimbre.Apply(Tone, true, m_Meter))
+			m_iChain = response.Chain;
+			m_bDigital = response.Digital;
+			if (!GRAY_RadioTimbre.Apply(Tone, true, m_Meter, m_iChain, m_bDigital))
 				return false;
 			m_Meter.Changes++;
 		}
@@ -147,7 +151,11 @@ class GRAY_RadioSignalBus
 			m_aValue[2] = -1;
 		}
 		m_Meter.Controls++;
-		return Set(3, "Mic", response.Dynamics) && Set(0, "Voice", response.Voice) && Set(1, "Noise", response.Noise) && Set(2, "Clip", response.Clip);
+		// Both branches feed the same clipper. The preview already uses 11 dB.
+		float pad = 1;
+		if (m_bAir && response.Chain >= GRAY_RadioResponse.LIGHT)
+			pad = GRAY_RadioResponse.AIR_PAD;
+		return Set(3, "Mic", response.Dynamics) && Set(0, "Voice", response.Voice * pad) && Set(1, "Noise", response.Noise * pad) && Set(2, "Clip", response.Clip);
 	}
 
 	//------------------------------------------------------------------------------------------------

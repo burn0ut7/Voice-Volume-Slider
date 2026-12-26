@@ -2,7 +2,7 @@
 
 26 December 2026 · Voice-only prototype · [Architecture and status](RADIO-ARCHITECTURE.md#2b-voice-processing) · [Bench results](RADIO-EXPERIMENTS.md#voice-listening-study)
 
-**Recommendation.** Start a Peer Tool trial with the lighter receiver. Retain the current Patrol chain as a control. Keep the full FM discriminator as an offline reference. Add a little irregular roughness close to squelch and let a stronger caller take over. Keep digital voice a distinct mode. The study changes no gameplay defaults.
+**Recommendation.** Keep Original as the default. Start with Speaker EQ for clear FM. Compare Light with Original as reception weakens. The two blind reviewers preferred the softer marginal sound but found Original's brighter hiss more convincing. Dynamic digital dropouts made “test” harder to understand. See the [Workbench results](RADIO-EXPERIMENTS.md#workbench-voice-trial).
 
 ## Listen first
 
@@ -49,7 +49,22 @@ Use **source → transmitter → channel → receiver → listener**. Leave room
 
 The offline `profiles.json` maps devices to shared presets. `study.py` imports the current [hardware table](scripts/game/Radio/GRAY_RadioHardware.c). Signal bandwidth comes from the receiver and deviation comes from the sender. It uses 60% test deviation as a working convention from [ETSI EN 300 086](https://www.etsi.org/deliver/etsi_en/300001_300099/300086/02.01.02_60/en_300086v020102p.pdf#page=16). That ratio is an assumption when an individual manual does not establish peak deviation. Two synthetic digital devices let us swap the speech codec and earpiece separately. Real [Codec 2](https://github.com/drowe67/codec2) at 2.4 kb/s and AMR-NB at 4.75 kb/s are audible proxies. Neither implements the P25 or D-STAR air interface. No new codec dependency is proposed for players.
 
-### First Reforger trial
+### Workbench voice trial
+
+Choose **GameCode → Radio propagation → Voice processing** in a diagnostic build. Keep **Source → Off** to listen on your own receiver. Start a new call to latch a change. **Live hardware (Source off)** and **Save gameplay CSV** report the active settings. For repeatable local samples use the [Signal lab](RADIO-PROPAGATION.md#receiver-families-and-signal-lab). Compare the same device, mode and phrase at every step. [Measurements and test boundaries](RADIO-EXPERIMENTS.md#workbench-voice-trial) apply to voice only.
+
+| Setting | What changes |
+| --- | --- |
+| Original | Current release tuning. The choice resets at the start of Play. |
+| Speaker EQ | Patrol FM high-pass 415 Hz / Q 1.11 and low-pass 2,515 Hz / Q 0.50. Digital uses 300–3,000 Hz / Q 0.707. Apply each family's existing ratios to Patrol. These are candidate sound signatures. |
+| Light | Add a 9 dB input pad to the live 20 dB clipper. Pad both speech and carrier to preserve their ratio. Reduce clear FM hiss by 6 dB, returning to the original level by 6 dB recovered SINAD. |
+| Dynamic | Add short, irregular increases in FM noise below 16 dB recovered SINAD or within 6 dB of a rival. On digital, group weak-link losses in three 25 ms slots. |
+
+All changes use the current shared receiver. Fixed output trims compensate for the different drive and passband. They sit after the clipper and before player gain, ear routing and the master. The signal lab has its own 11 dB clipper, pink noise and native quality processing. Its sample uses only the speaker trim. The live graph uses brown noise. These differences matter when listening for hiss or saturation.
+
+The [receiver](scripts/game/Radio/GRAY_RadioResponse.c) never generates audio samples. FM bursts change the native noise control, leave the voice envelope alone and stop on closure. The 16 dB knee, burst density and 75 ms digital grouping are listening choices. Gameplay uses the existing modeled SINAD normalized by 30 dB. Diagnostic sweeps supply synthetic Q. Dynamic does not implement a discriminator, a vocoder or frame concealment. The receiver never mixes in an otherwise unavailable talker.
+
+### Original trial design
 
 - **Try the light shape.** In the existing [timbre comparison](scripts/game/Radio/GRAY_RadioTimbre.c) compare Patrol's 500 Hz / Q 0.95 high-pass and 3,350 Hz / Q 1.20 low-pass against **415 Hz / Q 1.11** and **2,515 Hz / Q 0.50**. These two biquads approximate a midpoint in decibels between Patrol and the recorded pair over 325–2,450 Hz. They do not establish response outside that band. The nominal 1,235 Hz low-pass of the darkest fit is an EQ parameter, not a measured speech cutoff.
 - **Test drive separately.** The light render also pads the idealized 20 dB clipper input by 9 dB and targets 6 dB less noise. These are audition choices. Adjusting a wet/dry mix is not equivalent to a pad. Compensate level for listening comparisons only. Leave the [existing compressor experiment](RADIO-EXPERIMENTS.md#voice-processing-comparison) off until it improves speech without disturbing direct routing.

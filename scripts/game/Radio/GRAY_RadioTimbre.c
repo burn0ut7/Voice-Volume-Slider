@@ -36,12 +36,50 @@ class GRAY_RadioTimbre
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null)
+	// Fixed listening trims from paired Workbench replays. No level tracking
+	// or automatic gain during speech. Live pad and speaker losses differ.
+	static float Trim(int chain, bool digital, bool air)
+	{
+		if (!chain)
+			return 1;
+		if (air && chain >= GRAY_RadioResponse.LIGHT)
+		{
+			if (digital)
+				return 2.985; // +9.5 dB
+			return 3.35; // +10.5 dB
+		}
+		if (digital)
+			return 1.38; // +2.8 dB
+		return 1.585; // +4 dB
+	}
+
+	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false)
 	{
 		float hp[6] = {750, 350, 500, 1200, 625, 375};
 		float lp[6] = {4000, 3200, 3350, 3600, 2950, 3700};
 		float hq[6] = {0.97, 0.75, 0.95, 2, 1, 0.79};
 		float lq[6] = {2, 0.8, 1.2, 1.8, 1.1, 0.85};
+		// Keep each receiver's tuning relative to Patrol. The FM midpoint is
+		// fitted to the IC-91AD recording. Digital is a speech band, not a codec.
+		if (chain >= GRAY_RadioResponse.SPEAKER && profile >= GRAY_RadioResponse.PATROL && profile != STOCK)
+		{
+			float low = 415;
+			float high = 2515;
+			float lowQ = 1.11;
+			float highQ = 0.50;
+			if (digital)
+			{
+				low = 300;
+				high = 3000;
+				lowQ = 0.707;
+				highQ = 0.707;
+			}
+			int patrol = GRAY_RadioResponse.PATROL;
+			hp[profile] = low * hp[profile] / hp[patrol];
+			lp[profile] = high * lp[profile] / lp[patrol];
+			hq[profile] = lowQ * hq[profile] / hq[patrol];
+			lq[profile] = highQ * lq[profile] / lq[patrol];
+		}
 		// Two measured phrases. These trims only balance the local AI bank.
 		float gain[6] = {0.224, 0.213, 0.196, 0.192, 0.215, 0.205};
 		ResourceName vars = "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf";
@@ -53,13 +91,16 @@ class GRAY_RadioTimbre
 			vars = AIR;
 			prefix = "GRAY_Air";
 		}
-		else if (!Write("GRAY_DemoTrim", gain[profile], vars, meter))
+		else if (!Write("GRAY_DemoTrim", gain[profile] * Trim(chain, digital, false), vars, meter))
 			return false;
 
 		bool ok = Write(prefix + "HP", hp[profile], vars, meter);
 		ok = Write(prefix + "LP", lp[profile], vars, meter) && ok;
 		ok = Write(prefix + "HPQ", hq[profile], vars, meter) && ok;
-		return Write(prefix + "LPQ", lq[profile], vars, meter) && ok;
+		ok = Write(prefix + "LPQ", lq[profile], vars, meter) && ok;
+		if (air)
+			ok = Write("GRAY_AirTrim", Trim(chain, digital, true), vars, meter) && ok;
+		return ok;
 	}
 
 	//------------------------------------------------------------------------------------------------

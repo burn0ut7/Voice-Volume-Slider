@@ -373,6 +373,25 @@ modded class SCR_PlayerController
 	protected bool m_GRAYOutside;
 	protected float m_GRAYRetry;
 
+	//------------------------------------------------------------------------------------------------
+	// A crew member can have both a portable and a rack. Match the actual
+	// receiving radio before using the external mount for the rival path.
+	float GRAY_RivalHeight(RplId radio, IEntity listener, out vector position)
+	{
+		if (m_GRAYRack && m_GRAYRack.GetOwner())
+		{
+			RplComponent node = RplComponent.Cast(m_GRAYRack.GetOwner().FindComponent(RplComponent));
+			if (node && node.Id() == radio)
+			{
+				int mountCm;
+				position = GRAY_VehicleStation.RackBase(listener, mountCm).GetOrigin();
+				return mountCm * 0.01;
+			}
+		}
+		position = listener.GetOrigin();
+		return GRAY_FieldLink.Height(listener);
+	}
+
 	void GRAY_ConnectOutside(GRAY_VehicleStation station, UserActionContext point, bool rack)
 	{
 		IEntity body = GetControlledEntity();

@@ -58,6 +58,7 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_FIELD_SAVE,
 	GRAY_RADIO_MIC,
 	GRAY_RADIO_TREATMENT,
+	GRAY_RADIO_CHAIN,
 	GRAY_RADIO_EDGES,
 	GRAY_RADIO_REAL,
 	GRAY_RADIO_REAL_FADE,
@@ -140,6 +141,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, "", "Gameplay model", menu, "Site,Original Hybrid,Three ridges");
 		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, 2);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL, "", "Gameplay terrain", menu, "Profile,Economy 64,Balanced 128,High 256");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CHAIN, "", "Voice processing", menu, "Original,Speaker EQ,Light,Dynamic");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL, "", "Live hardware (Source off)", menu);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE, "", "Save gameplay CSV", menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODE, "", "Source", menu, "Off,Pin here,Last receive,Look ahead");
@@ -179,7 +181,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MIC, "", "Mic compression", signal, "Off,Half,Full");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TREATMENT, "", "Degradation", signal, "Original,Adaptive");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_EDGES, "", "FM squelch noise", signal);
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_INPUT, "", "Preview input", signal, "Path,Clear 1.00,Weak 0.30,Fringe 0.10,Two dips,Driving behind a hill,Thunderstorm");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_INPUT, "", "Preview input", signal, "Path,Clear 1.00,Weak 0.30,Fringe 0.10,Two dips,Driving behind a hill,Thunderstorm,Field clear,Field weak,Field tie FM");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SIGNAL_PLAY, "", "Play signal", signal);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FAMILIES, "", "Compare radios", signal);
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_ARM, "", "Live FX (Last receive)", signal);
@@ -220,6 +222,7 @@ class GRAY_RadioDiagnostics
 			SCR_DebugMenuID.GRAY_RADIO_MODE,
 			SCR_DebugMenuID.GRAY_RADIO_FIELD,
 			SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL,
+			SCR_DebugMenuID.GRAY_RADIO_CHAIN,
 			SCR_DebugMenuID.GRAY_RADIO_REAL_FADE,
 			SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE,
 			SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE,
@@ -259,6 +262,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_INPUT);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_EDGES);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_TREATMENT);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_MIC);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_DIGITAL);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_FAMILY);

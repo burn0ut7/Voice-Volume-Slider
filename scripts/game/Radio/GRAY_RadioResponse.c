@@ -6,6 +6,18 @@ class GRAY_RadioResponse
 	static const int CLASSIC = 4;
 	static const int MODERN = 5;
 	static const int STEP = 25;
+	// Cumulative listening trials. Original is the release path.
+	static const int SPEAKER = 1;
+	static const int LIGHT = 2;
+	static const int DYNAMIC = 3;
+	static const float AIR_PAD = 0.354813; // -9 dB ahead of the live 20 dB clipper
+	static const float QUIET = 0.501187; // -6 dB of residual hiss on clear links
+	static const float CLICK_LIMIT = 16; // audition ceiling in recovered SINAD, dB
+	static const float CAPTURE_WINDOW = 6; // strongest rival within this many dB
+	int Chain;
+	int Bursts;
+	float Burst;
+	protected int m_iBurstSlot;
 	int Profile;
 	int TxProfile;
 	int Treatment;
@@ -51,8 +63,12 @@ class GRAY_RadioResponse
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Start(int profile, bool digital, int treatment = 0, bool edges = false, float dynamics = 0)
+	void Start(int profile, bool digital, int treatment = 0, bool edges = false, float dynamics = 0, int chain = 0)
 	{
+		Chain = chain;
+		Bursts = 0;
+		Burst = 0;
+		m_iBurstSlot = -1;
 		Profile = profile;
 		// A single-family lab comparison represents a matched pair.
 		TxProfile = profile;
@@ -129,6 +145,14 @@ class GRAY_RadioResponse
 		if (Elapsed < 120)
 			return false;
 		// Fixed interleaving permits matched A/B listening tests at every Q.
+		if (Chain == DYNAMIC)
+		{
+			// Hold an erasure for three control ticks. No access to decoded frames.
+			int group = (Elapsed - 120) / (3 * STEP);
+			int draw = Rank(group);
+			float risk = Math.Clamp((0.56 - q) / 0.42, 0, 1);
+			return draw + 0.5 < 62 * risk * risk;
+		}
 		if (Treatment)
 		{
 			int block = (Elapsed - 120) / 50;
@@ -142,8 +166,46 @@ class GRAY_RadioResponse
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Tick(float quality, int ms)
+	// A repeatable order for comparisons. No shared RNG or audio-rate work.
+	protected static int Rank(int slot)
 	{
+		int n = (slot % 8191) * 197 + 101;
+		return ((n ^ (n >> 7)) * 47 % 8191) % 100;
+	}
+
+	// Shape the existing FM noise. Never change the RF calculation, squelch
+	// decision or relative gain of callers. Lead already affects recovered Q.
+	protected void Texture(float hiss, float lead)
+	{
+		float sinad = m_fLevel * GRAY_RadioHardware.CLEAN;
+		float weak = Math.Clamp((CLICK_LIMIT - sinad) / 10, 0, 1);
+		Noise *= QUIET + (1 - QUIET) * weak;
+		if (Chain != DYNAMIC || m_iBelow || m_iSince < 2 * STEP)
+			return;
+		float rival = Math.Max(0, 1 - Math.AbsFloat(lead) / CAPTURE_WINDOW);
+		float depth = Math.Max(weak, rival);
+		if (depth <= 0)
+			return;
+		int slot = Elapsed / STEP;
+		int draw = Rank(slot);
+		if (draw + 0.5 >= depth * 24)
+			return;
+		// Cap events at one tick and leave a gap, even during a tie.
+		if (Rank(slot - 1) < 24)
+			return;
+		Burst = hiss * depth * (0.45 + 0.05 * draw);
+		Noise += Burst;
+		if (m_iBurstSlot != slot)
+		{
+			m_iBurstSlot = slot;
+			Bursts++;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Tick(float quality, int ms, float lead = 200)
+	{
+		Burst = 0;
 		Input = Math.Clamp(quality, 0, 1);
 		Elapsed += ms;
 		m_iSince += ms;
@@ -190,7 +252,7 @@ class GRAY_RadioResponse
 			{
 				Voice = 0;
 				// A partly concealed block precedes a hard erasure on some losses.
-				if (Treatment && !m_iBelow && (Elapsed / 50) % 3 == 0)
+				if (Chain != DYNAMIC && Treatment && !m_iBelow && (Elapsed / 50) % 3 == 0)
 				{
 					Voice = 0.08;
 					Clip = 1;
@@ -242,6 +304,8 @@ class GRAY_RadioResponse
 			Noise *= Math.Clamp(m_fLevel / 0.12, 0, 1);
 			Clip = Math.Clamp(Clip + 0.08 * flutter, 0, 1);
 		}
+		if (Chain >= LIGHT)
+			Texture(hiss, lead);
 		if (!PowerFM && SquelchFX && m_iSince < 50 && Input > 0.12)
 			Noise += hiss * 4.0 * (1 - m_iSince / 50.0);
 		if (m_iBelow)

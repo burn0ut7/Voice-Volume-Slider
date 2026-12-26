@@ -90,9 +90,18 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected string Processing(GRAY_RadioResponse response)
+	{
+		string names[4] = {"Original", "Speaker EQ", "Light", "Dynamic"};
+		string caption = "Voice   " + names[response.Chain];
+		if (response.Digital)
+			return caption + string.Format("    Gaps %1    Lost %2 ms", response.Gaps, response.LostMs);
+		return caption + string.Format("    Bursts %1    Hiss x%2", response.Bursts, response.Noise.ToString(-1, 2));
+	}
+
 	void Hardware(GRAY_RadioField field, float now)
 	{
-		if (!Begin(0, 320))
+		if (!Begin(0, 348))
 			return;
 		Text(18, 12, "RADIO   /   LIVE HARDWARE", GOLD, 17, 1);
 		GRAY_FieldLink row;
@@ -140,6 +149,7 @@ class GRAY_RadioPlot
 				Text(18, 255, "TX   " + AntennaLine(row.TxAntenna, row.TxLoss));
 				Text(18, 282, "RX   " + AntennaLine(row.RxAntenna, row.RxLoss));
 			}
+			Text(18, 310, Processing(field.Response), BLUE, 15);
 		}
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}
@@ -1010,7 +1020,7 @@ class GRAY_RadioPlot
 		Text(18, 394, string.Format("Writes  %1    Skipped  %2    Failed  %3    EQ sets  %4", meter.Writes, meter.Skipped, meter.Failed, meter.Changes), WHITE);
 		Text(18, 422, string.Format("Frame ms    Avg  %1    P95  %2    Max  %3", meter.Mean().ToString(-1, 2), meter.P95(), meter.Peak), WHITE);
 		Text(18, 451, string.Format("Control peak  %1 ms    /    %2 frames", meter.PeakWork, meter.Frames), MUTED);
-		Text(18, 482, "Radio conditions  /  Power, antenna pair and sensitivity", BLUE, 15);
+		Text(18, 482, Processing(env), BLUE, 15);
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}
 }
