@@ -1309,12 +1309,12 @@ class GRAY_RadioField
 	{
 		if (Replication.IsServer())
 			PrintFormat("GRAY radio interference: %1", GRAY_RivalQueue.Stats());
-		string file = "$profile:RadioHardwareV14.csv";
+		string file = "$profile:RadioHardwareV15.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV14.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV15.csv");
 			return;
 		}
 		if (header)
@@ -1361,7 +1361,7 @@ class GRAY_RadioField
 		}
 		outFile.Close();
 		if (Trace && !Trace.Save(now))
-			GRAY_VoiceLog.Warn("field.trace", "Cannot open RadioVoiceTraceV1.csv");
+			GRAY_VoiceLog.Warn("field.trace", "Cannot open RadioVoiceTraceV2.csv");
 	}
 #endif
 }

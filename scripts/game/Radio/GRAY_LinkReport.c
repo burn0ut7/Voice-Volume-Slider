@@ -168,14 +168,14 @@ class GRAY_LinkReport
 	// Append only on operator request. Empty values distinguish unavailable from measured zero.
 	static string Columns()
 	{
-		return ",open_margin_db,direct_us,doppler_hz,terrain_rms_us,raw_fade_db,rician_k_db" + GRAY_RadioPath.SiteColumns();
+		return ",open_margin_db,direct_us,doppler_hz,terrain_rms_us,raw_fade_db,rician_k_db,c_to_i_db" + GRAY_RadioPath.SiteColumns();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	string Values(GRAY_FieldLink link)
 	{
 		if (!Ready || !link.Ready)
-			return ",,,,,," + GRAY_RadioPath.EmptySite();
+			return ",,,,,,," + GRAY_RadioPath.EmptySite();
 		string extra = string.Format(",%1,%2,", OpenMargin, FlightUs);
 		if (MotionValid)
 			extra += DopplerHz.ToString();
@@ -186,6 +186,9 @@ class GRAY_LinkReport
 			extra += string.Format(",%1,%2", link.Real.RawFade, link.Real.Steady);
 		else
 			extra += ",,";
+		extra += ",";
+		if (CarrierInterference < ALONE)
+			extra += CarrierInterference.ToString();
 		return extra + link.Path.SiteValues();
 	}
 #endif

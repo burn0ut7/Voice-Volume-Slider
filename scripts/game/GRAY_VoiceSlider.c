@@ -149,6 +149,10 @@ class Gray_VoiceSlider : ScriptComponent
 	{
 		if (!m_Duplex || !dial.GetRadio())
 			return;
+		// A late policy update can arrive during a press. Read the replicated
+		// bit before judging this packet, without waiting for the player scan.
+		if ((m_Duplex.Transmitting || m_Duplex.CrewKeyed) && m_Duplex.Full != GRAY_RadioDuplex.FullDuplex())
+			GRAY_KeyChanged(m_KeyControl, m_Duplex.Key);
 		if (!m_Duplex.Receive(dial))
 		{
 			float now = GetGame().GetWorld().GetWorldTime();
