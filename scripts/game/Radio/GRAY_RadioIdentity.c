@@ -507,16 +507,29 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// An active transmitter cannot hear itself on its own handheld. A
-	// separate physical set on this net can return the caller's voice.
-	bool GRAY_MonitorSpeaker(GRAY_RadioSpeaker source, IEntity body, float now)
+	// A validated press can select the other panel in the same vehicle.
+	// This is a tuning hint only. Native reception and RF still gate audio.
+	bool GRAY_CarriesSpeaker(GRAY_RadioSpeaker source, IEntity body, float now)
 	{
 		if (!m_GRAYMonitorTx || now >= m_fGRAYMonitorUntil || source.Frequency != m_iGRAYMonitorKHz)
 			return false;
-		if (!source.Dial || m_GRAYMonitorTx.IsMuted() || !GRAY_StillOwned(m_GRAYMonitorTx, body, m_iGRAYMonitorKHz))
+		if (!GRAY_StillOwned(m_GRAYMonitorTx, body, m_iGRAYMonitorKHz))
 			return false;
 		BaseRadioComponent tx = m_GRAYMonitorTx.GetRadio();
-		return source.Dial.GetRadio() != tx && tx.GetEncryptionKey() == source.Key;
+		if (tx.GetEncryptionKey() != source.Key)
+			return false;
+		if (!source.Panel)
+			return source.Dial && source.Dial.GetRadio() != tx;
+		GRAY_VehicleEndpoint sender = GRAY_VehicleEndpoint.From(m_GRAYMonitorTx);
+		return (!sender || sender.RackUnit() != source.Panel) && source.Panel.Frequency(source.Channel) == source.Frequency && source.Panel.Audible(source.Key);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Only a second physical set may return the caller's voice, even if
+	// several crew endpoints or two dials share the transmitting set.
+	bool GRAY_MonitorSpeaker(GRAY_RadioSpeaker source, IEntity body, float now)
+	{
+		return m_GRAYMonitorTx && !m_GRAYMonitorTx.IsMuted() && !source.PanelBusy && GRAY_CarriesSpeaker(source, body, now);
 	}
 
 	//------------------------------------------------------------------------------------------------

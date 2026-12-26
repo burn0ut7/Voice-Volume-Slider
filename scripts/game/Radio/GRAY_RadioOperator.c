@@ -35,8 +35,13 @@ class GRAY_RadioSpeakerCondition : SCR_VONMenuActiveActionCondition
 		if (!entry)
 			return false;
 		BaseTransceiver dial = entry.GetTransceiver();
-		return dial && dial.GetRadio() && dial.GetRadio().IsPowered() && !dial.IsMuted()
-			&& dial.GetRadio().GetEncryptionKey() != GRAY_SpectatorVoice.KEY && !GRAY_SpectatorVoice.Active(SCR_PlayerController.GetLocalControlledEntity());
+		if (!dial || !dial.GetRadio() || !dial.GetRadio().IsPowered() || dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY || GRAY_SpectatorVoice.Active(SCR_PlayerController.GetLocalControlledEntity()))
+			return false;
+		if (!dial.IsMuted())
+			return true;
+		// The operator's headset mute does not disable a shared panel.
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
+		return endpoint && endpoint.m_bRack;
 	}
 }
 

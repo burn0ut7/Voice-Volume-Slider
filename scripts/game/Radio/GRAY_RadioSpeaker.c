@@ -6,6 +6,7 @@ class GRAY_RadioSpeaker
 	GRAY_RackUnit Panel;
 	int Channel;
 	bool PanelBusy;
+	SCR_PlayerController Carrier;
 	IEntity Operator;
 	int OperatorId;
 	IEntity Anchor;
@@ -61,11 +62,14 @@ class GRAY_RadioSpeaker
 	{
 		if (!Panel || !Panel.Audible(Key))
 			return false;
-		PanelBusy = !GRAY_RadioDuplex.FullDuplex() && Panel.RackPTT.Keyed(GetGame().GetWorld().GetWorldTime());
+		float now = GetGame().GetWorld().GetWorldTime();
+		PanelBusy = !GRAY_RadioDuplex.FullDuplex() && Panel.RackPTT.Keyed(now);
 		Anchor = Panel.VehicleOwner();
 		AnchorId = GRAY_SpeakerReceiver.DeviceId(Anchor);
 		ItemId = AnchorId;
 		Frequency = Panel.Frequency(Channel);
+		if (Carrier && (PanelBusy || !Carrier.GRAY_CarriesSpeaker(this, Carrier.GetControlledEntity(), now)))
+			Carrier = null;
 		return AnchorId != RplId.Invalid() && Frequency > 0 && Frequency <= 999999
 			&& GRAY_SpeakerReceiver.Locate(Anchor, Anchor, Kind, Position);
 	}
@@ -345,14 +349,15 @@ class GRAY_SpeakerNetwork
 		GRAY_SpeakerDials dials;
 		GRAY_RadioSpeaker selected;
 		GRAY_RadioSpeaker excluded;
+		GRAY_RadioSpeaker suspended;
 		foreach (GRAY_RadioSpeaker source : m_aSources)
 		{
 			// A keyed half-duplex set cannot feed its own panel. Preserve
 			// an existing private receiver silently through a short press.
 			if (source.PanelBusy && source != current)
 				continue;
-			// One matching personal dial rules out every set on that channel.
-			if (source.Level == 0 || source.Anchor == body || (excluded && source.Frequency == excluded.Frequency && source.Key == excluded.Key))
+			// Two rack sets on one net may have different transmitters.
+			if (source.Level == 0 || source.Anchor == body || (!source.Panel && excluded && !excluded.Panel && source.Frequency == excluded.Frequency && source.Key == excluded.Key))
 				continue;
 			// Ear height changes only Y. Distant players need no controller or stance reads.
 			if (!haveEar)
@@ -378,16 +383,32 @@ class GRAY_SpeakerNetwork
 				if (!dials)
 					return null;
 			}
-			if (distanceSq >= best)
+			// One native listener per ear. At the same panel location,
+			// favor a net in use and keep the old choice on a tie.
+			bool prefer = false;
+			if (source.Panel && selected && selected.Panel && source.Anchor == selected.Anchor)
+			{
+				if (selected.Carrier && !source.Carrier)
+					continue;
+				prefer = source.Carrier && !selected.Carrier;
+			}
+			if (!prefer && distanceSq >= best)
 				continue;
 			if (dials.Tuned(source) && (!pc || !pc.GRAY_MonitorSpeaker(source, body, now)))
 			{
 				excluded = source;
 				continue;
 			}
+			if (source.PanelBusy)
+			{
+				suspended = source;
+				continue;
+			}
 			selected = source;
 			best = distanceSq;
 		}
+		if (!selected)
+			return suspended;
 		return selected;
 	}
 
@@ -434,13 +455,34 @@ class GRAY_SpeakerNetwork
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// The first native packet can precede the next 200 ms pass. Use its
-	// existing admission budget, and only inspect the new transmitter.
+	// The first native packet can precede the next 200 ms pass. Reuse
+	// the validated press and retune only listeners on the other panel.
 	void KeyDown(SCR_PlayerController pc, float now)
 	{
-		if (!m_bRunning || !pc || pc.GRAY_HasListener() || !Replication.IsServer())
+		if (!m_bRunning || !pc || !Replication.IsServer())
 			return;
-		AssignPlayer(pc, now, GRAY_RadioWindow.Active, true);
+		if (m_aSources.Count() > 1)
+		{
+			foreach (GRAY_RadioSpeaker source : m_aSources)
+			{
+				if (!source.Panel || source.PanelBusy || !source.Level || !pc.GRAY_CarriesSpeaker(source, pc.GetControlledEntity(), now))
+					continue;
+				GRAY_RadioSpeaker other = source.Panel.OtherSpeaker();
+				if (!other)
+					continue;
+				source.Carrier = pc;
+				if (other.Carrier)
+					continue;
+				foreach (GRAY_SpeakerReceiver receiver : m_aListeners)
+				{
+					if (!receiver || !receiver.Listener || receiver.Listener.GRAY_SpeakerSource != other || !receiver.Listener.GRAY_HasListener())
+						continue;
+					AssignPlayer(receiver.Listener, now, GRAY_RadioWindow.Active);
+				}
+			}
+		}
+		if (!pc.GRAY_HasListener())
+			AssignPlayer(pc, now, GRAY_RadioWindow.Active, true);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -240,6 +240,17 @@ class GRAY_RackUnit
 	protected GRAY_RadioSpeaker m_Speaker;
 
 	//------------------------------------------------------------------------------------------------
+	GRAY_RadioSpeaker OtherSpeaker()
+	{
+		if (!m_Station || m_Station.SecondRackRadio.IsEmpty())
+			return null;
+		GRAY_RackUnit other = m_Station.Unit(1 - m_iSlot);
+		if (other)
+			return other.m_Speaker;
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Changing the monitored channel or operator leaves the physical knob
 	// where the previous crew set it, independent of headset preferences.
 	int PanelLevel()
