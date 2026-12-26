@@ -281,7 +281,7 @@ class GRAY_FieldLink
 		}
 		float txY = a[1] + tx;
 		float rxY = b[1] + rx;
-		bool heights = surfaceChanged || Path.Bent() || Math.AbsFloat(Path.Source[1] - txY) > 0.05 || Math.AbsFloat(Path.Listener[1] - rxY) > 0.05;
+		bool heights = surfaceChanged || Path.Bent() || Path.HeightsChanged(txY, rxY);
 		if (moved || heights)
 			Path.Analyze(txY, rxY);
 		bool coverChanged = !moved && Path.RefreshCover(world);

@@ -391,6 +391,22 @@ class GRAY_RadioPath
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A few centimetres mean little on a road but can cost more than 10 dB
+	// under salt water. Reuse the profile and revisit only the antenna heights.
+	bool HeightsChanged(float tx, float rx)
+	{
+		float from = Source[1];
+		float to = Listener[1];
+		if (from == tx && to == rx)
+			return false;
+		if (Math.AbsFloat(from - tx) > 0.05 || Math.AbsFloat(to - rx) > 0.05)
+			return true;
+		if (m_iTxWater && from != tx && Math.Min(from, tx) - Ground[0] < -SWELL)
+			return true;
+		return m_iRxWater && to != rx && Math.Min(to, rx) - Ground[Segments] < -SWELL;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static string SiteColumns()
 	{
 		return ",site_gap_m,site_f1,crest_m,split_m,tx_credited_m,rx_credited_m,split_a_m,split_b_m,split_b_weight";
