@@ -387,6 +387,21 @@ Not covered: internet latency, real voice, more than five connections or a secon
 
 **R-148 calibration** — At 46 MHz the 1 W model with a 1.5 m whip and 0.8 µV normal-channel sensitivity yields an estimated −108.63 dBm opening threshold and 5.87 km over level average ground. The handset manual describes a 6 km planning figure, with squelch preferably off at the fringe. A 10 dB gate is a design choice. Raising it to the full 20 dB sensitivity-test ratio would give 4.96 km in this calculation. The game retains one representative receiver and the native tuning plan.
 
+**Second hardware build** — All 87 configuration checks, 12,200 packed selections, 500 link combinations, 21 angular cases, seven vertical path checks, 15 receiver cases and nine saved-prefab checks passed. The 500 paths needed a single terrain read. The vertical 162 m case gave −65.4614 dBm in both directions and the interference calculation. Removing the elevation correction for a horizontal receive fit returned −53.1957 dBm before its separate flat penalty. The experiment read the same 12.2657 dB as the live calculation. Three runs of 1,000 swaps over cached paths took 6, 7 and 6 ms without further terrain reads. The saved two-dial radio cycled the issued blade, a custom 112 cm whip, +2.5 dBi and a compatible dual-band spare, then returned to the blade.
+
+**Crew access, with one host and one peer** — Use a powered station and test both local and remote seats. Wait through a station update after boarding, changing power or leaving. Compare the owner's endpoint with the server's. Send a silent native scripted message to test delivery separately from any listening test.
+
+| Setup | Observed result |
+| --- | --- |
+| M1025 driver and front passenger | Both received Crew and the 5 W rack. One intercom message reached the other headset and none reached an RF dial. Tuning the rack to 46.6 MHz changed the driver's dial. An invalid crew frequency immediately failed the access check and returned to the crew line. Switching the intercom off and on removed and restored access without losing the rack. |
+| Two M1025s about 23 m apart | Powered intercoms on identical frequencies had different vehicle keys. The second vehicle received zero messages. |
+| BTR-70 | Driver had R-124 only. Both turret seats had R-124 and the 20 W rack. The sampled cargo seat had neither. Both ends agreed on all four seats. |
+| UH-1H pilot | Aircraft intercom and two dials at 48 and 32 MHz on the same 10 W whip. Both ends agreed. |
+| LAV-25 driver and exterior user | Driver had two dials on the 35 W rack. The rear jack gave the outside operator a handset and one intercom message. Leaving the 3 m cable radius removed the terminal. |
+| Custom rack and generic intercom | The explicit 25 W FM 25 kit, 1.9 m antenna and panel output replaced a 35 W vehicle default. Both machines showed channel 2, then channel 5. The report preserved the 3.25 m mount. |
+
+The receiver got hardware reports for the BTR-70 at 2.12 m and UH-1H at 3.54 m. An early probe sent isolated callbacks 200–250 ms apart and read immediately. Each gap exceeded the 150 ms link hold, so the readings mixed a newly initialized link with the preceding sample. Discard these field powers. The station and report checks above read separate live state. Silent messages do not establish microphone delivery or sound quality.
+
 ### Ground antenna check
 
 26 December 2026. The [Army manual page](https://armyintelligence.tpub.com/is11325/Antenna-System-Rc-292-30.htm) says an RC-292 increases the range of FM sets by 50 to 200 percent. The mast settings came from published figures before this comparison, and nothing was adjusted to fit it.
