@@ -20,7 +20,8 @@ enum GRAY_ERackAntenna
 	SECTIONAL_4M = GRAY_EAntenna.VEHICLE_4M,
 	LOW_PROFILE_190CM = GRAY_EAntenna.VEHICLE_LOW_PROFILE,
 	AIRCRAFT_BLADE_37CM = GRAY_EAntenna.AIRCRAFT_BLADE,
-	AIRCRAFT_WHIP_147CM = GRAY_EAntenna.AIRCRAFT_WHIP
+	AIRCRAFT_WHIP_147CM = GRAY_EAntenna.AIRCRAFT_WHIP,
+	WHIP_240CM = GRAY_EAntenna.VEHICLE_240CM
 }
 
 // Local crew station. Wired intercom has no RF power, antenna or propagation.

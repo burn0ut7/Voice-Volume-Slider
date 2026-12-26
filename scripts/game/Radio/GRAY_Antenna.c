@@ -43,7 +43,8 @@ enum GRAY_EAntenna
 	VEHICLE_4M,
 	VEHICLE_LOW_PROFILE,
 	AIRCRAFT_BLADE,
-	AIRCRAFT_WHIP
+	AIRCRAFT_WHIP,
+	VEHICLE_240CM
 }
 
 class GRAY_Antenna
@@ -80,18 +81,19 @@ class GRAY_Antenna
 		GRAY_ERadioSocket.MBITR_TNC, GRAY_ERadioSocket.MBITR_TNC, GRAY_ERadioSocket.MBITR_TNC,
 		GRAY_ERadioSocket.PRC117F_VHF, GRAY_ERadioSocket.PRC117F_VHF,
 		GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE,
-		GRAY_ERadioSocket.AIRCRAFT, GRAY_ERadioSocket.AIRCRAFT
+		GRAY_ERadioSocket.AIRCRAFT, GRAY_ERadioSocket.AIRCRAFT,
+		GRAY_ERadioSocket.VEHICLE
 	};
 	protected static const ref array<string> NAME = {
 		"Reference", "PRC-68 tape", "PRC-68 short", "AT-892", "AT-271", "R-148 whip", "R-107M whip",
 		"RF-10 1.5 m", "RF-10 0.5 m", "Rack 3 m", "BNC 1 m", "BNC 0.4 m", "TNC 1 m", "TNC 1.23 m",
 		"Reference", "Reference", "VHF 122 cm", "Wide 34 cm", "Dual 51 cm", "Blade 122 cm", "Whip 265 cm",
-		"AS-1729/VRC", "Rack 4 m", "Rack 1.9 m", "Air 37 cm", "Air 147 cm"
+		"AS-1729/VRC", "Rack 4 m", "Rack 1.9 m", "Air 37 cm", "Air 147 cm", "Rack 2.4 m"
 	};
 	// Zero length means the catalog supplies a response instead of the whip estimate.
 	protected static const ref array<int> LENGTH_CM = {
 		71, 71, 15, 91, 288, 150, 150, 150, 50, 300, 100, 40, 100, 123,
-		0, 0, 0, 0, 0, 122, 265, 300, 400, 0, 0, 147
+		0, 0, 0, 0, 0, 122, 265, 320, 400, 0, 0, 147, 0
 	};
 	protected static ref array<float> s_aShortfall;
 	protected static float s_fLastMHz = REFERENCE_MHZ;
@@ -257,6 +259,13 @@ class GRAY_Antenna
 				if (mhz <= 42)
 					return Math.Lerp(7, 9.5, Math.Clamp((mhz - 30) / 12, 0, 1));
 				return Math.Lerp(9.5, 6, Math.Clamp((mhz - 42) / 34, 0, 1));
+			case GRAY_EAntenna.VEHICLE_240CM:
+				// VHF30512DB-HG, broad horizontal trend across the game band.
+				if (mhz <= 50)
+					return Math.Lerp(5.8, 6.2, Math.Clamp((mhz - 30) / 20, 0, 1));
+				if (mhz < 62)
+					return Math.Lerp(6.2, 5.3, (mhz - 50) / 12);
+				return Math.Lerp(5.3, 1.5, Math.Clamp((mhz - 62) / 14, 0, 1));
 		}
 		return -1;
 	}

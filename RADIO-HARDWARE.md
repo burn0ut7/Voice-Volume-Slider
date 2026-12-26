@@ -49,7 +49,9 @@ A [ground antenna](RADIO-PROPAGATION.md#ground-antenna) chooses the highest-powe
 
 These are installation presets. The VRC positions are author choices. A crew member cannot independently swap a vehicle's antenna, change its output or turn one radio into two by moving seats. Native rack endpoints continue to share tuning by dial. The [vehicle table](VOICE-ROUTING.md#base-game-equipment) identifies the fitted equipment and access points.
 
-Ground racks accept the long antennas and the 1.9 m low-profile option. Aircraft accept the 37 cm loaded blade or 1.47 m whip. Incompatible choices retain the installation's standard antenna. A portable cannot obtain a vehicle ground plane by selecting a vehicle socket. For an unusual installation use a fixed endpoint kit with an installed gain.
+Ground racks accept a 1.9 m low-profile antenna, a 2.4 m whip, the [3.2 m AS-1729/VRC assembly](https://www.radiomanual.info/schemi/Surplus_Accessories/AS-1729_antenna_broch.pdf#page=2) or a 4 m sectional whip. Aircraft accept the 37 cm loaded blade or 1.47 m whip. Incompatible choices retain the installation's standard antenna. A portable cannot obtain a vehicle ground plane by selecting a vehicle socket. For an unusual installation use a fixed endpoint kit with an installed gain.
+
+The M998 has a 2.4 m assembly mounted 1.09 m above the vehicle origin. Those numbers approximate the visible part on the covered and uncovered vehicles. Its electrical response follows the broad trend of the [Comrod VHF30512DB-HG horizontal gain curve](https://www.comrod.com/wp-content/uploads/VHF30512DB-HG.pdf#page=2). This is an electrical proxy, with a smoothed loss of 5.8, 6.2, 5.3 and 1.5 dB at 30, 50, 62 and 76 MHz. The BTR-70 and UH-1H use their first antenna pivots at 2.12 and 3.54 m. Other stock racks keep the 2.60 m estimate when no reliable attachment was found, including the M1025.
 
 ### Intercom
 
