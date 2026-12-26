@@ -2,14 +2,14 @@
 
 On foot, open the voice wheel and highlight the powered radio. Press `-` to step through the available transmitter powers or `=` to change the antenna. The HUD reports the server's choice. Both dials on the same set share the hardware. A better antenna can help you hear a reply. More transmitter power helps only the outgoing call.
 
-Inside a vehicle, the personal radio still uses its own antenna inside the hull. Choose **Vehicle rack** to use the external aerial and shared tuning. Hold **T** for wired crew communication. The headset switch, microphone priority and speaker behavior are documented in [Voice routing](VOICE-ROUTING.md#operating-the-equipment).
+Inside a vehicle, the personal radio still uses its own antenna inside the hull. Choose the rack to use an external aerial. Tuning, power and the panel speaker belong to the vehicle radio. Hold **T** for wired crew communication. Your headset switch and listening preferences stay personal. See [Voice routing](VOICE-ROUTING.md#operating-the-equipment) for the controls.
 
 ## Setting up a prefab
 
 | Task | Set this first | Optional changes |
 | --- | --- | --- |
 | Equip a handheld or pack | In `SCR_RadioComponent`, add `m_GRAYRadioKit` under Radio hardware. Choose **Model**. | Set **Antenna** for the issued item. Set **SpareAntennas** only to narrow or customize the supplied list. |
-| Install a vehicle radio | On `GRAY_VehicleComms`, choose **RackInstallation**. | **RackAntenna** replaces a compatible external antenna. **RackMountCm** locates its base. |
+| Install a vehicle radio | On `GRAY_VehicleComms`, choose **RackInstallation**. | **RackAntenna** replaces a compatible external antenna. **RackMountCm** locates its base. **SecondRackRadio** adds a separate set. |
 | Wire a crew | Enable **Intercom** and choose **IntercomSet** on the same component. | Keep **Generic** for the original six selectable circuits. **InitialChannel** selects the starting or shared line. |
 | Fit custom equipment to a specific endpoint | Put `m_GRAYRackKit` on the rack prefab's `GRAY_VehicleEndpoint`. | This kit takes precedence over the vehicle's installation and antenna. Height still belongs to the vehicle. |
 
@@ -47,13 +47,23 @@ A [ground antenna](RADIO-PROPAGATION.md#ground-antenna) chooses the highest-powe
 | Air FM | 10 W, low-profile blade or optional airborne whip | Existing dial model |
 | Amplified FM | 50 W, 3 m whip | FM 25 |
 
-These are installation presets. The VRC positions are author choices. A crew member cannot independently swap a vehicle's antenna, change its output or turn one radio into two by moving seats. Native rack endpoints continue to share tuning by dial. The [vehicle table](VOICE-ROUTING.md#base-game-equipment) identifies the fitted equipment and access points.
+**One or two sets.** A second dial on a radio shares its power switch, RF output, speaker and transmitter. To install a separate transmitter, choose a prefab in **SecondRackRadio**. Leave it empty for a single set. For two single-channel sets use `Radio_VoiceUSSet.et` or `Radio_VoiceEastSet.et` for each. The [command trucks](VOICE-ROUTING.md#base-game-equipment) use this arrangement. Each set starts with the vehicle preset. A kit on one endpoint prefab can give it different electronics, power steps or an antenna.
+
+**Crew controls.** Operators at any authorized seat or exterior radio connection can retune a set, switch the whole set on or off, and select one dial for its loudspeaker. The VRC low and high presets specify the initial position. Press `-` on either dial to alternate between 5 and 35 W. Vehicle antennas stay as installed. A crew change preserves the settings on the same network. Each operator can still change headset level, ear and intercom locally.
+
+The [AN/VRC-49 relay control](https://www.radionerds.com/images/2/25/TM_11-5820-401-20-1.pdf#page=38) provides an example of two receiver-transmitters working independently with retransmission off. The [RT-524 has a separate speaker switch](https://www.radionerds.com/images/2/25/TM_11-5820-401-20-1.pdf#page=30). Its [keying circuit](https://www.radionerds.com/images/2/25/TM_11-5820-401-20-1.pdf#page=57) mutes the speaker during transmission. The game applies this to the transmitting set in half-duplex mode. The second radio can still receive. These are gameplay installations. The model omits retransmission wiring, cross-muting of auxiliary receivers and receiver desensitization from a transmitter on a nearby frequency.
 
 Ground racks accept a 1.9 m low-profile antenna, a 2.4 m whip, the [3.2 m AS-1729/VRC assembly](https://www.radiomanual.info/schemi/Surplus_Accessories/AS-1729_antenna_broch.pdf#page=2) or one to four 1 m whip sections. Aircraft accept the 37 cm loaded blade or 1.47 m whip. Incompatible choices retain the installation's standard antenna. A portable cannot obtain a vehicle ground plane by selecting a vehicle socket. For an unusual installation use a fixed endpoint kit with an installed gain.
 
 **Shortened R-123M installations.** The standard setup has four sections. To represent a shorter assembly, select `SECTIONAL_3M`, `SECTIONAL_2M` or `SECTIONAL_1M` under **RackAntenna**. The corresponding signal losses relative to the full assembly are 2.5, 6.0 and 12.0 dB at each end. `EMERGENCY_WIRE_3M` represents an improvised lead with approximately 30 dB of loss. It behaves differently from an upright 3 m whip. These choices describe the supplied equipment. Damage does not automatically install the emergency lead.
 
 The M998 has a 2.4 m assembly mounted 1.09 m above the vehicle origin. Those numbers approximate the visible part on the covered and uncovered vehicles. Its electrical response follows the broad trend of the [Comrod VHF30512DB-HG horizontal gain curve](https://www.comrod.com/wp-content/uploads/VHF30512DB-HG.pdf#page=2). This is an electrical proxy, with a smoothed loss of 5.8, 6.2, 5.3 and 1.5 dB at 30, 50, 62 and 76 MHz. The BTR-70 and UH-1H use their first antenna pivots at 2.12 and 3.54 m. Other stock racks keep the 2.60 m estimate when no reliable attachment was found, including the M1025.
+
+### Vehicle power
+
+The radio and wired crew line run with the engine stopped. Both depend on the vehicle supply. A wreck loses communications. On a vehicle with a power component the game uses its power state. Otherwise one surviving battery is enough, as in Reforger's vehicle power logic. A vehicle without either system stays supplied until destroyed.
+
+Loss of supply removes the controls, releases a keyed rack and disconnects exterior cables. It leaves carried radios alone. After repair, a seated operator regains the same dials and tuning. A deliberately switched-off headset or rack stays off. Reconnect exterior cables manually. The model does not calculate voltage sag, alternator noise, charge consumption or starting current.
 
 ### Intercom
 

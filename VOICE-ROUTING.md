@@ -74,17 +74,18 @@ Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compar
 | IntercomSet | Generic | Six selectable channels. Vehicle, Aircraft and R124 instead use a common crew circuit. R124 reserves the rack for crew other than the driver. |
 | IntercomRadio / InitialChannel | VoiceIntercom / 1 | One native dial. Select the crew circuit or the starting channel for Generic. |
 | IntercomRange | 0 | Use the prefab range (60 m) or specify a positive override in metres |
-| RackRadio | VoiceRack | One dial at 20 km by default. AN/PRC-68 and R-148 each provide two independent dials at 1.3 km |
+| RackRadio | VoiceRack | First physical set. VoiceRack has one dial at 20 km. The AN/PRC-68 and R-148 equivalents have two dials at 1.3 km. |
+| SecondRackRadio | Empty | Optional separate set with its own switch, output, tuning, speaker and transmitter. Both sets inherit the vehicle installation unless an endpoint kit overrides it. |
 | RackRange | 0 | Use each transceiver’s preset range or specify a positive override in metres |
 | RackInstallation / RackAntenna | Endpoint / Standard | Select a [radio and external antenna](RADIO-HARDWARE.md#installed-radios) per vehicle. An explicit kit on the endpoint overrides both. |
 | RackMountCm | 260 | Height of the rack antenna base above the vehicle origin in cm, 1–1000. See [radio hardware](RADIO-PROPAGATION.md#changing-hardware). |
-| RackFrequency / RackSecondFrequency | 0 / 0 | Initial frequencies in kHz. Zero uses the faction net on the first dial and a distinct preset on the second. Out-of-band values fall back to the model preset |
+| RackFrequency / RackSecondFrequency | 0 / 0 | Initial tuning in kHz. The first uses the faction net by default. The second seeds dial 2 of the primary if present and dial 1 of the second set. Zero requests a distinct preset. Out-of-band values fall back to the model preset. |
 | ExternalIntercom / ExternalRack | Both off | Permit the matching action outside the vehicle |
 | CableLength | 3 m | Disconnect beyond the attached point, checked every 250 ms |
 
 ### Base-game equipment
 
-The dials and range below describe Reforger's native delivery configuration. The [equipment](RADIO-HARDWARE.md) determines power, antenna response, receiving electronics and wired station. The two-dial racks retain US AN/PRC-68 or Soviet R-148 tuning. Stock command relays remain in place.
+The dials and range below describe Reforger's native delivery configuration. The [equipment](RADIO-HARDWARE.md) determines initial transmitter power, antenna response, receiving electronics and wired station. A two-dial rack has one transmitter. Each command truck has two single-dial sets. US and Soviet models retain their respective AN/PRC-68 and R-148 tuning plans. Stock command relays remain in place.
 
 | Vehicle | Dials and range | Rack | Intercom | Extra crew beyond drivers, pilots and turrets | Exterior |
 | --- | --- | --- | --- | --- | --- |
@@ -96,8 +97,8 @@ The dials and range below describe Reforger's native delivery configuration. The
 | BRDM-2 | 1 at 12 km | R-123M, 20 W | Vehicle | Scout passenger | None |
 | Military UH-1H | 2 US at 16 km | Air FM, 10 W, whip | Aircraft | Gunner seats | None |
 | Military Mi-8MT | 2 Soviet at 16 km | Air FM, 10 W, blade | Aircraft | Center crew seat where fitted | None |
-| M923A1 command | 2 US at 16 km | VRC-12 high, 35 W | None | Center and right cab | Rack at right cab door |
-| Ural-4320 command | 2 Soviet at 16 km | R-123M, 20 W | None | Center and right cab | Rack at right cab door |
+| M923A1 command | 2 US sets at 16 km | VRC-12 high, 35 W each | None | Center and right cab | Rack at right cab door |
+| Ural-4320 command | 2 Soviet sets at 16 km | R-123M, 20 W each | None | Center and right cab | Rack at right cab door |
 
 The exterior connections use a 3 m cable. Anyone on foot who can reach a connection can use it, including opponents. Disable ExternalRacks or ExternalIntercom on the server to remove those actions. Ordinary troop seats, civilian vehicles and standard logistics trucks receive no new equipment. Variants inheriting a configured base inherit its equipment unless overridden.
 
@@ -120,11 +121,15 @@ These are gameplay presets. Crew access follows the provider's compartment types
 
 ### Operating the equipment
 
-The vehicle replication ID determines the intercom key. Matching channel numbers on different vehicles do not link them. The rack uses the vehicle faction, falling back to the operator's affiliation on unassigned vehicles. Each dial is shared across seats and remains set after everyone exits. Each operator has a native radio endpoint. There is no exclusive transmit lock. Stock faction transmission restrictions still apply to the rack.
+The vehicle replication ID determines the intercom key. Matching channel numbers on different vehicles do not link them. The rack uses the vehicle faction, falling back to the first operator's affiliation on unassigned vehicles. The server keeps one control state per installed radio. Crew members receive native endpoints for audio and selection. Stock faction transmission restrictions and the [duplex setting](#server-feature-switches) apply.
+
+**Shared controls.** Tuning, power on or off, RF output and the loudspeaker apply to everyone using that installation. A crew change, even with an empty vehicle in between, preserves the settings on the same network. Press `-` to step the output where supported. The VRC-12 starts at the preset low or high position and alternates between 5 and 35 W. Vehicle antennas stay fitted. An independent second set can keep receiving while the first is transmitting.
+
+**Personal controls.** Select a transmit entry, switch your own intercom on or off, choose a Generic line, mute a dial, or set headset volume and ear without changing any other station. When `SPK` appears on the highlighted rack dial, its volume control operates the shared speaker. The private value stays stored.
 
 **Controls.** Open the normal G menu. Vehicle, Aircraft and R124 connect eligible operators to Crew, ICS or R-124. On Generic, select the same CH1–CH6 channel as the other users. T uses a powered headset, including when the selected radio is a handheld or rack. Caps Lock transmits on the selected entry. The engine uses one transmitter at a time. Switching the headset off restores proximity speech. While it is powered the character's proximity copy is suppressed, including during external radio PTT. Entry alone never opens the mic. The default rack uses 100 kHz fine adjustments. The two stock models use their native 200 kHz steps. Intercom uses momentary T even on a double tap. Caps Lock takes priority on overlap. Release Caps Lock while holding T to return to intercom.
 
-For RackRadio choose Radio_VoiceRack.et, the stock Radio_ANPRC68.et or Radio_R148.et, or a compatible custom rack. Stock selections map to radio-only prefabs with the corresponding tuning limits and range. Custom endpoints must have replication and hierarchy components and no InventoryItemComponent. For custom versions derive from a matching Voice Slider radio and retain GRAY_VehicleEndpoint. Intercom requires one transceiver with 710000–710005 kHz at 1 kHz steps. These internal frequencies carry the wired service and do not enter the RF model.
+For **RackRadio** and **SecondRackRadio**, choose `Radio_VoiceRack.et`, a single-dial `Radio_VoiceUSSet.et` or `Radio_VoiceEastSet.et`, a stock `Radio_ANPRC68.et` or `Radio_R148.et`, or a compatible custom rack. Stock selections map to radio-only prefabs with corresponding tuning limits and range. Custom endpoints require replication and hierarchy components and no `InventoryItemComponent`. Derive from a matching Voice Slider radio and retain `GRAY_VehicleEndpoint`. Intercom requires one transceiver with 710000–710005 kHz at 1 kHz steps. These internal frequencies carry the wired service and bypass the RF model.
 
 ### Exterior actions
 
@@ -141,12 +146,12 @@ Design references include the ACRE2 [vehicle intercom](https://acre2.idi-systems
 | Set | Audible radius | What moves the sound |
 | --- | ---: | --- |
 | Portable | 20 m | The held radio, the carrier when stowed, or the dropped set |
-| Rack | 20 m | The vehicle, while that operator has access |
+| Rack | 20 m | The vehicle, including while empty |
 | Intercom | 6 m | The vehicle, on the operator's current channel |
 
-Use the **selected dial's volume** before switching on or while carrying the radio. The speaker keeps that setting after a drop. At a given position, 50% gives half the amplitude of 100%. At 0% the speaker stays selected but gives up its listeners until turned up. If the host disables per-dial volume, speakers use 100%. Radio speech should remain intelligible around 15 m at full volume, with an extra fade over the last 4 m. The listener's own master volume stays local.
+On a portable, use the **selected dial's volume** before switching on or while carrying the radio. The speaker keeps that setting after a drop. Each rack has its own speaker volume. With `SPK` selected any authorized operator can adjust that shared level. The wheel displays its setting from 0 to 10. At a given position, 50% gives half the amplitude of 100%. At 0% the speaker stays selected but gives up its listeners until turned up. If the host disables per-dial volume, speakers use 100%. Radio speech should remain intelligible around 15 m at full volume, with an extra fade over the last 4 m. The listener's own master volume stays local.
 
-One dial per physical set can play aloud. Switching dials replaces the old choice. Retuning follows the selected dial. Power loss, dial mute detected by the server, a new carrier, cargo storage or loss of vehicle access ends the setting. Carried sets switch back to private when the operator disconnects or loses control of the character. A radio already dropped keeps playing. Pick it up to operate it. Spectator channels and spectator listeners are excluded.
+One dial per physical set can play aloud. Switching dials replaces the old choice. Retuning follows the selected dial. The rack speaker stays on when its operator exits or mutes a headset. It goes silent when that set transmits in half-duplex mode. Power loss or a change of network closes the speaker. A portable or individual intercom speaker also closes on server-detected dial mute, change of carrier, cargo storage, loss of access, disconnect or loss of character control. A radio already dropped keeps playing. Pick it up to operate it. Spectator channels and spectator listeners are excluded.
 
 The operator of a carried set and anyone already tuned to that key and frequency normally keep their own mix, including a muted dial. Dropping a radio makes its former operator eligible to listen beside it. Other listeners get the nearest eligible speaker. Reception starts just inside the fade, at 97% of the listed radius, and stops at the full radius. This avoids repeated connections when someone stands near the edge. A small preference for the current speaker reduces switching. Even an idle nearer set can win. The listener's Radio Volume, player controls, native blocks and applicable language effects still apply. The speaker does not add an incoming name or frequency row.
 
