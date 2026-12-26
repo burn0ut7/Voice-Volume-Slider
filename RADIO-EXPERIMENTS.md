@@ -558,6 +558,15 @@ In the game, at 46 MHz, across all seats:
 
 67 dB means no gap was found between 256 rays. It is a floor set by the ray count, not a measurement. Over water a PRC-68 pair then reaches 54 m, against 547 m at 45 dB and 1.9 km at 30 dB. No published measurement of a handheld inside a closed armored vehicle was found.
 
+**What manuals say**
+
+- [FM 7-7 (1985)](https://www.bits.de/NRANEU/others/amd-us-archive/FM7-7(85).pdf), sections D-6 and D-7, covers the M113. The squad's PRC-68 is issued for dismounted use. Mounted teams use the vehicle's GRC-160. Three people talk through the intercom and radios, and the rest of the squad listens on the radio's loudspeaker. The GRC-160 plans for 12 km in the vehicle and up to 8 km when carried as a PRC-77. The manual gives no figure for a handheld inside the hull.
+- A [1979 APCO letter](https://www.ojp.gov/pdffiles1/Digitization/87012NCJRS.pdf) to police agencies says portables work worse inside a vehicle because the body shields them, and better when plugged into an outside antenna. It gives no figure.
+- [General Electric figures](https://www.softwright.com/faq/engineering/Building%20and%20Body%20Loss%20Values.html), quoted second-hand, put a hip radio at 17 dB of loss outside and 25 dB in the driver's seat at 150 to 174 MHz. The difference suggests about 8 dB for a car at that frequency. A radio lying on the seat loses 36 dB, and one plugged into a roof antenna loses 2 dB.
+- Nothing was found for the BTR-70, LAV-25, R-148 or R-107M. The two Marine Corps radio handbooks refused automated reading.
+
+So the direction and the free rack antenna are supported. The 0 dB for cars and jeeps may be too kind. The model covers the metal shell only, not a handheld antenna being detuned by metal close to it.
+
 Rack endpoints ignore this loss, because their antenna is outside. Passenger access to racks stays off by default, so passengers in closed armor depend on their handhelds.
 
 A new batch of 64 rays costs 0.25 to 0.74 ms. A seat needs four, at least 400 ms apart on a receiver. After that a lookup takes 1 to 2.4 microseconds. Answers last 30 seconds, so damage is noticed. The server sends the sender's loss in the heading bits of the existing report, which only prone players use, so traffic does not grow. Not yet tested on a live call.
