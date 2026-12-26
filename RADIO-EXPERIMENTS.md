@@ -2,6 +2,41 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Power and antenna swaps
+
+25 December 2026, Workbench 1.9.0.42, SliderDistance and one Peer Tool client. [Controls, prefab settings and sources](RADIO-PROPAGATION.md#changing-hardware). Both players stood on dry ground 605.32 m apart. This is a hardware test. Silent native messages exercised delivery. Repeated synthetic receive events held a field link open while real radio reports supplied power and antenna settings. No microphone, listening test or change to voice processing.
+
+| Sender → listener at 46 MHz | Received | Change |
+| --- | ---: | ---: |
+| PRC-68 tape → tape | −117.538 dBm | Reference |
+| Tape → short or short → tape | −130.260 dBm | −12.72 dB |
+| Short → short | −142.983 dBm | −25.45 dB |
+| R-107M 5 W → R-148 | −97.555 dBm | Reference |
+| R-107M 1 W → R-148 | −104.544 dBm | −6.99 dB |
+
+The antenna swap changed the rural noise floor from −116.46 to −117.12 dBm on the receiving end only. A −124 dBm reference rival passed the traffic cutoff with the tape and failed with the short whip. Restoring each setting restored the original power. Each link reused one terrain scan. Server delivery stayed at 18,828 m. The peer showed 18,816 m before and after. No delivery radius enters these calculations.
+
+**Acceptance checks** — The server rejected a request for another player's radio, a stale tuning and a powered-off set. Two simultaneous step requests advanced once. Both PRC-68 dials shared the same selection at 46 and 48 MHz. Separate PRC-68s stayed independent. The 74-column V10 CSV identified each antenna and its loss. A mixed-key experiment changing a spawned R-107M to match a PRC-68 gave an unconfirmed transmitter. The matched stock R-107M and R-148 delivered correctly. Do not assume rekeying an existing radio will refresh native delivery.
+
+**Authoring** — Local temporary child prefabs loaded a 3,500/100 mW BNC set and a 100,000 mW rack. The portable stepped from the 0.4 m whip to 1 m and kept its existing audio family. The rack rejected the PRC-68 whip and used the vehicle antenna. Workbench read the custom attributes but reported invalid replication GUIDs for both temporary prefabs. This proves local configuration only. The paired tests above used registered stock prefabs.
+
+**Peer verification** — A second test applied custom settings on the server to a registered PRC-68. The peer changed the antenna and stepped from 3,500 to 100 mW. Workbench received the 100 mW, 0.4 m BNC configuration at −132.52 dBm. The 46 MHz receiver kept its own tape antenna. The real voice wheel displayed both control hints, confirmed the server-selected antenna and power, and showed fixed power when appropriate. The original bracket keys appeared as parentheses. Both clients resolved the new defaults, and the Workbench wheel showed `-` for TX power and `=` for antenna on both radio types. The test invoked the wheel callbacks through the engine after selecting real entries. Physical keyboard and controller input remain untested.
+
+**Replay** — All 135 combinations of socket and initial antenna, 1,805 prone heading and dial combinations, and 14,000 checks of the two fast cutoff bounds passed. At 46 MHz, 13 transmitting antennas × 13 receiving antennas × 5 powers gave 845 link budgets. This numerical sweep deliberately includes combinations unavailable to operators. Worst absolute error against the calculated change and the server interference path was below 0.00002 dB. All 65 changed transmitter configurations missed the old cache and hit on immediate repeat. A predicted sender reproduced the 12.72 dB change. Two terrain reads in this replay include switching the 64-interval test path to normal 128-interval reception.
+
+**Cost** — 5,000 cached reads including antenna loss took 4 ms in the local host. Resolving the same prefab ancestry and mount on each lookup took 40–41 ms in that comparison. This times lookup strategies only. The test target was no fresh terrain reads for a stationary equipment change. Concurrent player counts, packet loss, cross-build behavior and network cost under load remain open.
+
+**Range check** — At 46 MHz, same set and antenna at both ends, 1.5 m mounts, rural noise and the flat-ground fit. These are calculated opening distances in 10 m steps. Squelch can open before words are intelligible. No hard distance limits were added.
+
+| Pair | Issued | Alternative |
+| --- | ---: | ---: |
+| PRC-68 | 2.02 km tape | 0.39 km short |
+| PRC-77 | 3.17 km tape | 4.86 km sectional |
+| RF-10 | 4.20 km long | 1.48 km short |
+| R-107M | 7.43 km at 5 W | 4.69 km at 1 W |
+
+The RF-10 short whip still exceeds its roughly 1 km planning range. The PRC-77 comparison borrows a ratio from another set. Check both on actual terrain before claiming a realism pass.
+
 ### Flutter depth and speech quality
 
 25 December 2026, Workbench 1.9.0.42, SliderDistance and one Peer Tool client. A temporary companion addon replayed positions through the production wave model, FM receiver and 25 ms envelope. See [Signal flutter](RADIO-PROPAGATION.md#signal-flutter) for controls.

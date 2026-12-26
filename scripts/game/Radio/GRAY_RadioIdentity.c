@@ -8,6 +8,7 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 	vector Velocity;
 	WorldTimestamp Stamp;
 	int Equipment;
+	int Fit;
 	protected bool m_bSampled;
 
 	//------------------------------------------------------------------------------------------------
@@ -21,7 +22,10 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 		float height = GRAY_FieldLink.Height(Body);
 		GRAY_RadioCover cover = new GRAY_RadioCover();
 		cover.Probe(Body, Position + Vector(0, height, 0), true);
-		Equipment = GRAY_HardwareHint.Pack(GRAY_RadioHardware.Resolve(Source), GRAY_VehicleEndpoint.From(Source) != null, cover.State, height, Body.GetYawPitchRoll()[0]);
+		int model;
+		bool rack;
+		Fit = GRAY_RadioKit.Read(Source, model, rack);
+		Equipment = GRAY_HardwareHint.Pack(model, rack, cover.State, height, Body.GetYawPitchRoll()[0]);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -46,6 +50,7 @@ class GRAY_HardwareHint
 	BaseTransceiver Dial;
 	int KHz;
 	int Model;
+	int Fit;
 	bool Rack;
 	float Expires;
 	int TxCover;
@@ -78,8 +83,12 @@ class GRAY_HardwareHint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// The RPC has eight argument slots. Use one integer for the equipment
-	// and antenna pose. Heading is only needed when both soldiers are prone.
+	// Bits 0..18 carry the model, mount, cover, stance and prone heading.
+	// Use the remaining positive bits for the receiving dial on the wire.
+	static const int INDEX_SHIFT = 19;
+	static const int POSE_MASK = (1 << INDEX_SHIFT) - 1;
+
+	//------------------------------------------------------------------------------------------------
 	static int Pack(int model, bool rack, int cover, float height, float yaw)
 	{
 		int state = model | (cover << 4);
@@ -88,7 +97,7 @@ class GRAY_HardwareHint
 		if (height < 0.5)
 		{
 			int degrees = Math.Round(yaw + 360);
-			state |= 128 | (degrees << 9);
+			state |= 128 | ((degrees & 1023) << 9);
 		}
 		else if (height < 1.5)
 			state |= 256;
@@ -112,7 +121,7 @@ class GRAY_HardwareHint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool Accept(int freq, int equipment, vector position, vector speed, WorldTimestamp stamp, float now, float delay)
+	bool Accept(int freq, int equipment, vector position, vector speed, WorldTimestamp stamp, float now, float delay, int fit = 0)
 	{
 		bool same = KHz == freq && now < Expires;
 		if (delay >= LIFE || (now < Expires && !stamp.Greater(m_Stamp)))
@@ -120,6 +129,7 @@ class GRAY_HardwareHint
 		m_Stamp = stamp;
 		KHz = freq;
 		Model = equipment & 7;
+		Fit = fit;
 		Rack = (equipment & 8) != 0;
 		TxCover = (equipment >> 4) & 7;
 		Height = 1.5;
@@ -127,7 +137,7 @@ class GRAY_HardwareHint
 			Height = 0.38;
 		else if (equipment & 256)
 			Height = 1.05;
-		int heading = equipment >> 9;
+		int heading = (equipment >> 9) & 1023;
 		Yaw = heading - 360;
 		Update(position, speed, now, Math.Max(delay, 0), same);
 		return true;
@@ -187,6 +197,7 @@ modded class SCR_VoNComponent
 	protected float m_GRAYNextCheck;
 	protected float m_GRAYSentAt;
 	protected int m_GRAYReportedKHz;
+	protected int m_iGRAYReportedFit;
 	protected vector m_vGRAYOrigin;
 	protected vector m_vGRAYSpeed;
 	protected float m_fGRAYKeyed;
@@ -214,10 +225,14 @@ modded class SCR_VoNComponent
 		IEntity body = pc.GetControlledEntity();
 		vector at = body.GetOrigin();
 		vector speed = GRAY_HardwareHint.Speed(body);
-		if (same && !GRAY_HardwareHint.Report(now - m_GRAYSentAt, m_vGRAYOrigin, m_vGRAYSpeed, at, speed))
+		int model;
+		bool rack;
+		int fit = GRAY_RadioKit.Read(transmitter, model, rack);
+		if (same && fit == m_iGRAYReportedFit && !GRAY_HardwareHint.Report(now - m_GRAYSentAt, m_vGRAYOrigin, m_vGRAYSpeed, at, speed))
 			return;
 		m_GRAYPublished = transmitter;
 		m_GRAYReportedKHz = freq;
+		m_iGRAYReportedFit = fit;
 		m_GRAYSentAt = now;
 		m_vGRAYOrigin = at;
 		m_vGRAYSpeed = speed;
@@ -357,27 +372,33 @@ modded class SCR_PlayerController
 		BaseTransceiver rx = GRAY_OwnedDial(receiverId, index, freq);
 		if (!rx || rx.IsMuted() || rx.GetRadio().GetEncryptionKey() != message.Source.GetRadio().GetEncryptionKey())
 			return;
+		// Keep the eight-argument RPC and its byte count. The old index slot
+		// now carries exact mW and antenna ID, even beyond body replication.
+		if (index > 4095)
+			return;
+		int pose = message.Equipment | (index << GRAY_HardwareHint.INDEX_SHIFT);
 		if (GRAY_RadioWindow.Active)
 			GRAY_RadioWindow.Active.Forwarded++;
 		if (this == GetGame().GetPlayerController())
-			RpcDo_GRAYHardware(message.Sender, receiverId, index, freq, message.Equipment, message.Position, message.Velocity, message.Stamp);
+			RpcDo_GRAYHardware(message.Sender, receiverId, message.Fit, freq, pose, message.Position, message.Velocity, message.Stamp);
 		else
-			Rpc(RpcDo_GRAYHardware, message.Sender, receiverId, index, freq, message.Equipment, message.Position, message.Velocity, message.Stamp);
+			Rpc(RpcDo_GRAYHardware, message.Sender, receiverId, message.Fit, freq, pose, message.Position, message.Velocity, message.Stamp);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
-	protected void RpcDo_GRAYHardware(int sender, RplId receiverId, int index, int freq, int equipment, vector position, vector speed, WorldTimestamp stamp)
+	protected void RpcDo_GRAYHardware(int sender, RplId receiverId, int fit, int freq, int pose, vector position, vector speed, WorldTimestamp stamp)
 	{
 		SCR_PlayerController listener = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!listener || this != listener || listener.GRAY_IsVoiceBlocked(sender))
 			return;
+		int index = pose >> GRAY_HardwareHint.INDEX_SHIFT;
 		BaseTransceiver dial = GRAY_OwnedDial(receiverId, index, freq);
 		if (!dial || dial.IsMuted())
 			return;
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (slider)
-			slider.GRAY_Hardware(sender, dial, freq, equipment, position, speed, stamp);
+			slider.GRAY_Hardware(sender, dial, freq, pose & GRAY_HardwareHint.POSE_MASK, position, speed, stamp, fit);
 	}
 
 	protected bool GRAY_StillOwned(BaseTransceiver dial, IEntity body, int freq)

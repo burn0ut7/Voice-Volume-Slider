@@ -245,7 +245,7 @@ class GRAY_RadioRealism
 	protected float m_fHeardMHz;
 	protected float m_fLocalNoise;
 	protected int m_iHeardModel;
-	protected bool m_bHeardRack;
+	protected float m_fHeardLoss;
 	protected int m_iTownWait = -1;
 	protected static ref array<float> s_aWave;
 	protected vector m_vFadeTx, m_vFadeRx;
@@ -358,15 +358,15 @@ class GRAY_RadioRealism
 
 		if (Noises || everything)
 		{
-			if (mhz != m_fHeardMHz || link.RxModel != m_iHeardModel || link.RxRack != m_bHeardRack
+			if (mhz != m_fHeardMHz || link.RxModel != m_iHeardModel || link.RxLoss != m_fHeardLoss
 				|| vector.DistanceSq(rx, m_vHeard) > 100 || (m_iTownWait >= 0 && GRAY_RadioGroves.Ready(m_iTownWait)))
 			{
 				m_vHeard = rx;
 				m_fHeardMHz = mhz;
 				m_iHeardModel = link.RxModel;
-				m_bHeardRack = link.RxRack;
+				m_fHeardLoss = link.RxLoss;
 				Town = TownAt(world, rx, m_iTownWait);
-				m_fLocalNoise = NoiseOf(mhz, Town, link.RxModel, link.RxRack);
+				m_fLocalNoise = NoiseOf(mhz, Town, link.RxModel, link.RxLoss);
 			}
 			Noise = m_fLocalNoise;
 		}
@@ -375,16 +375,16 @@ class GRAY_RadioRealism
 			if (!Ear)
 				Ear = new GRAY_RadioStatic();
 			Ear.Listen(mhz, rx);
-			float added = Ear.Added(GRAY_RadioHardware.Whip(link.RxModel, link.RxRack));
+			float added = Ear.Added(link.RxLoss);
 			if (added > 0)
 			{
-				float quiet = Usual(mhz, link.RxModel, link.RxRack);
+				float quiet = Usual(mhz, link.RxModel, link.RxRack, link.RxLoss);
 				if (Noises)
 					quiet += Noise;
 				Static = Rise(quiet, added);
 			}
 			if (GRAY_RadioSky.Storms)
-				Pulse = Ear.Heard(link.RxModel, link.RxRack);
+				Pulse = Ear.Heard(link.RxModel, link.RxLoss);
 		}
 		if (GRAY_RadioSky.Weather)
 			Power += Air;
@@ -422,9 +422,11 @@ class GRAY_RadioRealism
 
 	//------------------------------------------------------------------------------------------------
 	// Noise floor in ordinary countryside, in dB over thermal noise.
-	static float Usual(float mhz, int model, bool rack)
+	static float Usual(float mhz, int model, bool rack, float loss = -1)
 	{
-		return Floor(mhz, 67.2 - 27.7 * Math.Log10(mhz), model, rack);
+		if (loss < 0)
+			loss = GRAY_Antenna.Loss(GRAY_RadioKit.Aerial(0, model, rack), mhz);
+		return Floor(mhz, 67.2 - 27.7 * Math.Log10(mhz), model, loss);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -652,7 +654,7 @@ class GRAY_RadioRealism
 	//------------------------------------------------------------------------------------------------
 	// Extra receiver noise over ordinary countryside, from the man-made and galactic medians in
 	// ITU-R P.372. Which density counts as which kind of place is a guess.
-	static float NoiseOf(float mhz, float town, int model, bool rack)
+	static float NoiseOf(float mhz, float town, int model, float loss)
 	{
 		float decade = Math.Log10(mhz);
 		float quiet = 53.6 - 28.6 * decade;
@@ -666,14 +668,13 @@ class GRAY_RadioRealism
 			outside = Math.Lerp(rural, homes, (town - 0.1) * 5);
 		else
 			outside = Math.Lerp(homes, city, Math.Min(1, (town - 0.3) * 5));
-		return Floor(mhz, outside, model, rack) - Floor(mhz, rural, model, rack);
+		return Floor(mhz, outside, model, loss) - Floor(mhz, rural, model, loss);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static float Floor(float mhz, float outside, int model, bool rack)
+	protected static float Floor(float mhz, float outside, int model, float whip)
 	{
 		// A short whip hides outside noise as much as it hides the call.
-		float whip = GRAY_RadioHardware.Whip(model, rack);
 		float own = GRAY_RadioHardware.Figure(model);
 		float sky = 52 - 23 * Math.Log10(mhz);
 		return 10 * Math.Log10(Math.Pow(10, own * 0.1) + Math.Pow(10, (outside - whip) * 0.1) + Math.Pow(10, (sky - whip) * 0.1));

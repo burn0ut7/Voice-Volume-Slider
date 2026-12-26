@@ -1,0 +1,240 @@
+// Prefab capabilities are immutable. A physical set has one selection across all dials.
+// Zero selection means the issued configuration, including on a new or unmodified set.
+enum GRAY_ERadioModel
+{
+	AUTO,
+	PRC68,
+	PRC77,
+	R148,
+	R107M,
+	RF10
+}
+
+[BaseContainerProps()]
+class GRAY_RadioKit
+{
+	[Attribute("0", UIWidgets.ComboBox, "Receiver and transmitter specifications. Auto follows the prefab ancestry.", "", ParamEnumArray.FromEnum(GRAY_ERadioModel))]
+	int Model;
+
+	[Attribute("0", UIWidgets.EditBox, "Full transmitter output in mW (1 to 1000000). Zero uses model power.")]
+	int PowerMW;
+
+	[Attribute("0", UIWidgets.EditBox, "Optional lower output in mW. Zero uses model steps. -1 locks full power.")]
+	int LowMW;
+
+	[Attribute("0", UIWidgets.ComboBox, "Compatible antenna family. Auto follows the set or external rack.", "", ParamEnumArray.FromEnum(GRAY_ERadioSocket))]
+	int Socket;
+
+	[Attribute("0", UIWidgets.ComboBox, "Issued antenna. An incompatible choice falls back to the first matching antenna.", "", ParamEnumArray.FromEnum(GRAY_EAntenna))]
+	int Antenna;
+
+	[Attribute("0", UIWidgets.CheckBox, "Keep the issued antenna installed")]
+	bool FixedAntenna;
+
+	[Attribute("", UIWidgets.Auto, "Reserved voice profile ID. Metadata only. Has no effect on RF or sound.")]
+	string VoiceProfile;
+
+	protected static ref GRAY_RadioKit s_Default;
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_RadioKit Default()
+	{
+		if (!s_Default)
+			s_Default = new GRAY_RadioKit();
+		return s_Default;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Resolve(BaseTransceiver dial)
+	{
+		if (Model > 0 && Model <= GRAY_RadioHardware.RF10)
+			return Model;
+		return GRAY_RadioHardware.Resolve(dial);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Feed(int model, bool rack)
+	{
+		if (Socket > 0 && Socket <= GRAY_ERadioSocket.TNC)
+			return Socket;
+		return GRAY_Antenna.Socket(model, rack);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Full(int model)
+	{
+		if (PowerMW >= 1 && PowerMW <= 1000000)
+			return PowerMW;
+		return GRAY_RadioHardware.Milliwatts(model);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Low(int model)
+	{
+		int low = LowMW;
+		if (!low && model == GRAY_RadioHardware.R107M)
+			low = 1000;
+		if (low < 1 || low >= Full(model))
+			return Full(model);
+		return low;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Eight bits of antenna ID, then exact integer milliwatts. This travels with the
+	// normal position sample, so a listener never needs the remote inventory.
+	static int Pack(int mw, int antenna)
+	{
+		return (mw << 8) | antenna;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int Power(int fit, int model)
+	{
+		if (fit)
+			return fit >> 8;
+		return GRAY_RadioHardware.Milliwatts(model);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Keep fractional watts exact, including radios below 50 mW.
+	static string PowerLabel(int mw)
+	{
+		if (mw % 1000 == 0)
+			return (mw / 1000).ToString() + " W";
+		if (mw >= 1000 && mw % 100 == 0)
+			return (mw * 0.001).ToString(-1, 1) + " W";
+		return mw.ToString() + " mW";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int Aerial(int fit, int model, bool rack)
+	{
+		if (fit)
+			return fit & 255;
+		return GRAY_Antenna.Next(GRAY_Antenna.Socket(model, rack), 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Issued(int model, bool rack)
+	{
+		int socket = Feed(model, rack);
+		int id = Antenna;
+		if (!GRAY_Antenna.Fits(socket, id))
+			id = GRAY_Antenna.Next(socket, 0);
+		return Pack(Full(model), id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Cycle(int model, int fit, bool changePower)
+	{
+		int id = Aerial(fit, model, false);
+		int mw = Power(fit, model);
+		if (changePower)
+		{
+			if (mw == Full(model))
+				mw = Low(model);
+			else
+				mw = Full(model);
+		}
+		else if (!FixedAntenna)
+			id = GRAY_Antenna.Next(Feed(model, false), id);
+
+		return Pack(mw, id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Only resolve ancestry once per physical set. A rack endpoint is temporary
+	// per occupant, so it always uses the shared rack prefab's fixed configuration.
+	static int Read(BaseTransceiver dial, out int model, out bool rack)
+	{
+		model = 0;
+		rack = false;
+		if (!dial || !dial.GetRadio() || !dial.GetRadio().GetOwner())
+			return 0;
+		IEntity item = dial.GetRadio().GetOwner();
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
+		if (endpoint)
+		{
+			rack = endpoint.m_bRack;
+			if (!rack)
+				return 0;
+			return endpoint.GRAY_RackFit(dial, model);
+		}
+
+		SCR_RadioComponent gadget = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
+		if (gadget)
+			return gadget.GRAY_Fit(dial, model);
+		model = GRAY_RadioHardware.Resolve(dial);
+		return 0;
+	}
+}
+
+modded class GRAY_VehicleEndpoint
+{
+	[Attribute("", UIWidgets.Auto, "Fixed radio equipment for rack endpoints only", category: "Radio hardware")]
+	ref GRAY_RadioKit m_GRAYRackKit;
+
+	protected int m_iGRAYRackModel;
+	protected int m_iGRAYRackFit;
+
+	//------------------------------------------------------------------------------------------------
+	int GRAY_RackFit(BaseTransceiver dial, out int model)
+	{
+		if (!m_iGRAYRackFit)
+		{
+			GRAY_RadioKit kit = m_GRAYRackKit;
+			if (!kit)
+				kit = GRAY_RadioKit.Default();
+			m_iGRAYRackModel = kit.Resolve(dial);
+			m_iGRAYRackFit = kit.Issued(m_iGRAYRackModel, true);
+		}
+		model = m_iGRAYRackModel;
+		return m_iGRAYRackFit;
+	}
+}
+
+modded class SCR_RadioComponent
+{
+	[Attribute("", UIWidgets.Auto, "Transmitter power, receiver model and antenna choices", category: "Radio hardware")]
+	ref GRAY_RadioKit m_GRAYRadioKit;
+
+	[RplProp()]
+	protected int m_iGRAYSelected;
+	protected int m_iGRAYIssued;
+	protected int m_iGRAYModel;
+
+	//------------------------------------------------------------------------------------------------
+	int GRAY_Fit(BaseTransceiver dial, out int model)
+	{
+		if (!m_iGRAYIssued)
+		{
+			GRAY_RadioKit kit = m_GRAYRadioKit;
+			if (!kit)
+				kit = GRAY_RadioKit.Default();
+			m_iGRAYModel = kit.Resolve(dial);
+			m_iGRAYIssued = kit.Issued(m_iGRAYModel, false);
+		}
+		model = m_iGRAYModel;
+		if (m_iGRAYSelected)
+			return m_iGRAYSelected;
+		return m_iGRAYIssued;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_Cycle(BaseTransceiver dial, bool changePower)
+	{
+		if (!Replication.IsServer() || !dial || !dial.GetRadio() || dial.GetRadio().GetOwner() != GetOwner())
+			return false;
+		int model;
+		int fit = GRAY_Fit(dial, model);
+		GRAY_RadioKit kit = m_GRAYRadioKit;
+		if (!kit)
+			kit = GRAY_RadioKit.Default();
+		int next = kit.Cycle(model, fit, changePower);
+		if (next == fit)
+			return false;
+		m_iGRAYSelected = next;
+		Replication.BumpMe();
+		return true;
+	}
+}

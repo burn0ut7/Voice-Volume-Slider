@@ -189,7 +189,7 @@ class GRAY_RivalTask
 				return false;
 		}
 
-		float power = Path.Strength(world, Report.Position, Position, Report.Height, Height, Tilt, Report.KHz, Report.Model, Report.Cover, now, Report.Rack);
+		float power = Path.Strength(world, Report.Position, Position, Report.Height, Height, Tilt, Report.KHz, Report.Model, Report.Cover, now, Report.Rack, Report.Fit);
 		Report.Sender.GRAY_RivalSent(Listener, Radio, Index, Report.KHz, power);
 		return true;
 	}

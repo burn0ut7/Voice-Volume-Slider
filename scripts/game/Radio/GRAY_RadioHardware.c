@@ -2,12 +2,12 @@
 // Sources and gaps are in RADIO-PROPAGATION.md#radio-hardware. The delivery radius never enters this model.
 class GRAY_RadioHardware
 {
-	static const int UNKNOWN = 0;
-	static const int PRC68 = 1;
-	static const int PRC77 = 2;
-	static const int R148 = 3;
-	static const int R107M = 4;
-	static const int RF10 = 5;
+	static const int UNKNOWN = GRAY_ERadioModel.AUTO;
+	static const int PRC68 = GRAY_ERadioModel.PRC68;
+	static const int PRC77 = GRAY_ERadioModel.PRC77;
+	static const int R148 = GRAY_ERadioModel.R148;
+	static const int R107M = GRAY_ERadioModel.R107M;
+	static const int RF10 = GRAY_ERadioModel.RF10;
 
 	static int Match(string path)
 	{
@@ -61,8 +61,6 @@ class GRAY_RadioHardware
 	// Order of every table: unknown set, PRC-68, PRC-77, R-148, R-107M, RF-10.
 	// An unknown set is treated as a PRC-68.
 	static const float POWER[6] = {1000, 1000, 2000, 1000, 5000, 1000};
-	// Whip length in metres.
-	static const float WHIP[6] = {0.71, 0.71, 0.91, 1.5, 1.5, 1.5};
 	// Rated sensitivity in microvolts across 50 ohms, and the voice over noise it is rated for, in dB.
 	static const float SENSE[6] = {0.5, 0.5, 0.5, 1.5, 1.5, 0.5};
 	static const float RATED[6] = {10, 10, 10, 20, 20, 12};
@@ -77,15 +75,10 @@ class GRAY_RadioHardware
 	static const float BURIED = 1;
 	// Highest speech frequency in kHz.
 	static const float SPEECH = 3;
-	// Loss of a 1.5 m whip on a carried set, from the RF-10's published 5 km. A shorter whip
-	// loses 20 dB for each tenfold cut in length.
+	// Reference loss of a 1.5 m whip on a carried set. GRAY_Antenna holds the fits.
 	static const float WHIP_LOSS = 10.9;
 	// Loss of both antennas that the distance fit below already contains.
 	static const float PAIR_LOSS = 28.3;
-	// Whip on a vehicle rack.
-	static const float RACK_WHIP = 3;
-	protected static ref array<float> s_aWhipLoss;
-	protected static float s_fRackLoss;
 	protected static ref array<float> s_aFigure;
 	protected static ref array<float> s_aOpen;
 	protected static ref array<float> s_aClean;
@@ -98,25 +91,7 @@ class GRAY_RadioHardware
 	//------------------------------------------------------------------------------------------------
 	static float Whip(int model, bool rack)
 	{
-		if (!s_aWhipLoss)
-		{
-			s_aWhipLoss = {};
-			foreach (float length : WHIP)
-				s_aWhipLoss.Insert(WHIP_LOSS + 20 * Math.Log10(1.5 / length));
-			s_fRackLoss = WHIP_LOSS + 20 * Math.Log10(1.5 / RACK_WHIP);
-		}
-		if (rack)
-			return s_fRackLoss;
-		return s_aWhipLoss[model];
-	}
-
-	//------------------------------------------------------------------------------------------------
-	// Foreign signal reports use the reference receiver. Both sides use
-	// the same correction, even when the actual receiver is a vehicle rack.
-	static float ReceiveGain(int model, bool rack)
-	{
-		float referenceLoss = Whip(UNKNOWN, false);
-		return referenceLoss - Whip(model, rack);
+		return GRAY_Antenna.Loss(GRAY_RadioKit.Aerial(0, model, rack), 46);
 	}
 
 	//------------------------------------------------------------------------------------------------

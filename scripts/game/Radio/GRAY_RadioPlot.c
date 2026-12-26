@@ -84,7 +84,7 @@ class GRAY_RadioPlot
 	//------------------------------------------------------------------------------------------------
 	void Hardware(GRAY_RadioField field, float now)
 	{
-		if (!Begin(0, 270))
+		if (!Begin(0, 320))
 			return;
 		Text(18, 12, "RADIO   /   LIVE HARDWARE", GOLD, 17, 1);
 		GRAY_FieldLink row;
@@ -123,10 +123,15 @@ class GRAY_RadioPlot
 			Text(18, 164, string.Format("Intervals %1    scans %2    bypass %3    errors %4", row.Path.Segments, field.Scans, field.Fallback, field.Meter.Failed), MUTED);
 			if (row.Ready)
 				Text(18, 194, string.Format("AGL   TX %1 m   RX %2 m    height %3 dB", row.TxAGL.ToString(-1, 1), row.RxAGL.ToString(-1, 1), row.HeightGain.ToString(-1, 1)), BLUE);
-			if (!row.TxModel)
+			if (!row.TxFit && !row.TxModel)
 				Text(18, 227, "TX unconfirmed    /    using 1 W reference", GOLD);
 			else
 				Text(18, 227, string.Format("TX rack %1    RX rack %2    active %3", row.TxRack, row.RxRack, field.Meter.Active), MUTED);
+			if (row.Ready)
+			{
+				Text(18, 255, string.Format("TX   %1    loss %2 dB", GRAY_Antenna.Label(row.TxAntenna), row.TxLoss.ToString(-1, 1)));
+				Text(18, 282, string.Format("RX   %1    loss %2 dB", GRAY_Antenna.Label(row.RxAntenna), row.RxLoss.ToString(-1, 1)));
+			}
 		}
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}

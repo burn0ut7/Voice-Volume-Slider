@@ -192,7 +192,7 @@ class GRAY_RadioReadout
 			Step("Close range" + far, range, digital, true);
 		else
 			Step("Distance" + far, range, digital, true);
-		Step("Radio power (" + (row.PowerMW * 0.001).ToString(-1, 1) + " W)", GRAY_RadioHardware.PowerDbm(row.PowerMW) - 30, digital);
+		Step("Radio power (" + GRAY_RadioKit.PowerLabel(row.PowerMW) + ")", GRAY_RadioHardware.PowerDbm(row.PowerMW) - 30, digital);
 		Step("Antennas on both radios", row.Antennas, digital);
 		float hills = row.TerrainLoss;
 		float height = open - row.ExcessLoss;

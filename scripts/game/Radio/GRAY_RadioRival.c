@@ -6,15 +6,15 @@ class GRAY_RivalPath
 	GRAY_RivalTask Pending;
 	protected vector m_vFrom, m_vTo;
 	protected float m_fTx, m_fRx, m_fTilt, m_fBend;
-	protected int m_iFreq, m_iSet, m_iCover, m_iTerrain, m_iRubble;
+	protected int m_iFreq, m_iSet, m_iFit, m_iCover, m_iTerrain, m_iRubble;
 	protected bool m_bCurved, m_bRack;
 	protected float m_fUntil;
 	protected float m_fPower;
 
 	//------------------------------------------------------------------------------------------------
-	bool Matches(vector a, vector b, float tx, float rx, float tilt, int freq, int model, int cover, float now, bool rack = false)
+	bool Matches(vector a, vector b, float tx, float rx, float tilt, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
 	{
-		return now < m_fUntil && m_iFreq == freq && m_iSet == model && m_iCover == cover && m_bRack == rack
+		return now < m_fUntil && m_iFreq == freq && m_iSet == model && m_iFit == fit && m_iCover == cover && m_bRack == rack
 			&& m_fTx == tx && m_fRx == rx && m_fTilt == tilt
 			&& vector.DistanceSq(a, m_vFrom) == 0 && vector.DistanceSq(b, m_vTo) == 0
 			&& m_iTerrain == GRAY_FieldLink.Model && m_iRubble == GRAY_RadioRubble.Version
@@ -28,9 +28,9 @@ class GRAY_RivalPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int freq, int model, int cover, float now, bool rack = false)
+	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, float tilt, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
 	{
-		if (Matches(a, b, tx, rx, tilt, freq, model, cover, now, rack))
+		if (Matches(a, b, tx, rx, tilt, freq, model, cover, now, rack, fit))
 			return m_fPower;
 
 		if (!s_Link)
@@ -40,6 +40,7 @@ class GRAY_RivalPath
 		s_Link.Limit = 64;
 		s_Link.TxModel = model;
 		s_Link.TxRack = rack;
+		s_Link.TxFit = fit;
 		// A different listener may have used this scratch path a metre away.
 		s_Link.Evaluate(world, a, b, tx, rx, tilt, GRAY_RadioCover.OUTSIDE, false, cover, true);
 		m_fUntil = 0;
@@ -53,6 +54,7 @@ class GRAY_RivalPath
 		m_fTilt = tilt;
 		m_iFreq = freq;
 		m_iSet = model;
+		m_iFit = fit;
 		m_bRack = rack;
 		m_iCover = cover;
 		m_iTerrain = GRAY_FieldLink.Model;
@@ -97,6 +99,7 @@ class GRAY_RivalReport
 	float Stamp;
 	int Cover = -1;
 	int Model;
+	int Fit;
 	float Height;
 	bool Rack;
 	vector Position;
@@ -141,11 +144,10 @@ class GRAY_RivalReport
 	{
 		Position = Body.GetOrigin();
 		Height = GRAY_FieldLink.Height(Body);
-		Model = GRAY_RadioHardware.Resolve(Source);
+		Fit = GRAY_RadioKit.Read(Source, Model, Rack);
 		GRAY_RadioCover cover = new GRAY_RadioCover();
 		cover.Probe(Body, Position + Vector(0, Height, 0), true);
 		Cover = cover.State;
-		Rack = GRAY_VehicleEndpoint.From(Source) != null;
 		if (Rack)
 		{
 			Height = 2.6;
@@ -167,7 +169,7 @@ class GRAY_RivalReport
 		float ear = GRAY_FieldLink.Height(listener);
 		float tilt = GRAY_FieldLink.Orientation(Body, listener, Height, ear);
 		vector position = listener.GetOrigin();
-		if (path.Matches(Position, position, Height, ear, tilt, KHz, Model, Cover, Stamp, Rack))
+		if (path.Matches(Position, position, Height, ear, tilt, KHz, Model, Cover, Stamp, Rack, Fit))
 		{
 			if (GRAY_RadioWindow.Active)
 				GRAY_RadioWindow.Active.Cached++;
@@ -223,7 +225,10 @@ modded class SCR_PlayerController
 	{
 		if (report != m_GRAYRivalReport || report.Body != GetControlledEntity() || !GRAY_StillOwned(report.Source, report.Body, report.KHz))
 			return false;
-		return report.Source.GetRadio().GetEncryptionKey() == report.Key;
+		int model;
+		bool rack;
+		int fit = GRAY_RadioKit.Read(report.Source, model, rack);
+		return fit == report.Fit && report.Source.GetRadio().GetEncryptionKey() == report.Key;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -238,16 +243,21 @@ modded class SCR_PlayerController
 	// needs a hardware lookup. Leave the transmitted value on the reference scale.
 	protected bool GRAY_AboveRivalFloor(RplId radio, int index, int freq, float dbm)
 	{
-		if (dbm >= GRAY_RivalMessage.FAINT)
+		float mhz = freq * 0.001;
+		float incident = dbm + GRAY_Antenna.Loss(0, mhz);
+		if (incident - GRAY_Antenna.Loss(GRAY_EAntenna.PRC68_SHORT, mhz) >= GRAY_RivalMessage.FAINT)
 			return true;
-		if (dbm + GRAY_RadioHardware.ReceiveGain(GRAY_RadioHardware.UNKNOWN, true) < GRAY_RivalMessage.FAINT)
+		if (incident - GRAY_Antenna.Loss(GRAY_EAntenna.VEHICLE_WHIP, mhz) < GRAY_RivalMessage.FAINT)
 			return false;
 
 		BaseTransceiver dial = GRAY_OwnedDial(radio, index, freq);
 		if (!dial || dial.IsMuted())
 			return false;
-		bool rack = GRAY_VehicleEndpoint.From(dial) != null;
-		return dbm + GRAY_RadioHardware.ReceiveGain(GRAY_RadioHardware.Resolve(dial), rack) >= GRAY_RivalMessage.FAINT;
+		int model;
+		bool rack;
+		int fit = GRAY_RadioKit.Read(dial, model, rack);
+		int antenna = GRAY_RadioKit.Aerial(fit, model, rack);
+		return incident - GRAY_Antenna.Loss(antenna, mhz) >= GRAY_RivalMessage.FAINT;
 	}
 
 	//------------------------------------------------------------------------------------------------

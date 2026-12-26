@@ -39,11 +39,14 @@ The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency
 
 ### 2A. Radio hardware and reception
 
-Five sets have assigned power values. Unknown transmitters use 1 W. External racks skip their own roof penalty. The two strongest signals on one dial determine collision masking.
+[Hardware settings](RADIO-PROPAGATION.md#changing-hardware) belong to the radio. The operator can step through the power and antenna options supplied by the prefab. The server validates changes. Both dials share one setting. The link uses actual milliwatts and one effective loss per antenna. An unrecognized set defaults to the 1 W reference. External racks keep their fixed installation and skip their own roof penalty.
+
+**Scope** — Keep power steps, compatible feeds, antenna gain by frequency where supported, mount, sensitivity, deviation, filtering and squelch. Reuse the existing posture, height, noise and terrain model. Reserve voice profile metadata for a separate audio pass. Leave physical antenna inventory, deployable masts, battery drain, adapter chains and detailed directional patterns until they offer a measurable gameplay benefit.
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
 | [Transmitter power](scripts/game/Radio/GRAY_RadioHardware.c) and [identity](scripts/game/Radio/GRAY_RadioIdentity.c) | **Open** — Measure report traffic per listener during retunes and equipment swaps. | **Pass** — At fixed geometry, 1 → 3.5 W and 1 → 5 W produced the expected [5.44 and 6.99 dB gains](RADIO-EXPERIMENTS.md#separation-results-on-the-research-branch). |
+| [Power and antenna swaps](RADIO-EXPERIMENTS.md#power-and-antenna-swaps) | **Pass** — Stationary changes reused one terrain scan per link. 5,000 cached lookups took 4 ms. Check loaded-server traffic. | **Open** — Stock R-107M steps gave 6.99 dB. PRC-68 changes were reciprocal. Verify the PRC-77 proxy and RF-10 short-whip curve in the field. |
 | [Portable range](RADIO-PROPAGATION.md#radio-hardware) | **Open** — Compare terrain cost across the full range of each set. | **Open** — On flat ground the PRC-68 opens to 2.0 km and the RF-10 to 4.2 km, against published 1.6 and 5 km. Confirm the inferred figures from the original manuals. |
 | [Native delivery](RADIO-PROPAGATION.md#delivery-coverage-check) | **Open** — Sending rose from about 6 to 30 µs with [128 radios](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery) and no slower frames. Measure bandwidth with real players. | **Pass** — Five spawned radio types covered the whole of Everon at 18.8 km. |
 | [Distant listeners](RADIO-PROPAGATION.md#distant-listeners) | **Pass** — [Peer Tool and motion replay](RADIO-EXPERIMENTS.md#radio-performance-audit) exercised client-side prediction. Listeners calculate decoded paths locally. The server handles foreign interference. Busy-channel network cost remains open. | **Open** — At 3.15 km the peer estimated power within 0.01 dB of the host. Check actual vehicles, packet loss and spoken calls over a crest. |
@@ -63,7 +66,7 @@ Keep transmitter microphone processing separate from receiver speaker or headset
 ## Next checks in order
 
 1. **Isolate live audio.** Repeat identical input through the live codec. Vary only delivery radius and check [output](sounds/VON/GRAY_Slider.acp) for residual gain or filtering.
-2. **Validate hardware in motion.** Verify mounts and power settings. Cross modeled squelch during speech, then release and re-key. Check direct speech, mute, ear routing and Babel.
+2. **Validate hardware in motion.** Verify vehicle mounts and retest antenna and power changes during motion. Cross modeled squelch during speech, then release and re-key. Check direct speech, mute, ear routing and Babel.
 3. **Load-test delivery.** Enable the [server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) and compare traffic and frame times against stock on a busy channel. Include local and distant recipients, a fast transmitter and a burst of building collapses. Check interference queue depth, cancellations and drops at 30 frames per second.
 4. **Check large buildings.** One room loss covers cottages and concrete blocks. Scale it by building size.
 

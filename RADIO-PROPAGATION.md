@@ -8,11 +8,11 @@ The gameplay receiver runs independently of the `ENABLE_DIAG` tools. The diagnos
 
 Analog FM is the default for normal radio traffic when the listener has no saved choice. Every session starts with it on. Source, gameplay terrain and the Realism switches also return to their defaults, so Workbench matches the other clients. In Radio propagation, **Gameplay → Profile** follows the saved choice. The local `fieldRadio` preference in `$profile:VoiceSlider.json` accepts 0 for no gameplay envelope, 1 for FM and 2 for experimental digital. Zero leaves the isolated graph active. It does not restore the original native radio filters. Diagnostic sources take over while selected. Menu overrides never rewrite the file. Clean radio and spectator mode bypass gameplay processing.
 
-**Save gameplay CSV** appends numeric snapshots to `RadioHardwareV9.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. On an estimated link, `predicted_tx` is 1 and `tx_sample_age_ms` gives the age at the last path calculation. Geometry is estimated from the same sample. No coordinates are written.
+**Save gameplay CSV** appends numeric snapshots to `RadioHardwareV10.csv`. Check age and ready flags first. Compare `native_q`, estimated `fm_dbm`, `fm_squelch_dbm`, per-link `link_q` and shared receiver `q`. An unresolved path has a blank dBm field. Inspect `tx_cover` and `rx_cover` (2 room, 3 vehicle roof, 6 large building), `total_cover_db`, update counts and probe counts. Terrain reads count new profiles across all links. The live panel and `tx_agl_m`, `rx_agl_m`, `height_gain_db` report local antenna elevation and the signed height correction. On an estimated link, `predicted_tx` is 1 and `tx_sample_age_ms` gives the age at the last path calculation. Geometry is estimated from the same sample. No coordinates are written. `tx_antenna` and `rx_antenna` are [catalog IDs](scripts/game/Radio/GRAY_Antenna.c). `tx_loss_db` and `rx_loss_db` are the applied terminal losses. All four are blank on unresolved paths.
 
 Gameplay FM works out how clear the voice is from [each radio's published figures](#radio-hardware). Below the squelch, feed zero to the existing short gate. The slider holds speech gain while open and scales the existing noise source with [ACRE2's inverse quality term](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterRadio.cpp), 1.25 minus smoothed quality. Native quality is recorded for comparison only. The isolated graph keeps language processing and removes the stock quality-driven gain, crusher and noise controls. The separate Signal lab retains its selectable budget experiments.
 
-**Live hardware (Source off)** shows the most recent call, its age, TX and RX model, power, estimated level, terrain, controls and fallback counts. The panel refreshes at 5 Hz when enabled. TX Proxy means the receiver lacks a recognized model. **Predicted TX** marks a missing remote body. Compare sample age with the terrain and signal panels, and watch for an unavailable path when the sample expires. A missing equipment hint uses a 1 W estimate only when the body is present.
+**Live hardware (Source off)** shows the most recent call, its age, TX and RX model, power, each antenna and its loss, estimated level, terrain, controls and fallback counts. The panel refreshes at 5 Hz when enabled. TX Proxy means the receiver lacks a recognized model. **Predicted TX** marks a missing remote body. Compare sample age with the terrain and signal panels, and watch for an unavailable path when the sample expires. A missing equipment hint uses a 1 W estimate only when the body is present.
 
 ### Site propagation model
 
@@ -29,7 +29,7 @@ Use **Panel → Models** or **Coverage** to inspect the base path and **Panel �
 
 Forest and town density come from the engine: `ChimeraWorld.GetSoundWorld()`, then `SoundWorld.GetMapValuesAtPos`. It costs about 0.1 µs per read and works on a dedicated server. Maps that lack this data use counted trees and buildings, described under Modded maps. The map is static. [GRAY_RadioRubble](scripts/game/Radio/GRAY_RadioRubble.c) scales town density down where buildings have fallen, on any map. Felled trees are not covered.
 
-**Terrain** can be negative. That is the credit for standing above the surroundings, set against the flat-ground fit. The gameplay CSV is now `RadioHardwareV9.csv` and adds model, woods, town, both heights above site, water gain, submerged loss, the four [prototype effects](RADIO-EXPERIMENTS.md#realism-prototypes) and [weather, lightning and curvature](RADIO-EXPERIMENTS.md#weather-and-lightning).
+**Terrain** can be negative. That is the credit for standing above the surroundings, set against the flat-ground fit. The gameplay CSV includes model, woods, town, both heights above site, water gain, submerged loss, the four [prototype effects](RADIO-EXPERIMENTS.md#realism-prototypes) and [weather, lightning and curvature](RADIO-EXPERIMENTS.md#weather-and-lightning).
 
 #### Modded maps
 
@@ -53,13 +53,13 @@ The server verifies the sender's radio, ownership, tuning, power and rack access
 
 **Location disclosure** — Eligible receiving clients now get the sender's game position and velocity even if the character is outside normal replication. An altered client can read them. The stock listener uses the snapshot for radio simulation only. Local social mute and simulation preferences filter incoming data on the client. No snapshot contains audio or initiates playback.
 
-During capture the sender checks for changes at most every 250 ms on the same dial. It reports about every 2 s while still, 1 s while moving and 750 ms at 40 m/s or faster. A 3 m prediction error or 3 m/s velocity change can shorten that to 500 ms. Dial or frequency changes trigger an immediate attempt. The server rate limit is 250 ms. Delivery is unreliable.
+During capture the sender checks for changes at most every 250 ms on the same dial. It reports about every 2 s while still, 1 s while moving and 750 ms at 40 m/s or faster. A 3 m prediction error or 3 m/s velocity change can shorten that to 500 ms. Dial or frequency changes trigger an immediate attempt. A hardware change can trigger the next 250 ms check. The server rate limit is 250 ms. Delivery is unreliable.
 
 A listener uses the replicated body whenever available. Otherwise it advances the last reported position by velocity for up to 1.25 s, accounting for packet age. It blends errors up to 40 m away over 250 ms and accepts larger jumps immediately. Aerials near ground follow local terrain. The normal measurement cadence, cover, weather, effects and receiver apply. Samples expire at 2.5 s. Missing geometry bypasses the envelope, so intelligibility cannot provide confidentiality. There is no power request or per-listener terrain queue on the server.
 
 ### Radio hardware
 
-[GRAY_RadioHardware](scripts/game/Radio/GRAY_RadioHardware.c) holds one row of figures per set. The sender supplies power, whip and deviation. The receiver supplies whip, sensitivity, bandwidth and squelch. An unknown or modded set counts as a PRC-68.
+[GRAY_RadioHardware](scripts/game/Radio/GRAY_RadioHardware.c) holds one row of figures per set. The sender supplies power, whip and deviation. The receiver supplies whip, sensitivity, bandwidth and squelch. An unspecified set uses PRC-68 electrical defaults. [Changing hardware](#changing-hardware) covers the operator controls and prefab settings.
 
 | Set | Power | Whip | Sensitivity | Bandwidth / test deviation | Squelch opens at |
 | --- | ---: | ---: | --- | --- | --- |
@@ -74,7 +74,7 @@ A listener uses the replicated body whenever available. Otherwise it advances th
 - **PRC-68** — [Specification table](https://prc68.com/I/PRC68.shtml). It lists 1.6 km with the long antenna. The squelch works from the signal, not the 150 Hz tone.
 - **PRC-77** — [Crypto Museum](https://www.cryptomuseum.com/radio/prc77/) gives 1.3 to 4 W and 0.5 µV, a search listing gave the 10 dB condition, and [Wikipedia](https://en.wikipedia.org/wiki/AN/PRC-77_Portable_Transceiver) gives 1.5 to 2 W and the 3 ft tape whip. The real squelch needs a 150 Hz tone, which is not modeled.
 - **R-148** — [Power](https://ru.wikipedia.org/wiki/%D0%A0-148) and up to 6 km. Its 1.5 µV came from one search result with no test condition.
-- **R-107M** — [Sensitivity and absence of a squelch](https://ru.wikipedia.org/wiki/%D0%A0-107%D0%9C), and [1 or 5 W](https://www.qrz.ru/catalog/detail/r-107m_884). The high setting is used.
+- **R-107M** — [Sensitivity and absence of a squelch](https://ru.wikipedia.org/wiki/%D0%A0-107%D0%9C), and [1 or 5 W](https://www.qrz.ru/catalog/detail/r-107m_884). The high setting is issued.
 - **RF-10** — [Manual](https://archive.org/details/rf10book1radiotechnicaldescription), items 1 to 15. It gives 5 km in moderately hilly, medium-forested country.
 
 **From signal to clarity**
@@ -85,7 +85,7 @@ A listener uses the replicated body whenever available. Otherwise it advances th
 4. Quality is SINAD divided by 30 dB, the cleanest audio the RF-10 manual specifies.
 5. [EN 300 086](https://www.etsi.org/deliver/etsi_en/300001_300099/300086/02.01.02_60/en_300086v020102p.pdf) allows a rival 8 dB weaker to pull SINAD down to 14 dB. Equal strength leaves 0.23.
 
-**Whips** — A shorter whip loses 20 dB for each tenfold cut in length at each end. The loss of a 1.5 m whip, 10.9 dB, sits between two published ranges.
+**Whips** — The 1.5 m carried whip anchors the loss fit at 10.9 dB. The table below uses issued hardware.
 
 | Set, 46 MHz, flat ground | Perfect to | Opens to | Published |
 | --- | ---: | ---: | ---: |
@@ -93,7 +93,7 @@ A listener uses the replicated body whenever available. Otherwise it advances th
 | PRC-77 | 2.1 km | 3.2 km | 3 miles (4.8 km), 3 ft tape on the PRC-25 |
 | RF-10 | 2.3 km | 4.2 km | 5 km, moderately hilly and wooded |
 | R-148 | 1.5 km | 4.7 km | at least 6 km, average relief and woods |
-| R-107M | 2.3 km | 7.4 km | *at least 6 km*, 1.5 m whip |
+| R-107M | 2.3 km | 7.4 km | [Manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) lists several installations. The 6 km figure is for a shielded vehicle. |
 
 **Readable range by place**, 25 December 2026. Readable means 10 dB SINAD, or the set's own squelch level. The PRC-77, RF-10 and PRC-68 stop there anyway.
 
@@ -109,9 +109,43 @@ A listener uses the replicated body whenever available. Otherwise it advances th
 - Town columns are calculated on flat ground: 2.3 dB of roof loss at each end, city noise from ITU-R P.372, and 10 dB for a room. They were not measured in game. In a large building the last column shrinks by about 40%, so a PRC-68 reaches about 0.4 km.
 - [ACRE2](https://acre2.idi-systems.com/wiki/user/basic-concepts) lists the PRC-77 (4 W) at 3 to 5 km perfect and 1 to 3 km city, and the 1 W SEM 52 SL at 2 to 4 km and 1 to 2 km. The distance fit below was set from that guide, so agreement with it is not independent evidence.
 - No manual read so far gives a city distance. [FM 90-10](https://archive.org/stream/milmanual-fm-90-10-military-operations-on-urban-terrain-mout/fm_90-10_military_operations_on_urban_terrain_mout_djvu.txt) only says tactical radios are "extremely range-limited" in built-up areas. The US Army tested the PRC-68 and PRC-77 in towns in [ADA104540](https://apps.dtic.mil/sti/tr/pdf/ADA104540.pdf), but the site refused automated reading, so its tables are unread.
-- PRC-25 distances are quoted from its manual by [N6CC](http://www.n6cc.com/prc-25-radio/), which also gives 5 miles with the 10 ft whip. The R-148 figure is from [course notes](https://studfile.net/preview/9468327/page:35/). The R-107M figure came from a search summary and was not confirmed on a page.
+- PRC-25 distances are quoted from its manual by [N6CC](http://www.n6cc.com/prc-25-radio/), which also gives 5 miles with the 10 ft whip. The R-148 figure is from [course notes](https://studfile.net/preview/9468327/page:35/).
 
-Still judgment, not hardware: roof loss, rain on the whip, a 3 m whip on vehicles, and the slope of FM capture below an even match. Terrain, trees and towns are described in their own sections.
+Roof loss, wet whips, the 3 m rack antenna and FM capture below an even match are estimates. Terrain, trees and towns are described separately.
+
+#### Changing hardware
+
+Open the voice wheel and highlight a powered carried radio. `-` steps transmitter power and `=` cycles compatible antennas. Rebind **Cycle transmitter power** and **Cycle radio antenna** under Voice Volume Slider. The small HUD shows the server's answer. A fixed control reports its current value. All dials on that physical radio share the setting. Select another set to change it independently. Swaps simulate the supplied kit, with no inventory items, model changes or battery drain.
+
+| Set | Issued | Operator choices |
+| --- | --- | --- |
+| PRC-68 | 1 W, 0.71 m tape | Tape or rubber duck |
+| PRC-77 | 2 W, AT-892 | AT-892 tape or AT-271 sectional whip |
+| R-148 | 1 W, 1.5 m | Fixed |
+| R-107M | 5 W, 1.5 m | 1 or 5 W. The 2.7 m stationary antenna needs a counterpoise and is deferred. |
+| RF-10 | 1 W, 1.5 m | 1.5 or 0.5 m |
+| Rack | Endpoint model, 3 m | Fixed by rack prefab. Each operator has a temporary endpoint. |
+
+**Authoring** — On a carried prefab expand **SCR_RadioComponent → Radio hardware → m_GRAYRadioKit**. Set **m_GRAYRackKit** on the rack prefab's **GRAY_VehicleEndpoint**. Empty settings use the table. Configure the [kit](scripts/game/Radio/GRAY_RadioKit.c) once per prefab. A radio's selected equipment persists while the entity exists.
+
+| Attribute | Meaning |
+| --- | --- |
+| Model | Auto follows prefab ancestry. An override chooses an RF specification including sensitivity, bandwidth, deviation and squelch. Existing audio family selection stays independent. |
+| PowerMW / LowMW | Integer milliwatts, 1–1,000,000. Zero inherits the model. Set LowMW to −1 to disable the low step. A low value at or above full output is ignored. Invalid full output uses model power. 100 mW is 0.1 W and 100 W is 100,000 mW. |
+| Socket | Auto uses the set's matching network or vehicle mount. Use a specific feed for a custom set. BNC offers 1 and 0.4 m, TNC offers 1 and 1.23 m. A family means the complete supported connection, including matching. |
+| Antenna / FixedAntenna | Auto or an incompatible issued antenna selects the first compatible entry in [the catalog](scripts/game/Radio/GRAY_Antenna.c). FixedAntenna locks it. Unrecognized sets get the 1 W reference and no swaps until configured. |
+| VoiceProfile | Reserved text identifier. Unused by signal, audio and replication. |
+
+For example, a custom manpack can use PRC77 electronics, **PowerMW 3500**, **LowMW 100**, **Socket BNC** and **Antenna BNC_04M**. Its operator can select 0.1 or 3.5 W independently of the two BNC whips. The native frequency limits, tuning step, key and delivery cap still belong to Reforger.
+
+**Replication** — [The controller](scripts/game/Radio/GRAY_RadioOperator.c) accepts a step request for an owned, powered, tuned radio at most once per 250 ms. Clients send no proposed power or gain. The server chooses from the prefab, replicates a single integer on change and acknowledges the requester. Intercom, spectators and temporary rack endpoints cannot step. The next active report check sees a changed selection even at rest. Normal hardware reports use the same eight RPC arguments. The receiving dial shares an integer with the pose, leaving one integer for exact mW and antenna ID. Use matching builds on both ends. No extra per-listener lookup of the distant inventory is needed.
+
+**Antenna model** — [ACRE2](https://acre2.idi-systems.com/wiki/user/basic-concepts) lists feed types and compatible devices, and describes frequency-dependent gain patterns. Its guide says the attached antennas are fixed. Here the catalog allows a compatible swap. Effective terminal loss includes the existing carried-radio calibration. Apply it once at each end. Incoming interference, town noise, atmospheric noise and lightning pass through the selected receiving antenna too. Transmit power has no effect on the receiver noise floor.
+
+- [PRC-68 reference](https://www.prc68.com/I/PRC68.shtml) gives 300 m short and 1.6 km long. On the 35 dB/decade distance fit, splitting the difference equally gives `17.5 × log10(1600 / 300) = 12.72 dB` more loss per short antenna. This is a range-based estimate.
+- The [PRC-77 guide](https://auscadet.wordpress.com/wp-content/uploads/2013/11/cadet-instructors-handbook-radio-set-an-prc-77-2007.pdf#page=7) lists both whips. The [AT-271](https://www.prc68.com/I/AT271.shtml) is 2.88 m without its base. The [PRC-25 planning distances](https://www.n6cc.com/prc-25-radio/) with these two whips are 3 and 5 miles. Use the ratio as a proxy for the PRC-77, giving `17.5 × log10(5 / 3) = 3.88 dB` less loss per long antenna. Where paired data is missing, retain `10.9 + 20 × log10(1.5 / length in m)` dB. Antenna length does not also raise the terrain sample.
+- [RF-10 technical description, §§299–303 and Fig. 54](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) gives two gain curves. Relative to the current long whip at 46 MHz we use approximate offsets at 44 / 46 / 54 MHz. Long adds +2 / 0 / −1 dB loss and short adds +14 / +9 / +7 dB. Interpolate between anchors and hold the nearest edge beyond them. These are provisional fits to the trend. The [operating instructions](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=23) give about 1 and 5 km. Check both against field data.
+- [R-107M power settings](https://excitapolonia.pl/en/museum-of-technics/technika-wojskowa/department_communications/r107m) and [manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) distinguish the carried whip from a static installation. Keep the latter for a deployment feature.
 
 ### Distance fit
 
@@ -170,8 +204,8 @@ A player on the same frequency with another faction's key disturbs calls there, 
 
 - [GRAY_RadioRival](scripts/game/Radio/GRAY_RadioRival.c) sends one native radio message per foreign faction key with each position report. The engine finds the receiving radios.
 - The server sends an anonymous tag and signal strength in dBm. Coordinates stay on the server. The receiver applies its own antenna and cover to the strongest matching rival.
-- The server checks the −130 dBm traffic cutoff after accounting for the receiving antenna, before local cover. Below the reference whip's cutoff, it skips a radio lookup if even the 3 m vehicle antenna falls short. It sends reference power so the client applies gain once.
-- Each sender reuses unchanged power for up to five seconds, including signals too faint to send. Any movement, change of frequency, set, mount, antenna height, tilt, transmitter cover, terrain model, curvature or rubble invalidates the result. Unfinished density samples cannot enter the cache. A sender keeps 128 listener entries plus one shared overflow entry. Release clears them.
+- The server checks the −130 dBm traffic cutoff after accounting for the receiving antenna, before local cover. It skips a radio lookup if the short PRC-68 whip would hear the signal or even the vehicle antenna would miss it. It sends reference power so the client applies gain once.
+- Each sender reuses unchanged power for up to five seconds, including signals too faint to send. Any movement, change of frequency, set, power, antenna, mount, antenna height, tilt, transmitter cover, terrain model, curvature or rubble invalidates the result. Unfinished density samples cannot enter the cache. A sender keeps 128 listener entries plus one shared overflow entry. Release clears them.
 - [Server queue](scripts/game/Radio/GRAY_RivalQueue.c) — Cached readings and ordinary voice bypass the queue. For new interference paths the server starts up to 24 jobs per frame and stops starting jobs after 2 ms. It finishes the current job. These limits cover path work only. Native routing, route discovery and packet volume still scale with the number of radios.
 - Up to 512 jobs can wait. A newer report can replace a pending reading for the same sender, listener and dial. Each delayed job uses the reported positions and checks that both radios are still eligible. Superseded reports and jobs aged 500 ms or more expire. A full queue skips new work, so heavy load can briefly understate interference.
 - The sender checks for at least 300 ms of capture inactivity every 200 ms. When the server receives a release it cancels outstanding work and signals the listeners immediately. A lost clear expires after 2.5 seconds.

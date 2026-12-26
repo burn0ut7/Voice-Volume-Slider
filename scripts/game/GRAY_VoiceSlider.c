@@ -104,7 +104,7 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Field.Observe(sender, dial, frequency, quality, GetGame().GetWorld().GetWorldTime());
 	}
 
-	void GRAY_Hardware(int sender, BaseTransceiver dial, int freq, int equipment, vector position, vector speed, WorldTimestamp stamp)
+	void GRAY_Hardware(int sender, BaseTransceiver dial, int freq, int equipment, vector position, vector speed, WorldTimestamp stamp, int fit = 0)
 	{
 		if (!m_FieldMode)
 			return;
@@ -112,7 +112,7 @@ class Gray_VoiceSlider : ScriptComponent
 			m_Field = new GRAY_RadioField();
 		ChimeraWorld world = GetGame().GetWorld();
 		float delay = world.GetServerTimestamp().DiffMilliseconds(stamp);
-		m_Field.Hardware(sender, dial, freq, equipment, position, speed, stamp, world.GetWorldTime(), delay);
+		m_Field.Hardware(sender, dial, freq, equipment, position, speed, stamp, world.GetWorldTime(), delay, fit);
 	}
 
 	//------------------------------------------------------------------------------------------------
