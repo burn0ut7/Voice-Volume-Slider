@@ -130,6 +130,13 @@ class GRAY_RadioHardware
 	static const float BURIED = 1;
 	// Highest speech frequency in kHz.
 	static const float SPEECH = 3;
+	// TIA-603-E 1.3.3.6 reference response for the two generic land mobile
+	// presets. Frequencies in kHz, with unity gain at the SINAD test tone.
+	protected static const float SPEECH_LOW = 0.3;
+	protected static const float TEST_TONE = 1;
+	protected static const float FLAT_HISS = SPEECH * SPEECH * SPEECH / 3;
+	protected static const float FM_HISS = TEST_TONE * TEST_TONE * (SPEECH - SPEECH_LOW);
+	protected static const float FM_CLICKS = TEST_TONE * TEST_TONE * (1 / SPEECH_LOW - 1 / SPEECH);
 	// Loss of two 1.5 m carried whips and their operators, against ideal antennas. Calls replace it
 	// with the two sets' own antennas, so it cancels out.
 	static const float PAIR_LOSS = 28.3;
@@ -233,11 +240,21 @@ class GRAY_RadioHardware
 		float swing = Math.Min(SWING[txModel], band * 0.5 - SPEECH);
 		float drop = Math.Pow(2.718282, -Math.Min(ratio, 60));
 		float kept = (1 - drop) * (1 - drop);
-		float hiss = SPEECH * SPEECH * SPEECH * kept / (3 * ratio * band);
+		// Integrate discriminator noise (f squared) and impulses (flat) through
+		// the receiver power response. Six dB/octave de-emphasis contributes
+		// (test tone / f) squared. The sensitivity solver uses the same integral.
+		float hissBand = FLAT_HISS;
+		float clickBand = SPEECH;
+		if (rxModel == FM25 || rxModel == FM12)
+		{
+			hissBand = FM_HISS;
+			clickBand = FM_CLICKS;
+		}
+		float hiss = hissBand * kept / (ratio * band);
 		// Complementary error function of the root of the ratio, Abramowitz and Stegun 7.1.25.
 		float k = 1 / (1 + 0.47047 * Math.Sqrt(ratio));
 		float tail = k * (0.3480242 + k * (0.7478556 * k - 0.0958798)) * drop;
-		float clicks = 2 * SPEECH * (band * 0.288675 * tail + 0.63662 * swing * drop);
+		float clicks = 2 * clickBand * (band * 0.288675 * tail + 0.63662 * swing * drop);
 		float wanted = Math.Max(0.000001, swing * swing * 0.5 * kept);
 		float noise = (hiss + clicks) / wanted;
 		float competing;
