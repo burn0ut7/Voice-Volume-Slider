@@ -238,6 +238,13 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The original seat endpoint can disappear while the panel is on.
+	int PanelSpeech()
+	{
+		return (m_iProfile >> 12) & 3;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	IEntity Anchor()
 	{
 		return Resolve(m_Anchor);
@@ -287,7 +294,9 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		if (kind != PORTABLE)
 		{
 			bool cargo;
-			GRAY_VehicleStation station = GRAY_VehicleStation.Connected(anchor, cargo);
+			GRAY_VehicleStation station = GRAY_VehicleStation.Resolve(anchor);
+			if (!station)
+				station = GRAY_VehicleStation.Connected(anchor, cargo);
 			if (!station || !station.GetOwner())
 				return false;
 			position = station.GetOwner().CoordToParent("0 1.1 0");
@@ -376,7 +385,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 			camera.GetWorldTransform(mat);
 		else
 			listener.GetWorldTransform(mat);
-		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind()), leftGain, rightGain, m_iProfile >> 8);
+		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind()), leftGain, rightGain, (m_iProfile >> 8) & 15);
 		m_iMixFrame = frame;
 		m_MixListener = listener;
 		m_MixAnchor = m_Anchor;
@@ -395,7 +404,9 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		RplId wearer = DeviceId(listener);
 		// Low byte holds kind, mount, model and output. Only assigned
 		// listeners need the operator's dial level in the next four bits.
-		int profile = source.Profile | (source.Level << 8);
+		int profile = source.Profile;
+		if (!source.PanelBusy)
+			profile |= source.Level << 8;
 		if (m_Anchor == source.AnchorId && m_Item == source.ItemId && m_iProfile == profile && m_iFit == source.Fit && m_Wearer == wearer)
 			return;
 		m_Wearer = wearer;

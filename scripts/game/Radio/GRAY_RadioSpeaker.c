@@ -3,6 +3,9 @@
 class GRAY_RadioSpeaker
 {
 	BaseTransceiver Dial;
+	GRAY_RackUnit Panel;
+	int Channel;
+	bool PanelBusy;
 	IEntity Operator;
 	int OperatorId;
 	IEntity Anchor;
@@ -29,6 +32,45 @@ class GRAY_RadioSpeaker
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A rack speaker has one source across all authorized seats. Neither
+	// position nor reception depends on who first switched the speaker on.
+	bool SameRadio(BaseTransceiver dial, GRAY_RackUnit unit)
+	{
+		if (unit)
+			return Panel == unit;
+		return !Panel && Dial && Dial.GetRadio() == dial.GetRadio();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool SameDial(BaseTransceiver dial, GRAY_VehicleEndpoint endpoint)
+	{
+		if (Panel)
+			return endpoint && endpoint.RackUnit() == Panel && Channel == endpoint.DialIndex(dial);
+		return Dial == dial;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Close()
+	{
+		if (Panel)
+			Panel.SetSpeaker(null);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool PanelPosition()
+	{
+		if (!Panel || !Panel.Audible(Key))
+			return false;
+		PanelBusy = !GRAY_RadioDuplex.FullDuplex() && Panel.RackPTT.Keyed(GetGame().GetWorld().GetWorldTime());
+		Anchor = Panel.VehicleOwner();
+		AnchorId = GRAY_SpeakerReceiver.DeviceId(Anchor);
+		ItemId = AnchorId;
+		Frequency = Panel.Frequency(Channel);
+		return AnchorId != RplId.Invalid() && Frequency > 0 && Frequency <= 999999
+			&& GRAY_SpeakerReceiver.Locate(Anchor, Anchor, Kind, Position);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool Open(BaseTransceiver dial)
 	{
 		Dial = dial;
@@ -40,7 +82,26 @@ class GRAY_RadioSpeaker
 		{
 			Kind = GRAY_SpeakerReceiver.INTERCOM;
 			if (m_Endpoint.m_bRack)
+			{
 				Kind = GRAY_SpeakerReceiver.RACK;
+				Panel = m_Endpoint.RackUnit();
+				if (!Panel || !m_Endpoint.Controls(Panel) || !dial.GetRadio().IsPowered())
+					return false;
+				Channel = m_Endpoint.DialIndex(dial);
+				Key = Panel.Network();
+				if (Channel < 0 || Channel >= 127 || !PanelPosition())
+					return false;
+				float reach = GRAY_SpeakerReceiver.Radius(Kind);
+				RadiusSq = reach * reach;
+				ReadHardware();
+				Profile |= GRAY_RadioKit.SpeechMode(dial, null) << 12;
+				Panel.SetSpeaker(this);
+				Operator = null;
+				OperatorId = 0;
+				m_Endpoint = null;
+				Dial = null;
+				return true;
+			}
 		}
 		else
 			m_Gadget = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
@@ -69,6 +130,8 @@ class GRAY_RadioSpeaker
 	//------------------------------------------------------------------------------------------------
 	bool Refresh()
 	{
+		if (Kind == GRAY_SpeakerReceiver.RACK)
+			return PanelPosition();
 		if (!Dial || Dial.IsMuted())
 			return false;
 		BaseRadioComponent radio = Dial.GetRadio();
@@ -162,16 +225,25 @@ class GRAY_SpeakerNetwork
 	{
 		if (!Replication.IsServer() || !dial || !dial.GetRadio() || !GRAY_RadioSpeaker.Alive(body))
 			return -1;
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
+		GRAY_RackUnit panel;
+		if (endpoint && endpoint.m_bRack)
+		{
+			panel = endpoint.RackUnit();
+			if (!panel || !endpoint.Controls(panel) || !endpoint.Allowed(body))
+				return -1;
+		}
 		int occupied;
 		for (int i = m_aSources.Count() - 1; i >= 0; i--)
 		{
 			GRAY_RadioSpeaker old = m_aSources[i];
-			if (!old.Dial || old.Dial.GetRadio() != dial.GetRadio())
+			if (!old.SameRadio(dial, panel))
 			{
 				occupied |= 1 << (-old.PathId - 1);
 				continue;
 			}
-			bool turningOff = old.Dial == dial;
+			bool turningOff = old.SameDial(dial, endpoint);
+			old.Close();
 			m_aSources.Remove(i);
 			if (turningOff)
 				return 0;
@@ -208,8 +280,17 @@ class GRAY_SpeakerNetwork
 	// must never enable a speaker or follow the operator after a drop.
 	bool SetLevel(IEntity body, BaseTransceiver dial, int level)
 	{
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
 		foreach (GRAY_RadioSpeaker source : m_aSources)
 		{
+			if (source.Panel)
+			{
+				if (!source.SameDial(dial, endpoint) || !endpoint.Controls(source.Panel) || !endpoint.Allowed(body))
+					continue;
+				source.Level = level;
+				source.Panel.SetSpeaker(source);
+				return true;
+			}
 			if (source.Operator != body || source.Dial != dial)
 				continue;
 			source.Level = level;
@@ -265,6 +346,10 @@ class GRAY_SpeakerNetwork
 		GRAY_RadioSpeaker excluded;
 		foreach (GRAY_RadioSpeaker source : m_aSources)
 		{
+			// A keyed half-duplex set cannot feed its own panel. Preserve
+			// an existing private receiver silently through a short press.
+			if (source.PanelBusy && source != current)
+				continue;
 			// One matching personal dial rules out every set on that channel.
 			if (source.Level == 0 || source.Anchor == body || (excluded && source.Frequency == excluded.Frequency && source.Key == excluded.Key))
 				continue;
@@ -326,6 +411,7 @@ class GRAY_SpeakerNetwork
 			string key = source.Key;
 			if (!source.Refresh())
 			{
+				source.Close();
 				m_aSources.Remove(i);
 				continue;
 			}
@@ -454,6 +540,8 @@ class GRAY_SpeakerNetwork
 				listener.Release();
 		}
 		m_aListeners.Clear();
+		foreach (GRAY_RadioSpeaker source : m_aSources)
+			source.Close();
 		m_aSources.Clear();
 		m_iStarts = 0;
 		m_bRunning = false;

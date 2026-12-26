@@ -80,6 +80,9 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("{AF764BDE995E8727}Prefabs/Radio_VoiceRack.et", UIWidgets.ResourcePickerThumbnail, "Rack endpoint prefab (VoiceRack, VoiceANPRC68 or VoiceR148)", "et")]
 	ResourceName RackRadio;
 
+	[Attribute("", UIWidgets.ResourcePickerThumbnail, "Optional second independent set. Uses the same installation unless its prefab specifies a rack kit.", "et")]
+	ResourceName SecondRackRadio;
+
 	[Attribute("0", UIWidgets.EditBox, "Rack range override in metres. Zero uses the selected radio.")]
 	int RackRange;
 
@@ -126,6 +129,7 @@ class GRAY_VehicleStation
 	int RackFrequency;
 	int RackSecondFrequency;
 	ResourceName RackRadio;
+	ResourceName SecondRackRadio;
 	int RackRange;
 	bool ExternalIntercom;
 	bool ExternalRack;
@@ -195,6 +199,7 @@ class GRAY_VehicleStation
 		RackFrequency = settings.RackFrequency;
 		RackSecondFrequency = settings.RackSecondFrequency;
 		RackRadio = settings.RackRadio;
+		SecondRackRadio = settings.SecondRackRadio;
 		RackRange = settings.RackRange;
 		m_iInstallation = settings.RackInstallation;
 		m_iRackAntenna = settings.RackAntenna;
@@ -256,6 +261,13 @@ class GRAY_VehicleStation
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A VRC-12 installation specifies the starting LO / HI switch.
+	bool TwoPowerPositions()
+	{
+		return m_iInstallation == GRAY_ERackInstallation.VRC12_LOW_5W || m_iInstallation == GRAY_ERackInstallation.VRC12_HIGH_35W;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected int Installed(int mw, int standard)
 	{
 		int feed = GRAY_ERadioSocket.VEHICLE;
@@ -309,7 +321,10 @@ class GRAY_VehicleStation
 	static IEntity RackBase(IEntity body, out int cm = 0)
 	{
 		bool cargo;
-		GRAY_VehicleStation station = Connected(body, cargo);
+		// A panel loudspeaker follows the hull even with no operator aboard.
+		GRAY_VehicleStation station = Resolve(body);
+		if (!station)
+			station = Connected(body, cargo);
 		if (station && station.m_Owner)
 		{
 			cm = station.m_iMountCm;
@@ -342,9 +357,25 @@ class GRAY_VehicleStation
 		return vehicle.GRAY_GetStation();
 	}
 
-	ref GRAY_RackPTT RackPTT;
-	protected ref array<int> m_Tuned = {};
-	protected string m_Network;
+	protected ref GRAY_RackUnit m_Primary;
+	protected ref GRAY_RackUnit m_Secondary;
+
+	//------------------------------------------------------------------------------------------------
+	// Allocate only for stations that have issued a radio.
+	GRAY_RackUnit Unit(int slot = 0)
+	{
+		if (slot == 1 && !SecondRackRadio.IsEmpty())
+		{
+			if (!m_Secondary)
+				m_Secondary = new GRAY_RackUnit(this, 1);
+			return m_Secondary;
+		}
+		if (slot)
+			return null;
+		if (!m_Primary)
+			m_Primary = new GRAY_RackUnit(this, 0);
+		return m_Primary;
+	}
 
 	string IntercomKey()
 	{
@@ -359,45 +390,12 @@ class GRAY_VehicleStation
 		FactionAffiliationComponent affiliation = FactionAffiliationComponent.Cast(GetOwner().FindComponent(FactionAffiliationComponent));
 		if (affiliation && affiliation.GetAffiliatedFaction())
 			return SCR_Faction.Cast(affiliation.GetAffiliatedFaction());
+		if (!body)
+			return null;
 		affiliation = FactionAffiliationComponent.Cast(body.FindComponent(FactionAffiliationComponent));
 		if (affiliation)
 			return SCR_Faction.Cast(affiliation.GetAffiliatedFaction());
 		return null;
-	}
-
-	// Each transceiver has its own shared setting. Secondary dials start
-	// on the radio model's preset, not a second copy of the faction net.
-	int RackDial(string key, int index, BaseTransceiver tx, int first, int change = 0)
-	{
-		if (key != m_Network)
-		{
-			m_Network = key;
-			m_Tuned.Clear();
-		}
-		if (index >= m_Tuned.Count())
-			m_Tuned.Resize(index + 1);
-		int wanted = m_Tuned[index];
-		if (change > 0)
-			wanted = change;
-		if (!wanted && index == 0)
-		{
-			wanted = RackFrequency;
-			if (wanted <= 0)
-				wanted = first;
-		}
-		bool initial = wanted <= 0;
-		if (index == 1 && initial)
-			wanted = RackSecondFrequency;
-		if (wanted < tx.GetMinFrequency() || wanted > tx.GetMaxFrequency())
-			wanted = tx.GetFrequency();
-		if (index == 1 && initial && RackSecondFrequency <= 0 && wanted == m_Tuned[0])
-		{
-			wanted = tx.GetMinFrequency();
-			if (wanted == m_Tuned[0])
-				wanted = tx.GetMaxFrequency();
-		}
-		m_Tuned[index] = wanted;
-		return wanted;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -504,6 +502,144 @@ class GRAY_VehicleEndpoint : ScriptComponent
 
 	protected int m_iCrewSet = -1;
 	protected bool m_bResumeOnRepair;
+
+	// One state on each crew terminal. Bit 0 selects the physical set,
+	// 1..4 are level, 5..11 select speaker dial + 1 (zero off) and the
+	// top 20 hold a changed output in milliwatts (zero uses the preset).
+	[RplProp()]
+	protected int m_iPanel;
+
+	//------------------------------------------------------------------------------------------------
+	void SetPanel(int slot, int channel, int level, int mw)
+	{
+		int state = slot | (level << 1) | ((channel + 1) << 5) | (mw << 12);
+		if (m_iPanel == state)
+			return;
+		m_iPanel = state;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Slot()
+	{
+		return m_iPanel & 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int PowerSetting()
+	{
+		return (m_iPanel >> 12) & 0xFFFFF;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int DialIndex(BaseTransceiver dial)
+	{
+		if (!dial || !dial.GetRadio() || dial.GetRadio().GetOwner() != GetOwner())
+			return -1;
+		BaseRadioComponent radio = dial.GetRadio();
+		for (int i = 0; i < radio.TransceiversCount(); i++)
+		{
+			if (radio.GetTransceiver(i) == dial)
+				return i;
+		}
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int SpeakerLevel(BaseTransceiver dial)
+	{
+		int dialNumber = (m_iPanel >> 5) & 127;
+		if (!m_bRack || !dialNumber || DialIndex(dial) != dialNumber - 1)
+			return -1;
+		return (m_iPanel >> 1) & 15;
+	}
+
+	protected GRAY_RackUnit m_RackUnit;
+	protected BaseRadioComponent m_Device;
+	protected SCR_PlayerController m_Wearer;
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_RackUnit RackUnit()
+	{
+		return m_RackUnit;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	BaseRadioComponent Device()
+	{
+		return m_Device;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	SCR_PlayerController Crew()
+	{
+		return m_Wearer;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void JoinRack(GRAY_RackUnit unit, BaseRadioComponent device, SCR_PlayerController operatorPC)
+	{
+		m_RackUnit = unit;
+		m_Device = device;
+		m_Wearer = operatorPC;
+		unit.Join(this);
+		device.m_OnPowerChanged.Insert(PowerChanged);
+		device.m_OnTansceiverFrequencyChangedInvoker.Insert(FrequencyChanged);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void LeaveRack()
+	{
+		if (m_Device)
+		{
+			m_Device.m_OnPowerChanged.Remove(PowerChanged);
+			m_Device.m_OnTansceiverFrequencyChangedInvoker.Remove(FrequencyChanged);
+		}
+		if (m_RackUnit)
+			m_RackUnit.Leave(this);
+		m_RackUnit = null;
+		m_Device = null;
+		m_Wearer = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void PowerChanged(bool powered)
+	{
+		if (m_RackUnit)
+			m_RackUnit.Switched(this, powered);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FrequencyChanged(BaseTransceiver tx, int before, int after)
+	{
+		if (m_RackUnit)
+			m_RackUnit.Tuned(this, tx, after);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The power switch is also available on a switched-off radio. All other
+	// controls require an energized set. Never trust a requested vehicle ID.
+	bool Controls(GRAY_RackUnit unit)
+	{
+		if (!Replication.IsServer() || !unit || unit != m_RackUnit || !m_bRack || !m_Device || !m_Wearer)
+			return false;
+		IEntity body = m_Wearer.GetControlledEntity();
+		if (!body || !Attached(body) || !GRAY_RadioSpeaker.Alive(body) || m_Wearer.GRAY_RackAt(unit.Slot()) != m_Device)
+			return false;
+		bool cargo;
+		GRAY_VehicleStation station = GRAY_VehicleStation.Connected(body, cargo);
+		if (!station || station.GetOwner() != unit.VehicleOwner() || !station.HasSupply() || !station.AllowsRack())
+			return false;
+		SCR_Faction faction = station.RackFaction(body);
+		if (!faction || faction.GetFactionRadioEncryptionKey() != unit.Network() || m_Device.GetEncryptionKey() != unit.Network())
+			return false;
+		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
+		if (!mic)
+			return false;
+		if (mic.GRAY_ExternalStation() == station)
+			return station.AllowsExternalRack() && mic.GRAY_ExternalRack() && m_Wearer.GRAY_OnRackCable(body);
+		return station.SeatRack(body, cargo);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	// An interrupted supply silences the existing terminal. Preserve its
@@ -621,7 +757,7 @@ modded class SCR_PlayerController
 	protected GRAY_VehicleStation m_GRAYStation;
 	protected BaseRadioComponent m_GRAYHeadset;
 	protected BaseRadioComponent m_GRAYRack;
-	protected ref array<int> m_GRAYLastDial = {};
+	protected BaseRadioComponent m_GRAYAuxRack;
 	protected UserActionContext m_GRAYExternalIC;
 	protected UserActionContext m_GRAYExternalRack;
 	protected bool m_GRAYOutside;
@@ -640,9 +776,12 @@ modded class SCR_PlayerController
 			flat = m_GRAYReceiver.Fit(model, rack) < 0;
 			return m_GRAYReceiver.Antenna(position);
 		}
-		if (m_GRAYRack && m_GRAYRack.GetOwner())
+		for (int slot = 0; slot < 2; slot++)
 		{
-			RplComponent node = RplComponent.Cast(m_GRAYRack.GetOwner().FindComponent(RplComponent));
+			BaseRadioComponent device = GRAY_RackAt(slot);
+			if (!device || !device.GetOwner())
+				continue;
+			RplComponent node = RplComponent.Cast(device.GetOwner().FindComponent(RplComponent));
 			if (node && node.Id() == radio)
 			{
 				int mountCm;
@@ -757,7 +896,7 @@ modded class SCR_PlayerController
 		GRAY_CheckStation();
 	}
 
-	protected BaseRadioComponent GRAY_IssueRadio(IEntity body, ResourceName prefab, string key, int frequency, int range, bool rack)
+	protected BaseRadioComponent GRAY_IssueRadio(IEntity body, ResourceName prefab, string key, int frequency, int range, bool rack, int slot = 0)
 	{
 		if (key.IsEmpty())
 			return null;
@@ -802,16 +941,11 @@ modded class SCR_PlayerController
 		radio.SetEncryptionKey(key);
 		radio.SetPower(true);
 		if (rack)
-			m_GRAYLastDial.Resize(radio.TransceiversCount());
+			m_GRAYStation.Unit(slot).Initialize(key, frequency, radio);
 		for (int i = 0; i < radio.TransceiversCount(); i++)
 		{
 			BaseTransceiver tx = radio.GetTransceiver(i);
-			if (rack)
-			{
-				tx.SetFrequency(m_GRAYStation.RackDial(key, i, tx, frequency));
-				m_GRAYLastDial[i] = tx.GetFrequency();
-			}
-			else
+			if (!rack)
 				tx.SetFrequency(frequency);
 			if (rack && m_GRAYStation.Automatic)
 				tx.SetRange(GRAY_RadioReach.Metres(body.GetWorld()));
@@ -829,21 +963,84 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Release only a report made on this rack. Losing the station must
-	// never end a concurrent call made with the operator's own set.
-	protected void GRAY_ReleaseRackKey()
+	// Recheck position on a control change between cable maintenance ticks.
+	bool GRAY_OnRackCable(IEntity body)
 	{
-		if (m_GRAYRack && m_GRAYMonitorTx && m_GRAYMonitorTx.GetRadio() == m_GRAYRack)
+		return m_GRAYOutside && m_GRAYStation && m_GRAYExternalRack
+			&& vector.Distance(body.GetOrigin(), m_GRAYExternalRack.GetOrigin()) <= m_GRAYStation.CableLength;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	BaseRadioComponent GRAY_RackAt(int slot)
+	{
+		if (!slot)
+			return m_GRAYRack;
+		if (slot == 1)
+			return m_GRAYAuxRack;
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A person can use another set while this radio loses power or access.
+	void GRAY_ReleaseRackKey(BaseRadioComponent radio)
+	{
+		if (radio && m_GRAYMonitorTx && m_GRAYMonitorTx.GetRadio() == radio)
 			GRAY_ReportRelease();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_DropRack(BaseRadioComponent radio)
+	{
+		if (!radio)
+			return;
+		GRAY_ReleaseRackKey(radio);
+		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(radio.GetTransceiver(0));
+		if (terminal)
+			terminal.LeaveRack();
+		GRAY_Revoke(radio);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected BaseRadioComponent GRAY_CheckRack(IEntity body, SCR_Faction faction, float now, bool supplied, int slot)
+	{
+		BaseRadioComponent radio = GRAY_RackAt(slot);
+		if (radio)
+		{
+			GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(radio.GetTransceiver(0));
+			if (faction && radio.GetEncryptionKey() == faction.GetFactionRadioEncryptionKey()
+				&& terminal && terminal.Attached(body) && terminal.RackUnit())
+			{
+				terminal.RackUnit().Maintain(terminal, supplied, now);
+				return radio;
+			}
+			GRAY_DropRack(radio);
+		}
+
+		if (!faction || !supplied || now < m_GRAYRetry)
+			return null;
+		ResourceName prefab = m_GRAYStation.RackRadio;
+		if (slot)
+			prefab = m_GRAYStation.SecondRackRadio;
+		if (prefab.IsEmpty() || !m_GRAYStation.Unit(slot).Available(faction.GetFactionRadioEncryptionKey()))
+			return null;
+		radio = GRAY_IssueRadio(body, prefab, faction.GetFactionRadioEncryptionKey(), faction.GetFactionRadioFrequency(), m_GRAYStation.RackRange, true, slot);
+		if (!radio)
+			return null;
+		// Connect may immediately tell the new user that the set is keyed.
+		if (slot)
+			m_GRAYAuxRack = radio;
+		else
+			m_GRAYRack = radio;
+		GRAY_VehicleEndpoint.From(radio.GetTransceiver(0)).JoinRack(m_GRAYStation.Unit(slot), radio, this);
+		return radio;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void GRAY_LeaveStation(IEntity body)
 	{
-		GRAY_ReleaseRackKey();
 		GetGame().GetCallqueue().Remove(GRAY_JoinStation);
 		GetGame().GetCallqueue().Remove(GRAY_CheckStation);
-		if (body && (m_GRAYOutside || m_GRAYStation || m_GRAYHeadset || m_GRAYRack))
+		if (body && (m_GRAYOutside || m_GRAYStation || m_GRAYHeadset || m_GRAYRack || m_GRAYAuxRack))
 		{
 			SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
 			if (mic)
@@ -853,18 +1050,17 @@ modded class SCR_PlayerController
 				mic.GRAY_SetExternal(null, false);
 			}
 		}
-		if (m_GRAYStation && m_GRAYStation.RackPTT)
-			m_GRAYStation.RackPTT.Disconnect(this);
 		GRAY_Revoke(m_GRAYHeadset);
-		GRAY_Revoke(m_GRAYRack);
+		GRAY_DropRack(m_GRAYRack);
+		GRAY_DropRack(m_GRAYAuxRack);
 		m_GRAYHeadset = null;
 		m_GRAYRack = null;
+		m_GRAYAuxRack = null;
 		m_GRAYStation = null;
 		m_GRAYOutside = false;
 		m_GRAYExternalIC = null;
 		m_GRAYExternalRack = null;
 		m_GRAYRetry = 0;
-		m_GRAYLastDial.Clear();
 	}
 
 	protected void GRAY_CheckStation()
@@ -898,8 +1094,6 @@ modded class SCR_PlayerController
 		// Keep the normal seat check through a repairable battery outage.
 		// Wrecks and ordinary passengers have no station to maintain.
 		bool supplied = station.HasSupply();
-		if (!supplied)
-			GRAY_ReleaseRackKey();
 		if ((!headset && !rack) || (!supplied && station.Wrecked()))
 		{
 			GRAY_LeaveStation(body);
@@ -932,52 +1126,14 @@ modded class SCR_PlayerController
 		SCR_Faction faction;
 		if (rack)
 			faction = station.RackFaction(body);
-		if (m_GRAYRack && (!faction || m_GRAYRack.GetEncryptionKey() != faction.GetFactionRadioEncryptionKey() || !GRAY_VehicleEndpoint.Maintain(m_GRAYRack, body, supplied)))
-		{
-			GRAY_ReleaseRackKey();
-			if (station.RackPTT)
-				station.RackPTT.Disconnect(this);
-			GRAY_Revoke(m_GRAYRack);
-			m_GRAYRack = null;
-		}
-		if (!supplied)
-		{
-			if (mic)
-				mic.GRAY_PublishRadios(null, null);
+		m_GRAYRack = GRAY_CheckRack(body, faction, now, supplied, 0);
+		if (m_GRAYAuxRack || !station.SecondRackRadio.IsEmpty())
+			m_GRAYAuxRack = GRAY_CheckRack(body, faction, now, supplied, 1);
+		if (!mic)
 			return;
-		}
-		if (mic)
-			mic.GRAY_PublishRadios(m_GRAYHeadset, m_GRAYRack);
-		if (!faction)
-			return;
-		if (!m_GRAYRack)
-		{
-			if (now < m_GRAYRetry)
-				return;
-			m_GRAYRack = GRAY_IssueRadio(body, station.RackRadio, faction.GetFactionRadioEncryptionKey(), faction.GetFactionRadioFrequency(), station.RackRange, true);
-			if (m_GRAYRack && !GRAY_RadioDuplex.FullDuplex())
-			{
-				if (!station.RackPTT)
-					station.RackPTT = new GRAY_RackPTT();
-				station.RackPTT.Connect(this);
-			}
-			if (mic)
-				mic.GRAY_PublishRadios(m_GRAYHeadset, m_GRAYRack);
-			return;
-		}
-		if (station.RackPTT)
-			station.RackPTT.Expire(now);
-		for (int i = 0; i < m_GRAYRack.TransceiversCount(); i++)
-		{
-			BaseTransceiver tx = m_GRAYRack.GetTransceiver(i);
-			int current = tx.GetFrequency();
-			int changed = 0;
-			if (current != m_GRAYLastDial[i])
-				changed = current;
-			int dial = station.RackDial(m_GRAYRack.GetEncryptionKey(), i, tx, current, changed);
-			if (current != dial)
-				tx.SetFrequency(dial);
-			m_GRAYLastDial[i] = tx.GetFrequency();
-		}
+		if (supplied)
+			mic.GRAY_PublishRadios(m_GRAYHeadset, m_GRAYRack, m_GRAYAuxRack);
+		else
+			mic.GRAY_PublishRadios(null, null);
 	}
 }

@@ -7,6 +7,8 @@ modded class SCR_VoNComponent
 	protected RplId m_GRAYICNode = RplId.Invalid();
 	[RplProp()]
 	protected RplId m_GRAYRackNode = RplId.Invalid();
+	[RplProp()]
+	protected RplId m_GRAYAuxNode = RplId.Invalid();
 
 	protected RplId GRAY_Node(BaseRadioComponent radio)
 	{
@@ -19,26 +21,30 @@ modded class SCR_VoNComponent
 		return RplId.Invalid();
 	}
 
-	void GRAY_PublishRadios(BaseRadioComponent ic, BaseRadioComponent rack)
+	void GRAY_PublishRadios(BaseRadioComponent ic, BaseRadioComponent rack, BaseRadioComponent aux = null)
 	{
 		if (!Replication.IsServer())
 			return;
 		RplId first = GRAY_Node(ic);
 		RplId second = GRAY_Node(rack);
-		if (first == m_GRAYICNode && second == m_GRAYRackNode)
+		RplId third = GRAY_Node(aux);
+		if (first == m_GRAYICNode && second == m_GRAYRackNode && third == m_GRAYAuxNode)
 			return;
 		m_GRAYICNode = first;
 		m_GRAYRackNode = second;
+		m_GRAYAuxNode = third;
 		if (GRAY_NearbyDials)
-			GRAY_NearbyDials.SetVehicleRadios(ic, rack);
+			GRAY_NearbyDials.SetVehicleRadios(ic, rack, aux);
 		Replication.BumpMe();
 	}
 
-	BaseRadioComponent GRAY_ResolveVehicleRadio(bool rack, IEntity body)
+	BaseRadioComponent GRAY_ResolveVehicleRadio(bool rack, IEntity body, int slot = 0)
 	{
 		RplId id = m_GRAYICNode;
 		if (rack)
 			id = m_GRAYRackNode;
+		if (rack && slot == 1)
+			id = m_GRAYAuxNode;
 		if (id == RplId.Invalid())
 			return null;
 		RplComponent node = RplComponent.Cast(Replication.FindItem(id));
@@ -73,22 +79,26 @@ modded class SCR_VONController
 {
 	protected BaseRadioComponent m_GRAYMenuIC;
 	protected BaseRadioComponent m_GRAYMenuRack;
+	protected BaseRadioComponent m_GRAYMenuAux;
 	protected int m_GRAYMenuChannels;
 
 	void GRAY_SyncVehicleEntries(SCR_VoNComponent mic, IEntity listener)
 	{
-		BaseRadioComponent ic, rack;
+		BaseRadioComponent ic, rack, aux;
 		if (mic && listener && !mic.GRAY_IsSpectator())
 		{
 			ic = mic.GRAY_ResolveVehicleRadio(false, listener);
 			rack = mic.GRAY_ResolveVehicleRadio(true, listener);
+			aux = mic.GRAY_ResolveVehicleRadio(true, listener, 1);
 		}
 		int count;
 		if (ic)
 			count++;
 		if (rack)
 			count += rack.TransceiversCount();
-		if (m_GRAYMenuIC == ic && m_GRAYMenuRack == rack && m_GRAYMenuChannels == count)
+		if (aux)
+			count += aux.TransceiversCount();
+		if (m_GRAYMenuIC == ic && m_GRAYMenuRack == rack && m_GRAYMenuAux == aux && m_GRAYMenuChannels == count)
 			return;
 
 		for (int i = m_aEntries.Count() - 1; i >= 0; i--)
@@ -97,15 +107,18 @@ modded class SCR_VONController
 			if (!entry)
 				continue;
 			BaseTransceiver tx = entry.GetTransceiver();
-			if (!tx || !tx.GetRadio() || (tx.GetRadio() != ic && tx.GetRadio() != rack))
+			if (!tx || !tx.GetRadio() || (tx.GetRadio() != ic && tx.GetRadio() != rack && tx.GetRadio() != aux))
 				RemoveEntry(entry);
 		}
 		if (ic && ic != m_GRAYMenuIC)
 			GRAY_AddChannels(ic);
 		if (rack && rack != m_GRAYMenuRack)
 			GRAY_AddChannels(rack);
+		if (aux && aux != m_GRAYMenuAux)
+			GRAY_AddChannels(aux);
 		m_GRAYMenuIC = ic;
 		m_GRAYMenuRack = rack;
+		m_GRAYMenuAux = aux;
 		m_GRAYMenuChannels = count;
 	}
 

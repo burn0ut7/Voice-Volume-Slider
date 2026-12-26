@@ -6,7 +6,8 @@ Vehicle {
    AdditionalCrewSeats {
     "Passenger_r01" "Passenger_m01"
    }
-   RackRadio "{96BD2D219F010202}Prefabs/Radio_VoiceR148.et"
+   RackRadio "{6B65BB97780AC112}Prefabs/Radio_VoiceEastSet.et"
+   SecondRackRadio "{6B65BB97780AC112}Prefabs/Radio_VoiceEastSet.et"
    RackRange 16000
    RackInstallation 3
    ExternalRack 1

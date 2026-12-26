@@ -52,12 +52,14 @@ class GRAY_RadioHardware
 		path.ToLower();
 		switch (path)
 		{
+			case "prefabs/radio_voiceusset.et":
 			case "prefabs/radio_voiceanprc68.et":
 			case "prefabs/items/equipment/radios/radio_anprc68.et":
 				return PRC68;
 			case "prefabs/items/equipment/radios/radio_anprc77.et":
 			case "prefabs/items/equipment/radios/radio_anprc77_cok.et":
 				return PRC77;
+			case "prefabs/radio_voiceeastset.et":
 			case "prefabs/radio_voicer148.et":
 			case "prefabs/items/equipment/radios/radio_r148.et":
 			case "prefabs/items/equipment/radios/radio_r148_fia.et":

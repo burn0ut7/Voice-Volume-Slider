@@ -12,7 +12,7 @@ modded class SCR_PlayerController
 	GRAY_RadioSpeaker GRAY_SpeakerSource;
 
 	//------------------------------------------------------------------------------------------------
-	void GRAY_RequestSpeaker(BaseTransceiver dial, bool adjust = false)
+	void GRAY_RequestSpeaker(BaseTransceiver dial, bool adjust = false, int panelStep = 0)
 	{
 		if (this != GetGame().GetPlayerController() || !dial || !dial.GetRadio() || !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
 			return;
@@ -24,6 +24,8 @@ modded class SCR_PlayerController
 		if (!slider)
 			return;
 		int level = slider.RadioLevel(dial);
+		if (adjust && panelStep)
+			level = panelStep;
 		for (int i = 0; i < radio.TransceiversCount(); i++)
 		{
 			if (radio.GetTransceiver(i) != dial)
@@ -46,7 +48,7 @@ modded class SCR_PlayerController
 		if (!Replication.IsServer() || !mode || !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
 			return;
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (level < 0 || level > 10)
+		if (level < -10 || level > 10 || (level < 0 && !adjust))
 			return;
 		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
 		{
@@ -82,16 +84,32 @@ modded class SCR_PlayerController
 		if (endpoint)
 		{
 			SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
-			if (!mic || mic.GRAY_ResolveVehicleRadio(endpoint.m_bRack, body) != radio || !endpoint.Allowed(body))
+			if (!mic || mic.GRAY_ResolveVehicleRadio(endpoint.m_bRack, body, endpoint.Slot()) != radio || !endpoint.Allowed(body))
 				return;
 		}
 		else if (!item.FindComponent(SCR_RadioComponent) || !GRAY_StillOwned(dial, body, frequency))
+			return;
+		bool panel = endpoint && endpoint.m_bRack;
+		if (adjust && panel)
+		{
+			// Apply a step at the shared control, so two operators never
+			// overwrite each other with a stale copy of the public level.
+			int before = endpoint.SpeakerLevel(dial);
+			if (before < 0 || !level)
+				return;
+			level = Math.ClampInt(before + level, 0, 10);
+		}
+		else if (level < 0)
 			return;
 		int result;
 		if (adjust)
 		{
 			if (mode.GRAY_SetSpeakerLevel(body, dial, level))
-				return;
+			{
+				if (!panel)
+					return;
+				result = 1;
+			}
 			// The set may have stopped after power loss or a change of owner.
 		}
 		else
@@ -109,18 +127,24 @@ modded class SCR_PlayerController
 		if (this != GetGame().GetPlayerController())
 			return;
 		IEntity item = GRAY_SpeakerReceiver.Resolve(id);
+		GRAY_VehicleEndpoint terminal;
 		if (item)
 		{
+			terminal = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
 			BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
 			Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
-			if (slider && radio && index >= 0 && index < radio.TransceiversCount() && radio.GetTransceiver(index))
+			if ((!terminal || !terminal.m_bRack) && slider && radio && index >= 0 && index < radio.TransceiversCount() && radio.GetTransceiver(index))
 				slider.GRAY_SpeakerState(radio.GetTransceiver(index), result > 0, level);
 		}
-		if (adjust)
-			return;
 		GRAY_VoiceSliderDisplay hud = GRAY_VoiceSliderDisplay.GetInstance();
 		if (!hud)
 			return;
+		if (adjust)
+		{
+			if (terminal && terminal.m_bRack && result > 0)
+				hud.ShowLevel("Rack " + (terminal.Slot() + 1).ToString() + " speaker", level, 10, (level * 10).ToString() + "%");
+			return;
+		}
 		string state = "Off";
 		if (result > 0)
 			state = "On";

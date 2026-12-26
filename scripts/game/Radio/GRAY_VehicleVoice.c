@@ -101,7 +101,11 @@ modded class SCR_VONEntryRadio
 			m_iFrequency = m_RadioTransceiver.GetFrequency();
 			if (endpoint.m_bRack)
 			{
-				SetChannelText("Vehicle rack");
+				string rackName = "Rack " + (endpoint.Slot() + 1).ToString();
+				int panel = endpoint.SpeakerLevel(m_RadioTransceiver);
+				if (panel >= 0)
+					rackName += "  SPK " + panel.ToString();
+				SetChannelText(rackName);
 				SetFrequencyTextOverwrite((m_iFrequency / 1000).ToString() + "." + (m_iFrequency % 1000).ToString(3) + " MHz");
 			}
 			else

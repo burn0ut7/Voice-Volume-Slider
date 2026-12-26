@@ -594,6 +594,15 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 
 		GRAY_TransceiverMix mix = DialMix(dial);
+		// With the rack loudspeaker selected the knob is on the panel.
+		// Leave every operator's private level and ear choice untouched.
+		if (mix.Endpoint && mix.Endpoint.SpeakerLevel(dial) >= 0)
+		{
+			SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+			if (pc && delta)
+				pc.GRAY_RequestSpeaker(dial, true, delta);
+			return;
+		}
 		int before = mix.Level;
 		mix.Level = Math.ClampInt(mix.Level + delta, 0, 10);
 		if (mix.SpeakerEnabled && mix.Level != before)

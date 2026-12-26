@@ -301,6 +301,8 @@ class GRAY_RadioKit
 	{
 		if (!dial || !dial.GetRadio())
 			return GRAY_ERadioSpeech.INHERIT;
+		if (speaker && speaker.Kind() == GRAY_SpeakerReceiver.RACK)
+			return speaker.PanelSpeech();
 		IEntity item = dial.GetRadio().GetOwner();
 		if (speaker)
 			item = speaker.RadioItem();
@@ -417,6 +419,9 @@ modded class GRAY_VehicleEndpoint
 			}
 		}
 		model = m_iGRAYRackModel;
+		int setting = PowerSetting();
+		if (setting)
+			return GRAY_RadioKit.Pack(setting, GRAY_RadioKit.Aerial(m_iGRAYRackFit, model, true));
 		return m_iGRAYRackFit;
 	}
 }

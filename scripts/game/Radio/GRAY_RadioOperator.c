@@ -1,15 +1,24 @@
 [BaseContainerProps()]
 class GRAY_CarriedRadioCondition : SCR_VONMenuActiveActionCondition
 {
+	[Attribute("0", UIWidgets.CheckBox, "Allow the power control on an installed radio")]
+	bool IncludeRack;
+
 	//------------------------------------------------------------------------------------------------
 	override bool IsAvailable(notnull SCR_AvailableActionsConditionData data)
 	{
 		if (!super.IsAvailable(data) || !m_RadialMenu)
 			return false;
 		SCR_VONEntryRadio entry = SCR_VONEntryRadio.Cast(m_RadialMenu.GetSelectionEntry());
-		if (!entry || !entry.GetGadget())
+		if (!entry)
 			return false;
 		BaseTransceiver dial = entry.GetTransceiver();
+		if (!entry.GetGadget())
+		{
+			GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
+			if (!IncludeRack || !endpoint || !endpoint.m_bRack)
+				return false;
+		}
 		return dial && dial.GetRadio() && dial.GetRadio().IsPowered() && dial.GetRadio().GetEncryptionKey() != GRAY_SpectatorVoice.KEY;
 	}
 }
@@ -100,7 +109,10 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	void GRAY_AdjustSet(BaseTransceiver dial, bool power)
 	{
-		if (this != GetGame().GetPlayerController() || !dial || !dial.GetRadio() || GRAY_VehicleEndpoint.From(dial))
+		if (this != GetGame().GetPlayerController() || !dial || !dial.GetRadio())
+			return;
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
+		if (endpoint && (!power || !endpoint.m_bRack))
 			return;
 		BaseRadioComponent radio = dial.GetRadio();
 		if (!GRAY_StillOwned(dial, GetControlledEntity(), dial.GetFrequency()) || radio.GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
@@ -130,12 +142,23 @@ modded class SCR_PlayerController
 			return;
 		m_fGRAYNextStep = now + 250;
 		BaseTransceiver dial = GRAY_OwnedDial(radioId, index, freq);
-		if (!dial || GRAY_VehicleEndpoint.From(dial))
+		if (!dial)
 			return;
-		SCR_RadioComponent gadget = SCR_RadioComponent.Cast(dial.GetRadio().GetOwner().FindComponent(SCR_RadioComponent));
-		if (!gadget)
-			return;
-		bool changed = gadget.GRAY_Cycle(dial, power);
+		bool changed;
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
+		if (endpoint)
+		{
+			if (!power || !endpoint.m_bRack || !endpoint.RackUnit())
+				return;
+			changed = endpoint.RackUnit().StepPower(endpoint, dial);
+		}
+		else
+		{
+			SCR_RadioComponent gadget = SCR_RadioComponent.Cast(dial.GetRadio().GetOwner().FindComponent(SCR_RadioComponent));
+			if (!gadget)
+				return;
+			changed = gadget.GRAY_Cycle(dial, power);
+		}
 		int model;
 		bool mounted;
 		int fit = GRAY_RadioKit.Read(dial, model, mounted);

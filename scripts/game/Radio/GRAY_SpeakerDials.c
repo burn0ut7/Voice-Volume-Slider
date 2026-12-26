@@ -5,7 +5,7 @@ class GRAY_SpeakerDials
 	SCR_VoNComponent Voice;
 	SCR_GadgetManagerComponent Gadgets;
 	int LastPass;
-	protected BaseRadioComponent m_Intercom, m_Rack;
+	protected BaseRadioComponent m_Intercom, m_Rack, m_Aux;
 	protected ref array<BaseRadioComponent> m_aRadios = {};
 	protected int m_iChecked, m_iTuned;
 
@@ -14,7 +14,7 @@ class GRAY_SpeakerDials
 	{
 		Voice = voice;
 		voice.GRAY_NearbyDials = this;
-		SetVehicleRadios(voice.GRAY_ResolveVehicleRadio(false, body), voice.GRAY_ResolveVehicleRadio(true, body));
+		SetVehicleRadios(voice.GRAY_ResolveVehicleRadio(false, body), voice.GRAY_ResolveVehicleRadio(true, body), voice.GRAY_ResolveVehicleRadio(true, body, 1));
 		Gadgets = SCR_GadgetManagerComponent.GetGadgetManager(body);
 		if (!Gadgets)
 			return;
@@ -59,7 +59,7 @@ class GRAY_SpeakerDials
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void SetVehicleRadios(BaseRadioComponent intercom, BaseRadioComponent rack)
+	void SetVehicleRadios(BaseRadioComponent intercom, BaseRadioComponent rack, BaseRadioComponent aux = null)
 	{
 		if (m_Intercom != intercom)
 		{
@@ -72,6 +72,12 @@ class GRAY_SpeakerDials
 			Forget(m_Rack);
 			m_Rack = rack;
 			Watch(rack);
+		}
+		if (m_Aux != aux)
+		{
+			Forget(m_Aux);
+			m_Aux = aux;
+			Watch(aux);
 		}
 	}
 
