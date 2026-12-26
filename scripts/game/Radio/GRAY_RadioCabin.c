@@ -2,7 +2,8 @@
 // glass, canvas and open doors let them out. How much of the view is open, and how large the openings are
 // against the wave, gives the loss. Sources and limits are in RADIO-EXPERIMENTS.md#vehicles.
 //
-// A seat is worked out once, a few rays at a time, and kept. Rack antennas sit outside and never ask.
+// A seat is worked out once, a few rays at a time, and kept until a door or hatch moves or the head does.
+// Rack antennas sit outside and never ask. Turned out crew are outside too.
 class GRAY_RadioCabin
 {
 	// Rays for a full answer, and how many one visit may trace.
@@ -10,6 +11,10 @@ class GRAY_RadioCabin
 	static const int BATCH = 64;
 	// Damage is noticed after this many milliseconds.
 	static const int LIFE = 30000;
+	// A door that just moved is looked at again once it has finished swinging.
+	static const int SWING = 2000;
+	// Head movement that needs a new look, in metres.
+	static const float SHIFT = 0.5;
 	static const int SEATS = 128;
 	static const float REACH = 15;
 	// Step past glass or canvas before looking for the next surface, in metres.
@@ -23,7 +28,9 @@ class GRAY_RadioCabin
 	// Counter for the cost check.
 	static int Traces;
 
-	protected int m_iMade;
+	protected int m_iUntil;
+	protected int m_iDoors;
+	protected vector m_vHead;
 	protected int m_iRays;
 	protected int m_iOpen;
 	protected int m_iMetal;
@@ -40,18 +47,62 @@ class GRAY_RadioCabin
 		int now = System.GetTickCount();
 		string key = string.Format("%1 %2 %3", vehicle.GetID(), owner.GetID(), seat.GetCompartmentSlotID());
 		GRAY_RadioCabin cabin = s_mSeats.Get(key);
-		if (!cabin || cabin.m_Vehicle != vehicle || now - cabin.m_iMade > LIFE || now < cabin.m_iMade)
+		vector head = seat.GetPosition() + vehicle.GetTransformAxis(1) * HEAD;
+		ChimeraCharacter soldier = ChimeraCharacter.Cast(seat.GetOccupant());
+		if (soldier)
+			head = soldier.EyePosition();
+		vector local = vehicle.CoordToLocal(head);
+		int doors = Doors(seat, vehicle);
+		bool swung = cabin && cabin.m_iDoors != doors;
+		if (!cabin || swung || cabin.m_Vehicle != vehicle || now > cabin.m_iUntil || cabin.m_iUntil - now > LIFE || vector.DistanceSq(local, cabin.m_vHead) > SHIFT * SHIFT)
 		{
 			if (s_mSeats.Count() >= SEATS)
 				s_mSeats.Clear();
 			cabin = new GRAY_RadioCabin();
-			cabin.m_iMade = now;
+			cabin.m_iUntil = now + LIFE;
+			if (swung)
+				cabin.m_iUntil = now + SWING;
+			cabin.m_iDoors = doors;
+			cabin.m_vHead = local;
 			cabin.m_Vehicle = vehicle;
 			s_mSeats.Set(key, cabin);
 		}
 		if (cabin.m_iRays < RAYS)
-			cabin.Look(vehicle.GetWorld(), seat.GetPosition() + vehicle.GetTransformAxis(1) * HEAD, vehicle);
+			cabin.Look(vehicle.GetWorld(), head);
 		return cabin.Answer(mhz);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool TurnedOut(IEntity body)
+	{
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
+		return access && access.GetCompartment() && access.GetCompartment().IsOccupantTurnedOut();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// One bit for each open door or hatch on the hull, and on the turret when the seat is in one.
+	protected static int Doors(BaseCompartmentSlot seat, IEntity vehicle)
+	{
+		BaseCompartmentManagerComponent own = seat.GetManager();
+		BaseCompartmentManagerComponent hull = BaseCompartmentManagerComponent.Cast(vehicle.FindComponent(BaseCompartmentManagerComponent));
+		int doors = Open(hull);
+		if (own != hull)
+			doors = doors * 31 + Open(own);
+		return doors;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int Open(BaseCompartmentManagerComponent manager)
+	{
+		int doors;
+		for (int i = 0; manager && i < 24; i++)
+		{
+			if (!manager.GetDoorInfo(i))
+				break;
+			if (manager.IsDoorOpen(i))
+				doors |= 1 << i;
+		}
+		return doors;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -92,7 +143,7 @@ class GRAY_RadioCabin
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Look(BaseWorld world, vector at, IEntity vehicle)
+	protected void Look(BaseWorld world, vector at)
 	{
 		TraceParam ray = new TraceParam();
 		ray.Flags = TraceFlags.ENTS;

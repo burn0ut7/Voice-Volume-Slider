@@ -204,6 +204,7 @@ modded class SCR_VoNComponent
 	protected float m_GRAYSentAt;
 	protected int m_GRAYReportedKHz;
 	protected int m_iGRAYReportedFit;
+	protected bool m_bGRAYReportedOut;
 	protected vector m_vGRAYOrigin;
 	protected vector m_vGRAYSpeed;
 	protected float m_fGRAYKeyed;
@@ -234,11 +235,14 @@ modded class SCR_VoNComponent
 		int model;
 		bool rack;
 		int fit = GRAY_RadioKit.Read(transmitter, model, rack);
-		if (same && fit == m_iGRAYReportedFit && !GRAY_HardwareHint.Report(now - m_GRAYSentAt, m_vGRAYOrigin, m_vGRAYSpeed, at, speed))
+		// Turning out or ducking changes the signal at once.
+		bool turned = GRAY_RadioCabin.TurnedOut(body);
+		if (same && fit == m_iGRAYReportedFit && turned == m_bGRAYReportedOut && !GRAY_HardwareHint.Report(now - m_GRAYSentAt, m_vGRAYOrigin, m_vGRAYSpeed, at, speed))
 			return;
 		m_GRAYPublished = transmitter;
 		m_GRAYReportedKHz = freq;
 		m_iGRAYReportedFit = fit;
+		m_bGRAYReportedOut = turned;
 		m_GRAYSentAt = now;
 		m_vGRAYOrigin = at;
 		m_vGRAYSpeed = speed;

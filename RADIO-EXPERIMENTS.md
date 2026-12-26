@@ -550,13 +550,24 @@ In the game, at 46 MHz, across all seats:
 |---|---|
 | M151A2, M998, UAZ-469, UAZ-452, S105, S1203 | 0 |
 | M923A1 and Ural truck cabs and beds | 0 to 4 |
-| M1025 armored Humvee | 0 to 12 |
+| M1025 armored Humvee | 0 to 19 |
 | UH-1H | 0 to 16 |
 | Mi-8MT | 0 in the cockpit, 21 to 58 in the cabin |
 | BTR-70 | 43 to 67 |
 | BRDM-2, LAV-25 | 67 |
 
 67 dB means no gap was found between 256 rays. It is a floor set by the ray count, not a measurement. Over water a PRC-68 pair then reaches 54 m, against 547 m at 45 dB and 1.9 km at 30 dB. No published measurement of a handheld inside a closed armored vehicle was found.
+
+**Turned out and riding on top** — Turned-out crew count as outside. So does anyone whose head is above the hull, because the rays start at the real head position. A turned-out sender is reported within about 250 ms, instead of up to 2 s. Tested offline with real characters:
+
+| Case | Loss, dB |
+|---|---|
+| BTR-70 and BRDM-2 commander, LAV-25 driver, gunner and commander, turned out | 0 |
+| M1025 roof gunner | 0 |
+| Head 0.8 m or 1.7 m above the roof of a BTR-70, BRDM-2, LAV-25, M1025 or M151A2, six spots each | 0 |
+| Character standing on a BTR-70 without a seat | 0 |
+| BTR-70 crew beside an open hatch | 67 falls to 49 |
+| BRDM-2 crew beside an open hatch | 67 falls to 40 to 44 |
 
 **What manuals say**
 
@@ -569,7 +580,7 @@ So the direction and the free rack antenna are supported. The 0 dB for cars and 
 
 Rack endpoints ignore this loss, because their antenna is outside. Passenger access to racks stays off by default, so passengers in closed armor depend on their handhelds.
 
-A new batch of 64 rays costs 0.25 to 0.74 ms. A seat needs four, at least 400 ms apart on a receiver. After that a lookup takes 1 to 2.4 microseconds. Answers last 30 seconds, so damage is noticed. The server sends the sender's loss in the heading bits of the existing report, which only prone players use, so traffic does not grow. Not yet tested on a live call.
+A new batch of 64 rays costs 0.25 to 0.74 ms. A seat needs four, at least 400 ms apart on a receiver. After that a lookup takes 1 to 2.4 microseconds. Answers last 30 seconds, so damage is noticed. Opening a door or hatch, or moving the head by 0.5 m, starts a new one. The server sends the sender's loss in the heading bits of the existing report, which only prone players use, so traffic does not grow. Not yet tested on a live call.
 
 ### Call load
 
