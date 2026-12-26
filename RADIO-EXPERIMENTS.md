@@ -103,6 +103,45 @@ The EQ-only candidate had the smallest mean absolute spectral difference from NT
 
 **Performance open.** Python and SciPy, 31 warmed runs on one second of mono audio per method. Median / 95th percentile ms were 0.117 / 0.124 for EQ, 0.424 / 0.507 for the light receiver, 1.094 / 1.113 for the weak proxy and 10.196 / 10.288 for detailed FM. No file access, codec process launch, multiplayer, script-control or game mixer cost is included. These are comparative offline measurements. Repeat in Peer Tool before assigning a performance pass.
 
+### Whole-frame cost against no mod
+
+26 December 2026, commit `391b492`, Ryzen 7 9800X3D, PerfBench scene on Everon with 64 radio operators and 12 vehicles. The scene script has no mod references, so the identical scene runs with and without the mod. Frame rates were uncapped. Simulated callers entered where delivered packets and hardware reports arrive.
+
+**Decision** — No optimization and no new performance setting. Nothing measured was large enough to justify giving up realism.
+
+**Working budget**, chosen after these measurements: average script work within 1.5% of a 60 fps frame (0.25 ms), and no more than 2 ms in any single frame.
+
+| Real game client, 640 x 360 | Whole frame | Mod script per frame |
+| --- | ---: | ---: |
+| No mod, three runs | 3.64-3.65 ms | - |
+| Mod, no call, readout off | 3.68-3.72 ms | 0.017 ms |
+| Mod, no call, readout on | 3.61-3.64 ms | 0.016 ms |
+| Mod, one moving caller, readout on | 3.67-3.70 ms | 0.026 ms |
+| Mod, four moving callers, readout off | 3.65-3.71 ms | 0.035 ms |
+| Control, about 0.18 ms of added work | 3.89-3.92 ms | - |
+
+The control shows the frame clock can see a cost of that size. Differences under about 0.05 ms are within the spread. A build with diagnostics gave the same results in one run.
+
+| Dedicated server | Result |
+| --- | --- |
+| Nobody talking, three pairs | 0.74 ms per frame with the mod, 0.79 ms without. The difference is run-to-run variation. |
+| Ten moving talkers, one report a second each, 32 enemy listeners on their frequency | 44-46 ms of script per second, or 0.75 ms per frame at 60 fps. The queue holds single frames to 2 ms. |
+
+The loaded server case is over the average budget. Nearly all of it is fresh terrain paths to enemies on the talker's own frequency. It is a deliberate extreme, and `RadioInterference` already turns that work off.
+
+| Part | Cost |
+| --- | ---: |
+| Fresh terrain path, 500 m to 5 km, 64 to 256 points | 0.05-0.22 ms |
+| Listening to four callers at 25 m/s, headless | 0.043 ms per frame |
+| Voice volume refresh for 60 players, about 13 times a second | 0.115 ms |
+| Voice volume markers for 60 players, every frame | 0.013 ms |
+| Transmitter cover check outdoors | 0.006-0.007 ms |
+| Routing one empty radio message to 64 radios | 0.05 ms |
+| Routing one hardware report to 64 radios, no players attached | 0.11-0.12 ms |
+| Crowding scan per nearby player (off by default) | 0.006 ms |
+
+**Not covered** - Real connected players, sending reports to each of them, network bytes, live microphone audio, slower computers, and modded maps in this whole-frame test. Headless parts stub the audio writes.
+
 ### Ground antenna check
 
 26 December 2026. The [Army manual page](https://armyintelligence.tpub.com/is11325/Antenna-System-Rc-292-30.htm) says an RC-292 increases the range of FM sets by 50 to 200 percent. The mast settings came from published figures before this comparison, and nothing was adjusted to fit it.
