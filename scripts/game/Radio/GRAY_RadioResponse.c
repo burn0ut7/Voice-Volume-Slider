@@ -6,7 +6,7 @@ class GRAY_RadioResponse
 	static const int CLASSIC = 4;
 	static const int MODERN = 5;
 	static const int STEP = 25;
-	// Cumulative listening trials. Original is the release path.
+	// Keep the diagnostic indices stable for matched listening trials.
 	static const int SPEAKER = 1;
 	static const int LIGHT = 2;
 	static const int DYNAMIC = 3;
@@ -64,6 +64,14 @@ class GRAY_RadioResponse
 	protected float m_fLevel;
 	protected int m_iTexture;
 	protected float m_fTexture;
+
+	//------------------------------------------------------------------------------------------------
+	static int PreferredChain()
+	{
+		if (GRAY_ListenerSettings.Get().HardwareVoice)
+			return HARDWARE;
+		return 0;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	static int Family(int index)
@@ -238,8 +246,53 @@ class GRAY_RadioResponse
 		return ((n ^ (n >> 7)) * 47 % 8191) % 100;
 	}
 
-	// Shape the existing FM noise. Never change the RF calculation, squelch
-	// decision or relative gain of callers. Lead already affects recovered Q.
+	// The hardware solver returns (signal + noise + distortion) / (noise +
+	// distortion) in dB. Recover an amplitude ratio, with a floor to bound
+	// the output of unsquelched sets. The reference is fixed nominal speech,
+	// never the talker's instantaneous level or the native delivery radius.
+	protected void Detector(float hiss, float lead)
+	{
+		float sinad = m_fLevel * GRAY_RadioHardware.CLEAN;
+		float weakness = Math.Clamp((CLICK_LIMIT - sinad) / 10, 0, 1);
+		float rival = Math.Clamp(1 - Math.AbsFloat(lead) / CAPTURE_WINDOW, 0, 1);
+		int slot = Elapsed / STEP;
+		Circuit.Shape(weakness, rival, slot);
+		float ratio = Math.Pow(10, 0.1 * Math.Max(2, sinad));
+		float bed = hiss / Math.Sqrt(ratio - 1);
+		// Offset the brown source's spectral slope. A discriminator near
+		// threshold spits brighter transients than two competing carriers.
+		StaticMix = 0.69 + 0.15 * weakness - 0.29 * Circuit.Collision;
+		Noise = bed * (1 + 1.28 * StaticMix) * (1 - 0.23 * Circuit.Impulse);
+		if (m_iBelow)
+		{
+			// Loss of carrier during a live call. A deep shadow removes
+			// speech straight away, leaving a short, decaying squelch tail.
+			float tail = Math.Max(0, 1 - m_iBelow / 100.0);
+			Voice *= Math.Max(0, 1 - m_iBelow / 65.0) * (1 - Circuit.BelowGate);
+			Noise = Math.Min(1.85, Math.Max(hiss, Noise)) * tail;
+			StaticMix = 0.94;
+			Circuit.Roughness = 0;
+			return;
+		}
+
+		float peak;
+		if (m_iSince >= 2 * STEP)
+			peak = Circuit.Peak(slot);
+		Noise = Math.Min(2.3, Noise);
+		if (peak <= 0)
+			return;
+		StaticMix = 1;
+		Burst = Math.Min(3.1 - Noise, bed * peak * 2.4);
+		Noise += Burst;
+		if (m_iBurstSlot != slot)
+		{
+			m_iBurstSlot = slot;
+			Bursts++;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Earlier comparison chains retain the same drives and fixed sequence.
 	protected void Texture(float hiss, float lead)
 	{
 		float sinad = m_fLevel * GRAY_RadioHardware.CLEAN;
@@ -250,18 +303,7 @@ class GRAY_RadioResponse
 		float rival = Math.Max(0, 1 - Math.AbsFloat(lead) / CAPTURE_WINDOW);
 		float depth = Math.Max(weak, rival);
 		int slot = Elapsed / STEP;
-		if (Chain == HARDWARE)
-		{
-			Circuit.Shape(weak, rival);
-			// Move energy from the steady bed into short peaks and co-channel
-			// roughness. Never modulate the speech gain or change squelch here.
-			depth = Math.Max(Circuit.Impulse, Circuit.Collision);
-			StaticMix = STATIC_MIX * weak * (1 - 0.65 * Circuit.Collision);
-			Noise *= (1 + STATIC_TRIM * StaticMix / STATIC_MIX) * (1 - 0.16 * depth);
-			if (Circuit.Collision > 0)
-				Noise *= 1 + Circuit.Collision * (Rank(slot / 2) - 49.5) * 0.005;
-		}
-		else if (Chain == BALANCED)
+		if (Chain == BALANCED)
 		{
 			// Tilt only the generator. Keep speech and the RF estimate stable.
 			StaticMix = STATIC_MIX * depth;
@@ -305,6 +347,7 @@ class GRAY_RadioResponse
 			Circuit.Tune(TxModel, RxModel, TxProfile, Profile, Digital);
 			Circuit.Impulse = 0;
 			Circuit.Collision = 0;
+			Circuit.Roughness = 0;
 			Clip = 0;
 		}
 		Input = Math.Clamp(quality, 0, 1);
@@ -389,14 +432,20 @@ class GRAY_RadioResponse
 		else if (Profile == MODERN)
 			hiss = 0.65;
 
+		if (Chain == HARDWARE)
+		{
+			Voice = attack;
+			// Keep receiver self-noise differences modest. Sensitivity
+			// and IF bandwidth already enter the recovered quality.
+			Detector(1 + 0.45 * (hiss - 1), lead);
+			return;
+		}
+
 		// Approximate transmitter saturation with the existing clipper mix.
 		// Speaker EQ and hiss belong to the receiving set.
-		if (Chain != HARDWARE)
-		{
-			Clip = GRAY_RadioCircuit.ClipMix(TxProfile);
-			if (Chain < BALANCED)
-				Clip += (1 - Clip) * dirt;
-		}
+		Clip = GRAY_RadioCircuit.ClipMix(TxProfile);
+		if (Chain < BALANCED)
+			Clip += (1 - Clip) * dirt;
 		Voice = attack * Math.Min(1, m_fLevel / 0.65);
 		Noise = hiss * (0.12 + 2.6 * dirt * dirt);
 		if (PowerFM)

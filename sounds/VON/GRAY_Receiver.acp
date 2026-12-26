@@ -1,5 +1,29 @@
 AudioClass {
  vars {
+  VariableClass "256030" {
+   id 256030
+   name "GRAY_DemoSpeechHz"
+   version 5
+   tl -1570 -2220
+   varName "GRAY_DemoSpeechHz"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "257054" {
+   id 257054
+   name "GRAY_DemoBeatHz"
+   version 5
+   tl -1570 -2440
+   varName "GRAY_DemoBeatHz"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
+  VariableClass "258078" {
+   id 258078
+   name "GRAY_DemoRoughness"
+   version 5
+   tl -1570 -2330
+   varName "GRAY_DemoRoughness"
+   varResource "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf"
+  }
   VariableClass "251934" {
    id 251934
    name "GRAY_DemoLowCut"
@@ -227,6 +251,43 @@ AudioClass {
     drive 11
    }
   }
+  FilterClass "259094" {
+   id 259094
+   name "Co-channel or damaged speech"
+   version 5
+   tl -1320 -2360
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "258078:65" {
+       id 258078
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "257054:65" {
+       id 257054
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    5 0
+   }
+   pu {
+    5 0
+   }
+   wetDry 0
+   DSPObject TremoloDSPTypeClass dsp {
+    frequency 180
+    offset 0
+   }
+  }
   FilterClass "249878" {
    id 249878
    name "Speech band after limiting"
@@ -242,12 +303,21 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "256030:65" {
+       id 256030
+       port 65
+      }
+     }
+    }
    }
    pi {
-    1 0
+    5 0
    }
    pu {
-    1 0
+    5 0
    }
    wetDry 0
    DSPObject BiquadDSPTypeClass dsp {
@@ -610,6 +680,15 @@ AudioClass {
     ConnectionsClass "con:6" {
      id 6
      links {
+      ConnectionClass "259094:65" {
+       id 259094
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:7" {
+     id 7
+     links {
       ConnectionClass "249878:65" {
        id 249878
        port 65
@@ -618,9 +697,9 @@ AudioClass {
     }
    }
    pi {
-    126 0
+    254 0
    }
-   ports 6
+   ports 7
   }
   FilterChainClass "32791" {
    id 32791

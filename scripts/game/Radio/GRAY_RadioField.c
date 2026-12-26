@@ -945,13 +945,15 @@ class GRAY_RadioField
 		}
 		// One shared bus can only process a single receiver and channel.
 		// Check the route once before sampling either endpoint or the terrain.
-		int chain = 0;
+		int chain = Response.Chain;
+		if (!m_On)
+		{
 #ifdef ENABLE_DIAG
-		if (m_On)
-			chain = Response.Chain;
-		else
 			chain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
+#else
+			chain = GRAY_RadioResponse.PreferredChain();
 #endif
+		}
 		m_iVoiceWindow = ROUTE_MS;
 		if (chain == GRAY_RadioResponse.HARDWARE)
 			m_iVoiceWindow = RELEASE_MS;
@@ -1103,10 +1105,18 @@ class GRAY_RadioField
 			{
 				Response.Start(GRAY_RadioHardware.VoiceFamily(best.RxModel), digital, 1, true, 0, chain);
 				Response.PowerFM = !digital;
-#ifdef ENABLE_DIAG
 				if (chain == GRAY_RadioResponse.HARDWARE)
-					Response.Circuit.Output = GRAY_RadioKit.Listen(best.Dial, DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_OUTPUT));
+				{
+					int output;
+#ifdef ENABLE_DIAG
+					output = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_OUTPUT);
 #endif
+					Response.Circuit.Output = GRAY_RadioKit.Listen(best.Dial, output);
+					// Vary artifacts between calls without touching the global RNG.
+					// A capture on the same dial keeps this receiver's clock.
+					int stamp = Math.Round(now);
+					Response.Circuit.Seed = (stamp + best.KHz + best.Sender * 313) & 65535;
+				}
 				m_Tick = now;
 			}
 			m_Owner = best;
@@ -1153,7 +1163,15 @@ class GRAY_RadioField
 			Response.Profile = GRAY_RadioHardware.VoiceFamily(best.RxModel);
 			if (!digital)
 			{
-				Response.Circuit.Movement(best.Reception.Swing, best.Reception.Rate);
+				GRAY_LinkReport reception = best.Reception;
+				Response.Circuit.Motion = 0;
+				Response.Circuit.BelowGate = 0;
+				if (best.Ready && reception.Ready)
+				{
+					if (reception.MotionValid)
+						Response.Circuit.Movement(reception.Swing, reception.Rate);
+					Response.Circuit.BelowGate = Math.Clamp(-reception.OpenMargin / 6.0, 0, 1);
+				}
 				parts = Response.Circuit.Parts;
 			}
 		}

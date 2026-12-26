@@ -8,6 +8,8 @@ class GRAY_ListenerSettings
 	int Radio = 100;
 	// Older profiles have no fieldRadio key. Zero disables the gameplay envelope.
 	int FieldRadio = 1;
+	// Listener-side voice treatment only. The radio and the path still set reach.
+	bool HardwareVoice = true;
 	int FieldDetail = 1;
 	// On while the radio is being tested.
 	bool SignalReadout = true;
@@ -42,6 +44,9 @@ class GRAY_ListenerSettings
 			SignalReadout = shown;
 		if (json.ReadValue("fieldRadio", value))
 			FieldRadio = Math.ClampInt(value, 0, 2);
+		bool hardware;
+		if (json.ReadValue("hardwareVoice", hardware))
+			HardwareVoice = hardware;
 		if (json.ReadValue("radioTones", value) && value >= GRAY_RadioToneMode.OFF && value <= GRAY_RadioToneMode.SLIDER)
 			RadioTones = value;
 		if (json.ReadValue("direct", value))
@@ -126,6 +131,7 @@ class GRAY_ListenerSettings
 		json.WriteValue("direct", Direct);
 		json.WriteValue("radio", Radio);
 		json.WriteValue("fieldRadio", FieldRadio);
+		json.WriteValue("hardwareVoice", HardwareVoice);
 		json.WriteValue("fieldDetail", FieldDetail);
 		json.WriteValue("signalReadout", SignalReadout);
 		json.WriteValue("spectator", Spectator);

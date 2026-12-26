@@ -236,7 +236,6 @@ class GRAY_RadioDiagnostics
 			SCR_DebugMenuID.GRAY_RADIO_MODE,
 			SCR_DebugMenuID.GRAY_RADIO_FIELD,
 			SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL,
-			SCR_DebugMenuID.GRAY_RADIO_CHAIN,
 			SCR_DebugMenuID.GRAY_RADIO_OUTPUT,
 			SCR_DebugMenuID.GRAY_RADIO_SENDER,
 			SCR_DebugMenuID.GRAY_RADIO_CAUSE,
@@ -253,6 +252,7 @@ class GRAY_RadioDiagnostics
 		};
 		foreach (int item : items)
 			DiagMenu.SetValue(item, 0);
+		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN, GRAY_RadioResponse.PreferredChain());
 	}
 
 	//------------------------------------------------------------------------------------------------

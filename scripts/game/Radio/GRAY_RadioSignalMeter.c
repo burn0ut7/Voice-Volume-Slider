@@ -91,10 +91,11 @@ class GRAY_RadioSignalBus
 	protected int m_iOutput;
 	protected bool m_bDigital;
 	protected int m_iTxProfile;
+	protected int m_iRxModel;
 	protected bool m_bAir;
 	protected string m_sPrefix;
 	protected ResourceName m_Resource;
-	protected static const int CONTROL_COUNT = 11;
+	protected static const int CONTROL_COUNT = 14;
 	protected float m_aValue[CONTROL_COUNT];
 	protected bool m_bCircuit = true;
 	protected bool m_bExtended = true;
@@ -121,8 +122,12 @@ class GRAY_RadioSignalBus
 	//------------------------------------------------------------------------------------------------
 	protected bool Set(int i, string suffix, float value)
 	{
-		// Always write a true zero and exact unity. Coalesce small ramp changes.
-		if (m_aValue[i] == value || (value > 0 && value != 1 && m_aValue[i] > 0 && Math.AbsFloat(value - m_aValue[i]) < 0.01))
+		// Always write a true zero and exact unity. Cap the dead band on
+		// the quieter hardware noise floor at about half a decibel.
+		float tolerance = 0.01;
+		if (i == 1 && m_iChain == GRAY_RadioResponse.HARDWARE)
+			tolerance = Math.Min(tolerance, 0.055 * value);
+		if (m_aValue[i] == value || (value > 0 && value != 1 && m_aValue[i] > 0 && Math.AbsFloat(value - m_aValue[i]) < tolerance))
 		{
 			m_Meter.Skipped++;
 			return true;
@@ -162,17 +167,26 @@ class GRAY_RadioSignalBus
 		float limit;
 		float post;
 		float deemphasis;
+		float speechHz = 3200;
+		float beatHz = 180;
+		float roughness;
 		if (circuit)
 		{
 			lowCut = circuit.LowCut;
 			limit = circuit.Limiter;
 			post = circuit.Post;
 			deemphasis = circuit.Deemphasis;
+			speechHz = circuit.SpeechHz;
+			beatHz = circuit.BeatHz;
+			roughness = circuit.Roughness;
 		}
 		bool ok = Set(7, "LowCut", lowCut);
 		ok = Set(8, "Limit", limit) && ok;
 		ok = Set(9, "Post", post) && ok;
 		ok = Set(10, "Deemphasis", deemphasis) && ok;
+		ok = Set(11, "SpeechHz", speechHz) && ok;
+		ok = Set(12, "BeatHz", beatHz) && ok;
+		ok = Set(13, "Roughness", roughness) && ok;
 		m_bCircuit = !ok || circuit != null;
 		return ok;
 	}
@@ -180,7 +194,8 @@ class GRAY_RadioSignalBus
 	//------------------------------------------------------------------------------------------------
 	bool Apply(GRAY_RadioResponse response)
 	{
-		if (m_bAir && (Tone != response.Profile || m_iChain != response.Chain || m_bDigital != response.Digital || m_iOutput != response.Circuit.Output))
+		if (m_bAir && (Tone != response.Profile || m_iChain != response.Chain || m_bDigital != response.Digital
+			|| m_iOutput != response.Circuit.Output || m_iRxModel != response.RxModel))
 		{
 			for (int i = 0; i < 4; i++)
 				m_aValue[i] = -1;
@@ -188,7 +203,8 @@ class GRAY_RadioSignalBus
 			m_iChain = response.Chain;
 			m_bDigital = response.Digital;
 			m_iOutput = response.Circuit.Output;
-			if (!GRAY_RadioTimbre.Apply(Tone, true, m_Meter, m_iChain, m_bDigital, m_iOutput))
+			m_iRxModel = response.RxModel;
+			if (!GRAY_RadioTimbre.Apply(Tone, true, m_Meter, m_iChain, m_bDigital, m_iOutput, m_iRxModel))
 				return false;
 			m_Meter.Changes++;
 		}

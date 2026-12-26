@@ -1,19 +1,26 @@
-// Listener-side parameters for the Hardware trial. One instance per receiver.
-// Keep model inputs separate from the audition settings below. No PCM access.
+// One local receiver. The RF solve owns reach. These coefficients shape
+// decoded speech and receiver noise only, with no access to PCM or codec bits.
 class GRAY_RadioCircuit
 {
 	static const int DIGITAL_PROBE = 5;
 	static const int MAX_RUN = 3;
+	static const int BLOCK_MS = 60;
+	static const int ACQUIRE_MS = 120;
 
 	ref GRAY_FMParts Parts = new GRAY_FMParts();
 	int Output;
 	int Source;
+	int Seed;
 	float LowCut;
 	float Limiter;
 	float Post;
+	float SpeechHz;
 	float Deemphasis;
+	float Roughness;
+	float BeatHz;
 	float Mismatch;
 	float Motion;
+	float BelowGate;
 	float Impulse;
 	float Collision;
 	float DipGain = 1;
@@ -30,12 +37,17 @@ class GRAY_RadioCircuit
 		Parts.Clear();
 		Output = 0;
 		Source = 0;
+		Seed = 0;
 		LowCut = 0;
 		Limiter = 0;
 		Post = 0;
+		SpeechHz = 3200;
 		Deemphasis = 0;
+		Roughness = 0;
+		BeatHz = 180;
 		Mismatch = 0;
 		Motion = 0;
+		BelowGate = 0;
 		Impulse = 0;
 		Collision = 0;
 		DipGain = 1;
@@ -69,8 +81,41 @@ class GRAY_RadioCircuit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// The same three families drive both ends. Deviation and receiver bandwidth
-	// determine how much of the nominal FM excursion fits inside the passband.
+	// Repeatable per receiver, different on re-key. The lab leaves Seed at
+	// zero to line up takes. Keep products inside signed 32-bit arithmetic.
+	protected float Draw(int slot, int salt)
+	{
+		int n = ((slot & 65535) + Seed + salt) & 65535;
+		n = ((n ^ (n >> 7)) * 1973) & 65535;
+		n = ((n ^ (n >> 9)) * 13849) & 65535;
+		int value = (n ^ (n >> 8)) & 1023;
+		return value / 1024.0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Audio bandwidth is distinct from RF channel spacing. These are listening
+	// presets around the speech band, not measured transfer functions.
+	protected float SpeechBand(int model)
+	{
+		switch (model)
+		{
+			case GRAY_RadioHardware.PRC77:
+				return 3150;
+			case GRAY_RadioHardware.R148:
+				return 2450;
+			case GRAY_RadioHardware.R107M:
+				return 2800;
+			case GRAY_RadioHardware.RF10:
+				return 2900;
+			case GRAY_RadioHardware.FM25:
+				return 3200;
+			case GRAY_RadioHardware.FM12:
+				return 2650;
+		}
+		return 3050;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Tune(int tx, int rx, int sender, int listener, bool digital)
 	{
 		if (tx == m_iTx && rx == m_iRx)
@@ -80,17 +125,23 @@ class GRAY_RadioCircuit
 		LowCut = 0.74;
 		Limiter = ClipMix(sender);
 		Deemphasis = Shelf(listener);
-		m_fBaseGrain = 0.08;
+		m_fBaseGrain = 0.16;
 		if (sender == GRAY_RadioResponse.CLASSIC)
 		{
 			LowCut = 0.95;
-			m_fBaseGrain = 0.12;
+			m_fBaseGrain = 0.19;
 		}
 		else if (sender == GRAY_RadioResponse.MODERN)
 		{
 			LowCut = 0.55;
-			m_fBaseGrain = 0.05;
+			m_fBaseGrain = 0.11;
 		}
+		if (tx == GRAY_RadioHardware.PRC77)
+			LowCut = 0.90;
+		else if (tx == GRAY_RadioHardware.R107M)
+			LowCut = 0.78;
+		else if (tx == GRAY_RadioHardware.RF10)
+			LowCut = 0.62;
 
 		if (digital)
 		{
@@ -102,8 +153,10 @@ class GRAY_RadioCircuit
 		float swing = GRAY_RadioHardware.SWING[tx];
 		float room = GRAY_RadioHardware.BAND[rx] * 0.5 - GRAY_RadioHardware.SPEECH;
 		Mismatch = Math.Clamp(1 - room / swing, 0, 1);
-		// Color only. The RF calculation already includes the lost deviation.
-		Post = 0.60 + 0.40 * Mismatch;
+		// Keep speech level steady. The RF calculation already accounts for
+		// lost deviation when a wide transmitter meets a narrow receiver.
+		SpeechHz = SpeechBand(tx) * (1 - 0.22 * Mismatch);
+		Post = 0.90 + 0.10 * Mismatch;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -111,7 +164,7 @@ class GRAY_RadioCircuit
 	// A stationary path and a moving path with no observed spread stay steady.
 	void Movement(float swing, float rate)
 	{
-		Motion = Math.Clamp(swing / 6, 0, 1) * Math.Clamp(rate / 4, 0, 1);
+		Motion = Math.Clamp(swing / 1.5, 0, 1) * Math.Clamp(rate / 4, 0, 1);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -134,7 +187,7 @@ class GRAY_RadioCircuit
 	//------------------------------------------------------------------------------------------------
 	// Split the noise texture, never the signal budget. The click share controls
 	// isolated peaks. Near equal carriers use a rougher, less bright texture.
-	void Shape(float weak, float rival)
+	void Shape(float weak, float rival, int slot)
 	{
 		float clicks = weak;
 		float competing = rival;
@@ -144,7 +197,24 @@ class GRAY_RadioCircuit
 			competing = Parts.Rival;
 		}
 		Collision = competing * Math.Max(weak, rival);
-		Impulse = weak * Math.Clamp(clicks + 0.35 * Motion, 0, 1);
+		Impulse = weak * Math.Clamp(clicks + 0.50 * Motion, 0, 1);
+		// Co-channel capture sounds rough even when both carriers are strong.
+		// Modulate only available speech. No tone, extra caller or second fade.
+		if (Collision > 0.03)
+		{
+			Roughness = Collision * (0.22 + 0.33 * Draw(slot / 2, 3241));
+			BeatHz = 65 + 230 * Draw(slot / 3, 9097);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// One control interval at most, with at least one quiet interval between
+	// impulses. Threshold clicks are separate from continuous co-channel noise.
+	float Peak(int slot)
+	{
+		if (Impulse <= 0 || Draw(slot, 173) >= 0.28 * Impulse || Draw(slot - 1, 173) < 0.28)
+			return 0;
+		return Impulse * (0.8 + 1.4 * Draw(slot, 7621));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -152,8 +222,8 @@ class GRAY_RadioCircuit
 	// Each slot is classified once even when a control arrives late. No replay.
 	bool Frame(int elapsed, float quality, bool below)
 	{
-		int frame = (elapsed - 120) / GRAY_RadioResponse.LOSS_SLOT;
-		if (below || elapsed < 120)
+		int frame = (elapsed - ACQUIRE_MS) / BLOCK_MS;
+		if (below || elapsed < ACQUIRE_MS)
 		{
 			Run = 0;
 			m_iFrame = -1;
@@ -165,7 +235,14 @@ class GRAY_RadioCircuit
 			m_iFrame = frame;
 			float knee = GRAY_RadioResponse.DIGITAL_KNEE;
 			float risk = Math.Clamp((knee - quality) / (knee - GRAY_RadioResponse.DIGITAL_FLOOR), 0, 1);
-			bool damaged = GRAY_RadioResponse.Rank(frame) + 0.5 < 100 * GRAY_RadioResponse.MAX_LOSS_RATE * risk * risk;
+			// A two-state erasure model. At fixed Q, persistence groups the
+			// losses without raising the long-run target fraction. A good
+			// link immediately escapes the bad state at a block boundary.
+			float persistence = 0.32 * risk;
+			float chance = GRAY_RadioResponse.MAX_LOSS_RATE * risk * risk * (1 - persistence);
+			if (Run)
+				chance += persistence;
+			bool damaged = Draw(frame, 4343) < chance;
 #ifdef ENABLE_DIAG
 			// Isolate a single, double and triple damaged slot on clear lab speech.
 			if (Source == DIGITAL_PROBE)
@@ -181,19 +258,28 @@ class GRAY_RadioCircuit
 		}
 		DipGain = 1;
 		if (Run == 1)
-			DipGain = 0.52;
+			DipGain = 0.48;
 		else if (Run == 2)
-			DipGain = 0.26;
+			DipGain = 0.19;
 		else if (Run >= MAX_RUN)
 			DipGain = 0;
-		Post = 0.30 + (1 - DipGain) * 0.70;
+		// Damage affects the surviving speech, never the silent gap.
+		Post = 0.78;
+		SpeechHz = 3350;
+		if (Run && DipGain > 0)
+		{
+			Post = 1;
+			SpeechHz = 2800 - 650 * Run;
+			BeatHz = 170 + 315 * Draw(frame, 1901);
+			Roughness = 0.12 + 0.19 * Run;
+		}
 		return Run > 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	float Grain()
 	{
-		return m_fBaseGrain + (1 - DipGain) * 0.16;
+		return m_fBaseGrain + (1 - DipGain) * 0.44;
 	}
 
 #ifdef ENABLE_DIAG
@@ -207,7 +293,7 @@ class GRAY_RadioCircuit
 	//------------------------------------------------------------------------------------------------
 	static string Columns()
 	{
-		return ",output,probe,parts_valid,hiss_share,click_share,rival_share,motion,impulse,collision_mix,low_cut,limiter,post_lp,deemphasis,mismatch,damaged_slots,loss_run,dip_gain";
+		return ",output,probe,parts_valid,hiss_share,click_share,rival_share,motion,impulse,collision_mix,low_cut,limiter,post_lp,deemphasis,mismatch,damaged_slots,loss_run,dip_gain,speech_hz,beat_hz,roughness,below_gate,voice_seed";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -215,7 +301,8 @@ class GRAY_RadioCircuit
 	{
 		string line = string.Format(",%1,%2,%3,%4,%5,%6", Output, Source, Parts.Valid, Parts.Hiss, Parts.Clicks, Parts.Rival);
 		line += string.Format(",%1,%2,%3,%4,%5,%6", Motion, Impulse, Collision, LowCut, Limiter, Post);
-		return line + string.Format(",%1,%2,%3,%4,%5", Deemphasis, Mismatch, Damaged, Run, DipGain);
+		line += string.Format(",%1,%2,%3,%4,%5", Deemphasis, Mismatch, Damaged, Run, DipGain);
+		return line + string.Format(",%1,%2,%3,%4,%5", SpeechHz, BeatHz, Roughness, BelowGate, Seed);
 	}
 #endif
 }

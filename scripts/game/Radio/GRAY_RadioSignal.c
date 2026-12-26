@@ -309,7 +309,7 @@ class GRAY_RadioSignal
 		}
 		if (audible)
 		{
-			trials.PreviewSound(body, carrier, !m_bSecond, m_bSecond, "Signal", false, profile, Meter, Envelope.Chain, Envelope.Digital, Envelope.Circuit.Output);
+			trials.PreviewSound(body, carrier, !m_bSecond, m_bSecond, "Signal", false, profile, Meter, Envelope.Chain, Envelope.Digital, Envelope.Circuit.Output, Envelope.RxModel);
 			if (!trials.HasSound())
 			{
 				Fail(trials);

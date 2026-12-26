@@ -4,6 +4,12 @@ class GRAY_RadioTimbre
 {
 	static const int STOCK = 3;
 	static const ResourceName AIR = "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf";
+	// Output transducer presets in GRAY_ERadioModel order. The first row
+	// follows PRC-68. Cutoffs in Hz and Q are listening fits, not RF ratings.
+	protected static const float SPEAKER_HP[GRAY_RadioHardware.COUNT] = {420, 420, 335, 590, 440, 490, 305, 338};
+	protected static const float SPEAKER_LP[GRAY_RadioHardware.COUNT] = {2850, 2850, 3020, 2370, 2750, 2850, 3220, 2640};
+	protected static const float SPEAKER_HQ[GRAY_RadioHardware.COUNT] = {1.02, 1.02, 0.85, 1.18, 1.16, 0.90, 0.79, 0.85};
+	protected static const float SPEAKER_LQ[GRAY_RadioHardware.COUNT] = {0.72, 0.72, 0.89, 0.95, 0.78, 0.87, 0.80, 0.74};
 	protected int m_iCurrent = STOCK;
 	protected int m_iMode;
 	protected int m_iTake;
@@ -42,6 +48,12 @@ class GRAY_RadioTimbre
 	{
 		if (!chain)
 			return 1;
+		if (air && chain == GRAY_RadioResponse.HARDWARE)
+		{
+			if (digital)
+				return 3.50;
+			return 3.54;
+		}
 		if (air && chain >= GRAY_RadioResponse.LIGHT)
 		{
 			if (digital)
@@ -54,7 +66,7 @@ class GRAY_RadioTimbre
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false, int output = 0)
+	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false, int output = 0, int model = 0)
 	{
 		float hp[6] = {750, 350, 500, 1200, 625, 375};
 		float lp[6] = {4000, 3200, 3350, 3600, 2950, 3700};
@@ -62,7 +74,7 @@ class GRAY_RadioTimbre
 		float lq[6] = {2, 0.8, 1.2, 1.8, 1.1, 0.85};
 		// Keep each receiver's tuning relative to Patrol. The FM midpoint is
 		// fitted to the IC-91AD recording. Digital is a speech band, not a codec.
-		if (chain >= GRAY_RadioResponse.SPEAKER && profile >= GRAY_RadioResponse.PATROL && profile != STOCK)
+		if (chain >= GRAY_RadioResponse.SPEAKER && chain < GRAY_RadioResponse.HARDWARE && profile >= GRAY_RadioResponse.PATROL && profile != STOCK)
 		{
 			float low = 415;
 			float high = 2515;
@@ -85,6 +97,19 @@ class GRAY_RadioTimbre
 		// listener gain, external routing, squelch and bandwidth independent.
 		if (chain == GRAY_RadioResponse.HARDWARE)
 		{
+			hp[profile] = SPEAKER_HP[model];
+			lp[profile] = SPEAKER_LP[model];
+			hq[profile] = SPEAKER_HQ[model];
+			lq[profile] = SPEAKER_LQ[model];
+			if (digital)
+			{
+				// Preserve consonants after the speech-band filter. Leave some
+				// of the receiving set's response in the digital comparison.
+				hp[profile] = 170 + 0.28 * hp[profile];
+				lp[profile] = 2300 + 0.36 * lp[profile];
+				hq[profile] = 0.76;
+				lq[profile] = 1.07;
+			}
 			if (output == GRAY_ERadioOutput.HANDSET)
 			{
 				hp[profile] = hp[profile] * 1.18;
