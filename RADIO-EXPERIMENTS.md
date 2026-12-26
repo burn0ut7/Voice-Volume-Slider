@@ -468,6 +468,23 @@ The main square was 4 km across with 563 usable sites. The wider square was 9 km
 
 Reusing geometry across all equipment gave 1,126 terrain reads for 31,528 directed budgets on the smaller square and 558 for 15,624 on the larger. Summed test work took 854 and 544 ms respectively, with peaks of 11 and 10 ms per four-site batch. After subtracting transmitter power, reversing a link differed by at most 0.00132 dB and 0.00075 dB. These are offline study costs in Workbench, separate from live frame timing.
 
+### Polarization of two whips
+
+Use the orientation **of the pair**. For the same terminal gains and a level path, VV and HH have no mismatch. VH and HV each pay one cross-polarization loss. V means upright, H means laid flat. The code treats two horizontal whips as parallel and broadside to the path. It cannot tell whether a real whip points at the other station.
+
+[ITU-R P.1406, §5.1.1](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1406-0-199907-S%21%21PDF-E.pdf#page=6) reports typical cross-polarization discrimination near 18 dB at 35 MHz. The [NTIA Colorado comparisons](#terminal-exposure) give a median of 12.3 dB at 101.5 MHz. The model interpolates in log frequency, holding the endpoints outside that interval. At 46 MHz the mismatch is 16.54 dB. These anchors approximate a typical mobile link. They leave considerable site-to-site variation unexplained.
+
+| Comparison, dB | Previous rule | Pair rule |
+| --- | ---: | ---: |
+| HH loss relative to VV, level path | 24.19 | 0 |
+| Cross-polarization discrimination at 101.5 MHz | 0 | 12.30 |
+| Mean absolute error, 376 matched HH minus VV observations | 21.76 | 5.72 |
+| Mean absolute error, 171 complete polarization comparisons | 12.92 | 4.44 |
+
+Discrimination is half the sum of HV and VH losses minus half the sum of HH and VV losses. Adding 12.09 dB for each horizontal terminal cancels out in that contrast. The matched HH measurements averaged 2.54 dB above VV near 101 MHz. The game leaves that smaller difference unresolved pending better evidence for the ground contribution at tactical frequencies. This is a descriptive comparison with data used to choose the rule. The earlier [stance test](#antennas-and-stance) considered near-ground wave excitation alone.
+
+The receiver keeps its own antenna efficiency when it estimates external noise. A tilt at the distant transmitter can change the signal but cannot lower that receiver's ambient noise. The rival cache removes the original pair term before applying the correct one for a new receiver orientation. No extra propagation samples or network fields are needed.
+
 ### RF-10 whips
 
 The [RF-10 technical description, figs. 53 and 54, printed p. 107](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) plots both whips against the same dipole. The frequency plot gives a more direct comparison than the [1 km and 5 km planning distances](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=4). The latter include terrain and operating conditions.
@@ -1304,6 +1321,8 @@ Rack endpoints ignore this loss, because their antenna is outside. Passenger acc
 A new batch of 64 rays costs 0.25 to 0.74 ms. A seat needs four, at least 400 ms apart on a receiver. After that a lookup takes 1 to 2.4 microseconds. Answers last 30 seconds, so damage is noticed. Opening a door or hatch, or moving the head by 0.5 m, starts a new one. The server sends the sender's loss in spare bits of the existing report, so traffic does not grow. Not yet tested on a live call.
 
 ### Antennas and stance
+
+**Historical model.** The [pair rule](#polarization-of-two-whips) supersedes the fixed horizontal loss below. Stance still sets the physical height. The following near-ground estimates document the previous implementation.
 
 26 December 2026, Workbench 1.9.0.42. A flat 5 dB penalty for lying down is gone. The whip now stays upright in every stance and lying down only lowers it.
 
