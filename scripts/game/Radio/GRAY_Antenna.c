@@ -44,7 +44,11 @@ enum GRAY_EAntenna
 	VEHICLE_LOW_PROFILE,
 	AIRCRAFT_BLADE,
 	AIRCRAFT_WHIP,
-	VEHICLE_240CM
+	VEHICLE_240CM,
+	R123_3M,
+	R123_2M,
+	R123_1M,
+	R123_WIRE
 }
 
 class GRAY_Antenna
@@ -82,18 +86,20 @@ class GRAY_Antenna
 		GRAY_ERadioSocket.PRC117F_VHF, GRAY_ERadioSocket.PRC117F_VHF,
 		GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE,
 		GRAY_ERadioSocket.AIRCRAFT, GRAY_ERadioSocket.AIRCRAFT,
-		GRAY_ERadioSocket.VEHICLE
+		GRAY_ERadioSocket.VEHICLE,
+		GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE
 	};
 	protected static const ref array<string> NAME = {
 		"Reference", "PRC-68 tape", "PRC-68 short", "AT-892", "AT-271", "R-148 whip", "R-107M whip",
 		"RF-10 1.5 m", "RF-10 0.5 m", "Rack 3 m", "BNC 1 m", "BNC 0.4 m", "TNC 1 m", "TNC 1.23 m",
 		"Reference", "Reference", "VHF 122 cm", "Wide 34 cm", "Dual 51 cm", "Blade 122 cm", "Whip 265 cm",
-		"AS-1729/VRC", "Rack 4 m", "Rack 1.9 m", "Air 37 cm", "Air 147 cm", "Rack 2.4 m"
+		"AS-1729/VRC", "R-123M 4 m", "Rack 1.9 m", "Air 37 cm", "Air 147 cm", "Rack 2.4 m",
+		"R-123M 3 m", "R-123M 2 m", "R-123M 1 m", "R-123M wire"
 	};
 	// Zero length means the catalog supplies a response instead of the whip estimate.
 	protected static const ref array<int> LENGTH_CM = {
 		71, 71, 15, 91, 288, 150, 150, 150, 50, 300, 100, 40, 100, 123,
-		0, 0, 0, 0, 0, 122, 265, 320, 400, 0, 0, 147, 0
+		0, 0, 0, 0, 0, 122, 265, 320, 0, 0, 0, 147, 0, 0, 0, 0, 0
 	};
 	protected static ref array<float> s_aShortfall;
 	protected static float s_fLastMHz = REFERENCE_MHZ;
@@ -224,13 +230,25 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// The older Thales manual and the later part-specific catalog disagree at
-	// low VHF. Use the catalog's dBi points, linearly interpolated in dB.
-	// These already include the matching network. No extra length or band term.
+	// Net assembly response. No extra length or band term.
 	protected static float MatchedLoss(int id, float mhz)
 	{
 		switch (id)
 		{
+			// The R-123M manual, table 1, gives relative planning ranges.
+			// Use 20 log10(4 / metres) per end, precomputed. The 0 dBi datum
+			// and emergency wire are effective fits, not measured antenna gains.
+			case GRAY_EAntenna.VEHICLE_4M:
+				return 0;
+			case GRAY_EAntenna.R123_3M:
+				return 2.498775;
+			case GRAY_EAntenna.R123_2M:
+				return 6.0206;
+			case GRAY_EAntenna.R123_1M:
+				return 12.0412;
+			case GRAY_EAntenna.R123_WIRE:
+				return 30;
+			// Prefer the later Thales part-specific dBi data to the older manual.
 			case GRAY_EAntenna.MBITR_VHF_BLADE:
 				if (mhz <= 60)
 					return Math.Lerp(15, 5, Math.Clamp((mhz - 30) / 30, 0, 1));
