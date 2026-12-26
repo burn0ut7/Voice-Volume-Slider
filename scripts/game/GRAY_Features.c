@@ -166,6 +166,10 @@ modded class SCR_BaseGameMode
 	[RplProp()]
 	protected float m_fGRAYTerrainLoss = 1;
 
+	// Seconds between performance reports, or 0 while nothing is recorded.
+	[RplProp()]
+	protected int m_iGRAYRecordSeconds;
+
 	// One authority-only budget for the whole mission, before radio fan-out.
 	protected int m_GRAYBatchLimit = GRAY_Features.DEFAULT_BATCH_LIMIT;
 	protected ref GRAY_RelayDispatch m_GRAYServerBudget;
@@ -181,6 +185,18 @@ modded class SCR_BaseGameMode
 	float GRAY_TerrainLoss()
 	{
 		return m_fGRAYTerrainLoss;
+	}
+
+	int GRAY_RecordSeconds()
+	{
+		return m_iGRAYRecordSeconds;
+	}
+
+	// One player's numbers for the server's file.
+	void GRAY_ClientReport(int player, array<int> values)
+	{
+		if (m_GRAYRadioBenchmark)
+			m_GRAYRadioBenchmark.Client(player, values);
 	}
 
 	int GRAY_DisabledFeatures()
@@ -203,8 +219,9 @@ modded class SCR_BaseGameMode
 		{
 			m_GRAYRadioBenchmark = new GRAY_RadioBenchmark();
 			m_GRAYRadioBenchmark.Start(this, GRAY_Features.BenchmarkSeconds);
+			m_iGRAYRecordSeconds = Math.ClampInt(GRAY_Features.BenchmarkSeconds, 5, 300);
 		}
-		if (m_GRAYDisabledFeatures != GRAY_Features.DEFAULT_OFF || m_fGRAYTerrainLoss < 1)
+		if (m_GRAYDisabledFeatures != GRAY_Features.DEFAULT_OFF || m_fGRAYTerrainLoss < 1 || m_iGRAYRecordSeconds > 0)
 			Replication.BumpMe();
 	}
 }

@@ -11,6 +11,39 @@ class GRAY_RadioWindow
 	int DispatchMs, DrainMs, RelayMs, PeakMs, WorkFrames;
 	protected int m_iFrame = -1;
 	protected int m_iSpent;
+	// Whole server frames, counted only while recording.
+	int WorstFrame, WorstFrameWork, SlowFrames, SlowWithWork;
+	int BusyFrames, BusyMs, QuietFrames, QuietMs;
+
+	//------------------------------------------------------------------------------------------------
+	// Book the frame that just ended. A busy second had at least one hardware report.
+	void Frame(int ended, int ms, bool busy)
+	{
+		int work;
+		if (m_iFrame == ended)
+			work = m_iSpent;
+		if (ms > WorstFrame)
+		{
+			WorstFrame = ms;
+			WorstFrameWork = work;
+		}
+		if (ms >= GRAY_RadioBenchmark.SLOW_MS)
+		{
+			SlowFrames++;
+			if (work * 4 >= ms)
+				SlowWithWork++;
+		}
+		if (busy)
+		{
+			BusyFrames++;
+			BusyMs += ms;
+		}
+		else
+		{
+			QuietFrames++;
+			QuietMs += ms;
+		}
+	}
 
 	//------------------------------------------------------------------------------------------------
 	// Measure whole synchronous dispatches and separate queue drains. Never
@@ -56,7 +89,9 @@ class GRAY_RadioWindow
 		row += string.Format("%1,%2,%3,%4,", Cached, Solved, Updates, Clears);
 		row += string.Format("%1,%2,%3,%4,%5,", Deferred, Merged, Cancelled, Expired, Dropped);
 		row += string.Format("%1,%2,%3,%4,", PeakDepth, waiting, PeakAge, Late);
-		return row + string.Format("%1,%2,%3", Batches, Recipients, Rejected);
+		row += string.Format("%1,%2,%3,", Batches, Recipients, Rejected);
+		row += string.Format("%1,%2,%3,%4,", WorstFrame, WorstFrameWork, SlowFrames, SlowWithWork);
+		return row + string.Format("%1,%2,%3,%4", BusyFrames, BusyMs, QuietFrames, QuietMs);
 	}
 }
 
@@ -65,8 +100,19 @@ class GRAY_RadioBenchmark
 	protected static const string HEADER = "session_utc,end_utc,elapsed_ms,players,frames,fps,min_sample_fps,delivery_m,interference,"
 		+ "work_frames,dispatch_ms,drain_ms,relay_ms,peak_work_ms,senders,reports,hardware_forwards,hardware_limited,"
 		+ "cache_hits,solved,rival_updates,rival_clears,deferred,merged,cancelled,expired,dropped,"
-		+ "peak_depth,waiting,peak_age_ms,age_100ms,relay_batches,relay_forwards,relay_limited";
-	protected string m_sFile = "$profile:RadioServerV1.csv";
+		+ "peak_depth,waiting,peak_age_ms,age_100ms,relay_batches,relay_forwards,relay_limited,"
+		+ "worst_frame_ms,worst_frame_radio_ms,slow_frames,slow_radio_frames,talk_frames,talk_ms,quiet_frames,quiet_ms";
+	// A server frame this long is a visible hitch.
+	static const int SLOW_MS = 50;
+	protected static const int CLIENTS = 128;
+	protected string m_sFile = "$profile:RadioServerV2.csv";
+	protected string m_sClients = "$profile:RadioClientsV1.csv";
+	protected ref array<string> m_aRows = {};
+	protected ref map<int, int> m_mHeard = new map<int, int>();
+	protected int m_iFrameTick;
+	protected int m_iFrameSeen;
+	protected int m_iReports;
+	protected float m_fBusyUntil;
 	protected SCR_BaseGameMode m_Mode;
 	protected BaseWorld m_World;
 	protected ref GRAY_RadioWindow m_Window;
@@ -92,6 +138,42 @@ class GRAY_RadioBenchmark
 		mode.GetOnGameModeEnd().Insert(ModeEnded);
 		mode.GetOnGameEnd().Insert(Stop);
 		GetGame().GetCallqueue().CallLater(Sample, 1000, true);
+		GetGame().GetCallqueue().CallLater(Frame, 0, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Runs each frame, and only while recording.
+	protected void Frame()
+	{
+		int tick = System.GetTickCount();
+		int frame = GetGame().GetWorld().GetFrameNumber();
+		if (m_iFrameTick && frame == m_iFrameSeen + 1)
+		{
+			float now = GetGame().GetWorld().GetWorldTime();
+			if (m_Window.Reports != m_iReports)
+				m_fBusyUntil = now + 1000;
+			m_Window.Frame(m_iFrameSeen, tick - m_iFrameTick, now < m_fBusyUntil);
+		}
+		m_iReports = m_Window.Reports;
+		m_iFrameTick = tick;
+		m_iFrameSeen = frame;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Numbers from one player's own machine. At most one row each per interval.
+	void Client(int player, array<int> values)
+	{
+		if (!m_Window || !values || values.Count() != GRAY_ClientWindow.FIELDS || m_aRows.Count() >= CLIENTS)
+			return;
+		int tick = System.GetTickCount();
+		int last;
+		if (m_mHeard.Find(player, last) && tick - last < m_iInterval / 2)
+			return;
+		m_mHeard.Set(player, tick);
+		string row = string.Format("%1,%2,%3", m_iSession, System.GetUnixTime(), player);
+		foreach (int value : values)
+			row += "," + value.ToString();
+		m_aRows.Insert(row);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -100,6 +182,7 @@ class GRAY_RadioBenchmark
 		m_iStart = tick;
 		m_iLastTick = tick;
 		m_iFrame = frame;
+		m_iReports = 0;
 		m_iLastFrame = frame;
 		m_fMinFps = -1;
 		m_Window = new GRAY_RadioWindow();
@@ -149,25 +232,38 @@ class GRAY_RadioBenchmark
 			float fps = frames * 1000.0 / elapsed;
 			string row = string.Format("%1,%2,%3,%4,%5,%6,%7,", m_iSession, System.GetUnixTime(), elapsed, players, frames, fps, m_fMinFps);
 			row += string.Format("%1,%2,", GRAY_RadioReach.Metres(m_World), GRAY_RivalMessage.Enabled);
-			if (!Append(row + m_Window.Values(waiting)))
+			if (!Append(m_sFile, HEADER, row + m_Window.Values(waiting)))
 			{
 				Detach();
-				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV1.csv. Recording stopped for this mission.");
+				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV2.csv. Recording stopped for this mission.");
 				return;
 			}
+		}
+		if (!m_aRows.IsEmpty())
+		{
+			string rows;
+			foreach (int i, string line : m_aRows)
+			{
+				if (i)
+					rows += "\n";
+				rows += line;
+			}
+			m_aRows.Clear();
+			if (!Append(m_sClients, GRAY_ClientWindow.HEADER, rows))
+				GRAY_VoiceLog.Warn("radio.benchmark-clients", "Cannot write RadioClientsV1.csv.");
 		}
 		Reset(tick, frame, waiting);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool Append(string row)
+	protected bool Append(string path, string header, string row)
 	{
-		FileHandle file = FileIO.OpenFile(m_sFile, FileMode.APPEND);
+		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
 		if (!file)
 			return false;
 
 		if (!file.GetLength())
-			row = HEADER + "\n" + row;
+			row = header + "\n" + row;
 		row += "\n";
 		int written = file.Write(row);
 		file.Close();
@@ -195,6 +291,7 @@ class GRAY_RadioBenchmark
 	protected void Detach()
 	{
 		GetGame().GetCallqueue().Remove(Sample);
+		GetGame().GetCallqueue().Remove(Frame);
 		if (m_Mode)
 		{
 			m_Mode.GetOnGameModeEnd().Remove(ModeEnded);

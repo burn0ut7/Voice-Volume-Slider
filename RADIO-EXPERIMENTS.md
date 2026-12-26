@@ -177,6 +177,22 @@ The loaded server case is over the average budget. Nearly all of it is fresh ter
 
 **Not covered** - Real connected players, sending reports to each of them, network bytes, live microphone audio, slower computers, and modded maps in this whole-frame test. Headless parts stub the audio writes.
 
+### Connected server check
+
+A dedicated server ran the same Everon scene with one 2560 x 1440 game client and four headless clients on one PC. The headless clients keyed backpack radios for four of every six seconds through the mod's real client report, two on the player's side and two on an enemy key at the same frequency. The game client saw clear calls, an overlapping caller and enemy interference. There was no microphone, so test code stood in for voice packets.
+
+| Server frame limit off, two runs each | Server frame | 1440p client frame |
+| --- | ---: | ---: |
+| No mod, clients connected and silent | 1.07, 1.09 ms | 2.94, 3.58 ms |
+| Mod, recording off, clients keying | 1.08, 1.06 ms | 3.68, 2.99 ms |
+| Mod, recording on, clients keying | 1.06, 1.05 ms | 3.03, 2.90 ms |
+
+The server showed no measurable cost. The client landed near 2.9 or 3.6 ms with and without the mod, so launches cannot resolve its cost here. In the 60 fps run the server's radio work took 1.2 ms per second, with a 2 ms peak in one frame.
+
+**Recorder cost**, timed over 100,000 calls: about 0.0002-0.0003 ms per server frame and 0.0006-0.0007 ms per client frame while recording, and 0.0001 ms per client frame while off. Each file write took at most 1 ms, once per interval. The client's timer total covers all of the slider's per-frame work and came to about 0.8% of a frame.
+
+Not covered: internet latency, real voice, more than five connections or a second PC.
+
 ### Ground antenna check
 
 26 December 2026. The [Army manual page](https://armyintelligence.tpub.com/is11325/Antenna-System-Rc-292-30.htm) says an RC-292 increases the range of FM sets by 50 to 200 percent. The mast settings came from published figures before this comparison, and nothing was adjusted to fit it.

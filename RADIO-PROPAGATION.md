@@ -302,14 +302,28 @@ See [delivery cost](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery).
 
 Set `"RadioBenchmarkSeconds": 10` in the host's existing `$profile:VoiceSliderServer.json` and restart the mission. No client setting or debug build is required. Omitted, zero or negative disables recording and leaves the sampler unscheduled. Positive intervals are clamped to 5–300 seconds. Restore zero and restart after testing.
 
-The [recorder](scripts/game/Radio/GRAY_RadioBenchmark.c) appends to `$profile:RadioServerV1.csv` on the host. It closes the file after each row so you can read it during play. It skips empty intervals without players or work and flushes a partial interval on normal game end. A crash can lose the last interval. Archive the CSV between tests if needed. No per-call console output, names, identifiers, positions, frequencies or voice samples. A failed write stops recording with a single rate-limited warning.
+The [recorder](scripts/game/Radio/GRAY_RadioBenchmark.c) appends to `$profile:RadioServerV2.csv` on the host. Each player's game also keeps [its own totals](scripts/game/Radio/GRAY_ClientWindow.c) in memory and sends 20 numbers to the server once per interval. Those go to `$profile:RadioClientsV1.csv`, so players have nothing to turn on or send. It closes each file after each row so you can read it during play. It skips empty intervals without players or work and flushes a partial interval on normal game end. A crash can lose the last interval. Archive the CSV between tests if needed. No per-call console output, names, account identifiers, positions, frequencies or voice samples. The client file has the session's player number. A failed write stops recording with a single rate-limited warning.
 
 To inspect the last six intervals in PowerShell, run this from the server profile directory after the first row appears. Read a copy if your spreadsheet locks files for editing.
 
 ```powershell
-Import-Csv -LiteralPath .\RadioServerV1.csv |
+Import-Csv -LiteralPath .\RadioServerV2.csv |
     Select-Object -Last 6 |
-    Format-Table end_utc, players, fps, min_sample_fps, senders, peak_work_ms, waiting, expired, dropped
+    Format-Table end_utc, players, fps, min_sample_fps, senders, peak_work_ms, worst_frame_ms, slow_radio_frames, waiting, expired, dropped
+```
+
+To rank the costs over the whole file:
+
+```powershell
+$s = Import-Csv .\RadioServerV2.csv; $t = ($s | Measure-Object elapsed_ms -Sum).Sum / 1000
+'dispatch_ms','drain_ms','relay_ms' | ForEach-Object { [pscustomobject]@{ Cost = $_; MsPerSecond = [math]::Round(($s | Measure-Object $_ -Sum).Sum / $t, 2) } } | Sort-Object MsPerSecond -Descending
+```
+
+To list players by how much of their frame time the mod took:
+
+```powershell
+Import-Csv .\RadioClientsV1.csv | Group-Object session_utc, player | ForEach-Object { $g = $_.Group; $ms = ($g | Measure-Object elapsed_ms -Sum).Sum
+    [pscustomobject]@{ Player = $_.Name; Fps = [math]::Round(1000 * ($g | Measure-Object frames -Sum).Sum / $ms); ModPercent = [math]::Round(100 * ($g | Measure-Object mod_ms -Sum).Sum / $ms, 2); SlowFrames = ($g | Measure-Object slow_frames -Sum).Sum; SlowFromMod = ($g | Measure-Object slow_mod_frames -Sum).Sum } } | Sort-Object ModPercent -Descending
 ```
 
 **Run a comparison.** Record at least a minute each of idle players, one stationary group call, several overlapping calls on different faction keys at the same frequency, then moving transmitters. Repeat at similar player counts with `RadioInterference` disabled. Note the UTC times of phase changes and keep delivery range fixed. Compare server frame rate, the busiest radio frame, queue age and lost updates. Repeat with recording disabled to check observer cost.
@@ -319,6 +333,9 @@ Import-Csv -LiteralPath .\RadioServerV1.csv |
 | When and how busy? | `session_utc` and `end_utc` are Unix seconds. `players` is the connected count at row end. `elapsed_ms` is actual wall time. Divide counts by this duration in seconds to compare rates. `delivery_m` and `interference` record host policy. |
 | Did the server slow down? | `frames` and `fps` use the world frame counter and elapsed time. `min_sample_fps` is the slowest roughly one-second sample, or −1 before any sample. It cannot isolate a single hitch. |
 | Where did radio time go? | `dispatch_ms` includes native hardware routing, cache hits and immediate interference. `drain_ms` covers deferred batches. `relay_ms` covers background sound routing. Sum these for measured time across `work_frames`. `peak_work_ms` is their largest summed time in one frame in the interval. Millisecond rounding can hide short calls. |
+| Which hitches were radio? | `worst_frame_ms` is the longest server frame and `worst_frame_radio_ms` the radio work inside it. `slow_frames` lasted 50 ms or more. `slow_radio_frames` are those where radio took at least a quarter. |
+| Is the server slower while people talk? | Compare `talk_ms / talk_frames` with `quiet_ms / quiet_frames`. A frame counts as talk within a second of a hardware report. A frame-rate cap hides small differences. |
+| What did players see? | The client file has the same frame, hitch and call or quiet split for each player. `mod_ms` is all per-frame script work, of which `receiver_ms`, `mix_ms` and `readout_ms` are parts. `terrain_paths` counts path scans. `width`, `height` and `detail` give screen size and the `fieldDetail` setting. A player's first row includes loading hitches. |
 | How much did the server forward? | `senders` counts distinct reporting controllers. `reports` counts accepted hardware reports. `hardware_forwards`, `rival_updates`, `rival_clears` and `relay_forwards` count attempted recipient deliveries. `relay_batches` counts sound batches. `hardware_limited` counts recipient rate limits and `relay_limited` counts batches refused before dispatch. |
 | Is propagation keeping up? | `cache_hits` bypassed new interference jobs. `solved` counts completed jobs. `deferred` entered the queue, `merged` replaced pending work. `peak_depth` and `waiting` show maximum and ending backlog. A rising backlog across rows is more concerning than an isolated burst that clears. |
 | Were updates late or skipped? | `peak_age_ms` and `age_100ms` track the maximum age and count aged at least 100 ms among delayed jobs with a surviving report, in simulation time. `expired` counts jobs aged at least 500 ms and is included in `cancelled`. Other cancellations include release and retune. `dropped` means the queue was full. Investigate recurring expiry or drops first. |

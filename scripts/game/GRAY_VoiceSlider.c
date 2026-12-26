@@ -176,7 +176,21 @@ class Gray_VoiceSlider : ScriptComponent
 		GetGame().GetCallqueue().CallLater(UpdateSlider, 0, true);
 	}
 
+	// Counts frames and script time while the server records performance. See RADIO-PROPAGATION.md#live-server-benchmark.
 	protected void UpdateSlider()
+	{
+		GRAY_ClientWindow window = GRAY_ClientWindow.Frame(this);
+		if (!window)
+		{
+			Tick(null);
+			return;
+		}
+		int started = System.GetTickCount();
+		Tick(window);
+		window.Spent(System.GetTickCount(started), m_Field);
+	}
+
+	protected void Tick(GRAY_ClientWindow window)
 	{
 		PlayerController controller = GetGame().GetPlayerController();
 		if (!controller || controller != GetOwner() || !controller.GetControlledEntity())
@@ -223,17 +237,26 @@ class Gray_VoiceSlider : ScriptComponent
 			field = 0;
 		if (field != m_FieldMode || !m_FieldSet)
 			StartField(field);
+		int started;
+		if (window)
+			started = System.GetTickCount();
 		if (m_Field && m_Field.Busy)
 			m_Field.Update(body, now, field == 2);
 		else if (m_Field)
 			m_Field.Rest(now);
+		if (window)
+			window.ReceiverMs += window.Lap(started);
 		m_Readout.Update(m_Field, field > 0, now);
+		if (window)
+			window.ReadoutMs += window.Lap(started);
 #ifdef ENABLE_DIAG
 		m_RadioDiagnostics.ShowHardware(m_Field, now);
 #endif
 		if (now >= m_NextMix)
 		{
 			m_NextMix = now + 75;
+			if (window)
+				started = System.GetTickCount();
 			if (m_AdjustedRadio)
 				TrackTuning(m_AdjustedRadio.GetFrequency());
 			UpdateDirectMaster();
@@ -241,6 +264,8 @@ class Gray_VoiceSlider : ScriptComponent
 			UpdateRadio(now);
 			if (m_CleanRadio == 1 && now >= m_NextRouteCheck)
 				CheckSpectatorRoute(now);
+			if (window)
+				window.MixMs += window.Lap(started);
 		}
 
 		// The game refreshes vehicle state between distance samples.
