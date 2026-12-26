@@ -95,7 +95,7 @@ class GRAY_RadioSignalBus
 	protected bool m_bAir;
 	protected string m_sPrefix;
 	protected ResourceName m_Resource;
-	protected static const int CONTROL_COUNT = 14;
+	protected static const int CONTROL_COUNT = 18;
 	protected float m_aValue[CONTROL_COUNT];
 	protected bool m_bCircuit = true;
 	protected bool m_bExtended = true;
@@ -168,8 +168,12 @@ class GRAY_RadioSignalBus
 		float post;
 		float deemphasis;
 		float speechHz = 3200;
-		float beatHz = 180;
+		float beatHz = 75;
 		float roughness;
+		float micHz = 230;
+		float riseDb = 5;
+		float spikes;
+		float smear;
 		if (circuit)
 		{
 			lowCut = circuit.LowCut;
@@ -179,6 +183,10 @@ class GRAY_RadioSignalBus
 			speechHz = circuit.SpeechHz;
 			beatHz = circuit.BeatHz;
 			roughness = circuit.Roughness;
+			micHz = circuit.MicHz;
+			riseDb = circuit.RiseDb;
+			spikes = circuit.Spikes;
+			smear = circuit.Smear;
 		}
 		bool ok = Set(7, "LowCut", lowCut);
 		ok = Set(8, "Limit", limit) && ok;
@@ -187,6 +195,10 @@ class GRAY_RadioSignalBus
 		ok = Set(11, "SpeechHz", speechHz) && ok;
 		ok = Set(12, "BeatHz", beatHz) && ok;
 		ok = Set(13, "Roughness", roughness) && ok;
+		ok = Set(14, "MicHz", micHz) && ok;
+		ok = Set(15, "RiseDb", riseDb) && ok;
+		ok = Set(16, "Spikes", spikes) && ok;
+		ok = Set(17, "Smear", smear) && ok;
 		m_bCircuit = !ok || circuit != null;
 		return ok;
 	}
@@ -236,6 +248,24 @@ class GRAY_RadioSignalBus
 		if (m_bAir && response.Chain >= GRAY_RadioResponse.LIGHT)
 			pad = GRAY_RadioResponse.AIR_PAD;
 		return Set(3, "Mic", response.Dynamics) && Set(0, "Voice", response.Voice * pad) && Set(1, "Noise", response.Noise * pad) && Set(2, "Clip", response.Clip);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Same routing, speaker gain and language gates as any radio call.
+	// No carrier, FM limiter, deemphasis, bit crusher or erasure clock.
+	bool Wired(int equipment, int output)
+	{
+		if (!m_bAir)
+			return false;
+		Tone = GRAY_RadioTimbre.STOCK;
+		if (!GRAY_RadioTimbre.Apply(Tone, true, m_Meter, GRAY_RadioResponse.HARDWARE, false, output, 0, equipment))
+			return false;
+		m_Meter.Changes++;
+		if (m_bCircuit && !Stages())
+			return false;
+		if (m_bExtended && !Mixes(0, 0, 0))
+			return false;
+		return Set(1, "Noise", 0) && Set(2, "Clip", 0) && Set(3, "Mic", 0.32) && Set(0, "Voice", GRAY_RadioResponse.AIR_PAD);
 	}
 
 	//------------------------------------------------------------------------------------------------

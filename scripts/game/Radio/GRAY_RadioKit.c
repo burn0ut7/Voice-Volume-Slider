@@ -25,6 +25,14 @@ enum GRAY_ERadioOutput
 	PANEL_SPEAKER
 }
 
+// Listening only. This cannot change native tuning, compatibility or delivery.
+enum GRAY_ERadioSpeech
+{
+	INHERIT,
+	ANALOG_FM,
+	DIGITAL_VOICE
+}
+
 [BaseContainerProps()]
 class GRAY_SpareAntenna
 {
@@ -41,8 +49,11 @@ class GRAY_RadioKit
 	[Attribute("0", UIWidgets.ComboBox, "Equipment preset. Auto follows prefab ancestry. PRC148 and PRC117F use analog FM, preset power steps and matching antennas.", "", ParamEnumArray.FromEnum(GRAY_ERadioModel))]
 	int Model;
 
-	[Attribute("0", UIWidgets.ComboBox, "Hardware voice trial. Local receiver tone only. Does not route sound to nearby players.", "", ParamEnumArray.FromEnum(GRAY_ERadioOutput))]
+	[Attribute("0", UIWidgets.ComboBox, "Local listening equipment. Does not route sound to nearby players.", "", ParamEnumArray.FromEnum(GRAY_ERadioOutput))]
 	int Output;
+
+	[Attribute("0", UIWidgets.ComboBox, "Receiver processing for field radio. Inherit follows the listener. Digital voice simulates decoding on the same radio link.", "", ParamEnumArray.FromEnum(GRAY_ERadioSpeech))]
+	int Speech;
 
 	[Attribute("0", UIWidgets.EditBox, "Full transmitter output in mW (1 to 1000000). Zero uses model power.")]
 	int PowerMW;
@@ -269,6 +280,39 @@ class GRAY_RadioKit
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static GRAY_RadioKit LocalKit(IEntity item, GRAY_VehicleEndpoint endpoint)
+	{
+		if (endpoint)
+		{
+			if (endpoint.m_bRack)
+				return endpoint.m_GRAYRackKit;
+			return null;
+		}
+		SCR_RadioComponent gadget = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
+		if (gadget)
+			return gadget.m_GRAYRadioKit;
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Resolve a caller once. For a loudspeaker use its physical radio, when
+	// replicated, without adding fields to the network equipment report.
+	static int SpeechMode(BaseTransceiver dial, GRAY_SpeakerReceiver speaker)
+	{
+		if (!dial || !dial.GetRadio())
+			return GRAY_ERadioSpeech.INHERIT;
+		IEntity item = dial.GetRadio().GetOwner();
+		if (speaker)
+			item = speaker.RadioItem();
+		if (!item)
+			return GRAY_ERadioSpeech.INHERIT;
+		GRAY_RadioKit kit = LocalKit(item, GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint)));
+		if (kit)
+			return kit.Speech;
+		return GRAY_ERadioSpeech.INHERIT;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Resolve once at call start. The diagnostic menu can force any output,
 	// including plain radio tone on a prefab with an explicit headset.
 	static int Listen(BaseTransceiver dial, int choice)
@@ -286,29 +330,16 @@ class GRAY_RadioKit
 				return GRAY_ERadioOutput.PANEL_SPEAKER;
 			return speaker.Output();
 		}
-		GRAY_RadioKit kit;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
-		if (endpoint)
+		GRAY_RadioKit kit = LocalKit(item, endpoint);
+		if (endpoint && !kit)
 		{
-			if (endpoint.m_bRack)
-				kit = endpoint.m_GRAYRackKit;
-			if (!kit)
-			{
-				IEntity body = item.GetParent();
-				bool cargo;
-				GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
-				if (!station)
-					return GRAY_ERadioOutput.HANDSET;
-				if (!endpoint.m_bRack || (station.AllowsIntercom() && (!cargo || station.PassengerIntercom)))
-					return GRAY_ERadioOutput.HEADSET;
-				return GRAY_ERadioOutput.HANDSET;
-			}
-		}
-		else
-		{
-			SCR_RadioComponent gadget = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
-			if (gadget)
-				kit = gadget.m_GRAYRadioKit;
+			IEntity body = item.GetParent();
+			bool cargo;
+			GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
+			if (station && (!endpoint.m_bRack || (station.AllowsIntercom() && (!cargo || station.PassengerIntercom))))
+				return GRAY_ERadioOutput.HEADSET;
+			return GRAY_ERadioOutput.HANDSET;
 		}
 		if (kit && kit.Output >= 0 && kit.Output <= GRAY_ERadioOutput.PANEL_SPEAKER)
 			return kit.Output;

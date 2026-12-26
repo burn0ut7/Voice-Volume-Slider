@@ -100,7 +100,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if ((mix.Endpoint && !mix.Endpoint.m_bRack) || (mix.Speaker && mix.Speaker.Kind() == GRAY_SpeakerReceiver.INTERCOM))
 		{
 			if (m_Field)
-				m_Field.Intercom(GetGame().GetWorld().GetWorldTime());
+				m_Field.Intercom(GetGame().GetWorld().GetWorldTime(), dial);
 			return;
 		}
 		if (!mix.External)

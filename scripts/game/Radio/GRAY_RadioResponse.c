@@ -282,7 +282,8 @@ class GRAY_RadioResponse
 		if (peak <= 0)
 			return;
 		StaticMix = 1;
-		Burst = Math.Min(3.1 - Noise, bed * peak * 2.4);
+		Circuit.Spikes = 0.92;
+		Burst = Math.Min(4.8 - Noise, bed * peak * 4.3);
 		Noise += Burst;
 		if (m_iBurstSlot != slot)
 		{
@@ -345,9 +346,12 @@ class GRAY_RadioResponse
 		if (Chain == HARDWARE)
 		{
 			Circuit.Tune(TxModel, RxModel, TxProfile, Profile, Digital);
+			Emphasis = Circuit.Preemphasis;
 			Circuit.Impulse = 0;
 			Circuit.Collision = 0;
 			Circuit.Roughness = 0;
+			Circuit.Spikes = 0;
+			Circuit.Smear = 0;
 			Clip = 0;
 		}
 		Input = Math.Clamp(quality, 0, 1);
@@ -392,6 +396,8 @@ class GRAY_RadioResponse
 			if (Chain == HARDWARE)
 			{
 				impaired = Circuit.Frame(Elapsed, m_fLevel, m_iBelow > 0);
+				if (m_iSince < 2 * STEP)
+					Circuit.Smear = 0;
 				dipGain = Circuit.DipGain;
 				Grain = Circuit.Grain();
 			}

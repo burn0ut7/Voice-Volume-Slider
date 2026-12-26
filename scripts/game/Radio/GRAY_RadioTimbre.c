@@ -6,10 +6,10 @@ class GRAY_RadioTimbre
 	static const ResourceName AIR = "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf";
 	// Output transducer presets in GRAY_ERadioModel order. The first row
 	// follows PRC-68. Cutoffs in Hz and Q are listening fits, not RF ratings.
-	protected static const float SPEAKER_HP[GRAY_RadioHardware.COUNT] = {420, 420, 335, 590, 440, 490, 305, 338};
-	protected static const float SPEAKER_LP[GRAY_RadioHardware.COUNT] = {2850, 2850, 3020, 2370, 2750, 2850, 3220, 2640};
-	protected static const float SPEAKER_HQ[GRAY_RadioHardware.COUNT] = {1.02, 1.02, 0.85, 1.18, 1.16, 0.90, 0.79, 0.85};
-	protected static const float SPEAKER_LQ[GRAY_RadioHardware.COUNT] = {0.72, 0.72, 0.89, 0.95, 0.78, 0.87, 0.80, 0.74};
+	protected static const float SPEAKER_HP[GRAY_RadioHardware.COUNT] = {420, 420, 335, 475, 305, 394, 305, 338};
+	protected static const float SPEAKER_LP[GRAY_RadioHardware.COUNT] = {2850, 2850, 3020, 2830, 3680, 2640, 3220, 2640};
+	protected static const float SPEAKER_HQ[GRAY_RadioHardware.COUNT] = {1.02, 1.02, 0.85, 1.20, 0.80, 0.72, 0.79, 0.85};
+	protected static const float SPEAKER_LQ[GRAY_RadioHardware.COUNT] = {0.72, 0.72, 0.89, 1.02, 0.77, 0.71, 0.80, 0.74};
 	protected int m_iCurrent = STOCK;
 	protected int m_iMode;
 	protected int m_iTake;
@@ -66,7 +66,7 @@ class GRAY_RadioTimbre
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false, int output = 0, int model = 0)
+	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false, int output = 0, int model = 0, int wire = -1)
 	{
 		float hp[6] = {750, 350, 500, 1200, 625, 375};
 		float lp[6] = {4000, 3200, 3350, 3600, 2950, 3700};
@@ -110,13 +110,32 @@ class GRAY_RadioTimbre
 				hq[profile] = 0.76;
 				lq[profile] = 1.07;
 			}
+			if (wire >= 0)
+			{
+				// Nominal voice bands. Vehicle follows the AN/VIC-1 control
+				// box, aircraft uses a wider microphone and earphones.
+				hp[profile] = 330;
+				lp[profile] = 3600;
+				hq[profile] = 0.78;
+				lq[profile] = 0.80;
+				if (wire == GRAY_EIntercomSet.VEHICLE)
+				{
+					hp[profile] = 500;
+					lp[profile] = 3000;
+				}
+				else if (wire == GRAY_EIntercomSet.AIRCRAFT)
+				{
+					hp[profile] = 350;
+					lp[profile] = 5200;
+				}
+			}
 			if (output == GRAY_ERadioOutput.HANDSET)
 			{
 				hp[profile] = hp[profile] * 1.18;
 				lp[profile] = lp[profile] * 0.94;
 				hq[profile] = hq[profile] * 1.12;
 			}
-			else if (output == GRAY_ERadioOutput.HEADSET)
+			else if (output == GRAY_ERadioOutput.HEADSET && wire < 0)
 			{
 				hp[profile] = hp[profile] * 0.74;
 				lp[profile] = lp[profile] * 1.16;

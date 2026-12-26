@@ -12,12 +12,17 @@ class GRAY_RadioCircuit
 	int Source;
 	int Seed;
 	float LowCut;
+	float MicHz;
+	float Preemphasis;
+	float RiseDb;
 	float Limiter;
 	float Post;
 	float SpeechHz;
 	float Deemphasis;
 	float Roughness;
 	float BeatHz;
+	float Spikes;
+	float Smear;
 	float Mismatch;
 	float Motion;
 	float BelowGate;
@@ -39,12 +44,17 @@ class GRAY_RadioCircuit
 		Source = 0;
 		Seed = 0;
 		LowCut = 0;
+		MicHz = 230;
+		Preemphasis = 0;
+		RiseDb = 5;
 		Limiter = 0;
 		Post = 0;
 		SpeechHz = 3200;
 		Deemphasis = 0;
 		Roughness = 0;
-		BeatHz = 180;
+		BeatHz = 75;
+		Spikes = 0;
+		Smear = 0;
 		Mismatch = 0;
 		Motion = 0;
 		BelowGate = 0;
@@ -102,11 +112,11 @@ class GRAY_RadioCircuit
 			case GRAY_RadioHardware.PRC77:
 				return 3150;
 			case GRAY_RadioHardware.R148:
-				return 2450;
+				return 3000;
 			case GRAY_RadioHardware.R107M:
-				return 2800;
+				return 3850;
 			case GRAY_RadioHardware.RF10:
-				return 2900;
+				return 4050;
 			case GRAY_RadioHardware.FM25:
 				return 3200;
 			case GRAY_RadioHardware.FM12:
@@ -122,9 +132,12 @@ class GRAY_RadioCircuit
 			return;
 		m_iTx = tx;
 		m_iRx = rx;
+		MicHz = 230;
 		LowCut = 0.74;
 		Limiter = ClipMix(sender);
-		Deemphasis = Shelf(listener);
+		Preemphasis = Shelf(sender);
+		RiseDb = 5;
+		Deemphasis = 0.25;
 		m_fBaseGrain = 0.16;
 		if (sender == GRAY_RadioResponse.CLASSIC)
 		{
@@ -136,19 +149,41 @@ class GRAY_RadioCircuit
 			LowCut = 0.55;
 			m_fBaseGrain = 0.11;
 		}
-		if (tx == GRAY_RadioHardware.PRC77)
-			LowCut = 0.90;
-		else if (tx == GRAY_RadioHardware.R107M)
-			LowCut = 0.78;
-		else if (tx == GRAY_RadioHardware.RF10)
-			LowCut = 0.62;
-
 		if (digital)
 		{
+			Preemphasis = 0;
 			Deemphasis = 0;
 			Limiter = 0;
 			return;
 		}
+
+		// Different modulation responses even within a family. The R-107M
+		// is approximately flat. RF-10 falls off at the low end. The R-148
+		// and generic land mobile sets use paired shelves around the limiter.
+		if (tx == GRAY_RadioHardware.PRC77)
+		{
+			LowCut = 0.95;
+			MicHz = 295;
+		}
+		else if (tx == GRAY_RadioHardware.R107M || tx == GRAY_RadioHardware.RF10)
+		{
+			Preemphasis = 0;
+			MicHz = 245;
+			LowCut = 1;
+			if (tx == GRAY_RadioHardware.RF10)
+				MicHz = 395;
+		}
+		else if (tx == GRAY_RadioHardware.R148 || sender == GRAY_RadioResponse.MODERN)
+		{
+			LowCut = 1;
+			MicHz = 275;
+			RiseDb = 13;
+			Preemphasis = 1;
+		}
+		if (rx == GRAY_RadioHardware.R107M || rx == GRAY_RadioHardware.RF10)
+			Deemphasis = 0;
+		else if (rx == GRAY_RadioHardware.R148 || listener == GRAY_RadioResponse.MODERN)
+			Deemphasis = 1;
 
 		float swing = GRAY_RadioHardware.SWING[tx];
 		float room = GRAY_RadioHardware.BAND[rx] * 0.5 - GRAY_RadioHardware.SPEECH;
@@ -202,8 +237,10 @@ class GRAY_RadioCircuit
 		// Modulate only available speech. No tone, extra caller or second fade.
 		if (Collision > 0.03)
 		{
-			Roughness = Collision * (0.22 + 0.33 * Draw(slot / 2, 3241));
-			BeatHz = 65 + 230 * Draw(slot / 3, 9097);
+			// The control port saturates at about 100 Hz in Workbench.
+			// This is audible flutter, not the RF carrier separation.
+			Roughness = Collision * (0.43 + 0.47 * Draw(slot / 2, 3241));
+			BeatHz = 28 + 65 * Draw(slot / 3, 9097);
 		}
 	}
 
@@ -238,7 +275,7 @@ class GRAY_RadioCircuit
 			// A two-state erasure model. At fixed Q, persistence groups the
 			// losses without raising the long-run target fraction. A good
 			// link immediately escapes the bad state at a block boundary.
-			float persistence = 0.32 * risk;
+			float persistence = 0.50 * risk;
 			float chance = GRAY_RadioResponse.MAX_LOSS_RATE * risk * risk * (1 - persistence);
 			if (Run)
 				chance += persistence;
@@ -258,9 +295,9 @@ class GRAY_RadioCircuit
 		}
 		DipGain = 1;
 		if (Run == 1)
-			DipGain = 0.48;
+			DipGain = 0.42;
 		else if (Run == 2)
-			DipGain = 0.19;
+			DipGain = 0.15;
 		else if (Run >= MAX_RUN)
 			DipGain = 0;
 		// Damage affects the surviving speech, never the silent gap.
@@ -270,8 +307,9 @@ class GRAY_RadioCircuit
 		{
 			Post = 1;
 			SpeechHz = 2800 - 650 * Run;
-			BeatHz = 170 + 315 * Draw(frame, 1901);
-			Roughness = 0.12 + 0.19 * Run;
+			Smear = 0.58 + 0.16 * Run;
+			BeatHz = 49 + 48 * Draw(frame, 1901);
+			Roughness = 0.36 + 0.25 * Run;
 		}
 		return Run > 0;
 	}
@@ -293,7 +331,7 @@ class GRAY_RadioCircuit
 	//------------------------------------------------------------------------------------------------
 	static string Columns()
 	{
-		return ",output,probe,parts_valid,hiss_share,click_share,rival_share,motion,impulse,collision_mix,low_cut,limiter,post_lp,deemphasis,mismatch,damaged_slots,loss_run,dip_gain,speech_hz,beat_hz,roughness,below_gate,voice_seed";
+		return ",output,probe,parts_valid,hiss_share,click_share,rival_share,motion,impulse,collision_mix,low_cut,limiter,post_lp,deemphasis,mismatch,damaged_slots,loss_run,dip_gain,speech_hz,beat_hz,roughness,below_gate,voice_seed,mic_hz,rise_db,spikes,smear";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -302,7 +340,8 @@ class GRAY_RadioCircuit
 		string line = string.Format(",%1,%2,%3,%4,%5,%6", Output, Source, Parts.Valid, Parts.Hiss, Parts.Clicks, Parts.Rival);
 		line += string.Format(",%1,%2,%3,%4,%5,%6", Motion, Impulse, Collision, LowCut, Limiter, Post);
 		line += string.Format(",%1,%2,%3,%4,%5", Deemphasis, Mismatch, Damaged, Run, DipGain);
-		return line + string.Format(",%1,%2,%3,%4,%5", SpeechHz, BeatHz, Roughness, BelowGate, Seed);
+		line += string.Format(",%1,%2,%3,%4,%5", SpeechHz, BeatHz, Roughness, BelowGate, Seed);
+		return line + string.Format(",%1,%2,%3,%4", MicHz, RiseDb, Spikes, Smear);
 	}
 #endif
 }

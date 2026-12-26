@@ -244,6 +244,12 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	IEntity RadioItem()
+	{
+		return Resolve(m_Item);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// A dial can still have a live mixer row for a short time after its
 	// physical set was dropped. It is no longer a second, private call.
 	bool Replaces(BaseTransceiver previous, int frequency)

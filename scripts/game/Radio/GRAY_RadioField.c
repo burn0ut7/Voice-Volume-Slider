@@ -91,6 +91,7 @@ class GRAY_FieldLink
 	float TerrainLoss;
 	int TxModel;
 	int RxModel;
+	int SpeechMode;
 	int TxFit;
 	int RxFit;
 	int TxAntenna;
@@ -338,6 +339,18 @@ class GRAY_FieldLink
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The physical receiver may opt in to one listening mode. Ordinary sets
+	// inherit the listener's choice, including the analog default.
+	bool DigitalVoice(bool inherited)
+	{
+		if (SpeechMode == GRAY_ERadioSpeech.DIGITAL_VOICE)
+			return true;
+		if (SpeechMode == GRAY_ERadioSpeech.ANALOG_FM)
+			return false;
+		return inherited;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Clarity of the voice out of this receiver, from 0 to 1. The squelch follows the signal over
 	// noise, so another transmitter can hold it open while it drowns the voice.
 	float Quality(bool digital = false, float lead = 200, GRAY_FMParts parts = null)
@@ -348,7 +361,7 @@ class GRAY_FieldLink
 		if (!Ready)
 			return 0;
 		float level = ReceivedDbm + Real.Total;
-		// The optional digital demo uses the same RF link, with a steeper decode curve.
+		// Digital voice uses the same RF link, with a steeper decode curve.
 		if (digital)
 			return Fade(level - Squelch());
 		return Clarity(level - Base, TxModel, RxModel, lead, parts);
@@ -407,6 +420,10 @@ class GRAY_RadioField
 	protected bool m_Quiet;
 	protected bool m_Error;
 	protected float m_Plain;
+	protected BaseTransceiver m_Wire;
+	protected float m_fSharedWire;
+	protected bool m_bWired;
+	protected bool m_bDefaultDigital;
 	protected int m_iVoiceWindow = ROUTE_MS;
 	protected float m_Retry;
 	protected bool m_Late;
@@ -446,8 +463,9 @@ class GRAY_RadioField
 	{
 		m_iChallenger = 0;
 		Held = false;
-		if ((m_On || m_Quiet) && !m_Bus.Restore())
+		if ((m_On || m_Quiet || m_bWired) && !m_Bus.Restore())
 			m_Error = true;
+		m_bWired = false;
 		m_On = false;
 		m_Quiet = false;
 		m_Owner = null;
@@ -458,6 +476,7 @@ class GRAY_RadioField
 	// sees it, so an open bus would let the start and tail of a dead call through.
 	void Hush()
 	{
+		m_bWired = false;
 		m_iChallenger = 0;
 		Held = false;
 		if (m_Error)
@@ -489,7 +508,7 @@ class GRAY_RadioField
 		{
 			if (now - row.Last >= 150 || Waiting(row, now))
 				continue;
-			if (!row.Ready || row.Quality(digital) > 0)
+			if (!row.Ready || row.Quality(row.DigitalVoice(digital)) > 0)
 				return false;
 		}
 		return true;
@@ -504,15 +523,46 @@ class GRAY_RadioField
 		Hush();
 	}
 
-	// Vehicle intercom shares the radio output but has no path to model.
-	void Intercom(float now)
+	//------------------------------------------------------------------------------------------------
+	protected int VoiceChain()
+	{
+#ifdef ENABLE_DIAG
+		return DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
+#else
+		return GRAY_RadioResponse.PreferredChain();
+#endif
+	}
+
+	// A single crew circuit can color speech, but never runs the RF solver.
+	// Concurrent radio or a second terminal requires the shared plain path.
+	void Intercom(float now, BaseTransceiver dial = null)
 	{
 		if (m_Error)
 			return;
+		if (m_bWired && now >= m_Plain)
+			Clear();
+		if (now < m_Plain && m_Wire != dial)
+			m_fSharedWire = now + ROUTE_MS;
+		m_Wire = dial;
 		m_Plain = now + ROUTE_MS;
 		Busy = true;
+		if (!dial || now < m_fSharedWire || now < m_Untracked || now - m_LastPacket < ROUTE_MS)
+		{
+			Clear();
+			return;
+		}
+		if (m_bWired)
+			return;
 		if (m_Quiet || m_On)
 			Clear();
+		if (m_Error || VoiceChain() != GRAY_RadioResponse.HARDWARE)
+			return;
+		m_bWired = true;
+		if (!m_Bus.Wired(GRAY_RadioKit.Intercom(dial), GRAY_RadioKit.Listen(dial, 0)))
+		{
+			Clear();
+			GRAY_VoiceLog.Warn("field.intercom", "Wired audio unavailable, using the shared voice path");
+		}
 	}
 
 	// True while this call can be heard. Hold briefly so a fading call does not blink.
@@ -533,7 +583,7 @@ class GRAY_RadioField
 			else if (m_On)
 				open = row.Ready && row.Quality(Response.Digital) > 0 && m_Owner && m_Owner.ReceivedDbm + m_Owner.Real.Power - row.ReceivedDbm - row.Real.Power < 12;
 			else if (!m_Quiet)
-				open = !row.Ready || row.Quality(Response.Digital) > 0;
+				open = !row.Ready || row.Quality(row.DigitalVoice(m_bDefaultDigital)) > 0;
 			if (open)
 				row.Shown = now;
 			return row.Shown > 0 && now - row.Shown < 400;
@@ -594,6 +644,8 @@ class GRAY_RadioField
 #endif
 		Busy = true;
 		m_LastPacket = now;
+		if (m_bWired)
+			Clear();
 		GRAY_FieldLink entry;
 		foreach (GRAY_FieldLink row : Links)
 		{
@@ -634,6 +686,7 @@ class GRAY_RadioField
 		entry.RxMount = null;
 		entry.TxFit = 0;
 		entry.RxFit = GRAY_RadioKit.Read(dial, entry.RxModel, entry.RxRack);
+		entry.SpeechMode = GRAY_RadioKit.SpeechMode(dial, speaker);
 		entry.PowerMW = 1000;
 		entry.Sender = sender;
 		entry.Dial = dial;
@@ -928,6 +981,7 @@ class GRAY_RadioField
 	//------------------------------------------------------------------------------------------------
 	protected void Run(IEntity body, float now, bool digital)
 	{
+		m_bDefaultDigital = digital;
 		Held = false;
 		// The inactive graph now has zero carrier. A new packet re-arms
 		// Busy even if it reuses a row within the overlap window.
@@ -936,9 +990,11 @@ class GRAY_RadioField
 			Meter.Count(0);
 			if (now < m_Plain)
 			{
-				Clear();
+				if (!m_bWired || !m_Wire)
+					Clear();
 				return;
 			}
+			m_Wire = null;
 			Hush();
 			Busy = false;
 			return;
@@ -947,13 +1003,7 @@ class GRAY_RadioField
 		// Check the route once before sampling either endpoint or the terrain.
 		int chain = Response.Chain;
 		if (!m_On)
-		{
-#ifdef ENABLE_DIAG
-			chain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
-#else
-			chain = GRAY_RadioResponse.PreferredChain();
-#endif
-		}
+			chain = VoiceChain();
 		m_iVoiceWindow = ROUTE_MS;
 		if (chain == GRAY_RadioResponse.HARDWARE)
 			m_iVoiceWindow = RELEASE_MS;
@@ -1075,6 +1125,7 @@ class GRAY_RadioField
 			placed.Began = now;
 			m_Unplaced.RemoveItem(placed.Sender);
 		}
+		digital = best.DigitalVoice(digital);
 		bool sameFM = m_On && m_Owner && !digital && !Response.Digital && Response.Chain == GRAY_RadioResponse.HARDWARE
 			&& m_Owner.Dial == best.Dial && m_Owner.KHz == best.KHz && now - m_Owner.Last < ROUTE_MS;
 		if (sameFM && m_Owner != best && now - m_Owner.Last < RELEASE_MS && m_Owner.Ready && Response.Open
