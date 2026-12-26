@@ -3,6 +3,7 @@ class GRAY_TransceiverMix
 {
 	BaseTransceiver Dial;
 	GRAY_SpeakerReceiver Speaker;
+	GRAY_VehicleEndpoint Endpoint;
 	bool External;
 	int Frequency;
 	int Level = 10;
@@ -93,15 +94,14 @@ class Gray_VoiceSlider : ScriptComponent
 #endif
 		if (!dial || !dial.GetRadio() || dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
 			return;
-		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
-		GRAY_SpeakerReceiver speaker = GRAY_SpeakerReceiver.From(dial);
-		if ((endpoint && !endpoint.m_bRack) || (speaker && speaker.Kind() == GRAY_SpeakerReceiver.INTERCOM))
+		GRAY_TransceiverMix mix = DialMix(dial);
+		if ((mix.Endpoint && !mix.Endpoint.m_bRack) || (mix.Speaker && mix.Speaker.Kind() == GRAY_SpeakerReceiver.INTERCOM))
 		{
 			if (m_Field)
 				m_Field.Intercom(GetGame().GetWorld().GetWorldTime());
 			return;
 		}
-		if (!speaker)
+		if (!mix.External)
 			m_Readout.Hear(sender, frequency, quality, GetGame().GetWorld().GetWorldTime());
 		if (!m_FieldMode)
 			return;
@@ -324,6 +324,8 @@ class Gray_VoiceSlider : ScriptComponent
 
 	protected GRAY_TransceiverMix DialMix(notnull BaseTransceiver dial)
 	{
+		if (m_LastDial && m_LastDial.Dial == dial)
+			return m_LastDial;
 		foreach (GRAY_TransceiverMix mix : m_Dials)
 		{
 			if (mix.Dial == dial)
@@ -334,6 +336,8 @@ class Gray_VoiceSlider : ScriptComponent
 		created.Dial = dial;
 		created.Speaker = GRAY_SpeakerReceiver.From(dial);
 		created.External = created.Speaker != null;
+		if (!created.External)
+			created.Endpoint = GRAY_VehicleEndpoint.From(dial);
 		m_Dials.Insert(created);
 		return created;
 	}

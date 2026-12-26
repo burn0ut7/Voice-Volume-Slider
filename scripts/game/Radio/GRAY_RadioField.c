@@ -64,6 +64,7 @@ class GRAY_FieldLink
 	int Sender;
 	int KHz;
 	BaseTransceiver Dial;
+	GRAY_SpeakerReceiver Speaker;
 	float Native;
 	float Last;
 	float Due;
@@ -605,6 +606,7 @@ class GRAY_RadioField
 		entry.PowerMW = 1000;
 		entry.Sender = sender;
 		entry.Dial = dial;
+		entry.Speaker = GRAY_SpeakerReceiver.From(dial);
 		entry.KHz = freq;
 		entry.Native = Math.Clamp(quality, 0, 1);
 		entry.Ready = false;
@@ -615,12 +617,17 @@ class GRAY_RadioField
 		entry.Due = 0;
 	}
 
-	protected void Sample(IEntity body, float now, int window = ROUTE_MS)
+	protected void Sample(IEntity body, float now, int window = ROUTE_MS, bool speakerOnly = false)
 	{
-		float mhz = 46;
-		if (!Links.IsEmpty())
-			mhz = Links[0].KHz * 0.001;
-		Cover = m_Receiver.Sample(body, now, mhz);
+		// A speaker-only call measures cover at the actual set below. Mixed
+		// routes still need the listener's own cover for personal radios.
+		if (!speakerOnly)
+		{
+			float mhz = 46;
+			if (!Links.IsEmpty())
+				mhz = Links[0].KHz * 0.001;
+			Cover = m_Receiver.Sample(body, now, mhz);
+		}
 		int detail = GRAY_ListenerSettings.Get().FieldDetail;
 #ifdef ENABLE_DIAG
 		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
@@ -684,10 +691,9 @@ class GRAY_RadioField
 			}
 			row.RxFit = GRAY_RadioKit.Read(row.Dial, row.RxModel, row.RxRack);
 			int reads = row.Reads;
-			GRAY_SpeakerReceiver speaker = GRAY_SpeakerReceiver.From(row.Dial);
-			if (speaker)
+			if (row.Speaker)
 			{
-				IEntity anchor = speaker.Anchor();
+				IEntity anchor = row.Speaker.Anchor();
 				if (!m_SpeakerCover)
 					m_SpeakerCover = new GRAY_FieldCover();
 				int state = m_SpeakerCover.Sample(anchor, now, row.KHz * 0.001);
@@ -973,7 +979,7 @@ class GRAY_RadioField
 			GRAY_RadioSky.Update(body.GetWorld(), body.GetOrigin());
 		else
 			GRAY_RadioPath.Bend = GRAY_RadioPath.ORDINARY;
-		Sample(body, now, m_iVoiceWindow);
+		Sample(body, now, m_iVoiceWindow, best.Speaker != null);
 		Embellish(body, now, m_iVoiceWindow);
 		// Missing geometry has to get a chance to resolve on every eligible tick.
 		float top = best.ReceivedDbm + best.Real.Power;
@@ -1165,7 +1171,10 @@ class GRAY_RadioField
 				line += ",,,,,,,";
 			line += string.Format("%1,%2,%3,%4,%5,%6,", Response.Input,Response.Digital,Response.Profile,Meter.Active,Meter.MaxActive,Meter.Overlaps);
 			line += string.Format("%1,%2,%3,%4,%5,%6,%7,",Collisions,Lead,Fallback,Scans,Meter.Writes,Meter.Failed,Meter.PeakWork);
-			line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,",GRAY_RadioCover.Kind(row.Transmitter.State),GRAY_RadioCover.Kind(Cover),row.BuildingLoss,row.Quality(Response.Digital),row.PowerMW,row.Measures,row.Transmitter.Probes,m_Receiver.Probes);
+			GRAY_FieldCover receiver = m_Receiver;
+			if (row.Speaker && m_SpeakerCover)
+				receiver = m_SpeakerCover;
+			line += string.Format("%1,%2,%3,%4,%5,%6,%7,%8,",GRAY_RadioCover.Kind(row.Transmitter.State),GRAY_RadioCover.Kind(receiver.State),row.BuildingLoss,row.Quality(Response.Digital),row.PowerMW,row.Measures,row.Transmitter.Probes,receiver.Probes);
 			if (row.Ready)
 				line += row.ReceivedDbm.ToString();
 			line += string.Format(",%1,%2,%3,%4,%5", row.Squelch(), row.TxRack, row.RxRack, row.Limit, row.Remote);

@@ -9,6 +9,8 @@ class GRAY_RadioWindow
 	int PeakDepth, PeakAge, Late;
 	int Batches, Recipients, Rejected;
 	int SpeakerTicks, SpeakerPeak, SpeakerStarts, SpeakerMs;
+	int SpeakerHardware, SpeakerRelays, SpeakerRivals;
+	int SpeakerSeeds, SpeakerChecks;
 	int DispatchMs, DrainMs, RelayMs, PeakMs, WorkFrames;
 	protected int m_iFrame = -1;
 	protected int m_iSpent;
@@ -222,11 +224,13 @@ class GRAY_RadioBenchmark
 		if (elapsed <= 0)
 			return;
 
-		if (m_Window.SpeakerTicks)
+		if (m_Window.SpeakerTicks || m_Window.SpeakerHardware || m_Window.SpeakerRelays || m_Window.SpeakerRivals)
 		{
-			// Keep the existing CSV schema readable by older benchmark tools.
-			PrintFormat("[VoiceSlider] speakers elapsed_ms=%1 ticks=%2 peak_listeners=%3 starts=%4 scheduling_ms=%5",
-				elapsed, m_Window.SpeakerTicks, m_Window.SpeakerPeak, m_Window.SpeakerStarts, m_Window.SpeakerMs);
+			// Subsets of the regular server totals. No extra telemetry RPC or CSV columns.
+			string tuning = string.Format("seeds=%1 checks=%2", m_Window.SpeakerSeeds, m_Window.SpeakerChecks);
+			PrintFormat("[VoiceSlider] speakers elapsed_ms=%1 ticks=%2 peak_listeners=%3 starts=%4 scheduling_ms=%5 hardware=%6 relays=%7 rivals=%8 %9",
+				elapsed, m_Window.SpeakerTicks, m_Window.SpeakerPeak, m_Window.SpeakerStarts, m_Window.SpeakerMs,
+				m_Window.SpeakerHardware, m_Window.SpeakerRelays, m_Window.SpeakerRivals, tuning);
 		}
 		int waiting = GRAY_RivalQueue.Waiting(m_World);
 		int players;

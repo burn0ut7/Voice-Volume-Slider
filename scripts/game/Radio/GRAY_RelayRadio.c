@@ -527,6 +527,8 @@ modded class SCR_PlayerController
 	{
 		if (!Replication.IsServer())
 			return;
+		if (GRAY_RadioWindow.Active && receiverId == m_GRAYListenerId)
+			GRAY_RadioWindow.Active.SpeakerRelays++;
 		if (this == GetGame().GetPlayerController())
 			RpcDo_Relay(id, receiverId, index, freq, a, b, c, d);
 		else

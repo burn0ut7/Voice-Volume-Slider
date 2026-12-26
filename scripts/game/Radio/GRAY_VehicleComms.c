@@ -392,12 +392,8 @@ modded class SCR_PlayerController
 	// receiving radio before using the external mount for the rival path.
 	float GRAY_RivalHeight(RplId radio, IEntity listener, out vector position)
 	{
-		if (m_GRAYListening && radio == m_GRAYListenerId)
-		{
-			GRAY_SpeakerReceiver receiver = GRAY_SpeakerReceiver.From(m_GRAYListening.GetTransceiver(0));
-			if (receiver)
-				return receiver.Antenna(position);
-		}
+		if (m_GRAYReceiver && radio == m_GRAYListenerId)
+			return m_GRAYReceiver.Antenna(position);
 		if (m_GRAYRack && m_GRAYRack.GetOwner())
 		{
 			RplComponent node = RplComponent.Cast(m_GRAYRack.GetOwner().FindComponent(RplComponent));

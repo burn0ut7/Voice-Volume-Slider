@@ -3,6 +3,7 @@ modded class SCR_PlayerController
 	protected static const ResourceName GRAY_LISTENER = "{4B78B49D71502071}Prefabs/Radio_VoiceListener.et";
 
 	protected BaseRadioComponent m_GRAYListening;
+	protected GRAY_SpeakerReceiver m_GRAYReceiver;
 	protected float m_fGRAYNextSpeaker;
 	protected float m_fGRAYNextListener;
 	GRAY_RadioSpeaker GRAY_SpeakerSource;
@@ -108,10 +109,11 @@ modded class SCR_PlayerController
 			return false;
 		RplComponent node = RplComponent.Cast(device.FindComponent(RplComponent));
 		BaseRadioComponent radio = BaseRadioComponent.Cast(device.FindComponent(BaseRadioComponent));
+		GRAY_SpeakerReceiver receiver = GRAY_SpeakerReceiver.Cast(device.FindComponent(GRAY_SpeakerReceiver));
 		GameRplSchedulerInsertionCtx context = new GameRplSchedulerInsertionCtx();
 		context.OnlyRelevantTo = identity;
 		context.CanBeStreamed = true;
-		if (!node || node.IsSelfInserted() || !radio || radio.TransceiversCount() != 1 || !device.FindComponent(GRAY_SpeakerReceiver)
+		if (!node || node.IsSelfInserted() || !radio || radio.TransceiversCount() != 1 || !receiver
 			|| !node.InsertToReplication(context) || node.Id() == RplId.Invalid())
 		{
 			GRAY_VoiceLog.Warn("speaker.insert", "Could not register the private receiver.", GetPlayerId());
@@ -129,6 +131,8 @@ modded class SCR_PlayerController
 			return false;
 		}
 		m_GRAYListening = radio;
+		m_GRAYReceiver = receiver;
+		receiver.Listener = this;
 		m_GRAYListenerId = node.Id();
 		m_fGRAYNextListener = 0;
 		Replication.BumpMe();
@@ -155,26 +159,35 @@ modded class SCR_PlayerController
 		if (!m_GRAYListening && !GRAY_CreateListener(body))
 			return null;
 		BaseTransceiver dial = m_GRAYListening.GetTransceiver(0);
-		GRAY_SpeakerReceiver receiver = GRAY_SpeakerReceiver.From(dial);
-		if (!receiver)
+		if (!dial || !m_GRAYReceiver)
 			return null;
-		receiver.Bind(source, body);
-		receiver.Attach(body);
-		if (m_GRAYListening.GetOwner().GetParent() != body)
-			return null;
+		m_GRAYReceiver.Bind(source, body);
+		IEntity device = m_GRAYListening.GetOwner();
+		if (device.GetParent() != body)
+		{
+			m_GRAYReceiver.Attach(body);
+			if (device.GetParent() != body)
+				return null;
+		}
+		bool retuned;
 		if (m_GRAYListening.GetEncryptionKey() != source.Key)
+		{
 			m_GRAYListening.SetEncryptionKey(source.Key);
+			retuned = true;
+		}
 		if (dial.GetFrequency() != source.Frequency)
+		{
 			dial.SetFrequency(source.Frequency);
-		if (dial.GetFrequency() != source.Frequency || m_GRAYListening.GetEncryptionKey() != source.Key)
+			retuned = true;
+		}
+		if (retuned && (dial.GetFrequency() != source.Frequency || m_GRAYListening.GetEncryptionKey() != source.Key))
 			return null;
 		if (dial.IsMuted())
 			dial.SetMuteState(false);
 		if (!m_GRAYListening.IsPowered())
 			m_GRAYListening.SetPower(true);
 		GRAY_SpeakerSource = source;
-		receiver.Listener = this;
-		return receiver;
+		return m_GRAYReceiver;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -186,6 +199,7 @@ modded class SCR_PlayerController
 		if (m_GRAYListening)
 			GRAY_Revoke(m_GRAYListening);
 		m_GRAYListening = null;
+		m_GRAYReceiver = null;
 		if (m_GRAYListenerId != RplId.Invalid())
 		{
 			m_GRAYListenerId = RplId.Invalid();

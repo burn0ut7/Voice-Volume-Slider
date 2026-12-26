@@ -15,6 +15,15 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	SCR_PlayerController Listener;
 	int LastPass;
 
+	// Voice callbacks, the mixer and up to four background sounds in a
+	// batch can request the same camera-relative gains in one frame.
+	protected int m_iMixFrame = -1;
+	protected IEntity m_MixListener;
+	protected RplId m_MixAnchor, m_MixItem;
+	protected int m_iMixProfile;
+	protected float m_fMixLeft, m_fMixRight;
+
+	//------------------------------------------------------------------------------------------------
 	void Release()
 	{
 		if (!Replication.IsServer())
@@ -43,9 +52,12 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	static GRAY_SpeakerReceiver From(BaseTransceiver dial)
 	{
-		if (!dial || !dial.GetRadio() || !dial.GetRadio().GetOwner())
+		if (!dial)
 			return null;
-		return GRAY_SpeakerReceiver.Cast(dial.GetRadio().GetOwner().FindComponent(GRAY_SpeakerReceiver));
+		BaseRadioComponent radio = dial.GetRadio();
+		if (!radio || !radio.GetOwner())
+			return null;
+		return GRAY_SpeakerReceiver.Cast(radio.GetOwner().FindComponent(GRAY_SpeakerReceiver));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -127,7 +139,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 
 	//------------------------------------------------------------------------------------------------
 	// Position the sound at the box, never at the antenna or remote talker.
-	static bool Locate(IEntity anchor, IEntity item, int kind, out vector position)
+	static bool Locate(IEntity anchor, IEntity item, int kind, out vector position, SCR_RadioComponent radio = null)
 	{
 		if (!anchor)
 			return false;
@@ -150,7 +162,8 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		position = anchor.GetOrigin() + Vector(0, GRAY_FieldLink.Height(anchor) * 0.8, 0);
 		if (item)
 		{
-			SCR_RadioComponent radio = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
+			if (!radio)
+				radio = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
 			if (radio && radio.GetMode() == EGadgetMode.IN_HAND && vector.DistanceSq(position, item.GetOrigin()) < 2.25)
 				position = item.GetOrigin();
 		}
@@ -190,8 +203,24 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		rightGain = 0;
 		if (!listener || GetOwner().GetParent() != listener || GRAY_SpectatorVoice.Active(listener))
 			return false;
+		int frame = listener.GetWorld().GetFrameNumber();
+		if (frame == m_iMixFrame && m_MixListener == listener && m_MixAnchor == m_Anchor && m_MixItem == m_Item && m_iMixProfile == m_iProfile)
+		{
+			leftGain = m_fMixLeft;
+			rightGain = m_fMixRight;
+			return leftGain + rightGain > 0;
+		}
 		vector position;
-		if (!Locate(Anchor(), Resolve(m_Item), Kind(), position))
+		IEntity anchor = Anchor();
+		IEntity item;
+		if (Kind() == PORTABLE)
+		{
+			if (m_Item == m_Anchor)
+				item = anchor;
+			else
+				item = Resolve(m_Item);
+		}
+		if (!Locate(anchor, item, Kind(), position))
 			return false;
 
 		// Turning the head changes the balance. A detached camera must not extend earshot.
@@ -204,6 +233,13 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		else
 			listener.GetWorldTransform(mat);
 		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind()), leftGain, rightGain);
+		m_iMixFrame = frame;
+		m_MixListener = listener;
+		m_MixAnchor = m_Anchor;
+		m_MixItem = m_Item;
+		m_iMixProfile = m_iProfile;
+		m_fMixLeft = leftGain;
+		m_fMixRight = rightGain;
 		return leftGain + rightGain > 0;
 	}
 

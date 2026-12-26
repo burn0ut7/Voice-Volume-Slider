@@ -16,6 +16,8 @@ class GRAY_RadioSpeaker
 	int Frequency;
 	string Key;
 	float RadiusSq;
+	protected SCR_RadioComponent m_Gadget;
+	protected GRAY_VehicleEndpoint m_Endpoint;
 
 	//------------------------------------------------------------------------------------------------
 	static bool Alive(IEntity body)
@@ -26,11 +28,51 @@ class GRAY_RadioSpeaker
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool Open(BaseTransceiver dial)
+	{
+		Dial = dial;
+		IEntity item = dial.GetRadio().GetOwner();
+		if (!item)
+			return false;
+		m_Endpoint = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
+		if (m_Endpoint)
+		{
+			Kind = GRAY_SpeakerReceiver.INTERCOM;
+			if (m_Endpoint.m_bRack)
+				Kind = GRAY_SpeakerReceiver.RACK;
+		}
+		else
+			m_Gadget = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
+		if (!Refresh() || Anchor != Operator)
+			return false;
+		float radius = GRAY_SpeakerReceiver.Radius(Kind);
+		RadiusSq = radius * radius;
+		if (m_Gadget)
+			m_Gadget.GRAY_ActiveSpeaker = this;
+		ReadHardware();
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The rack kit is fixed. Portable power, aerial and mast changes notify us.
+	void ReadHardware()
+	{
+		int model;
+		bool mounted;
+		Fit = GRAY_RadioKit.Read(Dial, model, mounted);
+		Profile = Kind | (model << 3) | (GRAY_RadioKit.Listen(Dial, 0) << 6);
+		if (mounted)
+			Profile |= 4;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool Refresh()
 	{
-		if (!Dial || !Dial.GetRadio() || !Dial.GetRadio().IsPowered() || Dial.IsMuted())
+		if (!Dial || Dial.IsMuted())
 			return false;
 		BaseRadioComponent radio = Dial.GetRadio();
+		if (!radio || !radio.IsPowered())
+			return false;
 		Key = radio.GetEncryptionKey();
 		Frequency = Dial.GetFrequency();
 		if (Key == GRAY_SpectatorVoice.KEY || Frequency < 1 || Frequency > 999999)
@@ -52,31 +94,19 @@ class GRAY_RadioSpeaker
 			if (OperatorId <= 0 || GetGame().GetPlayerManager().GetPlayerControlledEntity(OperatorId) != Anchor)
 				return false;
 		}
-		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(Dial);
-		if (endpoint)
+		if (m_Endpoint)
 		{
-			if (Anchor == item || !endpoint.Allowed(Anchor))
+			if (Anchor == item || !m_Endpoint.Allowed(Anchor))
 				return false;
-			Kind = GRAY_SpeakerReceiver.INTERCOM;
-			if (endpoint.m_bRack)
-				Kind = GRAY_SpeakerReceiver.RACK;
 		}
-		else if (!item.FindComponent(SCR_RadioComponent))
+		else if (!m_Gadget)
 			return false;
 
-		AnchorId = GRAY_SpeakerReceiver.DeviceId(Anchor);
 		ItemId = GRAY_SpeakerReceiver.DeviceId(item);
-		if (AnchorId == RplId.Invalid() || ItemId == RplId.Invalid() || !GRAY_SpeakerReceiver.Locate(Anchor, item, Kind, Position))
-			return false;
-		int model;
-		bool mounted;
-		Fit = GRAY_RadioKit.Read(Dial, model, mounted);
-		Profile = Kind | (model << 3) | (GRAY_RadioKit.Listen(Dial, 0) << 6);
-		if (mounted)
-			Profile |= 4;
-		float radius = GRAY_SpeakerReceiver.Radius(Kind);
-		RadiusSq = radius * radius;
-		return true;
+		AnchorId = ItemId;
+		if (Anchor != item)
+			AnchorId = GRAY_SpeakerReceiver.DeviceId(Anchor);
+		return AnchorId != RplId.Invalid() && ItemId != RplId.Invalid() && GRAY_SpeakerReceiver.Locate(Anchor, item, Kind, Position, m_Gadget);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -84,7 +114,8 @@ class GRAY_RadioSpeaker
 	{
 		if (!radio || !radio.IsPowered() || radio.GetEncryptionKey() != Key)
 			return false;
-		for (int i = 0; i < radio.TransceiversCount(); i++)
+		int count = radio.TransceiversCount();
+		for (int i = 0; i < count; i++)
 		{
 			BaseTransceiver dial = radio.GetTransceiver(i);
 			if (dial && dial.GetFrequency() == Frequency)
@@ -118,7 +149,7 @@ class GRAY_SpeakerNetwork
 	// The controller can vanish while the radio is still attached to a living soldier.
 	protected ref array<GRAY_SpeakerReceiver> m_aListeners = {};
 	protected ref array<int> m_aPlayers = {};
-	protected ref array<BaseRadioComponent> m_aPersonal = {};
+	protected ref array<ref GRAY_SpeakerDials> m_aNearby = {};
 	protected bool m_bRunning;
 	protected int m_iPass;
 
@@ -147,8 +178,7 @@ class GRAY_SpeakerNetwork
 		GRAY_RadioSpeaker source = new GRAY_RadioSpeaker();
 		source.Operator = body;
 		source.OperatorId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(body);
-		source.Dial = dial;
-		if (!source.Refresh() || source.Anchor != body)
+		if (!source.Open(dial))
 			return -1;
 		// Reuse 16 negative keys instead of filling each transmitter's cache
 		// with obsolete paths after repeated toggles. Matches checks both ends.
@@ -157,55 +187,61 @@ class GRAY_SpeakerNetwork
 			slot++;
 		source.PathId = -1 - slot;
 		m_aSources.Insert(source);
+		Invalidate(source);
 		if (!m_bRunning)
 		{
 			m_bRunning = true;
 			m_Mode = mode;
 			mode.GetOnGameEnd().Insert(Stop);
+			SCR_GadgetManagerComponent.GetOnGadgetInitDoneInvoker().Insert(GadgetsReady);
 			GetGame().GetCallqueue().CallLater(Tick, 200, true);
 		}
 		return 1;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void AddCarried(array<SCR_GadgetComponent> gadgets)
+	protected void Invalidate(GRAY_RadioSpeaker source)
 	{
-		if (!gadgets)
-			return;
-		foreach (SCR_GadgetComponent gadget : gadgets)
-		{
-			SCR_RadioComponent radio = SCR_RadioComponent.Cast(gadget);
-			if (radio)
-				m_aPersonal.Insert(radio.GetRadioComponent());
-		}
+		foreach (GRAY_SpeakerDials dials : m_aNearby)
+			dials.Invalidate(source.PathId);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// GetGadgetsByType returns a copy. Only request it once per nearby
-	// character per pass, even if every radio on a table is on the same net.
-	protected bool ReadDials(IEntity body)
+	// Initial loadouts can register after the first range test without
+	// emitting individual additions. Only an existing watch needs a seed.
+	protected void GadgetsReady(IEntity body, SCR_GadgetManagerComponent gadgets)
 	{
-		m_aPersonal.Clear();
+		if (!body || m_aNearby.IsEmpty())
+			return;
+		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
+		if (mic && mic.GRAY_NearbyDials && mic.GRAY_NearbyDials.Gadgets == gadgets)
+			mic.GRAY_NearbyDials.Seed();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected GRAY_SpeakerDials Dials(IEntity body)
+	{
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
 		if (!mic || !GRAY_RadioSpeaker.Alive(body))
-			return false;
-		m_aPersonal.Insert(mic.GRAY_ResolveVehicleRadio(false, body));
-		m_aPersonal.Insert(mic.GRAY_ResolveVehicleRadio(true, body));
-		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(body);
-		if (gadgets)
+			return null;
+		GRAY_SpeakerDials dials = mic.GRAY_NearbyDials;
+		if (!dials)
 		{
-			AddCarried(gadgets.GetGadgetsByType(EGadgetType.RADIO));
-			AddCarried(gadgets.GetGadgetsByType(EGadgetType.RADIO_BACKPACK));
+			dials = new GRAY_SpeakerDials();
+			dials.Start(body, mic);
+			m_aNearby.Insert(dials);
 		}
-		return true;
+		dials.Visit(m_iPass);
+		return dials;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected GRAY_RadioSpeaker Nearest(IEntity body, GRAY_RadioSpeaker current)
 	{
-		vector ear = GRAY_SpeakerReceiver.Ear(body);
+		vector ear = body.GetOrigin();
 		float best = float.MAX;
-		bool checked;
+		bool haveEar;
+		GRAY_SpeakerDials dials;
 		GRAY_RadioSpeaker selected;
 		GRAY_RadioSpeaker excluded;
 		foreach (GRAY_RadioSpeaker source : m_aSources)
@@ -213,6 +249,14 @@ class GRAY_SpeakerNetwork
 			// One matching personal dial rules out every set on that channel.
 			if (source.Anchor == body || (excluded && source.Frequency == excluded.Frequency && source.Key == excluded.Key))
 				continue;
+			// Ear height changes only Y. Distant players need no controller or stance reads.
+			if (!haveEar)
+			{
+				if (vector.DistanceSqXZ(ear, source.Position) >= source.RadiusSq)
+					continue;
+				ear = GRAY_SpeakerReceiver.Ear(body);
+				haveEar = true;
+			}
 			float distanceSq = vector.DistanceSq(ear, source.Position);
 			if (distanceSq >= source.RadiusSq)
 				continue;
@@ -223,15 +267,15 @@ class GRAY_SpeakerNetwork
 			// across the cutoff should not keep spawning a private radio.
 			else if (distanceSq >= source.RadiusSq * (0.97 * 0.97))
 				continue;
-			if (!checked)
+			if (!dials)
 			{
-				if (!ReadDials(body))
+				dials = Dials(body);
+				if (!dials)
 					return null;
-				checked = true;
 			}
 			if (distanceSq >= best)
 				continue;
-			if (source.AlreadyTuned(m_aPersonal))
+			if (dials.Tuned(source))
 			{
 				excluded = source;
 				continue;
@@ -257,8 +301,13 @@ class GRAY_SpeakerNetwork
 			started = System.GetTickCount();
 		for (int i = m_aSources.Count() - 1; i >= 0; i--)
 		{
-			if (!m_aSources[i].Refresh())
+			GRAY_RadioSpeaker source = m_aSources[i];
+			int frequency = source.Frequency;
+			string key = source.Key;
+			if (!source.Refresh())
 				m_aSources.Remove(i);
+			else if (source.Frequency != frequency || source.Key != key)
+				Invalidate(source);
 		}
 		if (m_aSources.IsEmpty())
 			Stop();
@@ -311,7 +360,16 @@ class GRAY_SpeakerNetwork
 					window.SpeakerStarts++;
 			}
 		}
-		m_aPersonal.Clear();
+		// Keep subscriptions briefly across movement at the edge. A watch
+		// never extends the lifetime or range of the private receiver.
+		for (int k = m_aNearby.Count() - 1; k >= 0; k--)
+		{
+			GRAY_SpeakerDials dials = m_aNearby[k];
+			if (dials.Voice && m_iPass - dials.LastPass < 10)
+				continue;
+			dials.Stop();
+			m_aNearby.Remove(k);
+		}
 		for (int j = m_aListeners.Count() - 1; j >= 0; j--)
 		{
 			GRAY_SpeakerReceiver listener = m_aListeners[j];
@@ -327,6 +385,10 @@ class GRAY_SpeakerNetwork
 	protected void Stop()
 	{
 		GetGame().GetCallqueue().Remove(Tick);
+		SCR_GadgetManagerComponent.GetOnGadgetInitDoneInvoker().Remove(GadgetsReady);
+		foreach (GRAY_SpeakerDials dials : m_aNearby)
+			dials.Stop();
+		m_aNearby.Clear();
 		if (m_Mode)
 			m_Mode.GetOnGameEnd().Remove(Stop);
 		foreach (GRAY_SpeakerReceiver listener : m_aListeners)

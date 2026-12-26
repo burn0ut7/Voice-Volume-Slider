@@ -29,6 +29,8 @@ modded class SCR_VoNComponent
 			return;
 		m_GRAYICNode = first;
 		m_GRAYRackNode = second;
+		if (GRAY_NearbyDials)
+			GRAY_NearbyDials.Vehicle(ic, rack);
 		Replication.BumpMe();
 	}
 

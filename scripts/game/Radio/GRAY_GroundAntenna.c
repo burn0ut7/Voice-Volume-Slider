@@ -75,6 +75,8 @@ modded class SCR_RadioComponent
 		if (!Replication.IsServer() || m_iGRAYMast == code)
 			return;
 		m_iGRAYMast = code;
+		if (GRAY_ActiveSpeaker)
+			GRAY_ActiveSpeaker.ReadHardware();
 		Replication.BumpMe();
 	}
 

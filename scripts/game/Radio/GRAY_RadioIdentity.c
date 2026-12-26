@@ -413,7 +413,11 @@ modded class SCR_PlayerController
 			return;
 		int pose = message.Equipment | (index << GRAY_HardwareHint.INDEX_SHIFT);
 		if (GRAY_RadioWindow.Active)
+		{
 			GRAY_RadioWindow.Active.Forwarded++;
+			if (receiverId == m_GRAYListenerId)
+				GRAY_RadioWindow.Active.SpeakerHardware++;
+		}
 		if (this == GetGame().GetPlayerController())
 			RpcDo_GRAYHardware(message.Sender, receiverId, message.Fit, freq, pose, message.Position, message.Velocity, message.Stamp);
 		else

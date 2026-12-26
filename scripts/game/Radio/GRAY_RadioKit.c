@@ -269,6 +269,9 @@ modded class GRAY_VehicleEndpoint
 
 modded class SCR_RadioComponent
 {
+	// Weak, authority only. The active source list owns the speaker.
+	GRAY_RadioSpeaker GRAY_ActiveSpeaker;
+
 	[Attribute("", UIWidgets.Auto, "Transmitter power, receiver model and antenna choices", category: "Radio hardware")]
 	ref GRAY_RadioKit m_GRAYRadioKit;
 
@@ -313,6 +316,8 @@ modded class SCR_RadioComponent
 		if (next == fit)
 			return false;
 		m_iGRAYSelected = next;
+		if (GRAY_ActiveSpeaker)
+			GRAY_ActiveSpeaker.ReadHardware();
 		Replication.BumpMe();
 		return true;
 	}
@@ -331,6 +336,8 @@ modded class SCR_RadioComponent
 		if (next == fit)
 			return false;
 		m_iGRAYSelected = next;
+		if (GRAY_ActiveSpeaker)
+			GRAY_ActiveSpeaker.ReadHardware();
 		Replication.BumpMe();
 		return true;
 	}

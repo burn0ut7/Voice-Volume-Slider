@@ -257,20 +257,23 @@ class GRAY_Rival
 	float Expires;
 }
 
-// One listener that was told about this player's transmission.
+// One dial that was told about this transmission. Usually there is only
+// one per player. Additional dials share that player's entry.
 class GRAY_RivalListener
 {
 	SCR_PlayerController Player;
 	RplId Radio;
 	int Index;
 	int KHz;
+	bool Speaker;
+	ref GRAY_RivalListener Next;
 }
 
 modded class SCR_PlayerController
 {
 	protected static int s_iGRAYTags;
 	protected int m_iGRAYTag;
-	protected ref array<ref GRAY_RivalListener> m_aGRAYRivalListeners = {};
+	protected ref map<int, ref GRAY_RivalListener> m_mGRAYRivalListeners;
 	protected ref map<int, ref GRAY_RivalPath> m_mGRAYRivalPaths;
 	protected ref GRAY_RivalPath m_GRAYExtraPath;
 
@@ -341,32 +344,60 @@ modded class SCR_PlayerController
 	// Server, on the sender's controller. The tag tells rivals apart without naming the player.
 	void GRAY_RivalSent(SCR_PlayerController listener, RplId radio, int index, int freq, float dbm)
 	{
-		GRAY_RivalListener known;
-		foreach (GRAY_RivalListener item : m_aGRAYRivalListeners)
+		int id = listener.GetPlayerId();
+		bool speaker = radio == listener.m_GRAYListenerId && radio != RplId.Invalid();
+		GRAY_RivalListener first;
+		if (m_mGRAYRivalListeners)
+			first = m_mGRAYRivalListeners.Get(id);
+		if (first && first.Player != listener)
 		{
-			if (item.Player == listener && item.Radio == radio && item.Index == index)
-			{
-				known = item;
+			m_mGRAYRivalListeners.Remove(id);
+			first = null;
+		}
+		// A listener can have only one temporary speaker dial. Returning to
+		// earshot during a long call must replace the obsolete receiver ID.
+		GRAY_RivalListener previous;
+		GRAY_RivalListener known = first;
+		while (known)
+		{
+			if (known.Speaker && speaker)
 				break;
-			}
+			if (known.Radio == radio && known.Index == index)
+				break;
+			previous = known;
+			known = known.Next;
 		}
 		if (!listener.GRAY_AboveRivalFloor(radio, index, freq, dbm))
 		{
 			if (!known)
 				return;
+			bool sameRadio = known.Radio == radio;
+			if (previous)
+				previous.Next = known.Next;
+			else if (known.Next)
+				m_mGRAYRivalListeners.Set(id, known.Next);
+			else
+				m_mGRAYRivalListeners.Remove(id);
+			if (!sameRadio)
+				return;
 			dbm = GRAY_RivalMessage.SILENT;
-			m_aGRAYRivalListeners.RemoveItem(known);
 		}
-		else if (!known)
+		else
 		{
-			known = new GRAY_RivalListener();
-			known.Player = listener;
+			if (!known)
+			{
+				if (!m_mGRAYRivalListeners)
+					m_mGRAYRivalListeners = new map<int, ref GRAY_RivalListener>();
+				known = new GRAY_RivalListener();
+				known.Player = listener;
+				known.Next = first;
+				m_mGRAYRivalListeners.Set(id, known);
+			}
 			known.Radio = radio;
 			known.Index = index;
-			m_aGRAYRivalListeners.Insert(known);
-		}
-		if (known)
 			known.KHz = freq;
+			known.Speaker = speaker;
+		}
 		if (!m_iGRAYTag)
 		{
 			s_iGRAYTags++;
@@ -380,6 +411,8 @@ modded class SCR_PlayerController
 	{
 		if (GRAY_RadioWindow.Active)
 		{
+			if (radio == m_GRAYListenerId)
+				GRAY_RadioWindow.Active.SpeakerRivals++;
 			if (dbm == GRAY_RivalMessage.SILENT)
 				GRAY_RadioWindow.Active.Clears++;
 			else
@@ -416,12 +449,18 @@ modded class SCR_PlayerController
 	protected void RpcAsk_GRAYRelease()
 	{
 		m_GRAYRivalReport = null;
-		foreach (GRAY_RivalListener item : m_aGRAYRivalListeners)
+		if (m_mGRAYRivalListeners)
 		{
-			if (item.Player)
-				item.Player.GRAY_TellRival(m_iGRAYTag, item.Radio, item.Index, item.KHz, GRAY_RivalMessage.SILENT);
+			foreach (int id, GRAY_RivalListener first : m_mGRAYRivalListeners)
+			{
+				for (GRAY_RivalListener item = first; item; item = item.Next)
+				{
+					if (item.Player && (!item.Speaker || item.Player.m_GRAYListenerId == item.Radio))
+						item.Player.GRAY_TellRival(m_iGRAYTag, item.Radio, item.Index, item.KHz, GRAY_RivalMessage.SILENT);
+				}
+			}
+			m_mGRAYRivalListeners.Clear();
 		}
-		m_aGRAYRivalListeners.Clear();
 		m_mGRAYRivalPaths = null;
 		m_GRAYExtraPath = null;
 	}
