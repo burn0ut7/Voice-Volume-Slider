@@ -449,17 +449,24 @@ The external test used the game's 46 MHz field model, 128 terrain intervals and 
 | PRC-77 sectional | 366 | 303 | 303 | 89 |
 | R-107M, 1 W | 323 | 279 | 279 | 80 |
 | R-107M, 5 W | 387 | 279 | 279 | 80 |
-| MBITR, 0.1 W VHF blade | 204 | 311 | 204 | 50 |
-| MBITR, 5 W short broadband | 146 | 165 | 146 | 38 |
-| AN/PRC-117F, 10 W sectional | 430 | 317 | 317 | 96 |
+| RF-10, 1.5 m | 323 | 303 | 303 | 89 |
+| RF-10, 0.5 m | 240 | 247 | 240 | 59 |
+| MBITR, 0.1 W VHF blade | 204 | 312 | 204 | 50 |
+| MBITR, 5 W short broadband | 146 | 166 | 146 | 38 |
+| AN/PRC-117F, 10 W sectional | 430 | 319 | 319 | 96 |
+| M998, 5 W | 401 | 302 | 302 | 88 |
 | M1025, 5 W | 418 | 308 | 308 | 90 |
 | LAV-25, 35 W | 503 | 308 | 308 | 90 |
 | BTR-70, four sections | 519 | 316 | 316 | 96 |
 | BTR-70, one section | 401 | 244 | 244 | 61 |
+| BTR-70, emergency wire | 244 | 90 | 90 | 18 |
+| UH-1H, parked | 450 | 313 | 313 | 92 |
+| UH-1H, 100 m above terrain | 563 | 553 | 553 | 217 |
+| PRC-68, RC-292 | 444 | 352 | 352 | 108 |
 
 The main square was 4 km across with 563 usable sites. The wider square was 9 km across with 279. The VHF blade at 100 mW outperformed the short broadband antenna at 5 W here. Increasing output alone let more stations hear the call without improving reception of their replies.
 
-Reusing geometry across all equipment gave 1,126 terrain reads for 31,528 directed budgets on the smaller square and 558 for 15,624 on the larger. Summed test work took 705 and 456 ms respectively, with peaks of 9 and 8 ms per four-site batch. After subtracting transmitter power, reversing a link differed by at most 0.00132 dB and 0.00075 dB. These are offline study costs in Workbench, separate from live frame timing.
+Reusing geometry across all equipment gave 1,126 terrain reads for 31,528 directed budgets on the smaller square and 558 for 15,624 on the larger. Summed test work took 854 and 544 ms respectively, with peaks of 11 and 10 ms per four-site batch. After subtracting transmitter power, reversing a link differed by at most 0.00132 dB and 0.00075 dB. These are offline study costs in Workbench, separate from live frame timing.
 
 ### RF-10 whips
 
@@ -477,6 +484,17 @@ A separate trace sampled the scan every 250 kHz at 41 frequencies. Relative to t
 
 At 46 MHz the calculated flat opening distance for two long whips stays at 5.71 km. With two short whips it changes from 1.43 to 2.21 km. Across the graph the predicted flat distances are 4.52–5.83 and 1.71–3.19 km. The short pair still exceeds the nominal wooded-terrain distance. A hard range limit would erase the channel effect and bypass the terrain calculation.
 
+A second run put a 1 W RF-10 at **both** ends of the [Everon test grid](#two-way-equipment-comparison). The table counts sites where both directions reached the 10 dB reference, out of 279 dry sites on the 9 km square. The length-only control used ordinary whips of the same dimensions. The 54 MHz column tests the curve boundary.
+
+| Whips on the two sets | 44 MHz | 46 MHz | 48 MHz | 50 MHz | 52 MHz | 54 MHz |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Two 1.5 m | 128 | 128 | 128 | 127 | 120 | 109 |
+| One of each | 79 | 84 | 99 | 96 | 90 | 80 |
+| Two 0.5 m | 50 | 61 | 86 | 81 | 74 | 54 |
+| Two 0.5 m, length only | 44 | 44 | 43 | 43 | 43 | 43 |
+
+On the 4 km square the short pair cleared 245 of 563 sites at 46 MHz and 297 at 48 MHz. With only a length estimate it cleared 177 and 175. The long pair reached 383 and 385 using the measured curves. The gain from changing frequency depends on the fitted antennas and terrain.
+
 ### Shared vehicle controls
 
 These checks used a local Workbench host and the actual Peer Tool owner in SliderDistance. The test-only M1025 had a two-dial VRC-family installation set to 5 W, a second single-dial fixed 25 W installation and one common wired crew circuit. This extra radio is a test fit. The shipped M1025 has one set. Native power and frequency changes were made on the remote owner. The test read both terminals on the authority and requested fresh owner-side readbacks.
@@ -490,6 +508,18 @@ These checks used a local Workbench host and the actual Peer Tool owner in Slide
 - **Command trucks.** The M923A1 issued two 35 W sets at 48 and 32 MHz. The Ural-4320 issued two 20 W sets at 48 and 38 MHz. The owner saw distinct slot numbers. Retuning the second radio to 47 MHz left the first at 48 MHz on both trucks.
 
 The offline verifier passed 1,166 assertions over 168 saved calls, including component fields, record validity, access checks and cleanup. That is a check count, not a count of independent gameplay scenarios. The players returned on foot with the original 46 MHz radios and a 252.57 m separation. Workbench reported no script errors. Separate [duplex checks](RADIO-PHYSICS.md#multiple-transmitters) covered the keyed state. This run did not use the microphone or evaluate audibility by ear.
+
+#### Panel and crew retest
+
+The second two-player run checked the shared knob independently of the operator who selected it. The driver set a headset to 8. The passenger kept 10 and muted the private dial. On the panel, the operators changed 10 to 8 to 9. Moving the speaker from A1 to A2, selecting A1 again and switching the speaker off and back on each preserved 9. Set B started at 10. The passenger could turn the panel down to 0 while muted. That withdrew the outside listener. Restoring 9 brought the listener back and left the headset muted.
+
+- **Busy set.** With A1 projected, a half-duplex transmission report on either A1 or A2 gave zero left and right gain on A. Reports on B left A audible. Release restored A. The check sampled during a reported press and after release. It did not measure live speech latency.
+- **Two panels.** The receiver outside the hull initially selected the idle A panel at 46.8 MHz. A validated handheld transmission at 46 MHz selected B. Separately, B could monitor a call from A when both were tuned to 46 MHz. After release a personal receiver on the net again suppressed the duplicate panel feed.
+- **Supply and recovery.** With both batteries out, both sets, the line and the panel feed went away. Repair restored the three frequencies. The speaker stayed off until selected again, then resumed at 9. Pausing each service in turn during terminal issue left the other two available. Each recovered without disturbing the others.
+- **Exterior radio jack.** The operator outside the M923A1 changed B from 32 to 47 MHz. A remained at 48 MHz on both terminals. The cab selected the B speaker. The exterior operator saw 10 and turned it off for both. Disconnecting the cable left the cab in control of both radios.
+- **Cost.** Two runs of 256 unchanged crew checks each took 5 ms on the host and 8–9 ms for the remote player on the server. Endpoint identities stayed stable. Ten thousand cached supply checks took 3 ms. Sixty-four retunes on A took 2 ms, as did 64 on B. These local timings exclude network transit.
+
+The offline verifier passed 845 assertions over 148 station and setup calls. The panel checks used production control handlers, server reports and receiver coefficients. They do not establish perceived loudness or how simultaneous calls sound on one bus.
 
 ### Ground antenna check
 
