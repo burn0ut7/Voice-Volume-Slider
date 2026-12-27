@@ -3,6 +3,7 @@
 class GRAY_HardwareMessage : GRAY_RelayMessage
 {
 	BaseTransceiver Source;
+	bool First;
 	IEntity Body;
 	vector Position;
 	vector Velocity;
@@ -55,6 +56,10 @@ class GRAY_HardwareHint
 	static const int LIFE = 2500;
 	static const int HORIZON = 1250;
 	static const int BLEND = 250;
+	protected static const int SLOW_REPORT = 2000;
+	protected static const int CHANGE_SQ = 3 * 3;
+	protected static const int SNAP_METRES = 40;
+	protected float m_fHorizon = HORIZON;
 	int Sender;
 	BaseTransceiver Dial;
 	int KHz;
@@ -134,7 +139,7 @@ class GRAY_HardwareHint
 	//------------------------------------------------------------------------------------------------
 	static bool Report(float elapsed, vector previous, vector velocity, vector position, vector speed)
 	{
-		if (elapsed >= 2000)
+		if (elapsed >= SLOW_REPORT)
 			return true;
 		if (elapsed < 500)
 			return false;
@@ -144,7 +149,7 @@ class GRAY_HardwareHint
 		if (elapsed >= 1000 && speed.LengthSq() > 0)
 			return true;
 		vector expected = previous + velocity * (elapsed * 0.001);
-		return vector.DistanceSq(expected, position) >= 9 || vector.DistanceSq(velocity, speed) >= 9;
+		return vector.DistanceSq(expected, position) >= CHANGE_SQ || vector.DistanceSq(velocity, speed) >= CHANGE_SQ;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -187,8 +192,21 @@ class GRAY_HardwareHint
 	void Update(vector position, vector speed, float now, float delay, bool smooth)
 	{
 		vector old;
+		float horizon = HORIZON;
 		if (smooth)
+		{
 			old = Predict(now);
+			// Confirm the motion from two real fixes before bridging a paced
+			// update. Limit extra travel to one correctable position error.
+			float interval = now - delay - Sampled;
+			if (interval >= 500 && speed != vector.Zero && vector.DistanceSq(Velocity, speed) < CHANGE_SQ)
+			{
+				vector expected = m_vPosition + Velocity * (interval * 0.001);
+				if (vector.DistanceSq(expected, position) < CHANGE_SQ)
+					horizon = Math.Min(SLOW_REPORT, HORIZON + SNAP_METRES * 1000.0 / speed.Length());
+			}
+		}
+		m_fHorizon = horizon;
 		m_vPosition = position;
 		Velocity = speed;
 		m_fReceived = now;
@@ -200,14 +218,14 @@ class GRAY_HardwareHint
 			return;
 		vector error = old - Predict(now);
 		// Avoid tracing an invented journey after a respawn or teleport.
-		if (error.LengthSq() <= 40 * 40)
+		if (error.LengthSq() <= SNAP_METRES * SNAP_METRES)
 			m_vError = error;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	vector Predict(float now)
 	{
-		float seconds = Math.Clamp(now - Sampled, 0, HORIZON) * 0.001;
+		float seconds = Math.Clamp(now - Sampled, 0, m_fHorizon) * 0.001;
 		float blend = Math.Clamp(1 - (now - m_fReceived) / BLEND, 0, 1);
 		return m_vPosition + Velocity * seconds + m_vError * blend;
 	}
@@ -392,6 +410,107 @@ modded class SCR_VoNComponent
 	}
 }
 
+// A player's authorized receiving sets share one rolling hardware budget.
+// Never count voice packets here. Keep only sender IDs and times, never
+// hold a delivery or re-send a report after permissions might have changed.
+class GRAY_HardwareBudget
+{
+	static const int MIN_LIMIT = 16;
+	static const int DEFAULT_LIMIT = 48;
+	protected static const int WINDOW_MS = 1000;
+	// A full bucket plus one second of refill bounds the recent history.
+	protected static const int HISTORY = DEFAULT_LIMIT * 2;
+
+	protected float m_aTime[HISTORY];
+	protected int m_aSender[HISTORY];
+	protected ref map<int, int> m_mLast = new map<int, int>();
+	protected ref map<int, float> m_mWaiting;
+	protected float m_fSweep;
+	protected int m_iHead;
+	protected int m_iCount;
+	protected float m_fLast;
+	protected float m_fCredit = DEFAULT_LIMIT * WINDOW_MS;
+	bool Paced;
+
+	//------------------------------------------------------------------------------------------------
+	int RecentCount()
+	{
+		return m_iCount;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Contention only. Protect the next fresh offer from a missed sender.
+	// A silent station loses its turn when its last report would expire.
+	protected int Waiting(float now)
+	{
+		if (!m_mWaiting)
+			return 0;
+		if (now >= m_fSweep)
+		{
+			m_fSweep = now + GRAY_HardwareHint.LIFE;
+			for (int i = m_mWaiting.Count() - 1; i >= 0; i--)
+			{
+				float expires = m_mWaiting.GetElement(i);
+				if (now >= expires)
+					m_mWaiting.Remove(m_mWaiting.GetKey(i));
+				else
+					m_fSweep = Math.Min(m_fSweep, expires);
+			}
+		}
+		return m_mWaiting.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Admit(float now, int sender, int limit, bool first = false)
+	{
+		while (m_iCount && now >= m_aTime[m_iHead] + WINDOW_MS)
+		{
+			int previous = m_aSender[m_iHead];
+			if (m_mLast.Get(previous) == m_iHead)
+				m_mLast.Remove(previous);
+			m_iHead = (m_iHead + 1) % HISTORY;
+			m_iCount--;
+		}
+
+		// A new PTT can spend idle credit even if the last second included
+		// repeated fixes. Never borrow from future seconds. One report
+		// costs WINDOW_MS units and a millisecond earns 'limit' units.
+		m_fCredit = Math.Min(limit * WINDOW_MS, m_fCredit + (now - m_fLast) * limit);
+		m_fLast = now;
+		int reserved = Waiting(now);
+		bool owed = reserved > 0 && m_mWaiting.Contains(sender);
+		// When there isn't room for two reports from every active station,
+		// prefer one from each before spending another on the same station.
+		bool recent = m_mLast.Contains(sender);
+		Paced = !first && !owed && recent
+			&& (m_mLast.Count() * 2 > limit || reserved > 0 || m_iCount >= limit);
+		if (Paced)
+			return false;
+		bool full = m_iCount >= limit && (!first || recent);
+		if (m_iCount >= HISTORY || m_fCredit < WINDOW_MS || full || (!first && !owed && m_iCount + reserved >= limit))
+		{
+			if (!owed && reserved < limit)
+			{
+				if (!m_mWaiting)
+					m_mWaiting = new map<int, float>();
+				if (!reserved)
+					m_fSweep = now + GRAY_HardwareHint.LIFE;
+				m_mWaiting.Set(sender, now + GRAY_HardwareHint.LIFE);
+			}
+			return false;
+		}
+		if (owed)
+			m_mWaiting.Remove(sender);
+		m_fCredit -= WINDOW_MS;
+		int slot = (m_iHead + m_iCount) % HISTORY;
+		m_aTime[slot] = now;
+		m_aSender[slot] = sender;
+		m_mLast.Set(sender, slot);
+		m_iCount++;
+		return true;
+	}
+}
+
 modded class SCR_PlayerController
 {
 	[RplProp(condition: RplCondition.OwnerOnly)]
@@ -401,7 +520,7 @@ modded class SCR_PlayerController
 	protected BaseTransceiver m_GRAYMonitorTx;
 	protected int m_iGRAYMonitorKHz;
 	protected float m_fGRAYMonitorUntil;
-	protected ref GRAY_RelayBudget m_GRAYHardwareReturns;
+	protected ref GRAY_HardwareBudget m_GRAYHardwareReturns;
 	protected ref GRAY_RivalReport m_GRAYRivalReport;
 	protected GRAY_RadioWindow m_GRAYLastReportWindow;
 
@@ -499,6 +618,7 @@ modded class SCR_PlayerController
 		}
 		GRAY_HardwareMessage message = new GRAY_HardwareMessage();
 		message.Source = dial;
+		message.First = keyDown;
 		message.Body = GetControlledEntity();
 		message.Sender = GetPlayerId();
 		message.SetEncryptionKey(dial.GetRadio().GetEncryptionKey());
@@ -539,21 +659,36 @@ modded class SCR_PlayerController
 	{
 		if (!Replication.IsServer())
 			return;
-		if (!m_GRAYHardwareReturns)
-			m_GRAYHardwareReturns = new GRAY_RelayBudget();
-		if (!m_GRAYHardwareReturns.Admit(GetGame().GetWorld().GetWorldTime(), 1))
-		{
-			if (GRAY_RadioWindow.Active)
-				GRAY_RadioWindow.Active.Limited++;
+		// Only a validated destination may spend this listener's allowance.
+		if (index < 0 || index > 4095)
 			return;
-		}
 		BaseTransceiver rx = GRAY_OwnedDial(receiverId, index, freq, true);
 		if (!rx || rx.IsMuted() || rx.GetRadio().GetEncryptionKey() != message.Source.GetRadio().GetEncryptionKey())
 			return;
+		if (!m_GRAYHardwareReturns)
+			m_GRAYHardwareReturns = new GRAY_HardwareBudget();
+		int limit = GRAY_Features.ServerHardwareLimit;
+		bool admitted = m_GRAYHardwareReturns.Admit(GetGame().GetWorld().GetWorldTime(), message.Sender, limit, message.First);
+		GRAY_RadioWindow window = GRAY_RadioWindow.Active;
+		if (window)
+		{
+			int count = m_GRAYHardwareReturns.RecentCount();
+			window.HardwarePeak = Math.Max(window.HardwarePeak, count);
+			if (message.First)
+				window.HardwareStarts++;
+			if (!admitted)
+			{
+				window.Limited++;
+				if (m_GRAYHardwareReturns.Paced)
+					window.HardwarePaced++;
+				else if (message.First)
+					window.HardwareStartLimited++;
+			}
+		}
+		if (!admitted)
+			return;
 		// Keep the eight-argument RPC and its byte count. The old index slot
 		// now carries exact mW and antenna ID, even beyond body replication.
-		if (index > 4095)
-			return;
 		int pose = message.Equipment | (index << GRAY_HardwareHint.INDEX_SHIFT);
 		if (GRAY_RadioWindow.Active)
 		{

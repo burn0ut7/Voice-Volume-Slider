@@ -34,6 +34,8 @@ The host creates `$profile:VoiceSliderServer.json` on first mission start. Edit 
 | `HUD` | Hides Slider's adjustment display. |
 | `RealisticVehicleLoss` | Softens the calculated cabin loss for handhelds. The default uses the full enclosure estimate. See [vehicle loss setting](RADIO-PROPAGATION.md#vehicle-loss-setting). |
 
+`RadioHardwareReportsPerSecond` sets the host's sustained equipment update budget **per listener** across receiving dials. It defaults to 48, including when omitted, and clamps to 16–48. An initial press can use saved credit. Leave it at 48 unless live network measurements justify fewer updates. This setting affects [distant motion and first reports](RADIO-PROPAGATION.md#distant-listeners). It sets no voice count and leaves half duplex and co-channel capture unchanged.
+
 `RadioBackgroundBatchesPerSecond` is a server-only integer, default 64, clamped to 16–256. It limits relay dispatches across **all** channels before native radio delivery. Use `RadioBackgroundSounds: false` to disable them. Existing JSON files do not get new keys automatically. Missing keys use defaults.
 
 `RadioDeliveryMetres` is a server-only cap on radio delivery distance. Zero (default) covers the map. See [delivery coverage](RADIO-PROPAGATION.md#delivery-coverage-check).

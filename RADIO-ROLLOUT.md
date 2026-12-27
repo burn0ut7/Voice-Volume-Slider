@@ -25,10 +25,10 @@ Use this checklist to take Slider from the research branch into a match. [Archit
 
 - [x] [Verify startup](RADIO-EXPERIMENTS.md#release-defaults) with an older profile, including a previously enabled readout. Confirm silent diagnostics and both recorder formats. Keep test scripts and recordings outside the addon.
 - [ ] Inspect the deployment host’s `$profile:VoiceSliderServer.json`. New profiles and older files that omit `RadioBenchmarkSeconds` use 10 seconds. A saved `0` still opts out. If needed, set the value to `10` and restart the mission. Leave personal profiles alone.
-- [ ] After two intervals with players controlling characters, verify fresh `RadioServerV5.csv` and `RadioClientsV4.csv` rows on the **host**. Compare player coverage, rejected reports and session timestamps. Rotate both files together between missions. Limit access to the logs, which contain session-local player numbers.
+- [ ] After two intervals with players controlling characters, verify fresh `RadioServerV6.csv` and `RadioClientsV4.csv` rows on the **host**. Compare player coverage, rejected reports and session timestamps. Rotate both files together between missions. Limit access to the logs, which contain session-local player numbers.
 - [ ] Start with two speaking players and an independent listener. Check a clean call, then interrupt and reverse the leader. Include a listener outside body replication. Test native mute, different keys, one half-duplex set and an independent second set before opening the exercise to everyone.
 
-**Highest risks.** Overlapping distant voices share a return. Individual attenuation can fail or a locally blocked voice can come through. Use native mute to block a player. The 16 equipment reports allowed per listener per second can repeatedly favor the same senders. Check missed updates and bandwidth together. A [synthetic replay](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) saw one 15 ms update at 32 senders. Acquiring all 48 paths took up to 624 ms. Measure first-word delay separately.
+**Highest risks.** Overlapping distant voices share a return. Individual attenuation can fail or a locally blocked voice can come through. Use native mute to block a player. The [new scheduler](RADIO-EXPERIMENTS.md#first-reports-and-crowded-receivers) prioritizes first reports. Check the live bandwidth and first words when several nets key up together. The earlier 15 ms peer outlier at 32 senders remains open.
 
 A checked item covers only the scope written on that line. A template can be a parent or a livery. A scripted radio message can verify delivery without exercising voice encoding.
 
@@ -59,7 +59,7 @@ A checked item covers only the scope written on that line. A template can be a p
 | Owner | Controls | Check |
 | --- | --- | --- |
 | Server | Transmission range ceiling, receiver path detail, terrain loss, cabin and fading realism, squelch assist, reflection, interference, crowding, duplex | Two peers with different old preferences must use the same policy, including after joining late. |
-| Server | Rack, intercom, exterior cable, speaker and background event availability and budget, optional third-party matching, Babel and permitted controls | Reject an unauthorized request at the owner. UI visibility alone never grants access. |
+| Server | Rack, intercom, exterior cable, speaker availability, equipment and background event budgets, optional third-party matching, Babel and permitted controls | Reject an unauthorized request at the owner. UI visibility alone never grants access. |
 | Physical set | Tuning, power, output steps, antenna, decoder and panel switch/level | Operators see the same state. Changing an ear or headset level leaves it unchanged. |
 | Listener | Allowed local levels, ear, confirmation tones and display preferences | A personal setting cannot open a closed link, change the sampled terrain, select a clearer decoder or cancel another user’s transmission. |
 | Workbench | A/B models, path lines, signal diagnostics and bypass | Laboratory overrides stay out of ordinary retail reception. Run performance comparisons with no listening preview active. |
@@ -73,7 +73,8 @@ Use [server controls](VOICE-ROUTING.md#server-feature-switches) and [the recorde
 - [x] Recheck the [previously failing 17-caller block](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) with independent offer and receiver counts on all three listeners. Confirm every route reaches capture and the idle block clears.
 - [x] Profile 0–48 synthetic callers with synchronized and staggered inputs in both orders. See [timings and limits](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load).
 - [ ] Investigate the 15 ms update at 32 senders, slow acquisition of a new collision and overdue refreshes. Validate the first word and the previously active links together.
-- [ ] Reproduce the 16/s equipment return limit at a real listener. Measure delivery and bandwidth before changing policy. Include independent dials, missing positions and a mobile sender.
+- [x] Reproduce the old per-listener limit with 48 powered stock sets. Separate silent radio delivery, hardware admission and simulated receiver callbacks.
+- [ ] Run the final start-credit and refresh policy with Peer Tool and on the deployment server. Leave `RadioHardwareReportsPerSecond` at 48 first. Compare first reports attempted and refused, repeat pacing, actual bytes, and time to first intelligible word. Include multiple dials, a 16-to-48 late burst, a missing position and a moving sender. Test routine one- and two-caller exchanges first.
 - [x] Decode the host and two-peer CSV windows and check delivery of all three host path-detail settings.
 - [x] Compare the same receiver workload with the [recorder off and on](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load). Validate the final partial server window, per-player coverage, remote connection samples, same-frame peak breakdowns and no rejected reports.
 - [ ] Repeat with two real transmitters and a third listener, then a representative full server. Include idle, normal traffic, a busy command net, many enemy listeners, a convoy with panels, a helicopter, late joins, low frame rate and packet loss. Capture server and client frame distributions, audio thread, bandwidth, delivery delay, speech dropouts and first-word loss. Measure native costs outside the script recorder.

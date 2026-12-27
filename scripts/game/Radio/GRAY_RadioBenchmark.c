@@ -4,6 +4,7 @@ class GRAY_RadioWindow
 {
 	static GRAY_RadioWindow Active;
 	int Senders, Reports, Forwarded, Limited;
+	int HardwarePaced, HardwarePeak, HardwareStarts, HardwareStartLimited;
 	int Cached, Solved, Updates, Clears;
 	int Deferred, Merged, Cancelled, Expired, Dropped;
 	int PeakDepth, PeakAge, Late;
@@ -137,11 +138,12 @@ class GRAY_RadioBenchmark
 		+ "worst_frame_ms,worst_frame_radio_ms,slow_frames,slow_radio_frames,talk_frames,talk_ms,quiet_frames,quiet_ms,"
 		+ "vehicle_loss_full,fading_full,squelch_assist,ground_reflection,crowding,full_duplex,terrain_share,path_detail,"
 		+ "speaker_ticks,peak_listeners,speaker_starts,speaker_ms,speaker_hardware,speaker_relays,speaker_rivals,speaker_seeds,speaker_checks,"
-		+ "peak_dispatch_ms,peak_drain_ms,peak_relay_ms,peak_speaker_ms,client_reports_rejected";
+		+ "peak_dispatch_ms,peak_drain_ms,peak_relay_ms,peak_speaker_ms,client_reports_rejected,"
+		+ "hardware_cap,hardware_peak,hardware_paced,hardware_starts,hardware_start_limited";
 	// A server frame this long is a visible hitch.
 	static const int SLOW_MS = 50;
 	protected static const int CLIENTS = 128;
-	protected string m_sFile = "$profile:RadioServerV5.csv";
+	protected string m_sFile = "$profile:RadioServerV6.csv";
 	protected string m_sPolicy;
 	protected string m_sClients = "$profile:RadioClientsV4.csv";
 	protected ref array<string> m_aRows = {};
@@ -321,10 +323,12 @@ class GRAY_RadioBenchmark
 			row += string.Format(",%1,%2,%3,%4", m_Window.SpeakerRelays, m_Window.SpeakerRivals, m_Window.SpeakerSeeds, m_Window.SpeakerChecks);
 			row += string.Format(",%1,%2,%3,%4,%5", m_Window.PeakDispatch, m_Window.PeakDrain, m_Window.PeakRelay,
 				m_Window.PeakSpeaker, m_Window.ClientRejected);
+			row += string.Format(",%1,%2,%3,%4,%5", GRAY_Features.ServerHardwareLimit, m_Window.HardwarePeak,
+				m_Window.HardwarePaced, m_Window.HardwareStarts, m_Window.HardwareStartLimited);
 			if (!Append(m_sFile, HEADER, row))
 			{
 				Detach();
-				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV5.csv. Recording stopped for this mission.");
+				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV6.csv. Recording stopped for this mission.");
 				return;
 			}
 		}

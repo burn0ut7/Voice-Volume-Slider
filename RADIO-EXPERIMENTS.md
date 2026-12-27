@@ -2,6 +2,33 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### First reports and crowded receivers
+
+27 December 2026. Slider Dev on Everon in a private Workbench scene with one listener. No microphones or remote peers. The host used powered stock PRC-68 radios at 46 MHz, one test identity per set. The receiver got distinct, authorized test callbacks at 40 per second per identity. Moving cases reused 16 dry paths. Capture time ends when the receiver recognizes the expected carrier and competitors. It cannot establish first-word audibility.
+
+**Where the old limit applied.** At `ef9637f` the engine delivered all 240 silent transmissions from 48 sets in five waves. Slider forwarded 64 equipment reports from the same 16 senders. A wave landing just short of a second could miss a slot. The separate [three-listener transport check](#stock-radios-and-listener-load) also reached 48 radios. Neither test establishes an engine limit on live voices.
+
+**Workbench results before adding start credit.** Each row combines native hardware delivery with synthetic callbacks.
+
+| Callers | Report period | Reports accepted | Callbacks processed | First complete capture | Peak slider update |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 | 500 ms | 80/80 | 1,600/1,600 | 29 ms | 1 ms |
+| 20 | 500 ms | 160/160 | 3,200/3,200 | 30 ms | 1 ms |
+| 20 | 750 ms | 140/140 | 4,000/4,000 | 40 ms | 1 ms |
+| 48 | 1,000 ms | 240/288 | 11,520/11,520 | 33 ms | 1 ms |
+
+All four runs admitted every sender in the first wave. There were no overdue callbacks, expired fixes or receiver fallbacks. Peaks exclude input, transport, native decoding and audio-thread work. Timer resolution was 1 ms. This host often ran above 350 frames/s. Do not project live FPS from these runs.
+
+**Slower receivers.** The fixture restricted receiver update opportunities only. At 33 and 50 ms intervals the first scheduling attempt took 699 and 1,306 ms for 48 paths. The 50 ms run had 177 late callbacks. Prioritizing first measurements reduced the next runs to 404 and 406 ms with no late callbacks. A later 50 ms repeat took 556 ms. One path was 1,448 ms past its refresh time. The final refresh budget accounts for the elapsed control interval. In a separate trial a missing first position supplied after 525 ms recovered at 533 ms.
+
+**Motion.** A 1,400-check engine sweep verified the first fix, bounded extrapolation, turns and teleports. After two matching fixes, the worst projection error through 62 m/s at 1.5 s fell from 15.5 m to less than 1 mm for straight constant-speed motion. Test braking, bends, water and replication changes in live play. A separate 12,288-point comparison found no measurable saving from an alternate fading calculation. The original remains.
+
+**Late arrivals.** With 16 sets reporting every 500 ms, 32 more keyed together. A rigid rolling ceiling delayed first reports. Full capture took 1,063 ms after the join and the receiver logged ten fallback controls. The final host lets a new press spend saved credit. A missed sender has priority on a subsequent valid offer. No old packet is queued.
+
+**Final verification scope.** The final scripts compiled. The last Play restart was unavailable. Offline replay reproduced seven earlier in-engine admission checks. In an idealized six-second late-join sequence, first reports passed for 48 instead of 32 identities. Total forwards stayed at 240 with a rolling peak of 64. All 48 starts passed across 1,248 additional arrival schedules, with up to 80 forwards in a trailing second. With up to 28 ms jitter all 83,536 offers across the 2, 10, 16 and 20 sender runs passed. At 48, repeats were paced and no gap reached the 2.5 s expiry. Above 48, every sender eventually received a turn in those runs, but some gaps exceeded 2.5 s. Another 1,320 offline ordering checks used fixed path costs across three detail modes. They do not measure CPU time.
+
+**Open.** Repeat the late join and slow-frame cases in the final build. Begin with one caller and two radios stepping on each other, then busy simultaneous nets. Compare first words, `hardware_start_limited`, `hardware_paced`, late callbacks, fallback, bandwidth and peak frame attribution. The [15 ms peer spike](#stock-radios-and-listener-load) remains unresolved. Workbench wrote the 69-column `RadioServerV6.csv` and 43-column `RadioClientsV4.csv` layouts. See [live recorder](RADIO-PROPAGATION.md#live-server-benchmark) and [rollout](RADIO-ROLLOUT.md).
+
 ### Release defaults
 
 27 December 2026, Reforger 1.9.0.42, `5f9adc9`. A private, solo Workbench scene loaded Reforger and Slider Dev. The current server profile lacked the recorder key. The older listener profile requested the signal display. Gameplay used equipment and three ridges. Both recorder sides started at 10 s. All 15 checked diagnostic switches and actions were idle, the world trace was hidden and the readout had no canvas. The native-resolution capture showed no Slider debug overlay. Switching Signal quality on created the waiting display. Switching it off released the canvas. Both preference files retained their original hashes.
@@ -75,7 +102,7 @@ All 172,080 synchronized and 171,832 staggered callbacks reached their handlers.
 
 At 48 staggered senders the peers spent 35.65 ms/s on the measured script work. The receiver used 21.61 ms/s including 11.66 for motion and 7.29 for sampling. Packet and equipment input took 11.16 ms/s. Other mixer work took 2.87 ms/s. Nested timings must not be added twice. The separate Script Profiler overlay also identified motion and path measurement. A mid-call arrival run reached 32 identities with up to 657 ms for full capture and an existing route up to 932 ms past its refresh due time. The profiler mode changed during that run. Use those observations to target a repeat, and exclude that run from FPS estimates. Acquisition of all paths is distinct from measured speech onset.
 
-**Hardware report contention.** The existing server allowance is 16 equipment returns per listener per rolling second. In a local 20 s admission test with 48 stable, synchronized sources reporting once per second, only 16 distinct sources ever passed, 320 of 960 offers. A separate bounded prototype admitted 48 of 48, 960 of 960. This check used the admission objects without sending network traffic. It does not demonstrate that higher fan-out is affordable. The replay above injected hardware reports locally and cannot test this limiter. Watch `hardware_limited`, late paths, missing positions and actual network traffic before changing the ceiling. No change to the shipped policy in this pass.
+**Hardware report contention.** Before [the scheduling revision](#first-reports-and-crowded-receivers), the server allowance was 16 equipment returns per listener per rolling second. In a local 20 s admission test with 48 stable, synchronized sources reporting once per second, only 16 distinct sources ever passed, 320 of 960 offers. A separate bounded prototype admitted 48 of 48, 960 of 960. This check used the admission objects without sending network traffic. It does not demonstrate that higher fan-out is affordable. The replay above injected hardware reports locally and cannot test this limiter. This earlier pass left the policy unchanged.
 
 **Earlier recorder, server V4 and listener V3.** Two clients issued 24 validated equipment reports. The host forwarded 48 copies with 18 cache hits and six fresh solves. Eight server windows and 21 listener windows decoded with the 59-column server and 38-column listener schemas. Three milliseconds of dispatch over 2,147 frames, 1 ms peak, no limited or dropped work. This small run verifies accounting and replication of the three detail modes. It does not establish recorder overhead under network voice.
 

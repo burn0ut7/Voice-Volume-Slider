@@ -36,6 +36,8 @@ class GRAY_Features
 	static const int DEFAULT_BENCHMARK_SECONDS = 10;
 	static const string FILE = "$profile:VoiceSliderServer.json";
 	static int BenchmarkSeconds;
+	// Per listener, enforced by the host only. Does not affect voice or background event budgets.
+	static int ServerHardwareLimit = GRAY_HardwareBudget.DEFAULT_LIMIT;
 	// Read by the server only. Clients get the replicated copy.
 	static float ServerTerrainLoss = 1;
 	static int ServerPathDetail = DEFAULT_PATH_DETAIL;
@@ -112,6 +114,7 @@ class GRAY_Features
 		GRAY_RivalMessage.Enabled = (DEFAULT_OFF & RADIO_INTERFERENCE) == 0;
 		GRAY_RivalMessage.Crowding = (DEFAULT_OFF & RADIO_CROWDING) == 0;
 		BenchmarkSeconds = DEFAULT_BENCHMARK_SECONDS;
+		ServerHardwareLimit = GRAY_HardwareBudget.DEFAULT_LIMIT;
 		ServerTerrainLoss = 1;
 		ServerPathDetail = DEFAULT_PATH_DETAIL;
 		if (!FileIO.FileExists(path))
@@ -124,6 +127,7 @@ class GRAY_Features
 			defaults.WriteValue("RadioTerrainLoss", 1.0);
 			defaults.WriteValue("RadioPathDetail", DEFAULT_PATH_DETAIL);
 			defaults.WriteValue("RadioBenchmarkSeconds", DEFAULT_BENCHMARK_SECONDS);
+			defaults.WriteValue("RadioHardwareReportsPerSecond", GRAY_HardwareBudget.DEFAULT_LIMIT);
 			if (!defaults.SaveToFile(path))
 				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using defaults.");
 			return DEFAULT_OFF;
@@ -147,6 +151,9 @@ class GRAY_Features
 		int seconds;
 		if (json.ReadValue("RadioBenchmarkSeconds", seconds))
 			BenchmarkSeconds = seconds;
+		int hardwareLimit;
+		if (json.ReadValue("RadioHardwareReportsPerSecond", hardwareLimit))
+			ServerHardwareLimit = Math.ClampInt(hardwareLimit, GRAY_HardwareBudget.MIN_LIMIT, GRAY_HardwareBudget.DEFAULT_LIMIT);
 		int detail;
 		if (json.ReadValue("RadioPathDetail", detail) && detail >= 0 && detail <= 2)
 			ServerPathDetail = detail;

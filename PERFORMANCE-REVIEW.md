@@ -2,7 +2,7 @@
 
 **26 December 2026 · VoiceVolumeSliderDev · Review only**
 
-**27 December follow-up.** [Measured listener results](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) and [release gates](RADIO-ROLLOUT.md) supersede the original planning estimates. The [current recorder](RADIO-PROPAGATION.md#live-server-benchmark) writes server V5 and listener V4 every 10 seconds by default. Detailed overlays start off. The older experiments below retain their original conditions.
+**27 December follow-up.** [Measured listener results](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) and [release gates](RADIO-ROLLOUT.md) supersede the original planning estimates. The [current recorder](RADIO-PROPAGATION.md#live-server-benchmark) writes server V6 and listener V4 every 10 seconds by default. Detailed overlays start off. See [current equipment scheduling](RADIO-EXPERIMENTS.md#first-reports-and-crowded-receivers) for the revised budget. The older experiments below retain their original conditions.
 
 [Server and client trade-offs](#where-the-work-should-run) · [Findings](#part-1--performance-findings) · [Test plan](#part-2--tests-and-logging) · [Comparison scorecard](#scorecard-for-each-alternative) · [Existing logs](#what-to-collect-now) · [Decision criteria](#how-to-judge-the-results)
 
@@ -273,7 +273,7 @@ These sources exist in the reviewed code. Use them in a future session before re
 
 | Source | Exact evidence | Interpretation limits |
 | --- | --- | --- |
-| Host `$profile:RadioServerV5.csv` | [RadioBenchmark](scripts/game/Radio/GRAY_RadioBenchmark.c) exports 64 columns. Check the peak breakdown for dispatch, queue drain, relays and speakers on the same frame. | An equipment report is distinct from a voice packet. A window can contain multiple successive callers. |
+| Host `$profile:RadioServerV6.csv` | [RadioBenchmark](scripts/game/Radio/GRAY_RadioBenchmark.c) exports 69 columns. Separate paced repeats from refused starts. Check the peak breakdown for dispatch, queue drain, relays and speakers on the same frame. | An equipment report is distinct from a voice packet. A window can contain multiple successive callers. |
 | Host `$profile:RadioClientsV4.csv` | [ClientWindow](scripts/game/Radio/GRAY_ClientWindow.c) sends 38 values. The host adds session, receipt time, listener number, RTT and loss for a total of 43 columns. | Keep the receiver, mix, callback and readout costs for one peak together. The host listener has no remote transport sample. |
 | Host `console.log` | Search for `[VoiceSlider] speakers`. Keep `elapsed_ms`, `ticks`, `peak_listeners`, `starts`, `scheduling_ms`, `hardware`, `relays`, `rivals`, `seeds`, `checks`. | This is an interval summary when recording and relevant work occurred. Periodic speaker timing contributes to `peak_work_ms` but is separate from the three CSV timing sums. Key-down selection is inside dispatch. Speaker traffic is a subset. Starts need not indicate readiness. |
 | All participating machines' `console.log` | Preserve time zone, session, roles, build/load order and relevant warnings with surrounding lines. Also keep `GRAY radio cover:` and, if exported on a server, `GRAY radio interference:`. | A listen host can label listener warnings as server. Survey completion gives a state, not duration. The interference diagnostic can be cumulative. Preserve the full local original and share only redacted excerpts. |

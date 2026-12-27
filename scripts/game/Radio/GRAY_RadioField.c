@@ -117,6 +117,7 @@ class GRAY_FieldLink
 	float TxAGL;
 	float RxAGL;
 	float HeightGain;
+	static const int REFRESH_MS = 250;
 	int Detail = 1;
 	int Limit = 128;
 	float TunedMHz;
@@ -177,7 +178,7 @@ class GRAY_FieldLink
 		Remote = false;
 		SampleAge = 0;
 		Measures++;
-		Due = now + 250;
+		Due = now + REFRESH_MS;
 		Limit = 128;
 		if (Detail == 0)
 		{
@@ -426,11 +427,13 @@ class GRAY_FieldLink
 
 class GRAY_RadioField
 {
-	// A native delivery creates a route. Limit expensive work per control
-	// independently from the number of authorized callers on the network.
-	// Bound first-packet latency without multiplying normal refresh work.
-	// At most four new paths and no new start after the first elapsed ms.
-	static const int ACQUIRE_PATHS = 4;
+	// Up to eight *new* paths in one frame, always stop after the first
+	// elapsed millisecond. Retain four rows after the channel goes quiet.
+	static const int ACQUIRE_PATHS = 8;
+	protected static const int RETAIN_LINKS = 4;
+	protected static const int MAX_REFRESH = 3;
+	protected static const int PRIORITY_METRES = 300;
+	protected static const int PRIORITY_LOAD = GRAY_FieldLink.REFRESH_MS / GRAY_RadioResponse.STEP;
 	// A route can remain ambiguous after a particular voice has gone quiet.
 	static const int RELEASE_MS = 70;
 	static const int ROUTE_MS = 150;
@@ -447,6 +450,8 @@ class GRAY_RadioField
 	protected float m_Next;
 	protected float m_Tick;
 	protected int m_Cursor;
+	protected int m_iFirstPath, m_iPriority;
+	protected bool m_bBacklog;
 	protected bool m_On;
 	protected bool m_Quiet;
 	protected bool m_Error;
@@ -778,7 +783,7 @@ class GRAY_RadioField
 	protected void Reclaim(float now)
 	{
 		m_fReclaimAt = now + GRAY_HardwareHint.LIFE;
-		for (int i = Links.Count() - 1; i >= 0 && Links.Count() > ACQUIRE_PATHS; i--)
+		for (int i = Links.Count() - 1; i >= 0 && Links.Count() > RETAIN_LINKS; i--)
 		{
 			GRAY_FieldLink old = Links[i];
 			if (now - old.Last < GRAY_HardwareHint.LIFE)
@@ -806,7 +811,7 @@ class GRAY_RadioField
 		m_LastPacket = now;
 		if (m_bWired)
 			Clear();
-		if (now >= m_fReclaimAt && Links.Count() > ACQUIRE_PATHS)
+		if (now >= m_fReclaimAt && Links.Count() > RETAIN_LINKS)
 			Reclaim(now);
 		GRAY_FieldLink entry;
 		GRAY_FieldLink active;
@@ -956,6 +961,109 @@ class GRAY_RadioField
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A cold path uses exactly the normal link budget and terrain solver. Spend
+	// otherwise idle frames finishing a burst without advancing audio or capture.
+	protected void Acquire(IEntity body, float now, int window, int detail, int used, int started)
+	{
+		m_bBacklog = false;
+		int count = Links.Count();
+		for (int i = 0; i < count; i++)
+		{
+			if (m_iFirstPath >= count)
+				m_iFirstPath = 0;
+			GRAY_FieldLink row = Links[m_iFirstPath];
+			m_iFirstPath++;
+			if (row.Ready || row.Due != 0 || now - row.Last >= window)
+				continue;
+			if (used && (used >= ACQUIRE_PATHS || System.GetTickCount(started) > 0))
+			{
+				m_iFirstPath--;
+				m_bBacklog = true;
+				return;
+			}
+			row.Detail = detail;
+			IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
+			MeasureLink(row, tx, body, HintFor(row, now), now);
+			used++;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool RefreshLink(GRAY_FieldLink row, IEntity body, float now)
+	{
+		IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
+		GRAY_HardwareHint hardware = HintFor(row, now);
+		if (now < row.Due)
+		{
+			// Fast movers can spend the same early refresh budget on either side
+			// of body replication. A fresh body always supersedes the estimate.
+			if (!body || (!tx && !hardware))
+				return false;
+			vector origin;
+			if (tx && row.TxMount)
+				origin = row.TxMount.GetOrigin();
+			else if (tx)
+				origin = tx.GetOrigin();
+			else
+				origin = hardware.Predict(now);
+			vector listener = body.GetOrigin();
+			if (row.RxMount)
+				listener = row.RxMount.GetOrigin();
+			if (row.Ready && row.Remote == (tx == null) && vector.DistanceSq(origin, row.LastTx) < 36 && vector.DistanceSq(listener, row.LastRx) < 36)
+				return false;
+		}
+		MeasureLink(row, tx, body, hardware, now);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A dedicated cursor protects the current carrier and nearby changes. A
+	// six-metre move is at least 2% of a 300 m link. Neither distance nor
+	// priority changes power, reception eligibility or the terrain detail.
+	protected bool Priority(GRAY_FieldLink row)
+	{
+		if (row == m_Owner || row.Due == 0 || !row.Ready || row.Separation <= PRIORITY_METRES)
+			return true;
+		if (m_Owner && row.Reception.Signal >= m_Owner.Reception.Signal - GRAY_RadioCapture.WINDOW_DB)
+			return true;
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int RefreshPaths(IEntity body, float now, int window, int detail, float early, bool priority, int budget, int started)
+	{
+		int cursor = m_Cursor;
+		if (priority)
+			cursor = m_iPriority;
+		int used;
+		int count = Links.Count();
+		for (int i = 0; i < count; i++)
+		{
+			cursor = (cursor + 1) % count;
+			GRAY_FieldLink row = Links[cursor];
+			if (now - row.Last >= window || (!row.Ready && row.Due == 0))
+				continue;
+			if (row.Detail != detail)
+			{
+				row.Detail = detail;
+				row.Due = 0;
+			}
+			if (now < row.Due - early || (priority && !Priority(row)))
+				continue;
+			if (!RefreshLink(row, body, now))
+				continue;
+			used++;
+			if (used >= budget || System.GetTickCount(started) > 0)
+				break;
+		}
+		if (priority)
+			m_iPriority = cursor;
+		else
+			m_Cursor = cursor;
+		return used;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Sample(IEntity body, float now, int window = ROUTE_MS)
 	{
 		int detail = PathDetail();
@@ -964,52 +1072,32 @@ class GRAY_RadioField
 			early = 300;
 		else if (detail == 2)
 			early = 100;
-
-		int acquired, start;
-		for (int i = 0; i < Links.Count(); i++)
+		int started = System.GetTickCount();
+		if (m_bBacklog)
 		{
-			m_Cursor = (m_Cursor + 1) % Links.Count();
-			GRAY_FieldLink row = Links[m_Cursor];
-			if (row.Detail != detail)
+			// The bus waits for its first complete capture. Until then, do
+			// not spend the start budget measuring the same path twice.
+			int used;
+			if (m_On && m_Owner && now - m_Owner.Last < window && now >= m_Owner.Due)
 			{
-				row.Detail = detail;
-				row.Due = 0;
+				m_Owner.Detail = detail;
+				if (RefreshLink(m_Owner, body, now))
+					used++;
 			}
-			if (now - row.Last >= window || now < row.Due - early)
-				continue;
-			bool fresh = !row.Ready && row.Due == 0;
-			if (acquired && !fresh)
-				continue;
-			IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
-			GRAY_HardwareHint hardware = HintFor(row, now);
-			if (now < row.Due)
-			{
-				// Fast movers can spend the same early refresh budget on either side
-				// of body replication. A fresh body always supersedes the estimate.
-				if (!body || (!tx && !hardware))
-					continue;
-				vector origin;
-				if (tx && row.TxMount)
-					origin = row.TxMount.GetOrigin();
-				else if (tx)
-					origin = tx.GetOrigin();
-				else
-					origin = hardware.Predict(now);
-				vector listener = body.GetOrigin();
-				if (row.RxMount)
-					listener = row.RxMount.GetOrigin();
-				if (row.Ready && row.Remote == (tx == null) && vector.DistanceSq(origin, row.LastTx) < 36 && vector.DistanceSq(listener, row.LastRx) < 36)
-					continue;
-			}
-			if (fresh && !acquired)
-				start = System.GetTickCount();
-			MeasureLink(row, tx, body, hardware, now);
-			if (!fresh)
-				break;
-			acquired++;
-			if (acquired >= ACQUIRE_PATHS || System.GetTickCount(start) > 0)
-				break;
+			Acquire(body, now, window, detail, used, started);
+			return;
 		}
+
+		// Revisit all routes twice per prediction horizon. Reserve an
+		// extra turn for a nearby or competing signal on crowded dials.
+		float step = GRAY_RadioResponse.STEP;
+		if (m_On && Meter.Active > PRIORITY_LOAD)
+			step = Math.Max(step, now - m_Tick);
+		int turns = Math.Ceil(Meter.Active * (2 * step / GRAY_HardwareHint.HORIZON));
+		turns = Math.ClampInt(turns, 1, MAX_REFRESH);
+		int refreshed = RefreshPaths(body, now, window, detail, early, false, turns, started);
+		if (refreshed == turns && Meter.Active > PRIORITY_LOAD && System.GetTickCount(started) == 0)
+			RefreshPaths(body, now, window, detail, early, true, 1, started);
 	}
 
 	// Per-body RF rejection is meaningful only on this receiver, on this
@@ -1172,7 +1260,7 @@ class GRAY_RadioField
 	//------------------------------------------------------------------------------------------------
 	bool ControlDue(float now)
 	{
-		return Busy && !m_Error && now >= m_Next;
+		return Busy && !m_Error && (now >= m_Next || m_bBacklog);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1180,8 +1268,16 @@ class GRAY_RadioField
 	{
 		if (!ControlDue(now))
 			return;
-		m_Next = now + GRAY_RadioResponse.STEP;
 		int start = System.GetTickCount();
+		m_bBacklog = false;
+		if (now < m_Next)
+		{
+			if (body && now - m_LastPacket < RELEASE_MS && now >= m_Plain)
+				Acquire(body, now, m_iVoiceWindow, PathDetail(), 0, start);
+			Meter.Work(start);
+			return;
+		}
+		m_Next = now + GRAY_RadioResponse.STEP;
 #ifdef ENABLE_DIAG
 		int before = Meter.Controls;
 #endif
@@ -1340,6 +1436,8 @@ class GRAY_RadioField
 			if (age >= m_iVoiceWindow)
 				continue;
 			active++;
+			if (!row.Ready && row.Due == 0)
+				m_bBacklog = true;
 			if (!best)
 				best = row;
 		}
@@ -1359,6 +1457,8 @@ class GRAY_RadioField
 			{
 				if (now >= skipped.Due)
 					skipped.Ready = false;
+				if (skipped.Due == 0 && now - skipped.Last < ROUTE_MS)
+					m_bBacklog = true;
 			}
 			// Keep intercom open. Other mixed routes still need
 			// their individual levels for the dead-call gate.
@@ -1367,6 +1467,8 @@ class GRAY_RadioField
 				Sample(body, now);
 				Embellish(body, now);
 			}
+			else
+				m_bBacklog = false;
 			if (now < m_Plain || !Dead(now, digital))
 				Clear();
 			else
