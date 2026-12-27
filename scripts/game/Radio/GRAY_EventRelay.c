@@ -463,7 +463,7 @@ class GRAY_EventReturn
 		else
 			body.GetWorldTransform(mat);
 		AudioSystem.PlayEventInitialize(catalog.Files[i]);
-		array<string> names = {"RelayEventGain", "GRAY_ReturnLeft", "GRAY_ReturnRight", "GRAY_MicOverload"};
+		array<string> names = {"RelayEventGain"};
 		// Vary each playback once, before receiver settings and ear routing.
 		// Even consecutive impacts at the same encoded peak can sound different.
 		float overload = MicOverload(step) * Math.RandomFloat(0.88, 1.0);
@@ -488,25 +488,39 @@ class GRAY_EventReturn
 			amplitude *= 1.0 + 0.45 * Math.Clamp((step - 32.0) / 31.0, 0.0, 1.0);
 
 		// Speaker pan can exceed unity near a loud box. The per-ear signal
-		// only accepts 0..1, so put the common boost on the power port.
+		// only accepts 0..1, so put the common boost on the main level.
 		float peak = Math.Max(1, Math.Max(left, right));
 		if (peak > 1)
 		{
 			left /= peak;
 			right /= peak;
 		}
-		// Limit the source, never the player's selected gain. The bus takes power.
+		// The event bus takes linear amplitude. Limit only the source.
 		float eventGain = Math.Min(amplitude, 0.96) * RETURN_GAIN * receiverGain * Gray_VoiceSlider.EarGain(Ear) * peak;
-		eventGain *= eventGain;
 		if (Ear == GRAY_EarRouting.RIGHT)
 			left = 0;
 		if (Ear == GRAY_EarRouting.LEFT)
 			right = 0;
-		array<float> values = {eventGain, left, right, overload};
+		array<float> values = {eventGain};
 		if (i < GRAY_EventCatalog.BUILTIN_COUNT)
 		{
-			eventGain *= Receiver.Append(names, values);
+			eventGain *= Receiver.Prepare(left, right, overload);
+			if (eventGain <= 0)
+			{
+				Drop(key);
+				return;
+			}
 			values[0] = eventGain;
+		}
+		else
+		{
+			// Companion audio projects still own their original signal pins.
+			names.Insert("GRAY_ReturnLeft");
+			names.Insert("GRAY_ReturnRight");
+			names.Insert("GRAY_MicOverload");
+			values.Insert(left);
+			values.Insert(right);
+			values.Insert(overload);
 		}
 		if (motor && catalog.Files[i] == GRAY_MotorSounds.FILE)
 		{

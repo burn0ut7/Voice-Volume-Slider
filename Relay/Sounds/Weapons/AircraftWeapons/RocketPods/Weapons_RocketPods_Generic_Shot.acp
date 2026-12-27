@@ -1,86 +1,154 @@
 AudioClass {
- signals {
-  SignalClass "1910030" {
-   id 1910030
-   name "Radio receiver"
-   res "{CB49AE0DFC90F9B9}Relay/Receiver.sig"
-   inputsport {
-    1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18
-   }
-   outputsport {
-    19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36
-   }
-   inputvalues {
-    0.74 230 0.45 5 0.25 0.9 0 0 0 75 0.90 3050 0.25 420 1.02 0 2850 0.72
-   }
-   inputvaluesmin {
-    0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
-   }
-   inputvaluesmax {
-    1 1200 1 18 1 1 1 1 1 100 1 5000 1 2000 3 1 6000 3
-   }
-   path "{CB49AE0DFC90F9B9}Relay/Receiver.sig"
+ vars {
+  VariableClass "2252830" {
+   id 2252830
+   name "GRAY_ReturnLowCut"
+   version 5
+   varName "GRAY_ReturnLowCut"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
   }
-  SignalClass "1910029" {
-   id 1910029
-   name "GRAY_MicOverload"
-   res "{71AF204CDA0E892D}sounds/VON/GRAY_MicOverload.sig"
-   inputsport {
-    3
-   }
-   outputsport {
-    4
-   }
-   inputvalues {
-    0
-   }
-   inputvaluesmin {
-    0
-   }
-   inputvaluesmax {
-    1
-   }
+  VariableClass "2253854" {
+   id 2253854
+   name "GRAY_ReturnMicHz"
+   version 5
+   varName "GRAY_ReturnMicHz"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
   }
-  SignalClass "1810221" {
-   id 1810221
+  VariableClass "2254878" {
+   id 2254878
+   name "GRAY_ReturnEmphasis"
+   version 5
+   varName "GRAY_ReturnEmphasis"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2255902" {
+   id 2255902
+   name "GRAY_ReturnRiseDb"
+   version 5
+   varName "GRAY_ReturnRiseDb"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2256926" {
+   id 2256926
+   name "GRAY_ReturnMic"
+   version 5
+   varName "GRAY_ReturnMic"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2257950" {
+   id 2257950
+   name "GRAY_ReturnLimit"
+   version 5
+   varName "GRAY_ReturnLimit"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2258974" {
+   id 2258974
+   name "GRAY_ReturnGrain"
+   version 5
+   varName "GRAY_ReturnGrain"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2259998" {
+   id 2259998
+   name "GRAY_ReturnSmear"
+   version 5
+   varName "GRAY_ReturnSmear"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2261022" {
+   id 2261022
+   name "GRAY_ReturnRoughness"
+   version 5
+   varName "GRAY_ReturnRoughness"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2262046" {
+   id 2262046
+   name "GRAY_ReturnBeatHz"
+   version 5
+   varName "GRAY_ReturnBeatHz"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2263070" {
+   id 2263070
+   name "GRAY_ReturnPost"
+   version 5
+   varName "GRAY_ReturnPost"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2264094" {
+   id 2264094
+   name "GRAY_ReturnSpeechHz"
+   version 5
+   varName "GRAY_ReturnSpeechHz"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2265118" {
+   id 2265118
+   name "GRAY_ReturnDeemphasis"
+   version 5
+   varName "GRAY_ReturnDeemphasis"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2266142" {
+   id 2266142
+   name "GRAY_ReturnHP"
+   version 5
+   varName "GRAY_ReturnHP"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2267166" {
+   id 2267166
+   name "GRAY_ReturnHPQ"
+   version 5
+   varName "GRAY_ReturnHPQ"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2268190" {
+   id 2268190
+   name "GRAY_ReturnClip"
+   version 5
+   varName "GRAY_ReturnClip"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2269214" {
+   id 2269214
+   name "GRAY_ReturnLP"
+   version 5
+   varName "GRAY_ReturnLP"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2270238" {
+   id 2270238
+   name "GRAY_ReturnLPQ"
+   version 5
+   varName "GRAY_ReturnLPQ"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2271262" {
+   id 2271262
    name "GRAY_ReturnLeft"
-   res "{D2F4B31865A2BD40}sounds/VON/GRAY_ReturnLeft.sig"
-   inputsport {
-    3
-   }
-   outputsport {
-    4
-   }
-   inputvalues {
-    1
-   }
-   inputvaluesmin {
-    0
-   }
-   inputvaluesmax {
-    1
-   }
+   version 5
+   varName "GRAY_ReturnLeft"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
   }
-  SignalClass "1810222" {
-   id 1810222
+  VariableClass "2272286" {
+   id 2272286
    name "GRAY_ReturnRight"
-   res "{D2F4B31865A2BD41}sounds/VON/GRAY_ReturnRight.sig"
-   inputsport {
-    3
-   }
-   outputsport {
-    4
-   }
-   inputvalues {
-    1
-   }
-   inputvaluesmin {
-    0
-   }
-   inputvaluesmax {
-    1
-   }
+   version 5
+   varName "GRAY_ReturnRight"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
   }
+  VariableClass "2273310" {
+   id 2273310
+   name "GRAY_ReturnOverload"
+   version 5
+   varName "GRAY_ReturnOverload"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+ }
+ signals {
   SignalClass "1501709" {
    id 1501709
    name "RelayEventGain"
@@ -98,8 +166,9 @@ AudioClass {
     0
    }
    inputvaluesmax {
-    16384
+    256
    }
+   path "{721EFCFE420652CB}RelayEventGain.sig"
   }
   SignalClass {
    id 8205
@@ -390,17 +459,14 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910029:4" {
-       id 1910029
-       port 4
+      ConnectionClass "2273310:65" {
+       id 2273310
+       port 65
       }
      }
     }
    }
    pi {
-    1 0
-   }
-   pu {
     1 0
    }
    wetDry 0
@@ -418,26 +484,23 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910030:19" {
-       id 1910030
-       port 19
+      ConnectionClass "2252830:65" {
+       id 2252830
+       port 65
       }
      }
     }
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "1910030:20" {
-       id 1910030
-       port 20
+      ConnectionClass "2253854:65" {
+       id 2253854
+       port 65
       }
      }
     }
    }
    pi {
-    5 0
-   }
-   pu {
     5 0
    }
   }
@@ -449,26 +512,23 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910030:21" {
-       id 1910030
-       port 21
+      ConnectionClass "2254878:65" {
+       id 2254878
+       port 65
       }
      }
     }
     ConnectionsClass "con:4" {
      id 4
      links {
-      ConnectionClass "1910030:22" {
-       id 1910030
-       port 22
+      ConnectionClass "2255902:65" {
+       id 2255902
+       port 65
       }
      }
     }
    }
    pi {
-    17 0
-   }
-   pu {
     17 0
    }
   }
@@ -480,15 +540,12 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910030:23" {
-       id 1910030
-       port 23
+      ConnectionClass "2256926:65" {
+       id 2256926
+       port 65
       }
      }
     }
-   }
-   pu {
-    1 0
    }
    pi {
     1 0
@@ -502,17 +559,14 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910030:24" {
-       id 1910030
-       port 24
+      ConnectionClass "2257950:65" {
+       id 2257950
+       port 65
       }
      }
     }
    }
    pi {
-    1 0
-   }
-   pu {
     1 0
    }
   }
@@ -524,17 +578,14 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910030:25" {
-       id 1910030
-       port 25
+      ConnectionClass "2258974:65" {
+       id 2258974
+       port 65
       }
      }
     }
    }
    pi {
-    1 0
-   }
-   pu {
     1 0
    }
   }
@@ -546,17 +597,14 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910030:26" {
-       id 1910030
-       port 26
+      ConnectionClass "2259998:65" {
+       id 2259998
+       port 65
       }
      }
     }
    }
    pi {
-    1 0
-   }
-   pu {
     1 0
    }
   }
@@ -568,26 +616,23 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910030:27" {
-       id 1910030
-       port 27
+      ConnectionClass "2261022:65" {
+       id 2261022
+       port 65
       }
      }
     }
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "1910030:28" {
-       id 1910030
-       port 28
+      ConnectionClass "2262046:65" {
+       id 2262046
+       port 65
       }
      }
     }
    }
    pi {
-    5 0
-   }
-   pu {
     5 0
    }
   }
@@ -599,26 +644,23 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910030:29" {
-       id 1910030
-       port 29
+      ConnectionClass "2263070:65" {
+       id 2263070
+       port 65
       }
      }
     }
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "1910030:30" {
-       id 1910030
-       port 30
+      ConnectionClass "2264094:65" {
+       id 2264094
+       port 65
       }
      }
     }
    }
    pi {
-    5 0
-   }
-   pu {
     5 0
    }
   }
@@ -630,17 +672,14 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910030:31" {
-       id 1910030
-       port 31
+      ConnectionClass "2265118:65" {
+       id 2265118
+       port 65
       }
      }
     }
    }
    pi {
-    1 0
-   }
-   pu {
     1 0
    }
   }
@@ -652,27 +691,24 @@ AudioClass {
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "1910030:32" {
-       id 1910030
-       port 32
+      ConnectionClass "2266142:65" {
+       id 2266142
+       port 65
       }
      }
     }
     ConnectionsClass "con:3" {
      id 3
      links {
-      ConnectionClass "1910030:33" {
-       id 1910030
-       port 33
+      ConnectionClass "2267166:65" {
+       id 2267166
+       port 65
       }
      }
     }
    }
    pi {
     13 0
-   }
-   pu {
-    12 0
    }
   }
   FilterClass : "{49CAE9A2B9B8A195}Relay/Receiver/Clip.conf" {
@@ -683,17 +719,14 @@ AudioClass {
     ConnectionsClass "con:0" {
      id 0
      links {
-      ConnectionClass "1910030:34" {
-       id 1910030
-       port 34
+      ConnectionClass "2268190:65" {
+       id 2268190
+       port 65
       }
      }
     }
    }
    pi {
-    1 0
-   }
-   pu {
     1 0
    }
   }
@@ -705,27 +738,24 @@ AudioClass {
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "1910030:35" {
-       id 1910030
-       port 35
+      ConnectionClass "2269214:65" {
+       id 2269214
+       port 65
       }
      }
     }
     ConnectionsClass "con:3" {
      id 3
      links {
-      ConnectionClass "1910030:36" {
-       id 1910030
-       port 36
+      ConnectionClass "2270238:65" {
+       id 2270238
+       port 65
       }
      }
     }
    }
    pi {
     13 0
-   }
-   pu {
-    12 0
    }
   }
   FilterClass : "{0B0F86DE4BFAB3AD}Sounds/_SharedData/Configs/Filter/Weapons/Filter_Weapons_Tails_InCabin.conf" {
@@ -836,18 +866,18 @@ AudioClass {
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "1810221:4" {
-       id 1810221
-       port 4
+      ConnectionClass "2271262:65" {
+       id 2271262
+       port 65
       }
      }
     }
     ConnectionsClass "con:3" {
      id 3
      links {
-      ConnectionClass "1810222:4" {
-       id 1810222
-       port 4
+      ConnectionClass "2272286:65" {
+       id 2272286
+       port 65
       }
      }
     }
@@ -863,9 +893,6 @@ AudioClass {
    }
    pi {
     15 0
-   }
-   pu {
-    13 0
    }
    channels "2"
    channelVolume 1
@@ -916,18 +943,18 @@ AudioClass {
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "1810221:4" {
-       id 1810221
-       port 4
+      ConnectionClass "2271262:65" {
+       id 2271262
+       port 65
       }
      }
     }
     ConnectionsClass "con:3" {
      id 3
      links {
-      ConnectionClass "1810222:4" {
-       id 1810222
-       port 4
+      ConnectionClass "2272286:65" {
+       id 2272286
+       port 65
       }
      }
     }
@@ -943,9 +970,6 @@ AudioClass {
    }
    pi {
     15 0
-   }
-   pu {
-    13 0
    }
    channels "2"
    channelVolume 1
@@ -996,18 +1020,18 @@ AudioClass {
     ConnectionsClass "con:2" {
      id 2
      links {
-      ConnectionClass "1810221:4" {
-       id 1810221
-       port 4
+      ConnectionClass "2271262:65" {
+       id 2271262
+       port 65
       }
      }
     }
     ConnectionsClass "con:3" {
      id 3
      links {
-      ConnectionClass "1810222:4" {
-       id 1810222
-       port 4
+      ConnectionClass "2272286:65" {
+       id 2272286
+       port 65
       }
      }
     }
@@ -1023,9 +1047,6 @@ AudioClass {
    }
    pi {
     15 0
-   }
-   pu {
-    13 0
    }
    channels "2"
    channelVolume 1

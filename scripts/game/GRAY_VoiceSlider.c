@@ -72,6 +72,8 @@ class Gray_VoiceSlider : ScriptComponent
 	protected int m_SpectatorMaster = -1;
 	protected int m_UnmarkedMaster = -1;
 	protected bool m_UnmarkedSpectator;
+	protected SCR_InventoryStorageManagerComponent m_ObserverInventory;
+	protected bool m_ObserverGearChanged;
 	protected int m_DirectFailures;
 	protected ref map<int, ref GRAY_Incoming> m_Callers;
 	protected ref GRAY_RadioDuplex m_Duplex;
@@ -1004,6 +1006,54 @@ class Gray_VoiceSlider : ScriptComponent
 		m_fSpeakerRight = speakerRight;
 	}
 
+	// The first audio block may precede OnReceive. Prime unmarked speech on
+	// entry and when a monitoring receiver is inserted or removed. Inventory
+	// events can fire before a move completes, so check on the next mix tick.
+	protected void ObserverGearChanged(IEntity item, BaseInventoryStorageComponent storage)
+	{
+		if (!item || item.FindComponent(BaseRadioComponent))
+			m_ObserverGearChanged = true;
+	}
+
+	protected void ObserveRadios(IEntity body)
+	{
+		if (m_ObserverInventory && m_ObserverInventory.GetOwner() != body)
+		{
+			m_ObserverInventory.m_OnItemAddedInvoker.Remove(ObserverGearChanged);
+			m_ObserverInventory.m_OnItemRemovedInvoker.Remove(ObserverGearChanged);
+			m_ObserverInventory = null;
+		}
+		if (!body)
+			return;
+		if (!m_ObserverInventory)
+		{
+			m_ObserverInventory = SCR_InventoryStorageManagerComponent.Cast(body.FindComponent(SCR_InventoryStorageManagerComponent));
+			if (!m_ObserverInventory)
+				return;
+			m_ObserverInventory.m_OnItemAddedInvoker.Insert(ObserverGearChanged);
+			m_ObserverInventory.m_OnItemRemovedInvoker.Insert(ObserverGearChanged);
+			m_ObserverGearChanged = true;
+		}
+		if (!m_ObserverGearChanged)
+			return;
+
+		m_ObserverGearChanged = false;
+		m_UnmarkedSpectator = true;
+		array<IEntity> items = {};
+		m_ObserverInventory.GetItems(items);
+		foreach (IEntity item : items)
+		{
+			if (!item)
+				continue;
+			BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
+			if (radio && radio.GetEncryptionKey() != GRAY_SpectatorVoice.KEY && !item.FindComponent(GRAY_SpeakerReceiver))
+			{
+				m_UnmarkedSpectator = false;
+				break;
+			}
+		}
+	}
+
 	// Poll even while inaudible. A silent stream may never reach OnReceive.
 	protected void RefreshMix(IEntity listener)
 	{
@@ -1043,6 +1093,10 @@ class Gray_VoiceSlider : ScriptComponent
 		else if (!m_StandbySpeaker || m_StandbySpeaker.Dial != standby)
 			m_StandbySpeaker = DialMix(standby);
 		bool observing = mic && mic.GRAY_IsSpectator();
+		if (observing)
+			ObserveRadios(listener);
+		else if (m_ObserverInventory)
+			ObserveRadios(null);
 		array<string> known;
 		if (local && !observing)
 			known = local.GRAY_Languages();
@@ -1126,6 +1180,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_DirectMaster >= 0 && m_DirectMaster != 100)
 			AudioSystem.SetVariableByName("GRAY_DirectMaster", 1, VARIABLES);
 		m_DirectMaster = -1;
+		ObserveRadios(null);
 		m_UnmarkedSpectator = false;
 		SetSpeechMaster("GRAY_RadioMaster", 100, m_RadioMaster);
 		SetSpeechMaster("GRAY_SpectatorMaster", 100, m_SpectatorMaster);

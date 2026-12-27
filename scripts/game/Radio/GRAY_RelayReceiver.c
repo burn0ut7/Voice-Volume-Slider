@@ -5,8 +5,9 @@ class GRAY_RelayReceiver
 	protected ref GRAY_FieldLink m_Link;
 	protected ref GRAY_RadioResponse m_Local;
 	protected ref array<float> m_Values;
-	protected float m_fPower = 1;
+	protected float m_fGain;
 	protected float m_fTick;
+	static const ResourceName CONTROLS = "{1DB300FCFDB6D2EA}Relay/Receiver.conf";
 	protected static const string NAMES[18] = {
 		"GRAY_ReturnLowCut", "GRAY_ReturnMicHz", "GRAY_ReturnEmphasis", "GRAY_ReturnRiseDb",
 		"GRAY_ReturnMic", "GRAY_ReturnLimit", "GRAY_ReturnGrain", "GRAY_ReturnSmear",
@@ -99,24 +100,31 @@ class GRAY_RelayReceiver
 			circuit.Roughness, circuit.BeatHz, circuit.Post, circuit.SpeechHz,
 			circuit.Deemphasis, hp, hq, response.Clip, lp, lq
 		};
-		// Voice and trim are native power ports, while capture is amplitude.
-		m_fPower = response.Voice * GRAY_RadioTimbre.Trim(response.Chain, response.Digital, true) * share * share;
+		m_fGain = response.Voice * GRAY_RadioTimbre.Trim(response.Chain, response.Digital, true) * share;
 		if (response.Chain >= GRAY_RadioResponse.LIGHT)
-			m_fPower *= GRAY_RadioResponse.AIR_PAD;
+			m_fGain *= GRAY_RadioResponse.AIR_PAD;
 		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float Append(array<string> names, array<float> values)
+	// PlayEvent only supplies the initial main level reliably. The native
+	// stereo and DSP pins take snapshots of this private resource at start.
+	// Keep their update flags clear. Write every pin, even for the same dial,
+	// because another sender may have played since our previous sample.
+	float Prepare(float left, float right, float overload)
 	{
-		if (m_Values)
+		if (!m_Values || m_fGain <= 0)
+			return 0;
+		bool ok = AudioSystem.SetVariableByName("GRAY_ReturnLeft", left, CONTROLS);
+		ok = AudioSystem.SetVariableByName("GRAY_ReturnRight", right, CONTROLS) && ok;
+		ok = AudioSystem.SetVariableByName("GRAY_ReturnOverload", overload, CONTROLS) && ok;
+		foreach (int i, float value : m_Values)
+			ok = AudioSystem.SetVariableByName(NAMES[i], value, CONTROLS) && ok;
+		if (!ok)
 		{
-			foreach (int i, float value : m_Values)
-			{
-				names.Insert(NAMES[i]);
-				values.Insert(value);
-			}
+			GRAY_VoiceLog.Warn("relay.receiver", "Cannot set receiver controls. Skipping the radio event.");
+			return 0;
 		}
-		return m_fPower;
+		return m_fGain;
 	}
 }

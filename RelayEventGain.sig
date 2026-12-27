@@ -7,7 +7,7 @@ AudioSignalResClass {
    children {
     4
    }
-   valueMax 16384
+   valueMax 256
   }
  }
  Outputs {
