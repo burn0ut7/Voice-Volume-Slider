@@ -584,6 +584,8 @@ Discrimination is half the sum of HV and VH losses minus half the sum of HH and 
 
 The receiver keeps its own antenna efficiency when it estimates external noise. A tilt at the distant transmitter can change the signal but cannot lower that receiver's ambient noise. The rival cache removes the original pair term before applying the correct one for a new receiver orientation. No extra propagation samples or network fields are needed.
 
+**Engine check, 27 December.** On 360 route positions at 32, 46 and 68 MHz, `RF26Matrix2.csv` contains 1,080 groups of four orientations. Each group had the same receiver efficiency and cover on all four links. Both crossed pairs lost the expected amount relative to HH within 0.001 dB after CSV rounding. HH paid no mismatch. This held with either 64 or 128 path samples. At the same 64-sample resolution, the server’s interference estimate after receiver correction and the wanted power agreed within 0.000031 dB across all 4,320 cases, including 2,160 changes that reused the existing path. Changing sampling resolution can still change terrain loss, especially at a cliff.
+
 ### RF-10 whips
 
 The [RF-10 technical description, figs. 53 and 54, printed p. 107](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) plots both whips against the same dipole. The frequency plot gives a more direct comparison than the [1 km and 5 km planning distances](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=4). The latter include terrain and operating conditions.
