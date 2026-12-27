@@ -78,6 +78,25 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 	protected int m_iTuningShown;
 	protected bool m_bPowerShown;
 
+	// The stock wheel left-aligns the MHz slot and icon strip. Center
+	// both over the Intercom caption when the wheel creates this entry.
+	override void SetEntryComponent(SCR_SelectionMenuEntryComponent entryComponent)
+	{
+		super.SetEntryComponent(entryComponent);
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
+		if (!entryComponent || !endpoint || endpoint.m_bRack)
+			return;
+		Widget root = entryComponent.GetRootWidget();
+		if (!root)
+			return;
+		Widget frequency = root.FindAnyWidget("FrequencyText");
+		Widget icons = root.FindAnyWidget("HorizontalLayout");
+		if (frequency)
+			LayoutSlot.SetHorizontalAlign(frequency, LayoutHorizontalAlign.Center);
+		if (icons)
+			LayoutSlot.SetHorizontalAlign(icons, LayoutHorizontalAlign.Center);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	// The native wheel refreshes on local input. A second operator can
 	// change the set while this row stays highlighted or the wheel is shut.

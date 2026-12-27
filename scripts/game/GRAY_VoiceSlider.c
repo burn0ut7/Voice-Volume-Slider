@@ -637,47 +637,37 @@ class Gray_VoiceSlider : ScriptComponent
 	protected void OnRadioUp(float value, EActionTrigger reason)
 	{
 		if (value != 0)
-			QueueInput(GRAY_EMixAction.RADIO_VOLUME, WheelSteps(value));
+			QueueInput(GRAY_EMixAction.RADIO_VOLUME, 1);
 	}
 
 	protected void OnRadioDown(float value, EActionTrigger reason)
 	{
 		if (value != 0)
-			QueueInput(GRAY_EMixAction.RADIO_VOLUME, -WheelSteps(value));
+			QueueInput(GRAY_EMixAction.RADIO_VOLUME, -1);
 	}
 
 	protected void OnVoiceUp(float value, EActionTrigger reason)
 	{
 		if (value != 0)
-			QueueInput(GRAY_EMixAction.VOICE_VOLUME, WheelSteps(value));
+			QueueInput(GRAY_EMixAction.VOICE_VOLUME, 1);
 	}
 
 	protected void OnVoiceDown(float value, EActionTrigger reason)
 	{
 		if (value != 0)
-			QueueInput(GRAY_EMixAction.VOICE_VOLUME, -WheelSteps(value));
+			QueueInput(GRAY_EMixAction.VOICE_VOLUME, -1);
 	}
 
-	// A raw wheel detent is 120 input units. The binding supplies direction.
-	// A button pulse is already one step, even though its value is only 1.
-	protected static const float WHEEL_UNITS_PER_STEP = 120.0;
-	protected int WheelSteps(float value)
-	{
-		return Math.Max(1, Math.Round(Math.AbsFloat(value) / WHEEL_UNITS_PER_STEP));
-	}
-
-	// Resolve overlapping chords once per input batch. Keep all movement
-	// for the winning control, including reversals, with one HUD/mix update.
+	// Relative axis magnitude varies with input processing. Keep one
+	// direction per batch, allowing the next batch without a cooldown.
 	protected void QueueInput(GRAY_EMixAction action, int delta = 0)
 	{
 		if (m_Action == GRAY_EMixAction.NONE)
 			GetGame().GetCallqueue().Call(ApplyInput);
 		else if (action > m_Action)
 			return;
-		if (action != m_Action)
-			m_VolumeDelta = 0;
 		m_Action = action;
-		m_VolumeDelta += delta;
+		m_VolumeDelta = delta;
 	}
 
 	protected void ApplyInput()
