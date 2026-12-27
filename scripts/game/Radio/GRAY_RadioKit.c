@@ -49,7 +49,7 @@ class GRAY_RadioKit
 	[Attribute("0", UIWidgets.ComboBox, "Local listening equipment. Does not route sound to nearby players.", "", ParamEnumArray.FromEnum(GRAY_ERadioOutput))]
 	int Output;
 
-	[Attribute("0", UIWidgets.ComboBox, "Receiver processing for field radio. Inherit follows the listener. Digital voice simulates decoding on the same radio link.", "", ParamEnumArray.FromEnum(GRAY_ERadioSpeech))]
+	[Attribute("0", UIWidgets.ComboBox, "Receiver processing for field radio. Inherit uses analog FM on stock equipment. Digital voice simulates decoding on the same radio link.", "", ParamEnumArray.FromEnum(GRAY_ERadioSpeech))]
 	int Speech;
 
 	[Attribute("0", UIWidgets.EditBox, "Full transmitter output in mW (1 to 1000000). Zero uses model power.")]

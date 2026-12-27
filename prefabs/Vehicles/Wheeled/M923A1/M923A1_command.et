@@ -8,7 +8,6 @@ Vehicle {
    }
    RackRadio "{6B65BB97780AC111}Prefabs/Radio_VoiceUSSet.et"
    SecondRackRadio "{6B65BB97780AC111}Prefabs/Radio_VoiceUSSet.et"
-   RackRange 16000
    RackInstallation 2
    ExternalRack 1
   }

@@ -29,6 +29,17 @@ class GRAY_RadioReach
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// An authored installation may shorten delivery. An endpoint's stored
+	// range must never shorten stock coverage or extend the host's cap.
+	static int RackMetres(BaseWorld world, int authored)
+	{
+		int delivery = Metres(world);
+		if (authored > 0 && authored < delivery)
+			return authored;
+		return delivery;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void Apply(BaseRadioComponent radio)
 	{
 		int range = Metres(radio.GetOwner().GetWorld());

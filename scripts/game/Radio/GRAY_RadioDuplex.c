@@ -117,7 +117,7 @@ class GRAY_Incoming
 	ref GRAY_Incoming Next;
 
 	//------------------------------------------------------------------------------------------------
-	void Packet(BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS)
+	bool Packet(BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS)
 	{
 		GRAY_Incoming item = this;
 		while (item.Dial && item.Dial != dial && now < item.Until)
@@ -126,9 +126,12 @@ class GRAY_Incoming
 				item.Next = new GRAY_Incoming();
 			item = item.Next;
 		}
+		int frequency = dial.GetFrequency();
+		bool changed = item.Dial != dial || item.KHz != frequency || now >= item.Until - grace + GRAY_RadioField.RELEASE_MS;
 		item.Dial = dial;
-		item.KHz = dial.GetFrequency();
+		item.KHz = frequency;
 		item.Until = now + grace;
+		return changed;
 	}
 
 	// One marker covers every native route for the speaker. Use the most

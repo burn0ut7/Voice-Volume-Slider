@@ -1,5 +1,5 @@
-// Physical installation only. Native channel count, tuning and delivery
-// continue to come from RackRadio and RackRange.
+// The installation sets power and antenna. RackRadio supplies the tuning
+// plan. The host controls packet delivery separately from RF quality.
 enum GRAY_ERackInstallation
 {
 	ENDPOINT,
@@ -72,13 +72,13 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0", UIWidgets.EditBox, "Second rack frequency in kHz. Zero chooses a distinct model preset.")]
 	int RackSecondFrequency;
 
-	[Attribute("{AF764BDE995E8727}Prefabs/Radio_VoiceRack.et", UIWidgets.ResourcePickerThumbnail, "Rack endpoint prefab (VoiceRack, VoiceANPRC68 or VoiceR148)", "et")]
+	[Attribute("{AF764BDE995E8727}Prefabs/Radio_VoiceRack.et", UIWidgets.ResourcePickerThumbnail, "Hidden rack endpoint. Choose USSet or EastSet for one dial, ANPRC68 or R148 for two.", "et")]
 	ResourceName RackRadio;
 
 	[Attribute("", UIWidgets.ResourcePickerThumbnail, "Optional second independent set. Uses the same installation unless its prefab specifies a rack kit.", "et")]
 	ResourceName SecondRackRadio;
 
-	[Attribute("0", UIWidgets.EditBox, "Rack range override in metres. Zero uses the selected radio.")]
+	[Attribute("0", UIWidgets.EditBox, "Optional shorter rack delivery limit in metres. Zero follows the server. This does not change RF power.")]
 	int RackRange;
 
 	[Attribute("0", UIWidgets.ComboBox, "Installed radio and external antenna. An explicit kit on the rack endpoint takes priority.", "", ParamEnumArray.FromEnum(GRAY_ERackInstallation))]
@@ -216,7 +216,6 @@ class GRAY_VehicleStation
 		InitialChannel = 1;
 		Rack = true;
 		RackRadio = "{AF764BDE995E8727}Prefabs/Radio_VoiceRack.et";
-		RackRange = 8000;
 		m_iInstallation = GRAY_ERackInstallation.MOBILE_5W;
 		if (profile == "AIR_WEST" || profile == "ARMOR_WEST")
 			RackRadio = "{96BD2D219F010201}Prefabs/Radio_VoiceANPRC68.et";
@@ -224,13 +223,11 @@ class GRAY_VehicleStation
 			RackRadio = "{96BD2D219F010202}Prefabs/Radio_VoiceR148.et";
 		if (profile == "AIR_WEST" || profile == "AIR_EAST")
 		{
-			RackRange = 16000;
 			IntercomSet = GRAY_EIntercomSet.AIRCRAFT;
 			m_iInstallation = GRAY_ERackInstallation.AIR_FM_10W;
 		}
 		else if (profile == "ARMOR_WEST" || profile == "ARMOR_EAST")
 		{
-			RackRange = 12000;
 			m_iInstallation = GRAY_ERackInstallation.SWITCHABLE_HIGH_35W;
 			if (profile == "ARMOR_EAST")
 				m_iInstallation = GRAY_ERackInstallation.GROUND_20W;
@@ -946,16 +943,17 @@ modded class SCR_PlayerController
 		radio.SetEncryptionKey(key);
 		radio.SetPower(true);
 		if (rack)
+		{
 			m_GRAYStation.Unit(slot).Initialize(key, frequency, radio);
+			range = GRAY_RadioReach.RackMetres(body.GetWorld(), range);
+		}
 		for (int i = 0; i < radio.TransceiversCount(); i++)
 		{
 			BaseTransceiver tx = radio.GetTransceiver(i);
 			if (!rack)
 				tx.SetFrequency(frequency);
-			if (rack && m_GRAYStation.Automatic)
-				tx.SetRange(GRAY_RadioReach.Metres(body.GetWorld()));
-			else if (range > 0)
-				tx.SetRange(Math.ClampInt(range, 1, 65504));
+			if (range > 0)
+				tx.SetRange(Math.ClampInt(range, 1, GRAY_RadioReach.MOST));
 			tx.SetMuteState(false);
 		}
 		endpoint.AttachTo(body);

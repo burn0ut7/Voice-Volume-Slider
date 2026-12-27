@@ -64,7 +64,7 @@ class GRAY_RelayReceiver
 		field.SampleReturn(m_Link, body, now);
 
 		int chain = field.VoiceChain();
-		bool digital = m_Link.DigitalVoice(GRAY_ListenerSettings.Get().FieldRadio == 2);
+		bool digital = m_Link.DigitalVoice(GRAY_RadioField.GameplayMode() == 2);
 		int profile = GRAY_RadioHardware.VoiceFamily(m_Link.RxModel);
 		bool start = m_fTick <= 0 || now - m_fTick >= 950 || m_Local.Digital != digital || m_Local.Chain != chain || m_Local.Profile != profile;
 		if (start)

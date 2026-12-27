@@ -68,9 +68,11 @@ class GRAY_RadioResponse
 	//------------------------------------------------------------------------------------------------
 	static int PreferredChain()
 	{
-		if (GRAY_ListenerSettings.Get().HardwareVoice)
-			return HARDWARE;
-		return 0;
+#ifdef ENABLE_DIAG
+		if (!GRAY_ListenerSettings.Get().HardwareVoice)
+			return 0;
+#endif
+		return HARDWARE;
 	}
 
 	//------------------------------------------------------------------------------------------------

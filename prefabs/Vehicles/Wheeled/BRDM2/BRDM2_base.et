@@ -7,7 +7,7 @@ Vehicle {
    AdditionalCrewSeats {
     "Passenger"
    }
-   RackRange 12000
+   RackRadio "{6B65BB97780AC112}Prefabs/Radio_VoiceEastSet.et"
    RackInstallation 3
   }
  }

@@ -30,12 +30,14 @@ class GRAY_Features
 	static const int RADIO_GROUND_REFLECTION = 33554432;
 	static const int RADIO_CROWDING = 67108864;
 	// Options that are off unless the server turns them on.
-	static const int DEFAULT_OFF = BABEL | RADIO_FULL_DUPLEX | RADIO_SQUELCH_ASSIST;
+	static const int DEFAULT_OFF = BABEL | RADIO_FULL_DUPLEX | RADIO_SQUELCH_ASSIST | MODDED_VEHICLES;
+	static const int DEFAULT_PATH_DETAIL = 1;
 	static const int DEFAULT_BATCH_LIMIT = 64;
 	static const string FILE = "$profile:VoiceSliderServer.json";
 	static int BenchmarkSeconds;
 	// Read by the server only. Clients get the replicated copy.
 	static float ServerTerrainLoss = 1;
+	static int ServerPathDetail = DEFAULT_PATH_DETAIL;
 
 	// Bit order matches the constants above. Only disabled options need replication.
 	protected static const ref array<string> NAMES = {
@@ -72,7 +74,7 @@ class GRAY_Features
 	{
 		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
 		if (!mode)
-			return true;
+			return (DEFAULT_OFF & feature) == 0;
 		return (mode.GRAY_DisabledFeatures() & feature) == 0;
 	}
 
@@ -85,6 +87,17 @@ class GRAY_Features
 		return mode.GRAY_TerrainLoss();
 	}
 
+	//------------------------------------------------------------------------------------------------
+	// Sample density and refresh cadence affect squelch. Use one policy for all listeners.
+	static int PathDetail()
+	{
+		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
+		if (!mode)
+			return DEFAULT_PATH_DETAIL;
+		return mode.GRAY_PathDetail();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static int Load(string path)
 	{
 		int limit;
@@ -99,6 +112,7 @@ class GRAY_Features
 		GRAY_RivalMessage.Crowding = (DEFAULT_OFF & RADIO_CROWDING) == 0;
 		BenchmarkSeconds = 0;
 		ServerTerrainLoss = 1;
+		ServerPathDetail = DEFAULT_PATH_DETAIL;
 		if (!FileIO.FileExists(path))
 		{
 			JsonSaveContext defaults = new JsonSaveContext();
@@ -107,6 +121,7 @@ class GRAY_Features
 			defaults.WriteValue("RadioBackgroundBatchesPerSecond", limit);
 			defaults.WriteValue("RadioDeliveryMetres", 0);
 			defaults.WriteValue("RadioTerrainLoss", 1.0);
+			defaults.WriteValue("RadioPathDetail", DEFAULT_PATH_DETAIL);
 			defaults.WriteValue("RadioBenchmarkSeconds", 0);
 			if (!defaults.SaveToFile(path))
 				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using defaults.");
@@ -128,6 +143,9 @@ class GRAY_Features
 		if (json.ReadValue("RadioDeliveryMetres", delivery))
 			GRAY_RadioReach.Cap = Math.Max(0, delivery);
 		json.ReadValue("RadioBenchmarkSeconds", BenchmarkSeconds);
+		int detail;
+		if (json.ReadValue("RadioPathDetail", detail) && detail >= 0 && detail <= 2)
+			ServerPathDetail = detail;
 		float terrain;
 		if (json.ReadValue("RadioTerrainLoss", terrain))
 			ServerTerrainLoss = Math.Clamp(terrain, 0, 1);
@@ -178,6 +196,9 @@ modded class SCR_BaseGameMode
 	[RplProp()]
 	protected float m_fGRAYTerrainLoss = 1;
 
+	[RplProp()]
+	protected int m_iGRAYPathDetail = GRAY_Features.DEFAULT_PATH_DETAIL;
+
 	// Seconds between performance reports, or 0 while nothing is recorded.
 	[RplProp()]
 	protected int m_iGRAYRecordSeconds;
@@ -199,6 +220,13 @@ modded class SCR_BaseGameMode
 		return m_fGRAYTerrainLoss;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	int GRAY_PathDetail()
+	{
+		return m_iGRAYPathDetail;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	int GRAY_RecordSeconds()
 	{
 		return m_iGRAYRecordSeconds;
@@ -227,13 +255,15 @@ modded class SCR_BaseGameMode
 
 		m_GRAYDisabledFeatures = GRAY_Features.LoadPolicy(GRAY_Features.FILE, m_GRAYBatchLimit);
 		m_fGRAYTerrainLoss = GRAY_Features.ServerTerrainLoss;
+		m_iGRAYPathDetail = GRAY_Features.ServerPathDetail;
 		if (GRAY_Features.BenchmarkSeconds > 0)
 		{
 			m_GRAYRadioBenchmark = new GRAY_RadioBenchmark();
 			m_GRAYRadioBenchmark.Start(this, GRAY_Features.BenchmarkSeconds);
 			m_iGRAYRecordSeconds = Math.ClampInt(GRAY_Features.BenchmarkSeconds, 5, 300);
 		}
-		if (m_GRAYDisabledFeatures != GRAY_Features.DEFAULT_OFF || m_fGRAYTerrainLoss < 1 || m_iGRAYRecordSeconds > 0)
+		if (m_GRAYDisabledFeatures != GRAY_Features.DEFAULT_OFF || m_fGRAYTerrainLoss < 1
+			|| m_iGRAYPathDetail != GRAY_Features.DEFAULT_PATH_DETAIL || m_iGRAYRecordSeconds > 0)
 			Replication.BumpMe();
 	}
 }

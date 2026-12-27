@@ -8,7 +8,6 @@ Vehicle {
     "Passenger_m01"
    }
    RackRadio "{96BD2D219F010202}Prefabs/Radio_VoiceR148.et"
-   RackRange 16000
    RackInstallation 5
   }
  }

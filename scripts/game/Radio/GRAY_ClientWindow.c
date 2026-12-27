@@ -6,8 +6,10 @@ class GRAY_ClientWindow
 	static const string HEADER = "session_utc,end_utc,player,elapsed_ms,frames,call_frames,call_ms,quiet_frames,quiet_ms,"
 		+ "worst_frame_ms,worst_frame_mod_ms,slow_frames,slow_mod_frames,mod_ms,peak_mod_ms,receiver_ms,mix_ms,readout_ms,"
 		+ "most_callers,terrain_paths,width,height,detail,"
-		+ "full_duplex,keyed_frames,blocked_callbacks,concurrent_callbacks,contested_frames,anonymous_frames,held_frames,shared_unmarked_frames,peak_interferers";
-	static const int FIELDS = 29;
+		+ "full_duplex,keyed_frames,blocked_callbacks,concurrent_callbacks,contested_frames,anonymous_frames,held_frames,shared_unmarked_frames,peak_interferers,"
+		+ "radio_callbacks,overflow_callbacks,fallback_ticks,callback_ms,rtt_us,loss_ppm";
+	// Three identifiers and the last two connection measurements come from the host.
+	static const int FIELDS = 33;
 	// A frame under 20 per second.
 	static const int SLOW_MS = 50;
 	protected static ref GRAY_ClientWindow s_Window;
@@ -16,15 +18,37 @@ class GRAY_ClientWindow
 	protected int m_iStart;
 	protected int m_iLast;
 	protected int m_iWork;
+	protected int m_iCallbackMs;
 	protected bool m_bCall;
 	protected int m_iFrames, m_iCallFrames, m_iCallMs, m_iQuietFrames, m_iQuietMs;
 	protected int m_iWorst, m_iWorstWork, m_iSlow, m_iSlowWork;
 	protected int m_iWorkMs, m_iPeakWork;
 	protected int m_iCallers, m_iPaths;
-	protected int m_iScans = -1;
+	protected GRAY_RadioField m_LastField;
+	protected int m_iScans, m_iLastPackets, m_iLastOverflow, m_iLastFallback;
+	protected int m_iPackets, m_iOverflow, m_iFallback;
 	protected int m_iKeyed, m_iBlocks, m_iConcurrent, m_iContested, m_iAnonymous, m_iHeld, m_iShared, m_iPeakRivals;
 	protected int m_iLastBlocks = -1;
 	protected int m_iLastConcurrent = -1;
+
+	//------------------------------------------------------------------------------------------------
+	// Incoming packets and equipment reports run outside UpdateSlider.
+	// Charge them to the same interval between two mixer frames.
+	static GRAY_ClientWindow Recording(out int started)
+	{
+		if (s_Window)
+			started = System.GetTickCount();
+		return s_Window;
+	}
+
+	void Callback(int started)
+	{
+		int spent = System.GetTickCount(started);
+		m_iCallbackMs += spent;
+		m_iWork += spent;
+		m_iWorkMs += spent;
+		m_iPeakWork = Math.Max(m_iPeakWork, m_iWork);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	// Null unless the server is recording. Called once per frame by the local player's slider.
@@ -100,12 +124,26 @@ class GRAY_ClientWindow
 		}
 		if (!field)
 		{
-			m_iScans = -1;
+			m_LastField = null;
 			return;
 		}
-		if (m_iScans >= 0 && field.Scans > m_iScans)
+
+		int packets, overflow;
+		field.CallbackTotals(packets, overflow);
+		// A new listener, respawn or diagnostic restart starts fresh counters.
+		// Never include work from before this recorder attached.
+		if (field == m_LastField)
+		{
 			m_iPaths += field.Scans - m_iScans;
+			m_iPackets += packets - m_iLastPackets;
+			m_iOverflow += overflow - m_iLastOverflow;
+			m_iFallback += field.Fallback - m_iLastFallback;
+		}
+		m_LastField = field;
 		m_iScans = field.Scans;
+		m_iLastPackets = packets;
+		m_iLastOverflow = overflow;
+		m_iLastFallback = field.Fallback;
 		if (m_bCall)
 			m_iCallers = Math.Max(m_iCallers, field.Meter.Active);
 	}
@@ -155,8 +193,9 @@ class GRAY_ClientWindow
 		array<int> values = {
 			m_iCallMs + m_iQuietMs, m_iFrames, m_iCallFrames, m_iCallMs, m_iQuietFrames, m_iQuietMs,
 			m_iWorst, m_iWorstWork, m_iSlow, m_iSlowWork, m_iWorkMs, m_iPeakWork, ReceiverMs, MixMs, ReadoutMs,
-			m_iCallers, m_iPaths, width, height, GRAY_ListenerSettings.Get().FieldDetail,
-			duplex, m_iKeyed, m_iBlocks, m_iConcurrent, m_iContested, m_iAnonymous, m_iHeld, m_iShared, m_iPeakRivals
+			m_iCallers, m_iPaths, width, height, GRAY_RadioField.PathDetail(),
+			duplex, m_iKeyed, m_iBlocks, m_iConcurrent, m_iContested, m_iAnonymous, m_iHeld, m_iShared, m_iPeakRivals,
+			m_iPackets, m_iOverflow, m_iFallback, m_iCallbackMs
 		};
 		if (pc)
 			pc.GRAY_SendClientWindow(values);
@@ -177,6 +216,10 @@ class GRAY_ClientWindow
 		ReadoutMs = 0;
 		m_iCallers = 0;
 		m_iPaths = 0;
+		m_iPackets = 0;
+		m_iOverflow = 0;
+		m_iFallback = 0;
+		m_iCallbackMs = 0;
 		m_iKeyed = 0;
 		m_iBlocks = 0;
 		m_iConcurrent = 0;

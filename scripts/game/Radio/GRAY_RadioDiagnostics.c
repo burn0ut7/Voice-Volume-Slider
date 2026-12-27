@@ -172,10 +172,10 @@ class GRAY_RadioDiagnostics
 		// First in the list. The choice is saved with the listener's other settings.
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_READOUT, "", "Signal quality", menu, "On,Off");
 		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_READOUT, !GRAY_ListenerSettings.Get().SignalReadout);
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay", menu, "Profile,Off,Analog FM,Digital");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay", menu, "Equipment,Off,Analog FM,Digital");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, "", "Gameplay model", menu, "Site,Original Hybrid,Three ridges");
 		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, 2);
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL, "", "Gameplay terrain", menu, "Profile,Economy 64,Balanced 128,High 256");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL, "", "Gameplay terrain", menu, "Server,Economy 64,Balanced 128,High 256");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CHAIN, "", "Voice processing", menu, "Original,Speaker EQ,Light,Dynamic,Balanced,Hardware");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_OUTPUT, "", "Hardware output", menu, "From radio,Radio,Handset,Headset,Panel speaker");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL, "", "Live hardware (Source off)", menu);

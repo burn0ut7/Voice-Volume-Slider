@@ -130,6 +130,7 @@ modded class Vehicle
 {
 	protected ref GRAY_VehicleStation m_GRAYStation;
 	protected bool m_GRAYStationChecked;
+	protected bool m_GRAYProfileChecked;
 
 	//------------------------------------------------------------------------------------------------
 	GRAY_VehicleStation GRAY_GetStation()
@@ -142,20 +143,26 @@ modded class Vehicle
 				m_GRAYStation = new GRAY_VehicleStation();
 				m_GRAYStation.Configure(this, settings);
 			}
-			else
-			{
-				string profile = GRAY_VehicleProfiles.Resolve(GetPrefabData());
-				if (!profile.IsEmpty() && profile != "OFF")
-				{
-					m_GRAYStation = new GRAY_VehicleStation();
-					m_GRAYStation.ConfigureProfile(this, profile);
-				}
-			}
 			m_GRAYStationChecked = true;
 		}
 
-		if (m_GRAYStation && m_GRAYStation.Automatic && !GRAY_Features.Enabled(GRAY_Features.MODDED_VEHICLES))
+		if (m_GRAYStation && !m_GRAYStation.Automatic)
+			return m_GRAYStation;
+
+		// A client may see the vehicle before the host policy arrives. Cache
+		// the component check now and defer the ancestry lookup until enabled.
+		if (!GRAY_Features.Enabled(GRAY_Features.MODDED_VEHICLES))
 			return null;
+		if (!m_GRAYProfileChecked)
+		{
+			m_GRAYProfileChecked = true;
+			string profile = GRAY_VehicleProfiles.Resolve(GetPrefabData());
+			if (!profile.IsEmpty() && profile != "OFF")
+			{
+				m_GRAYStation = new GRAY_VehicleStation();
+				m_GRAYStation.ConfigureProfile(this, profile);
+			}
+		}
 		return m_GRAYStation;
 	}
 }

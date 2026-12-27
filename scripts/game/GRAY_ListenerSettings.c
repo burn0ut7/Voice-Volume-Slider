@@ -9,12 +9,13 @@ class GRAY_ListenerSettings
 	protected ref map<string, int> m_Levels = new map<string, int>();
 	int Direct = 100;
 	int Radio = 100;
-	// Older profiles have no fieldRadio key. Zero disables the gameplay envelope.
+#ifdef ENABLE_DIAG
+	// In-memory bench inputs only. A saved player profile cannot choose
+	// receiver bypass, decoding, processing or terrain resolution.
 	int FieldRadio = 1;
-	// Listener-side voice treatment only. The radio and the path still set reach.
 	bool HardwareVoice = true;
-	int FieldDetail = 1;
-	// On while the radio is being tested.
+#endif
+	// Only diagnostic builds draw the detailed signal display.
 	bool SignalReadout = true;
 	int Spectator = 60;
 	int RadioTones = GRAY_RadioToneMode.SLIDER;
@@ -40,16 +41,9 @@ class GRAY_ListenerSettings
 		}
 
 		int value;
-		if (json.ReadValue("fieldDetail", value))
-			FieldDetail = Math.ClampInt(value, 0, 2);
 		bool shown;
 		if (json.ReadValue("signalReadout", shown))
 			SignalReadout = shown;
-		if (json.ReadValue("fieldRadio", value))
-			FieldRadio = Math.ClampInt(value, 0, 2);
-		bool hardware;
-		if (json.ReadValue("hardwareVoice", hardware))
-			HardwareVoice = hardware;
 		if (json.ReadValue("radioTones", value) && value >= GRAY_RadioToneMode.OFF && value <= GRAY_RadioToneMode.SLIDER)
 			RadioTones = value;
 		if (json.ReadValue("direct", value))
@@ -141,9 +135,6 @@ class GRAY_ListenerSettings
 		json.WriteValue("volumeVersion", 1);
 		json.WriteValue("direct", Direct);
 		json.WriteValue("radio", Radio);
-		json.WriteValue("fieldRadio", FieldRadio);
-		json.WriteValue("hardwareVoice", HardwareVoice);
-		json.WriteValue("fieldDetail", FieldDetail);
 		json.WriteValue("signalReadout", SignalReadout);
 		json.WriteValue("spectator", Spectator);
 		json.WriteValue("radioTones", RadioTones);

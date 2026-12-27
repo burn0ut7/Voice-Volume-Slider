@@ -83,11 +83,13 @@ class Gray_VoiceSlider : ScriptComponent
 	protected int m_HudFrequency;
 	protected BaseTransceiver m_AdjustedRadio;
 	protected IEntity m_Listener;
+	protected SCR_VoNComponent m_ListenerVoice;
+	protected bool m_Mixing;
 	protected ref GRAY_RadioField m_Field;
 	protected int m_FieldMode;
 	protected bool m_FieldSet;
-	protected ref GRAY_RadioReadout m_Readout = new GRAY_RadioReadout();
 #ifdef ENABLE_DIAG
+	protected ref GRAY_RadioReadout m_Readout = new GRAY_RadioReadout();
 	protected ref GRAY_RadioDiagnostics m_RadioDiagnostics;
 #endif
 
@@ -131,17 +133,30 @@ class Gray_VoiceSlider : ScriptComponent
 		return m_Duplex && m_Duplex.BlocksDial(dial);
 	}
 
-	protected void TrackCaller(int sender, BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS)
+	protected bool TrackCaller(int sender, BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS)
 	{
 		if (sender <= 0)
-			return;
+			return true;
 		GRAY_Incoming call = m_Callers.Get(sender);
 		if (!call)
 		{
 			call = new GRAY_Incoming();
 			m_Callers.Set(sender, call);
 		}
-		call.Packet(dial, now, grace);
+		return call.Packet(dial, now, grace);
+	}
+
+	// Every callback extends its own route. Repeated packets on an unchanged
+	// dial in the same world frame see the same capture and gain state.
+	protected int m_LastPacketFrame = -1;
+
+	protected void MixPacket(float now, bool changed)
+	{
+		int frame = GetGame().GetWorld().GetFrameNumber();
+		if (!changed && m_LastPacketFrame == frame)
+			return;
+		m_LastPacketFrame = frame;
+		UpdateRadio(now);
 	}
 
 	// Native delivery has already happened. Keep even a rejected packet in
@@ -150,6 +165,8 @@ class Gray_VoiceSlider : ScriptComponent
 	{
 		if (!m_Duplex || !dial.GetRadio())
 			return;
+		int started;
+		GRAY_ClientWindow window = GRAY_ClientWindow.Recording(started);
 		// A late policy update can arrive during a press. Read the replicated
 		// bit before judging this packet, without waiting for the player scan.
 		if ((m_Duplex.Transmitting || m_Duplex.CrewKeyed) && m_Duplex.Full != GRAY_RadioDuplex.FullDuplex())
@@ -157,12 +174,15 @@ class Gray_VoiceSlider : ScriptComponent
 		if (!m_Duplex.Receive(dial))
 		{
 			float now = GetGame().GetWorld().GetWorldTime();
-			TrackCaller(sender, dial, now);
-			UpdateRadio(now);
-			return;
+			MixPacket(now, TrackCaller(sender, dial, now));
 		}
-		GRAY_ObserveRadio(sender, dial, frequency, quality);
-		ReceiveFrequency(dial, sender, dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
+		else
+		{
+			GRAY_ObserveRadio(sender, dial, frequency, quality);
+			ReceiveFrequency(dial, sender, dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
+		}
+		if (window)
+			window.Callback(started);
 	}
 
 	// Only the RF branch is ever closed by this flag. The direct gain,
@@ -205,8 +225,10 @@ class Gray_VoiceSlider : ScriptComponent
 				m_Field.Intercom(GetGame().GetWorld().GetWorldTime(), dial);
 			return;
 		}
+#ifdef ENABLE_DIAG
 		if (!mix.External)
 			m_Readout.Hear(sender, frequency, quality, GetGame().GetWorld().GetWorldTime());
+#endif
 		if (!m_FieldMode)
 			return;
 		if (!m_Field)
@@ -218,18 +240,27 @@ class Gray_VoiceSlider : ScriptComponent
 	{
 		if (!m_FieldMode)
 			return;
+		int started;
+		GRAY_ClientWindow window = GRAY_ClientWindow.Recording(started);
 		if (!m_Field)
 			m_Field = new GRAY_RadioField();
 		ChimeraWorld world = GetGame().GetWorld();
 		float delay = world.GetServerTimestamp().DiffMilliseconds(stamp);
 		m_Field.Hardware(sender, dial, freq, equipment, position, speed, stamp, world.GetWorldTime(), delay, fit);
+		if (window)
+			window.Callback(started);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_Rival(int tag, BaseTransceiver dial, int freq, float dbm)
 	{
-		if (m_FieldMode && m_Field)
-			m_Field.Rival(tag, dial, freq, dbm, GetGame().GetWorld().GetWorldTime());
+		if (!m_FieldMode || !m_Field)
+			return;
+		int started;
+		GRAY_ClientWindow window = GRAY_ClientWindow.Recording(started);
+		m_Field.Rival(tag, dial, freq, dbm, GetGame().GetWorld().GetWorldTime());
+		if (window)
+			window.Callback(started);
 	}
 
 	protected void ResetField()
@@ -284,7 +315,50 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Dials = {};
 		m_Callers = new map<int, ref GRAY_Incoming>();
 		m_Duplex = new GRAY_RadioDuplex();
-		GetGame().GetCallqueue().CallLater(UpdateSlider, 0, true);
+		SCR_PlayerController pc = SCR_PlayerController.Cast(owner);
+		if (pc)
+		{
+			pc.GetOnOwnershipChangedInvoker().Insert(MixerOwnership);
+			pc.m_OnControlledEntityChanged.Insert(MixerBody);
+		}
+		GetGame().GetCallqueue().Call(SyncMixer);
+	}
+
+	// A listen server has a player controller for every peer. Only the local
+	// one drives the mix. SP and the host do not get an ownership transfer,
+	// so resolve once after creation and again when possession changes.
+	protected void MixerOwnership(bool changing, bool becameOwner)
+	{
+		GetGame().GetCallqueue().Call(SyncMixer);
+	}
+
+	protected void MixerBody(IEntity previous, IEntity current)
+	{
+		GetGame().GetCallqueue().Call(SyncMixer);
+	}
+
+	protected void SyncMixer()
+	{
+		bool local = GetOwner() && GetOwner() == GetGame().GetPlayerController();
+		if (m_Mixing == local)
+			return;
+		m_Mixing = local;
+		if (local)
+			GetGame().GetCallqueue().CallLater(UpdateSlider, 0, true);
+		else
+		{
+			GetGame().GetCallqueue().Remove(UpdateSlider);
+			ReleaseMix();
+		}
+	}
+
+	// The component lives on the character. Its replicated spectator binding
+	// can change without a respawn, so never cache the answer itself.
+	protected bool Observing()
+	{
+		if (!m_ListenerVoice && m_Listener)
+			m_ListenerVoice = SCR_VoNComponent.Cast(m_Listener.FindComponent(SCR_VoNComponent));
+		return m_ListenerVoice && m_ListenerVoice.GRAY_IsSpectator();
 	}
 
 	// Counts frames and script time while the server records performance. See RADIO-PROPAGATION.md#live-server-benchmark.
@@ -335,11 +409,8 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_Duplex.Transmitting && (!m_KeyControl || !m_KeyControl.RelayRadioActive(m_Duplex.Key)
 			|| !m_Duplex.Key.GetRadio() || !m_Duplex.Key.GetRadio().IsPowered()))
 			GRAY_KeyChanged(m_KeyControl, null);
-		int field = GRAY_ListenerSettings.Get().FieldRadio;
+		int field = GRAY_RadioField.GameplayMode();
 #ifdef ENABLE_DIAG
-		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD);
-		if (choice)
-			field = choice - 1;
 		if (GRAY_RadioDiagnostics.Listening())
 			field = 0;
 		if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE))
@@ -351,7 +422,7 @@ class Gray_VoiceSlider : ScriptComponent
 				m_RadioDiagnostics.SaveCapture(now, m_Field, m_Duplex);
 		}
 #endif
-		if (field && GRAY_SpectatorVoice.Active(body))
+		if (field && Observing())
 			field = 0;
 		if (field != m_FieldMode || !m_FieldSet)
 			StartField(field);
@@ -371,10 +442,10 @@ class Gray_VoiceSlider : ScriptComponent
 			m_HadCollision = collision;
 			UpdateRadio(now);
 		}
+#ifdef ENABLE_DIAG
 		m_Readout.Update(m_Field, field > 0, now, m_Duplex);
 		if (window)
 			window.ReadoutMs += window.Lap(started);
-#ifdef ENABLE_DIAG
 		m_RadioDiagnostics.ShowHardware(m_Field, now, m_Duplex);
 #endif
 		if (now >= m_NextMix)
@@ -387,7 +458,7 @@ class Gray_VoiceSlider : ScriptComponent
 			UpdateDirectMaster();
 			RefreshMix(body);
 			UpdateRadio(now);
-			if (GRAY_SpectatorVoice.Active(body) && now >= m_NextRouteCheck)
+			if (Observing() && now >= m_NextRouteCheck)
 				CheckSpectatorRoute(now);
 			if (window)
 				window.MixMs += window.Lap(started);
@@ -413,7 +484,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if (input.GetActionTriggered("GRAY_CycleLanguage"))
 		{
 			GRAY_BabelComponent speaker = GRAY_BabelComponent.Cast(body.FindComponent(GRAY_BabelComponent));
-			if (speaker && !GRAY_SpectatorVoice.Active(body))
+			if (speaker && !Observing())
 				speaker.GRAY_CycleLanguage();
 			return;
 		}
@@ -547,7 +618,7 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 
 		PreviewFrequency(mix);
-		if (!GRAY_SpectatorVoice.Active(m_Listener) && GRAY_Features.Enabled(GRAY_Features.EAR_CONFIRMATION) && PlayEarConfirmation(mix.Ear) == AudioHandle.Invalid)
+		if (!Observing() && GRAY_Features.Enabled(GRAY_Features.EAR_CONFIRMATION) && PlayEarConfirmation(mix.Ear) == AudioHandle.Invalid)
 			GRAY_VoiceLog.Warn("audio.confirm", "Could not play ear confirmation.");
 	}
 
@@ -670,12 +741,14 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 
 		float now = GetGame().GetWorld().GetWorldTime();
+		bool priorSpectator = m_UnmarkedSpectator;
+		bool changedDial = !m_LastDial || m_LastDial.Dial != dial || m_LastDial.Until <= now;
 		m_LastDial = DialMix(dial);
 		// A spectator receiver may queue the first few voice frames. Keep
 		// ear and per-caller gain together through that extra playout time.
 		// This does not extend delivery, PTT or the RF carrier.
 		int grace = GRAY_RadioDuplex.MIX_MS;
-		if (GRAY_SpectatorVoice.Active(m_Listener))
+		if (Observing())
 			grace += GRAY_RadioDuplex.MIX_MS;
 		// Marked streams choose their own effect before OnReceive. Unmarked
 		// audio keeps the last known route through pauses and queued audio.
@@ -691,8 +764,8 @@ class Gray_VoiceSlider : ScriptComponent
 			m_OrdinaryUntil = now + grace;
 		m_LastDial.Frequency = dial.GetFrequency();
 		m_LastDial.Until = now + grace;
-		TrackCaller(sender, dial, now, grace);
-		UpdateRadio(now);
+		bool changed = TrackCaller(sender, dial, now, grace);
+		MixPacket(now, changed || changedDial || priorSpectator != m_UnmarkedSpectator);
 	}
 
 	// Only the fallback for streams without a speaker marker is shared.
@@ -789,7 +862,7 @@ class Gray_VoiceSlider : ScriptComponent
 	// The radio voice bus is shared. Avoid packet-order volume flutter on overlap.
 	protected void UpdateRadio(float now)
 	{
-		bool observing = GRAY_SpectatorVoice.Active(m_Listener);
+		bool observing = Observing();
 		if (!observing)
 			m_UnmarkedSpectator = false;
 		SetCleanRadio(m_UnmarkedSpectator);
@@ -1168,8 +1241,8 @@ class Gray_VoiceSlider : ScriptComponent
 	protected void ReleaseMix()
 	{
 		ResetField();
-		m_Readout.Close();
 #ifdef ENABLE_DIAG
+		m_Readout.Close();
 		if (m_RadioDiagnostics)
 		{
 			m_RadioDiagnostics.Close();
@@ -1198,6 +1271,7 @@ class Gray_VoiceSlider : ScriptComponent
 			}
 		}
 		m_Listener = null;
+		m_ListenerVoice = null;
 		m_Dials.Clear();
 		m_Callers.Clear();
 		m_Duplex.Reset();
@@ -1216,6 +1290,7 @@ class Gray_VoiceSlider : ScriptComponent
 		m_UnmarkedMaster = -1;
 		m_DirectFailures = 0;
 		m_LastDial = null;
+		m_LastPacketFrame = -1;
 		m_StandbySpeaker = null;
 		m_HudFrequency = 0;
 		m_AdjustedRadio = null;
@@ -1226,8 +1301,18 @@ class Gray_VoiceSlider : ScriptComponent
 	{
 		if (m_Speakers)
 		{
-			GetGame().GetCallqueue().Remove(UpdateSlider);
-			ReleaseMix();
+			SCR_PlayerController pc = SCR_PlayerController.Cast(owner);
+			if (pc)
+			{
+				pc.GetOnOwnershipChangedInvoker().Remove(MixerOwnership);
+				pc.m_OnControlledEntityChanged.Remove(MixerBody);
+			}
+			GetGame().GetCallqueue().Remove(SyncMixer);
+			if (m_Mixing)
+			{
+				GetGame().GetCallqueue().Remove(UpdateSlider);
+				ReleaseMix();
+			}
 		}
 		super.OnDelete(owner);
 	}

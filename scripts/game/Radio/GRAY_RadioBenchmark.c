@@ -105,13 +105,14 @@ class GRAY_RadioBenchmark
 		+ "cache_hits,solved,rival_updates,rival_clears,deferred,merged,cancelled,expired,dropped,"
 		+ "peak_depth,waiting,peak_age_ms,age_100ms,relay_batches,relay_forwards,relay_limited,"
 		+ "worst_frame_ms,worst_frame_radio_ms,slow_frames,slow_radio_frames,talk_frames,talk_ms,quiet_frames,quiet_ms,"
-		+ "vehicle_loss_full,fading_full,squelch_assist,ground_reflection,crowding,full_duplex,terrain_share";
+		+ "vehicle_loss_full,fading_full,squelch_assist,ground_reflection,crowding,full_duplex,terrain_share,path_detail,"
+		+ "speaker_ticks,peak_listeners,speaker_starts,speaker_ms,speaker_hardware,speaker_relays,speaker_rivals,speaker_seeds,speaker_checks";
 	// A server frame this long is a visible hitch.
 	static const int SLOW_MS = 50;
 	protected static const int CLIENTS = 128;
-	protected string m_sFile = "$profile:RadioServerV3.csv";
+	protected string m_sFile = "$profile:RadioServerV4.csv";
 	protected string m_sPolicy;
-	protected string m_sClients = "$profile:RadioClientsV2.csv";
+	protected string m_sClients = "$profile:RadioClientsV3.csv";
 	protected ref array<string> m_aRows = {};
 	protected ref map<int, int> m_mHeard = new map<int, int>();
 	protected int m_iFrameTick;
@@ -137,7 +138,7 @@ class GRAY_RadioBenchmark
 		bool fading = GRAY_Features.Enabled(GRAY_Features.REALISTIC_RADIO_FADING);
 		bool assist = GRAY_Features.Enabled(GRAY_Features.RADIO_SQUELCH_ASSIST);
 		bool reflection = GRAY_Features.Enabled(GRAY_Features.RADIO_GROUND_REFLECTION);
-		return string.Format(",%1,%2,%3,%4,%5,%6,%7", cabin, fading, assist, reflection, GRAY_RivalMessage.Crowding, GRAY_RadioDuplex.FullDuplex(), GRAY_Features.TerrainLoss());
+		return string.Format(",%1,%2,%3,%4,%5,%6,%7,%8", cabin, fading, assist, reflection, GRAY_RivalMessage.Crowding, GRAY_RadioDuplex.FullDuplex(), GRAY_Features.TerrainLoss(), GRAY_Features.PathDetail());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -151,20 +152,36 @@ class GRAY_RadioBenchmark
 		m_World = mode.GetWorld();
 		m_iInterval = Math.ClampInt(seconds, 5, 300) * 1000;
 		m_iSession = System.GetUnixTime();
-		Reset(System.GetTickCount(), m_World.GetFrameNumber(), GRAY_RivalQueue.Waiting(m_World));
+		m_iFrameTick = System.GetTickCount();
+		m_iFrameSeen = m_World.GetFrameNumber();
+		Reset(m_iFrameTick, m_iFrameSeen, GRAY_RivalQueue.Waiting(m_World));
 		mode.GetOnGameModeEnd().Insert(ModeEnded);
 		mode.GetOnGameEnd().Insert(Stop);
-		GetGame().GetCallqueue().CallLater(Sample, 1000, true);
 		GetGame().GetCallqueue().CallLater(Frame, 0, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Runs each frame, and only while recording.
+	// Keep frame attribution and interval boundaries on one clock. Two
+	// independent timers can move a slow frame into the wrong interval.
 	protected void Frame()
 	{
+		if (!m_Mode || !m_World || m_World != GetGame().GetWorld())
+		{
+			Detach();
+			return;
+		}
 		int tick = System.GetTickCount();
-		int frame = GetGame().GetWorld().GetFrameNumber();
-		if (m_iFrameTick && frame == m_iFrameSeen + 1)
+		int frame = m_World.GetFrameNumber();
+		Book(tick, frame);
+		if (tick - m_iLastTick >= 1000 || tick - m_iStart >= m_iInterval)
+			Sample(tick, frame);
+	}
+
+	protected void Book(int tick, int frame)
+	{
+		if (frame == m_iFrameSeen)
+			return;
+		if (frame == m_iFrameSeen + 1)
 		{
 			float now = GetGame().GetWorld().GetWorldTime();
 			if (m_Window.Reports != m_iReports)
@@ -190,7 +207,21 @@ class GRAY_RadioBenchmark
 		string row = string.Format("%1,%2,%3", m_iSession, System.GetUnixTime(), player);
 		foreach (int value : values)
 			row += "," + value.ToString();
-		m_aRows.Insert(row);
+		// Inspect only the reporting connection, once per accepted window.
+		// Host-local play has no network leg. Keep it out of latency averages.
+		int rtt = -1;
+		int loss = -1;
+		PlayerController pc = GetGame().GetPlayerManager().GetPlayerController(player);
+		if (pc && pc != GetGame().GetPlayerController())
+		{
+			RplConnectionStats stats = Replication.GetConnectionStats(pc.GetRplIdentity());
+			if (stats)
+			{
+				rtt = Math.Round(stats.GetRoundTripTimeInMs() * 1000);
+				loss = Math.Round(stats.GetPacketLoss() * 1000000);
+			}
+		}
+		m_aRows.Insert(row + string.Format(",%1,%2", rtt, loss));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -208,18 +239,16 @@ class GRAY_RadioBenchmark
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Sample()
+	protected void Sample(int tick, int frame)
 	{
-		if (!m_Mode || !m_World || m_World != GetGame().GetWorld() || m_Mode != SCR_BaseGameMode.GRAY_FeatureOwner())
+		if (m_Mode != SCR_BaseGameMode.GRAY_FeatureOwner())
 		{
 			Detach();
 			return;
 		}
 
-		int tick = System.GetTickCount();
-		int frame = m_World.GetFrameNumber();
 		int span = tick - m_iLastTick;
-		if (span > 0)
+		if (span >= 1000)
 		{
 			float fps = (frame - m_iLastFrame) * 1000.0 / span;
 			if (m_fMinFps < 0 || fps < m_fMinFps)
@@ -238,14 +267,6 @@ class GRAY_RadioBenchmark
 		if (elapsed <= 0)
 			return;
 
-		if (m_Window.SpeakerTicks || m_Window.SpeakerHardware || m_Window.SpeakerRelays || m_Window.SpeakerRivals)
-		{
-			// Subsets of the regular server totals. No extra telemetry RPC or CSV columns.
-			string tuning = string.Format("seeds=%1 checks=%2", m_Window.SpeakerSeeds, m_Window.SpeakerChecks);
-			PrintFormat("[VoiceSlider] speakers elapsed_ms=%1 ticks=%2 peak_listeners=%3 starts=%4 scheduling_ms=%5 hardware=%6 relays=%7 rivals=%8 %9",
-				elapsed, m_Window.SpeakerTicks, m_Window.SpeakerPeak, m_Window.SpeakerStarts, m_Window.SpeakerMs,
-				m_Window.SpeakerHardware, m_Window.SpeakerRelays, m_Window.SpeakerRivals, tuning);
-		}
 		int waiting = GRAY_RivalQueue.Waiting(m_World);
 		int players;
 		PlayerManager manager = GetGame().GetPlayerManager();
@@ -257,10 +278,15 @@ class GRAY_RadioBenchmark
 			float fps = frames * 1000.0 / elapsed;
 			string row = string.Format("%1,%2,%3,%4,%5,%6,%7,", m_iSession, System.GetUnixTime(), elapsed, players, frames, fps, m_fMinFps);
 			row += string.Format("%1,%2,", GRAY_RadioReach.Metres(m_World), GRAY_RivalMessage.Enabled);
-			if (!Append(m_sFile, HEADER, row + m_Window.Values(waiting) + m_sPolicy))
+			row += m_Window.Values(waiting) + m_sPolicy;
+			// Speaker counters describe subsets of work already recorded above.
+			row += string.Format(",%1,%2,%3,%4,%5", m_Window.SpeakerTicks, m_Window.SpeakerPeak, m_Window.SpeakerStarts,
+				m_Window.SpeakerMs, m_Window.SpeakerHardware);
+			row += string.Format(",%1,%2,%3,%4", m_Window.SpeakerRelays, m_Window.SpeakerRivals, m_Window.SpeakerSeeds, m_Window.SpeakerChecks);
+			if (!Append(m_sFile, HEADER, row))
 			{
 				Detach();
-				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV3.csv. Recording stopped for this mission.");
+				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV4.csv. Recording stopped for this mission.");
 				return;
 			}
 		}
@@ -275,7 +301,7 @@ class GRAY_RadioBenchmark
 			}
 			m_aRows.Clear();
 			if (!Append(m_sClients, GRAY_ClientWindow.HEADER, rows))
-				GRAY_VoiceLog.Warn("radio.benchmark-clients", "Cannot write RadioClientsV2.csv.");
+				GRAY_VoiceLog.Warn("radio.benchmark-clients", "Cannot write RadioClientsV3.csv.");
 		}
 		Reset(tick, frame, waiting);
 	}
@@ -308,14 +334,18 @@ class GRAY_RadioBenchmark
 			return;
 
 		if (m_World && m_World == GetGame().GetWorld())
-			Flush(System.GetTickCount(), m_World.GetFrameNumber());
+		{
+			int tick = System.GetTickCount();
+			int frame = m_World.GetFrameNumber();
+			Book(tick, frame);
+			Flush(tick, frame);
+		}
 		Detach();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Detach()
 	{
-		GetGame().GetCallqueue().Remove(Sample);
 		GetGame().GetCallqueue().Remove(Frame);
 		if (m_Mode)
 		{

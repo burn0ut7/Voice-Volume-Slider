@@ -360,8 +360,8 @@ class GRAY_FieldLink
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// The physical receiver may opt in to one listening mode. Ordinary sets
-	// inherit the listener's choice, including the analog default.
+	// An explicit kit chooses the decoder. Stock radios inherit analog FM.
+	// Only the diagnostic bench can substitute another default.
 	bool DigitalVoice(bool inherited)
 	{
 		if (SpeechMode == GRAY_ERadioSpeech.DIGITAL_VOICE)
@@ -424,7 +424,13 @@ class GRAY_FieldLink
 
 class GRAY_RadioField
 {
-	static const int LIMIT = 4;
+	// Allocate on demand. Sixteen simultaneous delivered callers fit inside
+	// one acquisition grace period at 25 ms per control. The terrain budget
+	// stays independent of how many callers are speaking.
+	static const int LIMIT = 16;
+	// Bound first-packet latency without multiplying normal refresh work.
+	// At most four new paths and no new start after the first elapsed ms.
+	static const int ACQUIRE_PATHS = 4;
 	// A route can remain ambiguous after a particular voice has gone quiet.
 	static const int RELEASE_MS = 70;
 	static const int ROUTE_MS = 150;
@@ -437,6 +443,7 @@ class GRAY_RadioField
 	protected ref GRAY_FieldCover m_Receiver = new GRAY_FieldCover();
 	protected float m_LastPacket;
 	protected float m_Untracked;
+	protected float m_fOverload;
 	protected float m_Next;
 	protected float m_Tick;
 	protected int m_Cursor;
@@ -473,10 +480,10 @@ class GRAY_RadioField
 	int Collisions;
 	bool Collision;
 	bool Busy;
-#ifdef ENABLE_DIAG
-	ref GRAY_VoiceTrace Trace;
 	protected int m_iRadioCallbacks;
 	protected int m_iOverflowCallbacks;
+#ifdef ENABLE_DIAG
+	ref GRAY_VoiceTrace Trace;
 	protected int m_iOverlapControls;
 	protected int m_iHandoffs;
 #endif
@@ -551,6 +558,30 @@ class GRAY_RadioField
 			return;
 		m_Retry = now + 500;
 		Hush();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int GameplayMode()
+	{
+#ifdef ENABLE_DIAG
+		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD);
+		if (choice)
+			return choice - 1;
+		return GRAY_ListenerSettings.Get().FieldRadio;
+#else
+		return 1;
+#endif
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int PathDetail()
+	{
+#ifdef ENABLE_DIAG
+		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
+		if (choice)
+			return choice - 1;
+#endif
+		return GRAY_Features.PathDetail();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -711,13 +742,21 @@ class GRAY_RadioField
 		}
 	}
 
+	//------------------------------------------------------------------------------------------------
+	// Lifetime counters allow the opt-in recorder to report a missed route
+	// without logging each callback or allocating a row for a discarded sender.
+	void CallbackTotals(out int delivered, out int overflow)
+	{
+		delivered = m_iRadioCallbacks;
+		overflow = m_iOverflowCallbacks;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Observe(int sender, BaseTransceiver dial, int freq, float quality, float now, GRAY_SpeakerReceiver speaker = null)
 	{
 		if (m_Error || sender <= 0 || !dial || !dial.GetRadio() || freq <= 0)
 			return;
-#ifdef ENABLE_DIAG
 		m_iRadioCallbacks++;
-#endif
 		Busy = true;
 		// A new arrival can beat the next idle control tick. Do not inherit a
 		// stale latch or the old voice attack just because the dial still matches.
@@ -749,10 +788,13 @@ class GRAY_RadioField
 		{
 			if (Links.Count() >= LIMIT)
 			{
-#ifdef ENABLE_DIAG
 				m_iOverflowCallbacks++;
-#endif
-				m_Untracked = now + 150;
+				// The shared bus cannot separate an additional unmeasured voice.
+				// Never turn a crowded, single-channel collision into clean speech.
+				if (Links[0].Dial == dial && Links[0].KHz == freq)
+					m_fOverload = now + RELEASE_MS;
+				else
+					m_Untracked = now + ROUTE_MS;
 				return;
 			}
 			entry = new GRAY_FieldLink();
@@ -806,7 +848,7 @@ class GRAY_RadioField
 		GRAY_HardwareHint hardware = HintFor(row, now);
 		if (now < row.Due && (!hardware || (hardware.Model == row.TxModel && hardware.Fit == row.TxFit && hardware.Rack == row.TxRack && row.Ready)))
 			return;
-		row.Detail = GRAY_ListenerSettings.Get().FieldDetail;
+		row.Detail = PathDetail();
 		IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
 		if (GRAY_RadioRealism.Any())
 			GRAY_RadioSky.Update(body.GetWorld(), body.GetOrigin());
@@ -854,18 +896,14 @@ class GRAY_RadioField
 	//------------------------------------------------------------------------------------------------
 	protected void Sample(IEntity body, float now, int window = ROUTE_MS)
 	{
-		int detail = GRAY_ListenerSettings.Get().FieldDetail;
-#ifdef ENABLE_DIAG
-		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL);
-		if (choice)
-			detail = choice - 1;
-#endif
+		int detail = PathDetail();
 		float early = 125;
 		if (detail == 0)
 			early = 300;
 		else if (detail == 2)
 			early = 100;
 
+		int acquired, start;
 		for (int i = 0; i < Links.Count(); i++)
 		{
 			m_Cursor = (m_Cursor + 1) % Links.Count();
@@ -876,6 +914,9 @@ class GRAY_RadioField
 				row.Due = 0;
 			}
 			if (now - row.Last >= window || now < row.Due - early)
+				continue;
+			bool fresh = !row.Ready && row.Due == 0;
+			if (acquired && !fresh)
 				continue;
 			IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
 			GRAY_HardwareHint hardware = HintFor(row, now);
@@ -898,8 +939,14 @@ class GRAY_RadioField
 				if (row.Ready && row.Remote == (tx == null) && vector.DistanceSq(origin, row.LastTx) < 36 && vector.DistanceSq(listener, row.LastRx) < 36)
 					continue;
 			}
+			if (fresh && !acquired)
+				start = System.GetTickCount();
 			MeasureLink(row, tx, body, hardware, now);
-			break;
+			if (!fresh)
+				break;
+			acquired++;
+			if (acquired >= ACQUIRE_PATHS || System.GetTickCount(start) > 0)
+				break;
 		}
 	}
 
@@ -1195,6 +1242,11 @@ class GRAY_RadioField
 		}
 		Meter.Count(active);
 		Busy = active > 0 || now < m_Untracked || now < m_Plain;
+		if (!bypass && now < m_fOverload)
+		{
+			Hush();
+			return;
+		}
 		if (best && !bypass)
 		{
 			BaseTransceiver dial = best.Dial;
