@@ -43,7 +43,7 @@ For a future removable mount, resolve the player's station, the bay, the install
 
 ## Prototype scope
 
-The [private Workbench fixtures](RADIO-EXPERIMENTS.md#interactive-radio-panels) use a PRC-152-style selector with preset and volume rockers, plus a synthetic two-bay rack with a detachable control head, latch and explicitly registered touchscreen. These examples exercise control dispatch and independent state. They do not model the full radios, supply radio traffic or establish that the real rack has a touchscreen. See the [PRC-148 Workbench checks](PRC148-MENUS.md#workbench-checks) for the scope of the playable radio's verification.
+The [private Workbench fixtures](RADIO-EXPERIMENTS.md#interactive-radio-panels) include a synthetic two-bay rack with a detachable control head, latch and explicitly registered touchscreen. It exercises independent control targets, separate handles and disconnect during drag. The rack and manpacks remain reference designs. The [PRC-148](PRC148-MENUS.md) and [PRC-152](PRC152-MENUS.md) each have a production prefab, read-only display and device-specific keypad.
 
 [jem]: https://studylib.net/doc/27413356/an-prc-148-jem-student-guide-v10-1-.01.06
 [152]: https://studylib.net/doc/26288460/prc-152-manual
