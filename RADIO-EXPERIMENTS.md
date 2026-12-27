@@ -721,6 +721,14 @@ The offline verifier passed 845 assertions over 148 station and setup calls. The
 
 **Projection.** In Workbench, 344 checks covered the eleven public volume positions, mirrored balance, the rear and overhead directions and the cutoff. At 15 m directly ahead, full level gave 0.5683 per ear. Side panning preserved the predicted two-channel RMS gain within 0.000001. A loop of 50,000 projections including vector construction took 14 ms on this host. The timing excludes listener discovery, sound rendering and network work.
 
+#### Panel changes during a call
+
+On 27 December, a single Workbench operator used two physical sets on one vehicle. Set A had two dials. Its second dial reported a silent 46 MHz transmission while the operator retuned set B to that frequency, enabled its speaker or raised the speaker from zero. Before the fix all three changes gave a valid receive path, but B lacked the active carrier marker used to choose between panels for nearby listeners.
+
+The server now rechecks the existing player list after a relevant panel change or an overlapping caller’s release. It verifies current ownership, power, key, frequency and transmitter identity. Steady panels need no additional player search. A second 45-call run marked B active in all three cases and cleared it on release. Retuning A while keyed retained its busy state. Both runs restored the operator to within 2 mm of the starting position. An offline replay of 4,441 control transitions found no incorrect choices or repeated searches while idle.
+
+This verifies the server state with one operator. The earlier two-player run covered shared controls and nearby reception. Live overlapping voices and a remote listener during these three changes were outside the solo test.
+
 ### Ground antenna check
 
 26 December 2026. The [Army manual page](https://armyintelligence.tpub.com/is11325/Antenna-System-Rc-292-30.htm) says an RC-292 increases the range of FM sets by 50 to 200 percent. The mast settings came from published figures before this comparison, and nothing was adjusted to fit it.

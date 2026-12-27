@@ -7,6 +7,7 @@ class GRAY_RadioSpeaker
 	int Channel;
 	bool PanelBusy;
 	SCR_PlayerController Carrier;
+	bool CheckCarrier;
 	IEntity Operator;
 	int OperatorId;
 	IEntity Anchor;
@@ -67,7 +68,10 @@ class GRAY_RadioSpeaker
 		Anchor = Panel.VehicleOwner();
 		AnchorId = GRAY_SpeakerReceiver.DeviceId(Anchor);
 		ItemId = AnchorId;
-		Frequency = Panel.Frequency(Channel);
+		int tuned = Panel.Frequency(Channel);
+		if (Frequency != tuned || PanelBusy || !Level)
+			CheckCarrier = true;
+		Frequency = tuned;
 		if (Carrier && (PanelBusy || !Carrier.GRAY_CarriesSpeaker(this, Carrier.GetControlledEntity(), now)))
 			Carrier = null;
 		return AnchorId != RplId.Invalid() && Frequency > 0 && Frequency <= 999999
@@ -101,6 +105,9 @@ class GRAY_RadioSpeaker
 				ReadHardware();
 				Profile |= GRAY_RadioKit.SpeechMode(dial, null) << 12;
 				Panel.SetSpeaker(this);
+				GRAY_RadioSpeaker other = Panel.OtherSpeaker();
+				if (other)
+					other.CheckCarrier = true;
 				Operator = null;
 				OperatorId = 0;
 				m_Endpoint = null;
@@ -465,11 +472,21 @@ class GRAY_SpeakerNetwork
 		{
 			foreach (GRAY_RadioSpeaker source : m_aSources)
 			{
-				if (!source.Panel || source.PanelBusy || !source.Level || !pc.GRAY_CarriesSpeaker(source, pc.GetControlledEntity(), now))
+				if (!source.Panel)
+					continue;
+				// A dial or knob can move twice between listener passes.
+				if (source.PanelBusy || !source.Level || source.Frequency != source.Panel.Frequency(source.Channel))
+				{
+					source.CheckCarrier = true;
+					continue;
+				}
+				if (!pc.GRAY_CarriesSpeaker(source, pc.GetControlledEntity(), now))
 					continue;
 				GRAY_RadioSpeaker other = source.Panel.OtherSpeaker();
 				if (!other)
 					continue;
+				if (source.Carrier && source.Carrier != pc)
+					source.CheckCarrier = true;
 				source.Carrier = pc;
 				if (other.Carrier)
 					continue;
@@ -531,6 +548,30 @@ class GRAY_SpeakerNetwork
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A crew member can tune into a transmission that started before
+	// the second speaker was audible. Check the existing roster once at
+	// that change, or after one of two overlapping callers releases.
+	protected void FindCarrier(GRAY_RadioSpeaker source, PlayerManager players, float now)
+	{
+		if (!source.CheckCarrier || source.Carrier || source.PanelBusy || !source.Level || !source.Panel)
+			return;
+		source.CheckCarrier = false;
+		if (!source.Panel.OtherSpeaker())
+			return;
+		foreach (int id : m_aPlayers)
+		{
+			SCR_PlayerController pc = SCR_PlayerController.Cast(players.GetPlayerController(id));
+			if (pc && pc.GRAY_CarriesSpeaker(source, pc.GetControlledEntity(), now))
+			{
+				source.Carrier = pc;
+				// Another caller may still be present at release.
+				source.CheckCarrier = true;
+				return;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Assign(GRAY_RadioWindow window, bool audible = true)
 	{
 		m_iPass++;
@@ -540,6 +581,14 @@ class GRAY_SpeakerNetwork
 		if (audible)
 			players.GetPlayers(m_aPlayers);
 		float now = GetGame().GetWorld().GetWorldTime();
+		if (audible && m_aSources.Count() > 1)
+		{
+			foreach (GRAY_RadioSpeaker source : m_aSources)
+			{
+				if (source.CheckCarrier)
+					FindCarrier(source, players, now);
+			}
+		}
 		foreach (int id : m_aPlayers)
 		{
 			SCR_PlayerController pc = SCR_PlayerController.Cast(players.GetPlayerController(id));
