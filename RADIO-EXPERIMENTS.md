@@ -331,16 +331,19 @@ The external diagnostic `GRAY_NativeVoiceProbe.c` provides `SpeakerTrace(playerI
 
 **Source volume.** A portable opens at the selected dial’s 0–10 step. A rack uses its [shared knob](#panel-and-crew-retest) independently of the headset. Adjustments follow the selected speaker dial. The server checks possession, device, access, frequency and bounds. Adjustments cannot enable a speaker. The last accepted step stays with a dropped set. The private receiver carries the step in bits 8–11 of its existing profile. Hardware and volume changes reach listeners on the next assignment pass. Zero frees the receiver and stops player enumeration when all sources are silent. Changing a nonzero step does not require a new listener.
 
-**Distance.** Portables and racks use 20 m, with a smooth fade from 16 m and entry below 19.4 m. The intercom retains 6 m. At full volume the front amplitude per ear is `1.46 / sqrt(1 + 0.4 × max(0, distance − 1))` before the fade. Multiply the amplitude by the speaker fraction once. The stereo bus takes linear amplitude per ear. Equal-power panning preserves the root mean square of the two channel gains when the listener turns from front to side. The boost applies after voice processing. The table is relative to a full private dial with identical inputs and listener settings.
+**Distance.** Portables and racks retain 20 m reach with entry inside 19.4 m. Intercom retains 6 m. The new front amplitude is `(1 − (d/R)³)² / sqrt(1 + (d/3)²)` inside radius R, then zero. The 3 m reference softens close approaches. The taper reaches the boundary with zero slope. This is a gameplay curve. A side source has about 16 dB of channel separation and equal total power to the front. A source directly behind has 55% of the front amplitude. The stereo mix uses the camera axes and distance from the character's ear. A carried set follows its owner for bystanders. The operator keeps the personal dial.
+
+Offline replay of the updated projection passed 55,062 samples at 1 cm intervals across both radii and levels 0–20. Checks covered decreasing front gain, silence at and beyond the edge, mirrored ears and equal front/side power. Values below are per-ear amplitude relative to the same private call. Live listening remains open. Test a separate untuned bystander walking past a carried and dropped set, turning in place, exiting range mid-word and returning while a call continues.
 
 | Distance ahead | Dial 100% | Dial 50% |
 | --- | ---: | ---: |
-| 1 m | 1.460 | 0.730 |
-| 5 m | 0.905 | 0.453 |
-| 10 m | 0.681 | 0.340 |
-| 15 m | 0.568 | 0.284 |
-| 18 m | 0.261 | 0.131 |
-| 20 m | 0 | 0 |
+| 1 m | 0.9484 | 0.4742 |
+| 5 m | 0.4985 | 0.2493 |
+| 10 m | 0.2200 | 0.1100 |
+| 15 m | 0.0655 | 0.0328 |
+| 18 m | 0.0121 | 0.0060 |
+| 19.4 m | 0.0012 | 0.0006 |
+| 20 m | 0.0000 | 0.0000 |
 
 **Offline scope.** Extracted script methods with substitute entities, clocks and audio controls passed 38,160 position cases at all eleven levels and 2,112 combinations of level and receiver metadata. Rebinding an unchanged profile 40 times caused no further replication bumps. The mixer kept its balance through a 13 s pause. The field controller gave matching handheld and speaker inputs to the response and bus in 32 FM, digital, diagnostic and position cases. An adjacent listener and a keyed transmitter both qualified in the assignment replay. These checks cannot establish audible output.
 

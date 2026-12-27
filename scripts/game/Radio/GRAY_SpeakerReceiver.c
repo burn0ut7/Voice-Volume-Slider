@@ -365,8 +365,14 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Linear channel gains. Smooth the last 20% of the radius, and narrow
-	// the stereo image for sources overhead and directly underneath the ear.
+	// Soft distance reference for a small loudspeaker. Beyond this point
+	// amplitude approaches inverse distance before the smooth range taper.
+	protected static const float REFERENCE_METRES = 3.0;
+	protected static const float SIDE_PAN = 0.95;
+	protected static const float REAR_GAIN = 0.55;
+
+	// Keep the vertical component in the direction so walking over a
+	// dropped set moves the image through center instead of flipping ears.
 	static void Project(vector offset, vector right, vector forward, float radius, out float leftGain, out float rightGain, int volume = 10)
 	{
 		leftGain = 0;
@@ -375,14 +381,13 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		if (volume <= 0 || distance >= radius || radius <= 0)
 			return;
 		vector direction = offset * (1.0 / Math.Max(distance, 0.35));
-		float pan = Math.Clamp(vector.Dot(direction, right), -1, 1) * 0.84;
+		float pan = Math.Clamp(vector.Dot(direction, right), -1, 1) * SIDE_PAN;
 		float rear = Math.Clamp(-vector.Dot(direction, forward), 0, 1);
-		float fade = Math.Min(1, (radius - distance) / (0.2 * radius));
-		// The channel variables scale amplitude. Preserve the distance law
-		// and equal-power pan, applying the public knob exactly once.
-		float level = 1.46 * (volume * 0.1) * (1 - 0.22 * rear);
-		level *= fade * fade * (3 - 2 * fade);
-		float spread = 1.0 / (1 + 0.4 * Math.Max(0, distance - 1));
+		float fraction = distance / radius;
+		float taper = 1 - fraction * fraction * fraction;
+		float level = (volume * 0.1) * (1 - (1 - REAR_GAIN) * rear) * taper * taper;
+		float relative = distance / REFERENCE_METRES;
+		float spread = 1.0 / (1 + relative * relative);
 		leftGain = level * Math.Sqrt(spread * (1 - pan));
 		rightGain = level * Math.Sqrt(spread * (1 + pan));
 	}

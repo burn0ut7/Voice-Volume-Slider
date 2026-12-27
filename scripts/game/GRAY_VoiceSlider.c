@@ -81,6 +81,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected ref array<ref GRAY_TransceiverMix> m_Dials;
 	protected GRAY_TransceiverMix m_LastDial;
 	protected GRAY_TransceiverMix m_StandbySpeaker;
+	protected float m_SpeakerTailUntil;
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
 	protected float m_Applied = 10;
 	protected float m_fSpeakerLeft = 1;
@@ -574,7 +575,7 @@ class Gray_VoiceSlider : ScriptComponent
 			bool hadSpeaker = m_StandbySpeaker != null;
 			RefreshMix(body, observing, mode);
 			// Preserve graph retries and the fallback for a disappearing speaker.
-			if (changed || hadSpeaker || m_StandbySpeaker || !m_Callers.IsEmpty() || (m_LastDial && (!m_LastDial.Dial || m_LastDial.Until > 0))
+			if (changed || hadSpeaker || m_StandbySpeaker || m_SpeakerTailUntil > 0 || !m_Callers.IsEmpty() || (m_LastDial && (!m_LastDial.Dial || m_LastDial.Until > 0))
 				|| m_CleanRadio < 0 || m_Applied < 0 || m_RadioMaster < 0 || m_SpectatorMaster < 0 || m_UnmarkedMaster < 0)
 				UpdateRadio(now);
 			else if (m_RadioTones < 0 || (m_RadioTones == 0 && now >= m_NextToneCheck))
@@ -977,6 +978,10 @@ class Gray_VoiceSlider : ScriptComponent
 			m_OrdinaryUntil = now + grace;
 		m_LastDial.Frequency = dial.GetFrequency();
 		m_LastDial.Until = now + grace;
+		// The mix and its dial are weak references once the proxy leaves.
+		m_SpeakerTailUntil = 0;
+		if (m_LastDial.External)
+			m_SpeakerTailUntil = m_LastDial.Until;
 		bool changed = TrackCaller(sender, dial, now, grace);
 		MixPacket(now, changed || changedDial || priorSpectator != m_UnmarkedSpectator);
 	}
@@ -1131,6 +1136,12 @@ class Gray_VoiceSlider : ScriptComponent
 		// the carrier or claiming a private call as an overlap.
 		if (!observing && !haveActive && !loudspeaker && m_StandbySpeaker && m_StandbySpeaker.Dial)
 			loudspeaker = m_StandbySpeaker;
+		// A deleted listener can leave buffered voice behind. Never play
+		// that tail at private volume while the last packet is still live.
+		if (now >= m_SpeakerTailUntil)
+			m_SpeakerTailUntil = 0;
+		else if (!observing && !haveActive && !loudspeaker)
+			closed = true;
 		if (!haveActive && !loudspeaker && m_LastDial && m_LastDial.Dial && !m_LastDial.External)
 		{
 			level = m_LastDial.Level;
@@ -1522,6 +1533,7 @@ class Gray_VoiceSlider : ScriptComponent
 		m_UnmarkedMaster = -1;
 		m_DirectFailures = 0;
 		m_LastDial = null;
+		m_SpeakerTailUntil = 0;
 		m_LastPacketFrame = -1;
 		m_StandbySpeaker = null;
 		m_HudFrequency = 0;
