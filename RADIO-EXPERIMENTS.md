@@ -180,6 +180,95 @@ The external diagnostic `GRAY_NativeVoiceProbe.c` provides `SpeakerTrace(playerI
 
 **Open checks.** Compare the same transmission on the handheld and dropped set. Listen at 1 m for clipping, then turn left and right across a pause. Set 100%, 50% and 0% before dropping and while carried. Check words at 15 m and silence beyond 20 m. Keep the listener beside the set and move the transmitter through the direct voice cutoff. Test the transmitter's own playback separately on a second set. Repeat with a rack, then test the intercom at its shorter radius.
 
+### Receiver listening tests
+
+[Receiver design](RADIO-VOICE.md) · [Select a path](RADIO-VOICE.md#select-a-voice-path) · [Performance and realism](RADIO-ARCHITECTURE.md#2b-voice-processing)
+
+This follow-up supersedes the untested prototype plan below. The question was whether a listener could hear what changed in the link, distinguish sets and still follow a short call. The private evidence folder is `RadioAcousticsLab/Receiver26` beside the addon. Start with `Listen.html`. Reference recordings, derivative comparisons, the recorder and test fixtures stay outside the product.
+
+**Protocol.** Each measured take used SliderDistance in Play. Stop the Peer Tool client, check for one player and one Workbench process, then capture only that process tree. Reject unrecognized clients, Workbench children and buffer discontinuities. From pass 4 a separately verified Steam game could stay open outside the recorded process tree. Check process identity before and throughout capture. For the later speech tests pause the local scene effects bus, then restore it at the end or on timeout. Keep application gain fixed. The only speech input is a finite prerecorded bank substituted for network input on a copy of the current graph. Use 100% player gain unless testing the marker. Record the active controls and align each take to the source phrase. Measure raw output before matching levels for listening. Some takes include quiet game ambience. This test exercises receiver DSP after decoding. It cannot measure network codec loss, real mouth-to-ear latency or the speaker’s microphone.
+
+**Matched speech.** In pass 3 (`9629c05`), ten captures covered 116 cases, including deliberately silent controls. No recorder discontinuities or failed variable writes. Four speakers on the [NTIA demo](https://its.ntia.gov/research/qoe/audio-quality-research/public-safety-audio-quality/speech-intelligibility-demo-learn/speech-intelligibility-demo-listen) say “pin”, “hark”, “wig” and “tip”. The full-band Opus example supplies the same input each time. Compare each output to that input with short-time objective intelligibility (STOI). These short, correlated examples give a directional check only. A score is neither a human word-correct fraction nor a measure of authenticity.
+
+| Condition | Original | Hardware, pass 3 |
+| --- | ---: | ---: |
+| Clear FM | 0.84 | 0.90 |
+| FM 0.05 dB above opening | 0.66 | 0.80 |
+| Clear digital | 0.88 | 0.89 |
+| Digital at Q 0.28 | 0.81 | 0.81 |
+
+**What a known receiver did.** The [Utah VHF Society’s constant-level comparison, Table 2](https://utahvhfs.org/dstar_testing.html) pairs an IC-91AD transmitter and IC-2200H receiver. For each level the operator measured a 1 kHz tone at ±3 kHz FM deviation, played speech in wide FM and repeated the test in D-STAR. In the [12 dB recording](https://utahvhfs.org/dstar_WFM_sig_level_12dbSINAD_1a.mp3), compare FM around 13 s with the garbled start around 33 s and recovered words around 36 s. In the [7 dB recording](https://utahvhfs.org/dstar_WFM_sig_level_7dbSINAD_1a.mp3), compare FM around 11 s and digital around 57 s. In the [3 dB recording](https://utahvhfs.org/dstar_WFM_sig_level_3dbSINAD_1a.mp3), the operator briefly raised the input to get lock. Speech disintegrates as the boost goes away. The level labels are analog SINAD. The difference between recognizable and understandable speech was most striking on digital. The [mobile comparison](https://utahvhfs.org/freqfaq1.shtml) also had pronounced gaps. It contains natural pauses, so gap length alone cannot estimate frame loss.
+
+**Noise target.** In each tone interval (2–9 s), analyze the MP3 in 300–3,500 Hz and reject the tone with a 950–1,050 Hz bandstop. For the 12, 7 and 3 dB runs respectively, residual crest factors were 17.5, 15.6 and 14.2 dB. The 99.5th percentile of 1 ms RMS exceeded the median by 13.4, 9.7 and 7.9 dB. As the signal deteriorated, more of the noise was continuous. Mean power density in 350–750 Hz was about 5 dB above 750–1,500 Hz, excluding the region within 100 Hz of the tone. These are descriptive statistics of compressed recordings, with the speaker output and test equipment in the chain.
+
+A separate offline experiment modulated a 96 kHz complex carrier, added noise, limited bandwidth, demodulated FM and applied de-emphasis to the same four-speaker input. Near opening, low-band excess was 4.7 dB. For the game, align the repeated speech with a fractional delay, match its scale and subtract the clear take. The residual includes any changing distortion and scene sounds. This is a useful check on noise color, with a different input and receiver from the tone test. A residual-to-speech ratio on these words is not a SINAD measurement.
+
+**Independent listening.** Four independent AI listeners reviewed shuffled recordings with labels withheld and separate questions about realism and mission preference. Across successive passes the listeners favored restrained noise on a strong carrier. The older continuous wash could obscure “hark”. The pass 3 reviewers heard the room fade and loss of syllables, but found some short handset, speaker and matched-radio clips hard to separate. One picked out the wide transmitter feeding the narrow receiver as the darkest example. Both wanted a smoother synthetic quality to digital vowels. These were iterative reviews of overlapping material. Recognition of a repeated phrase can outlast actual intelligibility. No human listener study or statistically independent word scores are claimed.
+
+**Variation.** Six separate starts at fixed marginal reception gave 7–12 FM bursts per short call. The digital controls spent 0–553 ms in partial damage across six starts. These are local control counters. The carrier gate also closes independently. Count closed time separately from full digital erasures. In a good link the receiver should not manufacture either fault.
+
+**Doorway and motion.** Replay the propagation fixture’s 46 MHz Everon room loss (`RF26Door1.csv`, site 25, track 1, clear walk checks) at two chosen margins. This is a virtual traverse with a 125 ms sample interval and a 25 ms playback control interval. The original distant site was too weak throughout. Keep the measured 0 → 2.20 → 5.69 → 2.71 → 0 dB wall loss and replace the outside margin. Apply the wall loss once. At +10 dB the words survive. At +4 dB, the minimum is −1.69 dB. Listen for the break in “hark” and the return near “wig”. This shows why a building need not interrupt every call. The mobile replays keep their original margins. Compare the sustained road fade (track 1, station 2) to the brief aircraft dip (track 7, station 3) in `RF26Mobile2.csv`. Neither replay moves a player or injects a network call.
+
+**Route isolation.** With the same direct-only source, five cases spanning an open, impaired, shut or wired receiver and a radio event with only its direct branch audible fell within 0.016 LU of one another in pass 3. With no direct component, closing RF or muting the player left scene ambience. Solo crew checks used actual M1025 and UH-1H driver terminals and a local call fixture. The wired headset requested 500–3000 Hz in the vehicle and 350–5200 Hz in the aircraft, with no carrier bed, deviation clipping or loss modulation. A concurrent rack input took the shared bus. Wired processing returned once RF expired. Those are requested filter settings. The transducer and the rest of the graph determine the response at the ear.
+
+**Cost.** Time scripted control work separately from mixer work. In pass 3, 16,384 scripted updates took 6 ms Original, 13 ms Hardware FM and 11 ms Hardware digital on this host. Timer resolution is coarse. Exclude the incomplete pass 3 mixer trial because an event failed to start. A pass 2 counterbalanced run on the named WASAPI thread found median paired increases of 6.66 and 12.58 million cycles/s for one and four FM streams and 15.20 million cycles/s for four digital streams. Five pairs per comparison and unrelated mixer work make this a regression screen. It does not establish client frame cost.
+
+**Listening pass 4.** Compare two filters on the same short spoken input, with scene effects suspended. Changing the four-tap delay from dry to fully wet changed integrated loudness by less than 0.001 LU. After fractional alignment the difference signal was about 50 dB below the original in 300–3,500 Hz. Even at full mix it did little. The zero-feedback modulated delay produced audible pitch breakup at full mix. Limiting it to partially damaged blocks keeps that warble out of ordinary speech. With all six candidates the post-mute level fell below −99 dBFS. See `r4_fx`, `r4_wet` and `r4_dips`. The graph still gates the processed signal downstream.
+
+In the marginal FM comparison, moving more power into isolated transients left an impression of knocking in the gaps between syllables. A blind AI reviewer separately flagged those knocks and paired a hidden duplicate correctly. They favored the steadier background for realism and preferred quieter pauses for a mission. The offline discriminator simulation also stood out for its constant coarse buzz. Preserve the distinction between a more plausible receiver and the clearest possible prompt.
+
+The eight pass 4 recordings covered 72 cases with 1,456 process isolation checks, no buffer discontinuities, no failed control writes and eight confirmations that scene effects resumed. One pass 3 test had incorrectly assumed a 4,000 Hz maximum. It had flagged 1,680 ticks in each analog run. In pass 4 a per-model calculation verified these were legitimate 4,050 Hz RF-10 requests, inside the graph’s 5,000 Hz control range. Each of the three checks passed all 15,360 ticks.
+
+In a separate masked review of 39 clips, the reviewer picked the handset for its consonants on both receive sets. They described the headset as full and the panel or integral speaker as nasal. They could not identify the model confidently. On digital the most strongly modulated damaged-block variant sounded most like failure. Several clear recordings were effectively tied. The hard return from silence sounded mechanical. That led to easing back the first surviving control interval on marginal calls.
+
+#### Receiver pass 5
+
+**Digital acquisition.** Start a fresh call for each of 2,048 seeds at each fixed quality. Check the first opportunity, silence through 356 ms if missed and a retry at 360 ms. The carrier gate may be open while the decoder is still seeking. These are programmed probabilities with a cadence inspired by [ETSI DMR framing](https://www.etsi.org/deliver/etsi_ts/102300_102399/10236101/02.03.01_60/ts_10236101v020301p.pdf#page=21). They do not predict the bit error rate of a particular receiver.
+
+| Input quality Q | Missed first lock | Still waiting after retry |
+| ---: | ---: | ---: |
+| 1.00 | 0 | 0 |
+| 0.42 | 0 | 0 |
+| 0.35 | 170 | 12 |
+| 0.28 | 724 | 243 |
+| 0.27 | 830 | 322 |
+| 0.26 | 968 | 462 |
+
+**Electrical impulses.** In a separate clear call, apply a full-strength pulse 65 ms after keying. In 1,261 of those 2,048 seeds digital went silent through 119 ms, recovered at 120 ms and counted the gap exactly once. Repeating the same probe in each quality batch reuses the same seeds. FM remained silent if already closed. With FM open, the largest noise control reached 4.057 on a scale capped at 4.8. No failure in `r5_lock.txt`. This tests receiver response to an injected impulse. The RF team measures the field strength reaching the set.
+
+**Controls.** Three runs of 15,360 ticks passed on the host, including filter bounds, release, gain and recovery. The preview made 986 writes in 1,600 updates. No writes failed and the gameplay mix was unchanged. Script timings for 16,384 calls were 9, 17 and 16 ms for Original, Hardware FM and Hardware digital. See `r5_checks.txt`. These wall-clock observations include scheduling noise.
+
+**Matched rerun.** On the joint build with [the pass 5 receiver](scripts/game/Radio/GRAY_RadioResponse.c), all eight takes aligned to the source. The standard deviation of the offsets was 2.4 ms. The signal measured 130–350 ms after the programmed gate closed was below −99 dBFS in all eight cases. Each score uses the same four spoken prompts as the earlier matched test.
+
+| Condition | Original | Hardware, pass 5 |
+| --- | ---: | ---: |
+| Clear FM | 0.84 | 0.90 |
+| FM 0.05 dB above opening | 0.66 | 0.76 |
+| Clear digital | 0.88 | 0.90 |
+| Digital at Q 0.28 | 0.78 | 0.82 |
+
+The threshold case produced 28 bursts and a more continuous background. Moving noise into the speech band reduced this score relative to pass 3. At Q 0.28 this particular seed produced about 0.89 s of partial speech and no full erasure. The Original treatment fully suppressed about 2.0 s. Change the initial seed before generalizing from that contrast. The fixed prompt and variable script scheduling make the last digit particularly unstable. See `r5_words.csv` and `r5_words-timeline.csv`.
+
+**Noise comparison.** Align the clean and marginal speech to a fractional sample in 300–3,500 Hz, fit a single gain and measure the residual. The PRC-68 test is 0.05 dB above opening. The final column compares mean power density in 350–750 Hz with 750–1,500 Hz. A positive value means more low-mid noise. See `demod.py`, `fm-comparison-r5.csv` and `utah-tone-metrics.csv`.
+
+| Test | Fitted speech / residual | Residual crest | 1 ms RMS p99.5 above median | Low-mid tilt |
+| --- | ---: | ---: | ---: | ---: |
+| Independent 96 kHz FM model | 10.3 dB | 22.7 dB | 17.7 dB | +4.7 dB |
+| Workbench Original | 1.1 dB | 12.9 dB | 6.6 dB | +3.5 dB |
+| Workbench Hardware pass 4 | 14.8 dB | 17.1 dB | 10.4 dB | −2.7 dB |
+| Workbench Hardware pass 5 | 11.5 dB | 15.6 dB | 9.3 dB | +4.8 dB |
+| Pass 5, repeated | 11.6 dB | 18.0 dB | 9.2 dB | +4.8 dB |
+
+The new spectrum is closer both to the separate FM simulation and to the low-mid tilt of the Utah receiver. The peaks are still less impulsive than the simulated discriminator. The speech fit includes nonlinear processing and alignment error. Do not read the second column as measured SINAD or equate a software PRC-68 with a measured IC-2200H.
+
+**Acquired digital calls.** After 300 ms at full quality, switch to a fixed input. In `r5_digital-timeline.csv` the Q 0.40 take spent 314 ms in partial speech, with no full erasure. Q 0.24 had 871 ms of partial speech, 53 ms muted. At Q 0.18 those durations were 1,246 ms and 1,188 ms respectively. In the deeper time-varying fade the carrier gate closed for 2,962 ms, with another 198 ms waiting for synchronization. The first and last words of the four prompts came through. These are individual 7,620 ms control traces, including the initial clear portion. Gaps can fall in speech or in pauses. The timeline shows the interval from each newly applied state to its successor. The running diagnostic counters credit the elapsed control step to the new state and count only in-gate losses. This explains small discrepancies with the CSV counters and the larger difference when squelch closes.
+
+**Building and vehicle traces.** In pass 5 both +10 dB doorway takes stayed open for all 7.62 s. At +4 dB FM ran a 78 ms tail, then closed for 1,290 ms. Digital muted for 79 ms before closing for 1,423 ms and spent another 54 ms acquiring. The wall cut the final consonant of “hark”. Speech returned in time for “wig”. In the road replay FM squelch stayed closed for a total of 3,390 ms. The aircraft dip gave 55 ms of FM tail without fully closing, while digital briefly closed and spent 324 ms reacquiring. These measurements use the recorded control changes in `r5_cover-timeline.csv`. Timing at the output also depends on the engine mixer.
+
+**Relaunch check.** The original Play session ended after the four speech and cover recordings. After reopening SliderDistance, the project ran in local Play with the Peer Tool client stopped. Recheck the target executable, parent, process creation time, absence of child processes, one player, application level and audio bank readiness. Repeat the strong PRC-68 case first. Before level matching the original take was −44.4988 LUFS and the repeat −44.4991 LUFS. After fractional alignment the fitted speech was 31.9 dB above the difference signal. These values check comparability between these two sessions. They do not imply that individual samples or time-varying noise are identical.
+
+**Seven matched pairs.** Using a common clear input, the matched analog calls ranged from 0.894 to 0.903 STOI in `r5_gear.csv`. The R-148 was 3.76 LU louder than the RF-10. Changing the transmitter from the matched 12.5 kHz set to the PRC-68 on the same narrow receiver reduced energy in 1,800–3,400 Hz relative to 750–1,800 Hz by 7.4 dB. This is a controlled EQ comparison. Actual mismatch also changes recovered quality in the RF model.
+
 ### Hardware voice prototype
 
 Research branch following `238c7d8` · [Voice path](RADIO-VOICE.md#hardware-voice-prototype) · [Controls and exports](RADIO-PROPAGATION.md#receiver-families-and-signal-lab). Implementation and experimental design only. Testing is paused. No compile result, recordings, player feedback or performance measurements for this revision.
