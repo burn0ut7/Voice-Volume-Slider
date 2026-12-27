@@ -11,6 +11,51 @@ class GRAY_FrequencyEntry
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool OnDial(int khz, int minimum, int maximum, int step)
+	{
+		return step > 0 && khz > 0 && khz >= minimum && khz <= maximum && (khz - minimum) % step == 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The wheel displays squads in frequency order, but the native action
+	// takes the first matching group in registration order. Two groups on
+	// the same net can trap that search. Build one stop per tunable net.
+	static int NextChannel(BaseTransceiver dial, array<SCR_AIGroup> groups, int faction, int current, int modifier)
+	{
+		if (!dial || (modifier != -1 && modifier != 1))
+			return 0;
+
+		int minimum = dial.GetMinFrequency();
+		int maximum = dial.GetMaxFrequency();
+		int step = dial.GetFrequencyResolution();
+		array<int> channels = {};
+		if (groups)
+		{
+			foreach (SCR_AIGroup group : groups)
+			{
+				if (!group)
+					continue;
+				int khz = group.GetRadioFrequency();
+				if (khz != faction && OnDial(khz, minimum, maximum, step) && !channels.Contains(khz))
+					channels.Insert(khz);
+			}
+		}
+
+		channels.Sort();
+		// Q (-1) advances from faction to the first group. E reverses.
+		// Keep the native first-group landing from a manually tuned dial.
+		if (OnDial(faction, minimum, maximum, step))
+			channels.Insert(faction);
+		int count = channels.Count();
+		if (!count)
+			return 0;
+		int index = channels.Find(current);
+		if (index < 0)
+			return channels[0];
+		return channels[(index + count - modifier) % count];
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Convert MHz using integer kHz so validation is exact on the dial grid.
 	static int Kilohertz(string typed, int minimum, int maximum, int step)
 	{
@@ -27,7 +72,7 @@ class GRAY_FrequencyEntry
 		int khz = mhz.ToInt();
 		for (int i = decimals; i < 3; i++)
 			khz *= 10;
-		if (step <= 0 || khz < minimum || khz > maximum || (khz - minimum) % step != 0)
+		if (!OnDial(khz, minimum, maximum, step))
 			return 0;
 		return khz;
 	}
@@ -35,6 +80,29 @@ class GRAY_FrequencyEntry
 
 modded class SCR_VONEntryRadio
 {
+	//------------------------------------------------------------------------------------------------
+	// The menu calls AdjustEntry on the hovered dial, independently of
+	// the active PTT selection. Read its cached kHz while replication catches up.
+	override void AdjustEntry(int modifier)
+	{
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (!IsUsable() || !pc || !pc.GRAY_CanTune(m_RadioTransceiver))
+			return;
+
+		SCR_GroupsManagerComponent manager = SCR_GroupsManagerComponent.GetInstance();
+		SCR_FactionManager factions = SCR_FactionManager.Cast(GetGame().GetFactionManager());
+		if (!manager || !factions)
+			return;
+		SCR_Faction faction = SCR_Faction.Cast(factions.GetLocalPlayerFaction());
+		if (!faction)
+			return;
+
+		int next = GRAY_FrequencyEntry.NextChannel(m_RadioTransceiver, manager.GetPlayableGroupsByFaction(faction),
+			faction.GetFactionRadioFrequency(), m_iFrequency, modifier);
+		if (next && next != m_iFrequency)
+			GRAY_TuneTo(next, true);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	void GRAY_PreviewTuning(string mhz)
 	{
@@ -46,13 +114,16 @@ modded class SCR_VONEntryRadio
 	//------------------------------------------------------------------------------------------------
 	// Like native AdjustEntryModif, update the cached value before the
 	// replicated dial catches up. Rack wheel steps can be coarser than 1 kHz.
-	void GRAY_TuneTo(int khz)
+	void GRAY_TuneTo(int khz, bool cycle = false)
 	{
 		m_iFrequency = khz;
 		m_RadioTransceiver.SetFrequency(khz);
 		m_sText = (khz / 1000).ToString() + "." + (khz % 1000).ToString(3) + " " + LABEL_FREQUENCY_UNITS;
 		SetChannelText(SCR_VONMenu.GetKnownChannel(khz));
-		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.SOUND_RADIO_CHANGEFREQUENCY);
+		if (cycle)
+			SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.SOUND_RADIO_FREQUENCY_CYCLE);
+		else
+			SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.SOUND_RADIO_CHANGEFREQUENCY);
 	}
 }
 

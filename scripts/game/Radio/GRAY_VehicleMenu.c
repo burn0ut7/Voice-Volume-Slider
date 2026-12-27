@@ -128,8 +128,12 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
 		if (endpoint)
 		{
-			m_iFrequency = m_RadioTransceiver.GetFrequency();
-			m_iTuningShown = m_iFrequency;
+			// The immediate redraw must not roll a highlighted rack back to
+			// the previous tune. A changed shared frequency always takes priority.
+			int tuned = m_RadioTransceiver.GetFrequency();
+			if (!endpoint.m_bRack || !m_bIsSelected || tuned != m_iTuningShown)
+				m_iFrequency = tuned;
+			m_iTuningShown = tuned;
 			m_bPowerShown = m_RadioTransceiver.GetRadio().IsPowered();
 			if (IsUsable() != m_bPowerShown)
 				SetUsable(m_bPowerShown);
