@@ -160,11 +160,3 @@ modded class SCR_VoNComponent
 			control.GRAY_StopForRouteChange();
 	}
 }
-
-modded class Gray_VoiceSlider
-{
-	void GRAY_RefreshRoute()
-	{
-		m_NextMix = 0;
-	}
-}

@@ -73,6 +73,8 @@ class GRAY_FieldLink
 	int KHz;
 	BaseTransceiver Dial;
 	GRAY_SpeakerReceiver Speaker;
+	// Weak, owned by this receiver's bounded report list. Retunes and expiry still apply.
+	GRAY_HardwareHint Report;
 	float Native;
 	// Relative speech amplitude for an authorized, co-channel caller.
 	float Share = 1;
@@ -683,8 +685,8 @@ class GRAY_RadioField
 				open = Response.Open;
 			else if (m_On)
 			{
-				float share;
-				LostBy(sender, dial, freq, now, share);
+				GRAY_FieldLink known = row;
+				float share = ShareFor(sender, dial, freq, now, known);
 				if (GRAY_RadioCapture.Suppressed(share))
 					return false;
 				open = row.Ready && row.Quality(Response.Digital) > 0;
@@ -818,6 +820,7 @@ class GRAY_RadioField
 		entry.PowerMW = 1000;
 		entry.Sender = sender;
 		entry.Dial = dial;
+		entry.Report = null;
 		entry.Speaker = speaker;
 		entry.KHz = freq;
 		entry.Native = Math.Clamp(quality, 0, 1);
@@ -832,11 +835,23 @@ class GRAY_RadioField
 	//------------------------------------------------------------------------------------------------
 	protected GRAY_HardwareHint HintFor(GRAY_FieldLink row, float now)
 	{
-		foreach (GRAY_HardwareHint hint : m_Hints)
+		// One report object per (sender, dial), updated in place by Hardware.
+		GRAY_HardwareHint found = row.Report;
+		if (!found || found.Sender != row.Sender || found.Dial != row.Dial)
 		{
-			if (hint.Sender == row.Sender && hint.Dial == row.Dial && hint.KHz == row.KHz && hint.Expires > now)
-				return hint;
+			row.Report = null;
+			foreach (GRAY_HardwareHint hint : m_Hints)
+			{
+				if (hint.Sender == row.Sender && hint.Dial == row.Dial)
+				{
+					row.Report = hint;
+					break;
+				}
+			}
+			found = row.Report;
 		}
+		if (found && found.KHz == row.KHz && found.Expires > now)
+			return found;
 		return null;
 	}
 
@@ -952,25 +967,43 @@ class GRAY_RadioField
 
 	// Per-body RF rejection is meaningful only on this receiver, on this
 	// frequency and inside the current voice window. Never compare dials.
-	float LostBy(int sender, BaseTransceiver dial, int freq, float now, out float share = 1)
+	float ShareFor(int sender, BaseTransceiver dial, int freq, float now, inout GRAY_FieldLink known)
 	{
-		share = 1;
 		if (!Collision || !m_Owner || now - m_Owner.Last >= m_iVoiceWindow || m_Owner.Dial != dial || m_Owner.KHz != freq)
-			return 0;
+		{
+			known = null;
+			return 1;
+		}
 		if (m_Owner.Sender == sender)
 		{
-			share = m_Owner.Share;
-			return 0;
+			known = m_Owner;
+			return m_Owner.Share;
 		}
+		// A row can be recycled on a retune or a new caller. Only reuse a
+		// weak reference while the full live radio identity still matches.
+		if (known && known.Sender == sender && known.Ready && known.Dial == dial && known.KHz == freq && now - known.Last < m_iVoiceWindow)
+			return known.Share * m_Owner.Share;
+
 		foreach (GRAY_FieldLink row : Links)
 		{
 			if (row.Sender == sender && row.Ready && row.Dial == dial && row.KHz == freq && now - row.Last < m_iVoiceWindow)
 			{
-				share = row.Share * m_Owner.Share;
-				return Math.Max(0, m_Owner.SignalDbm() - row.SignalDbm());
+				known = row;
+				return row.Share * m_Owner.Share;
 			}
 		}
-		return 0;
+		known = null;
+		return 1;
+	}
+
+	// Only diagnostic readers need a second carrier comparison in decibels.
+	float LostBy(int sender, BaseTransceiver dial, int freq, float now, out float share = 1)
+	{
+		GRAY_FieldLink other;
+		share = ShareFor(sender, dial, freq, now, other);
+		if (!other || other == m_Owner)
+			return 0;
+		return Math.Max(0, m_Owner.SignalDbm() - other.SignalDbm());
 	}
 
 	protected ref array<ref GRAY_Rival> m_aRivals = {};
@@ -1143,14 +1176,9 @@ class GRAY_RadioField
 			else
 			{
 				// Follow a sender with no body here between path updates, or its flutter would freeze.
-				foreach (GRAY_HardwareHint hint : m_Hints)
-				{
-					if (hint.Sender == row.Sender && hint.Dial == row.Dial && hint.KHz == row.KHz && hint.Expires > now)
-					{
-						tx = hint.Motion(now);
-						break;
-					}
-				}
+				GRAY_HardwareHint report = HintFor(row, now);
+				if (report)
+					tx = report.Motion(now);
 			}
 			vector rx = body.GetOrigin();
 			if (row.RxMount)

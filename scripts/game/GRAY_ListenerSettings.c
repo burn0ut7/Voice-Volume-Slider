@@ -115,8 +115,19 @@ class GRAY_ListenerSettings
 		QueueSave();
 	}
 
+	static void MixChanged()
+	{
+		PlayerController pc = GetGame().GetPlayerController();
+		if (!pc)
+			return;
+		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(pc.FindComponent(Gray_VoiceSlider));
+		if (slider)
+			slider.GRAY_RefreshRoute();
+	}
+
 	void QueueSave()
 	{
+		MixChanged();
 		GetGame().GetCallqueue().Remove(Save);
 		GetGame().GetCallqueue().CallLater(Save, 250);
 	}
@@ -233,6 +244,7 @@ modded class SCR_BaseGameMode
 		if (!GRAY_CanRemember(id))
 		{
 			m_GRAYSession.Set(id, level);
+			GRAY_ListenerSettings.MixChanged();
 			return;
 		}
 		m_GRAYSession.Remove(id);

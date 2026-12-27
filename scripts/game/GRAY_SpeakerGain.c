@@ -2,6 +2,7 @@
 // Preserve its boolean endpoints and leave foreign values (including legacy Babel markers) alone.
 class GRAY_SpeakerGain
 {
+	int Sample;
 	IEntity Body;
 	float Gain;
 	int Percent = 100;

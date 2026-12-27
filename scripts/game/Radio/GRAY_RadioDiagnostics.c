@@ -120,6 +120,12 @@ class GRAY_RadioDiagnostics
 	protected float m_FieldNext;
 	protected ref GRAY_DuplexTrace m_CaptureTrace;
 
+	// Active traces and trials sample short-lived effects at the frame rate.
+	bool Live()
+	{
+		return m_iMode != 0 || m_FieldVisible || m_CaptureTrace != null;
+	}
+
 	void SaveCapture(float now, GRAY_RadioField field, GRAY_RadioDuplex policy)
 	{
 		if (m_CaptureTrace)

@@ -78,13 +78,13 @@ class GRAY_RadioDuplex
 	//------------------------------------------------------------------------------------------------
 	bool BlocksDial(BaseTransceiver rx)
 	{
-		return !Full && SameSet(rx);
+		return !Full && (Transmitting || CrewKeyed) && SameSet(rx);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	bool Receive(BaseTransceiver rx)
 	{
-		if (!SameSet(rx))
+		if ((!Transmitting && !CrewKeyed) || !SameSet(rx))
 			return true;
 		if (Full)
 			Concurrent++;
@@ -115,6 +115,7 @@ class GRAY_Incoming
 	int KHz;
 	float Until;
 	ref GRAY_Incoming Next;
+	GRAY_FieldLink Link;
 
 	//------------------------------------------------------------------------------------------------
 	bool Packet(BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS)
@@ -148,7 +149,7 @@ class GRAY_Incoming
 			if (rx && now < item.Until && item.KHz == rx.GetFrequency())
 			{
 				live = true;
-				if (!policy.BlocksDial(rx))
+				if (!policy || !policy.BlocksDial(rx))
 				{
 					blocked = false;
 					if (!field || !field.Collision)
@@ -156,8 +157,7 @@ class GRAY_Incoming
 						share = 1;
 						return true;
 					}
-					float route;
-					field.LostBy(sender, rx, item.KHz, now, route);
+					float route = field.ShareFor(sender, rx, item.KHz, now, item.Link);
 					share = Math.Max(share, route);
 					if (share >= 1)
 						return true;
