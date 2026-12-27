@@ -373,7 +373,7 @@ class GRAY_FieldLink
 	//------------------------------------------------------------------------------------------------
 	// Clarity of the voice out of this receiver, from 0 to 1. The squelch follows the signal over
 	// noise, so another transmitter can hold it open while it drowns the voice.
-	float Quality(bool digital = false, float lead = 200, GRAY_FMParts parts = null)
+	float Quality(bool digital = false, float lead = 200, GRAY_FMParts parts = null, bool tracking = false)
 	{
 		if (parts)
 			parts.Clear();
@@ -384,13 +384,16 @@ class GRAY_FieldLink
 		// Digital voice uses the same RF link, with a steeper decode curve.
 		if (digital)
 			return Fade(level - Squelch());
-		return Clarity(level - Base, TxModel, RxModel, lead, parts);
+		return Clarity(level - Base, TxModel, RxModel, lead, parts, tracking);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static float Clarity(float carrier, int txModel, int rxModel, float lead = 200, GRAY_FMParts parts = null)
+	static float Clarity(float carrier, int txModel, int rxModel, float lead = 200, GRAY_FMParts parts = null, bool tracking = false)
 	{
-		if (carrier < GRAY_RadioHardware.OpenAt(rxModel))
+		float gate = GRAY_RadioHardware.OpenAt(rxModel);
+		if (tracking)
+			gate -= GRAY_RadioHardware.SquelchBand(rxModel);
+		if (carrier < gate)
 			return 0;
 		float voice = GRAY_RadioHardware.Voice(carrier, txModel, rxModel, lead, parts);
 		if (voice < GRAY_RadioHardware.BURIED)
@@ -459,6 +462,8 @@ class GRAY_RadioField
 	protected float m_fChallengeAt;
 	protected float m_fLastChallenge;
 	bool Held;
+	// Only an acquired, measured analog carrier can use the lower closing threshold.
+	bool Tracking;
 	int HeldTicks;
 	int Cover;
 	float Lead;
@@ -483,6 +488,7 @@ class GRAY_RadioField
 	// Open the radio untreated. Only for voices this field cannot judge.
 	void Clear()
 	{
+		Tracking = false;
 		m_iChallenger = 0;
 		Held = false;
 		if ((m_On || m_Quiet || m_bWired) && !m_Bus.Restore())
@@ -498,6 +504,7 @@ class GRAY_RadioField
 	// sees it, so an open bus would let the start and tail of a dead call through.
 	void Hush()
 	{
+		Tracking = false;
 		m_bWired = false;
 		m_iChallenger = 0;
 		Held = false;
@@ -711,6 +718,13 @@ class GRAY_RadioField
 		m_iRadioCallbacks++;
 #endif
 		Busy = true;
+		// A new arrival can beat the next idle control tick. Do not inherit a
+		// stale latch or the old voice attack just because the dial still matches.
+		if (m_On && now - m_LastPacket >= RELEASE_MS)
+		{
+			m_Owner = null;
+			Tracking = false;
+		}
 		m_LastPacket = now;
 		if (m_bWired)
 			Clear();
@@ -1246,6 +1260,7 @@ class GRAY_RadioField
 		digital = best.DigitalVoice(digital);
 		bool sameFM = m_On && m_Owner && !digital && !Response.Digital && Response.Chain == GRAY_RadioResponse.HARDWARE
 			&& m_Owner.Dial == best.Dial && m_Owner.KHz == best.KHz && now - m_Owner.Last < ROUTE_MS;
+		bool tracking = sameFM && Tracking && best.Ready && now - m_Owner.Last < RELEASE_MS;
 		if (interference && sameFM && m_Timbre && m_Timbre != best && m_Timbre.Ready && Response.Open
 			&& m_Timbre.Dial == best.Dial && m_Timbre.KHz == best.KHz && now - m_Timbre.Last < RELEASE_MS
 			&& m_Timbre.ReceivedDbm + m_Timbre.Real.Total >= m_Timbre.Squelch())
@@ -1259,7 +1274,8 @@ class GRAY_RadioField
 		if (!Held)
 			m_Timbre = best;
 
-		if (m_Owner != best || !m_On)
+		// Changing decoder on the same route must restart its gate too.
+		if (m_Owner != best || !m_On || digital != Response.Digital)
 		{
 			if (!Held)
 				m_iChallenger = 0;
@@ -1307,13 +1323,16 @@ class GRAY_RadioField
 				{
 					if (reception.MotionValid)
 						Response.Circuit.Movement(reception.Swing, reception.Rate);
-					Response.Circuit.BelowGate = Math.Clamp(-reception.OpenMargin / 6.0, 0, 1);
+					float headroom = reception.OpenMargin;
+					if (tracking)
+						headroom += GRAY_RadioHardware.SquelchBand(best.RxModel);
+					Response.Circuit.BelowGate = Math.Clamp(-headroom / 6.0, 0, 1);
 				}
 				parts = Response.Circuit.Parts;
 			}
 		}
 		if (best.Ready)
-			q = best.Quality(digital, best.Reception.CarrierInterference, parts);
+			q = best.Quality(digital, best.Reception.CarrierInterference, parts, tracking);
 		else
 		{
 			if (parts)
@@ -1328,6 +1347,7 @@ class GRAY_RadioField
 		// the sender's model without restarting the gate or the receiver EQ.
 		Response.TxProfile = GRAY_RadioHardware.VoiceFamily(m_Timbre.TxModel);
 		Response.Tick(q, ms, best.Reception.Lead);
+		Tracking = !digital && Response.Chain == GRAY_RadioResponse.HARDWARE && best.Ready && Response.Open && (tracking || q > 0);
 		if (!best.Ready)
 			Response.Noise = 0;
 		else if (best.Real.Pulse > GRAY_RadioStatic.NONE)

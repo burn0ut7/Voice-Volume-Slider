@@ -180,6 +180,16 @@ class GRAY_RadioHardware
 		return s_aOpen[model];
 	}
 
+	// The low end of the 3 to 6 dB band in ETSI EN 300 698-1 §9.13.
+	// Representative analog hysteresis, not a measured PRC-68 adjustment.
+	// Receivers without squelch already run down to the demodulator floor.
+	static float SquelchBand(int model)
+	{
+		if (SQUELCH[model] <= 0)
+			return 0;
+		return 3;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	// Carrier over noise in dB that gives the cleanest voice.
 	static float CleanAt(int model)

@@ -368,7 +368,7 @@ class Gray_VoiceSlider : ScriptComponent
 			m_HadCollision = collision;
 			UpdateRadio(now);
 		}
-		m_Readout.Update(m_Field, field > 0, now);
+		m_Readout.Update(m_Field, field > 0, now, m_Duplex);
 		if (window)
 			window.ReadoutMs += window.Lap(started);
 #ifdef ENABLE_DIAG

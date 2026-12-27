@@ -286,6 +286,8 @@ class GRAY_RadioPlot
 					gate = "Last";
 				else if (field.Held)
 					gate = "EQ held";
+				else if (field.Tracking && field.Response.Input > 0 && row.Reception.OpenMargin < 0)
+					gate = "Holding";
 				Box(18, 338, 480, 1, RULE);
 				Text(18, 348, Cause(voice), WHITE, 16);
 				Text(18, 376, string.Format("Mic %1    Limit %2    Post %3    De-emph %4", voice.Dynamics.ToString(-1, 2), circuit.Limiter.ToString(-1, 2), circuit.Post.ToString(-1, 2), circuit.Deemphasis.ToString(-1, 2)), MUTED, 15);
@@ -308,7 +310,7 @@ class GRAY_RadioPlot
 	{
 		if (!link.Reception.Ready)
 			return "Waiting for channel sample";
-		return string.Format("%1 m    %2 dBm    gate margin %3 dB", Math.Round(link.Path.Distance), link.Reception.Signal.ToString(-1, 1), link.Reception.OpenMargin.ToString(-1, 1));
+		return string.Format("%1 m    %2 dBm    open margin %3 dB", Math.Round(link.Path.Distance), link.Reception.Signal.ToString(-1, 1), link.Reception.OpenMargin.ToString(-1, 1));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -681,7 +683,7 @@ class GRAY_RadioPlot
 			if (!report.SpreadValid)
 				spread += " (preview)";
 		}
-		Text(18, 488, "Gate margin " + DB(report.OpenMargin) + "     Terrain RMS spread " + spread, WHITE, 15);
+		Text(18, 488, "Open margin " + DB(report.OpenMargin) + "     Terrain RMS spread " + spread, WHITE, 15);
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}
 

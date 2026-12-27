@@ -88,7 +88,7 @@ class GRAY_RadioReadout
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Update(GRAY_RadioField field, bool simulated, float now)
+	void Update(GRAY_RadioField field, bool simulated, float now, GRAY_RadioDuplex duplex = null)
 	{
 		if (!GRAY_ListenerSettings.Get().SignalReadout)
 		{
@@ -120,14 +120,14 @@ class GRAY_RadioReadout
 			m_Reception = heard.Reception;
 			if (m_Reception.Foreign && !field.Response.Open && heard.Quality(field.Response.Digital) > 0)
 				m_sWord = "DROWNED OUT";
-			Explain(heard, m_fQuality, field.Response.Digital);
+			Explain(heard, m_fQuality, field.Response.Digital, field.Tracking);
 			if (now < m_fStrikeUntil)
 				Add("Lightning crackle, brief", 0, Math.Round(m_fStrike * 100).ToString() + "%");
 		}
 		// A call that lost its path must not keep showing the last numbers as live.
 		else if (live && Math.AbsFloat(now - m_fMeasured) > 500)
 			m_bMeasured = false;
-		Draw(field, heard, simulated, live, now);
+		Draw(field, heard, simulated, live, now, duplex);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -174,7 +174,7 @@ class GRAY_RadioReadout
 	// Walks from the weakest signal this receiver hears perfectly to the one received. The steps
 	// in dB add up whichever terrain model is in use. Share the steady loss by size,
 	// then measure interference and flutter separately with the actual FM receiver.
-	void Explain(GRAY_FieldLink row, float final, bool digital)
+	void Explain(GRAY_FieldLink row, float final, bool digital, bool tracking = false)
 	{
 		Causes.Clear();
 		Steps.Clear();
@@ -247,7 +247,7 @@ class GRAY_RadioReadout
 		float carrier = dbm - row.Base;
 		if (flutter >= 0)
 			carrier -= real.Fade;
-		float alone = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel);
+		float alone = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel, GRAY_LinkReport.ALONE, null, tracking);
 		float hurt = 0;
 		foreach (int index, float loss : Steps)
 		{
@@ -263,8 +263,13 @@ class GRAY_RadioReadout
 			}
 		}
 		float over = dbm - row.Squelch();
-		if (over < 0)
-			Add("Too weak for this radio by " + (-over).ToString(-1, 1) + " dB", 0, "");
+		float band;
+		if (tracking)
+			band = GRAY_RadioHardware.SquelchBand(row.RxModel);
+		if (over < -band)
+			Add("Below squelch by " + (-over - band).ToString(-1, 1) + " dB", 0, "");
+		else if (over < 0)
+			Add("Holding weak carrier", 0, (over + band).ToString(-1, 1) + " dB left");
 		else if (dbm > perfect + 1)
 			Add(SPARE, dbm - perfect, "");
 		// Same caller and competing signal, with just the ripple removed.
@@ -275,7 +280,7 @@ class GRAY_RadioReadout
 			float separation = row.Reception.CarrierInterference;
 			if (flutter >= 0)
 				separation -= real.Fade;
-			steady = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel, separation);
+			steady = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel, separation, null, tracking);
 		}
 		if (flutter >= 0)
 			Marks[flutter] = Signed(final - steady, 2);
@@ -310,10 +315,21 @@ class GRAY_RadioReadout
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Draw(GRAY_RadioField field, GRAY_FieldLink heard, bool simulated, bool live, float now)
+	protected void Draw(GRAY_RadioField field, GRAY_FieldLink heard, bool simulated, bool live, float now, GRAY_RadioDuplex duplex)
 	{
 		if (!Begin())
 			return;
+		if (!live && duplex && duplex.Transmitting && duplex.Key)
+		{
+			string policy = "Half duplex    Same set muted";
+			if (duplex.Full)
+				policy = "Full duplex    RX allowed";
+			Summary = string.Format("TX    %1 MHz    %2", (duplex.Key.GetFrequency() * 0.001).ToString(-1, 3), policy);
+			Box(0, 0, WIDTH, 34, BACK);
+			Text(16, 8, Summary, WHITE, 17);
+			m_Canvas.SetDrawCommands(m_aCommands);
+			return;
+		}
 		if (now - m_fHeard > HOLD_MS)
 		{
 			Summary = "Waiting";
