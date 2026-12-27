@@ -40,11 +40,14 @@ Use [server controls](VOICE-ROUTING.md#server-feature-switches) and [the recorde
 
 ## 4. Prove cost and delivery together
 
-- [ ] Run the same clean scene on the same machine with Reforger and the measurement helper, then add Slider Dev. Keep the world, participant count, seats, radio inventories, motion, viewport and peer settings matched. Warm up, repeat and reverse the load order. Separate idle, silent transport, scripted receiver work and real voice.
+- [x] Compare [silent transport](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) with and without Slider. Match executable, helper, world, three listeners, radios, dry positions, screen sizes and profiler mode. Warm up for 60 seconds and reverse the load order. Test scripted receiver work and real speech separately.
 - [x] Replay 0, 1, 4, 8 and 16 same-channel senders at three listeners. Check offered and processed counts, callback and mixer time, fallback, time to acquire all paths, and frame tails. Also replay a single voice with anonymous interference.
-- [ ] Resolve the [17-caller failure](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load). Check a larger collision, independent dials, cache expiry, call transitions, nearby off-channel power and missing positions. Verify the first solve, release and output before accepting any timing improvement.
+- [x] Recheck the [previously failing 17-caller block](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) with independent offer and receiver counts on all three listeners. Confirm every route reaches capture and the idle block clears.
+- [x] Profile 0–48 synthetic callers with synchronized and staggered inputs in both orders. See [timings and limits](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load).
+- [ ] Investigate the 15 ms update at 32 senders, slow acquisition of a new collision and overdue refreshes. Validate the first word and the previously active links together.
+- [ ] Reproduce the 16/s equipment return limit at a real listener. Measure delivery and bandwidth before changing policy. Include independent dials, missing positions and a mobile sender.
 - [x] Decode the opt-in host and two-peer CSV windows and check delivery of all three host path-detail settings.
-- [ ] Compare identical traffic with recording off and on. Check the partial final window, distinguish the local host from real network samples and confirm no periodic output when idle.
+- [x] Compare the same receiver workload with the [recorder off and on](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load). Validate the final partial server window, per-player coverage, remote connection samples, same-frame peak breakdowns and no rejected reports. Keep logging off outside scheduled tests.
 - [ ] Repeat with two real transmitters and a third listener, then a representative full server. Include idle, normal traffic, a busy command net, many enemy listeners, a convoy with panels, a helicopter, late joins, low frame rate and packet loss. Capture server and client frame distributions, audio thread, bandwidth, delivery delay, speech dropouts and first-word loss. Measure native costs outside the script recorder.
 - [ ] Use the [existing working budget](RADIO-EXPERIMENTS.md#whole-frame-cost-against-no-mod) of 0.25 ms average and 2 ms peak radio script work per frame as a review threshold. Investigate recurring misses, hitches, stale or dropped work, or a changed hearing result even if average time looks good. Never count dropped or bypassed calls as an optimization.
 
