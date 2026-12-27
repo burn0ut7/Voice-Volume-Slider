@@ -3,6 +3,55 @@ modded class SCR_VONController
 	protected bool m_GRAYDirectHeld;
 	protected bool m_GRAYRadioHeld;
 
+	// Native double-tap only searches the active radio's dials, then calls
+	// ActivateVON even for a one-dial set. Select the next usable menu radio
+	// without opening capture. The next ordinary PTT uses the new selection.
+	override protected void TransceiverCycle()
+	{
+		if (!m_VONComp || m_VONComp.GRAY_IsSpectator() || m_bIsDisabled || m_bIsPauseDisabled || m_bIsUnconscious)
+			return;
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+		if (!pc || pc != GetGame().GetPlayerController() || m_eLifeState != ECharacterLifeState.ALIVE)
+			return;
+
+		// Mirror native ActivateVON eligibility before offering a switch.
+		bool localKeyOnly = !GetGame().GetVONCanTransmitCrossFaction() && !SCR_Global.IsAdmin();
+		if (localKeyOnly)
+			InitEncryptionKey();
+		int count = m_aEntries.Count();
+		int start = m_aEntries.Find(m_ActiveEntry);
+		SCR_VONEntryRadio current = SCR_VONEntryRadio.Cast(m_ActiveEntry);
+		for (int offset = 1; offset <= count; offset++)
+		{
+			SCR_VONEntryRadio next = SCR_VONEntryRadio.Cast(m_aEntries[(start + offset) % count]);
+			if (!next || next == current)
+				continue;
+			BaseTransceiver dial = next.GetTransceiver();
+			if (!pc.GRAY_CanTune(dial) || next.GetIsMuted() || dial.GetFrequency() <= 0)
+				continue;
+			if (current && current.GetTransceiver() == dial)
+				continue;
+			if (localKeyOnly && !m_sLocalEncryptionKey.IsEmpty() && dial.GetRadio().GetEncryptionKey() != m_sLocalEncryptionKey)
+				continue;
+			if (!GRAY_AllowedEntry(next))
+				continue;
+			GRAY_VehicleChannel rack = GRAY_VehicleChannel.Cast(next);
+			if (rack)
+				rack.RefreshControls(false);
+			if (!next.IsUsable())
+				continue;
+
+			if (m_bIsActive && m_eVONType != EVONTransmitType.DIRECT)
+				ActionVONBroadcast(0, EActionTrigger.UP);
+			m_SavedEntry = null;
+			SetEntryActive(next, true);
+			Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(GetOwner().FindComponent(Gray_VoiceSlider));
+			if (slider && GetActiveEntry() == next)
+				slider.GRAY_ConfirmSelection(dial);
+			return;
+		}
+	}
+
 	// Keep the native DIRECT press/release lifecycle and the selected external
 	// radio. Only the physical transmitter for this press changes.
 	protected BaseTransceiver GRAY_IntercomTx()

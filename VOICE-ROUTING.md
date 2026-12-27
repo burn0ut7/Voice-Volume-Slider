@@ -26,7 +26,7 @@ The host creates `$profile:VoiceSliderServer.json` on first mission start. Edit 
 | `PlayerVolume` | Hides individual controls, skips the identity roster and uses 100% per speaker. |
 | `DirectMasterVolume` / `RadioMasterVolume` / `SpectatorMasterVolume` | Hides the respective Audio slider and uses 100%. |
 | `EarRouting` | Uses both ears and disables confirmation tones. |
-| `EarConfirmation` | Silences the ear-switch tone only. |
+| `EarConfirmation` | Silences the ear-switch tone and local radio selection cue. |
 | `Babel` | Bypasses language selection and scrambling. |
 | `ModdedVehicleProfiles` | Skip optional third-party vehicle matching. Explicit components and inherited stock stations keep working. |
 | `VehicleIntercom` / `VehicleRacks` | Disables the respective equipment, including exterior access. |
@@ -211,6 +211,7 @@ voice.GRAY_TuneSpectator(1, 4200000); // Optional, second channel in kHz
 
 ## Player controls
 
+* Double-tap **Caps Lock** to advance through available radio dials in VoN entry order, including accessible racks. This keeps the stock cycle binding. It skips muted, powered-off, unavailable and receive-only entries. Intercom remains on T. The selected frequency and ear indicators appear on the volume HUD. The stock `UI_Radio_Switch.wav` plays locally through the destination ears at the dial and listener radio levels. With no other eligible dial there is no switch or confirmation. The cycle action itself never requests microphone capture. Ordinary Caps Lock presses still use native PTT.
 * Hold T and scroll to select Whisper, Quiet, Low, Normal, Raised, Loud or Yell. Both volume shortcuts use relative wheel movement. Multiple steps delivered together update the level, label and bar together without a repeat delay.
 * Rebind all six actions in Settings > Controls > Voice Volume Slider. Direct volume uses T + wheel. Radio Volume Up and Down are separate actions. The binding preset on each input combination must match the menu entry, with a gamepad: prefix for controller inputs. A missing preset can leave a working shortcut displayed as unassigned.
 * In the VoN menu, highlight a radio entry and use left Ctrl and the wheel or left shoulder with D-pad up/down to adjust the volume from 0% to 200% in 10% steps. With no radio highlighted the active entry is used. Highlighting a rack dial marked `SPK` selects the [shared speaker knob](#operating-the-equipment). Each transceiver keeps its own volume and ear setting across frequency changes. Two dials tuned to the same frequency retain separate settings. A replacement radio or a new character starts at 100% in both ears. Only a volume or ear adjustment opens the radio HUD. For 2.2 seconds it follows retuning on that transceiver, including the saved volume and ear selection. Hovering leaves the preview alone.

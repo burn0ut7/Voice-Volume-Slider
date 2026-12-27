@@ -37,6 +37,25 @@ AudioClass {
    outState 13323
    outStatePort 77831
   }
+  SoundClass "31753" {
+   id 31753
+   name "GRAY_RADIO_SELECT"
+   version 5
+   tl 256 1040
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "50194:65" {
+       id 50194
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
   SoundClass "29705" {
    id 29705
    name "GRAY_RADIO_STOP"
@@ -134,6 +153,46 @@ AudioClass {
     12 0
    }
    pu {
+    12 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "96366" {
+   id 96366
+   name "Confirmation ears"
+   version 7
+   tl -120 1040
+   ins {
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "104478:65" {
+       id 104478
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "105502:65" {
+       id 105502
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "45060:65" {
+       id 45060
+       port 65
+      }
+     }
+    }
+   }
+   pi {
     12 0
    }
    channels "2"
@@ -284,6 +343,10 @@ AudioClass {
        id 27657
        port 65
       }
+      ConnectionClass "31753:65" {
+       id 31753
+       port 65
+      }
       ConnectionClass "29705:65" {
        id 29705
        port 65
@@ -320,6 +383,23 @@ AudioClass {
      links {
       ConnectionClass "92270:65" {
        id 92270
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "50194" {
+   id 50194
+   name "Shader Radio"
+   version 5
+   tl 0 1040
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "96366:65" {
+       id 96366
        port 65
       }
      }
@@ -388,6 +468,21 @@ AudioClass {
    Samples {
     AudioBankSampleClass "Radio_RogerBeep_A_1.wav" {
      Filename "{1DB01BC81F7F7038}Sounds/RadioProtocol/Samples/RogerBeep/Radio_RogerBeep_A_1.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "45060" {
+   id 45060
+   name "Radio Switch"
+   version 7
+   tl -512 1040
+   Volume -29.225
+   Samples {
+    AudioBankSampleClass "UI_Radio_Switch.wav" {
+     Filename "{FA9F77FCD451C867}Sounds/UI/Samples/Gadgets/UI_Radio_Switch.wav"
      Probability 100
      Index 0
      SampleMetadata ""

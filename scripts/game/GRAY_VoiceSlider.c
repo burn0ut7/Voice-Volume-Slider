@@ -795,6 +795,23 @@ class Gray_VoiceSlider : ScriptComponent
 		return PlayFeedback("GRAY_EAR_CONFIRM", ear, 1);
 	}
 
+	void GRAY_ConfirmSelection(notnull BaseTransceiver dial)
+	{
+		if (!m_Mixing || !m_Listener || Observing())
+			return;
+		PreviewFrequency(DialMix(dial));
+		if (!GRAY_Features.Enabled(GRAY_Features.EAR_CONFIRMATION))
+			return;
+		float gain = GRAY_FeedbackGain(dial);
+		if (gain > 0 && PlayFeedback("GRAY_RADIO_SELECT", RadioEar(dial), gain) == AudioHandle.Invalid)
+			GRAY_VoiceLog.Warn("audio.select", "Could not play radio selection.");
+	}
+
+	protected float GRAY_FeedbackGain(BaseTransceiver dial)
+	{
+		return RadioLevel(dial) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01;
+	}
+
 	AudioHandle GRAY_PlayTransmissionTone(BaseTransceiver dial, bool begin)
 	{
 		string eventName = "GRAY_RADIO_STOP";
@@ -808,8 +825,7 @@ class Gray_VoiceSlider : ScriptComponent
 			else
 				eventName = "GRAY_RADIO_LOW";
 		}
-		float gain = RadioLevel(dial) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01;
-		return PlayFeedback(eventName, RadioEar(dial), gain);
+		return PlayFeedback(eventName, RadioEar(dial), GRAY_FeedbackGain(dial));
 	}
 
 	protected AudioHandle PlayFeedback(string eventName, GRAY_EarRouting ear, float gain)
@@ -894,7 +910,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if (endpoint && !endpoint.m_bRack)
 			label = "Intercom " + endpoint.LineName(frequency);
 		else if (endpoint && endpoint.SpeakerLevel(m_AdjustedRadio) >= 0)
-			label = "Rack " + (endpoint.Slot() + 1).ToString() + " headset";
+			label = "R" + (endpoint.Slot() + 1).ToString() + " " + label;
 		if (display)
 			display.ShowLevel(label, level, GRAY_ListenerSettings.MAX_DIAL_LEVEL, (level * 10).ToString() + "%", RadioEar(m_AdjustedRadio), refresh);
 	}
