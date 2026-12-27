@@ -462,6 +462,8 @@ Not covered: internet latency, real voice, more than five connections or a secon
 
 ### Installed hardware and crew circuits
 
+**Current scope.** The [equipment guide](RADIO-HARDWARE.md) lists the five stock portables and the installations used by Reforger vehicles. The tests below include experimental handhelds, packs and alternative vehicle antennas evaluated during development. Those extra presets were removed in 8b305aa. The measurements are retained for comparison.
+
 26 December 2026. See [equipment choices and sources](RADIO-HARDWARE.md). These tests used VoiceVolumeSliderDev with the separate GraySliderIntegration addon on SliderDistance. The primary checks use the public endpoint, server and radio-message paths. The test addon supplies fixtures. No test methods or active timers are part of the release.
 
 **First hardware build** — At 46 MHz a 1 W PRC-68 pair kept 33.2446 dB of terminal loss and a −112.20 dBm countryside opening threshold. All 87 preset, control, compatibility, gain and calibration assertions passed. The 12,192 power and antenna round trips covered catalog entries, custom lengths and gains, and both whip poses. At 32, 46, 54, 68 and 76 MHz, changing the two terminals in all 405 combinations of the nine new antennas changed the budget as expected within 0.001 dB. The fixed link read terrain once.
@@ -494,6 +496,8 @@ Not covered: internet latency, real voice, more than five connections or a secon
 The receiver got hardware reports for the BTR-70 at 2.12 m and UH-1H at 3.54 m. An early probe sent isolated callbacks 200–250 ms apart and read immediately. Each gap exceeded the 150 ms link hold, so the readings mixed a newly initialized link with the preceding sample. Discard these field powers. The station and report checks above read separate live state. Silent messages do not establish microphone delivery or sound quality.
 
 ### Sectional vehicle antennas
+
+Historical comparison. The game uses the full 4 m installation. The shortened sections and emergency wire remain lab cases.
 
 [R-123M technical description, §2 and table 1](https://djvu.online/file/sydr7daMd6BVN), 1983. The 20 W set has a four-section whip and an emergency wire. The manual separates a 20 km minimum with the noise suppressor off from a table of approximate planning distances. The installation uses an R-107M receiver proxy. Its 1.5 µV rating differs from the R-123M limits of 2.5 µV with suppression off and 4 µV with it on. The native game still controls channel eligibility.
 
@@ -530,6 +534,8 @@ A repeat two-player run kept ten silent observation callbacks 50 ms apart, then 
 At 46 MHz with the same portable endpoints, a 5 W MBITR changed from −62.49 dBm with the VHF blade to −86.15 dBm with the short broadband antenna. Stepping down to 100 mW gave −103.14 dBm. The measured changes of 23.67 and 16.99 dB agreed with the catalog interpolation and output ratio. The 1 W manpack with the 265 cm sectional gave −65.61 dBm on the short path and −134.82 dBm with zero quality on the distant path.
 
 ### Two-way equipment comparison
+
+The original survey included 28 configurations. Sixteen use stock radios, vehicle installations or the ground mast. The other twelve are development comparisons.
 
 The external test used the game's 46 MHz field model, 128 terrain intervals and 28 equipment choices at La Court on Everon (4536, 6264). Each remote site had a standing 1 W PRC-68. It ran both directions at each dry site on a 25 × 25 grid. A direction counted if the modeled receiver opened and quality reached one third, the 10 dB reference. Each direction used its actual receiver and ambient noise. The calculation omitted buildings, time-varying fades, player traffic and voice processing. It sampled terrain at the endpoints and along the path. These counts describe the sampled sites, with no guarantee of voice delivery.
 
