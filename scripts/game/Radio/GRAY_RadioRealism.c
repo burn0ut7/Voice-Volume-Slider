@@ -13,8 +13,6 @@ class GRAY_RadioBounce
 	// Share of the power a slope returns. Woods soak up most of it.
 	static const float BARE = 0.2;
 	static const float WOODED = 0.05;
-	// The portable pair's own loss, on the same footing as the direct path.
-	static const float SET_LOSS = 33.65;
 	// Path loss over the slopes in dB, or NONE.
 	static const float NONE = 1000;
 	float Loss = NONE;
@@ -39,6 +37,10 @@ class GRAY_RadioBounce
 	protected vector m_vA;
 	protected vector m_vB;
 	protected float m_fMHz;
+	protected float m_fWave;
+	protected float m_fHeightA, m_fHeightB;
+	protected int m_iWaterA, m_iWaterB;
+	protected bool m_bFlatA, m_bFlatB;
 	protected float m_fSea;
 	protected vector m_vLow;
 	protected vector m_vHigh;
@@ -46,15 +48,49 @@ class GRAY_RadioBounce
 	protected GRAY_RadioGroves m_Groves;
 
 	//------------------------------------------------------------------------------------------------
-	// Positions are the antennas. Restarts after an end moves 25 m, once the last search is done.
-	void Work(BaseWorld world, vector a, vector b, float mhz, int rays)
+	// A search may span several updates. Never use a former frequency,
+	// antenna orientation or surface after a retune or installation change.
+	void Work(BaseWorld world, GRAY_FieldLink link, int rays)
 	{
-		bool nearby = vector.DistanceSq(a, m_vA) < RING * RING && vector.DistanceSq(b, m_vB) < RING * RING;
-		if (Current && nearby && mhz == m_fMHz)
+		GRAY_RadioPath path = link.Path;
+		if (path.Segments < 2 || path.Ground.Count() <= path.Segments || path.Wavelength <= 0 || link.KHz <= 0)
+		{
+			Current = false;
+			Running = false;
+			Loss = NONE;
 			return;
-		if (!Running || mhz != m_fMHz)
+		}
+		vector a = path.Source;
+		vector b = path.Listener;
+		float mhz = link.KHz * 0.001;
+		int waterA = path.TransmitterWater();
+		int waterB = path.ReceiverWater();
+		bool flatA = link.TxFit < 0;
+		bool flatB = link.RxFit < 0;
+		float heightA = Math.Max(0, a[1] - path.Ground[0]);
+		float heightB = Math.Max(0, b[1] - path.Ground[path.Segments]);
+		if (waterA)
+			heightA = Math.Max(heightA, GRAY_RadioPath.SWELL);
+		if (waterB)
+			heightB = Math.Max(heightB, GRAY_RadioPath.SWELL);
+		bool changed = mhz != m_fMHz || flatA != m_bFlatA || flatB != m_bFlatB || waterA != m_iWaterA || waterB != m_iWaterB;
+		// A height shift of lambda/32 can move the ground image's phase
+		// by pi/8 at most. Keep smaller motion within the current search.
+		float slack = m_fWave / 32;
+		bool nearby = vector.DistanceSq(a, m_vA) < RING * RING && vector.DistanceSq(b, m_vB) < RING * RING
+			&& Math.AbsFloat(heightA - m_fHeightA) <= slack && Math.AbsFloat(heightB - m_fHeightB) <= slack;
+		if (Current && nearby && !changed)
+			return;
+		if (!Running || changed)
 		{
 			Begin(world, a, b, mhz);
+			m_fWave = path.Wavelength;
+			m_iWaterA = waterA;
+			m_iWaterB = waterB;
+			m_bFlatA = flatA;
+			m_bFlatB = flatB;
+			m_fHeightA = heightA;
+			m_fHeightB = heightB;
 			nearby = true;
 		}
 		for (int i = 0; i < rays && Running; i++)
@@ -62,7 +98,7 @@ class GRAY_RadioBounce
 			if (m_iRay < BEARINGS)
 				Ray(world, m_vA, m_vB, m_iRay);
 			else
-				Ray(world, m_vB, m_vA, m_iRay - BEARINGS);
+				Ray(world, m_vB, m_vA, m_iRay - BEARINGS, true);
 			m_iRay++;
 			if (m_iRay >= 2 * BEARINGS)
 			{
@@ -112,8 +148,7 @@ class GRAY_RadioBounce
 		Woods = m_fWoods / Math.Max(1, m_iSlopes);
 		if (m_fSum <= 0)
 			return;
-		float wave = 299.792458 / m_fMHz;
-		Loss = SET_LOSS - 10 * Math.Log10(m_fSum) - 10 * Math.Log10(wave * wave / (32 * Math.PI * Math.PI * Math.PI));
+		Loss = GRAY_RadioHardware.PAIR_LOSS - 10 * Math.Log10(m_fSum) - 10 * Math.Log10(m_fWave * m_fWave / (32 * Math.PI * Math.PI * Math.PI));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -129,10 +164,19 @@ class GRAY_RadioBounce
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Ground close to a low antenna cancels most of a ray that leaves near level.
-	protected static float Low(float sine, float k)
+	// Ground image at one end of a mountain path. Power, relative
+	// to a single ray. Use the terminal's actual height above the
+	// local surface and the same Fresnel coefficient as aircraft lobes.
+	static float Launch(float sine, float wave, float height, int water, bool horizontal)
 	{
-		return 2 * Math.Sin(Math.Min(k * 6 * Math.Max(sine, 0), Math.PI * 0.5));
+		float real, imaginary;
+		GRAY_RadioRealism.Mirror(sine, wave, water, real, imaginary, horizontal);
+		float phase = 2 * Math.PI2 * height * sine / wave;
+		float c = Math.Cos(phase);
+		float s = Math.Sin(phase);
+		float x = 1 + real * c + imaginary * s;
+		float y = imaginary * c - real * s;
+		return x * x + y * y;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -144,12 +188,11 @@ class GRAY_RadioBounce
 	//------------------------------------------------------------------------------------------------
 	// Walk outward from the lit end. The nearer end always does the lighting, so each
 	// slope counts once and swapping the ends gives the same answer.
-	protected void Ray(BaseWorld world, vector from, vector to, int bearing)
+	protected void Ray(BaseWorld world, vector from, vector to, int bearing, bool reverse = false)
 	{
 		float angle = (bearing + 0.5) * Math.PI2 / BEARINGS;
 		float ux = Math.Cos(angle);
 		float uz = Math.Sin(angle);
-		float k = Math.PI2 * m_fMHz / 299.792458;
 		// Past the perpendicular bisector the other end owns every remaining
 		// slope on this bearing. Keep one ring of slack and the exact tie check.
 		float dx = to[0] - from[0];
@@ -168,7 +211,7 @@ class GRAY_RadioBounce
 			if (x < m_vLow[0] + 30 || z < m_vLow[2] + 30 || x > m_vHigh[0] - 30 || z > m_vHigh[2] - 30)
 				return;
 			float y = Math.Max(world.GetSurfaceY(x, z), m_fSea);
-			// Low() gives zero power below either antenna. A point above
+			// This upslope search requires both rays to climb. A point above
 			// the near antenna can still hide a farther slope, so keep its rise.
 			if (y <= from[1])
 				continue;
@@ -203,10 +246,17 @@ class GRAY_RadioBounce
 			if (m_Groves)
 				m_Groves.Read(x, z, forest, city);
 			float give = Math.Lerp(BARE, WOODED, Math.Clamp(forest * 2, 0, 1));
-			float one = Low(-ay / near, k);
-			float two = Low(-by / far, k);
+			float sineA = -ay / near;
+			float sineB = -by / far;
+			if (reverse)
+			{
+				sineA = -by / far;
+				sineB = -ay / near;
+			}
+			float one = Launch(sineA, m_fWave, m_fHeightA, m_iWaterA, m_bFlatA);
+			float two = Launch(sineB, m_fWave, m_fHeightB, m_iWaterB, m_bFlatB);
 			float area = r * RING * Math.PI2 / BEARINGS * size;
-			float power = give * area * lit * seenBy * one * one * two * two / (near * near * far * far);
+			float power = give * area * lit * seenBy * one * two / (near * near * far * far);
 			m_fSum += power;
 			float extra = Math.Max(0, near + far - m_fDirect);
 			m_fFirst += power * extra;
@@ -345,7 +395,7 @@ class GRAY_RadioRealism
 		Static = 0;
 		// A predicted sender also has a complete local terrain profile.
 		if (Lobes || everything)
-			Lobe = LobeOf(world, link.Path);
+			Lobe = LobeOf(world, link.Path, link.TxFit < 0 && link.RxFit < 0);
 		if (GRAY_RadioSky.Weather || everything)
 			Air = link.Path.Soak(mhz, GRAY_RadioSky.Wet);
 		float direct = link.ReceivedDbm;
@@ -357,11 +407,15 @@ class GRAY_RadioRealism
 		{
 			if (!Echo)
 				Echo = new GRAY_RadioBounce();
-			Echo.Work(world, link.Path.Source, link.Path.Listener, mhz, rays);
+			Echo.Work(world, link, rays);
 			if (Echo.Current && Echo.Loss < GRAY_RadioBounce.NONE)
 			{
 				// A reflection can bypass the ridge, but still has to reach both antennas.
 				float echo = GRAY_RadioHardware.PowerDbm(link.PowerMW) + link.Antennas - Echo.Loss - link.BuildingLoss;
+				// Preserve the terminal mismatch once. A sloping ray does
+				// not have the direct ray's elevation angle.
+				if ((link.TxFit < 0) != (link.RxFit < 0))
+					echo -= link.ElevationLoss;
 				if (link.Path.UseSite)
 					echo -= link.Path.Woods + link.Path.Town + link.Path.Submerged;
 				Bounce = 10 * Math.Log10(1 + Math.Pow(10, Math.Clamp((echo - direct) * 0.1, -9, 9)));
@@ -405,7 +459,7 @@ class GRAY_RadioRealism
 		{
 			if (!Ear)
 				Ear = new GRAY_RadioStatic();
-			Ear.Listen(mhz, rx);
+			Ear.Listen(mhz, rx, link.RxMount);
 			float added = Ear.Added(link.RxLoss);
 			if (added > 0)
 			{
@@ -536,7 +590,7 @@ class GRAY_RadioRealism
 	//------------------------------------------------------------------------------------------------
 	// Two waves reach a high antenna, one straight and one off the ground or water below. They
 	// add and cancel in bands. Low antennas stay under the first band, which the terrain model covers.
-	static float LobeOf(BaseWorld world, GRAY_RadioPath path)
+	static float LobeOf(BaseWorld world, GRAY_RadioPath path, bool horizontal = false)
 	{
 		float span = path.Step * path.Segments;
 		if (span < 50 || !path.IsClear())
@@ -585,7 +639,7 @@ class GRAY_RadioRealism
 		int water;
 		GRAY_RadioPath.Surface(world, at[0], at[2], water);
 		float real, imaginary;
-		Mirror(sine, wave, water, real, imaginary);
+		Mirror(sine, wave, water, real, imaginary, horizontal);
 		// Rough ground and woods scatter the second wave.
 		float rough = Math.PI2 / wave * spread * sine;
 		float keep = Math.Pow(2.7182818, -2 * rough * rough) * (1 - path.ForestAt(t));
@@ -624,8 +678,8 @@ class GRAY_RadioRealism
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Reflection of a vertically polarized wave by land, sea or fresh water.
-	static void Mirror(float sine, float wave, int water, out float real, out float imaginary)
+	// Fresnel reflection by land, sea or fresh water. Vertical by default.
+	static void Mirror(float sine, float wave, int water, out float real, out float imaginary, bool horizontal = false)
 	{
 		float permittivity = 15;
 		float conductivity = 0.005;
@@ -643,7 +697,14 @@ class GRAY_RadioRealism
 		float a = permittivity - 1 + sine * sine;
 		float size = Math.Sqrt(a * a + loss * loss);
 		float rootReal = Math.Sqrt((size + a) * 0.5);
-		float rootImaginary = -Math.Sqrt((size - a) * 0.5);
+		// Product of the two components is -loss / 2. Avoid subtracting
+		// nearly equal floats for fresh water at high frequencies.
+		float rootImaginary = -loss / (2 * rootReal);
+		if (horizontal)
+		{
+			permittivity = 1;
+			loss = 0;
+		}
 		float topReal = permittivity * sine - rootReal;
 		float topImaginary = -loss * sine - rootImaginary;
 		float baseReal = permittivity * sine + rootReal;
@@ -735,6 +796,8 @@ class GRAY_RadioRealismProbe
 	float Curvature;
 	float Base[HISTORY];
 	float Level[HISTORY];
+	// Negative for no impulse. Zero marks a pulse the carrier suppressed.
+	float Hit[HISTORY];
 	int Cursor;
 	int Samples;
 	protected float m_fNext;
@@ -747,6 +810,19 @@ class GRAY_RadioRealismProbe
 		Link.RxModel = GRAY_RadioHardware.PRC68;
 		Other.TxModel = GRAY_RadioHardware.PRC68;
 		Other.RxModel = GRAY_RadioHardware.PRC68;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Store each sample relative to its own threshold, even as the floor moves.
+	void Record()
+	{
+		Base[Cursor] = Link.ReceivedDbm - Link.Squelch();
+		Level[Cursor] = Link.Reception.OpenMargin;
+		Hit[Cursor] = -1;
+		if (Link.Real.Pulse > GRAY_RadioStatic.NONE)
+			Hit[Cursor] = Link.PulseStrength();
+		Cursor = (Cursor + 1) % HISTORY;
+		Samples = Math.Min(Samples + 1, HISTORY);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -780,11 +856,7 @@ class GRAY_RadioRealismProbe
 		rx[1] = rx[1] + GRAY_RadioDiagnostics.RxHeight();
 		Link.Real.Advance(world, Link, tx, rx, true, 16);
 		Link.Reception.Take(Link, tx, rx, now);
-		// Store each sample relative to its own threshold, even as the floor moves.
-		Base[Cursor] = Link.ReceivedDbm - Link.Squelch();
-		Level[Cursor] = Link.Reception.OpenMargin;
-		Cursor = (Cursor + 1) % HISTORY;
-		Samples = Math.Min(Samples + 1, HISTORY);
+		Record();
 		if (Link.Real.Echo && Link.Real.Bounce > 0.5)
 		{
 			vector line[3];

@@ -3,8 +3,40 @@ class GRAY_RadioStrike
 {
 	vector At;
 	float Began;
-	ref array<float> Flash = {};
-	ref array<float> Length = {};
+	// Preserve the 50 ms minimum pulse envelope for short flashes.
+	static const float MIN_SECONDS = 0.05;
+	protected ref array<float> m_aStart = {};
+	protected ref array<float> m_aEnd = {};
+	protected float m_fLast;
+
+	//------------------------------------------------------------------------------------------------
+	void AddFlash(float offset, float seconds)
+	{
+		float until = offset + Math.Max(seconds, MIN_SECONDS);
+		m_aStart.Insert(offset);
+		m_aEnd.Insert(until);
+		m_fLast = Math.Max(m_fLast, until);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Expired(float now)
+	{
+		return now < Began || (now - Began) * 0.001 >= m_fLast;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Flashing(float now)
+	{
+		float age = (now - Began) * 0.001;
+		if (age < 0 || age >= m_fLast)
+			return false;
+		for (int i = 0; i < m_aStart.Count(); i++)
+		{
+			if (age >= m_aStart[i] && age < m_aEnd[i])
+				return true;
+		}
+		return false;
+	}
 }
 
 // The game already spawns and replicates every strike, on any map with a storm.
@@ -21,10 +53,7 @@ modded class SCR_LightningComponent
 		strike.At = GetOwner().GetOrigin();
 		strike.Began = System.GetTickCount();
 		for (int i = first; i < m_iCurFlashIndex; i++)
-		{
-			strike.Flash.Insert(m_aFlashesStartTime[i] - m_aFlashesStartTime[first]);
-			strike.Length.Insert(m_aFlashesDuration[i]);
-		}
+			strike.AddFlash(m_aFlashesStartTime[i] - m_aFlashesStartTime[first], m_aFlashesDuration[i]);
 		GRAY_RadioSky.Struck(GetOwner().GetWorld(), strike);
 	}
 }
@@ -58,7 +87,7 @@ class GRAY_RadioSky
 	protected static float s_fNext;
 	protected static float s_fThunder = -10000000;
 	protected static BaseWorld s_World;
-	protected static ref RandomGenerator s_Dice = new RandomGenerator();
+	protected static ref GRAY_DistantFlash s_Distant;
 	protected static ref LocalWeatherSituation s_Local;
 
 	//------------------------------------------------------------------------------------------------
@@ -98,9 +127,15 @@ class GRAY_RadioSky
 		if (now < s_fNext && now > s_fNext - 2000)
 			return;
 		s_fNext = now + 1000;
+		// Keep the ten-minute storm clock independent of the short flash lists.
+		for (int i = Bolts.Count() - 1; i >= 0; i--)
+		{
+			if (Bolts[i].Expired(now))
+				Bolts.RemoveOrdered(i);
+		}
 		Read(chimera, at);
 		Pretend();
-		Thunder = Thunder || now - s_fThunder < 600000;
+		Thunder = Thunder || (now >= s_fThunder && now - s_fThunder < 600000);
 		if (Weather)
 			GRAY_RadioPath.Bend = Air();
 		else
@@ -185,30 +220,98 @@ class GRAY_RadioSky
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// The same number between 0 and 1 for everyone, from a slot of server time.
-	static float Roll(int slot, int salt)
-	{
-		s_Dice.SetSeed((slot % 100000) * 7919 + salt * 1299709 + 17);
-		s_Dice.RandFloat01();
-		return s_Dice.RandFloat01();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	// Metres to a strike elsewhere in the storm if one is flashing now, or 0. About one every ten
-	// seconds, 8 to 60 km out, drawn from the shared server clock so everyone hears the same ones.
+	// Simulated distant activity only. Actual local lightning uses the
+	// game's replicated flashes. The server clock keeps receivers in sync.
 	static float Elsewhere()
 	{
 		if (!Thunder)
 			return 0;
-		int slot = Math.Floor(Clock / 5);
-		if (Roll(slot, 0) < 0.5)
+		if (!s_Distant)
+			s_Distant = new GRAY_DistantFlash();
+		return s_Distant.At(Clock);
+	}
+}
+
+// One distant flash, sampled once per time window and reused across all
+// receivers. Negative ground flashes in Saba et al. (2006) had 3.8 strokes
+// on average, 20% singles, 61 ms geometric and 83 ms arithmetic mean gaps.
+class GRAY_DistantFlash
+{
+	// The storm's rate and distance span are scenario assumptions.
+	static const float WINDOW = 5;
+	static const float MEAN_SPACING = 10;
+	static const float NEAR_M = 8000;
+	static const float FAR_M = 60000;
+	static const int MAX_STROKES = 20;
+	static const float MEAN_STROKES = 3.8;
+	static const float MULTIPLE = 0.8;
+	static const float GEOMETRIC_MS = 61;
+	static const float MEAN_MS = 83;
+
+	protected ref RandomGenerator m_Dice = new RandomGenerator();
+	protected int m_iSlot = -1;
+	protected float m_aStart[MAX_STROKES];
+	protected int m_iCount;
+	protected float m_fFirst;
+	protected float m_fEnd;
+	protected float m_fMetres;
+
+	//------------------------------------------------------------------------------------------------
+	protected void Sample(int slot)
+	{
+		m_iSlot = slot;
+		m_iCount = 0;
+		// Linear seeds made the engine alternate active and silent windows
+		// 89% of the time. Keep the upper bits so the next 65,536 slots differ.
+		int epoch = slot & 0x3FFF0000;
+		m_Dice.SetSeed(1 + epoch + GRAY_RadioSeed.Mix(slot));
+		m_Dice.RandFloat01();
+		if (m_Dice.RandFloat01() >= WINDOW / MEAN_SPACING)
+			return;
+		m_fMetres = m_Dice.RandFloatXY(NEAR_M, FAR_M);
+		m_iCount = 1;
+		m_aStart[0] = 0;
+		float more = MULTIPLE;
+		float seconds;
+		float sigma = Math.Sqrt(2 * Math.Log(MEAN_MS / GEOMETRIC_MS));
+		while (m_iCount < MAX_STROKES && m_Dice.RandFloat01() < more)
+		{
+			// A lognormal interval with both measured means. Convert
+			// a pair of uniform draws to a standard normal first.
+			float u = Math.Max(0.000001, m_Dice.RandFloat01());
+			float normal = Math.Sqrt(-2 * Math.Log(u)) * Math.Cos(Math.PI2 * m_Dice.RandFloat01());
+			float next = seconds + GEOMETRIC_MS * 0.001 * Math.Pow(2.71828183, sigma * normal);
+			if (next + GRAY_RadioStrike.MIN_SECONDS > WINDOW)
+				break;
+			seconds = next;
+			m_aStart[m_iCount] = seconds;
+			m_iCount++;
+			// Conditional geometric tail chosen to preserve the mean.
+			more = 1 - MULTIPLE / (MEAN_STROKES - 1);
+		}
+		float duration = seconds + GRAY_RadioStrike.MIN_SECONDS;
+		m_fFirst = m_Dice.RandFloat01() * (WINDOW - duration);
+		m_fEnd = m_fFirst + duration;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float At(float clock)
+	{
+		int slot = Math.Floor(clock / WINDOW);
+		if (slot != m_iSlot)
+			Sample(slot);
+		float within = clock - slot * WINDOW;
+		if (!m_iCount || within < m_fFirst || within >= m_fEnd)
 			return 0;
-		float length = 0.15 + 0.65 * Roll(slot, 1);
-		float age = Clock - slot * 5.0 - Roll(slot, 2) * (5 - length);
-		// Several strokes with gaps between them.
-		if (age < 0 || age > length || Math.Repeat(age, 0.12) > 0.07)
-			return 0;
-		return 8000 + 52000 * Roll(slot, 3);
+		float age = within - m_fFirst;
+		for (int i = 0; i < m_iCount; i++)
+		{
+			if (age < m_aStart[i])
+				break;
+			if (age < m_aStart[i] + GRAY_RadioStrike.MIN_SECONDS)
+				return m_fMetres;
+		}
+		return 0;
 	}
 }
 
@@ -217,40 +320,83 @@ class GRAY_RadioSky
 class GRAY_RadioStatic
 {
 	static const float NONE = -200;
-	static const float WHIP_LOSS = 14;
+	// Nagoya 48/78 MHz peak detector, reported field at 50 km. Treat
+	// the receiver's IF width as its impulse bandwidth for a short pulse.
+	static const float SURVEY_FIELD = 70;
+	static const float SURVEY_METRES = 50000;
+	static const float SURVEY_KHZ = 200;
+	// P.525-5 eq. 9, dBuV/m and MHz to dBm at an isotropic terminal.
+	static const float FIELD_TO_DBM = -77.2;
+	// Close bolts fall outside the survey. Bound the inverse-distance law.
+	static const float CLOSEST_METRES = 500;
+	// Gameplay estimates for rain noise over kTB at maximum intensity.
+	static const float RAIN_DB = 20;
+	static const float AIRFRAME_EXTRA_DB = 15;
+	static const float AIRFRAME_START_MPS = 30;
+	static const float AIRFRAME_FULL_MPS = 70;
+	static const int SAMPLE_MS = 250;
 	float Drops = NONE;
 	float Crash = NONE;
-	protected vector m_vWas;
-	protected float m_fWas;
+	protected IEntity m_Mount;
+	protected float m_fNext;
 	protected float m_fSpeed;
 	protected vector m_vEar;
 
 	//------------------------------------------------------------------------------------------------
-	void Listen(float mhz, vector ear)
+	void Listen(float mhz, vector ear, IEntity mount = null)
 	{
 		Drops = NONE;
 		Crash = NONE;
 		m_vEar = ear;
 		float now = System.GetTickCount();
-		if (m_fWas > 0 && now - m_fWas >= 250)
-			m_fSpeed = vector.Distance(ear, m_vWas) * 1000 / (now - m_fWas);
-		if (m_fWas <= 0 || now - m_fWas >= 250)
+		if (GRAY_RadioSky.Rain > 0)
 		{
-			// A teleport is not a flight.
-			if (m_fSpeed > 350)
-				m_fSpeed = 0;
-			m_vWas = ear;
-			m_fWas = now;
+			float speed;
+			if (mount)
+			{
+				// Only an antenna on an actual aircraft gets the speed term.
+				// A moving boat, truck or handset can be just as fast.
+				if (mount != m_Mount || now >= m_fNext || now < m_fNext - SAMPLE_MS)
+				{
+					m_Mount = mount;
+					m_fNext = now + SAMPLE_MS;
+					m_fSpeed = AircraftSpeed(mount);
+				}
+				speed = m_fSpeed;
+			}
+			Drops = Precipitation(GRAY_RadioSky.Rain, speed);
 		}
 		Storm(now, mhz);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Lightning is heard as crackle. A 48 MHz survey in Nagoya measured about 70 dB over 1 uV/m
-	// in 200 kHz at 50 km, falling with distance. In a 25 kHz radio on a short whip that is -73 dBm.
+	static float AircraftSpeed(IEntity mount)
+	{
+		if (!mount || !mount.FindComponent(VehicleHelicopterSimulation))
+			return 0;
+		Physics physics = mount.GetPhysics();
+		if (!physics)
+			return 0;
+		vector velocity = physics.GetVelocity();
+		return velocity.Length();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float Precipitation(float rain, float speed)
+	{
+		if (rain <= 0)
+			return NONE;
+		float flying = Math.Clamp((speed - AIRFRAME_START_MPS) / (AIRFRAME_FULL_MPS - AIRFRAME_START_MPS), 0, 1);
+		return RAIN_DB + AIRFRAME_EXTRA_DB * flying + 10 * Math.Log10(rain);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Isotropic received peak at the survey bandwidth. Antenna and
+	// receiver bandwidth enter once, after choosing the strongest flash.
 	static float Crackle(float metres, float mhz)
 	{
-		return -73 + 20 * Math.Log10(50000 / Math.Max(metres, 500)) - 20 * Math.Log10(mhz / 48);
+		float distance = Math.Max(metres, CLOSEST_METRES);
+		return SURVEY_FIELD + FIELD_TO_DBM + 20 * Math.Log10(SURVEY_METRES / (distance * mhz));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -258,31 +404,22 @@ class GRAY_RadioStatic
 	{
 		foreach (GRAY_RadioStrike bolt : GRAY_RadioSky.Bolts)
 		{
-			float age = (now - bolt.Began) * 0.001;
-			for (int i = 0; i < bolt.Flash.Count(); i++)
-			{
-				if (age >= bolt.Flash[i] && age < bolt.Flash[i] + Math.Max(bolt.Length[i], 0.05))
-					Crash = Math.Max(Crash, Crackle(vector.Distance(m_vEar, bolt.At), mhz));
-			}
+			if (bolt.Flashing(now))
+				Crash = Math.Max(Crash, Crackle(vector.Distance(m_vEar, bolt.At), mhz));
 		}
 		float far = GRAY_RadioSky.Elsewhere();
 		if (far > 0)
 			Crash = Math.Max(Crash, Crackle(far, mhz));
-		// Charged rain on the whip, and far more of it on aircraft. Both sizes are guesses.
-		if (GRAY_RadioSky.Rain > 0.02)
-		{
-			float flying = Math.Clamp((m_fSpeed - 30) / 40, 0, 1);
-			Drops = 20 + 15 * flying + 10 * Math.Log10(GRAY_RadioSky.Rain);
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Lightning as this receiver gets it. Crackle() describes a 25 kHz set on a 14 dB whip.
+	// A short impulse's peak voltage scales with IF bandwidth. Its
+	// power therefore uses 20 log10, unlike the continuous noise floor.
 	float Heard(int model, float loss)
 	{
 		if (Crash <= NONE)
 			return NONE;
-		return Crash + WHIP_LOSS - loss + 10 * Math.Log10(GRAY_RadioHardware.BAND[model] / 25);
+		return Crash - loss + 20 * Math.Log10(GRAY_RadioHardware.BAND[model] / SURVEY_KHZ);
 	}
 
 	//------------------------------------------------------------------------------------------------

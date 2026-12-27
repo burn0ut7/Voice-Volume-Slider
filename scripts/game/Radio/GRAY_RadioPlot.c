@@ -665,9 +665,11 @@ class GRAY_RadioPlot
 				base.m_Vertices.Insert(Math.Clamp(367 - probe.Base[index] * 2.1, 303, 431));
 				total.m_Vertices.Insert(x);
 				total.m_Vertices.Insert(Math.Clamp(367 - probe.Level[index] * 2.1, 303, 431));
+				if (probe.Hit[index] >= 0)
+					Box(x - 3, 303, 3, 3 + 17 * probe.Hit[index], BLUE);
 			}
 		}
-		Text(18, 438, "Last 120 samples    /    red is squelch    /    gold is dry margin", MUTED, 15);
+		Text(18, 438, "120 samples    /    red gate    /    gold dry    /    blue pulse strength", MUTED, 15);
 		Text(18, 464, Channel(report), BLUE, 15);
 		string spread = "searching";
 		if (real.Echo && real.Echo.Current)

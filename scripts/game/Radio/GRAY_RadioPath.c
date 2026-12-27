@@ -62,8 +62,6 @@ class GRAY_RadioPath
 	bool Detailed = true;
 	// The engine's density map has cells of about 30 m. Finer reads add no information.
 	static const float COVER_STEP = 30;
-	// Portable reference loss above a perfect vertical antenna pair on average ground.
-	static const float SET_LOSS = 28;
 	// A swimmer's antenna bobs about 0.35 m around still water. Keep it steady there
 	// and call it submerged only below this depth.
 	static const float SWELL = 0.6;
@@ -398,14 +396,19 @@ class GRAY_RadioPath
 		return m_iRxWater && to != rx && Math.Min(to, rx) - Ground[Segments] < -SWELL;
 	}
 
-#ifdef ENABLE_DIAG
 	//------------------------------------------------------------------------------------------------
 	// Surface captured with the profile. 0 land, 1 sea, 2 inland water.
+	int TransmitterWater()
+	{
+		return m_iTxWater;
+	}
+
 	int ReceiverWater()
 	{
 		return m_iRxWater;
 	}
 
+#ifdef ENABLE_DIAG
 	//------------------------------------------------------------------------------------------------
 	static string SiteColumns()
 	{
@@ -981,7 +984,7 @@ class GRAY_RadioPath
 		float rx = RxSite;
 		gain += Math.Max(0, 1 - m_fTxSea - m_fTxLake) * 10 * Math.Log10((tx * tx + moist * moist) / (tx * tx + dry * dry));
 		gain += Math.Max(0, 1 - m_fRxSea - m_fRxLake) * 10 * Math.Log10((rx * rx + moist * moist) / (rx * rx + dry * dry));
-		return Math.Clamp(gain, 0, Math.Max(0, SiteGround - SET_LOSS)) - 0.2 * soaked * Woods;
+		return Math.Clamp(gain, 0, Math.Max(0, SiteGround - GRAY_RadioHardware.PAIR_LOSS)) - 0.2 * soaked * Woods;
 	}
 
 	//------------------------------------------------------------------------------------------------
