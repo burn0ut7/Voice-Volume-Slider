@@ -9,10 +9,7 @@ enum GRAY_ERadioModel
 	R107M,
 	RF10,
 	FM_25_KHZ,
-	FM_12_5_KHZ,
-	// Authoring presets only. Resolve to a three-bit receiver before use.
-	PRC148_FM,
-	PRC117F_FM
+	FM_12_5_KHZ
 }
 
 // Local listening equipment only. This is independent of the transmitted
@@ -46,7 +43,7 @@ class GRAY_SpareAntenna
 [BaseContainerProps()]
 class GRAY_RadioKit
 {
-	[Attribute("0", UIWidgets.ComboBox, "Equipment preset. Auto follows prefab ancestry. PRC148 and PRC117F use analog FM, preset power steps and matching antennas.", "", ParamEnumArray.FromEnum(GRAY_ERadioModel))]
+	[Attribute("0", UIWidgets.ComboBox, "Receiver electronics. Auto follows the base radio.", "", ParamEnumArray.FromEnum(GRAY_ERadioModel))]
 	int Model;
 
 	[Attribute("0", UIWidgets.ComboBox, "Local listening equipment. Does not route sound to nearby players.", "", ParamEnumArray.FromEnum(GRAY_ERadioOutput))]
@@ -58,7 +55,7 @@ class GRAY_RadioKit
 	[Attribute("0", UIWidgets.EditBox, "Full transmitter output in mW (1 to 1000000). Zero uses model power.")]
 	int PowerMW;
 
-	[Attribute("0", UIWidgets.EditBox, "Optional lower output in mW. Zero uses preset steps below full power. A positive override gives two positions. -1 locks full power.")]
+	[Attribute("0", UIWidgets.EditBox, "Optional lower output in mW. Zero follows the set. Set a lower value for two positions. -1 locks full power.")]
 	int LowMW;
 
 	[Attribute("0", UIWidgets.ComboBox, "Compatible antenna family. Auto follows the set or external rack.", "", ParamEnumArray.FromEnum(GRAY_ERadioSocket))]
@@ -89,8 +86,6 @@ class GRAY_RadioKit
 	//------------------------------------------------------------------------------------------------
 	int Resolve(BaseTransceiver dial)
 	{
-		if (Model == GRAY_ERadioModel.PRC148_FM || Model == GRAY_ERadioModel.PRC117F_FM)
-			return GRAY_RadioHardware.FM25;
 		if (Model > 0 && Model < GRAY_RadioHardware.COUNT)
 			return Model;
 		return GRAY_RadioHardware.Resolve(dial);
@@ -99,22 +94,16 @@ class GRAY_RadioKit
 	//------------------------------------------------------------------------------------------------
 	int Feed(int model, bool rack)
 	{
-		if (Socket > 0 && Socket <= GRAY_ERadioSocket.AIRCRAFT)
+		// Mounts supply a ground plane. A connector alone cannot change the installation.
+		if (rack)
 		{
-			// A portable connector alone cannot provide a hull or airframe.
-			if (rack || (Socket != GRAY_ERadioSocket.VEHICLE && Socket != GRAY_ERadioSocket.AIRCRAFT))
-				return Socket;
+			if (Socket == GRAY_ERadioSocket.AIRCRAFT || (Socket != GRAY_ERadioSocket.VEHICLE && GRAY_Antenna.Fits(GRAY_ERadioSocket.AIRCRAFT, Antenna)))
+				return GRAY_ERadioSocket.AIRCRAFT;
+			return GRAY_ERadioSocket.VEHICLE;
 		}
-		if (rack && GRAY_Antenna.Fits(GRAY_ERadioSocket.AIRCRAFT, Antenna))
-			return GRAY_ERadioSocket.AIRCRAFT;
-		if (!rack)
-		{
-			if (Model == GRAY_ERadioModel.PRC148_FM)
-				return GRAY_ERadioSocket.MBITR_TNC;
-			if (Model == GRAY_ERadioModel.PRC117F_FM)
-				return GRAY_ERadioSocket.PRC117F_VHF;
-		}
-		return GRAY_Antenna.Socket(model, rack);
+		if (Socket > 0 && Socket <= GRAY_ERadioSocket.TNC && Socket != GRAY_ERadioSocket.VEHICLE)
+			return Socket;
+		return GRAY_Antenna.Socket(model, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -122,10 +111,6 @@ class GRAY_RadioKit
 	{
 		if (PowerMW >= 1 && PowerMW <= 1000000)
 			return PowerMW;
-		if (Model == GRAY_ERadioModel.PRC148_FM)
-			return 5000;
-		if (Model == GRAY_ERadioModel.PRC117F_FM)
-			return 10000;
 		return GRAY_RadioHardware.Milliwatts(model);
 	}
 
@@ -133,9 +118,7 @@ class GRAY_RadioKit
 	int Low(int model)
 	{
 		int low = LowMW;
-		if (!low && Model == GRAY_ERadioModel.PRC148_FM)
-			low = 100;
-		if (!low && (model == GRAY_RadioHardware.R107M || Model == GRAY_ERadioModel.PRC117F_FM))
+		if (!low && model == GRAY_RadioHardware.R107M)
 			low = 1000;
 		if (low < 1 || low >= Full(model))
 			return Full(model);
@@ -143,27 +126,12 @@ class GRAY_RadioKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Full -> lowest -> intermediate steps -> full. Respect an author's
-	// lower ceiling, a two-position override, or a locked power switch.
+	// Power is a single switch shared by all dials.
 	protected int NextPower(int model, int current)
 	{
-		int full = Full(model);
-		if (current >= full)
+		if (current == Full(model))
 			return Low(model);
-		if (LowMW)
-			return full;
-		if (Model == GRAY_ERadioModel.PRC148_FM)
-		{
-			if (current < 500)
-				return Math.Min(500, full);
-			if (current < 1000)
-				return Math.Min(1000, full);
-			if (current < 3000)
-				return Math.Min(3000, full);
-		}
-		else if (Model == GRAY_ERadioModel.PRC117F_FM && current < 5000)
-			return Math.Min(5000, full);
-		return full;
+		return Full(model);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -274,7 +242,7 @@ class GRAY_RadioKit
 		if (!endpoint || endpoint.m_bRack)
 			return GRAY_EIntercomSet.GENERIC;
 		int crew = endpoint.CrewSet();
-		if (crew == GRAY_EIntercomSet.R124)
+		if (crew == GRAY_EIntercomSet.DRIVER_INTERCOM_ONLY)
 			return GRAY_EIntercomSet.VEHICLE;
 		return crew;
 	}

@@ -71,7 +71,7 @@ Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compar
 | Intercom / Rack | Both on | Enable each service independently |
 | AdditionalCrewSeats | Empty | Exact, case-sensitive prefab compartment names counted as crew for both services |
 | PassengerIntercom / PassengerRack | Both off | Include cargo seats for that service. Crew means pilot, driver and turret slots |
-| IntercomSet | Generic | Six selectable channels. Vehicle, Aircraft and R124 instead use a common crew circuit. R124 reserves the rack for crew other than the driver. |
+| IntercomSet | Generic | Six selectable channels. Vehicle, Aircraft and Driver intercom only share one crew circuit. Driver intercom only reserves the rack for crew other than the driver. |
 | IntercomRadio / InitialChannel | VoiceIntercom / 1 | One native dial. Select the crew circuit or the starting channel for Generic. |
 | IntercomRange | 0 | Use the prefab range (60 m) or specify a positive override in metres |
 | RackRadio | VoiceRack | First physical set. VoiceRack has one dial at 20 km. The AN/PRC-68 and R-148 equivalents have two dials at 1.3 km. |
@@ -89,16 +89,16 @@ The dials and range below describe Reforger's native delivery configuration. The
 
 | Vehicle | Dials and range | Rack | Intercom | Extra crew beyond drivers, pilots and turrets | Exterior |
 | --- | --- | --- | --- | --- | --- |
-| M998, M997, M151A2 | 1 at 8 km | VRC-12 low, 5 W | None | Front right | None |
+| M998, M997, M151A2 | 1 at 8 km | Switchable low, 5 W | None | Front right | None |
 | Military UAZ-469 | 1 at 8 km | Mobile, 5 W | None | Front right | None |
-| M1025 | 1 at 8 km | VRC-12 low, 5 W | Vehicle | Front right | None |
-| LAV-25 | 2 US at 12 km | VRC-12 high, 35 W | Vehicle | Commander | Intercom at both rear doors |
-| BTR-70 | 1 at 12 km | R-123M, 20 W | R-124, driver on intercom only | None | None |
-| BRDM-2 | 1 at 12 km | R-123M, 20 W | Vehicle | Scout passenger | None |
+| M1025 | 1 at 8 km | Switchable low, 5 W | Vehicle | Front right | None |
+| LAV-25 | 2 US at 12 km | Switchable high, 35 W | Vehicle | Commander | Intercom at both rear doors |
+| BTR-70 | 1 at 12 km | Ground, 20 W | Crew, driver on intercom only | None | None |
+| BRDM-2 | 1 at 12 km | Ground, 20 W | Vehicle | Scout passenger | None |
 | Military UH-1H | 2 US at 16 km | Air FM, 10 W, whip | Aircraft | Gunner seats | None |
 | Military Mi-8MT | 2 Soviet at 16 km | Air FM, 10 W, blade | Aircraft | Center crew seat where fitted | None |
-| M923A1 command | 2 US sets at 16 km | VRC-12 high, 35 W each | None | Center and right cab | Rack at right cab door |
-| Ural-4320 command | 2 Soviet sets at 16 km | R-123M, 20 W each | None | Center and right cab | Rack at right cab door |
+| M923A1 command | 2 US sets at 16 km | Switchable high, 35 W each | None | Center and right cab | Rack at right cab door |
+| Ural-4320 command | 2 Soviet sets at 16 km | Ground, 20 W each | None | Center and right cab | Rack at right cab door |
 
 The exterior connections use a 3 m cable. Anyone on foot who can reach a connection can use it, including opponents. Disable ExternalRacks or ExternalIntercom on the server to remove those actions. Ordinary troop seats, civilian vehicles and standard logistics trucks receive no new equipment. Variants inheriting a configured base inherit its equipment unless overridden.
 
@@ -123,7 +123,7 @@ These are gameplay presets. Crew access follows the provider's compartment types
 
 The vehicle replication ID determines the intercom key. Matching channel numbers on different vehicles do not link them. The rack uses the vehicle faction, falling back to the first operator's affiliation on unassigned vehicles. The server keeps one control state per installed radio. Crew members receive native endpoints for audio and selection. Stock faction transmission restrictions and the [duplex setting](#server-feature-switches) apply.
 
-**Shared controls.** Tuning, power on or off, RF output and the loudspeaker apply to everyone using that installation. A crew change, even with an empty vehicle in between, preserves the settings on the same network. Press `-` to step the output where supported. The VRC-12 starts at the preset low or high position and alternates between 5 and 35 W. Vehicle antennas stay fitted. An independent second set can keep receiving while the first is transmitting.
+**Shared controls.** Tuning, power on or off, RF output and the loudspeaker apply to everyone using that installation. A crew change, even with an empty vehicle in between, preserves the settings on the same network. Press `-` to step the output where supported. The switchable rack starts at the preset low or high position and alternates between 5 and 35 W. Vehicle antennas stay fitted. An independent second set can keep receiving while the first is transmitting.
 
 **Personal controls.** Each operator chooses a transmit entry, a headset switch position, a Generic line, a mute, a headset volume and an ear. These choices stay private. The public speaker has its own knob.
 
@@ -135,7 +135,7 @@ The vehicle replication ID determines the intercom key. Matching channel numbers
 
 The level display identifies the rack number and output. Ear selection always affects your own headset. An open wheel follows another crew member's tuning, power and speaker changes on the next local update after replication.
 
-**Controls.** Open the normal G menu. Vehicle, Aircraft and R124 connect eligible operators to Crew, ICS or R-124. On Generic, select the same CH1–CH6 channel as the other users. T uses a powered headset, including when the selected radio is a handheld or rack. Caps Lock transmits on the selected entry. The engine uses one transmitter at a time. Switching the headset off restores proximity speech. While it is powered the character's proximity copy is suppressed, including during external radio PTT. Entry alone never opens the mic. The default rack uses 100 kHz fine adjustments. The two stock models use their native 200 kHz steps. Intercom uses momentary T even on a double tap. Caps Lock takes priority on overlap. Release Caps Lock while holding T to return to intercom.
+**Controls.** Open the normal G menu. Ground crew share Crew and aircraft crew share ICS. On Generic, select the same CH1–CH6 channel as the other users. T uses a powered headset, including when the selected radio is a handheld or rack. Caps Lock transmits on the selected entry. The engine uses one transmitter at a time. Switching the headset off restores proximity speech. While it is powered the character's proximity copy is suppressed, including during external radio PTT. Entry alone never opens the mic. The default rack uses 100 kHz fine adjustments. The two stock models use their native 200 kHz steps. Intercom uses momentary T even on a double tap. Caps Lock takes priority on overlap. Release Caps Lock while holding T to return to intercom.
 
 For **RackRadio** and **SecondRackRadio**, choose `Radio_VoiceRack.et`, a single-dial `Radio_VoiceUSSet.et` or `Radio_VoiceEastSet.et`, a stock `Radio_ANPRC68.et` or `Radio_R148.et`, or a compatible custom rack. Stock selections map to radio-only prefabs with corresponding tuning limits and range. Custom endpoints require replication and hierarchy components and no `InventoryItemComponent`. Derive from a matching Voice Slider radio and retain `GRAY_VehicleEndpoint`. Intercom requires one transceiver with 710000–710005 kHz at 1 kHz steps. These internal frequencies carry the wired service and bypass the RF model.
 

@@ -160,18 +160,16 @@ Open the voice wheel and highlight a powered radio. `-` steps transmitter power 
 | PRC-68 | 1 W, 0.71 m tape | Tape or rubber duck |
 | PRC-77 | 2 W, AT-892 | AT-892 tape or AT-271 sectional whip |
 | R-148 | 1 W, 1.5 m | Fixed |
-| R-107M | 5 W, 1.5 m | 1 or 5 W. The 2.7 m stationary antenna needs a counterpoise and is deferred. |
+| R-107M | 5 W, 1.5 m | 1 or 5 W |
 | RF-10 | 1 W, 1.5 m | 1.5 or 0.5 m |
-| AN/PRC-148 FM | 5 W, VHF blade | Five power settings, three matching antennas |
-| AN/PRC-117F FM | 10 W, VHF blade | Three power settings, blade or sectional |
-| Rack | [Vehicle installation](RADIO-HARDWARE.md#installed-radios) | Shared per set. VRC-12 has 5 and 35 W positions. An endpoint kit can override the installation. The antenna is fixed. |
+| Rack | [Vehicle installation](RADIO-HARDWARE.md#installed-radios) | Shared per set. Switchable racks have 5 and 35 W positions. An endpoint kit can override the installation. The antenna is fixed. |
 
 **Authoring** — On a carried prefab expand **SCR_RadioComponent → Radio hardware → m_GRAYRadioKit**. Set **m_GRAYRackKit** on the rack prefab's **GRAY_VehicleEndpoint**. Empty settings use the table. Configure the [kit](scripts/game/Radio/GRAY_RadioKit.c) once per prefab. A radio's selected equipment persists while the entity exists.
 
 | Attribute | Meaning |
 | --- | --- |
 | Model | Auto follows prefab ancestry. Choosing a model sets sensitivity, bandwidth, deviation, squelch and the [voice family](#receiver-families-and-signal-lab) for both transmission and reception. |
-| PowerMW / LowMW | Full power in integer milliwatts, 1–1,000,000. Zero inherits the preset. LowMW of zero uses the preset steps below full power, −1 locks it, and a positive lower override gives two positions. |
+| PowerMW / LowMW | Full power in integer milliwatts, 1–1,000,000. Zero inherits the preset. LowMW of zero uses the set’s normal power switch, −1 locks it, and a positive lower override gives two positions. |
 | Socket | Auto uses the set's matching network or vehicle mount. Use a specific feed for a custom set. BNC offers 1 and 0.4 m, TNC offers 1 and 1.23 m. A family means the complete supported connection, including matching. |
 | Antenna / FixedAntenna | Auto or an incompatible selection uses the first entry for that feed. FixedAntenna also blocks a mast cable. Unknown sets use the 1 W reference until configured. |
 | SpareAntennas | Optional list of compatible catalog or numeric entries. A nonempty list replaces standard spares. The issued antenna stays in the cycle. |
@@ -188,7 +186,7 @@ For example, a custom manpack can use PRC77 electronics, **PowerMW 3500**, **Low
 - [PRC-68 reference](https://www.prc68.com/I/PRC68.shtml) gives 300 m short and 1.6 km long. On the 40 dB/decade ground wave, splitting the difference equally gives `20 × log10(1600 / 300) = 14.54 dB` more loss per short antenna. The shared rule gives 20.3 dB.
 - The [PRC-77 guide](https://auscadet.wordpress.com/wp-content/uploads/2013/11/cadet-instructors-handbook-radio-set-an-prc-77-2007.pdf#page=7) lists both whips. The [AT-271](https://www.prc68.com/I/AT271.shtml) is 2.88 m without its base. The [PRC-25 planning distances](https://www.n6cc.com/prc-25-radio/) with these two whips are 3 and 5 miles. That ratio means `20 × log10(5 / 3) = 4.44 dB` between them. The shared rule gives 7.6 dB. Antenna length does not also raise the terrain sample.
 - [RF-10 technical description, §§299–304, figs. 53–54](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) gives gains relative to a reference dipole. The short whip loses 10.3 dB relative to the long one at 46 MHz. The [six-point curves](RADIO-EXPERIMENTS.md#rf-10-whips) replace the generic length and channel corrections on this pair. The [operating instructions](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=4) give about 1 and 5 km in moderately wooded terrain. Field validation remains open.
-- [R-107M power settings](https://excitapolonia.pl/en/museum-of-technics/technika-wojskowa/department_communications/r107m) and [manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) distinguish the carried whip from a static installation. Keep the latter for a deployment feature.
+- [R-107M power settings](https://excitapolonia.pl/en/museum-of-technics/technika-wojskowa/department_communications/r107m) and [manual §2.4](https://www.radiomanual.info/schemi/Surplus_EstEurope/R-107M_serv_RU_1977.pdf#page=4) distinguish the carried whip from a static installation. The game models the carried whip.
 
 #### Choosing a radio and antenna
 

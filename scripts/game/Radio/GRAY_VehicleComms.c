@@ -3,12 +3,11 @@
 enum GRAY_ERackInstallation
 {
 	ENDPOINT,
-	VRC12_LOW_5W,
-	VRC12_HIGH_35W,
-	R123M_20W,
+	SWITCHABLE_LOW_5W,
+	SWITCHABLE_HIGH_35W,
+	GROUND_20W,
 	MOBILE_5W,
-	AIR_FM_10W,
-	AMPLIFIED_FM_50W
+	AIR_FM_10W
 }
 
 // Only external antennas appear in the vehicle inspector. Share the catalog
@@ -16,13 +15,9 @@ enum GRAY_ERackInstallation
 enum GRAY_ERackAntenna
 {
 	STANDARD,
-	AS1729_VRC = GRAY_EAntenna.AS1729_VRC,
+	WHIP_320CM = GRAY_EAntenna.VEHICLE_320CM,
 	SECTIONAL_4M = GRAY_EAntenna.VEHICLE_4M,
-	SECTIONAL_3M = GRAY_EAntenna.R123_3M,
-	SECTIONAL_2M = GRAY_EAntenna.R123_2M,
-	SECTIONAL_1M = GRAY_EAntenna.R123_1M,
-	EMERGENCY_WIRE_3M = GRAY_EAntenna.R123_WIRE,
-	LOW_PROFILE_190CM = GRAY_EAntenna.VEHICLE_LOW_PROFILE,
+	WHIP_3M = GRAY_EAntenna.VEHICLE_WHIP,
 	AIRCRAFT_BLADE_37CM = GRAY_EAntenna.AIRCRAFT_BLADE,
 	AIRCRAFT_WHIP_147CM = GRAY_EAntenna.AIRCRAFT_WHIP,
 	WHIP_240CM = GRAY_EAntenna.VEHICLE_240CM
@@ -34,7 +29,7 @@ enum GRAY_EIntercomSet
 	GENERIC,
 	VEHICLE,
 	AIRCRAFT,
-	R124
+	DRIVER_INTERCOM_ONLY
 }
 
 [ComponentEditorProps(category: "Voice Slider", description: "Vehicle intercom and faction radio rack")]
@@ -47,7 +42,7 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("1", UIWidgets.CheckBox, "Issue an intercom headset to eligible occupants")]
 	bool Intercom;
 
-	[Attribute("0", UIWidgets.ComboBox, "Generic has six selectable lines. Other stations share one crew circuit. R124 gives the driver intercom only.", "", ParamEnumArray.FromEnum(GRAY_EIntercomSet))]
+	[Attribute("0", UIWidgets.ComboBox, "Generic has six selectable lines. Other stations share one crew circuit. Driver intercom only reserves rack access for the rest of the crew.", "", ParamEnumArray.FromEnum(GRAY_EIntercomSet))]
 	int IntercomSet;
 
 	[Attribute("", UIWidgets.Auto, "Exact compartment object names for cargo seats serving as crew, e.g. Passenger_r01 or Commander. Applies to both services.")]
@@ -236,9 +231,9 @@ class GRAY_VehicleStation
 		else if (profile == "ARMOR_WEST" || profile == "ARMOR_EAST")
 		{
 			RackRange = 12000;
-			m_iInstallation = GRAY_ERackInstallation.VRC12_HIGH_35W;
+			m_iInstallation = GRAY_ERackInstallation.SWITCHABLE_HIGH_35W;
 			if (profile == "ARMOR_EAST")
-				m_iInstallation = GRAY_ERackInstallation.R123M_20W;
+				m_iInstallation = GRAY_ERackInstallation.GROUND_20W;
 		}
 
 		AdditionalCrewSeats = {};
@@ -261,10 +256,10 @@ class GRAY_VehicleStation
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// A VRC-12 installation specifies the starting LO / HI switch.
+	// The installation specifies the initial position of the power switch.
 	bool TwoPowerPositions()
 	{
-		return m_iInstallation == GRAY_ERackInstallation.VRC12_LOW_5W || m_iInstallation == GRAY_ERackInstallation.VRC12_HIGH_35W;
+		return m_iInstallation == GRAY_ERackInstallation.SWITCHABLE_LOW_5W || m_iInstallation == GRAY_ERackInstallation.SWITCHABLE_HIGH_35W;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -285,18 +280,15 @@ class GRAY_VehicleStation
 	{
 		switch (m_iInstallation)
 		{
-			case GRAY_ERackInstallation.VRC12_LOW_5W:
-			case GRAY_ERackInstallation.VRC12_HIGH_35W:
+			case GRAY_ERackInstallation.SWITCHABLE_LOW_5W:
+			case GRAY_ERackInstallation.SWITCHABLE_HIGH_35W:
 				model = GRAY_RadioHardware.PRC77;
-				if (m_iInstallation == GRAY_ERackInstallation.VRC12_LOW_5W)
-					return Installed(5000, GRAY_EAntenna.AS1729_VRC);
-				return Installed(35000, GRAY_EAntenna.AS1729_VRC);
-			case GRAY_ERackInstallation.R123M_20W:
+				if (m_iInstallation == GRAY_ERackInstallation.SWITCHABLE_LOW_5W)
+					return Installed(5000, GRAY_EAntenna.VEHICLE_320CM);
+				return Installed(35000, GRAY_EAntenna.VEHICLE_320CM);
+			case GRAY_ERackInstallation.GROUND_20W:
 				model = GRAY_RadioHardware.R107M;
 				return Installed(20000, GRAY_EAntenna.VEHICLE_4M);
-			case GRAY_ERackInstallation.AMPLIFIED_FM_50W:
-				model = GRAY_RadioHardware.FM25;
-				return Installed(50000, GRAY_EAntenna.VEHICLE_WHIP);
 		}
 		model = GRAY_RadioHardware.Resolve(dial);
 		if (m_iInstallation == GRAY_ERackInstallation.AIR_FM_10W)
@@ -417,7 +409,7 @@ class GRAY_VehicleStation
 	{
 		if (!AllowsRack() || (cargo && !PassengerRack))
 			return false;
-		if (IntercomSet != GRAY_EIntercomSet.R124)
+		if (IntercomSet != GRAY_EIntercomSet.DRIVER_INTERCOM_ONLY)
 			return true;
 		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
 		if (!access)
@@ -683,9 +675,7 @@ class GRAY_VehicleEndpoint : ScriptComponent
 		int crew = CrewSet();
 		if (crew == GRAY_EIntercomSet.AIRCRAFT)
 			return "ICS";
-		if (crew == GRAY_EIntercomSet.R124)
-			return "R-124";
-		if (crew == GRAY_EIntercomSet.VEHICLE)
+		if (crew == GRAY_EIntercomSet.VEHICLE || crew == GRAY_EIntercomSet.DRIVER_INTERCOM_ONLY)
 			return "Crew";
 		return ChannelName(frequency);
 	}
