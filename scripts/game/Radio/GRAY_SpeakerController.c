@@ -113,7 +113,14 @@ modded class SCR_PlayerController
 			// The set may have stopped after power loss or a change of owner.
 		}
 		else
-			result = mode.GRAY_ToggleSpeaker(body, dial, level);
+		{
+			// Start the carried speaker at the same audible setting as its
+			// owner without a second RPC. Echo the requested level for reconciliation.
+			int startLevel = level;
+			if (!endpoint && level == 0)
+				startLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
+			result = mode.GRAY_ToggleSpeaker(body, dial, startLevel);
+		}
 		if (this == GetGame().GetPlayerController())
 			RpcDo_GRAYSpeaker(result, id, index, level, adjust);
 		else
@@ -134,7 +141,11 @@ modded class SCR_PlayerController
 			BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
 			Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 			if ((!terminal || !terminal.m_bRack) && slider && radio && index >= 0 && index < radio.TransceiversCount() && radio.GetTransceiver(index))
-				slider.GRAY_SpeakerState(radio.GetTransceiver(index), result > 0, level);
+			{
+				BaseTransceiver dial = radio.GetTransceiver(index);
+				slider.GRAY_SpeakerState(dial, result > 0, level);
+				level = slider.RadioLevel(dial);
+			}
 		}
 		GRAY_VoiceSliderDisplay hud = GRAY_VoiceSliderDisplay.GetInstance();
 		if (!hud)
@@ -152,6 +163,8 @@ modded class SCR_PlayerController
 			state = "Unavailable";
 		if (terminal && terminal.m_bRack)
 			hud.ShowLevel("Rack " + (terminal.Slot() + 1).ToString() + " speaker", 0, 0, state);
+		else if (!terminal && result > 0)
+			hud.ShowLevel("Speaker On", 0, 0, (level * 10).ToString() + "%");
 		else
 			hud.ShowLevel("Speaker", 0, 0, state);
 	}

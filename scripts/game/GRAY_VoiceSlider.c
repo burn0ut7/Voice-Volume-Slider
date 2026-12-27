@@ -1,13 +1,14 @@
 // A weak reference follows the physical dial across tuning and menu rebuilds.
 class GRAY_TransceiverMix
 {
+	static const int NORMAL_LEVEL = 10;
 	BaseTransceiver Dial;
 	GRAY_SpeakerReceiver Speaker;
 	GRAY_VehicleEndpoint Endpoint;
 	bool External;
 	bool SpeakerEnabled;
 	int Frequency;
-	int Level = 10;
+	int Level = NORMAL_LEVEL;
 	GRAY_EarRouting Ear = GRAY_EarRouting.CENTER;
 	float Until;
 
@@ -739,6 +740,18 @@ class Gray_VoiceSlider : ScriptComponent
 			}
 		}
 		selected.SpeakerEnabled = enabled;
+		// Only an acknowledged portable switch-on can wake a silent knob.
+		// A later scroll to zero, a disabled switch or a crew line stays quiet.
+		if (enabled && sent == 0 && !selected.Endpoint && !selected.External)
+		{
+			sent = GRAY_TransceiverMix.NORMAL_LEVEL;
+			if (selected.Level == 0 && GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+			{
+				selected.Level = sent;
+				if (m_Mixing && m_Listener && (selected == m_LastDial || selected.Until > 0))
+					UpdateRadio(GetGame().GetWorld().GetWorldTime());
+			}
+		}
 		// The operator may have moved the dial while the toggle was in flight.
 		if (enabled && RadioLevel(dial) != sent)
 			PublishSpeakerLevel(selected);
