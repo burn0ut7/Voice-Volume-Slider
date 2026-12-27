@@ -1,4 +1,42 @@
 #ifdef ENABLE_DIAG
+// Listen to the same distant-storm process as a field receiver. Seek to
+// just before a flash for this short audition. Never advance the world clock
+// or change the field's cached strike. The three sets share the offset.
+class GRAY_RadioStormPreview : GRAY_DistantFlash
+{
+	protected ref GRAY_RadioStatic m_Receiver = new GRAY_RadioStatic();
+	protected float m_fOrigin;
+
+	//------------------------------------------------------------------------------------------------
+	void Cue(int seed)
+	{
+		int slot = 1 + (GRAY_RadioSeed.Mix(seed) & 4095);
+		float lead = 0.12 + 1.48 * GRAY_RadioSeed.Mix(seed + 12251) / 65535.0;
+		m_fOrigin = slot * WINDOW;
+		for (int i = 0; i < 20; i++)
+		{
+			Sample(slot + i);
+			if (m_iCount)
+			{
+				m_fOrigin = (slot + i) * WINDOW + m_fFirst - lead;
+				break;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float Amount(int elapsed)
+	{
+		float metres = At(m_fOrigin + elapsed * 0.001);
+		if (metres <= 0)
+			return 0;
+		// Fixed reference input for all preview sets, so their response
+		// is the only variable. Gameplay uses its own antenna and carrier.
+		m_Receiver.Crash = GRAY_RadioStatic.Crackle(metres, 46);
+		return GRAY_RadioStatic.Hit(m_Receiver.Heard(GRAY_RadioHardware.PRC68, 0), -63);
+	}
+}
+
 // The signal lab owns only the diagnostic preview event and an explicitly
 // armed normal radio FX comparison. It never creates a live radio stream.
 class GRAY_RadioSignal
@@ -42,6 +80,8 @@ class GRAY_RadioSignal
 	protected int m_iOutput;
 	protected int m_iSender;
 	protected int m_iCause;
+	protected int m_iSampleSeed;
+	protected ref GRAY_RadioStormPreview m_Storm;
 	protected int m_iDialModel;
 	protected int m_iMargin;
 	protected int m_iLead;
@@ -158,6 +198,8 @@ class GRAY_RadioSignal
 	//------------------------------------------------------------------------------------------------
 	protected void Latch()
 	{
+		// Share the draw across all three sets. A new Play gets a new call.
+		m_iSampleSeed = System.GetTickCount() & 65535;
 		m_iTreatment = Treatment;
 		m_iChain = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
 		if (m_iChain == GRAY_RadioResponse.HARDWARE)
@@ -192,6 +234,13 @@ class GRAY_RadioSignal
 		m_bDetector = preview && m_iInput == DETECTOR;
 		if (m_iChain == GRAY_RadioResponse.HARDWARE)
 		{
+			Envelope.Circuit.Seed = m_iSampleSeed;
+			if (preview && m_iInput == STORMY)
+			{
+				if (!m_Storm)
+					m_Storm = new GRAY_RadioStormPreview();
+				m_Storm.Cue(m_iSampleSeed);
+			}
 			Envelope.Circuit.Output = m_iOutput;
 			Envelope.RxModel = GRAY_RadioHardware.PRC68;
 			if (profile == GRAY_RadioResponse.CLASSIC)
@@ -236,7 +285,12 @@ class GRAY_RadioSignal
 			lead = 0;
 		Envelope.Tick(q, ms, lead);
 		if (Playing && m_iInput == STORMY)
-			Envelope.Hit(GRAY_RadioStatic.Rumble(Envelope.Elapsed));
+		{
+			if (m_iChain == GRAY_RadioResponse.HARDWARE)
+				Envelope.Hit(m_Storm.Amount(Envelope.Elapsed));
+			else
+				Envelope.Hit(GRAY_RadioStatic.Rumble(Envelope.Elapsed));
+		}
 		Trace[Cursor] = Envelope.Input;
 		Gain[Cursor] = Envelope.Voice;
 		m_aTime[Cursor] = Envelope.Elapsed;

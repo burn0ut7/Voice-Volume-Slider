@@ -329,6 +329,43 @@ AudioClass {
     offset 0
    }
   }
+  FilterClass "266262" {
+   id 266262
+   name "Beat on interference"
+   version 5
+   tl -1320 -2780
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "258078:65" {
+       id 258078
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "257054:65" {
+       id 257054
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    5 0
+   }
+   pu {
+    5 0
+   }
+   wetDry 0
+   DSPObject TremoloDSPTypeClass dsp {
+    frequency 75
+    offset 0
+   }
+  }
   FilterClass "264214" {
    id 264214
    name "Damaged speech only"
@@ -740,11 +777,20 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "266262:65" {
+       id 266262
+       port 65
+      }
+     }
+    }
    }
    pi {
-    6 0
+    14 0
    }
-   ports 2
+   ports 3
   }
   FilterChainClass "229399" {
    id 229399

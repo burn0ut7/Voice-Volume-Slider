@@ -279,19 +279,19 @@ class GRAY_RadioResponse
 			return;
 		}
 
+		Noise = Math.Min(4.8, Math.Min(2.3, Noise) * Circuit.DoubleKey(lead));
 		float peak;
 		if (m_iSince >= 2 * STEP)
 			peak = Circuit.Peak(slot);
-		Noise = Math.Min(2.3, Noise);
 		if (peak <= 0)
 			return;
-		StaticMix = 0.48;
-		Circuit.Spikes = 0.95;
-		Burst = Math.Min(4.8 - Noise, bed * peak * 3.5);
+		StaticMix = Circuit.ClickTilt();
+		Burst = Math.Min(4.8 - Noise, bed * peak * 3.8);
 		Noise += Burst;
-		if (m_iBurstSlot != slot)
+		int first = Circuit.ClickSlot();
+		if (m_iBurstSlot != first)
 		{
-			m_iBurstSlot = slot;
+			m_iBurstSlot = first;
 			Bursts++;
 		}
 	}
