@@ -40,7 +40,6 @@ class GRAY_RadioGroves
 	protected vector m_vMax;
 	protected float m_fSea;
 	protected float m_fMapWoods, m_fMapTown, m_fRealWoods, m_fRealTown;
-	protected string m_sSample;
 	bool Woods;
 	bool Town;
 	bool Missing;
@@ -69,12 +68,15 @@ class GRAY_RadioGroves
 	}
 
 	//------------------------------------------------------------------------------------------------
+#ifdef ENABLE_DIAG
 	static string State()
 	{
 		if (!s_Instance)
 			return "not sampled";
-		return string.Format("woods=%1 town=%2 cells=%3 queued=%4 counted=%5 survey=%6 %7", s_Instance.Woods, s_Instance.Town, s_Instance.m_aCache.Count(), s_Instance.m_aQueue.Count() - s_Instance.m_iNext, s_Instance.m_iCounted, s_Instance.m_iSurvey, s_Instance.m_sSample);
+		string sample = string.Format("map woods=%1 town=%2 counted woods=%3 town=%4", s_Instance.m_fMapWoods, s_Instance.m_fMapTown, s_Instance.m_fRealWoods, s_Instance.m_fRealTown);
+		return string.Format("woods=%1 town=%2 cells=%3 queued=%4 counted=%5 survey=%6 %7", s_Instance.Woods, s_Instance.Town, s_Instance.m_aCache.Count(), s_Instance.m_aQueue.Count() - s_Instance.m_iNext, s_Instance.m_iCounted, s_Instance.m_iSurvey, sample);
 	}
+#endif
 
 	//------------------------------------------------------------------------------------------------
 	// Mark the end of the work this path actually needs. New work behind
@@ -181,8 +183,6 @@ class GRAY_RadioGroves
 				{
 					Woods = m_fMapWoods < m_fRealWoods * WOODS_TRUST;
 					Town = m_fMapTown < m_fRealTown * TOWN_TRUST;
-					m_sSample = string.Format("map woods=%1 town=%2 counted woods=%3 town=%4", m_fMapWoods, m_fMapTown, m_fRealWoods, m_fRealTown);
-					PrintFormat("GRAY radio cover: %1", State());
 					return;
 				}
 			}

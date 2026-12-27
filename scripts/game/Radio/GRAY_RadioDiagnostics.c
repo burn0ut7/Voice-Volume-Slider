@@ -81,6 +81,7 @@ modded enum SCR_DebugMenuID
 // Local diagnostics. Only a manual listening test starts a separate sound.
 class GRAY_RadioDiagnostics
 {
+	ref GRAY_RadioReadout Readout;
 	protected ref GRAY_RadioPath m_Path = new GRAY_RadioPath();
 	protected ref GRAY_RadioPlot m_Plot = new GRAY_RadioPlot();
 	protected ref GRAY_RadioStudy m_Study = new GRAY_RadioStudy();
@@ -175,9 +176,7 @@ class GRAY_RadioDiagnostics
 	{
 		string menu = "Radio propagation";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_LAB, menu, "GameCode");
-		// First in the list. The choice is saved with the listener's other settings.
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_READOUT, "", "Signal quality", menu, "On,Off");
-		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_READOUT, !GRAY_ListenerSettings.Get().SignalReadout);
+		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_READOUT, "", "Signal quality", menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD, "", "Gameplay", menu, "Equipment,Off,Analog FM,Digital");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, "", "Gameplay model", menu, "Site,Original Hybrid,Three ridges");
 		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_FIELD_MODEL, 2);
@@ -267,6 +266,23 @@ class GRAY_RadioDiagnostics
 	{
 		array<int> items = {
 			SCR_DebugMenuID.GRAY_RADIO_MODE,
+			SCR_DebugMenuID.GRAY_RADIO_READOUT,
+			SCR_DebugMenuID.GRAY_RADIO_FIELD_PANEL,
+			SCR_DebugMenuID.GRAY_RADIO_CAPTURE_PANEL,
+			SCR_DebugMenuID.GRAY_RADIO_FIELD_SAVE,
+			SCR_DebugMenuID.GRAY_RADIO_PANEL,
+			SCR_DebugMenuID.GRAY_RADIO_HOLD,
+			SCR_DebugMenuID.GRAY_RADIO_SAVE,
+			SCR_DebugMenuID.GRAY_RADIO_PLAY,
+			SCR_DebugMenuID.GRAY_RADIO_RATE,
+			SCR_DebugMenuID.GRAY_RADIO_SIGNAL_PLAY,
+			SCR_DebugMenuID.GRAY_RADIO_FAMILIES,
+			SCR_DebugMenuID.GRAY_RADIO_ARM,
+			SCR_DebugMenuID.GRAY_RADIO_SWAP,
+			SCR_DebugMenuID.GRAY_RADIO_COMPARE,
+			SCR_DebugMenuID.GRAY_RADIO_LIVE_EQ,
+			SCR_DebugMenuID.GRAY_RADIO_AUDITION,
+			SCR_DebugMenuID.GRAY_RADIO_EDGES,
 			SCR_DebugMenuID.GRAY_RADIO_FIELD,
 			SCR_DebugMenuID.GRAY_RADIO_FIELD_DETAIL,
 			SCR_DebugMenuID.GRAY_RADIO_OUTPUT,
@@ -285,6 +301,7 @@ class GRAY_RadioDiagnostics
 		};
 		foreach (int item : items)
 			DiagMenu.SetValue(item, 0);
+		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_DRAW, 2); // Hidden
 		DiagMenu.SetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN, GRAY_RadioResponse.PreferredChain());
 	}
 
@@ -296,6 +313,8 @@ class GRAY_RadioDiagnostics
 		m_Receiver.EQ.Reset();
 		m_Sequence = null;
 		EndSignal();
+		if (Readout)
+			Readout.Close();
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_READOUT);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_SKY);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_STORM);
@@ -407,11 +426,15 @@ class GRAY_RadioDiagnostics
 	//------------------------------------------------------------------------------------------------
 	void Update(IEntity body, float now)
 	{
-		bool shown = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_READOUT) == 0;
-		if (shown != GRAY_ListenerSettings.Get().SignalReadout)
+		if (DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_READOUT))
 		{
-			GRAY_ListenerSettings.Get().SignalReadout = shown;
-			GRAY_ListenerSettings.Get().QueueSave();
+			if (!Readout)
+				Readout = new GRAY_RadioReadout();
+		}
+		else if (Readout)
+		{
+			Readout.Close();
+			Readout = null;
 		}
 		// Pin, coverage and look-ahead suppress live reception. Read the model
 		// here so all three work before the first incoming voice packet.

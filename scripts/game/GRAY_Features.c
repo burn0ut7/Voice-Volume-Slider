@@ -33,6 +33,7 @@ class GRAY_Features
 	static const int DEFAULT_OFF = BABEL | RADIO_FULL_DUPLEX | RADIO_SQUELCH_ASSIST | MODDED_VEHICLES;
 	static const int DEFAULT_PATH_DETAIL = 1;
 	static const int DEFAULT_BATCH_LIMIT = 64;
+	static const int DEFAULT_BENCHMARK_SECONDS = 10;
 	static const string FILE = "$profile:VoiceSliderServer.json";
 	static int BenchmarkSeconds;
 	// Read by the server only. Clients get the replicated copy.
@@ -110,7 +111,7 @@ class GRAY_Features
 		GRAY_RadioReach.Cap = 0;
 		GRAY_RivalMessage.Enabled = (DEFAULT_OFF & RADIO_INTERFERENCE) == 0;
 		GRAY_RivalMessage.Crowding = (DEFAULT_OFF & RADIO_CROWDING) == 0;
-		BenchmarkSeconds = 0;
+		BenchmarkSeconds = DEFAULT_BENCHMARK_SECONDS;
 		ServerTerrainLoss = 1;
 		ServerPathDetail = DEFAULT_PATH_DETAIL;
 		if (!FileIO.FileExists(path))
@@ -122,7 +123,7 @@ class GRAY_Features
 			defaults.WriteValue("RadioDeliveryMetres", 0);
 			defaults.WriteValue("RadioTerrainLoss", 1.0);
 			defaults.WriteValue("RadioPathDetail", DEFAULT_PATH_DETAIL);
-			defaults.WriteValue("RadioBenchmarkSeconds", 0);
+			defaults.WriteValue("RadioBenchmarkSeconds", DEFAULT_BENCHMARK_SECONDS);
 			if (!defaults.SaveToFile(path))
 				GRAY_VoiceLog.Warn("settings.server-create", "Cannot create VoiceSliderServer.json. Using defaults.");
 			return DEFAULT_OFF;
@@ -142,7 +143,10 @@ class GRAY_Features
 		int delivery;
 		if (json.ReadValue("RadioDeliveryMetres", delivery))
 			GRAY_RadioReach.Cap = Math.Max(0, delivery);
-		json.ReadValue("RadioBenchmarkSeconds", BenchmarkSeconds);
+		// Older profiles may omit this key. Preserve an explicit opt-out.
+		int seconds;
+		if (json.ReadValue("RadioBenchmarkSeconds", seconds))
+			BenchmarkSeconds = seconds;
 		int detail;
 		if (json.ReadValue("RadioPathDetail", detail) && detail >= 0 && detail <= 2)
 			ServerPathDetail = detail;

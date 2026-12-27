@@ -19,8 +19,6 @@ class GRAY_ListenerSettings
 	int FieldRadio = 1;
 	bool HardwareVoice = true;
 #endif
-	// Only diagnostic builds draw the detailed signal display.
-	bool SignalReadout = true;
 	int Spectator = 100;
 	int RadioTones = GRAY_RadioToneMode.SLIDER;
 
@@ -45,9 +43,6 @@ class GRAY_ListenerSettings
 		}
 
 		int value;
-		bool shown;
-		if (json.ReadValue("signalReadout", shown))
-			SignalReadout = shown;
 		if (json.ReadValue("radioTones", value) && value >= GRAY_RadioToneMode.OFF && value <= GRAY_RadioToneMode.SLIDER)
 			RadioTones = value;
 		if (json.ReadValue("direct", value))
@@ -148,7 +143,6 @@ class GRAY_ListenerSettings
 		json.WriteValue("volumeVersion", VOLUME_VERSION);
 		json.WriteValue("direct", Direct);
 		json.WriteValue("radio", Radio);
-		json.WriteValue("signalReadout", SignalReadout);
 		json.WriteValue("spectator", Spectator);
 		json.WriteValue("radioTones", RadioTones);
 		json.WriteValue("players", keys);

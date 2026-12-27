@@ -1,4 +1,5 @@
-// Local diagnostic readout. A single listener owns this canvas until changing bodies.
+#ifdef ENABLE_DIAG
+// Only a listener who opens the diagnostic display owns a canvas.
 // See RADIO-PROPAGATION.md#signal-readout.
 class GRAY_RadioReadout
 {
@@ -94,12 +95,6 @@ class GRAY_RadioReadout
 	//------------------------------------------------------------------------------------------------
 	void Update(GRAY_RadioField field, bool simulated, float now, GRAY_RadioDuplex duplex = null)
 	{
-		if (!GRAY_ListenerSettings.Get().SignalReadout)
-		{
-			if (m_Root)
-				Close();
-			return;
-		}
 		if (m_bFailed)
 			return;
 		bool live = now - m_fHeard < 150;
@@ -497,3 +492,4 @@ class GRAY_RadioReadout
 		m_aCommands.Insert(item);
 	}
 }
+#endif

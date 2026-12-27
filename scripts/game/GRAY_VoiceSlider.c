@@ -112,7 +112,6 @@ class Gray_VoiceSlider : ScriptComponent
 	protected int m_FieldMode;
 	protected bool m_FieldSet;
 #ifdef ENABLE_DIAG
-	protected ref GRAY_RadioReadout m_Readout;
 	protected ref GRAY_RadioDiagnostics m_RadioDiagnostics;
 #endif
 
@@ -254,8 +253,8 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		}
 #ifdef ENABLE_DIAG
-		if (m_Readout && !mix.External)
-			m_Readout.Hear(sender, frequency, quality, GetGame().GetWorld().GetWorldTime());
+		if (m_RadioDiagnostics && m_RadioDiagnostics.Readout && !mix.External)
+			m_RadioDiagnostics.Readout.Hear(sender, frequency, quality, GetGame().GetWorld().GetWorldTime());
 #endif
 		if (!m_FieldMode)
 			return;
@@ -383,9 +382,6 @@ class Gray_VoiceSlider : ScriptComponent
 
 		m_Mixing = true;
 		m_Listener = current;
-#ifdef ENABLE_DIAG
-		m_Readout = new GRAY_RadioReadout();
-#endif
 		m_ListenerVoice = SCR_VoNComponent.Cast(current.FindComponent(SCR_VoNComponent));
 		m_LocalControl = SCR_VONController.Cast(pc.FindComponent(SCR_VONController));
 		m_LocalBabel = GRAY_BabelComponent.Cast(current.FindComponent(GRAY_BabelComponent));
@@ -528,8 +524,8 @@ class Gray_VoiceSlider : ScriptComponent
 		bool changed = collision != m_HadCollision;
 		m_HadCollision = collision;
 #ifdef ENABLE_DIAG
-		if (configure || receiving)
-			m_Readout.Update(m_Field, m_FieldMode > 0, now, m_Duplex);
+		if (m_RadioDiagnostics.Readout && (configure || receiving))
+			m_RadioDiagnostics.Readout.Update(m_Field, m_FieldMode > 0, now, m_Duplex);
 		if (configure)
 			m_RadioDiagnostics.ShowHardware(m_Field, now, m_Duplex);
 		if (window)
@@ -1434,8 +1430,6 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Recording = false;
 		ResetField();
 #ifdef ENABLE_DIAG
-		m_Readout.Close();
-		m_Readout = null;
 		if (m_RadioDiagnostics)
 		{
 			m_RadioDiagnostics.Close();
