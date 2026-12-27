@@ -991,6 +991,14 @@ This is a controlled fallback test on Everon. Its wall time cannot predict frame
 
 **Timing.** Paired ABBA batches on the Workbench host isolated the processing after ranking. Each case had 65,536 iterations per arm. Zero, one and three decoded rivals changed from 0.259 to 0.580, 0.473 to 0.855 and 0.656 to 1.328 µs per evaluation. Three decoded plus eight anonymous changed from 1.679 to 3.052 µs, an increase of 1.373 µs with a 95% interval of 1.19–1.56. No networking, mixer, voice decoding, terrain or server queue times are included. Use the [interval recorder](RADIO-PROPAGATION.md#live-server-benchmark) on a populated server.
 
+### Matched controls and capture
+
+27 December, local SliderDistance host, Peer Tool stopped. The channel and master checks passed 16,665 and 84 cases respectively. A separate 26-event playback replaced the microphone with the same short phrase in a copy of the radio graph. Process-only capture had zero discontinuities. Matched the 400–3,500 Hz waveform to a full-level event on the same route and ear. The acceptance limits were 0.4 dB active error and 40 dB rejection.
+
+- Player 25%, 50% and 200% gave −12.04, −6.02 and +6.02 dB. Three independent 50% stages together gave −18.10 to −18.11 dB. Worst active radio error was 0.072 dB. Muted signal measured at least 60.98 dB below the reference.
+- A weaker marked FM caller at 0, 3, 6, 9 and 12 dB behind produced approximately 0, 1.53, 6.04, 15.93 and at least 62.29 dB attenuation. A radio block preserved direct speech. For spatial direct sound, pool the two ears by reference energy. Maximum paired error was 0.085 dB. The shadowed ear alone was as much as 0.82 dB low.
+- The controls returned to their previous values. The test verifies transfer of the requested gains to audible output on this build. It bypasses live packet delivery, microphone dynamics and the arbitration of real calls.
+
 ### FM receiver reference checks
 
 A script replayed 819 receiver combinations in Workbench. Seven presets × three carrier-to-noise ratios × 39 interference conditions covered C/I from −12 to +25 dB and a quiet channel. SINAD differed by at most 0.000053 dB from independent arithmetic. The three noise fractions summed to one when valid. This verifies implementation consistency. The measurements below test the model itself.
@@ -1073,6 +1081,19 @@ Canopy and rooftop relief is a geometric estimate. A map density value gives no 
 **Water.** Use mean surface level for the path and separate antenna immersion. A 1,746-case 1 cm sweep through the wave tolerance at 32, 46 and 68 MHz reduced saltwater gate differences from 24 of 582 to zero and worst loss error from 20.11 to 0.115 dB. Freshwater worst error fell from 4.61 to 0.144 dB. A floating, unoccupied BTR supplied 4,961 physics samples. False submergence of two synthetic high antennas fell from 240 and 74 to zero at the tested report delays. A low handheld remained difficult. In the delay matrix, false wet samples fell from 2,303 to 1,566 and missed wet samples from 1,567 to 1,210. A 500 ms delay missed every onset in that test. Never place a player underwater to calibrate the reference pair.
 
 The 30 MHz land-to-sea gain check improved from 16.40 to 5.51 dB mean absolute disagreement against [NTIA LFMF](https://github.com/NTIA/LFMF). That is the end of the reference's band. A separate [150.0625 MHz ship study](https://engjournal.kics.or.kr/digital-library/35603) with 53 m and 6 m terminals measured a 3.79 path-loss exponent over 0.7–20 km. The model went from 3.59 to 3.50, a regression. Treat the water correction as an approximation with explicit frequency and terminal limits.
+
+### Terrain detail and interference
+
+27 December, Workbench on Everon. Sampled 18 routes × four receiving sites × five moving positions × three bands. All 1,080 cases completed at caps of 64, 128, 256 and 512 segments, with the same receiver, 5 dB indoor loss and transmitter pose. The finest cap was still active on 45 links. Treat 512 as a numerical reference. It is neither field data nor an exact solution.
+
+| Scene | 64 vs 512, mean absolute error | 128 vs 512 | 256 vs 512 | Gate disagreements at 64 / 128 / 256 |
+| --- | ---: | ---: | ---: | ---: |
+| Roads, flight, sea and other ordinary paths, 1,020 cases | 0.490 dB | 0.123 dB | 0.019 dB | 7 / 3 / 0 |
+| Steep cliff, 60 cases | 14.112 dB | 7.231 dB | 3.548 dB | 36 / 10 / 5 |
+
+Replayed each distinct ordered pair of positions for the same receiver and frequency as two transmitters. Of 4,320 simulated contests, 2,688 had both signals above the reference gate. Using 128 segments for the wanted caller and 64 for the anonymous rival reversed 47 leads of at least 1 dB, including six of at least 3 dB. At 128 for both there were zero such reversals. Mean absolute C/I error fell from 0.311 to 0.055 dB. Only eight above-gate pairs came from the cliff. Cases share paths and do not represent independent live calls. The result demonstrates why different sampling rules can favor one caller.
+
+Balanced 64/128/128/64 and reverse order across 72 route and receiver pairs at 46 MHz. Timed 24 moving evaluations per batch after a warm-up. Means were 50.64 and 78.27 µs per evaluation. The 95% bootstrap interval for the difference, resampling site and route pairs, was +22.42 to +32.99 µs. This excludes radio lookup, queueing, packet delivery and audio.
 
 ### Radio realism review
 
