@@ -581,7 +581,7 @@ class Gray_VoiceSlider : ScriptComponent
 			else if (m_RadioTones < 0 || (m_RadioTones == 0 && now >= m_NextToneCheck))
 				SetRadioTones(observing, now);
 			if (now >= m_NextRouteCheck && observing)
-				CheckSpectatorRoute(now);
+				CheckRadioRoute(now);
 			if (window)
 				window.MixMs += window.Lap(started);
 		}
@@ -727,8 +727,8 @@ class Gray_VoiceSlider : ScriptComponent
 		return DialMix(dial).Level;
 	}
 
-	// Only a confirmed speaker sends subsequent knob changes. A set can
-	// have several dials, but only one of them can be on speaker at a time.
+	// Only wired intercom follows local volume after switch-on.
+	// Portable and rack controls are stored on the equipment.
 	void GRAY_SpeakerState(notnull BaseTransceiver dial, bool enabled, int sent)
 	{
 		GRAY_TransceiverMix selected = DialMix(dial);
@@ -741,18 +741,6 @@ class Gray_VoiceSlider : ScriptComponent
 			}
 		}
 		selected.SpeakerEnabled = enabled;
-		// Only an acknowledged portable switch-on can wake a silent knob.
-		// A later scroll to zero, a disabled switch or a crew line stays quiet.
-		if (enabled && sent == 0 && !selected.Endpoint && !selected.External)
-		{
-			sent = GRAY_TransceiverMix.NORMAL_LEVEL;
-			if (selected.Level == 0 && GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
-			{
-				selected.Level = sent;
-				if (m_Mixing && m_Listener && (selected == m_LastDial || selected.Until > 0))
-					UpdateRadio(GetGame().GetWorld().GetWorldTime());
-			}
-		}
 		// The operator may have moved the dial while the toggle was in flight.
 		if (enabled && RadioLevel(dial) != sent)
 			PublishSpeakerLevel(selected);
@@ -893,7 +881,8 @@ class Gray_VoiceSlider : ScriptComponent
 		GRAY_TransceiverMix mix = DialMix(dial);
 		// Point at SPK to turn the shared knob. With the wheel centered,
 		// the active radio still controls only this operator's headset.
-		if (highlighted && mix.Endpoint && mix.Endpoint.SpeakerLevel(dial) >= 0)
+		if (highlighted && ((mix.Endpoint && mix.Endpoint.SpeakerLevel(dial) >= 0)
+			|| (!mix.Endpoint && SCR_RadioComponent.GRAY_PublicLevel(dial) >= 0)))
 		{
 			SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
 			if (pc && delta)
@@ -984,6 +973,9 @@ class Gray_VoiceSlider : ScriptComponent
 			m_SpeakerTailUntil = m_LastDial.Until;
 		bool changed = TrackCaller(sender, dial, now, grace);
 		MixPacket(now, changed || changedDial || priorSpectator != m_UnmarkedSpectator);
+		// Validate cached engine gains at call start, never on every packet.
+		if (changedDial && !spectator && now >= m_NextRouteCheck)
+			CheckRadioRoute(now);
 	}
 
 	// Only the fallback for streams without a speaker marker is shared.
@@ -1018,7 +1010,7 @@ class Gray_VoiceSlider : ScriptComponent
 	}
 
 	// Local only. A graph reload can reset variables while our cached selections survive.
-	protected void CheckSpectatorRoute(float now)
+	protected void CheckRadioRoute(float now)
 	{
 		m_NextRouteCheck = now + 1000;
 		float clean = AudioSystem.GetVariableValue("GRAY_RadioClean", RADIO_ROUTE);
@@ -1030,7 +1022,7 @@ class Gray_VoiceSlider : ScriptComponent
 		{
 			m_CleanRadio = -1;
 			SetCleanRadio(m_UnmarkedSpectator);
-			GRAY_VoiceLog.Warn("spectator.route", string.Format("Unexpected mixer state clean=%1 fx=%2. Reapplied=%3", clean, fx, m_CleanRadio == expected));
+			GRAY_VoiceLog.Warn("radio.route", string.Format("Unexpected mixer state clean=%1 fx=%2. Reapplied=%3", clean, fx, m_CleanRadio == expected));
 		}
 
 		if (m_Applied < 0)
@@ -1044,7 +1036,7 @@ class Gray_VoiceSlider : ScriptComponent
 		float level = m_Applied;
 		m_Applied = -1;
 		ApplyRadio(level, m_AppliedEar, m_fSpeakerLeft, m_fSpeakerRight);
-		GRAY_VoiceLog.Warn("spectator.gain", string.Format("Unexpected stereo gain %1/%2, expected %3/%4. Reapplied=%5", left, right, expectedLeft, expectedRight, m_Applied >= 0));
+		GRAY_VoiceLog.Warn("radio.gain", string.Format("Unexpected stereo gain %1/%2, expected %3/%4. Reapplied=%5", left, right, expectedLeft, expectedRight, m_Applied >= 0));
 	}
 
 	// The listener stays a spectator even while monitoring a filtered field radio.
@@ -1075,6 +1067,25 @@ class Gray_VoiceSlider : ScriptComponent
 			m_RadioTones = -1;
 			GRAY_VoiceLog.Warn("spectator.tones", "Radio confirmation mixer unavailable.");
 		}
+	}
+
+	// A just-retuned or picked-up private radio can overlap the public
+	// receiver until the next server assignment. It already has this net.
+	protected bool PrivateCopy(GRAY_TransceiverMix box, float now)
+	{
+		BaseRadioComponent radio = box.Dial.GetRadio();
+		if (!radio)
+			return false;
+		foreach (GRAY_TransceiverMix mix : m_Dials)
+		{
+			if (mix.External || !mix.Active(now) || mix.Frequency != box.Frequency || mix.Dial.IsMuted())
+				continue;
+			BaseRadioComponent personal = mix.Dial.GetRadio();
+			if (personal && personal.IsPowered() && personal.GetEncryptionKey() == radio.GetEncryptionKey()
+				&& !GRAY_DialInhibited(mix.Dial) && (!box.Speaker || !box.Speaker.Replaces(mix.Dial, mix.Frequency)))
+				return true;
+		}
+		return false;
 	}
 
 	// The radio voice bus is shared. Avoid packet-order volume flutter on overlap.
@@ -1209,7 +1220,7 @@ class Gray_VoiceSlider : ScriptComponent
 		// private ear selection and cap both channels at the quieter route.
 		float left = 1;
 		float right = 1;
-		if (loudspeaker)
+		if (loudspeaker && !(haveActive && PrivateCopy(loudspeaker, now)))
 		{
 			if (!loudspeaker.Speaker || !loudspeaker.Dial.GetRadio() || !loudspeaker.Dial.GetRadio().IsPowered() || loudspeaker.Dial.IsMuted()
 				|| !loudspeaker.Speaker.Channels(m_Listener, left, right))

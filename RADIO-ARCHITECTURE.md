@@ -87,7 +87,7 @@ The propagation and hardware layers own signal strength, interference powers and
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
-| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — [Event replay](RADIO-EXPERIMENTS.md#speaker-performance-review) eliminated repeat list copies for stationary listeners. [Wider coverage](RADIO-EXPERIMENTS.md#speaker-volume-and-call-starts) can fill the 24 private receivers sooner. Check visibility during insertion and after power-up, entry spikes, live traffic, frames and first-word delay. | **Partial** — A player heard voice from the dropped set after the [ownership repair](RADIO-EXPERIMENTS.md#receiver-ownership-after-insertion). [Offline checks](RADIO-EXPERIMENTS.md#speaker-volume-and-call-starts) cover gain and processing. Listen at 15 m and isolate nearby speech, self-return, rack and intercom. |
+| [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — [Event replay](RADIO-EXPERIMENTS.md#speaker-performance-review) eliminated repeat list copies for stationary listeners. [Wider coverage](RADIO-EXPERIMENTS.md#speaker-volume-and-call-starts) can fill the 24 private receivers sooner. Check visibility during insertion and after power-up, entry spikes, live traffic, frames and first-word delay. | **Partial** — A player heard voice from the dropped set after the [ownership repair](RADIO-EXPERIMENTS.md#receiver-ownership-after-insertion). [Offline checks](RADIO-EXPERIMENTS.md#speaker-volume-and-call-starts) cover gain and processing. A three-player Workbench test kept a 47.4 MHz portable and its public level across pickup. Listen at 20 m on 200% and isolate same-channel speech, self-return, rack and intercom. |
 
 ## Next checks in order
 

@@ -1,5 +1,41 @@
-// One explicitly enabled dial per physical radio. Resolve its real parent again
-// after a drop. Never follow a former operator into a different vehicle.
+// Public controls travel on the physical item. No headset settings or
+// player references are replicated. Zero means off, even dial zero at
+// silent volume has a nonzero dial tag.
+modded class SCR_RadioComponent
+{
+	[RplProp()]
+	protected int m_iGRAYPublicDial;
+
+	void GRAY_PublicOutput(GRAY_RadioSpeaker source)
+	{
+		if (!Replication.IsServer())
+			return;
+		GRAY_ActiveSpeaker = source;
+		int state;
+		if (source)
+			state = ((source.Channel + 1) << 5) | source.Level;
+		if (state == m_iGRAYPublicDial)
+			return;
+		m_iGRAYPublicDial = state;
+		Replication.BumpMe();
+	}
+
+	static int GRAY_PublicLevel(BaseTransceiver dial)
+	{
+		if (!dial || !dial.GetRadio() || !dial.GetRadio().GetOwner())
+			return -1;
+		BaseRadioComponent radio = dial.GetRadio();
+		SCR_RadioComponent gadget = SCR_RadioComponent.Cast(radio.GetOwner().FindComponent(SCR_RadioComponent));
+		if (!gadget || !gadget.m_iGRAYPublicDial)
+			return -1;
+		int index = (gadget.m_iGRAYPublicDial >> 5) - 1;
+		if (index < 0 || index >= radio.TransceiversCount() || radio.GetTransceiver(index) != dial)
+			return -1;
+		return gadget.m_iGRAYPublicDial & 31;
+	}
+}
+
+// One explicitly enabled dial per physical radio.
 class GRAY_RadioSpeaker
 {
 	BaseTransceiver Dial;
@@ -56,6 +92,17 @@ class GRAY_RadioSpeaker
 	{
 		if (Panel)
 			Panel.SetSpeaker(null);
+		if (m_Gadget && m_Gadget.GRAY_ActiveSpeaker == this)
+			m_Gadget.GRAY_PublicOutput(null);
+	}
+
+	void SetOutput(int level)
+	{
+		Level = level;
+		float reach = GRAY_SpeakerReceiver.Radius(Kind, Level);
+		RadiusSq = reach * reach;
+		if (m_Gadget)
+			m_Gadget.GRAY_PublicOutput(this);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -99,9 +146,7 @@ class GRAY_RadioSpeaker
 				Key = Panel.Network();
 				if (Channel < 0 || Channel >= 127 || !PanelPosition())
 					return false;
-				Level = Panel.PanelLevel();
-				float reach = GRAY_SpeakerReceiver.Radius(Kind);
-				RadiusSq = reach * reach;
+				SetOutput(Panel.PanelLevel());
 				ReadHardware();
 				Profile |= GRAY_RadioKit.SpeechMode(dial, null) << 13;
 				Panel.SetSpeaker(this);
@@ -117,12 +162,18 @@ class GRAY_RadioSpeaker
 		}
 		else
 			m_Gadget = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
-		if (!Refresh() || Anchor != Operator)
+		IEntity requester = Operator;
+		if (!Refresh() || Anchor != requester)
 			return false;
-		float radius = GRAY_SpeakerReceiver.Radius(Kind);
-		RadiusSq = radius * radius;
 		if (m_Gadget)
-			m_Gadget.GRAY_ActiveSpeaker = this;
+		{
+			BaseRadioComponent radio = dial.GetRadio();
+			while (Channel < radio.TransceiversCount() && radio.GetTransceiver(Channel) != dial)
+				Channel++;
+			if (Channel >= radio.TransceiversCount())
+				return false;
+		}
+		SetOutput(Level);
 		ReadHardware();
 		return true;
 	}
@@ -162,9 +213,16 @@ class GRAY_RadioSpeaker
 		{
 			while (Anchor && !ChimeraCharacter.Cast(Anchor))
 				Anchor = Anchor.GetParent();
-			// A new owner must opt in again. Cargo storage is never a speaker.
-			if (!Anchor || Anchor != Operator || !Alive(Anchor))
+			// Only a portable follows a transfer. A crew line stays seat-bound.
+			if (!Anchor || !Alive(Anchor))
 				return false;
+			if (Anchor != Operator)
+			{
+				if (!m_Gadget)
+					return false;
+				Operator = Anchor;
+				OperatorId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(Anchor);
+			}
 			// A disconnected player's soldier can remain alive under AI control.
 			// Only an unparented set may keep playing without its operator.
 			if (OperatorId <= 0 || GetGame().GetPlayerManager().GetPlayerControlledEntity(OperatorId) != Anchor)
@@ -299,13 +357,20 @@ class GRAY_SpeakerNetwork
 			{
 				if (!source.SameDial(dial, endpoint) || !endpoint.Controls(source.Panel) || !endpoint.Allowed(body))
 					continue;
-				source.Level = level;
+				source.SetOutput(level);
 				source.Panel.SetSpeaker(source);
 				return true;
 			}
-			if (source.Operator != body || source.Dial != dial)
+			if (source.Dial != dial)
 				continue;
-			source.Level = level;
+			// A new carrier can turn the knob before the next discovery pass.
+			if (source.Operator != body)
+			{
+				if (!source.Refresh() || source.Anchor != body)
+					return false;
+				Invalidate(source);
+			}
+			source.SetOutput(level);
 			return true;
 		}
 		return false;

@@ -329,27 +329,31 @@ The external diagnostic `GRAY_NativeVoiceProbe.c` provides `SpeakerTrace(playerI
 
 **Call starts.** An offline replay of the previous mixer found both channels back at unity after a 250 ms gap. The owner now keeps the assigned receiver positioned between calls. This does not open the carrier. A recently dropped dial stops counting as a second receiver on the same physical set. Genuine private overlap keeps the private ear selection and cannot boost it above its own level. For a single call without geometry after the normal grace period, both routes keep the same receiver processing at clear quality without added noise. The first validated hardware report can admit the transmitter to a different set on the same net using the existing startup budget. A silent radio press can now cause an initial hardware report. Actual playback still requires native delivery.
 
-**Source volume.** A portable opens at the selected dial’s 0–10 step. A rack uses its [shared knob](#panel-and-crew-retest) independently of the headset. Adjustments follow the selected speaker dial. The server checks possession, device, access, frequency and bounds. Adjustments cannot enable a speaker. The last accepted step stays with a dropped set. The private receiver carries the step in bits 8–11 of its existing profile. Hardware and volume changes reach listeners on the next assignment pass. Zero frees the receiver and stops player enumeration when all sources are silent. Changing a nonzero step does not require a new listener.
+**Source volume.** A portable starts at the dial level, defaulting to 100% for a silent dial. The radio replicates the active dial index plus one and the 0–20 public step. The server validates possession, key restrictions, power, frequency and bounds. An adjustment cannot enable a speaker. Picking up the same powered set changes the operator without changing public volume or copying private settings. Racks use the [shared knob](#panel-and-crew-retest). The listener profile carries the step in bits 8–12. Zero releases listeners and stops enumeration when all sources are silent.
 
-**Distance.** Portables and racks retain 20 m reach with entry inside 19.4 m. Intercom retains 6 m. The new front amplitude is `(1 − (d/R)³)² / sqrt(1 + (d/3)²)` inside radius R, then zero. The 3 m reference softens close approaches. The taper reaches the boundary with zero slope. This is a gameplay curve. A side source has about 16 dB of channel separation and equal total power to the front. A source directly behind has 55% of the front amplitude. The stereo mix uses the camera axes and distance from the character's ear. A carried set follows its owner for bystanders. The operator keeps the personal dial.
+**Distance.** The portable and rack radius in metres is `step + min(step, 5)`. Intercom retains 6 m. Both ends use the public step. Admission remains at 97% of range. The direct voice power law uses exponent one, a 1.5 m near distance capped at half range and a smoothstep taper across the outer half. Convert power to amplitude once with the pan, then apply the knob. Private voice keeps its 10% tail. Side separation is about 16 dB and rear gain is 55% of the front.
 
-Offline replay of the updated projection passed 55,062 samples at 1 cm intervals across both radii and levels 0–20. Checks covered decreasing front gain, silence at and beyond the edge, mirrored ears and equal front/side power. Values below are per-ear amplitude relative to the same private call. Live listening remains open. Test a separate untuned bystander walking past a carried and dropped set, turning in place, exiting range mid-word and returning while a call continues.
+Offline replay covered 157,563 positions at 1 cm intervals across all three kinds and 21 levels. Checks included decreasing front gain, increasing level at fixed range, silence at and beyond the edge, mirrored ears and equal front/side power. Values are front amplitude per ear relative to a 100% private call. Listening and actual bandwidth at maximum range remain open.
 
-| Distance ahead | Dial 100% | Dial 50% |
-| --- | ---: | ---: |
-| 1 m | 0.9484 | 0.4742 |
-| 5 m | 0.4985 | 0.2493 |
-| 10 m | 0.2200 | 0.1100 |
-| 15 m | 0.0655 | 0.0328 |
-| 18 m | 0.0121 | 0.0060 |
-| 19.4 m | 0.0012 | 0.0006 |
-| 20 m | 0.0000 | 0.0000 |
+| Distance | 10% | 50% | 100% | 200% |
+| --- | ---: | ---: | ---: | ---: |
+| 1 m | 0.1000 | 0.5000 | 1.0000 | 2.0000 |
+| 5 m | 0.0000 | 0.1500 | 0.3000 | 0.6000 |
+| 10 m | 0.0000 | 0.0000 | 0.1111 | 0.3000 |
+| 15 m | 0.0000 | 0.0000 | 0.0000 | 0.1792 |
+| 20 m | 0.0000 | 0.0000 | 0.0000 | 0.0528 |
+| 23 m | 0.0000 | 0.0000 | 0.0000 | 0.0089 |
+| 25 m | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
 
 **Offline scope.** Extracted script methods with substitute entities, clocks and audio controls passed 38,160 position cases at all eleven levels and 2,112 combinations of level and receiver metadata. Rebinding an unchanged profile 40 times caused no further replication bumps. The mixer kept its balance through a 13 s pause. The field controller gave matching handheld and speaker inputs to the response and bus in 32 FM, digital, diagnostic and position cases. An adjacent listener and a keyed transmitter both qualified in the assignment replay. These checks cannot establish audible output.
 
 **Load.** In a synthetic 16 × 8 grid of untuned players at 4 m spacing around one dropped radio, 12 qualified at 8 m and 68 at 20 m before admission limits. Repeating selection 1,000 times at rest caused no further radio list copies. Four starts per 200 ms and 24 simultaneous listeners still bound the service. The older idle and startup traffic measurements above predate the ownership and range changes. Measure actual voice bandwidth again with a crowded channel.
 
-**Open checks.** Compare the same transmission on the handheld and dropped set. Listen at 1 m for clipping, then turn left and right across a pause. Set 100%, 50% and 0% before dropping and while carried. Check words at 15 m and silence beyond 20 m. Keep the listener beside the set and move the transmitter through the direct voice cutoff. Test the transmitter's own playback separately on a second set. Repeat with a rack, then test the intercom at its shorter radius.
+**Pickup and duplicate reception.** On SliderDistance with Workbench and two Peer Tool clients, a host switched on a PRC-68 at 47.4 MHz, raised public output to 200% and retained 100% private volume. Both bystanders acquired listeners. Dropping added the host. Pickup kept the frequency, 25 m radius and public step 20. The new owner released its extra listener. The former owner's adjustment failed and the new owner set 50%. Walking the host outside 10 m released its listener and returning restored it.
+
+On a second pass at 50%, synthetic receive callbacks from about 2 m gave speaker gains 0.0843 and 0.5233. A simultaneous private dial on a different frequency retained shared attenuation at 0.3748 per ear. Retuning it to 47.4 MHz restored private 1.0 per ear during the duplicate. Resetting both stereo controls to zero behind the mixer's cache recovered to 1.0 on the next private call. This fault injection produces a deliberate `radio.gain` warning. These checks cover mixer variables, not live microphone output.
+
+**Open checks.** Compare the same transmission on the handheld and dropped set. Listen at 1 m for clipping, then turn left and right across a pause. Set 100%, 50% and 0% before dropping and while carried. Check faint speech at 20 m on 200% and silence at 25 m. Check silence at 10 m on 50%. Keep the listener beside the set and move the transmitter through the direct voice cutoff. Test the transmitter's own playback separately on a second set. Repeat with a rack, then test the intercom at its shorter radius.
 
 ### Receiver listening tests
 

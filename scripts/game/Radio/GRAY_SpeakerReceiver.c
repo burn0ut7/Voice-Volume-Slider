@@ -248,11 +248,15 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static float Radius(int kind)
+	// Two metres per 10% up to half volume. Above that, each step
+	// adds one metre. Use the same public dial on server and listener.
+	static float Radius(int kind, int volume = 10)
 	{
+		if (volume <= 0)
+			return 0;
 		if (kind == INTERCOM)
 			return 6;
-		return 20;
+		return volume + Math.Min(volume, 5);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -365,9 +369,9 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Soft distance reference for a small loudspeaker. Beyond this point
-	// amplitude approaches inverse distance before the smooth range taper.
-	protected static const float REFERENCE_METRES = 3.0;
+	// Use the quiet voice near distance, with a longer tail for a small box.
+	protected static const float REFERENCE_METRES = 1.5;
+	protected static const float TAIL_FRACTION = 0.5;
 	protected static const float SIDE_PAN = 0.95;
 	protected static const float REAR_GAIN = 0.55;
 
@@ -383,11 +387,10 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		vector direction = offset * (1.0 / Math.Max(distance, 0.35));
 		float pan = Math.Clamp(vector.Dot(direction, right), -1, 1) * SIDE_PAN;
 		float rear = Math.Clamp(-vector.Dot(direction, forward), 0, 1);
-		float fraction = distance / radius;
-		float taper = 1 - fraction * fraction * fraction;
-		float level = (volume * 0.1) * (1 - (1 - REAR_GAIN) * rear) * taper * taper;
-		float relative = distance / REFERENCE_METRES;
-		float spread = 1.0 / (1 + relative * relative);
+		float level = (volume * 0.1) * (1 - (1 - REAR_GAIN) * rear);
+		// Direct speech returns power. Convert it to amplitude once with the pan.
+		float near = Math.Min(REFERENCE_METRES, radius * (1 - TAIL_FRACTION));
+		float spread = SCR_VoNComponent.GRAY_DistanceGain(distance, radius, 1, 1, near, 0, TAIL_FRACTION);
 		leftGain = level * Math.Sqrt(spread * (1 - pan));
 		rightGain = level * Math.Sqrt(spread * (1 + pan));
 	}
@@ -428,7 +431,8 @@ class GRAY_SpeakerReceiver : ScriptComponent
 			camera.GetWorldTransform(mat);
 		else
 			listener.GetWorldTransform(mat);
-		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind()), leftGain, rightGain, (m_iProfile >> 8) & 31);
+		int volume = (m_iProfile >> 8) & 31;
+		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind(), volume), leftGain, rightGain, volume);
 		m_iMixFrame = frame;
 		m_MixListener = listener;
 		m_MixAnchor = m_Anchor;

@@ -12,7 +12,7 @@ modded class SCR_PlayerController
 	GRAY_RadioSpeaker GRAY_SpeakerSource;
 
 	//------------------------------------------------------------------------------------------------
-	void GRAY_RequestSpeaker(BaseTransceiver dial, bool adjust = false, int panelStep = 0)
+	void GRAY_RequestSpeaker(BaseTransceiver dial, bool adjust = false, int publicStep = 0)
 	{
 		if (this != GetGame().GetPlayerController() || !dial || !dial.GetRadio() || !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
 			return;
@@ -24,8 +24,8 @@ modded class SCR_PlayerController
 		if (!slider)
 			return;
 		int level = slider.RadioLevel(dial);
-		if (adjust && panelStep)
-			level = panelStep;
+		if (adjust && publicStep)
+			level = publicStep;
 		for (int i = 0; i < radio.TransceiversCount(); i++)
 		{
 			if (radio.GetTransceiver(i) != dial)
@@ -90,11 +90,15 @@ modded class SCR_PlayerController
 		else if (!item.FindComponent(SCR_RadioComponent) || !GRAY_StillOwned(dial, body, frequency))
 			return;
 		bool panel = endpoint && endpoint.m_bRack;
-		if (adjust && panel)
+		if (adjust && (panel || !endpoint))
 		{
 			// Apply a step at the shared control, so two operators never
 			// overwrite each other with a stale copy of the public level.
-			int before = endpoint.SpeakerLevel(dial);
+			int before;
+			if (panel)
+				before = endpoint.SpeakerLevel(dial);
+			else
+				before = SCR_RadioComponent.GRAY_PublicLevel(dial);
 			if (before < 0 || !level)
 				return;
 			level = Math.ClampInt(before + level, 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
@@ -106,7 +110,7 @@ modded class SCR_PlayerController
 		{
 			if (mode.GRAY_SetSpeakerLevel(body, dial, level))
 			{
-				if (!panel)
+				if (endpoint && !panel)
 					return;
 				result = 1;
 			}
@@ -114,8 +118,8 @@ modded class SCR_PlayerController
 		}
 		else
 		{
-			// Start the carried speaker at the same audible setting as its
-			// owner without a second RPC. Echo the requested level for reconciliation.
+			// Seed a new portable output once. Later public steps never
+			// write through to a carrier's personal headset.
 			int startLevel = level;
 			if (!endpoint && level == 0)
 				startLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
@@ -140,12 +144,13 @@ modded class SCR_PlayerController
 			terminal = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
 			BaseRadioComponent radio = BaseRadioComponent.Cast(item.FindComponent(BaseRadioComponent));
 			Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
-			if ((!terminal || !terminal.m_bRack) && slider && radio && index >= 0 && index < radio.TransceiversCount() && radio.GetTransceiver(index))
+			if (terminal && !terminal.m_bRack && slider && radio && index >= 0 && index < radio.TransceiversCount() && radio.GetTransceiver(index))
 			{
 				BaseTransceiver dial = radio.GetTransceiver(index);
 				slider.GRAY_SpeakerState(dial, result > 0, level);
-				level = slider.RadioLevel(dial);
 			}
+			if (!terminal && !adjust && result > 0 && level == 0)
+				level = GRAY_TransceiverMix.NORMAL_LEVEL;
 		}
 		GRAY_VoiceSliderDisplay hud = GRAY_VoiceSliderDisplay.GetInstance();
 		if (!hud)
@@ -154,6 +159,8 @@ modded class SCR_PlayerController
 		{
 			if (terminal && terminal.m_bRack && result > 0)
 				hud.ShowLevel("Rack " + (terminal.Slot() + 1).ToString() + " speaker", level, GRAY_ListenerSettings.MAX_DIAL_LEVEL, (level * 10).ToString() + "%");
+			else if (!terminal && result > 0)
+				hud.ShowLevel("Speaker", 0, 0, (level * 10).ToString() + "%");
 			return;
 		}
 		string state = "Off";

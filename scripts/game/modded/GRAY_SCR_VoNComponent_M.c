@@ -113,7 +113,7 @@ modded class SCR_VoNComponent
 		return GRAY_DistanceGain(vector.Distance(listener, source), profile.GetDistance(), profile.GetSoundFalloffPower(), profile.GetVolumeMultiplier(), profile.GetNearDistance(), profile.GetBodyAllowance());
 	}
 
-	static float GRAY_DistanceGain(float distance, float radius, float exponent, float volume, float near = 0, float bodyAllowance = 0)
+	static float GRAY_DistanceGain(float distance, float radius, float exponent, float volume, float near = 0, float bodyAllowance = 0, float tailFraction = 0.1)
 	{
 		// Character origins sit inside the bodies. Whisper measures the gap between them.
 		distance -= bodyAllowance;
@@ -144,9 +144,9 @@ modded class SCR_VoNComponent
 			amplitude = Math.Pow(ratio, Math.Max(exponent, 0.01));
 
 		// Ease the remaining tail to zero at the HUD distance.
-		if (distance > radius * 0.9)
+		if (distance > radius * (1 - tailFraction))
 		{
-			float t = (radius - distance) * 10 / radius;
+			float t = (radius - distance) / (radius * tailFraction);
 			amplitude *= t * t * (3 - 2 * t);
 		}
 		return Math.Min(volume * amplitude * amplitude, 1.25);
