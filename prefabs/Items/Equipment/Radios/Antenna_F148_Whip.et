@@ -1,0 +1,50 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  GRAY_WhipComponent "{AC148100FDFE0024}" {
+   LengthCM 33.274
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "PRC-148 whip antenna"
+     Description "13.1 inch antenna for the AN/PRC-148 JEM."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.075
+     SizeSetupStrategy Manual
+     ItemVolume 75
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.01
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -8 -20 40
+      CameraDistanceToItem 1.78
+      FOV 10
+     }
+    }
+    CommonItemType "GRAY_TNC_ANTENNA"
+   }
+  }
+  MeshObject "{AC148100FDFE0022}" {
+   Object "{AC148100FDFE0003}Assets/Items/Equipment/Radios/F148/Antenna_F148_Whip.xob"
+   InheritVisibility 1
+  }
+  RigidBody "{AC148100FDFE0023}" {
+   CenterOfMass 0 0.16 0
+   ModelGeometry 1
+   CCDRadius 0.006
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0.16 0
+     }
+     Radius 0.17
+    }
+   }
+  }
+ }
+}

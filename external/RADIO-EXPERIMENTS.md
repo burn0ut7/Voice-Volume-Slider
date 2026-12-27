@@ -2,6 +2,22 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Interactive radio panels
+
+**27 December 2026, Workbench 1.9.0.42.** Tested the [PRC-148 JEM](PRC148-MENUS.md) prefab in SliderDistance with a private addon. These checks distinguish the real in-game inventory and transceiver from the simulated input events used to drive them.
+
+- Before the display redesign, all 48 keypad sequences produced the expected LCD content. They cover MODE, group selection, ALT combinations, the lock, scan setup, programming, display adjustments and the status and maintenance branches. A center press over the LCD found no control and left the home page unchanged. The LCD has no entry in the hit list.
+- The 41 shared control checks covered key travel and repeat, directional focus, rocker halves, detents, drag, cancellation, disabled or obscured targets and touch coordinates. A private 152 selector and keypad passed 29 cases. A two-bay rack, remote and detachable touch panel passed 44, including repeated key IDs, disconnect during drag and independent handles. See [radio controls](RADIO-CONTROLS.md) for the scope of those prototypes.
+- All 19,281 frequencies on the 25 kHz grid from 30 to 512 MHz round-tripped through frequency entry. Retuning the transceiver to 150.125 MHz left the selected memory at 32 MHz. Editing a label preserved that temporary tune. Recall restored the stored frequency. Disabling then restoring a position preserved its assignment. Two memories retained distinct squelch values. An injected receive event matched only the intended transceiver and frequency and expired on schedule.
+- Removing a whip moved that inventory entity into a pouch. Reattaching it preserved its identity. A separate short whip also fitted. Stowing during removal interrupted the transfer. The radio stayed powered with an empty socket and its advertised antenna changed accordingly.
+
+- Live PRC-152 tests used the production mesh, 23 compiled bones, two inventory slots and a native transceiver. All 99 recall addresses passed. Preset 42 retained 40.200 MHz while temporarily tuned to 150.125 MHz. After programming, 42 and 43 retained independent names at 150.125 MHz. Scan changed the dial while preserving the selected home position. Both antennas returned to their own slots with their original entity IDs. Only the RF connection changed propagation.
+- A host and one remote player shared the 148 panel at 1.005 m. Walking out to 32 m released the observer display. Returning to 1.25 m restored it. The observer saw the selector, page, edits and a key travel of 0.78 mm. Stow, drop and pickup by the other player retained the menu, preset and whip. The private volume change did not transfer. Unauthorized and stowed retunes were rejected.
+- After the LCD changes, native close-ups covered the JEM operational, frequency and programming screens and the 152 operating pages, large preset name and scrolling menu. Both fourth rows cleared the lower bezel. The powered-cell symbol assumes a serviceable battery. Exact Harris pixel pitch and discharge behavior are outside this test.
+- The loaded Workbench input map resolves sprint to Left Shift, direct speech to T, radio to Caps Lock and Cycle spoken language to an unassigned placeholder. The former Shift + T combo competed for sprint in the normal character context. This binding check did not inject keys, transmit speech or exercise an OS focus change. Verify both press orders with a physical keyboard.
+
+Performance remains open for physical consoles, many raised sets and simultaneous preset updates. Listening and controller trials require separate checks. The private fixtures and recordings live outside the release addon.
+
 ### First reports and crowded receivers
 
 27 December 2026. Slider Dev on Everon in a private Workbench scene with one listener. No microphones or remote peers. The host used powered stock PRC-68 radios at 46 MHz, one test identity per set. The receiver got distinct, authorized test callbacks at 40 per second per identity. Moving cases reused 16 dry paths. Capture time ends when the receiver recognizes the expected carrier and competitors. It cannot establish first-word audibility.

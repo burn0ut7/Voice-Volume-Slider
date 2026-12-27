@@ -13,6 +13,9 @@ class GRAY_CarriedRadioCondition : SCR_VONMenuActiveActionCondition
 		if (!entry)
 			return false;
 		BaseTransceiver dial = entry.GetTransceiver();
+		GRAY_HandheldRadioComponent handheld = GRAY_HandheldRadioComponent.FromDial(dial);
+		if (handheld && handheld.UsesPhysicalSocket())
+			return false;
 		if (!entry.GetGadget())
 		{
 			GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
@@ -116,6 +119,10 @@ modded class SCR_PlayerController
 	{
 		if (this != GetGame().GetPlayerController() || !dial || !dial.GetRadio())
 			return;
+		GRAY_HandheldRadioComponent handheld = GRAY_HandheldRadioComponent.FromDial(dial);
+		if (handheld && handheld.UsesPhysicalSocket())
+			return;
+
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
 		if (endpoint && (!power || !endpoint.m_bRack))
 			return;

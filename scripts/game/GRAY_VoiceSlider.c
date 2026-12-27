@@ -720,6 +720,11 @@ class Gray_VoiceSlider : ScriptComponent
 		return created;
 	}
 
+	bool GRAY_Receiving(BaseTransceiver dial)
+	{
+		return dial && DialMix(dial).Active(GetGame().GetWorld().GetWorldTime());
+	}
+
 	int RadioLevel(notnull BaseTransceiver dial)
 	{
 		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
@@ -871,7 +876,7 @@ class Gray_VoiceSlider : ScriptComponent
 		return AudioSystem.PlayEvent(CONFIRM, eventName, mat);
 	}
 
-	void AdjustFrequency(notnull BaseTransceiver dial, int delta, bool highlighted = true)
+	void AdjustFrequency(notnull BaseTransceiver dial, int delta, bool highlighted = true, bool preview = true)
 	{
 		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
 			return;
@@ -893,7 +898,10 @@ class Gray_VoiceSlider : ScriptComponent
 		mix.Level = Math.ClampInt(mix.Level + delta, 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
 		if (mix.SpeakerEnabled && mix.Level != before)
 			PublishSpeakerLevel(mix);
-		PreviewFrequency(mix);
+		if (preview)
+			PreviewFrequency(mix);
+		else
+			UpdateRadio(GetGame().GetWorld().GetWorldTime());
 	}
 
 	protected void PreviewFrequency(GRAY_TransceiverMix mix)

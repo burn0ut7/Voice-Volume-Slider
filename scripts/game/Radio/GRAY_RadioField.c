@@ -72,6 +72,7 @@ class GRAY_FieldLink
 	int Sender;
 	int KHz;
 	BaseTransceiver Dial;
+	GRAY_HandheldRadioComponent PanelReceiver;
 	GRAY_SpeakerReceiver Speaker;
 	// Weak, owned by this receiver's reports. Retunes and expiry still apply.
 	GRAY_HardwareHint Report;
@@ -359,7 +360,14 @@ class GRAY_FieldLink
 	// Received level that opens this receiver in ordinary countryside, in dBm.
 	float Squelch()
 	{
-		return Base + GRAY_RadioHardware.OpenAt(RxModel);
+		return Base + GRAY_RadioHardware.OpenAt(RxModel) + ReceiverAdjustment();
+	}
+
+	protected float ReceiverAdjustment()
+	{
+		if (PanelReceiver)
+			return PanelReceiver.SquelchOffset();
+		return 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -388,13 +396,13 @@ class GRAY_FieldLink
 		// Digital voice uses the same RF link, with a steeper decode curve.
 		if (digital)
 			return Fade(level - Squelch());
-		return Clarity(level - Base, TxModel, RxModel, lead, parts, tracking);
+		return Clarity(level - Base, TxModel, RxModel, lead, parts, tracking, ReceiverAdjustment());
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static float Clarity(float carrier, int txModel, int rxModel, float lead = 200, GRAY_FMParts parts = null, bool tracking = false)
+	static float Clarity(float carrier, int txModel, int rxModel, float lead = 200, GRAY_FMParts parts = null, bool tracking = false, float adjustment = 0)
 	{
-		float gate = GRAY_RadioHardware.OpenAt(rxModel);
+		float gate = GRAY_RadioHardware.OpenAt(rxModel) + adjustment;
 		if (tracking)
 			gate -= GRAY_RadioHardware.SquelchBand(rxModel);
 		if (carrier < gate)
@@ -872,6 +880,7 @@ class GRAY_RadioField
 		m_mRecent.Set(sender, entry);
 		entry.Sender = sender;
 		entry.Dial = dial;
+		entry.PanelReceiver = GRAY_HandheldRadioComponent.FromDial(dial);
 		entry.Report = null;
 		entry.Speaker = speaker;
 		entry.KHz = freq;

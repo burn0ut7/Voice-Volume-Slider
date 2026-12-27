@@ -6,6 +6,20 @@ modded class SCR_VONEntryRadio
 
 	override void Update()
 	{
+		GRAY_PresetRadioComponent presets = GRAY_PresetRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver));
+		if (presets)
+		{
+			int khz = m_RadioTransceiver.GetFrequency();
+			string label = presets.LiveLabel(khz);
+			if (presets.LiveChannel(khz) < 0)
+			{
+				string known = SCR_VONMenu.GetKnownChannel(khz);
+				if (!known.IsEmpty())
+					label = known;
+			}
+			SetChannelText(label);
+			SetFrequencyTextOverwrite(GRAY_FrequencyEntry.TunedMHz(khz, true) + " " + LABEL_FREQUENCY_UNITS);
+		}
 		super.Update();
 		GRAY_ShowShortcut();
 	}
@@ -181,13 +195,51 @@ modded class SCR_VONController
 				DeactivateVON();
 			return;
 		}
-		if (m_bIsActive || m_GRAYShortcut || !m_InputManager || m_InputManager.GetActionTriggered(ACTION_CHANNEL)
-			|| (m_VONMenu && m_VONMenu.GetRadialMenu() && m_VONMenu.GetRadialMenu().IsOpened()))
-			return;
 		int index = GRAY_SHORTCUTS.Find(actionName);
-		if (index < 0)
+		if (index >= 0)
+			GRAY_BeginHold(GRAY_SlotEntry(index + 1), actionName);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The side PTT shares the native channel checks and key-up watchdog with numbered shortcuts.
+	bool GRAY_RadioWheelOpen()
+	{
+		return m_VONMenu && m_VONMenu.GetRadialMenu() && m_VONMenu.GetRadialMenu().IsOpened();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_PanelPTT(BaseTransceiver dial, bool down)
+	{
+		if (!down)
+		{
+			if (m_GRAYShortcut && m_GRAYShortcut.GetTransceiver() == dial && (m_sActiveHoldAction == "MouseLeft" || m_sActiveHoldAction == "GRAY_PanelPress"))
+				DeactivateVON();
 			return;
-		SCR_VONEntryRadio entry = GRAY_SlotEntry(index + 1);
+		}
+		if (!m_InputManager || !dial)
+			return;
+		string action = "MouseLeft";
+		if (!m_InputManager.GetActionTriggered(action))
+			action = "GRAY_PanelPress";
+		if (!m_InputManager.GetActionTriggered(action))
+			return;
+		foreach (SCR_VONEntry item : m_aEntries)
+		{
+			SCR_VONEntryRadio entry = SCR_VONEntryRadio.Cast(item);
+			if (entry && entry.GetTransceiver() == dial)
+			{
+				GRAY_BeginHold(entry, action);
+				return;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_BeginHold(SCR_VONEntryRadio entry, string actionName)
+	{
+		if (m_bIsActive || m_GRAYShortcut || !m_InputManager || m_InputManager.GetActionTriggered(ACTION_CHANNEL)
+			|| GRAY_RadioWheelOpen())
+			return;
 		if (!GRAY_ShortcutReady(entry))
 			return;
 		m_GRAYShortcut = entry;

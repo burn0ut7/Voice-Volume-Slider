@@ -1,0 +1,549 @@
+[EntityEditorProps(category: "Voice Slider/Radio", description: "Interactive handheld radio")]
+class GRAY_HandheldRadioComponentClass : SCR_RadioComponentClass
+{
+}
+
+class GRAY_HandheldRadioComponent : SCR_RadioComponent
+{
+	protected ref GRAY_RadioSurface m_Display;
+	protected SCR_GadgetManagerComponent m_CancelOwner;
+	[Attribute("180 0 0", UIWidgets.Coords, "Orientation in the stock left-hand slot", category: "Grip")]
+	protected vector m_vGripAngles;
+	[Attribute("0 0.05 0", UIWidgets.Coords, "Translation in the hand slot, metres", category: "Grip")]
+	protected vector m_vGripOffset;
+	[Attribute("0 -0.015 0.202", UIWidgets.Coords, "Raised keypad position in eye space, metres", category: "Grip")]
+	protected vector m_vKeypad;
+	[Attribute("0.169", UIWidgets.EditBox, "Keypad pivot above grip, metres", category: "Grip")]
+	protected float m_fPivot;
+	protected InventoryStorageSlot m_Grip;
+	protected ref GRAY_RadioPose m_Pose;
+	protected ref GRAY_RadioPanel m_Panel;
+	protected GRAY_RadioSocketComponent m_Socket;
+	protected int m_iPath = -1;
+	protected bool m_bMonitor;
+	protected ref GRAY_PanelLink m_Link;
+	protected bool m_bViewing;
+	protected bool m_bRaised;
+	protected float m_fViewUntil;
+	protected float m_fViewTick;
+	protected vector m_ViewTurn;
+	protected vector m_ViewGoal;
+	protected int m_iViewKey = -1;
+	protected int m_iViewDirection = 1;
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_HandheldRadioComponent FromDial(BaseTransceiver dial)
+	{
+		if (!dial || !dial.GetRadio() || !dial.GetRadio().GetOwner())
+			return null;
+		return GRAY_HandheldRadioComponent.Cast(dial.GetRadio().GetOwner().FindComponent(GRAY_HandheldRadioComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int AudioPath()
+	{
+		return m_iPath;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetAudioPath(int path)
+	{
+		m_iPath = path;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int SquelchLevel()
+	{
+		return 3;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Monitor()
+	{
+		return m_bMonitor;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ToggleMonitor()
+	{
+		m_bMonitor = !m_bMonitor;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float SquelchOffset()
+	{
+		// Level 3 is Slider's normal threshold. Monitor bypasses only the receiver gate.
+		if (m_bMonitor)
+			return -80;
+		return (SquelchLevel() - 3) * 2;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void SetKnobAnim(int signal, float targetAngle, float speed, bool clumpAnim)
+	{
+		// The panel animates the physical shaft, so the stock signal driver must stay idle.
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int TransmitTimeout()
+	{
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void TellTimeout()
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool UsesPhysicalSocket()
+	{
+		return m_Socket != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool OwnsPanelClick()
+	{
+		return m_CancelOwner != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool PrepareTransmit()
+	{
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected GRAY_RadioSurface CreateDisplay()
+	{
+		return new GRAY_RadioSurface();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StartDisplay()
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StopDisplay()
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool PanelBlocked()
+	{
+		return GetGame().GetMenuManager().GetTopMenu() != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void UpdateDisplay(float dt, bool inspecting)
+	{
+	}
+
+
+	//------------------------------------------------------------------------------------------------
+	override void OnPostInit(IEntity owner)
+	{
+		super.OnPostInit(owner);
+		m_Socket = GRAY_RadioSocketComponent.Cast(owner.FindComponent(GRAY_RadioSocketComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	InventoryStorageManagerComponent HeldBy(SCR_PlayerController pc)
+	{
+		if (!pc || !m_CharacterOwner || pc.GetControlledEntity() != m_CharacterOwner || GetMode() != EGadgetMode.IN_HAND)
+			return null;
+		CharacterControllerComponent controller = m_CharacterOwner.GetCharacterController();
+		if (!controller || controller.GetLifeState() != ECharacterLifeState.ALIVE || controller.IsUnconscious() || GRAY_SpectatorVoice.Active(m_CharacterOwner))
+			return null;
+		if (!m_BaseRadioComp || m_BaseRadioComp.GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
+			return null;
+
+		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(m_CharacterOwner.FindComponent(InventoryStorageManagerComponent));
+		if (!inventory || !inventory.Contains(GetOwner()))
+			return null;
+		return inventory;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Request(int command, int index = 0, int value = 0, string label = "")
+	{
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (pc)
+			pc.GRAY_Operate(this, command, index, value, label);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool ApplyCommand(SCR_PlayerController pc, int command, int index, int value, string label)
+	{
+		return m_Socket && m_Socket.Begin(pc, command);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void CommandFailed(int command)
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OperateSocket(bool shortWhip)
+	{
+		if (!m_Socket || m_Socket.Busy())
+			return;
+		if (m_Socket.Part())
+			Request(GRAY_EPanelCommand.UNSCREW);
+		else if (shortWhip)
+			Request(GRAY_EPanelCommand.ATTACH_SHORT);
+		else
+			Request(GRAY_EPanelCommand.ATTACH);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	IEntity GPS()
+	{
+		if (m_Socket)
+			return m_Socket.Part(1);
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GPSMotion()
+	{
+		if (m_Socket)
+			return m_Socket.Motion(1);
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RequestGPS()
+	{
+		if (!m_Socket || m_Socket.Busy())
+			return;
+		if (GPS())
+			Request(GRAY_EPanelCommand.DETACH_GPS);
+		else
+			Request(GRAY_EPanelCommand.ATTACH_GPS);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RefreshHardware(int mw = 0)
+	{
+		if (!Replication.IsServer() || !m_Socket || !m_BaseRadioComp || !m_BaseRadioComp.TransceiversCount())
+			return;
+
+		int model;
+		int fit = GRAY_Fit(m_BaseRadioComp.GetTransceiver(0), model);
+		if (mw <= 0)
+			mw = GRAY_RadioKit.Power(fit, model);
+		int next = GRAY_RadioKit.Pack(mw, m_Socket.Aerial());
+		if (fit == next)
+			return;
+		m_iGRAYSelected = next;
+		if (GRAY_ActiveSpeaker)
+			GRAY_ActiveSpeaker.ReadHardware();
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool GRAY_Cycle(BaseTransceiver dial, bool changePower)
+	{
+		// There is no virtual spare list on equipment with a physical socket.
+		if (m_Socket)
+			return false;
+		return super.GRAY_Cycle(dial, changePower);
+	}
+
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_PanelLink PanelLink()
+	{
+		return m_Link;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string PanelSnapshot()
+	{
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool ValidPanel(string data)
+	{
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool PanelKeyValid(int key)
+	{
+		return key == -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int PanelSelector()
+	{
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RestorePanel(string data, bool viewing)
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ShowSelector(int selector)
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void BuildPanel(GRAY_RadioPanel panel)
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	vector SecondaryView()
+	{
+		return vector.Zero;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int PanelView(vector turn)
+	{
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void FocusScreen(int id, vector uv, out vector minimum, out vector maximum)
+	{
+		minimum = vector.Zero;
+		maximum = "1 1 0";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
+	{
+	}
+
+
+	//------------------------------------------------------------------------------------------------
+	override protected void UpdateKnobState()
+	{
+		// These radios use physical preset positions, independent of tuning resolution.
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void ModeSwitch(EGadgetMode mode, IEntity charOwner)
+	{
+		if (m_Panel)
+		{
+			ReleaseDisplay(GetOwner());
+			DeactivateGadgetUpdate();
+		}
+		super.ModeSwitch(mode, charOwner);
+		if (mode != EGadgetMode.IN_HAND)
+			return;
+
+		InventoryItemComponent item = InventoryItemComponent.Cast(GetOwner().FindComponent(InventoryItemComponent));
+		if (!item)
+			return;
+		m_Grip = item.GetParentSlot();
+		if (m_Grip)
+		{
+			vector grip[4];
+			Math3D.AnglesToMatrix(m_vGripAngles, grip);
+			grip[3] = m_vGripOffset;
+			m_Grip.SetAdditiveTransformLS(grip);
+		}
+
+		if (!charOwner || charOwner != SCR_PlayerController.GetLocalControlledEntity())
+			return;
+
+		OpenPanel(charOwner, false);
+		ActivateGadgetUpdate();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OpenPanel(IEntity charOwner, bool viewing)
+	{
+		m_bViewing = viewing;
+		m_Panel = new GRAY_RadioPanel(new GRAY_HandheldTarget(GetOwner()));
+		BuildPanel(m_Panel);
+		m_Pose = new GRAY_RadioPose(charOwner);
+		m_Pose.Configure(m_vGripAngles, m_vGripOffset, m_vKeypad, m_fPivot);
+		m_Display = CreateDisplay();
+		if (m_Display)
+			m_Display.Open(GetOwner());
+		StartDisplay();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A bystander gets a display and physical motion only. No input polling or VON bindings.
+	void ViewPanel(IEntity body, int bits, vector aim, string data)
+	{
+		if (!m_Link || !body || body != m_CharacterOwner || GetMode() != EGadgetMode.IN_HAND || (m_Panel && !m_bViewing))
+			return;
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (!m_Panel)
+		{
+			if (data.IsEmpty() || !GetGame().GetWorkspace() || !body.GetAnimation())
+				return;
+			OpenPanel(body, true);
+			m_fViewTick = now;
+			GetGame().GetCallqueue().CallLater(AnimateViewer, 20, true);
+		}
+
+		m_fViewUntil = now + 1750;
+		m_bRaised = (bits & GRAY_PanelMotion.RAISED) != 0;
+		m_ViewGoal = GRAY_PanelMotion.Turn(bits);
+		m_Pose.SetRemote(aim);
+		int key = GRAY_PanelMotion.Key(bits);
+		int direction = 1;
+		if (bits & GRAY_PanelMotion.REVERSE)
+			direction = -1;
+		if (key != m_iViewKey || direction != m_iViewDirection)
+		{
+			m_Panel.ShowKey(m_iViewKey, false);
+			m_Panel.ShowKey(key, true, direction);
+			m_iViewDirection = direction;
+			m_iViewKey = key;
+		}
+		ShowSelector((bits >> 22) & 15);
+		if (!data.IsEmpty())
+			RestorePanel(data, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AnimateViewer()
+	{
+		if (!m_bViewing)
+			return;
+		float now = GetGame().GetWorld().GetWorldTime();
+		IEntity viewer = SCR_PlayerController.GetLocalControlledEntity();
+		if (!m_Panel || !m_Pose || now > m_fViewUntil || GetMode() != EGadgetMode.IN_HAND || !GRAY_PanelLink.Nearby(viewer, m_CharacterOwner))
+		{
+			ReleaseDisplay(GetOwner());
+			return;
+		}
+		float dt = Math.Clamp((now - m_fViewTick) * 0.001, 0.001, 0.1);
+		m_fViewTick = now;
+		m_ViewTurn = vector.Lerp(m_ViewTurn, m_ViewGoal, 1 - Math.Pow(0.5, dt / 0.05));
+		m_Panel.Animate(dt);
+		m_Pose.Update(dt, m_bRaised, m_ViewTurn, m_Grip);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void ModeClear(EGadgetMode mode)
+	{
+		if (mode == EGadgetMode.IN_HAND)
+		{
+			if (m_Socket)
+				m_Socket.CancelRemoval();
+			if (m_Grip && m_Grip.GetAttachedEntity() == GetOwner())
+			{
+				vector grip[4];
+				Math3D.MatrixIdentity4(grip);
+				m_Grip.SetAdditiveTransformLS(grip);
+			}
+			m_Grip = null;
+			ReleaseDisplay(GetOwner());
+			DeactivateGadgetUpdate();
+		}
+		super.ModeClear(mode);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Stock GadgetCancel is also a left click. Borrow only that binding while the mouse is
+	// on our raised panel. Restore only a listener that we successfully removed, on its owner.
+	protected void CaptureClick(bool active)
+	{
+		if (!GetGame() || (!m_CancelOwner && !active))
+			return;
+		InputManager input = GetGame().GetInputManager();
+		if (!input)
+			return;
+		if (active)
+		{
+			if (m_CancelOwner || !m_CharacterOwner || !input.IsUsingMouseAndKeyboard())
+				return;
+			SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(m_CharacterOwner);
+			if (gadgets && input.RemoveActionListener("GadgetCancel", EActionTrigger.DOWN, gadgets.RemoveHeldGadget))
+				m_CancelOwner = gadgets;
+			return;
+		}
+		if (m_CancelOwner.GetOwner() == SCR_PlayerController.GetLocalControlledEntity())
+			input.AddActionListener("GadgetCancel", EActionTrigger.DOWN, m_CancelOwner.RemoveHeldGadget);
+		m_CancelOwner = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ReleaseDisplay(IEntity owner)
+	{
+		CaptureClick(false);
+		if (m_Link)
+			m_Link.Reset();
+		if (m_bViewing)
+		{
+			GetGame().GetCallqueue().Remove(AnimateViewer);
+			m_iViewKey = -1;
+			m_ViewTurn = vector.Zero;
+			m_ViewGoal = vector.Zero;
+			if (m_Pose && m_Grip && m_Grip.GetAttachedEntity() == owner)
+				m_Pose.RestGrip(m_Grip);
+		}
+		if (m_Panel)
+		{
+			m_Panel.Close();
+			m_Panel.ResetMotion();
+			StopDisplay();
+		}
+		m_bViewing = false;
+		m_Panel = null;
+		if (m_Pose)
+			m_Pose.Clear();
+		m_Pose = null;
+		if (m_Display)
+			m_Display.Close(owner);
+		m_Display = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnDelete(IEntity owner)
+	{
+		ReleaseDisplay(owner);
+		super.OnDelete(owner);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void Update(float timeSlice)
+	{
+		if (!m_Pose || m_bViewing)
+			return;
+
+		CharacterControllerComponent cc;
+		if (m_CharacterOwner && m_CharacterOwner == SCR_PlayerController.GetLocalControlledEntity())
+			cc = m_CharacterOwner.GetCharacterController();
+		if (!cc || GetMode() != EGadgetMode.IN_HAND || cc.GetLifeState() != ECharacterLifeState.ALIVE)
+		{
+			ReleaseDisplay(GetOwner());
+			DeactivateGadgetUpdate();
+			return;
+		}
+
+		bool raised = !cc.IsUnconscious() && cc.GetInspect() && cc.GetInspectEntity() == GetOwner() && !PanelBlocked();
+		UpdateDisplay(timeSlice, raised);
+		m_Panel.Update(timeSlice, raised);
+		CaptureClick(m_Panel.PointerActive() && GetGame().GetInputManager().IsUsingMouseAndKeyboard());
+		m_Pose.Update(timeSlice, raised, m_Panel.Rotation(), m_Grip);
+		if (m_Link)
+			m_Link.Update(raised, m_Panel.Rotation(), m_Pose.Bearing());
+	}
+}
+
+//! Only the native GADGET_UNEQUIP hint uses this condition.
+[BaseContainerProps()]
+class GRAY_UnequipHintCondition : SCR_AvailableActionCondition
+{
+	override bool IsAvailable(notnull SCR_AvailableActionsConditionData data)
+	{
+		GRAY_HandheldRadioComponent radio = GRAY_HandheldRadioComponent.Cast(data.GetHeldGadgetComponent());
+		return !radio || !radio.OwnsPanelClick();
+	}
+}

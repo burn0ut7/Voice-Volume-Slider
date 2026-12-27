@@ -23,7 +23,10 @@ modded class SCR_PlayerController
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (!slider)
 			return;
-		int level = slider.RadioLevel(dial);
+		// A handheld's personal volume must never seed its public loudspeaker.
+		int level = GRAY_TransceiverMix.NORMAL_LEVEL;
+		if (!GRAY_HandheldRadioComponent.FromDial(dial))
+			level = slider.RadioLevel(dial);
 		if (adjust && publicStep)
 			level = publicStep;
 		for (int i = 0; i < radio.TransceiversCount(); i++)
@@ -121,7 +124,7 @@ modded class SCR_PlayerController
 			// Seed a new portable output once. Later public steps never
 			// write through to a carrier's personal headset.
 			int startLevel = level;
-			if (!endpoint && level == 0)
+			if (!endpoint && (level == 0 || GRAY_HandheldRadioComponent.FromDial(dial)))
 				startLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
 			result = mode.GRAY_ToggleSpeaker(body, dial, startLevel);
 		}

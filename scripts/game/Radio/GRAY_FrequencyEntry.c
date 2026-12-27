@@ -2,19 +2,31 @@
 // frequency can be applied to the same radio in one tuning operation.
 class GRAY_FrequencyEntry
 {
-	// Match SCR_VONEntryRadio.AdjustEntryModif for completed labels only.
-	static string TunedMHz(int khz)
+	protected static const string DIGITS = "0123456789";
+
+	// Keep the stock label for 100 kHz stops. Preserve exact kHz on finer grids.
+	static string TunedMHz(int khz, bool precise = false)
 	{
-		float mhz = Math.Round(khz * 0.1) * 0.01;
+		if (precise || khz % 100 != 0)
+		{
+			int whole = khz / 1000;
+			return whole.ToString() + "." + (khz % 1000).ToString(3);
+		}
+		float mhz = khz * 0.001;
 		return mhz.ToString(3, 1);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string Display(string typed)
+	// Wide sets use three whole digits (150125 = 150.125, 032025 = 32.025).
+	// Explicit decimals work at either width. Shared racks retain their two-digit shorthand.
+	static string Display(string typed, int maximum = 0, bool rack = false)
 	{
-		if (typed.Length() <= 2 || typed.Contains("."))
+		int whole = 2;
+		if (maximum >= 100000 && !rack)
+			whole = 3;
+		if (typed.Length() <= whole || typed.Contains("."))
 			return typed;
-		return typed.Substring(0, 2) + "." + typed.Substring(2, typed.Length() - 2);
+		return typed.Substring(0, whole) + "." + typed.Substring(whole, typed.Length() - whole);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -64,17 +76,26 @@ class GRAY_FrequencyEntry
 
 	//------------------------------------------------------------------------------------------------
 	// Convert MHz using integer kHz so validation is exact on the dial grid.
-	static int Kilohertz(string typed, int minimum, int maximum, int step)
+	static int Kilohertz(string typed, int minimum, int maximum, int step, bool rack = false)
 	{
-		string mhz = Display(typed);
+		if (typed.IsEmpty() || typed.Length() > 7)
+			return 0;
+		string mhz = Display(typed, maximum, rack);
 		int point = mhz.IndexOf(".");
 		int decimals;
 		if (point >= 0)
 		{
 			decimals = mhz.Length() - point - 1;
-			if (point == 0 || decimals == 0 || decimals > 3)
+			if (point == 0 || point > 3 || decimals == 0 || decimals > 3)
 				return 0;
 			mhz.Replace(".", "");
+			if (mhz.Length() != point + decimals)
+				return 0;
+		}
+		for (int digit; digit < mhz.Length(); digit++)
+		{
+			if (DIGITS.IndexOf(mhz.Substring(digit, 1)) < 0)
+				return 0;
 		}
 		int khz = mhz.ToInt();
 		for (int i = decimals; i < 3; i++)
@@ -125,7 +146,7 @@ modded class SCR_VONEntryRadio
 	{
 		m_iFrequency = khz;
 		m_RadioTransceiver.SetFrequency(khz);
-		m_sText = GRAY_FrequencyEntry.TunedMHz(khz) + " " + LABEL_FREQUENCY_UNITS;
+		m_sText = GRAY_FrequencyEntry.TunedMHz(khz, m_RadioTransceiver.GetFrequencyResolution() % 100 != 0) + " " + LABEL_FREQUENCY_UNITS;
 		SetChannelText(SCR_VONMenu.GetKnownChannel(khz));
 		if (cycle)
 			SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.SOUND_RADIO_FREQUENCY_CYCLE);
@@ -137,7 +158,7 @@ modded class SCR_VONEntryRadio
 [BaseContainerProps()]
 modded class SCR_VONMenu
 {
-	// Two digits can be a complete MHz value or the start of a decimal frequency.
+	// A valid whole MHz entry can also be the start of a longer frequency.
 	protected static const int GRAY_WHOLE_MHZ_WAIT_MS = 750;
 	protected static const int GRAY_ENTRY_WAIT_MS = 1300;
 	protected static const ref array<string> GRAY_TUNING_KEYS = {
@@ -265,7 +286,8 @@ modded class SCR_VONMenu
 		m_GRAYTyping = entry;
 		BaseTransceiver dial = entry.GetTransceiver();
 		m_iGRAYOriginalKHz = dial.GetFrequency();
-		string mhz = GRAY_FrequencyEntry.Display(m_sGRAYFrequency);
+		bool rack = GRAY_VehicleEndpoint.From(dial) != null;
+		string mhz = GRAY_FrequencyEntry.Display(m_sGRAYFrequency, dial.GetMaxFrequency(), rack);
 		int point = mhz.IndexOf(".");
 		int step = dial.GetFrequencyResolution();
 		int decimals = mhz.Length() - point - 1;
@@ -277,7 +299,7 @@ modded class SCR_VONMenu
 		entry.GRAY_PreviewTuning(mhz);
 		GetGame().GetCallqueue().Remove(GRAY_FinishTuning);
 		int delay = GRAY_ENTRY_WAIT_MS;
-		if (point < 0 && mhz.Length() == 2)
+		if (point < 0 && mhz.Length() >= 2 && GRAY_FrequencyEntry.OnDial(mhz.ToInt() * 1000, dial.GetMinFrequency(), dial.GetMaxFrequency(), step))
 			delay = GRAY_WHOLE_MHZ_WAIT_MS;
 		GetGame().GetCallqueue().CallLater(GRAY_FinishTuning, delay);
 	}
@@ -292,7 +314,8 @@ modded class SCR_VONMenu
 		}
 
 		BaseTransceiver dial = m_GRAYTyping.GetTransceiver();
-		int khz = GRAY_FrequencyEntry.Kilohertz(m_sGRAYFrequency, dial.GetMinFrequency(), dial.GetMaxFrequency(), dial.GetFrequencyResolution());
+		bool rack = GRAY_VehicleEndpoint.From(dial) != null;
+		int khz = GRAY_FrequencyEntry.Kilohertz(m_sGRAYFrequency, dial.GetMinFrequency(), dial.GetMaxFrequency(), dial.GetFrequencyResolution(), rack);
 		if (khz > 0)
 		{
 			m_GRAYTyping.GRAY_TuneTo(khz);

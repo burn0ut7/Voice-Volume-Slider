@@ -311,6 +311,12 @@ class GRAY_RadioKit
 				return GRAY_ERadioOutput.HEADSET;
 			return GRAY_ERadioOutput.HANDSET;
 		}
+		if (kit && !endpoint)
+		{
+			GRAY_HandheldRadioComponent panel = GRAY_HandheldRadioComponent.FromDial(dial);
+			if (panel && panel.AudioPath() >= 0)
+				return panel.AudioPath();
+		}
 		if (kit && kit.Output >= 0 && kit.Output <= GRAY_ERadioOutput.PANEL_SPEAKER)
 			return kit.Output;
 		return GRAY_ERadioOutput.RADIO;

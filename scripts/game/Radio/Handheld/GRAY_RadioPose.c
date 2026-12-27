@@ -1,0 +1,262 @@
+//! Apply only rotational corrections to the holding arm. Each joint keeps its animation's translation.
+class GRAY_RadioJoint
+{
+	TNodeId Bone;
+	vector Pose[4];
+	vector Base[4];
+	vector Goal[4];
+	protected vector m_Delta[4];
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_RadioJoint(Animation anim, string name)
+	{
+		Bone = anim.GetBoneIndex(name);
+		Math3D.MatrixIdentity4(m_Delta);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Read(Animation anim, GRAY_RadioJoint parent)
+	{
+		if (!anim.GetBoneMatrix(Bone, Pose))
+			return false;
+
+		// Undo last frame's additive rotation before solving this frame's underlying animation.
+		vector inverse[4], local[4];
+		Math3D.MatrixGetInverse3(m_Delta, inverse);
+		if (parent)
+			Math3D.MatrixInvMultiply3(parent.Pose, Pose, local);
+		else
+			Math3D.MatrixCopy(Pose, local);
+		Math3D.MatrixMultiply3(local, inverse, Base);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Aim(vector axis, vector rollAxis)
+	{
+		Goal[1] = axis.Normalized();
+		Goal[2] = (rollAxis * Goal[1]).Normalized();
+		Goal[0] = Goal[1] * Goal[2];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Apply(IEntity body, Animation anim, GRAY_RadioJoint parent, float weight)
+	{
+		vector local[4], delta[4];
+		if (parent)
+			Math3D.MatrixInvMultiply3(parent.Goal, Goal, local);
+		else
+			Math3D.MatrixCopy(Goal, local);
+		Math3D.MatrixInvMultiply3(Base, local, delta);
+		float a[4], b[4], q[4];
+		Math3D.QuatIdentity(a);
+		Math3D.MatrixToQuat(delta, b);
+		if (Math3D.QuatDot(a, b) < 0)
+			Math3D.QuatScale(b, -1);
+		Math3D.QuatLerp(q, a, b, weight);
+		Math3D.QuatNormalize(q);
+		Math3D.QuatToMatrix(q, m_Delta);
+		m_Delta[3] = vector.Zero;
+		anim.SetBoneMatrix(body, Bone, m_Delta);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Clear(IEntity body, Animation anim)
+	{
+		Math3D.MatrixIdentity4(m_Delta);
+		anim.SetBoneMatrix(body, Bone, m_Delta);
+	}
+}
+
+//! Two-bone solve with a left elbow pole and an invariant hand-to-prop grip.
+class GRAY_RadioPose
+{
+	protected ref GRAY_RadioJoint m_Arm;
+	protected ref GRAY_RadioJoint m_Forearm;
+	protected ref GRAY_RadioJoint m_Hand;
+	protected TNodeId m_Prop;
+	protected IEntity m_Body;
+	protected float m_fBlend;
+	protected TNodeId m_Head;
+	protected vector m_View[4];
+	protected vector m_Turn;
+	protected float m_fRoll;
+	protected bool m_bAnchored;
+	protected bool m_bRemote;
+	protected vector m_Bearing;
+	protected vector m_GripAngles;
+	protected vector m_GripOffset;
+	protected vector m_Keypad;
+	protected float m_fPivot;
+
+	//------------------------------------------------------------------------------------------------
+	void Configure(vector angles, vector offset, vector keypad, float pivot)
+	{
+		m_GripAngles = angles;
+		m_GripOffset = offset;
+		m_Keypad = keypad;
+		m_fPivot = pivot;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_RadioPose(IEntity body)
+	{
+		m_Body = body;
+		Animation anim = body.GetAnimation();
+		m_Arm = new GRAY_RadioJoint(anim, "LeftArm");
+		m_Forearm = new GRAY_RadioJoint(anim, "LeftForeArm");
+		m_Hand = new GRAY_RadioJoint(anim, "LeftHand");
+		m_Head = anim.GetBoneIndex("Head");
+		m_Prop = anim.GetBoneIndex("LeftHandProp");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Clear()
+	{
+		if (!m_Body || !m_fBlend)
+			return;
+		Animation anim = m_Body.GetAnimation();
+		if (anim)
+		{
+			m_Arm.Clear(m_Body, anim);
+			m_Forearm.Clear(m_Body, anim);
+			m_Hand.Clear(m_Body, anim);
+		}
+		m_bAnchored = false;
+		m_fBlend = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	vector Bearing()
+	{
+		if (!m_bAnchored)
+			return vector.Zero;
+		return Math3D.MatrixToAngles(m_View);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetRemote(vector aim)
+	{
+		m_bRemote = true;
+		m_Bearing = aim;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RestGrip(InventoryStorageSlot slot)
+	{
+		vector rest[4];
+		Math3D.AnglesToMatrix(m_GripAngles, rest);
+		rest[3] = m_GripOffset;
+		slot.SetAdditiveTransformLS(rest);
+		m_fRoll = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Update(float dt, bool raised, vector turn, InventoryStorageSlot slot)
+	{
+		if (!m_Body || (!raised && m_fBlend <= 0))
+			return;
+		if (raised)
+			m_fBlend = Math.Min(1, m_fBlend + dt / 0.34);
+		else if (m_fBlend <= dt / 0.26)
+		{
+			if (slot && m_fRoll)
+				RestGrip(slot);
+			Clear();
+			return;
+		}
+		else
+			m_fBlend -= dt / 0.26;
+
+		Animation anim = m_Body.GetAnimation();
+		vector prop[4], camera[4], model[4], view[4];
+		if (!anim || !anim.GetBoneMatrix(m_Prop, prop) || !m_Arm.Read(anim, null) || !m_Forearm.Read(anim, m_Arm) || !m_Hand.Read(anim, m_Forearm))
+			return;
+
+		if (!m_bRemote)
+		{
+			m_Body.GetWorldTransform(model);
+			m_Body.GetWorld().GetCurrentCamera(camera);
+			Math3D.MatrixInvMultiply4(model, camera, view);
+		}
+
+		// Keep a body-space target while the head looks away. In third person use the character's
+		// eye position for the grip, never the external camera position.
+		vector head[4], eye[4];
+		if (anim.GetBoneMatrix(m_Head, head) && (m_bRemote || vector.DistanceSq(head[3], view[3]) > 0.09))
+		{
+			Math3D.AnglesToMatrix("180 0 0", eye);
+			eye[3] = "0 0.028 -0.071";
+			Math3D.MatrixMultiply4(head, eye, view);
+		}
+
+		// Lock only the direction for this raise. Stance changes still move the grip with
+		// the player, while turning the head can bring any key under the sight.
+		if (m_bRemote && raised)
+		{
+			Math3D.AnglesToMatrix(m_Bearing, m_View);
+			view[0] = m_View[0];
+			view[1] = m_View[1];
+			view[2] = m_View[2];
+		}
+		else if (raised && !m_bAnchored)
+			Math3D.MatrixCopy(view, m_View);
+		else
+		{
+			view[0] = m_View[0];
+			view[1] = m_View[1];
+			view[2] = m_View[2];
+		}
+		m_bAnchored = raised;
+
+		// Beyond the wrist's travel, roll the case in the fingers instead of twisting the arm.
+		if (raised)
+			m_Turn = turn;
+		float wrist = Math.Clamp(m_Turn[0], -58, 56);
+		float excess = m_Turn[0] - wrist;
+		if (slot && excess != m_fRoll)
+		{
+			vector roll[4];
+			Math3D.AnglesToMatrix(m_GripAngles + Vector(excess, 0, 0), roll);
+			roll[3] = m_GripOffset;
+			slot.SetAdditiveTransformLS(roll);
+			m_fRoll = excess;
+		}
+
+		vector mount[4], grip[4], offset[4], target[4];
+		Math3D.MatrixInvMultiply4(prop, m_Hand.Pose, grip);
+		Math3D.AnglesToMatrix(Vector(wrist, -4 + m_Turn[1], 0), offset);
+		// Pivot at the keypad so it does not arc out of sight during a tilt.
+		float side = Math.AbsFloat(wrist) / 58;
+		offset[3] = m_Keypad + Vector(0.01 * side, 0, 0.028 * side) - offset[1] * m_fPivot;
+		Math3D.MatrixMultiply4(view, offset, mount);
+		Math3D.MatrixMultiply4(mount, grip, target);
+		Math3D.MatrixCopy(target, m_Hand.Goal);
+
+		vector shoulder = m_Arm.Pose[3];
+		float upper = vector.Distance(shoulder, m_Forearm.Pose[3]);
+		float lower = vector.Distance(m_Forearm.Pose[3], m_Hand.Pose[3]);
+		if (upper < 0.08 || lower < 0.08 || upper > 0.6 || lower > 0.6)
+		{
+			Clear();
+			return;
+		}
+
+		vector reach = target[3] - shoulder;
+		float span = Math.Clamp(reach.Length(), 0.06, upper + lower - 0.001);
+		vector axis = reach.Normalized();
+		float along = (upper * upper - lower * lower + span * span) / (2 * span);
+		float bend = Math.Sqrt(Math.Max(0, upper * upper - along * along));
+		vector pole = -view[0] * 0.82 - view[1] + view[2] * 0.32;
+		vector elbow = axis * along + (pole - axis * vector.Dot(axis, pole)).Normalized() * bend;
+		m_Arm.Aim(elbow, m_Arm.Base[0]);
+		vector rawForearm[4];
+		Math3D.MatrixMultiply3(m_Arm.Base, m_Forearm.Base, rawForearm);
+		m_Forearm.Aim(axis * span - elbow, rawForearm[0]);
+
+		float w = m_fBlend * m_fBlend * (3 - 2 * m_fBlend);
+		m_Arm.Apply(m_Body, anim, null, w);
+		m_Forearm.Apply(m_Body, anim, m_Arm, w);
+		m_Hand.Apply(m_Body, anim, m_Forearm, w);
+	}
+}

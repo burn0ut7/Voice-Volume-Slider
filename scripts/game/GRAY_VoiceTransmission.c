@@ -220,14 +220,76 @@ modded class SCR_VONController
 
 	protected BaseTransceiver m_GRAYToneDial;
 
-	// Follow active radio PTT independently of microphone activity.
+	protected BaseTransceiver m_GRAYTimedDial;
+	protected int m_iGRAYTimedSeconds;
+	protected int m_iGRAYTimedPress;
 
+	protected void GRAY_CancelTxTimeout()
+	{
+		if (m_iGRAYTimedSeconds && GetGame() && GetGame().GetCallqueue())
+			GetGame().GetCallqueue().Remove(GRAY_ExpireTx);
+		m_GRAYTimedDial = null;
+		m_iGRAYTimedSeconds = 0;
+	}
+
+	override protected void Cleanup()
+	{
+		super.Cleanup();
+		GRAY_CancelTxTimeout();
+	}
+
+	// A duplicate activation or another key's release must not extend a live press.
+	protected void GRAY_SyncTxTimeout(BaseTransceiver tx)
+	{
+		if (tx && tx == m_GRAYTimedDial)
+			return;
+		GRAY_CancelTxTimeout();
+		GRAY_HandheldRadioComponent radio = GRAY_HandheldRadioComponent.FromDial(tx);
+		if (!radio)
+			return;
+		// Sample the setting once per press, including an unlimited press.
+		m_GRAYTimedDial = tx;
+		int seconds = radio.TransmitTimeout();
+		if (seconds <= 0)
+			return;
+
+		m_iGRAYTimedSeconds = seconds;
+		m_iGRAYTimedPress++;
+		GetGame().GetCallqueue().CallLater(GRAY_ExpireTx, seconds * 1000, false, m_iGRAYTimedPress);
+	}
+
+	protected void GRAY_ExpireTx(int press)
+	{
+		if (press != m_iGRAYTimedPress || m_iGRAYTimedSeconds <= 0)
+			return;
+		BaseTransceiver tx = m_GRAYTimedDial;
+		m_iGRAYTimedSeconds = 0;
+
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+		if (!tx || !pc || !GetGame() || pc != GetGame().GetPlayerController() || pc.FindComponent(SCR_VONController) != this)
+			return;
+		if (GRAY_KeyedSet() != tx || !pc.GRAY_CanTune(tx))
+			return;
+		GRAY_HandheldRadioComponent radio = GRAY_HandheldRadioComponent.FromDial(tx);
+		if (!radio)
+			return;
+
+		DeactivateVON();
+		if (radio)
+			radio.TellTimeout();
+	}
+
+	// Follow active radio PTT independently of microphone activity.
 	protected void SyncRelayPress()
 	{
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
 		if (!pc || pc != GetGame().GetPlayerController())
+		{
+			GRAY_CancelTxTimeout();
 			return;
+		}
 		BaseTransceiver tx = GRAY_KeyedSet();
+		GRAY_SyncTxTimeout(tx);
 		Gray_VoiceSlider mix = Gray_VoiceSlider.Cast(pc.FindComponent(Gray_VoiceSlider));
 		if (mix)
 			mix.GRAY_KeyChanged(this, tx);
@@ -307,6 +369,9 @@ modded class SCR_VONController
 		SCR_VONEntryRadio radioEntry = SCR_VONEntryRadio.Cast(entry);
 		if (radioEntry)
 		{
+			GRAY_HandheldRadioComponent handheld = GRAY_HandheldRadioComponent.FromDial(radioEntry.GetTransceiver());
+			if (handheld && !handheld.PrepareTransmit())
+				return false;
 			GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioEntry.GetTransceiver());
 			if (endpoint && !endpoint.m_bRack)
 				m_GRAYIntercomKey = radioEntry.GetTransceiver().GetRadio().GetEncryptionKey();
