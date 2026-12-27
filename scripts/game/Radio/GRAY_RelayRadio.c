@@ -603,6 +603,27 @@ modded class SCR_PlayerController
 			return;
 		}
 		route.Output.ApplyBatch(s_RelayCatalog, a, b, c, d, GetControlledEntity(), now, receiveGain);
+		if (!route.Output.BatchPlayed || route.Output.Speaker || !slider)
+			return;
+
+		// Refresh the native row for this player only. Do not inject a VoN
+		// packet, key the voice mixer or turn a public speaker into a radio HUD.
+		SCR_VoNComponent voice = SCR_VoNComponent.Cast(GetControlledEntity().FindComponent(SCR_VoNComponent));
+		if (!voice)
+			return;
+		SCR_VonDisplay display = voice.GetDisplay();
+		if (display)
+			display.OnReceive(id, false, channel, freq, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The effects receiver evaluates propagation separately during mic silence.
+	bool GRAY_PlayingRelay(int sender, BaseTransceiver dial, int frequency)
+	{
+		if (!dial || !m_Heard)
+			return false;
+		GRAY_HeardRadio route = m_Heard.Get(sender);
+		return route && route.Channel == dial && route.Frequency == frequency && !route.Output.Speaker && route.Output.Playing();
 	}
 
 	protected void CheckRelay()

@@ -18,8 +18,8 @@ class GRAY_RelayReceiver
 
 	//------------------------------------------------------------------------------------------------
 	// A keyed but silent mic has no VoN callback. Keep its geometry separate
-	// from active voices. A relay must not acquire capture, drive an indicator
-	// or open the shared radio. Sample only on delivered batches.
+	// from active voices. Only actual playback can refresh the HUD. Sampling
+	// must never acquire capture or open the shared voice bus.
 	bool Tune(GRAY_RadioField field, int sender, BaseTransceiver dial, GRAY_SpeakerReceiver speaker, IEntity body, float now)
 	{
 		// Voice restores the stock radio EQ whenever the field is disabled,

@@ -301,6 +301,8 @@ class GRAY_EventReturn
 	GRAY_SpeakerReceiver Speaker;
 	protected int m_NextShot;
 	protected int m_PlayFailures;
+	// Only a successful start or a renewed loop counts as incoming audio.
+	bool BatchPlayed;
 	// One continuous motor per transmitting player, sharing the ordinary pool.
 	protected static const int MOTOR_KEY = 1;
 	protected int m_MotorIndex, m_MotorStep;
@@ -370,6 +372,7 @@ class GRAY_EventReturn
 
 	void ApplyBatch(GRAY_EventCatalog catalog, int a, int b, int c, int d, IEntity body, float now, float gain)
 	{
+		BatchPlayed = false;
 		if (!GRAY_RelayBatch.Valid(catalog, a, b, c, d))
 			return;
 		Apply(catalog, a, body, now, gain);
@@ -428,7 +431,10 @@ class GRAY_EventReturn
 			{
 				m_MotorUntil = now + 950;
 				if (i == m_MotorIndex && Math.AbsInt(step - m_MotorStep) <= Math.Min(5, step * 0.12) && Math.AbsFloat(motion - m_Motion) < 0.13 && now < m_RefreshAt)
+				{
+					BatchPlayed = true;
 					return;
+				}
 				// Crossfade consecutive takes, including adjacent RPM banks.
 				// At most one outgoing take can coexist with the current motor.
 				float fade = 360;
@@ -577,6 +583,7 @@ class GRAY_EventReturn
 		AudioHandle h = AudioSystem.PlayEvent(catalog.Files[i], catalog.Events[i], mat, names, values);
 		if (h != AudioHandle.Invalid)
 		{
+			BatchPlayed = true;
 			m_PlayFailures = 0;
 			if (motor)
 			{

@@ -39,7 +39,9 @@ modded class Gray_VoiceSlider
 			return false;
 
 		IEntity body = GetGame().GetPlayerManager().GetPlayerControlledEntity(id);
-		return GRAY_AudibleRoute(listener, body, receiver, frequency, now) && GRAY_Passes(id, receiver, frequency, now);
+		if (!GRAY_AudibleRoute(listener, body, receiver, frequency, now))
+			return false;
+		return GRAY_Passes(id, receiver, frequency, now) || pc.GRAY_PlayingRelay(id, receiver, frequency);
 	}
 
 	//------------------------------------------------------------------------------------------------
