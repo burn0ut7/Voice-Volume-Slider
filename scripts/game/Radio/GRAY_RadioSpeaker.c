@@ -103,7 +103,7 @@ class GRAY_RadioSpeaker
 				float reach = GRAY_SpeakerReceiver.Radius(Kind);
 				RadiusSq = reach * reach;
 				ReadHardware();
-				Profile |= GRAY_RadioKit.SpeechMode(dial, null) << 12;
+				Profile |= GRAY_RadioKit.SpeechMode(dial, null) << 13;
 				Panel.SetSpeaker(this);
 				GRAY_RadioSpeaker other = Panel.OtherSpeaker();
 				if (other)

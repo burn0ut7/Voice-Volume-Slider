@@ -6,6 +6,7 @@ modded class SCR_SliderComponent
 	{
 		if (!m_Handler)
 			return;
+		SetMax(GRAY_ListenerSettings.MAX_PERCENT * 0.01);
 		m_Handler.GetOnChange().Remove(OnValueChanged);
 		m_Handler.GetOnChange().Insert(GRAY_ListenerChanged);
 	}
@@ -93,19 +94,19 @@ modded class SCR_AudioSettingsSubMenu
 
 	protected void GRAY_DirectChanged(SCR_SliderComponent slider, float value)
 	{
-		GRAY_ListenerSettings.Get().Direct = Math.ClampInt(Math.Round(value * 100), 0, 100);
+		GRAY_ListenerSettings.Get().Direct = Math.ClampInt(Math.Round(value * 100), 0, GRAY_ListenerSettings.MAX_PERCENT);
 		GRAY_ListenerSettings.Get().QueueSave();
 	}
 
 	protected void GRAY_RadioChanged(SCR_SliderComponent slider, float value)
 	{
-		GRAY_ListenerSettings.Get().Radio = Math.ClampInt(Math.Round(value * 100), 0, 100);
+		GRAY_ListenerSettings.Get().Radio = Math.ClampInt(Math.Round(value * 100), 0, GRAY_ListenerSettings.MAX_PERCENT);
 		GRAY_ListenerSettings.Get().QueueSave();
 	}
 
 	protected void GRAY_SpectatorChanged(SCR_SliderComponent slider, float value)
 	{
-		GRAY_ListenerSettings.Get().Spectator = Math.ClampInt(Math.Round(value * 100), 0, 100);
+		GRAY_ListenerSettings.Get().Spectator = Math.ClampInt(Math.Round(value * 100), 0, GRAY_ListenerSettings.MAX_PERCENT);
 		GRAY_ListenerSettings.Get().QueueSave();
 	}
 

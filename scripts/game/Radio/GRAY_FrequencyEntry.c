@@ -1,0 +1,206 @@
+// The wheel takes relative steps. Keep digits local until a complete
+// frequency can be applied to the same radio in one tuning operation.
+class GRAY_FrequencyEntry
+{
+	//------------------------------------------------------------------------------------------------
+	static string Display(string typed)
+	{
+		if (typed.Length() <= 2 || typed.Contains("."))
+			return typed;
+		return typed.Substring(0, 2) + "." + typed.Substring(2, typed.Length() - 2);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Convert MHz using integer kHz so validation is exact on the dial grid.
+	static int Kilohertz(string typed, int minimum, int maximum, int step)
+	{
+		string mhz = Display(typed);
+		int point = mhz.IndexOf(".");
+		int decimals;
+		if (point >= 0)
+		{
+			decimals = mhz.Length() - point - 1;
+			if (point == 0 || decimals == 0 || decimals > 3)
+				return 0;
+			mhz.Replace(".", "");
+		}
+		int khz = mhz.ToInt();
+		for (int i = decimals; i < 3; i++)
+			khz *= 10;
+		if (step <= 0 || khz < minimum || khz > maximum || (khz - minimum) % step != 0)
+			return 0;
+		return khz;
+	}
+}
+
+modded class SCR_VONEntryRadio
+{
+	//------------------------------------------------------------------------------------------------
+	void GRAY_PreviewTuning(string mhz)
+	{
+		SCR_VONEntryComponent row = SCR_VONEntryComponent.Cast(m_EntryComponent);
+		if (row)
+			row.SetFrequencyText(mhz + "_ " + LABEL_FREQUENCY_UNITS);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Like native AdjustEntryModif, update the cached value before the
+	// replicated dial catches up. Rack wheel steps can be coarser than 1 kHz.
+	void GRAY_TuneTo(int khz)
+	{
+		m_iFrequency = khz;
+		m_RadioTransceiver.SetFrequency(khz);
+		m_sText = (khz / 1000).ToString() + "." + (khz % 1000).ToString(3) + " " + LABEL_FREQUENCY_UNITS;
+		SetChannelText(SCR_VONMenu.GetKnownChannel(khz));
+		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.SOUND_RADIO_CHANGEFREQUENCY);
+	}
+}
+
+[BaseContainerProps()]
+modded class SCR_VONMenu
+{
+	protected static const ref array<string> GRAY_TUNING_KEYS = {
+		"GRAY_Tune0", "GRAY_Tune1", "GRAY_Tune2", "GRAY_Tune3", "GRAY_Tune4",
+		"GRAY_Tune5", "GRAY_Tune6", "GRAY_Tune7", "GRAY_Tune8", "GRAY_Tune9",
+		"GRAY_TunePoint", "GRAY_TuneBack"
+	};
+
+	protected SCR_VONEntryRadio m_GRAYTyping;
+	protected string m_sGRAYFrequency;
+	protected int m_iGRAYOriginalKHz;
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnOpenMenu(SCR_SelectionMenu menu)
+	{
+		super.OnOpenMenu(menu);
+		InputManager input = GetGame().GetInputManager();
+		foreach (string action : GRAY_TUNING_KEYS)
+			input.AddActionListener(action, EActionTrigger.DOWN, GRAY_FrequencyKey);
+		menu.GetOnSelect().Insert(GRAY_TuningSelection);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnCloseMenu(SCR_SelectionMenu menu)
+	{
+		InputManager input = GetGame().GetInputManager();
+		foreach (string action : GRAY_TUNING_KEYS)
+			input.RemoveActionListener(action, EActionTrigger.DOWN, GRAY_FrequencyKey);
+		menu.GetOnSelect().Remove(GRAY_TuningSelection);
+		GRAY_FinishTuning();
+		super.OnCloseMenu(menu);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_TuningSelection(SCR_SelectionMenu menu, SCR_SelectionMenuEntry entry, int id)
+	{
+		if (m_GRAYTyping && m_GRAYTyping != entry)
+			GRAY_ResetTuning();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnAdjustEntry(int input, bool isModif)
+	{
+		if (m_GRAYTyping)
+			GRAY_ResetTuning();
+		super.OnAdjustEntry(input, isModif);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_ResetTuning()
+	{
+		GetGame().GetCallqueue().Remove(GRAY_FinishTuning);
+		SCR_VONEntryRadio entry = m_GRAYTyping;
+		m_GRAYTyping = null;
+		m_sGRAYFrequency = string.Empty;
+		if (entry && entry.GetTransceiver() && entry.GetTransceiver().GetRadio())
+			entry.Update();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected SCR_VONEntryRadio GRAY_TuningTarget()
+	{
+		if (!m_RadialMenu || m_bIsDisabled)
+			return null;
+		SCR_VONEntryRadio entry = SCR_VONEntryRadio.Cast(m_RadialMenu.GetSelectionEntry());
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (!entry || entry != m_SelectedEntry || !entry.IsUsable() || !pc || !pc.GRAY_CanTune(entry.GetTransceiver()))
+			return null;
+		return entry;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_FrequencyKey(float value, EActionTrigger reason, string actionName)
+	{
+		if (!m_RadialMenu || !m_RadialMenu.IsOpened())
+			return;
+		SCR_VONEntryRadio entry = GRAY_TuningTarget();
+		if (!m_sGRAYFrequency.IsEmpty() && (!entry || m_GRAYTyping != entry || entry.GetTransceiver().GetFrequency() != m_iGRAYOriginalKHz))
+			GRAY_ResetTuning();
+		if (!entry)
+			return;
+
+		int key = GRAY_TUNING_KEYS.Find(actionName);
+		if (key < 0)
+			return;
+		int length = m_sGRAYFrequency.Length();
+		if (actionName == "GRAY_TuneBack")
+		{
+			if (length <= 1)
+			{
+				GRAY_ResetTuning();
+				return;
+			}
+			m_sGRAYFrequency = m_sGRAYFrequency.Substring(0, length - 1);
+		}
+		else if (actionName == "GRAY_TunePoint")
+		{
+			if (!length || length > 3 || m_sGRAYFrequency.Contains("."))
+				return;
+			m_sGRAYFrequency += ".";
+		}
+		else
+		{
+			if (length >= 7)
+				return;
+			m_sGRAYFrequency += key.ToString();
+		}
+
+		m_GRAYTyping = entry;
+		BaseTransceiver dial = entry.GetTransceiver();
+		m_iGRAYOriginalKHz = dial.GetFrequency();
+		string mhz = GRAY_FrequencyEntry.Display(m_sGRAYFrequency);
+		int point = mhz.IndexOf(".");
+		int step = dial.GetFrequencyResolution();
+		int decimals = mhz.Length() - point - 1;
+		if (point >= 0 && (decimals >= 3 || (step % 100 == 0 && decimals >= 1) || (step % 10 == 0 && decimals >= 2)))
+		{
+			GRAY_FinishTuning();
+			return;
+		}
+		entry.GRAY_PreviewTuning(mhz);
+		GetGame().GetCallqueue().Remove(GRAY_FinishTuning);
+		GetGame().GetCallqueue().CallLater(GRAY_FinishTuning, 1300);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_FinishTuning()
+	{
+		if (!m_GRAYTyping || m_GRAYTyping != GRAY_TuningTarget() || m_GRAYTyping.GetTransceiver().GetFrequency() != m_iGRAYOriginalKHz)
+		{
+			GRAY_ResetTuning();
+			return;
+		}
+
+		BaseTransceiver dial = m_GRAYTyping.GetTransceiver();
+		int khz = GRAY_FrequencyEntry.Kilohertz(m_sGRAYFrequency, dial.GetMinFrequency(), dial.GetMaxFrequency(), dial.GetFrequencyResolution());
+		if (khz > 0)
+		{
+			m_GRAYTyping.GRAY_TuneTo(khz);
+			if (m_Display && m_RadialMenu.IsOpened())
+				m_Display.UpdateFrequencyList(m_GRAYTyping);
+		}
+		else
+			SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.SOUND_RADIO_CHANGEFREQUENCY_ERROR);
+		GRAY_ResetTuning();
+	}
+}

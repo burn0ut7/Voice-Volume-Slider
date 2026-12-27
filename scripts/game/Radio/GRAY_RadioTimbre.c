@@ -66,7 +66,8 @@ class GRAY_RadioTimbre
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false, int output = 0, int model = 0, int wire = -1)
+	static float ReceiverEQ(int profile, int chain, bool digital, int output, int model, int wire,
+		out float cutLP, out float qHP, out float qLP)
 	{
 		float hp[6] = {750, 350, 500, 1200, 625, 375};
 		float lp[6] = {4000, 3200, 3350, 3600, 2950, 3700};
@@ -154,6 +155,17 @@ class GRAY_RadioTimbre
 				lq[profile] = 1.04;
 			}
 		}
+		cutLP = lp[profile];
+		qHP = hq[profile];
+		qLP = lq[profile];
+		return hp[profile];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool Apply(int profile, bool air, GRAY_RadioSignalMeter meter = null, int chain = 0, bool digital = false, int output = 0, int model = 0, int wire = -1)
+	{
+		float lp, hq, lq;
+		float hp = ReceiverEQ(profile, chain, digital, output, model, wire, lp, hq, lq);
 		// Two measured phrases. These trims only balance the local AI bank.
 		float gain[6] = {0.224, 0.213, 0.196, 0.192, 0.215, 0.205};
 		ResourceName vars = "{B774882597167831}sounds/VON/GRAY_SampleLevel.conf";
@@ -168,10 +180,10 @@ class GRAY_RadioTimbre
 		else if (!Write("GRAY_DemoTrim", gain[profile] * Trim(chain, digital, false), vars, meter))
 			return false;
 
-		bool ok = Write(prefix + "HP", hp[profile], vars, meter);
-		ok = Write(prefix + "LP", lp[profile], vars, meter) && ok;
-		ok = Write(prefix + "HPQ", hq[profile], vars, meter) && ok;
-		ok = Write(prefix + "LPQ", lq[profile], vars, meter) && ok;
+		bool ok = Write(prefix + "HP", hp, vars, meter);
+		ok = Write(prefix + "LP", lp, vars, meter) && ok;
+		ok = Write(prefix + "HPQ", hq, vars, meter) && ok;
+		ok = Write(prefix + "LPQ", lq, vars, meter) && ok;
 		if (air)
 			ok = Write("GRAY_AirTrim", Trim(chain, digital, true), vars, meter) && ok;
 		return ok;

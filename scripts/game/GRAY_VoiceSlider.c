@@ -65,9 +65,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected int m_CleanRadio = -1;
 	protected int m_RadioTones = -1;
 	protected float m_NextToneCheck;
-	protected static const int CLEAN_HOLD_MS = 750;
 	protected float m_NextRouteCheck;
-	protected float m_SpectatorUntil;
 	protected float m_OrdinaryUntil;
 	protected int m_DirectMaster = -1;
 	protected int m_RadioMaster = -1;
@@ -348,7 +346,7 @@ class Gray_VoiceSlider : ScriptComponent
 				m_RadioDiagnostics.SaveCapture(now, m_Field, m_Duplex);
 		}
 #endif
-		if (field && (m_CleanRadio == 1 || GRAY_SpectatorVoice.Active(body)))
+		if (field && GRAY_SpectatorVoice.Active(body))
 			field = 0;
 		if (field != m_FieldMode || !m_FieldSet)
 			StartField(field);
@@ -384,7 +382,7 @@ class Gray_VoiceSlider : ScriptComponent
 			UpdateDirectMaster();
 			RefreshMix(body);
 			UpdateRadio(now);
-			if (m_CleanRadio == 1 && now >= m_NextRouteCheck)
+			if (GRAY_SpectatorVoice.Active(body) && now >= m_NextRouteCheck)
 				CheckSpectatorRoute(now);
 			if (window)
 				window.MixMs += window.Lap(started);
@@ -397,6 +395,12 @@ class Gray_VoiceSlider : ScriptComponent
 			if (remote && remote.Body && remote.Body != body)
 				remote.Apply();
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_RadioField GRAY_RelayField()
+	{
+		return m_Field;
 	}
 
 	protected void ReadInput(InputManager input, IEntity body)
@@ -562,7 +566,7 @@ class Gray_VoiceSlider : ScriptComponent
 				eventName = "GRAY_RADIO_LOW";
 		}
 		float gain = RadioLevel(dial) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01;
-		return PlayFeedback(eventName, RadioEar(dial), gain * gain);
+		return PlayFeedback(eventName, RadioEar(dial), gain);
 	}
 
 	protected AudioHandle PlayFeedback(string eventName, GRAY_EarRouting ear, float gain)
@@ -570,6 +574,7 @@ class Gray_VoiceSlider : ScriptComponent
 		if (!m_Listener)
 			return AudioHandle.Invalid;
 
+		gain *= EarGain(ear);
 		float left = gain;
 		float right = gain;
 		if (ear == GRAY_EarRouting.RIGHT)
@@ -604,7 +609,7 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		}
 		int before = mix.Level;
-		mix.Level = Math.ClampInt(mix.Level + delta, 0, 10);
+		mix.Level = Math.ClampInt(mix.Level + delta, 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
 		if (mix.SpeakerEnabled && mix.Level != before)
 			PublishSpeakerLevel(mix);
 		PreviewFrequency(mix);
@@ -650,7 +655,7 @@ class Gray_VoiceSlider : ScriptComponent
 		else if (endpoint && endpoint.SpeakerLevel(m_AdjustedRadio) >= 0)
 			label = "Rack " + (endpoint.Slot() + 1).ToString() + " headset";
 		if (display)
-			display.ShowLevel(label, level, 10, (level * 10).ToString() + "%", RadioEar(m_AdjustedRadio), refresh);
+			display.ShowLevel(label, level, GRAY_ListenerSettings.MAX_DIAL_LEVEL, (level * 10).ToString() + "%", RadioEar(m_AdjustedRadio), refresh);
 	}
 
 	// The receiver provides a frequency even without a replicated speaker.
@@ -661,15 +666,13 @@ class Gray_VoiceSlider : ScriptComponent
 
 		float now = GetGame().GetWorld().GetWorldTime();
 		m_LastDial = DialMix(dial);
-		// Only a stream without a body marker needs the receive callback.
-		// The clean-filter hold is deliberately independent of this selection.
+		// Marked streams choose their own effect before OnReceive. Unmarked
+		// audio keeps the last known route through pauses and queued audio.
 		GRAY_SpeakerGain source = m_Speakers.Get(sender);
 		if (!source || !source.HasMarker())
 			m_UnmarkedSpectator = spectator;
 		if (spectator)
 		{
-			// Hold only the filter selection. Never extend sender gain, mute or ear state.
-			m_SpectatorUntil = now + CLEAN_HOLD_MS;
 			if (sender > 0)
 				m_LastDial.ObserveSpectator(sender, now, now < m_OrdinaryUntil, m_Speakers.Contains(sender));
 		}
@@ -681,8 +684,7 @@ class Gray_VoiceSlider : ScriptComponent
 		UpdateRadio(now);
 	}
 
-	// Prime the clean route before the first spectator packet. The shared
-	// stereo bus gives clean speech priority if both radio types overlap.
+	// Only the fallback for streams without a speaker marker is shared.
 	protected void SetCleanRadio(bool clean)
 	{
 		int target = 0;
@@ -719,11 +721,14 @@ class Gray_VoiceSlider : ScriptComponent
 		m_NextRouteCheck = now + 1000;
 		float clean = AudioSystem.GetVariableValue("GRAY_RadioClean", RADIO_ROUTE);
 		float fx = AudioSystem.GetVariableValue("GRAY_RadioFX", RADIO_ROUTE);
-		if (clean != 1 || fx != 0)
+		int expected = 0;
+		if (m_UnmarkedSpectator)
+			expected = 1;
+		if (clean != expected || fx != 1 - expected)
 		{
 			m_CleanRadio = -1;
-			SetCleanRadio(true);
-			GRAY_VoiceLog.Warn("spectator.route", string.Format("Unexpected mixer state clean=%1 fx=%2. Reapplied=%3", clean, fx, m_CleanRadio == 1));
+			SetCleanRadio(m_UnmarkedSpectator);
+			GRAY_VoiceLog.Warn("spectator.route", string.Format("Unexpected mixer state clean=%1 fx=%2. Reapplied=%3", clean, fx, m_CleanRadio == expected));
 		}
 
 		if (m_Applied < 0)
@@ -774,7 +779,9 @@ class Gray_VoiceSlider : ScriptComponent
 	protected void UpdateRadio(float now)
 	{
 		bool observing = GRAY_SpectatorVoice.Active(m_Listener);
-		SetCleanRadio(observing && (now < m_SpectatorUntil || now >= m_OrdinaryUntil));
+		if (!observing)
+			m_UnmarkedSpectator = false;
+		SetCleanRadio(m_UnmarkedSpectator);
 		SetRadioTones(observing, now);
 		int level = 10;
 		GRAY_EarRouting ear = GRAY_EarRouting.CENTER;
@@ -804,11 +811,17 @@ class Gray_VoiceSlider : ScriptComponent
 				mix.Until = 0;
 				continue;
 			}
-			level = Math.Min(level, mix.Level);
 			if (!haveActive)
+			{
+				level = mix.Level;
 				ear = mix.Ear;
-			else if (ear != mix.Ear)
-				ear = GRAY_EarRouting.CENTER;
+			}
+			else
+			{
+				level = Math.Min(level, mix.Level);
+				if (ear != mix.Ear)
+					ear = GRAY_EarRouting.CENTER;
+			}
 			haveActive = true;
 		}
 		// An idle speaker must not open the bus for the set being keyed.
@@ -941,9 +954,19 @@ class Gray_VoiceSlider : ScriptComponent
 			GRAY_VoiceLog.Warn("audio.direct", "GRAY_DirectMaster still unavailable after 14 mixer updates.");
 	}
 
+	//------------------------------------------------------------------------------------------------
+	//! Preserve summed stereo power when routing a mono signal to one ear.
+	static float EarGain(GRAY_EarRouting ear)
+	{
+		if (ear == GRAY_EarRouting.LEFT || ear == GRAY_EarRouting.RIGHT)
+			return 1.41421356;
+		return 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void RadioChannels(float level, GRAY_EarRouting ear, out float left, out float right, float speakerLeft = 1, float speakerRight = 1)
 	{
-		float gain = level * 0.1;
+		float gain = level * 0.1 * EarGain(ear);
 		left = gain * speakerLeft;
 		right = gain * speakerRight;
 		if (ear == GRAY_EarRouting.LEFT)
@@ -1012,6 +1035,7 @@ class Gray_VoiceSlider : ScriptComponent
 		{
 			// The replicated rack can arrive before its attachment.
 			GRAY_CrewKey(pc.GRAY_KeyedRack(), pc.GRAY_KeyedRack(1));
+			pc.GRAY_SyncWire(listener);
 			standby = pc.GRAY_SyncListener(listener);
 		}
 		if (!standby)
@@ -1019,8 +1043,6 @@ class Gray_VoiceSlider : ScriptComponent
 		else if (!m_StandbySpeaker || m_StandbySpeaker.Dial != standby)
 			m_StandbySpeaker = DialMix(standby);
 		bool observing = mic && mic.GRAY_IsSpectator();
-		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
-		bool separate = observing && settings.RadioPercent() != settings.SpectatorPercent();
 		array<string> known;
 		if (local && !observing)
 			known = local.GRAY_Languages();
@@ -1049,7 +1071,8 @@ class Gray_VoiceSlider : ScriptComponent
 			entry.Gain = entry.Speaker.GRAY_Gain(origin, body.GetOrigin());
 			bool spectator = entry.Speaker.GRAY_IsSpectator();
 			entry.Spectator = spectator;
-			entry.SeparateRadio = separate;
+			// An equal master level still needs separate clean and filtered streams.
+			entry.SeparateRadio = observing;
 			if (spectator && !observing)
 				entry.Percent = 0;
 			entry.Unknown = false;
@@ -1082,7 +1105,6 @@ class Gray_VoiceSlider : ScriptComponent
 		m_MarkedSpeakers.Clear();
 		m_Speakers.Clear();
 		m_NextRouteCheck = 0;
-		m_SpectatorUntil = 0;
 		m_OrdinaryUntil = 0;
 		if (m_Listener)
 		{

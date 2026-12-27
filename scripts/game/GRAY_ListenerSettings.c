@@ -1,6 +1,9 @@
 // Preferences never leave the listener's local profile.
 class GRAY_ListenerSettings
 {
+	static const int MAX_PERCENT = 200;
+	static const int MAX_DIAL_LEVEL = MAX_PERCENT / 10;
+
 	protected static ref GRAY_ListenerSettings s_Instance;
 	protected string m_File;
 	protected ref map<string, int> m_Levels = new map<string, int>();
@@ -13,7 +16,7 @@ class GRAY_ListenerSettings
 	int FieldDetail = 1;
 	// On while the radio is being tested.
 	bool SignalReadout = true;
-	int Spectator = 100;
+	int Spectator = 60;
 	int RadioTones = GRAY_RadioToneMode.SLIDER;
 
 	static GRAY_ListenerSettings Get()
@@ -50,11 +53,18 @@ class GRAY_ListenerSettings
 		if (json.ReadValue("radioTones", value) && value >= GRAY_RadioToneMode.OFF && value <= GRAY_RadioToneMode.SLIDER)
 			RadioTones = value;
 		if (json.ReadValue("direct", value))
-			Direct = Math.ClampInt(value, 0, 100);
+			Direct = Math.ClampInt(value, 0, MAX_PERCENT);
 		if (json.ReadValue("radio", value))
-			Radio = Math.ClampInt(value, 0, 100);
+			Radio = Math.ClampInt(value, 0, MAX_PERCENT);
+		// Older versions wrote 100 even if the spectator slider was never
+		// touched. Migrate only that default and retain new choices of 100.
+		int version;
+		json.ReadValue("volumeVersion", version);
 		if (json.ReadValue("spectator", value))
-			Spectator = Math.ClampInt(value, 0, 100);
+		{
+			if (version >= 1 || value != 100)
+				Spectator = Math.ClampInt(value, 0, MAX_PERCENT);
+		}
 
 		array<string> keys = {};
 		array<int> levels = {};
@@ -128,6 +138,7 @@ class GRAY_ListenerSettings
 			levels.Insert(level);
 		}
 		JsonSaveContext json = new JsonSaveContext();
+		json.WriteValue("volumeVersion", 1);
 		json.WriteValue("direct", Direct);
 		json.WriteValue("radio", Radio);
 		json.WriteValue("fieldRadio", FieldRadio);

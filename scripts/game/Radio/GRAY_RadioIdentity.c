@@ -583,6 +583,14 @@ modded class SCR_PlayerController
 			slider.GRAY_Hardware(sender, dial, freq, pose & GRAY_HardwareHint.POSE_MASK, position, speed, stamp, fit);
 	}
 
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_CanTune(BaseTransceiver dial)
+	{
+		return dial && dial.GetRadio() && dial.GetRadio().GetEncryptionKey() != GRAY_SpectatorVoice.KEY
+			&& GRAY_StillOwned(dial, GetControlledEntity(), dial.GetFrequency());
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool GRAY_StillOwned(BaseTransceiver dial, IEntity body, int freq, bool receiving = false)
 	{
 		if (!body || !dial || !dial.GetRadio() || !dial.GetRadio().IsPowered() || dial.GetFrequency() != freq || GRAY_SpectatorVoice.Active(body))

@@ -13,15 +13,15 @@ class GRAY_SpeakerStorageComponent : SCR_EquipmentStorageComponent
 
 	override bool CanStoreItem(IEntity item, int slotID)
 	{
-		if (!item || slotID > 0)
+		if (!item)
 			return false;
 		GRAY_SpeakerReceiver receiver = GRAY_SpeakerReceiver.Cast(item.FindComponent(GRAY_SpeakerReceiver));
-		return receiver && receiver.BelongsTo(GetOwner());
+		return receiver && receiver.BelongsTo(GetOwner()) && (slotID < 0 || slotID == receiver.Slot());
 	}
 
 	override bool CanStoreResource(ResourceName resourceName, int slotID)
 	{
-		return resourceName == SCR_PlayerController.GRAY_LISTENER && slotID <= 0;
+		return resourceName == SCR_PlayerController.GRAY_LISTENER && slotID <= 1;
 	}
 
 	override bool CanRemoveItem(IEntity item) { return false; }
@@ -59,6 +59,8 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	static const int PORTABLE = 0;
 	static const int RACK = 1;
 	static const int INTERCOM = 2;
+	// The dedicated crew return is separate from an intercom played aloud.
+	static const int HEADSET = 3;
 
 	// Authority only. A disconnect can destroy the controller before the next pass.
 	SCR_PlayerController Listener;
@@ -110,7 +112,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 
 	//------------------------------------------------------------------------------------------------
 	// Authority only. Let inventory establish the native voice route.
-	bool Equip(IEntity body, RplComponent node, RplComponent controller)
+	bool Equip(IEntity body, RplComponent node, RplComponent controller, BaseRadioComponent headset = null)
 	{
 		if (!Replication.IsServer() || !body || !node || !controller)
 			return false;
@@ -118,14 +120,50 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		m_Storage = GRAY_SpeakerStorageComponent.Cast(body.FindComponent(GRAY_SpeakerStorageComponent));
 		m_Equipment = InventoryItemComponent.Cast(device.FindComponent(InventoryItemComponent));
 		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(body.FindComponent(InventoryStorageManagerComponent));
-		if (!m_Storage || !m_Equipment || !manager || m_Storage.GetSlotsCount() != 1 || !m_Storage.GetSlot(0))
+		if (headset)
+		{
+			m_iProfile = HEADSET;
+			m_Item = DeviceId(headset.GetOwner());
+			if (m_Item == RplId.Invalid())
+				return false;
+		}
+		if (!m_Storage || !m_Equipment || !manager || m_Storage.GetSlotsCount() <= Slot() || !m_Storage.GetSlot(Slot()))
 			return false;
 		m_Node = node;
 		m_Controller = controller;
 		m_Wearer = DeviceId(body);
+		if (headset)
+			Replication.BumpMe();
 		m_Insert = new GRAY_SpeakerInsert();
 		m_Insert.Receiver = this;
-		return manager.TryInsertItemInStorage(device, m_Storage, m_Storage.GetSlot(0).GetID(), m_Insert);
+		return manager.TryInsertItemInStorage(device, m_Storage, m_Storage.GetSlot(Slot()).GetID(), m_Insert);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Slot()
+	{
+		if (Kind() == HEADSET)
+			return 1;
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Keep the headset's native dial as the source of menu, meter and mixer
+	// state. Never attribute a delayed packet to the next seat or wearer.
+	BaseTransceiver Headset(IEntity body, int frequency)
+	{
+		if (Kind() != HEADSET || !BelongsTo(body))
+			return null;
+		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
+		if (!mic || !mic.GRAY_OnIntercom() || mic.GRAY_IsSpectator())
+			return null;
+		BaseRadioComponent radio = mic.GRAY_ResolveVehicleRadio(false, body);
+		if (!radio || !radio.IsPowered() || DeviceId(radio.GetOwner()) != m_Item)
+			return null;
+		BaseTransceiver line = radio.GetTransceiver(0);
+		if (!line || line.IsMuted() || line.GetFrequency() != frequency)
+			return null;
+		return line;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -136,7 +174,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		if (!body || !m_Equipment || !m_Storage || m_Storage.GetOwner() != body || !m_Node || !m_Controller || (m_Insert && m_Insert.Failed))
 			return false;
 		InventoryStorageSlot slot = m_Equipment.GetParentSlot();
-		if (!slot || slot.GetStorage() != m_Storage)
+		if (!slot || slot.GetStorage() != m_Storage || slot != m_Storage.GetSlot(Slot()))
 			return false;
 		RplNode device = m_Node.GetNode();
 		RplNode controller = m_Controller.GetNode();
@@ -170,8 +208,8 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		InventoryStorageSlot slot = m_Equipment.GetParentSlot();
 		if (!slot)
 			return "Receiver has no inventory slot.";
-		if (slot.GetStorage() != m_Storage)
-			return "Receiver is in the wrong storage.";
+		if (slot.GetStorage() != m_Storage || slot != m_Storage.GetSlot(Slot()))
+			return "Receiver is in the wrong storage slot.";
 		return "Receiver is equipped but its private replication parent is missing.";
 	}
 
@@ -241,7 +279,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	// The original seat endpoint can disappear while the panel is on.
 	int PanelSpeech()
 	{
-		return (m_iProfile >> 12) & 3;
+		return (m_iProfile >> 13) & 3;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -385,7 +423,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 			camera.GetWorldTransform(mat);
 		else
 			listener.GetWorldTransform(mat);
-		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind()), leftGain, rightGain, (m_iProfile >> 8) & 15);
+		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind()), leftGain, rightGain, (m_iProfile >> 8) & 31);
 		m_iMixFrame = frame;
 		m_MixListener = listener;
 		m_MixAnchor = m_Anchor;
@@ -403,7 +441,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 			return;
 		RplId wearer = DeviceId(listener);
 		// Low byte holds kind, mount, model and output. Only assigned
-		// listeners need the operator's dial level in the next four bits.
+		// listeners need the operator's dial level in bits 8..12, below speech.
 		int profile = source.Profile;
 		if (!source.PanelBusy)
 			profile |= source.Level << 8;

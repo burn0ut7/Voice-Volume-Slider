@@ -553,7 +553,7 @@ class GRAY_RadioField
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected int VoiceChain()
+	int VoiceChain()
 	{
 #ifdef ENABLE_DIAG
 		return DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_CHAIN);
@@ -786,6 +786,71 @@ class GRAY_RadioField
 		entry.Due = 0;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	protected GRAY_HardwareHint HintFor(GRAY_FieldLink row, float now)
+	{
+		foreach (GRAY_HardwareHint hint : m_Hints)
+		{
+			if (hint.Sender == row.Sender && hint.Dial == row.Dial && hint.KHz == row.KHz && hint.Expires > now)
+				return hint;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A silent PTT can carry background audio. Use a separate cached path,
+	// never insert a synthetic talker into the active voice list.
+	void SampleReturn(GRAY_FieldLink row, IEntity body, float now)
+	{
+		GRAY_HardwareHint hardware = HintFor(row, now);
+		if (now < row.Due && (!hardware || (hardware.Model == row.TxModel && hardware.Fit == row.TxFit && hardware.Rack == row.TxRack && row.Ready)))
+			return;
+		row.Detail = GRAY_ListenerSettings.Get().FieldDetail;
+		IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
+		if (GRAY_RadioRealism.Any())
+			GRAY_RadioSky.Update(body.GetWorld(), body.GetOrigin());
+		MeasureLink(row, tx, body, hardware, now);
+		if (row.Ready && GRAY_RadioRealism.Any())
+			row.Real.Advance(body.GetWorld(), row, row.Path.Source, row.Path.Listener, false);
+		else
+			row.Real.Reset();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void MeasureLink(GRAY_FieldLink row, IEntity tx, IEntity body, GRAY_HardwareHint hardware, float now)
+	{
+		row.TxModel = GRAY_RadioHardware.UNKNOWN;
+		row.TxRack = false;
+		row.TxFit = 0;
+		if (hardware)
+		{
+			row.TxModel = hardware.Model;
+			row.TxRack = hardware.Rack;
+			row.TxFit = hardware.Fit;
+		}
+		row.RxFit = GRAY_RadioKit.Read(row.Dial, row.RxModel, row.RxRack);
+		int reads = row.Reads;
+		if (row.Speaker)
+		{
+			IEntity anchor = row.Speaker.Anchor();
+			if (!m_SpeakerCover)
+				m_SpeakerCover = new GRAY_FieldCover();
+			int state = m_SpeakerCover.Sample(anchor, now, row.KHz * 0.001, row.RxRack);
+			row.Measure(tx, anchor, state, now, hardware);
+			if (!row.RxRack)
+				row.RxMount = anchor;
+		}
+		else
+		{
+			// Evaluate the actual dial, even with a speaker or a second
+			// frequency at the head of the list.
+			Cover = m_Receiver.Sample(body, now, row.KHz * 0.001, row.RxRack);
+			row.Measure(tx, body, Cover, now, hardware);
+		}
+		Scans += row.Reads - reads;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Sample(IEntity body, float now, int window = ROUTE_MS)
 	{
 		int detail = GRAY_ListenerSettings.Get().FieldDetail;
@@ -812,15 +877,7 @@ class GRAY_RadioField
 			if (now - row.Last >= window || now < row.Due - early)
 				continue;
 			IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
-			GRAY_HardwareHint hardware;
-			foreach (GRAY_HardwareHint hint : m_Hints)
-			{
-				if (hint.Sender == row.Sender && hint.Dial == row.Dial && hint.KHz == row.KHz && hint.Expires > now)
-				{
-					hardware = hint;
-					break;
-				}
-			}
+			GRAY_HardwareHint hardware = HintFor(row, now);
 			if (now < row.Due)
 			{
 				// Fast movers can spend the same early refresh budget on either side
@@ -840,35 +897,7 @@ class GRAY_RadioField
 				if (row.Ready && row.Remote == (tx == null) && vector.DistanceSq(origin, row.LastTx) < 36 && vector.DistanceSq(listener, row.LastRx) < 36)
 					continue;
 			}
-			row.TxModel = GRAY_RadioHardware.UNKNOWN;
-			row.TxRack = false;
-			row.TxFit = 0;
-			if (hardware)
-			{
-				row.TxModel = hardware.Model;
-				row.TxRack = hardware.Rack;
-				row.TxFit = hardware.Fit;
-			}
-			row.RxFit = GRAY_RadioKit.Read(row.Dial, row.RxModel, row.RxRack);
-			int reads = row.Reads;
-			if (row.Speaker)
-			{
-				IEntity anchor = row.Speaker.Anchor();
-				if (!m_SpeakerCover)
-					m_SpeakerCover = new GRAY_FieldCover();
-				int state = m_SpeakerCover.Sample(anchor, now, row.KHz * 0.001, row.RxRack);
-				row.Measure(tx, anchor, state, now, hardware);
-				if (!row.RxRack)
-					row.RxMount = anchor;
-			}
-			else
-			{
-				// Evaluate the actual dial, even with a speaker or a second
-				// frequency at the head of the list.
-				Cover = m_Receiver.Sample(body, now, row.KHz * 0.001, row.RxRack);
-				row.Measure(tx, body, Cover, now, hardware);
-			}
-			Scans += row.Reads - reads;
+			MeasureLink(row, tx, body, hardware, now);
 			break;
 		}
 	}

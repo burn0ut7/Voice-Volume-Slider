@@ -88,7 +88,9 @@ modded class SCR_VoNComponent
 
 	float GRAY_Gain(vector listener, vector source)
 	{
-		if (GRAY_IsSpectator() || GRAY_OnIntercom())
+		// VoN carries nearby speech alongside radio, including a crew headset.
+		// Only spectator bodies are forbidden from using the direct path.
+		if (GRAY_IsSpectator())
 			return 0;
 
 		GRAY_Voice profile = GetVoice();

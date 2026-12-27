@@ -292,7 +292,11 @@ class GRAY_RelayPool
 
 class GRAY_EventReturn
 {
+	// Apply after microphone limiting so the same lift reaches every effect.
+	protected static const float RETURN_GAIN = 1.25;
 	ref GRAY_RelayPool Pool;
+	ref GRAY_RelayReceiver Receiver = new GRAY_RelayReceiver();
+	protected int m_iMotorCode;
 	GRAY_EarRouting Ear;
 	GRAY_SpeakerReceiver Speaker;
 	protected int m_NextShot;
@@ -332,10 +336,36 @@ class GRAY_EventReturn
 		return m_MotorUntil > 0;
 	}
 
-	void CheckMotorMix(float gain, GRAY_EarRouting ear)
+	//------------------------------------------------------------------------------------------------
+	// PlayEvent has no per-handle signal setter. End old-ear tails and
+	// rebuild a running loop without prolonging its original network lease.
+	void SetEar(GRAY_EarRouting ear)
 	{
-		if (gain != m_MotorGain || ear != m_MotorEar)
-			Drop(MOTOR_KEY);
+		if (ear == Ear)
+			return;
+		Ear = ear;
+		for (int i = m_Active.Count() - 1; i >= 0; i--)
+		{
+			int key = m_Active.GetKey(i);
+			if (key != MOTOR_KEY)
+				Drop(key);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void CheckMix(GRAY_EventCatalog catalog, IEntity body, float now, float gain, GRAY_EarRouting ear)
+	{
+		SetEar(ear);
+		if (!HasMotor() || (gain == m_MotorGain && ear == m_MotorEar))
+			return;
+		float until = m_MotorUntil;
+		bool restart = m_Active.Contains(MOTOR_KEY) && now < until;
+		Drop(MOTOR_KEY);
+		if (!restart)
+			return;
+		Apply(catalog, m_iMotorCode, body, now, gain);
+		if (HasMotor())
+			m_MotorUntil = until;
 	}
 
 	void ApplyBatch(GRAY_EventCatalog catalog, int a, int b, int c, int d, IEntity body, float now, float gain)
@@ -389,6 +419,7 @@ class GRAY_EventReturn
 				return;
 			}
 
+			m_iMotorCode = code;
 			int quantized = code >> 22;
 			float motion = Math.Max(0, quantized - 1) / 62.0;
 			if (HasMotor() && (receiverGain != m_MotorGain || Ear != m_MotorEar))
@@ -456,14 +487,27 @@ class GRAY_EventReturn
 		else if (catalog.Kind[i] == GRAY_RelayRouting.BLASTS)
 			amplitude *= 1.0 + 0.45 * Math.Clamp((step - 32.0) / 31.0, 0.0, 1.0);
 
+		// Speaker pan can exceed unity near a loud box. The per-ear signal
+		// only accepts 0..1, so put the common boost on the power port.
+		float peak = Math.Max(1, Math.Max(left, right));
+		if (peak > 1)
+		{
+			left /= peak;
+			right /= peak;
+		}
 		// Limit the source, never the player's selected gain. The bus takes power.
-		float eventGain = Math.Min(amplitude, 0.96) * receiverGain;
+		float eventGain = Math.Min(amplitude, 0.96) * RETURN_GAIN * receiverGain * Gray_VoiceSlider.EarGain(Ear) * peak;
 		eventGain *= eventGain;
 		if (Ear == GRAY_EarRouting.RIGHT)
 			left = 0;
 		if (Ear == GRAY_EarRouting.LEFT)
 			right = 0;
 		array<float> values = {eventGain, left, right, overload};
+		if (i < GRAY_EventCatalog.BUILTIN_COUNT)
+		{
+			eventGain *= Receiver.Append(names, values);
+			values[0] = eventGain;
+		}
 		if (motor && catalog.Files[i] == GRAY_MotorSounds.FILE)
 		{
 			// A pitch multiplier follows revs within each recording's range.

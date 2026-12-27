@@ -41,7 +41,7 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		}
 		m_LevelVisible = true;
 		label.SetText(mode);
-		bool radio = maximum == 10;
+		bool radio = maximum == GRAY_ListenerSettings.MAX_DIAL_LEVEL;
 		if (radio && !GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
 		{
 			value = "";

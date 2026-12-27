@@ -178,6 +178,50 @@ AudioClass {
   }
  }
  filters {
+  FilterClass "267286" {
+   id 267286
+   name "Spectator rumble cut"
+   version 5
+   tl -1820 -1880
+   pi {
+    1 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType HighPass
+    fc 78
+    Q 0.707
+   }
+  }
+  FilterClass "268310" {
+   id 268310
+   name "Spectator high cut"
+   version 5
+   tl -1820 -1700
+   pi {
+    1 0
+   }
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType LowPass
+    fc 9000
+    Q 0.707
+   }
+  }
+  FilterClass "269334" {
+   id 269334
+   name "Spectator level control"
+   version 5
+   tl -1820 -1520
+   pi {
+    1 0
+   }
+   volume_dB 3
+   DSPObject CompressorDSPTypeClass dsp {
+    threshold -24
+    ratio 2.5
+    attack 4
+    release 180
+   }
+  }
   FilterClass "247830" {
    id 247830
    name "Mic low cut"
@@ -1022,6 +1066,45 @@ AudioClass {
   }
  }
  filter_chain {
+  FilterChainClass "270359" {
+   id 270359
+   name "Spectator speech"
+   version 5
+   tl -1520 -1740
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "267286:65" {
+       id 267286
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "268310:65" {
+       id 268310
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "269334:65" {
+       id 269334
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    14 0
+   }
+   ports 3
+  }
   FilterChainClass "243735" {
    id 243735
    name "Carrier only"
@@ -1800,6 +1883,37 @@ AudioClass {
   }
  }
  buses {
+  BusClass "271367" {
+   id 271367
+   name "Spectator microphone"
+   version 7
+   tl -1230 -1740
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "270359:65" {
+       id 270359
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "26641:65" {
+       id 26641
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   varLocName "VONAmplitude"
+   varLocalResource "{27F15E80D6E36E07}Sounds/_SharedData/LocalVariables/LocalVariables_VON.conf"
+  }
   BusClass "230407" {
    id 230407
    name "Microphone"
@@ -1904,7 +2018,7 @@ AudioClass {
   }
   BusClass "132103" {
    id 132103
-   name "Radio Clean"
+   name "Unmarked spectator"
    version 7
    tl -400 -230
    ins {
@@ -1920,8 +2034,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "26641:65" {
-       id 26641
+      ConnectionClass "271367:65" {
+       id 271367
        port 65
       }
      }
@@ -1933,8 +2047,6 @@ AudioClass {
    pu {
     1 0
    }
-   varLocName "VONAmplitude"
-   varLocalResource "{27F15E80D6E36E07}Sounds/_SharedData/LocalVariables/LocalVariables_VON.conf"
   }
   BusClass "134151" {
    id 134151
@@ -1974,7 +2086,7 @@ AudioClass {
   }
   BusClass "131079" {
    id 131079
-   name "Radio FX"
+   name "Unmarked field radio"
    version 7
    tl -400 -100
    ins {
@@ -2086,12 +2198,16 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "131079:65" {
-       id 131079
+      ConnectionClass "144391:65" {
+       id 144391
        port 65
       }
-      ConnectionClass "132103:65" {
-       id 132103
+      ConnectionClass "148487:65" {
+       id 148487
+       port 65
+      }
+      ConnectionClass "152583:65" {
+       id 152583
        port 65
       }
      }
@@ -2346,8 +2462,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "111623:65" {
-       id 111623
+      ConnectionClass "233479:65" {
+       id 233479
        port 65
       }
      }
@@ -2410,8 +2526,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "111623:65" {
-       id 111623
+      ConnectionClass "271367:65" {
+       id 271367
        port 65
       }
      }
@@ -2474,8 +2590,12 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "111623:65" {
-       id 111623
+      ConnectionClass "131079:65" {
+       id 131079
+       port 65
+      }
+      ConnectionClass "132103:65" {
+       id 132103
        port 65
       }
      }
@@ -2547,16 +2667,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "144391:65" {
-       id 144391
-       port 65
-      }
-      ConnectionClass "148487:65" {
-       id 148487
-       port 65
-      }
-      ConnectionClass "152583:65" {
-       id 152583
+      ConnectionClass "111623:65" {
+       id 111623
        port 65
       }
      }

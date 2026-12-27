@@ -1,0 +1,122 @@
+// Snapshot only the speech part of the receiver. Each native event has
+// its own controls. It must never retune live voice or add a second carrier.
+class GRAY_RelayReceiver
+{
+	protected ref GRAY_FieldLink m_Link;
+	protected ref GRAY_RadioResponse m_Local;
+	protected ref array<float> m_Values;
+	protected float m_fPower = 1;
+	protected float m_fTick;
+	protected static const string NAMES[18] = {
+		"GRAY_ReturnLowCut", "GRAY_ReturnMicHz", "GRAY_ReturnEmphasis", "GRAY_ReturnRiseDb",
+		"GRAY_ReturnMic", "GRAY_ReturnLimit", "GRAY_ReturnGrain", "GRAY_ReturnSmear",
+		"GRAY_ReturnRoughness", "GRAY_ReturnBeatHz", "GRAY_ReturnPost", "GRAY_ReturnSpeechHz",
+		"GRAY_ReturnDeemphasis", "GRAY_ReturnHP", "GRAY_ReturnHPQ", "GRAY_ReturnClip",
+		"GRAY_ReturnLP", "GRAY_ReturnLPQ"
+	};
+
+	//------------------------------------------------------------------------------------------------
+	// A keyed but silent mic has no VoN callback. Keep its geometry separate
+	// from active voices. A relay must not acquire capture, drive an indicator
+	// or open the shared radio. Sample only on delivered batches.
+	bool Tune(GRAY_RadioField field, int sender, BaseTransceiver dial, GRAY_SpeakerReceiver speaker, IEntity body, float now)
+	{
+		int frequency = dial.GetFrequency();
+		if (field)
+		{
+			GRAY_FieldLink live = field.Heard();
+			if (live && live.Dial == dial && live.KHz == frequency && now - live.Last < GRAY_RadioField.RELEASE_MS)
+			{
+				float share;
+				field.LostBy(sender, dial, frequency, now, share);
+				if (GRAY_RadioCapture.Suppressed(share))
+					return false;
+				if (live.Sender == sender || (field.Collision && share < 1))
+					return Capture(field.Response, share);
+			}
+		}
+
+		if (!m_Link || m_Link.Dial != dial || m_Link.KHz != frequency)
+		{
+			m_Link = new GRAY_FieldLink();
+			m_Link.Sender = sender;
+			m_Link.Dial = dial;
+			m_Link.Speaker = speaker;
+			m_Link.KHz = frequency;
+			m_Link.SpeechMode = GRAY_RadioKit.SpeechMode(dial, speaker);
+			m_Local = new GRAY_RadioResponse();
+			m_fTick = 0;
+		}
+		if (field)
+			field.SampleReturn(m_Link, body, now);
+		else
+			m_Link.RxFit = GRAY_RadioKit.Read(dial, m_Link.RxModel, m_Link.RxRack);
+
+		int chain = GRAY_RadioResponse.PreferredChain();
+		if (field)
+			chain = field.VoiceChain();
+		bool digital = m_Link.DigitalVoice(GRAY_ListenerSettings.Get().FieldRadio == 2);
+		int profile = GRAY_RadioHardware.VoiceFamily(m_Link.RxModel);
+		bool start = m_fTick <= 0 || now - m_fTick >= 950 || m_Local.Digital != digital || m_Local.Chain != chain || m_Local.Profile != profile;
+		if (start)
+		{
+			m_Local.Start(profile, digital, 1, true, 0, chain);
+			m_Local.PowerFM = !digital;
+			m_Local.Circuit.Output = GRAY_RadioKit.Listen(dial, 0);
+			int stamp = Math.Round(now);
+			m_Local.Circuit.Seed = (stamp + frequency + sender * 313) & 65535;
+		}
+		m_Local.TxModel = m_Link.TxModel;
+		m_Local.RxModel = m_Link.RxModel;
+		m_Local.TxProfile = GRAY_RadioHardware.VoiceFamily(m_Link.TxModel);
+		float quality = 1;
+		if (field && m_Link.Ready)
+			quality = m_Link.Quality(digital, GRAY_LinkReport.ALONE, m_Local.Circuit.Parts, m_Local.Open);
+		// Each event is finite. A first event may arrive long after key-down.
+		// Prime once so it does not freeze at the first 25 ms of the attack.
+		int elapsed = Math.ClampInt(now - m_fTick, 0, 1000);
+		if (start)
+		{
+			m_Local.Tick(quality, 0);
+			elapsed = GRAY_RadioResponse.STEP;
+		}
+		m_Local.Tick(quality, elapsed);
+		m_fTick = now;
+		return Capture(m_Local, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Capture(GRAY_RadioResponse response, float share)
+	{
+		if (response.Voice <= 0 || share <= 0)
+			return false;
+		GRAY_RadioCircuit circuit = response.Circuit;
+		float lp, hq, lq;
+		float hp = GRAY_RadioTimbre.ReceiverEQ(response.Profile, response.Chain, response.Digital, circuit.Output, response.RxModel, -1, lp, hq, lq);
+		m_Values = {
+			circuit.LowCut, circuit.MicHz, response.Emphasis, circuit.RiseDb,
+			response.Dynamics, circuit.Limiter, response.Grain, circuit.Smear,
+			circuit.Roughness, circuit.BeatHz, circuit.Post, circuit.SpeechHz,
+			circuit.Deemphasis, hp, hq, response.Clip, lp, lq
+		};
+		// Voice and trim are native power ports, while capture is amplitude.
+		m_fPower = response.Voice * GRAY_RadioTimbre.Trim(response.Chain, response.Digital, true) * share * share;
+		if (response.Chain >= GRAY_RadioResponse.LIGHT)
+			m_fPower *= GRAY_RadioResponse.AIR_PAD;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float Append(array<string> names, array<float> values)
+	{
+		if (m_Values)
+		{
+			foreach (int i, float value : m_Values)
+			{
+				names.Insert(NAMES[i]);
+				values.Insert(value);
+			}
+		}
+		return m_fPower;
+	}
+}

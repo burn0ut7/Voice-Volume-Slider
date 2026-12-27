@@ -48,7 +48,7 @@ modded class SCR_PlayerController
 		if (!Replication.IsServer() || !mode || !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
 			return;
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (level < -10 || level > 10 || (level < 0 && !adjust))
+		if (level < -GRAY_ListenerSettings.MAX_DIAL_LEVEL || level > GRAY_ListenerSettings.MAX_DIAL_LEVEL || (level < 0 && !adjust))
 			return;
 		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
 		{
@@ -60,7 +60,7 @@ modded class SCR_PlayerController
 		{
 			if (!m_GRAYLevelChanges)
 				m_GRAYLevelChanges = new GRAY_RelayBudget();
-			// Allow three complete sweeps of the ten-step control in a second.
+			// Allow a full sweep of the twenty-step control in a second.
 			if (!m_GRAYLevelChanges.Admit(now, 1, false, 32, 32))
 				return;
 		}
@@ -97,7 +97,7 @@ modded class SCR_PlayerController
 			int before = endpoint.SpeakerLevel(dial);
 			if (before < 0 || !level)
 				return;
-			level = Math.ClampInt(before + level, 0, 10);
+			level = Math.ClampInt(before + level, 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
 		}
 		else if (level < 0)
 			return;
@@ -142,7 +142,7 @@ modded class SCR_PlayerController
 		if (adjust)
 		{
 			if (terminal && terminal.m_bRack && result > 0)
-				hud.ShowLevel("Rack " + (terminal.Slot() + 1).ToString() + " speaker", level, 10, (level * 10).ToString() + "%");
+				hud.ShowLevel("Rack " + (terminal.Slot() + 1).ToString() + " speaker", level, GRAY_ListenerSettings.MAX_DIAL_LEVEL, (level * 10).ToString() + "%");
 			return;
 		}
 		string state = "Off";
@@ -157,12 +157,14 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool GRAY_CreateListener(IEntity body)
+	// Private speaker and crew return share the same ownership contract. They
+	// have separate slots and retry budgets so one can never evict the other.
+	protected bool GRAY_CreateListener(IEntity body, out BaseRadioComponent listening, out GRAY_SpeakerReceiver owner, inout float nextStart, BaseRadioComponent headset = null)
 	{
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (now < m_fGRAYNextListener)
+		if (now < nextStart)
 			return false;
-		m_fGRAYNextListener = now + 3000;
+		nextStart = now + 3000;
 		RplComponent controller = RplComponent.Cast(FindComponent(RplComponent));
 		RplIdentity identity = GetRplIdentity();
 		Resource resource = Resource.Load(GRAY_LISTENER);
@@ -202,15 +204,15 @@ modded class SCR_PlayerController
 			return false;
 		}
 		receiver.Listener = this;
-		if (!receiver.Equip(body, node, controller))
+		if (!receiver.Equip(body, node, controller, headset))
 		{
 			receiver.EndInsert();
 			GRAY_VoiceLog.Warn("speaker.slot", "Could not place the receiver in the character's dedicated radio slot.", GetPlayerId());
 			SCR_EntityHelper.DeleteEntityAndChildren(device);
 			return false;
 		}
-		m_GRAYListening = radio;
-		m_GRAYReceiver = receiver;
+		listening = radio;
+		owner = receiver;
 		return true;
 	}
 
@@ -231,7 +233,7 @@ modded class SCR_PlayerController
 	{
 		if (!Replication.IsServer() || !source || !body || GetControlledEntity() != body)
 			return null;
-		if (!m_GRAYListening && !GRAY_CreateListener(body))
+		if (!m_GRAYListening && !GRAY_CreateListener(body, m_GRAYListening, m_GRAYReceiver, m_fGRAYNextListener))
 			return null;
 		BaseTransceiver dial = m_GRAYListening.GetTransceiver(0);
 		if (!dial || !m_GRAYReceiver)
@@ -259,25 +261,30 @@ modded class SCR_PlayerController
 			Replication.BumpMe();
 		}
 		m_GRAYReceiver.Bind(source, body);
-		bool retuned;
-		if (m_GRAYListening.GetEncryptionKey() != source.Key)
-		{
-			m_GRAYListening.SetEncryptionKey(source.Key);
-			retuned = true;
-		}
-		if (dial.GetFrequency() != source.Frequency)
-		{
-			dial.SetFrequency(source.Frequency);
-			retuned = true;
-		}
-		if (retuned && (dial.GetFrequency() != source.Frequency || m_GRAYListening.GetEncryptionKey() != source.Key))
+		if (!GRAY_TuneListener(dial, source.Key, source.Frequency))
 			return null;
-		if (dial.IsMuted())
-			dial.SetMuteState(false);
-		if (!m_GRAYListening.IsPowered())
-			m_GRAYListening.SetPower(true);
 		GRAY_SpeakerSource = source;
 		return m_GRAYReceiver;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool GRAY_TuneListener(notnull BaseTransceiver dial, string key, int frequency)
+	{
+		BaseRadioComponent radio = dial.GetRadio();
+		if (radio.GetEncryptionKey() != key)
+			radio.SetEncryptionKey(key);
+		if (dial.GetFrequency() != frequency)
+			dial.SetFrequency(frequency);
+		if (dial.GetFrequency() != frequency || radio.GetEncryptionKey() != key)
+		{
+			radio.SetPower(false);
+			return false;
+		}
+		if (dial.IsMuted())
+			dial.SetMuteState(false);
+		if (!radio.IsPowered())
+			radio.SetPower(true);
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -304,7 +311,9 @@ modded class SCR_PlayerController
 	// controller's owner-only ID once, including on a listen server.
 	BaseTransceiver GRAY_SyncListener(IEntity body)
 	{
-		if (!body || this != GetGame().GetPlayerController() || m_GRAYListenerId == RplId.Invalid())
+		if (!body || this != GetGame().GetPlayerController())
+			return null;
+		if (m_GRAYListenerId == RplId.Invalid())
 			return null;
 		if (m_GRAYProxyId != m_GRAYListenerId || !m_GRAYProxyDial || !m_GRAYProxyDial.GetRadio())
 		{

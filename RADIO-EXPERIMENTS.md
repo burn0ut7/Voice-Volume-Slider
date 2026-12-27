@@ -2,6 +2,28 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Radio event returns
+
+27 December 2026 · [Listener](scripts/game/Radio/GRAY_RelayReceiver.c) · [Signal](Relay/Receiver.sig) · [Voice chain](sounds/VON/GRAY_Slider.acp)
+
+**Report and wiring.** Players heard gunshots and motors in both ears after choosing one ear. The return graphs supplied left and right signals, but their stereo buses marked only the main level as controlled. At installed catalogue revision `a4f1f68b0dc34b75b86d5152cf4469f6`, the river bus in `Sounds/Environment/Ambients2D/Environment_Ambients_2D_Everon.acp` (lines 1139–1201) marks its four channel inputs in `pu`. Slider speech marks both of its inputs. Return buses now mark level, left and right with `pu=13` and expose those three inputs plus the filter chain with `pi=15`.
+
+**Offline checks.** Across 91 return projects, 762 stereo buses have a mono input, the receiver chain and both ear controls. All 1,092 receiver filter instances matched the order, DSP parameters and control wires of the 12 live voice filters. Source banks, shaders, sound and mixer definitions matched the pre-change projects. A 720-case arithmetic check included mute, 200% dial and radio gains, 500% player gain and the hardware pad and trim. Single-ear and centered total power agreed within 0.00001. Another 43,200 combinations varied loudspeaker gain, pan and ear selection. Moving the common boost into the power input held both ear controls in 0–1 and preserved their amplitude within 0.00001. Peak power was 926.06 or less for a personal dial and 14,528.44 or less for the louder speaker cases, against a signal maximum of 16,384.
+
+**Open.** Compare isolated center, left and right recordings of rifle fire and a motor. Repeat in a network call, including silent PTT, a lost signal, a change of ear during the loop, a rack and simultaneous dials. Check levels against speech and measure the cost of a saturated return pool. Voice and events use separate native streams and each event holds the receiver settings sampled at launch.
+
+### Intercom voice delivery
+
+27 December 2026 · [Vehicle equipment](scripts/game/Radio/GRAY_VehicleComms.c) · [Private receiver](scripts/game/Radio/GRAY_SpeakerReceiver.c) · [Direct speech](scripts/game/modded/GRAY_SCR_VoNComponent_M.c)
+
+**Failure.** Crew reported silence on intercom and nearby. The previous gain function returned zero for all direct speech from a character with a powered headset. The [earlier vehicle trials](#installed-hardware-and-crew-circuits) exercised radio messages and station settings. A hierarchy-only terminal can receive a scripted ping even when native VoN cannot resolve its listener.
+
+**Installed build.** Reforger MCP inspection of game 1.9.0.42 at RVA `0x2a2ee0` shows nearby recipients collected before the keyed radio is resolved by ID and dial. The [radio delivery path](#live-speaker-routing) at `0x5f5630` follows the receiving item's parent slot to find an ordinary character. These are inferred native paths with indirect calls and analysis warnings. The script declarations provide no alternative ordinary listener registration.
+
+**Change and retest.** Keep the transmitter on the vehicle endpoint. Give each wearer a second private receiver slot beside the existing loudspeaker slot. Power the return only after checking the wearer, slot, replication parent and associated terminal. Bind callbacks to the current headset so the correct mixer and controls apply. Keep normal direct gain for crew and the absolute proximity block for spectators. Check two-way microphone delivery, nearby and distant direct speech, personal mute, ear selection, simultaneous speaker use, power loss, seat changes and cleanup. Include another vehicle on the same displayed channel. Test rack-only reception separately with competing handhelds powered off.
+
+**Offline regression.** An extracted-method replay with engine objects mocked passed 2,493 assertions. At 1 m the normal profile changed from zero to unity for a crew speaker. Direct gain matched an unconnected character from 0 to 100 m, with processing enabled and disabled. Spectator direct gain stayed zero. Checks also covered 256 combinations of valid and stale headset state, delayed insertion, retry, power, mute, retuning and loss of the slot. This replay cannot establish native speech delivery or perceived loudness.
+
 ### External radio speakers
 
 26 December 2026 · [Controls](VOICE-ROUTING.md#radio-loudspeakers) · [Server selection](scripts/game/Radio/GRAY_RadioSpeaker.c) · [Listener](scripts/game/Radio/GRAY_SpeakerReceiver.c)

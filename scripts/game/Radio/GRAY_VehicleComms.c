@@ -496,18 +496,21 @@ class GRAY_VehicleEndpoint : ScriptComponent
 	protected bool m_bResumeOnRepair;
 
 	// One state on each crew terminal. Bit 0 selects the physical set,
-	// 1..4 are level, 5..11 select speaker dial + 1 (zero off) and the
-	// top 20 hold a changed output in milliwatts (zero uses the preset).
+	// 1..5 are level, 6..12 select speaker dial + 1 (zero off). Keep
+	// transmitter power separate to preserve all 20 milliwatt bits.
 	[RplProp()]
 	protected int m_iPanel;
+	[RplProp()]
+	protected int m_iPanelPowerMW;
 
 	//------------------------------------------------------------------------------------------------
 	void SetPanel(int slot, int channel, int level, int mw)
 	{
-		int state = slot | (level << 1) | ((channel + 1) << 5) | (mw << 12);
-		if (m_iPanel == state)
+		int state = slot | (level << 1) | ((channel + 1) << 6);
+		if (m_iPanel == state && m_iPanelPowerMW == mw)
 			return;
 		m_iPanel = state;
+		m_iPanelPowerMW = mw;
 		Replication.BumpMe();
 	}
 
@@ -520,7 +523,7 @@ class GRAY_VehicleEndpoint : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	int PowerSetting()
 	{
-		return (m_iPanel >> 12) & 0xFFFFF;
+		return m_iPanelPowerMW;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -540,10 +543,10 @@ class GRAY_VehicleEndpoint : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	int SpeakerLevel(BaseTransceiver dial)
 	{
-		int dialNumber = (m_iPanel >> 5) & 127;
+		int dialNumber = (m_iPanel >> 6) & 127;
 		if (!m_bRack || !dialNumber || DialIndex(dial) != dialNumber - 1)
 			return -1;
-		return (m_iPanel >> 1) & 15;
+		return (m_iPanel >> 1) & 31;
 	}
 
 	protected GRAY_RackUnit m_RackUnit;
@@ -746,6 +749,11 @@ modded class SCR_PlayerController
 {
 	protected GRAY_VehicleStation m_GRAYStation;
 	protected BaseRadioComponent m_GRAYHeadset;
+	protected BaseRadioComponent m_GRAYWireReturn;
+	protected GRAY_SpeakerReceiver m_GRAYWireReceiver;
+	protected float m_fGRAYNextWire;
+	[RplProp(condition: RplCondition.OwnerOnly)]
+	protected RplId m_GRAYWireId = RplId.Invalid();
 	protected BaseRadioComponent m_GRAYRack;
 	protected BaseRadioComponent m_GRAYAuxRack;
 	protected UserActionContext m_GRAYExternalIC;
@@ -1033,6 +1041,95 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Native VoN resolves a receiving player through the item's storage
+	// slot. The vehicle endpoint stays outside inventory and owns PTT.
+	// Its receive-only return has neither a gadget nor a menu entry.
+	protected void GRAY_UpdateWire(IEntity body)
+	{
+		if (!m_GRAYHeadset)
+		{
+			if (m_GRAYWireReturn || m_GRAYWireId != RplId.Invalid())
+				GRAY_StopWire();
+			return;
+		}
+		if (!m_GRAYHeadset.IsPowered() || m_GRAYHeadset.GetTransceiver(0).IsMuted())
+		{
+			if (m_GRAYWireReturn && m_GRAYWireReturn.IsPowered())
+				m_GRAYWireReturn.SetPower(false);
+			return;
+		}
+
+		if (!m_GRAYWireReturn && m_GRAYWireId != RplId.Invalid())
+			GRAY_StopWire();
+		if (!m_GRAYWireReturn && !GRAY_CreateListener(body, m_GRAYWireReturn, m_GRAYWireReceiver, m_fGRAYNextWire, m_GRAYHeadset))
+			return;
+		bool starting = m_GRAYWireId == RplId.Invalid();
+		if (!m_GRAYWireReceiver || !m_GRAYWireReceiver.Seated(body, starting) || m_GRAYWireReceiver.RadioItem() != m_GRAYHeadset.GetOwner())
+		{
+			float now = GetGame().GetWorld().GetWorldTime();
+			if (starting && !m_GRAYWireReturn.IsPowered() && now < m_fGRAYNextWire)
+				return;
+			GRAY_VoiceLog.Warn("intercom.owner", "Headset return lost its private slot or crew station.", GetPlayerId());
+			GRAY_StopWire();
+			m_fGRAYNextWire = now + 3000;
+			return;
+		}
+		if (starting)
+		{
+			m_GRAYWireReceiver.EndInsert();
+			m_GRAYWireId = GRAY_SpeakerReceiver.DeviceId(m_GRAYWireReturn.GetOwner());
+			if (m_GRAYWireId == RplId.Invalid())
+			{
+				GRAY_StopWire();
+				return;
+			}
+			m_fGRAYNextWire = 0;
+			Replication.BumpMe();
+		}
+		GRAY_TuneListener(m_GRAYWireReturn.GetTransceiver(0), m_GRAYHeadset.GetEncryptionKey(), m_GRAYHeadset.GetTransceiver(0).GetFrequency());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_StopWire()
+	{
+		if (m_GRAYWireReceiver)
+			m_GRAYWireReceiver.EndInsert();
+		GRAY_Revoke(m_GRAYWireReturn);
+		m_GRAYWireReturn = null;
+		m_GRAYWireReceiver = null;
+		m_fGRAYNextWire = 0;
+		if (m_GRAYWireId != RplId.Invalid())
+		{
+			m_GRAYWireId = RplId.Invalid();
+			Replication.BumpMe();
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Mute is local to the wearer. Mirror it on the private native receiver
+	// before audio reaches OnReceive, which is too late to silence a stream.
+	void GRAY_SyncWire(IEntity body)
+	{
+		if (m_GRAYWireId == RplId.Invalid() || Replication.IsServer() || this != GetGame().GetPlayerController() || body != GetControlledEntity())
+			return;
+		IEntity device = GRAY_SpeakerReceiver.Resolve(m_GRAYWireId);
+		if (!device)
+			return;
+		GRAY_SpeakerReceiver bridge = GRAY_SpeakerReceiver.Cast(device.FindComponent(GRAY_SpeakerReceiver));
+		if (!bridge || bridge.Kind() != GRAY_SpeakerReceiver.HEADSET || !bridge.BelongsTo(body))
+			return;
+		if (device.GetParent() != body)
+			bridge.Attach(body);
+		BaseRadioComponent radio = BaseRadioComponent.Cast(device.FindComponent(BaseRadioComponent));
+		if (!radio || !radio.IsPowered())
+			return;
+		BaseTransceiver dial = radio.GetTransceiver(0);
+		bool muted = !bridge.Headset(body, dial.GetFrequency());
+		if (dial.IsMuted() != muted)
+			dial.SetMuteState(muted);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void GRAY_LeaveStation(IEntity body)
 	{
 		GetGame().GetCallqueue().Remove(GRAY_JoinStation);
@@ -1047,6 +1144,7 @@ modded class SCR_PlayerController
 				mic.GRAY_SetExternal(null, false);
 			}
 		}
+		GRAY_StopWire();
 		GRAY_Revoke(m_GRAYHeadset);
 		GRAY_DropRack(m_GRAYRack);
 		GRAY_DropRack(m_GRAYAuxRack);
@@ -1100,11 +1198,13 @@ modded class SCR_PlayerController
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (m_GRAYHeadset && (!headset || !GRAY_VehicleEndpoint.Maintain(m_GRAYHeadset, body, supplied)))
 		{
+			GRAY_StopWire();
 			GRAY_Revoke(m_GRAYHeadset);
 			m_GRAYHeadset = null;
 		}
 		if (supplied && headset && !m_GRAYHeadset && now >= m_GRAYRetry[0])
 		{
+			GRAY_StopWire();
 			m_GRAYHeadset = GRAY_IssueRadio(body, station.IntercomRadio, station.IntercomKey(), station.CrewFrequency(), station.IntercomRange, false);
 		}
 		if (m_GRAYHeadset && station.CommonLine())
@@ -1120,6 +1220,7 @@ modded class SCR_PlayerController
 				mic.GRAY_SetExternal(station, rack);
 			mic.GRAY_SetIntercom(m_GRAYHeadset && m_GRAYHeadset.IsPowered());
 		}
+		GRAY_UpdateWire(body);
 
 		SCR_Faction faction;
 		if (rack)

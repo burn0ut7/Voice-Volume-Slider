@@ -591,8 +591,17 @@ modded class SCR_PlayerController
 			s_RelayCatalog = new GRAY_EventCatalog();
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		route.Output.Speaker = GRAY_SpeakerReceiver.From(channel);
+		GRAY_RadioField field;
 		if (slider)
-			route.Output.Ear = slider.RadioEar(route.Channel);
+		{
+			route.Output.SetEar(slider.RadioEar(channel));
+			field = slider.GRAY_RelayField();
+		}
+		if (!route.Output.Receiver.Tune(field, id, channel, route.Output.Speaker, GetControlledEntity(), now))
+		{
+			route.Output.Tick(now, false);
+			return;
+		}
 		route.Output.ApplyBatch(s_RelayCatalog, a, b, c, d, GetControlledEntity(), now, receiveGain);
 	}
 
@@ -604,7 +613,7 @@ modded class SCR_PlayerController
 		for (int i = m_Heard.Count()-1; i >= 0; --i)
 		{
 			GRAY_HeardRadio route = m_Heard.GetElement(i);
-			bool active = listening && route.Audible();
+			bool active = listening && route.Audible() && !GRAY_IsVoiceBlocked(m_Heard.GetKey(i));
 			if (active && route.Output.Speaker)
 			{
 				float leftGain, rightGain;
@@ -613,11 +622,11 @@ modded class SCR_PlayerController
 			float level;
 			if (active)
 				level = RelayGain(route.Channel, m_Heard.GetKey(i));
-			if (level > 0 && route.Output.HasMotor())
+			if (level > 0)
 			{
 				Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 				if (slider)
-					route.Output.CheckMotorMix(level, slider.RadioEar(route.Channel));
+					route.Output.CheckMix(s_RelayCatalog, GetControlledEntity(), now, level, slider.RadioEar(route.Channel));
 			}
 			route.Output.Tick(now, active && level > 0);
 			if (!active || !route.Output.Playing())
@@ -652,8 +661,20 @@ modded class SCR_VoNComponent
 	//------------------------------------------------------------------------------------------------
 	override protected event void OnReceive(int playerId, bool isSenderEditor, BaseTransceiver receiver, int frequency, float quality)
 	{
-		super.OnReceive(playerId, isSenderEditor, receiver, frequency, quality);
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		// Native VoN needs a storage slot to find the listener. Present the
+		// corresponding vehicle dial to both the native HUD and our mixer.
+		if (pc && receiver && !isSenderEditor && frequency >= GRAY_VehicleEndpoint.BASE && frequency < GRAY_VehicleEndpoint.BASE + GRAY_VehicleEndpoint.CHANNELS)
+		{
+			GRAY_SpeakerReceiver bridge = GRAY_SpeakerReceiver.From(receiver);
+			if (bridge && bridge.Kind() == GRAY_SpeakerReceiver.HEADSET)
+			{
+				receiver = bridge.Headset(pc.GetControlledEntity(), frequency);
+				if (!receiver || playerId == pc.GetPlayerId())
+					return;
+			}
+		}
+		super.OnReceive(playerId, isSenderEditor, receiver, frequency, quality);
 		if (pc && receiver && !isSenderEditor)
 			pc.RelayReceive(playerId, receiver, frequency, quality);
 	}
