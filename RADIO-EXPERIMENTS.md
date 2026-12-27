@@ -18,7 +18,11 @@ Dated measurements and comparisons for the radio simulation. Settings and result
 
 **Active route.** A motor and a rifle transient started together. Switching left then right removed the transient and preserved the motor's original 950 ms deadline through both changes. It expired on the next check past that deadline.
 
-**Open.** Repeat in a network call, including silent PTT, a lost signal, a change of ear during the loop, a rack and simultaneous dials. Check levels against speech and measure the cost of a saturated return pool. Voice and events use separate native streams and each event holds the receiver settings sampled at launch.
+**Two clients.** Seven native scripted transmissions exercised a private handheld, a listen-only receiver with both ear selections, source power loss, retuning, a listener dial at zero and restored stereo. The listening client's rifle and motor measured −41.61/−96.68 dBFS on left, −96.69/−40.73 on right and −44.52 on both channels after centering. All three rejection cases stayed near −97 dBFS. The monitor used the stock voice response on all 18 filter controls, with unity gain. The test started at scripted radio transmission and did not require microphone capture.
+
+**Tail lifetime.** The engine reports `IsSoundPlayed` when playback has finished. The earlier cleanup could end live returns after 250 ms. With a known-length sample in a real return slot, the corrected tick kept it at 444 ms, removed a muted copy immediately and released the remaining slot at the first check after completion.
+
+**Open.** Repeat with microphone PTT, a lost signal, a change of ear during the loop, a rack and simultaneous dials. Check levels against speech and measure the cost of a saturated return pool. Voice and events use separate native streams and each event holds the receiver settings sampled at launch.
 
 ### Spectator speech and monitored radios
 
@@ -38,6 +42,10 @@ Dated measurements and comparisons for the radio simulation. Settings and result
 
 **Lobby integration.** With the Arland example running in preview, the local fallback read clean 1 / FX 0. Inserting a listen-only receiver in the production spectator storage changed it to 0 / 1 before voice activity. Removing it restored 1 / 0. The group receive handler selected the priority icon on a priority row. A faction presentation event selected the white frequency icon on that same row and returned to idle on expiry. The unassigned faction dial was muted. This check did not transmit from a second client.
 
+**Combined voice level.** The native Voice Chat widget kept its 1% steps and showed 200%. With cloned containers, 24 changes reached the stock handler exactly once each and retained valid native levels. The extra gain applies to four speech controls. A 200% selection added 6.02 dB, 200% with a 200% channel added 12.04 dB, and mute returned to the −96.68 dBFS noise floor. Restart persistence with a live profile remains unverified.
+
+**Spectator receiver variant.** A mode can use its own listener prefab to delay new radio streams. A finite-source comparison of a 210 ms prebuffer measured 203–213 ms added startup time without a level change. The normal radio event also has a proximity send. A near speaker at full direct gain leaked through a muted receiver at about −49 dBFS. Omitting this send on the spectator receiver alone reduced both channels to about −97 dBFS. Independent direct speech was preserved. The ordinary character still requires the parallel send. Only the integrating spectator prefab changes the sound event. The spectator mixer keeps dial and caller gain for 500 ms to cover the queued samples, while players in the field retain 250 ms.
+
 ### Intercom voice delivery
 
 27 December 2026 · [Vehicle equipment](scripts/game/Radio/GRAY_VehicleComms.c) · [Private receiver](scripts/game/Radio/GRAY_SpeakerReceiver.c) · [Direct speech](scripts/game/modded/GRAY_SCR_VoNComponent_M.c)
@@ -52,7 +60,9 @@ Dated measurements and comparisons for the radio simulation. Settings and result
 
 **Workbench and network.** With Slider and Lobby loaded on the non-Lobby SliderDistance world, the solo M1025 driver selected the production intercom transmitter, retained direct gain 1 at 1 m and received a scripted ping. A separate dedicated run connected two diagnostic clients. Both occupied crew stations, mapped a powered private headset to the correct terminal and received the same scripted transmission (recipient mask 3). Power-off and mute each closed only the first return. Power-on and unmute restored it. Both retained unity direct gain throughout and released the receiver slots on exit. The test vehicle was removed. This verifies the device, recipient and gain paths. It did not send microphone samples or record a bystander.
 
-**Test environment.** The combined project in embedded localhost rejected its standalone client on a script protocol checksum mismatch despite matching Game module checksums. The dedicated server and two diagnostic peers connected normally with the protocol checks in place. No addon-free baseline was captured.
+**Crew and bystander playback.** A second dedicated test used nine stages and reversed the crew roles. Each sending client resolved the production intercom transmitter. Scripted transmissions reached the authorized headset and the client mapped the private item to its terminal. The fixture substituted a fixed phrase for the network stream using the remote body's live gain marker. With direct isolated out, the listener measured −36.75 dBFS on the first headset play and −96.69 dBFS with the headset off. Restoring the direct path made the same speaker audible with the headset still off. A dismounted listener heard the direct event at 4.78 m and 4.89 m, with silence at 118.91 m. Reboarding restored the headset level. This exercises the routes and sample output separately from live microphone transport.
+
+**Test environment.** The combined project in embedded localhost rejected its standalone client on a script protocol checksum mismatch despite matching Game module checksums. The dedicated server and two diagnostic peers connected normally with the protocol checks in place. Offline server registration logged identity errors. The two clients logged no script errors. No addon-free baseline was captured.
 
 ### External radio speakers
 

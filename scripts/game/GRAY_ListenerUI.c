@@ -17,10 +17,118 @@ modded class SCR_SliderComponent
 	}
 }
 
-// Stock Audio exposes one Voice Chat control. Add independent listener gains
-// alongside it without changing the engine binding or microphone volume.
+// Use the game's own settings lifecycle for the part above the native ceiling.
+// A missing module, muted voice or a reduced native setting always wins.
+class GRAY_VoiceBoost : ModuleGameSettings
+{
+	[Attribute(defvalue: "1", uiwidget: UIWidgets.Slider, params: "1 2 0.01")]
+	float ExtraGain;
+
+	static BaseContainer Module()
+	{
+		UserSettings settings = GetGame().GetGameUserSettings();
+		if (!settings)
+			return null;
+		return settings.GetModule("GRAY_VoiceBoost");
+	}
+
+	static float Factor(float value, float ceiling)
+	{
+		if (ceiling <= 0 || value <= ceiling)
+			return 1;
+		return Math.Clamp(value / ceiling, 1, 2);
+	}
+
+	static float Current()
+	{
+		UserSettings settings = GetGame().GetEngineUserSettings();
+		if (!settings)
+			return 1;
+		return Read(settings.GetModule("AudioSettings"), Module());
+	}
+
+	static float Read(BaseContainer audio, BaseContainer extra)
+	{
+		float gain;
+		if (!extra || !extra.Get("ExtraGain", gain) || gain <= 1)
+			return 1;
+
+		float value, low, high, step;
+		if (!audio || !audio.Get("VolumeVoiceChat", value))
+			return 1;
+		int item = audio.GetVarIndex("VolumeVoiceChat");
+		if (item < 0 || audio.GetLimits(item, low, high, step) != 3 || low != 0 || high <= 0 || step <= 0 || !float.AlmostEqual(value, high))
+			return 1;
+		return Math.Clamp(gain, 1, 2);
+	}
+}
+
+// Retain stock VOIP limits and step size for the native half of the row.
+// SetValue refreshes the display. Only GetOnChangedFinal commits a drag.
+class GRAY_VoiceBinding : SCR_SettingBindingEngine
+{
+	protected BaseContainer m_Boost;
+
+	// Keep the engine binding's constructor signature. Its base constructors
+	// populate m_Setting and m_iItem before the control loads.
+	void GRAY_VoiceBinding(string module, string name, string widgetName, string subModule = string.Empty)
+	{
+	}
+
+	override protected SCR_SliderComponent InitSlider(SCR_WLibComponentBase comp, bool addEntryChangedEventHandler)
+	{
+		SCR_SliderComponent slider = super.InitSlider(comp, addEntryChangedEventHandler);
+		m_Boost = null;
+		if (slider && m_bHasLimits && m_fMin == 0 && m_fMax > 0 && m_fStep > 0
+			&& float.AlmostEqual(m_fMax * slider.GetShownValueMultiplier(), 100)
+			&& GRAY_Features.Enabled(GRAY_Features.VOLUME_CONTROLS))
+			m_Boost = GRAY_VoiceBoost.Module();
+		if (!m_Boost)
+			return slider;
+
+		slider.SetMax(2 * m_fMax);
+		float gain = GRAY_VoiceBoost.Read(m_Setting, m_Boost);
+		if (gain > 1)
+			slider.SetValue(gain * m_fMax, false);
+		return slider;
+	}
+
+	override protected void OnSliderChanged(SCR_WLibComponentBase comp, float value)
+	{
+		if (m_Boost && GRAY_Features.Enabled(GRAY_Features.VOLUME_CONTROLS))
+		{
+			float previous;
+			float gain = GRAY_VoiceBoost.Factor(value, m_fMax);
+			if (m_Boost.Get("ExtraGain", previous) && !float.AlmostEqual(previous, gain))
+				m_Boost.Set("ExtraGain", gain);
+		}
+		// The base handler notifies the game and analytics after both values agree.
+		if (m_bHasLimits)
+			value = Math.Clamp(value, m_fMin, m_fMax);
+		super.OnSliderChanged(comp, value);
+	}
+}
+
 modded class SCR_AudioSettingsSubMenu
 {
+	// Stock OnTabCreate builds the binding list and calls LoadSettings before
+	// subscribing any controls. Leave custom bindings and other audio rows alone.
+	override protected void LoadSettings(bool forceLoadSettings = false, bool addEntryChangedEventHandler = true)
+	{
+		if (GRAY_Features.Enabled(GRAY_Features.VOLUME_CONTROLS) && GRAY_VoiceBoost.Module())
+		{
+			foreach (int index, SCR_SettingsBindingBase binding : m_aSettingsBindings)
+			{
+				if (binding.Type() == SCR_SettingBindingEngine && binding.GetWidgetName() == "VOIP")
+				{
+					m_aSettingsBindings[index] = new GRAY_VoiceBinding("AudioSettings", "VolumeVoiceChat", "VOIP");
+					break;
+				}
+			}
+		}
+		super.LoadSettings(forceLoadSettings, addEntryChangedEventHandler);
+	}
+
 	override void OnTabCreate(Widget menuRoot, ResourceName buttonsLayout, int index)
 	{
 		super.OnTabCreate(menuRoot, buttonsLayout, index);

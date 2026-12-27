@@ -658,7 +658,10 @@ class GRAY_EventReturn
 			int key = m_Active.GetKey(p);
 			if (key == MOTOR_KEY)
 				continue;
-			if (!audible || now > m_Started.Get(key) + 8000 || (now > m_Started.Get(key) + 250 && !AudioSystem.IsSoundPlayed(m_Active.Get(key))))
+			// IsSoundPlayed means playback has finished, including an expired handle.
+			// A live gunshot can still have a long audible tail after 250 ms.
+			float elapsed = now - m_Started.Get(key);
+			if (!audible || elapsed > 8000 || (elapsed > 250 && AudioSystem.IsSoundPlayed(m_Active.Get(key))))
 				Drop(key);
 		}
 	}

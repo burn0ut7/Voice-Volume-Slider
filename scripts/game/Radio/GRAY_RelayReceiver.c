@@ -22,19 +22,32 @@ class GRAY_RelayReceiver
 	// or open the shared radio. Sample only on delivered batches.
 	bool Tune(GRAY_RadioField field, int sender, BaseTransceiver dial, GRAY_SpeakerReceiver speaker, IEntity body, float now)
 	{
-		int frequency = dial.GetFrequency();
-		if (field)
+		// Voice restores the stock radio EQ whenever the field is disabled,
+		// including a spectator's listen-only dial. Keep this receiver isolated
+		// from the clean spectator chat and from the live voice controls.
+		if (!field)
 		{
-			GRAY_FieldLink live = field.Heard();
-			if (live && live.Dial == dial && live.KHz == frequency && now - live.Last < GRAY_RadioField.RELEASE_MS)
+			if (m_Link || !m_Local)
 			{
-				float share;
-				field.LostBy(sender, dial, frequency, now, share);
-				if (GRAY_RadioCapture.Suppressed(share))
-					return false;
-				if (live.Sender == sender || (field.Collision && share < 1))
-					return Capture(field.Response, share);
+				m_Link = null;
+				m_fTick = 0;
+				m_Local = new GRAY_RadioResponse();
+				m_Local.Start(GRAY_RadioTimbre.STOCK, false);
+				m_Local.Voice = 1;
 			}
+			return Capture(m_Local, 1);
+		}
+
+		int frequency = dial.GetFrequency();
+		GRAY_FieldLink live = field.Heard();
+		if (live && live.Dial == dial && live.KHz == frequency && now - live.Last < GRAY_RadioField.RELEASE_MS)
+		{
+			float share;
+			field.LostBy(sender, dial, frequency, now, share);
+			if (GRAY_RadioCapture.Suppressed(share))
+				return false;
+			if (live.Sender == sender || (field.Collision && share < 1))
+				return Capture(field.Response, share);
 		}
 
 		if (!m_Link || m_Link.Dial != dial || m_Link.KHz != frequency)
@@ -48,14 +61,9 @@ class GRAY_RelayReceiver
 			m_Local = new GRAY_RadioResponse();
 			m_fTick = 0;
 		}
-		if (field)
-			field.SampleReturn(m_Link, body, now);
-		else
-			m_Link.RxFit = GRAY_RadioKit.Read(dial, m_Link.RxModel, m_Link.RxRack);
+		field.SampleReturn(m_Link, body, now);
 
-		int chain = GRAY_RadioResponse.PreferredChain();
-		if (field)
-			chain = field.VoiceChain();
+		int chain = field.VoiceChain();
 		bool digital = m_Link.DigitalVoice(GRAY_ListenerSettings.Get().FieldRadio == 2);
 		int profile = GRAY_RadioHardware.VoiceFamily(m_Link.RxModel);
 		bool start = m_fTick <= 0 || now - m_fTick >= 950 || m_Local.Digital != digital || m_Local.Chain != chain || m_Local.Profile != profile;
@@ -71,7 +79,7 @@ class GRAY_RelayReceiver
 		m_Local.RxModel = m_Link.RxModel;
 		m_Local.TxProfile = GRAY_RadioHardware.VoiceFamily(m_Link.TxModel);
 		float quality = 1;
-		if (field && m_Link.Ready)
+		if (m_Link.Ready)
 			quality = m_Link.Quality(digital, GRAY_LinkReport.ALONE, m_Local.Circuit.Parts, m_Local.Open);
 		// Each event is finite. A first event may arrive long after key-down.
 		// Prime once so it does not freeze at the first 25 ms of the attack.

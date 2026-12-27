@@ -67,14 +67,15 @@ class Gray_VoiceSlider : ScriptComponent
 	protected float m_NextToneCheck;
 	protected float m_NextRouteCheck;
 	protected float m_OrdinaryUntil;
-	protected int m_DirectMaster = -1;
-	protected int m_RadioMaster = -1;
-	protected int m_SpectatorMaster = -1;
-	protected int m_UnmarkedMaster = -1;
+	protected float m_DirectMaster = -1;
+	protected float m_RadioMaster = -1;
+	protected float m_SpectatorMaster = -1;
+	protected float m_UnmarkedMaster = -1;
 	protected bool m_UnmarkedSpectator;
 	protected SCR_InventoryStorageManagerComponent m_ObserverInventory;
 	protected bool m_ObserverGearChanged;
 	protected int m_DirectFailures;
+	protected float m_fVoiceBoost;
 	protected ref map<int, ref GRAY_Incoming> m_Callers;
 	protected ref GRAY_RadioDuplex m_Duplex;
 	protected SCR_VONController m_KeyControl;
@@ -130,7 +131,7 @@ class Gray_VoiceSlider : ScriptComponent
 		return m_Duplex && m_Duplex.BlocksDial(dial);
 	}
 
-	protected void TrackCaller(int sender, BaseTransceiver dial, float now)
+	protected void TrackCaller(int sender, BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS)
 	{
 		if (sender <= 0)
 			return;
@@ -140,7 +141,7 @@ class Gray_VoiceSlider : ScriptComponent
 			call = new GRAY_Incoming();
 			m_Callers.Set(sender, call);
 		}
-		call.Packet(dial, now);
+		call.Packet(dial, now, grace);
 	}
 
 	// Native delivery has already happened. Keep even a rejected packet in
@@ -305,7 +306,7 @@ class Gray_VoiceSlider : ScriptComponent
 		PlayerController controller = GetGame().GetPlayerController();
 		if (!controller || controller != GetOwner() || !controller.GetControlledEntity())
 		{
-			if (m_Listener || !m_Dials.IsEmpty() || m_Applied != 10 || m_AppliedEar != GRAY_EarRouting.CENTER || !m_Speakers.IsEmpty())
+			if (m_fVoiceBoost > 0 || m_Listener || !m_Dials.IsEmpty() || m_Applied != 10 || m_AppliedEar != GRAY_EarRouting.CENTER || !m_Speakers.IsEmpty())
 				ReleaseMix();
 			return;
 		}
@@ -315,6 +316,8 @@ class Gray_VoiceSlider : ScriptComponent
 		{
 			ReleaseMix();
 			m_Listener = body;
+			RefreshVoiceBoost();
+			GetGame().OnUserSettingsChangedInvoker().Insert(RefreshVoiceBoost);
 			m_Applied = -1;
 			m_NextMix = 0;
 		}
@@ -668,6 +671,12 @@ class Gray_VoiceSlider : ScriptComponent
 
 		float now = GetGame().GetWorld().GetWorldTime();
 		m_LastDial = DialMix(dial);
+		// A spectator receiver may queue the first few voice frames. Keep
+		// ear and per-caller gain together through that extra playout time.
+		// This does not extend delivery, PTT or the RF carrier.
+		int grace = GRAY_RadioDuplex.MIX_MS;
+		if (GRAY_SpectatorVoice.Active(m_Listener))
+			grace += GRAY_RadioDuplex.MIX_MS;
 		// Marked streams choose their own effect before OnReceive. Unmarked
 		// audio keeps the last known route through pauses and queued audio.
 		GRAY_SpeakerGain source = m_Speakers.Get(sender);
@@ -679,10 +688,10 @@ class Gray_VoiceSlider : ScriptComponent
 				m_LastDial.ObserveSpectator(sender, now, now < m_OrdinaryUntil, m_Speakers.Contains(sender));
 		}
 		else
-			m_OrdinaryUntil = now + GRAY_RadioDuplex.MIX_MS;
+			m_OrdinaryUntil = now + grace;
 		m_LastDial.Frequency = dial.GetFrequency();
-		m_LastDial.Until = now + GRAY_RadioDuplex.MIX_MS;
-		TrackCaller(sender, dial, now);
+		m_LastDial.Until = now + grace;
+		TrackCaller(sender, dial, now, grace);
 		UpdateRadio(now);
 	}
 
@@ -880,9 +889,9 @@ class Gray_VoiceSlider : ScriptComponent
 		if (!GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING))
 			ear = GRAY_EarRouting.CENTER;
 		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
-		int radio = settings.RadioPercent();
-		int spectator = settings.SpectatorPercent();
-		int unmarked = radio;
+		float radio = Boosted(settings.RadioPercent());
+		float spectator = Boosted(settings.SpectatorPercent());
+		float unmarked = radio;
 		if (m_UnmarkedSpectator)
 			unmarked = spectator;
 		if (silentRemote && !openRemote)
@@ -928,7 +937,7 @@ class Gray_VoiceSlider : ScriptComponent
 
 	// The speech graph multiplies samples by amplitude. In a matched playback
 	// a raw value of 0.5 gave -6.09 dB on radio and -6.04 dB on direct.
-	protected void SetSpeechMaster(string variable, int percent, inout int applied)
+	protected void SetSpeechMaster(string variable, float percent, inout float applied)
 	{
 		if (applied == percent)
 			return;
@@ -940,9 +949,23 @@ class Gray_VoiceSlider : ScriptComponent
 			GRAY_VoiceLog.Warn("audio.master", variable + " is unavailable.");
 	}
 
+	protected void RefreshVoiceBoost()
+	{
+		m_fVoiceBoost = GRAY_VoiceBoost.Current();
+	}
+
+	// Apply only the excess, once, on the same speech paths as the native row.
+	// Raw listener preferences remain independent of the combined voice setting.
+	protected float Boosted(float percent)
+	{
+		if (m_fVoiceBoost <= 1 || !GRAY_Features.Enabled(GRAY_Features.VOLUME_CONTROLS))
+			return percent;
+		return percent * m_fVoiceBoost;
+	}
+
 	protected void UpdateDirectMaster()
 	{
-		int direct = GRAY_ListenerSettings.Get().DirectPercent();
+		float direct = Boosted(GRAY_ListenerSettings.Get().DirectPercent());
 		if (direct == m_DirectMaster)
 			return;
 		float gain = direct * 0.01;
@@ -1160,8 +1183,11 @@ class Gray_VoiceSlider : ScriptComponent
 		m_Speakers.Clear();
 		m_NextRouteCheck = 0;
 		m_OrdinaryUntil = 0;
-		if (m_Listener)
+		// A deleted listener can clear its weak reference before teardown.
+		if (m_fVoiceBoost > 0)
 		{
+			GetGame().OnUserSettingsChangedInvoker().Remove(RefreshVoiceBoost);
+			m_fVoiceBoost = 0;
 			SetCleanRadio(false);
 			SetRadioTones(false, 0);
 			if (GetOwner())
