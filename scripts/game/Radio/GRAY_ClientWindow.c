@@ -7,14 +7,20 @@ class GRAY_ClientWindow
 		+ "worst_frame_ms,worst_frame_mod_ms,slow_frames,slow_mod_frames,mod_ms,peak_mod_ms,receiver_ms,mix_ms,readout_ms,"
 		+ "most_callers,terrain_paths,width,height,detail,"
 		+ "full_duplex,keyed_frames,blocked_callbacks,concurrent_callbacks,contested_frames,anonymous_frames,held_frames,shared_unmarked_frames,peak_interferers,"
-		+ "radio_callbacks,overflow_callbacks,fallback_ticks,callback_ms,rtt_us,loss_ppm";
+		+ "radio_callbacks,overdue_callbacks,fallback_ticks,callback_ms,"
+		+ "peak_frame_ms,peak_callback_ms,peak_receiver_ms,peak_mix_ms,peak_readout_ms,rtt_us,loss_ppm";
 	// Three identifiers and the last two connection measurements come from the host.
-	static const int FIELDS = 33;
+	static const int FIELDS = 38;
 	// A frame under 20 per second.
 	static const int SLOW_MS = 50;
 	protected static ref GRAY_ClientWindow s_Window;
 	int ReceiverMs, MixMs, ReadoutMs;
+	// Keep a breakdown of the same frame as peak_mod_ms. Adding separate
+	// maxima would overstate the work on the worst frame.
+	protected int m_iPeakFrame, m_iPeakInput, m_iPeakReceiver, m_iPeakMix, m_iPeakReadout;
+	protected int m_iStartInput, m_iStartReceiver, m_iStartMix, m_iStartReadout;
 	protected BaseWorld m_World;
+	protected Gray_VoiceSlider m_Listener;
 	protected int m_iStart;
 	protected int m_iLast;
 	protected int m_iWork;
@@ -25,8 +31,8 @@ class GRAY_ClientWindow
 	protected int m_iWorkMs, m_iPeakWork;
 	protected int m_iCallers, m_iPaths;
 	protected GRAY_RadioField m_LastField;
-	protected int m_iScans, m_iLastPackets, m_iLastOverflow, m_iLastFallback;
-	protected int m_iPackets, m_iOverflow, m_iFallback;
+	protected int m_iScans, m_iLastPackets, m_iLastOverdue, m_iLastFallback;
+	protected int m_iPackets, m_iOverdue, m_iFallback;
 	protected int m_iKeyed, m_iBlocks, m_iConcurrent, m_iContested, m_iAnonymous, m_iHeld, m_iShared, m_iPeakRivals;
 	protected int m_iLastBlocks = -1;
 	protected int m_iLastConcurrent = -1;
@@ -47,11 +53,19 @@ class GRAY_ClientWindow
 		m_iCallbackMs += spent;
 		m_iWork += spent;
 		m_iWorkMs += spent;
-		m_iPeakWork = Math.Max(m_iPeakWork, m_iWork);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Null unless the server is recording. Called once per frame by the local player's slider.
+	// Respawning can leave the same controller in the same world without
+	// a receiver for seconds. Never report the gap as one long game frame.
+	static void Release(Gray_VoiceSlider slider)
+	{
+		if (s_Window && s_Window.m_Listener == slider)
+			s_Window = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Null unless the server is recording. Called every frame while recording.
 	static GRAY_ClientWindow Frame(Gray_VoiceSlider slider)
 	{
 		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
@@ -67,10 +81,11 @@ class GRAY_ClientWindow
 		if (!pc || pc != slider.GetOwner())
 			return null;
 		int tick = System.GetTickCount();
-		if (!s_Window || s_Window.m_World != mode.GetWorld())
+		if (!s_Window || s_Window.m_World != mode.GetWorld() || s_Window.m_Listener != slider)
 		{
 			s_Window = new GRAY_ClientWindow();
 			s_Window.m_World = mode.GetWorld();
+			s_Window.m_Listener = slider;
 			// Spread players across the interval.
 			s_Window.m_iStart = tick - (pc.GetPlayerId() * 977) % (seconds * 500);
 			s_Window.m_iLast = tick;
@@ -98,7 +113,6 @@ class GRAY_ClientWindow
 	{
 		m_iWork = ms;
 		m_iWorkMs += ms;
-		m_iPeakWork = Math.Max(m_iPeakWork, ms);
 		if (policy)
 		{
 			if (policy.Transmitting)
@@ -128,21 +142,21 @@ class GRAY_ClientWindow
 			return;
 		}
 
-		int packets, overflow;
-		field.CallbackTotals(packets, overflow);
+		int packets, overdue;
+		field.CallbackTotals(packets, overdue);
 		// A new listener, respawn or diagnostic restart starts fresh counters.
 		// Never include work from before this recorder attached.
 		if (field == m_LastField)
 		{
 			m_iPaths += field.Scans - m_iScans;
 			m_iPackets += packets - m_iLastPackets;
-			m_iOverflow += overflow - m_iLastOverflow;
+			m_iOverdue += overdue - m_iLastOverdue;
 			m_iFallback += field.Fallback - m_iLastFallback;
 		}
 		m_LastField = field;
 		m_iScans = field.Scans;
 		m_iLastPackets = packets;
-		m_iLastOverflow = overflow;
+		m_iLastOverdue = overdue;
 		m_iLastFallback = field.Fallback;
 		if (m_bCall)
 			m_iCallers = Math.Max(m_iCallers, field.Meter.Active);
@@ -164,6 +178,19 @@ class GRAY_ClientWindow
 			m_iQuietFrames++;
 			m_iQuietMs += ms;
 		}
+		if (m_iWork > m_iPeakWork)
+		{
+			m_iPeakWork = m_iWork;
+			m_iPeakFrame = ms;
+			m_iPeakInput = m_iCallbackMs - m_iStartInput;
+			m_iPeakReceiver = ReceiverMs - m_iStartReceiver;
+			m_iPeakMix = MixMs - m_iStartMix;
+			m_iPeakReadout = ReadoutMs - m_iStartReadout;
+		}
+		m_iStartInput = m_iCallbackMs;
+		m_iStartReceiver = ReceiverMs;
+		m_iStartMix = MixMs;
+		m_iStartReadout = ReadoutMs;
 		if (ms > m_iWorst)
 		{
 			m_iWorst = ms;
@@ -195,7 +222,8 @@ class GRAY_ClientWindow
 			m_iWorst, m_iWorstWork, m_iSlow, m_iSlowWork, m_iWorkMs, m_iPeakWork, ReceiverMs, MixMs, ReadoutMs,
 			m_iCallers, m_iPaths, width, height, GRAY_RadioField.PathDetail(),
 			duplex, m_iKeyed, m_iBlocks, m_iConcurrent, m_iContested, m_iAnonymous, m_iHeld, m_iShared, m_iPeakRivals,
-			m_iPackets, m_iOverflow, m_iFallback, m_iCallbackMs
+			m_iPackets, m_iOverdue, m_iFallback, m_iCallbackMs,
+			m_iPeakFrame, m_iPeakInput, m_iPeakReceiver, m_iPeakMix, m_iPeakReadout
 		};
 		if (pc)
 			pc.GRAY_SendClientWindow(values);
@@ -211,13 +239,22 @@ class GRAY_ClientWindow
 		m_iSlowWork = 0;
 		m_iWorkMs = 0;
 		m_iPeakWork = 0;
+		m_iPeakFrame = 0;
+		m_iPeakInput = 0;
+		m_iPeakReceiver = 0;
+		m_iPeakMix = 0;
+		m_iPeakReadout = 0;
+		m_iStartInput = 0;
+		m_iStartReceiver = 0;
+		m_iStartMix = 0;
+		m_iStartReadout = 0;
 		ReceiverMs = 0;
 		MixMs = 0;
 		ReadoutMs = 0;
 		m_iCallers = 0;
 		m_iPaths = 0;
 		m_iPackets = 0;
-		m_iOverflow = 0;
+		m_iOverdue = 0;
 		m_iFallback = 0;
 		m_iCallbackMs = 0;
 		m_iKeyed = 0;

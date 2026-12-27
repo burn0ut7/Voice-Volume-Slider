@@ -1,5 +1,4 @@
-// The one number that matters while testing: how well this listener hears the call,
-// from 0 to 1. Every client can show it, so it stays outside the diagnostic build.
+// Local diagnostic readout. A single listener owns this canvas until changing bodies.
 // See RADIO-PROPAGATION.md#signal-readout.
 class GRAY_RadioReadout
 {
@@ -23,6 +22,9 @@ class GRAY_RadioReadout
 	protected ref array<ref CanvasWidgetCommand> m_aCommands = {};
 	protected float m_fNext;
 	protected bool m_bFailed;
+	protected bool m_bWaiting;
+	protected int m_iTxKHz;
+	protected bool m_bTxFull;
 	// The current or last call.
 	protected float m_fHeard = -1000000;
 	protected int m_iSender;
@@ -51,6 +53,8 @@ class GRAY_RadioReadout
 		m_Canvas = null;
 		m_aCommands.Clear();
 		m_fNext = 0;
+		m_bWaiting = false;
+		m_iTxKHz = 0;
 		Summary = "";
 	}
 
@@ -99,15 +103,15 @@ class GRAY_RadioReadout
 		if (m_bFailed)
 			return;
 		bool live = now - m_fHeard < 150;
-		// A strike is shorter than the redraw, so catch it on every frame and hold it.
-		if (live && field && field.Heard())
-			Strike(field.Heard(), now);
-		if (now < m_fNext && now > m_fNext - 1000)
-			return;
-		m_fNext = now + 200;
+		// Keep brief strikes from each receiver update until the next draw.
 		GRAY_FieldLink heard;
 		if (live && field)
 			heard = field.Heard();
+		if (heard)
+			Strike(heard, now);
+		if (now < m_fNext && now > m_fNext - 1000)
+			return;
+		m_fNext = now + 200;
 		if (heard)
 		{
 			m_bMeasured = true;
@@ -317,20 +321,37 @@ class GRAY_RadioReadout
 	//------------------------------------------------------------------------------------------------
 	protected void Draw(GRAY_RadioField field, GRAY_FieldLink heard, bool simulated, bool live, float now, GRAY_RadioDuplex duplex)
 	{
+		// The canvas retains its commands. Rebuild a stationary banner
+		// only when the visible state changes or the widget is replaced.
+		bool transmitting = !live && duplex && duplex.Transmitting && duplex.Key;
+		bool waiting = !transmitting && now - m_fHeard > HOLD_MS;
+		int tx;
+		if (transmitting)
+		{
+			tx = duplex.Key.GetFrequency();
+			if (m_Canvas && tx > 0 && m_iTxKHz == tx && m_bTxFull == duplex.Full)
+				return;
+		}
+		else if (m_Canvas && m_bWaiting && waiting)
+			return;
+
 		if (!Begin())
 			return;
-		if (!live && duplex && duplex.Transmitting && duplex.Key)
+		m_bWaiting = waiting;
+		m_iTxKHz = tx;
+		if (transmitting)
 		{
+			m_bTxFull = duplex.Full;
 			string policy = "Half duplex    Same set muted";
 			if (duplex.Full)
 				policy = "Full duplex    RX allowed";
-			Summary = string.Format("TX    %1 MHz    %2", (duplex.Key.GetFrequency() * 0.001).ToString(-1, 3), policy);
+			Summary = string.Format("TX    %1 MHz    %2", (tx * 0.001).ToString(-1, 3), policy);
 			Box(0, 0, WIDTH, 34, BACK);
 			Text(16, 8, Summary, WHITE, 17);
 			m_Canvas.SetDrawCommands(m_aCommands);
 			return;
 		}
-		if (now - m_fHeard > HOLD_MS)
+		if (waiting)
 		{
 			Summary = "Waiting";
 			Box(0, 0, WIDTH, 34, BACK);
@@ -369,13 +390,17 @@ class GRAY_RadioReadout
 		{
 			foreach (GRAY_FieldLink row : field.Links)
 			{
-				if (row == heard || now - row.Last >= 150 || others.Count() >= 2)
+				if (others.Count() >= 2)
+					break;
+				if (row == heard || now - row.Last >= GRAY_RadioField.ROUTE_MS || (!heard && row.Sender == m_iSender))
 					continue;
-				string line = Name(row.Sender) + "    measuring";
+				string line = Name(row.Sender);
 				if (row.Ready)
-					line = Name(row.Sender) + "    " + row.Quality(row.DigitalVoice(field.Response.Digital)).ToString(-1, 2) + "    " + Math.Round(row.SignalDbm()).ToString() + " dBm";
-				if (heard || row.Sender != m_iSender)
-					others.Insert("Also sending:  " + line);
+					line += "    " + row.Quality(row.DigitalVoice(field.Response.Digital)).ToString(-1, 2)
+						+ "    " + Math.Round(row.SignalDbm()).ToString() + " dBm";
+				else
+					line += "    measuring";
+				others.Insert("Also sending:  " + line);
 			}
 		}
 		int lines;

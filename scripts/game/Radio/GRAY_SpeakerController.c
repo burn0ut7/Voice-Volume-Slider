@@ -311,9 +311,7 @@ modded class SCR_PlayerController
 	// controller's owner-only ID once, including on a listen server.
 	BaseTransceiver GRAY_SyncListener(IEntity body)
 	{
-		if (!body || this != GetGame().GetPlayerController())
-			return null;
-		if (m_GRAYListenerId == RplId.Invalid())
+		if (m_GRAYListenerId == RplId.Invalid() || !body || this != GetGame().GetPlayerController())
 			return null;
 		if (m_GRAYProxyId != m_GRAYListenerId || !m_GRAYProxyDial || !m_GRAYProxyDial.GetRadio())
 		{

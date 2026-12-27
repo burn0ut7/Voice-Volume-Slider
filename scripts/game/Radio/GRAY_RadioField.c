@@ -73,7 +73,7 @@ class GRAY_FieldLink
 	int KHz;
 	BaseTransceiver Dial;
 	GRAY_SpeakerReceiver Speaker;
-	// Weak, owned by this receiver's bounded report list. Retunes and expiry still apply.
+	// Weak, owned by this receiver's reports. Retunes and expiry still apply.
 	GRAY_HardwareHint Report;
 	float Native;
 	// Relative speech amplitude for an authorized, co-channel caller.
@@ -426,10 +426,8 @@ class GRAY_FieldLink
 
 class GRAY_RadioField
 {
-	// Allocate on demand. Sixteen simultaneous delivered callers fit inside
-	// one acquisition grace period at 25 ms per control. The terrain budget
-	// stays independent of how many callers are speaking.
-	static const int LIMIT = 16;
+	// A native delivery creates a route. Limit expensive work per control
+	// independently from the number of authorized callers on the network.
 	// Bound first-packet latency without multiplying normal refresh work.
 	// At most four new paths and no new start after the first elapsed ms.
 	static const int ACQUIRE_PATHS = 4;
@@ -444,8 +442,8 @@ class GRAY_RadioField
 	protected ref GRAY_RadioSignalBus m_Bus;
 	protected ref GRAY_FieldCover m_Receiver = new GRAY_FieldCover();
 	protected float m_LastPacket;
-	protected float m_Untracked;
-	protected float m_fOverload;
+	protected ref map<int, GRAY_FieldLink> m_mRecent = new map<int, GRAY_FieldLink>();
+	protected float m_fReclaimAt;
 	protected float m_Next;
 	protected float m_Tick;
 	protected int m_Cursor;
@@ -483,7 +481,7 @@ class GRAY_RadioField
 	bool Collision;
 	bool Busy;
 	protected int m_iRadioCallbacks;
-	protected int m_iOverflowCallbacks;
+	protected int m_iOverdueCallbacks;
 #ifdef ENABLE_DIAG
 	ref GRAY_VoiceTrace Trace;
 	protected int m_iOverlapControls;
@@ -502,7 +500,10 @@ class GRAY_RadioField
 		m_iChallenger = 0;
 		Held = false;
 		if ((m_On || m_Quiet || m_bWired) && !m_Bus.Restore())
+		{
 			m_Error = true;
+			Busy = false;
+		}
 		m_bWired = false;
 		m_On = false;
 		m_Quiet = false;
@@ -537,7 +538,9 @@ class GRAY_RadioField
 
 	protected bool Waiting(GRAY_FieldLink row, float now)
 	{
-		return !row.Ready && now - row.Began < GRACE && !m_Unplaced.Contains(row.Sender);
+		// A route waiting for its first terrain slot is not a missing sender.
+		// Never use that delay as permission to open an untreated channel.
+		return !row.Ready && (row.Due == 0 || (now - row.Began < GRACE && !m_Unplaced.Contains(row.Sender)));
 	}
 
 	// True when no current call has a usable signal, on any dial.
@@ -603,13 +606,17 @@ class GRAY_RadioField
 		if (m_Error)
 			return;
 		if (m_bWired && now >= m_Plain)
+		{
 			Clear();
+			if (m_Error)
+				return;
+		}
 		if (now < m_Plain && m_Wire != dial)
 			m_fSharedWire = now + ROUTE_MS;
 		m_Wire = dial;
 		m_Plain = now + ROUTE_MS;
 		Busy = true;
-		if (!dial || now < m_fSharedWire || now < m_Untracked || now - m_LastPacket < ROUTE_MS)
+		if (!dial || now < m_fSharedWire || now - m_LastPacket < ROUTE_MS)
 		{
 			Clear();
 			return;
@@ -656,7 +663,7 @@ class GRAY_RadioField
 		Held = false;
 		Collision = false;
 		Rivals.Reset();
-		if (now < m_Plain || now < m_Untracked)
+		if (now < m_Plain)
 			return;
 		if (now - latest >= RELEASE_MS)
 		{
@@ -671,7 +678,7 @@ class GRAY_RadioField
 	// True while this call can be heard. Hold briefly so a fading call does not blink.
 	bool Passes(int sender, BaseTransceiver dial, int freq, float now)
 	{
-		if (m_Error || now < m_Untracked)
+		if (m_Error)
 			return true;
 		foreach (GRAY_FieldLink row : Links)
 		{
@@ -717,18 +724,21 @@ class GRAY_RadioField
 		if (delay >= GRAY_HardwareHint.LIFE)
 			return;
 		GRAY_HardwareHint hint;
-		foreach (GRAY_HardwareHint item : m_Hints)
+		// Keep reports that arrived before speech. A new identity can
+		// reclaim a stale report, but never a current antenna fit.
+		for (int i = m_Hints.Count() - 1; i >= 0; i--)
 		{
+			GRAY_HardwareHint item = m_Hints[i];
 			if (item.Sender == sender && item.Dial == dial)
 			{
 				hint = item;
 				break;
 			}
+			if (!item.Dial || now >= item.Expires)
+				m_Hints.Remove(i);
 		}
 		if (!hint)
 		{
-			if (m_Hints.Count() >= LIMIT * 2)
-				m_Hints.RemoveOrdered(0);
 			hint = new GRAY_HardwareHint();
 			m_Hints.Insert(hint);
 		}
@@ -745,12 +755,38 @@ class GRAY_RadioField
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Lifetime counters allow the opt-in recorder to report a missed route
-	// without logging each callback or allocating a row for a discarded sender.
-	void CallbackTotals(out int delivered, out int overflow)
+	// The recorder flags packets waiting beyond the grace period for their
+	// first solve. Missing-position fallback has its own counter.
+	void CallbackTotals(out int delivered, out int overdue)
 	{
 		delivered = m_iRadioCallbacks;
-		overflow = m_iOverflowCallbacks;
+		overdue = m_iOverdueCallbacks;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ContinueCall(GRAY_FieldLink row, float quality, float now)
+	{
+		if (!row.Ready && row.Due == 0 && now - row.Began >= GRACE)
+			m_iOverdueCallbacks++;
+		row.Native = Math.Clamp(quality, 0, 1);
+		row.Last = now;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A large collision must not leave a permanent cost on the next call.
+	// Retain one batch for reuse. Reclaim on traffic so idle has no timer.
+	protected void Reclaim(float now)
+	{
+		m_fReclaimAt = now + GRAY_HardwareHint.LIFE;
+		for (int i = Links.Count() - 1; i >= 0 && Links.Count() > ACQUIRE_PATHS; i--)
+		{
+			GRAY_FieldLink old = Links[i];
+			if (now - old.Last < GRAY_HardwareHint.LIFE)
+				continue;
+			if (m_mRecent.Get(old.Sender) == old)
+				m_mRecent.Remove(old.Sender);
+			Links.RemoveOrdered(i);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -770,7 +806,20 @@ class GRAY_RadioField
 		m_LastPacket = now;
 		if (m_bWired)
 			Clear();
+		if (now >= m_fReclaimAt && Links.Count() > ACQUIRE_PATHS)
+			Reclaim(now);
 		GRAY_FieldLink entry;
+		GRAY_FieldLink active;
+		if (!speaker)
+		{
+			GRAY_FieldLink current = m_mRecent.Get(sender);
+			if (current && current.Sender == sender && current.Dial == dial
+				&& current.KHz == freq && now - current.Last < ROUTE_MS)
+			{
+				ContinueCall(current, quality, now);
+				return;
+			}
+		}
 		foreach (GRAY_FieldLink row : Links)
 		{
 			// The held dial and its dropped replacement are one radio.
@@ -781,24 +830,19 @@ class GRAY_RadioField
 				entry = row;
 			else if (row.Sender == sender && row.Dial == dial && row.KHz == freq)
 			{
-				row.Native = Math.Clamp(quality, 0, 1);
-				row.Last = now;
-				return;
+				active = row;
+				// A speaker may replace a later held row as well.
+				if (!speaker)
+					break;
 			}
+		}
+		if (active)
+		{
+			ContinueCall(active, quality, now);
+			return;
 		}
 		if (!entry)
 		{
-			if (Links.Count() >= LIMIT)
-			{
-				m_iOverflowCallbacks++;
-				// The shared bus cannot separate an additional unmeasured voice.
-				// Never turn a crowded, single-channel collision into clean speech.
-				if (Links[0].Dial == dial && Links[0].KHz == freq)
-					m_fOverload = now + RELEASE_MS;
-				else
-					m_Untracked = now + ROUTE_MS;
-				return;
-			}
 			entry = new GRAY_FieldLink();
 			Links.Insert(entry);
 		}
@@ -818,6 +862,9 @@ class GRAY_RadioField
 		entry.RxFit = GRAY_RadioKit.Read(dial, entry.RxModel, entry.RxRack);
 		entry.SpeechMode = GRAY_RadioKit.SpeechMode(dial, speaker);
 		entry.PowerMW = 1000;
+		if (entry.Sender != sender && m_mRecent.Get(entry.Sender) == entry)
+			m_mRecent.Remove(entry.Sender);
+		m_mRecent.Set(sender, entry);
 		entry.Sender = sender;
 		entry.Dial = dial;
 		entry.Report = null;
@@ -1055,7 +1102,11 @@ class GRAY_RadioField
 		if (!enabled || !best.Ready)
 			return;
 
-		float wanted = best.SignalDbm();
+		// The control tick sampled all eligible links after motion and fade.
+		// Direct bench calls can still supply a raw link without a report.
+		float wanted = best.Reception.Signal;
+		if (!best.Reception.Ready)
+			wanted = best.SignalDbm();
 		if (clash)
 		{
 			// Fit only delivered voices on this front end. A foreign carrier
@@ -1068,7 +1119,9 @@ class GRAY_RadioField
 			{
 				if (row == best || !row.Ready || now - row.Last >= m_iVoiceWindow || row.Dial != best.Dial || row.KHz != best.KHz)
 					continue;
-				float signal = row.SignalDbm();
+				float signal = row.Reception.Signal;
+				if (!row.Reception.Ready)
+					signal = row.SignalDbm();
 				Rivals.Add(signal, row.Sender);
 				row.Reception.Lead = signal - wanted;
 				if (Response.Digital)
@@ -1116,9 +1169,16 @@ class GRAY_RadioField
 		return 0.16 + 0.84 * GRAY_RadioCapture.Rejected(lead);
 	}
 
+	//------------------------------------------------------------------------------------------------
+	bool ControlDue(float now)
+	{
+		return Busy && !m_Error && now >= m_Next;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Update(IEntity body, float now, bool digital)
 	{
-		if (!Busy || m_Error || now < m_Next)
+		if (!ControlDue(now))
 			return;
 		m_Next = now + GRAY_RadioResponse.STEP;
 		int start = System.GetTickCount();
@@ -1155,12 +1215,27 @@ class GRAY_RadioField
 	protected void Embellish(IEntity body, float now, int window = ROUTE_MS)
 	{
 		bool any = GRAY_RadioRealism.Any() && body;
+		PlayerManager players = GetGame().GetPlayerManager();
+		vector listener;
+		BaseWorld world;
+		if (body)
+		{
+			listener = body.GetOrigin();
+			world = body.GetWorld();
+		}
 		foreach (GRAY_FieldLink row : Links)
 		{
 			if (!any && (row.Real.Total != 0 || row.Real.Power != 0 || row.Real.Ear))
 				row.Real.Reset();
-			if (!body || now - row.Last >= window)
+			if (now - row.Last >= window)
 				continue;
+			if (!body)
+			{
+				// A missing listener cannot supply a new motion report.
+				if (row.Ready)
+					row.Reception.Signal = row.SignalDbm();
+				continue;
+			}
 			if (!row.Ready)
 			{
 				if (row.Reception.Ready)
@@ -1168,7 +1243,7 @@ class GRAY_RadioField
 				continue;
 			}
 			vector tx = row.LastTx;
-			IEntity sender = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
+			IEntity sender = players.GetPlayerControlledEntity(row.Sender);
 			if (sender && row.TxMount)
 				tx = row.TxMount.GetOrigin();
 			else if (sender)
@@ -1180,14 +1255,14 @@ class GRAY_RadioField
 				if (report)
 					tx = report.Motion(now);
 			}
-			vector rx = body.GetOrigin();
+			vector rx = listener;
 			if (row.RxMount)
 				rx = row.RxMount.GetOrigin();
 			// Track the measured antenna offsets between terrain updates.
 			tx[1] = tx[1] + (row.Path.Source[1] - row.LastTx[1]);
 			rx[1] = rx[1] + (row.Path.Listener[1] - row.LastRx[1]);
 			if (any)
-				row.Real.Advance(body.GetWorld(), row, tx, rx, false);
+				row.Real.Advance(world, row, tx, rx, false);
 			row.Reception.Lead = GRAY_LinkReport.ALONE;
 			row.Reception.CarrierInterference = GRAY_LinkReport.ALONE;
 			row.Reception.Foreign = false;
@@ -1249,7 +1324,7 @@ class GRAY_RadioField
 			m_iVoiceWindow = RELEASE_MS;
 		GRAY_FieldLink best;
 		GRAY_FieldLink route;
-		bool bypass = now < m_Untracked || now < m_Plain;
+		bool bypass = now < m_Plain;
 		int active;
 		foreach (GRAY_FieldLink row : Links)
 		{
@@ -1269,12 +1344,7 @@ class GRAY_RadioField
 				best = row;
 		}
 		Meter.Count(active);
-		Busy = active > 0 || now < m_Untracked || now < m_Plain;
-		if (!bypass && now < m_fOverload)
-		{
-			Hush();
-			return;
-		}
+		Busy = active > 0 || now < m_Plain;
 		if (best && !bypass)
 		{
 			BaseTransceiver dial = best.Dial;
@@ -1290,14 +1360,14 @@ class GRAY_RadioField
 				if (now >= skipped.Due)
 					skipped.Ready = false;
 			}
-			// With an untracked voice or intercom the bus must stay open.
-			// Other mixed routes still need their levels for the dead-call gate.
-			if (best && now >= m_Untracked && now >= m_Plain)
+			// Keep intercom open. Other mixed routes still need
+			// their individual levels for the dead-call gate.
+			if (best && now >= m_Plain)
 			{
 				Sample(body, now);
 				Embellish(body, now);
 			}
-			if (now < m_Untracked || now < m_Plain || !Dead(now, digital))
+			if (now < m_Plain || !Dead(now, digital))
 				Clear();
 			else
 				Hush();
@@ -1315,7 +1385,9 @@ class GRAY_RadioField
 		Embellish(body, now, m_iVoiceWindow);
 		// Missing geometry has to get a chance to resolve on every eligible tick.
 		bool interference = GRAY_Features.Enabled(GRAY_Features.RADIO_INTERFERENCE);
-		float top = best.SignalDbm();
+		// Embellish just filled Reception for each active, ready link.
+		// Use its instantaneous signal here and in the capture sum.
+		float top = best.Reception.Signal;
 		GRAY_FieldLink pending;
 		if (!best.Ready)
 			pending = best;
@@ -1330,7 +1402,7 @@ class GRAY_RadioField
 					pending = rival;
 					break;
 				}
-				float power = rival.SignalDbm();
+				float power = rival.Reception.Signal;
 				if (power > top)
 				{
 					best = rival;
@@ -1365,7 +1437,8 @@ class GRAY_RadioField
 			if (!placed.Ready || now - placed.Last >= m_iVoiceWindow)
 				continue;
 			placed.Began = now;
-			m_Unplaced.RemoveItem(placed.Sender);
+			if (!m_Unplaced.IsEmpty())
+				m_Unplaced.RemoveItem(placed.Sender);
 		}
 		digital = best.DigitalVoice(digital);
 		bool sameFM = m_On && m_Owner && !digital && !Response.Digital && Response.Chain == GRAY_RadioResponse.HARDWARE
@@ -1375,7 +1448,7 @@ class GRAY_RadioField
 			&& m_Timbre.Dial == best.Dial && m_Timbre.KHz == best.KHz && now - m_Timbre.Last < RELEASE_MS
 			&& m_Timbre.ReceivedDbm + m_Timbre.Real.Total >= m_Timbre.Squelch())
 		{
-			Held = HoldOwner(best, top - m_Timbre.SignalDbm(), now);
+			Held = HoldOwner(best, top - m_Timbre.Reception.Signal, now);
 			if (Held)
 				HeldTicks++;
 		}
@@ -1466,6 +1539,7 @@ class GRAY_RadioField
 		{
 			Clear();
 			m_Error = true;
+			Busy = false;
 			GRAY_VoiceLog.Warn("field.audio", "Radio field processing disabled after an audio control error");
 		}
 #ifdef ENABLE_DIAG
@@ -1476,7 +1550,7 @@ class GRAY_RadioField
 #ifdef ENABLE_DIAG
 	string CaptureStats()
 	{
-		return string.Format("Held %1 ticks    Handoffs %2    Overlap %3    Overflow %4", HeldTicks, m_iHandoffs, m_iOverlapControls, m_iOverflowCallbacks);
+		return string.Format("Held %1 ticks    Handoffs %2    Overlap %3    Late path %4", HeldTicks, m_iHandoffs, m_iOverlapControls, m_iOverdueCallbacks);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1484,16 +1558,16 @@ class GRAY_RadioField
 	{
 		if (Replication.IsServer())
 			PrintFormat("GRAY radio interference: %1", GRAY_RivalQueue.Stats());
-		string file = "$profile:RadioHardwareV15.csv";
+		string file = "$profile:RadioHardwareV16.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle outFile = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!outFile)
 		{
-			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV15.csv");
+			GRAY_VoiceLog.Warn("field.export", "Cannot open RadioHardwareV16.csv");
 			return;
 		}
 		if (header)
-			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db,tx_antenna,rx_antenna,tx_loss_db,rx_loss_db,chain,bursts,gaps,lost_ms,controls,skipped,work_ms,mic_mix,emphasis,grain,noise_tilt,soft_ms,drives_bus,radio_callbacks,overflow_callbacks,overlap_controls,handoffs,hold_active,held_ticks,tx_family,voice_gain,noise_gain,clip_mix" + GRAY_RadioCircuit.Columns() + GRAY_LinkReport.Columns());
+			outFile.WriteLine("world_ms,age_ms,khz,native_q,ready,range_m,terrain_db,free_db,excess_db,tx_model,rx_model,q,mode,profile,active,peak,overlap,collisions,lead_db,bypass_ticks,terrain_reads,writes,failed,peak_ms,tx_cover,rx_cover,total_cover_db,link_q,tx_mw,updates,tx_probes,rx_probes,fm_dbm,fm_squelch_dbm,tx_rack,rx_rack,interval_cap,predicted_tx,tx_agl_m,rx_agl_m,height_gain_db,model,woods_db,town_db,tx_above_site_m,rx_above_site_m,water_gain_db,submerged_db,fade_db,bounce_db,lobe_db,noise_db,realism_db,curved,bend,soak_db,static_db,pulse_dbm,rain,wet,hour,strikes,tx_sample_age_ms,signal_dbm,floor_dbm,margin_db,swing_db,dips_per_s,rival_lead_db,tx_antenna,rx_antenna,tx_loss_db,rx_loss_db,chain,bursts,gaps,lost_ms,controls,skipped,work_ms,mic_mix,emphasis,grain,noise_tilt,soft_ms,drives_bus,radio_callbacks,overdue_callbacks,overlap_controls,handoffs,hold_active,held_ticks,tx_family,voice_gain,noise_gain,clip_mix" + GRAY_RadioCircuit.Columns() + GRAY_LinkReport.Columns());
 		foreach (GRAY_FieldLink row : Links)
 		{
 			string line = string.Format("%1,%2,%3,%4,%5,", now, now-row.Last, row.KHz, row.Native, row.Ready);
@@ -1530,7 +1604,7 @@ class GRAY_RadioField
 				line += ",,,,";
 			line += string.Format(",%1,%2,%3,%4,%5,%6,%7", Response.Chain, Response.Bursts, Response.Gaps, Response.LostMs, Meter.Controls, Meter.Skipped, Meter.WorkMs);
 			line += string.Format(",%1,%2,%3,%4,%5", Response.Dynamics, Response.Emphasis, Response.Grain, Response.StaticMix, Response.SoftMs);
-			line += string.Format(",%1,%2,%3,%4,%5", m_On && m_Owner == row, m_iRadioCallbacks, m_iOverflowCallbacks, m_iOverlapControls, m_iHandoffs);
+			line += string.Format(",%1,%2,%3,%4,%5", m_On && m_Owner == row, m_iRadioCallbacks, m_iOverdueCallbacks, m_iOverlapControls, m_iHandoffs);
 			line += string.Format(",%1,%2,%3,%4,%5,%6", Held, HeldTicks, Response.TxProfile, Response.Voice, Response.Noise, Response.Clip);
 			outFile.WriteLine(line + Response.Circuit.Values() + row.Reception.Values(row));
 		}

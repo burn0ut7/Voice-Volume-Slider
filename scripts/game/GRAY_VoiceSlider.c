@@ -112,7 +112,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected int m_FieldMode;
 	protected bool m_FieldSet;
 #ifdef ENABLE_DIAG
-	protected ref GRAY_RadioReadout m_Readout = new GRAY_RadioReadout();
+	protected ref GRAY_RadioReadout m_Readout;
 	protected ref GRAY_RadioDiagnostics m_RadioDiagnostics;
 #endif
 
@@ -254,7 +254,7 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		}
 #ifdef ENABLE_DIAG
-		if (!mix.External)
+		if (m_Readout && !mix.External)
 			m_Readout.Hear(sender, frequency, quality, GetGame().GetWorld().GetWorldTime());
 #endif
 		if (!m_FieldMode)
@@ -383,6 +383,9 @@ class Gray_VoiceSlider : ScriptComponent
 
 		m_Mixing = true;
 		m_Listener = current;
+#ifdef ENABLE_DIAG
+		m_Readout = new GRAY_RadioReadout();
+#endif
 		m_ListenerVoice = SCR_VoNComponent.Cast(current.FindComponent(SCR_VoNComponent));
 		m_LocalControl = SCR_VONController.Cast(pc.FindComponent(SCR_VONController));
 		m_LocalBabel = GRAY_BabelComponent.Cast(current.FindComponent(GRAY_BabelComponent));
@@ -444,28 +447,30 @@ class Gray_VoiceSlider : ScriptComponent
 				started = System.GetTickCount();
 		}
 
-		// Replicated body signals can be reset by the engine between distance
-		// samples. A nearby talker needs the marker before native OnReceive.
-		if (sample || NeedsControl())
+		// PTT and live tools watch each frame. The receiver and its
+		// strike indicator only change on the next RF control update.
+		if (sample || WatchingControls() || (m_Field && m_Field.ControlDue(now)))
 			Tick(window, now, sample);
+
+		// The engine can reset body signals before native OnReceive.
 		foreach (GRAY_SpeakerGain remote : m_MarkedSpeakers)
 		{
 			if (remote && remote.Body && remote.Body != m_Listener)
-				remote.Apply();
+				remote.Apply(sample);
 		}
 
-		SetFrameRate(m_Recording || !m_MarkedSpeakers.IsEmpty() || NeedsControl());
+		SetFrameRate(m_Recording || !m_MarkedSpeakers.IsEmpty() || (m_Field && m_Field.Busy) || WatchingControls());
 		if (window)
 			window.Spent(System.GetTickCount(started), m_Field, m_Duplex);
 	}
 
-	protected bool NeedsControl()
+	protected bool WatchingControls()
 	{
 #ifdef ENABLE_DIAG
 		if (m_RadioDiagnostics && m_RadioDiagnostics.Live())
 			return true;
 #endif
-		return m_Duplex.Transmitting || (m_Field && m_Field.Busy);
+		return m_Duplex.Transmitting;
 	}
 
 	protected void Tick(GRAY_ClientWindow window, float now, bool sample)
@@ -483,8 +488,12 @@ class Gray_VoiceSlider : ScriptComponent
 			|| !m_Duplex.Key.GetRadio() || !m_Duplex.Key.GetRadio().IsPowered()))
 			GRAY_KeyChanged(m_KeyControl, null);
 
+		bool observing;
 		if (configure)
 		{
+			// A binding can change without possession changing. Use one
+			// sample for this update, never keep a spectator state between ticks.
+			observing = Observing();
 			int field = GRAY_RadioField.GameplayMode();
 #ifdef ENABLE_DIAG
 			if (GRAY_RadioDiagnostics.Listening())
@@ -498,7 +507,7 @@ class Gray_VoiceSlider : ScriptComponent
 					m_RadioDiagnostics.SaveCapture(now, m_Field, m_Duplex);
 			}
 #endif
-			if (field && Observing())
+			if (field && observing)
 				field = 0;
 			if (field != m_FieldMode || !m_FieldSet)
 				StartField(field);
@@ -545,14 +554,14 @@ class Gray_VoiceSlider : ScriptComponent
 			if (changed || m_DirectFailures || m_DirectMaster < 0)
 				UpdateDirectMaster();
 			bool hadSpeaker = m_StandbySpeaker != null;
-			RefreshMix(body);
+			RefreshMix(body, observing, mode);
 			// Preserve graph retries and the fallback for a disappearing speaker.
 			if (changed || hadSpeaker || m_StandbySpeaker || !m_Callers.IsEmpty() || (m_LastDial && (!m_LastDial.Dial || m_LastDial.Until > 0))
 				|| m_CleanRadio < 0 || m_Applied < 0 || m_RadioMaster < 0 || m_SpectatorMaster < 0 || m_UnmarkedMaster < 0)
 				UpdateRadio(now);
 			else if (m_RadioTones < 0 || (m_RadioTones == 0 && now >= m_NextToneCheck))
-				SetRadioTones(Observing(), now);
-			if (now >= m_NextRouteCheck && Observing())
+				SetRadioTones(observing, now);
+			if (now >= m_NextRouteCheck && observing)
 				CheckSpectatorRoute(now);
 			if (window)
 				window.MixMs += window.Lap(started);
@@ -1123,7 +1132,8 @@ class Gray_VoiceSlider : ScriptComponent
 			ear = GRAY_EarRouting.CENTER;
 		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
 		float radio = Boosted(settings.RadioPercent());
-		float spectator = Boosted(settings.SpectatorPercent());
+		// Both marked and unmarked spectator speech use this one reference.
+		float spectator = Boosted(settings.SpectatorPercent() * GRAY_ListenerSettings.SPECTATOR_REFERENCE);
 		float unmarked = radio;
 		if (m_UnmarkedSpectator)
 			unmarked = spectator;
@@ -1317,12 +1327,11 @@ class Gray_VoiceSlider : ScriptComponent
 	// Poll even while inaudible. A silent stream may never reach OnReceive.
 	protected int m_Sample;
 
-	protected void RefreshMix(IEntity listener)
+	protected void RefreshMix(IEntity listener, bool observing, SCR_BaseGameMode mode)
 	{
 		PlayerManager players = GetGame().GetPlayerManager();
 		m_Players.Clear();
 		players.GetPlayers(m_Players);
-		bool observing = Observing();
 		if (!m_LocalControl)
 			m_LocalControl = SCR_VONController.Cast(GetOwner().FindComponent(SCR_VONController));
 		if (m_LocalControl)
@@ -1351,7 +1360,6 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_LocalBabel && !observing)
 			known = m_LocalBabel.GRAY_Languages();
 
-		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
 		int kept;
 		m_Sample++;
 		vector origin = listener.GetOrigin();
@@ -1421,10 +1429,13 @@ class Gray_VoiceSlider : ScriptComponent
 	protected void ReleaseMix()
 	{
 		UnbindInput();
+		if (m_Recording)
+			GRAY_ClientWindow.Release(this);
 		m_Recording = false;
 		ResetField();
 #ifdef ENABLE_DIAG
 		m_Readout.Close();
+		m_Readout = null;
 		if (m_RadioDiagnostics)
 		{
 			m_RadioDiagnostics.Close();

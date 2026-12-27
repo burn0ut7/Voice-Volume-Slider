@@ -38,6 +38,16 @@ modded class SCR_VoNComponent
 		Replication.BumpMe();
 	}
 
+	//------------------------------------------------------------------------------------------------
+	// An empty publication is common on foot. A valid ID still needs
+	// resolving even when its attachment has not replicated yet.
+	bool GRAY_HasVehicleRadios()
+	{
+		RplId invalidId = RplId.Invalid();
+		return m_GRAYICNode != invalidId || m_GRAYRackNode != invalidId || m_GRAYAuxNode != invalidId;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	BaseRadioComponent GRAY_ResolveVehicleRadio(bool rack, IEntity body, int slot = 0)
 	{
 		RplId id = m_GRAYICNode;
@@ -185,7 +195,7 @@ modded class SCR_VONController
 	void GRAY_SyncVehicleEntries(SCR_VoNComponent mic, IEntity listener)
 	{
 		BaseRadioComponent ic, rack, aux;
-		if (mic && listener && !mic.GRAY_IsSpectator())
+		if (mic && listener && mic.GRAY_HasVehicleRadios() && !mic.GRAY_IsSpectator())
 		{
 			ic = mic.GRAY_ResolveVehicleRadio(false, listener);
 			rack = mic.GRAY_ResolveVehicleRadio(true, listener);

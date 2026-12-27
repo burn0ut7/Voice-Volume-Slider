@@ -2,6 +2,10 @@
 class GRAY_ListenerSettings
 {
 	static const int MAX_PERCENT = 200;
+	// The spectator chain has a higher reference level than living speech.
+	// The displayed 100% uses the former 60% playback level.
+	static const float SPECTATOR_REFERENCE = 0.60;
+	protected static const int VOLUME_VERSION = 2;
 	static const int MAX_DIAL_LEVEL = MAX_PERCENT / 10;
 
 	protected static ref GRAY_ListenerSettings s_Instance;
@@ -17,7 +21,7 @@ class GRAY_ListenerSettings
 #endif
 	// Only diagnostic builds draw the detailed signal display.
 	bool SignalReadout = true;
-	int Spectator = 60;
+	int Spectator = 100;
 	int RadioTones = GRAY_RadioToneMode.SLIDER;
 
 	static GRAY_ListenerSettings Get()
@@ -50,15 +54,12 @@ class GRAY_ListenerSettings
 			Direct = Math.ClampInt(value, 0, MAX_PERCENT);
 		if (json.ReadValue("radio", value))
 			Radio = Math.ClampInt(value, 0, MAX_PERCENT);
-		// Older versions wrote 100 even if the spectator slider was never
-		// touched. Migrate only that default and retain new choices of 100.
+		// Version 1 saved 60 even for a listener who never touched this
+		// control. Promote that reference once. A new choice of 60 stays 60.
 		int version;
 		json.ReadValue("volumeVersion", version);
-		if (json.ReadValue("spectator", value))
-		{
-			if (version >= 1 || value != 100)
-				Spectator = Math.ClampInt(value, 0, MAX_PERCENT);
-		}
+		if (json.ReadValue("spectator", value) && (version >= VOLUME_VERSION || value != 60))
+			Spectator = Math.ClampInt(value, 0, MAX_PERCENT);
 
 		array<string> keys = {};
 		array<int> levels = {};
@@ -98,8 +99,9 @@ class GRAY_ListenerSettings
 
 	int Level(string key)
 	{
-		if (!key.IsEmpty() && m_Levels.Contains(key))
-			return m_Levels.Get(key);
+		int level;
+		if (!key.IsEmpty() && m_Levels.Find(key, level))
+			return level;
 		return 100;
 	}
 
@@ -143,7 +145,7 @@ class GRAY_ListenerSettings
 			levels.Insert(level);
 		}
 		JsonSaveContext json = new JsonSaveContext();
-		json.WriteValue("volumeVersion", 1);
+		json.WriteValue("volumeVersion", VOLUME_VERSION);
 		json.WriteValue("direct", Direct);
 		json.WriteValue("radio", Radio);
 		json.WriteValue("signalReadout", SignalReadout);
@@ -229,10 +231,15 @@ modded class SCR_BaseGameMode
 
 	int GRAY_PlayerLevel(int id)
 	{
+		// A mission may still adjust the result for its active speakers.
+		// Only skip the base lookup when both sources are empty.
+		if (m_GRAYKeys.IsEmpty() && m_GRAYSession.IsEmpty())
+			return 100;
 		if (!GRAY_Features.Enabled(GRAY_Features.PLAYER_VOLUME))
 			return 100;
-		if (m_GRAYSession.Contains(id))
-			return m_GRAYSession.Get(id);
+		int level;
+		if (m_GRAYSession.Find(id, level))
+			return level;
 		return GRAY_ListenerSettings.Get().Level(m_GRAYKeys.Get(id));
 	}
 

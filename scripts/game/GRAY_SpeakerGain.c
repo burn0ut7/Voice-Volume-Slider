@@ -106,12 +106,24 @@ class GRAY_SpeakerGain
 		return (slot * 1024 + 256 + Math.ClampInt(percent, 0, 500)) / 8388608.0;
 	}
 
-	void Apply()
+	// The character updates the vehicle bit independently of speech.
+	// Between distance samples only restore a marker that the engine reset.
+	void Apply(bool refresh = true)
 	{
 		if (!m_Signals || m_Signal < 0)
 			return;
 
 		float value = m_Signals.GetSignalValue(m_Signal);
+		if (!refresh && m_Marker >= 0)
+		{
+			if (value == m_Marker)
+				return;
+			if ((value == 0 || value == 1) && (value > 0.5) == (m_Marker > 0.5))
+			{
+				m_Signals.SetSignalValue(m_Signal, m_Marker);
+				return;
+			}
+		}
 		if (value != 0 && value != 1 && (m_Marker < 0 || value != m_Marker))
 		{
 			m_Marker = -1;

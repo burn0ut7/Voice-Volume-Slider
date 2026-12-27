@@ -232,10 +232,21 @@ modded class SCR_BaseGameMode
 		return m_iGRAYRecordSeconds;
 	}
 
+	// A recorder that cannot write or has ended must also release the
+	// listener timers. A stale recorder cannot stop a later recording.
+	void GRAY_StopClientWindows(GRAY_RadioBenchmark owner)
+	{
+		if (!Replication.IsServer() || !owner || owner != m_GRAYRadioBenchmark || m_iGRAYRecordSeconds <= 0)
+			return;
+		m_iGRAYRecordSeconds = 0;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// One player's numbers for the server's file.
 	void GRAY_ClientReport(int player, array<int> values)
 	{
-		if (m_GRAYRadioBenchmark)
+		if (m_iGRAYRecordSeconds > 0 && m_GRAYRadioBenchmark)
 			m_GRAYRadioBenchmark.Client(player, values);
 	}
 
@@ -259,8 +270,10 @@ modded class SCR_BaseGameMode
 		if (GRAY_Features.BenchmarkSeconds > 0)
 		{
 			m_GRAYRadioBenchmark = new GRAY_RadioBenchmark();
-			m_GRAYRadioBenchmark.Start(this, GRAY_Features.BenchmarkSeconds);
-			m_iGRAYRecordSeconds = Math.ClampInt(GRAY_Features.BenchmarkSeconds, 5, 300);
+			if (m_GRAYRadioBenchmark.Start(this, GRAY_Features.BenchmarkSeconds))
+				m_iGRAYRecordSeconds = Math.ClampInt(GRAY_Features.BenchmarkSeconds, 5, 300);
+			else
+				m_GRAYRadioBenchmark = null;
 		}
 		if (m_GRAYDisabledFeatures != GRAY_Features.DEFAULT_OFF || m_fGRAYTerrainLoss < 1
 			|| m_iGRAYPathDetail != GRAY_Features.DEFAULT_PATH_DETAIL || m_iGRAYRecordSeconds > 0)

@@ -14,6 +14,11 @@ class GRAY_RadioWindow
 	int DispatchMs, DrainMs, RelayMs, PeakMs, WorkFrames;
 	protected int m_iFrame = -1;
 	protected int m_iSpent;
+	protected int m_iPreviousFrame = -1;
+	protected int m_iPreviousSpent;
+	protected int m_iBaseDispatch, m_iBaseDrain, m_iBaseRelay, m_iBaseSpeaker;
+	int PeakDispatch, PeakDrain, PeakRelay, PeakSpeaker;
+	int ClientRejected;
 	// Whole server frames, counted only while recording.
 	int WorstFrame, WorstFrameWork, SlowFrames, SlowWithWork;
 	int BusyFrames, BusyMs, QuietFrames, QuietMs;
@@ -25,6 +30,8 @@ class GRAY_RadioWindow
 		int work;
 		if (m_iFrame == ended)
 			work = m_iSpent;
+		else if (m_iPreviousFrame == ended)
+			work = m_iPreviousSpent;
 		if (ms > WorstFrame)
 		{
 			WorstFrame = ms;
@@ -49,6 +56,20 @@ class GRAY_RadioWindow
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The caller books elapsed time into one category after Measure returns.
+	// Take the snapshot only after those totals have been updated.
+	protected void KeepPeak()
+	{
+		if (m_iSpent <= PeakMs)
+			return;
+		PeakMs = m_iSpent;
+		PeakDispatch = DispatchMs - m_iBaseDispatch;
+		PeakDrain = DrainMs - m_iBaseDrain;
+		PeakRelay = RelayMs - m_iBaseRelay;
+		PeakSpeaker = SpeakerMs - m_iBaseSpeaker;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Measure whole synchronous dispatches and separate queue drains. Never
 	// charge an inline solve twice or count unrelated time between callbacks.
 	int Measure(int started)
@@ -57,13 +78,21 @@ class GRAY_RadioWindow
 		int frame = GetGame().GetWorld().GetFrameNumber();
 		if (frame != m_iFrame)
 		{
+			KeepPeak();
+			// The current frame may have dispatched before the sampler
+			// closed the previous one. Retain that previous frame's cost.
+			m_iPreviousFrame = m_iFrame;
+			m_iPreviousSpent = m_iSpent;
+			m_iBaseDispatch = DispatchMs;
+			m_iBaseDrain = DrainMs;
+			m_iBaseRelay = RelayMs;
+			m_iBaseSpeaker = SpeakerMs;
 			m_iFrame = frame;
 			m_iSpent = 0;
 			WorkFrames++;
 		}
 
 		m_iSpent += elapsed;
-		PeakMs = Math.Max(PeakMs, m_iSpent);
 		return elapsed;
 	}
 
@@ -87,6 +116,7 @@ class GRAY_RadioWindow
 	//------------------------------------------------------------------------------------------------
 	string Values(int waiting)
 	{
+		KeepPeak();
 		string row = string.Format("%1,%2,%3,%4,%5,", WorkFrames, DispatchMs, DrainMs, RelayMs, PeakMs);
 		row += string.Format("%1,%2,%3,%4,", Senders, Reports, Forwarded, Limited);
 		row += string.Format("%1,%2,%3,%4,", Cached, Solved, Updates, Clears);
@@ -106,13 +136,14 @@ class GRAY_RadioBenchmark
 		+ "peak_depth,waiting,peak_age_ms,age_100ms,relay_batches,relay_forwards,relay_limited,"
 		+ "worst_frame_ms,worst_frame_radio_ms,slow_frames,slow_radio_frames,talk_frames,talk_ms,quiet_frames,quiet_ms,"
 		+ "vehicle_loss_full,fading_full,squelch_assist,ground_reflection,crowding,full_duplex,terrain_share,path_detail,"
-		+ "speaker_ticks,peak_listeners,speaker_starts,speaker_ms,speaker_hardware,speaker_relays,speaker_rivals,speaker_seeds,speaker_checks";
+		+ "speaker_ticks,peak_listeners,speaker_starts,speaker_ms,speaker_hardware,speaker_relays,speaker_rivals,speaker_seeds,speaker_checks,"
+		+ "peak_dispatch_ms,peak_drain_ms,peak_relay_ms,peak_speaker_ms,client_reports_rejected";
 	// A server frame this long is a visible hitch.
 	static const int SLOW_MS = 50;
 	protected static const int CLIENTS = 128;
-	protected string m_sFile = "$profile:RadioServerV4.csv";
+	protected string m_sFile = "$profile:RadioServerV5.csv";
 	protected string m_sPolicy;
-	protected string m_sClients = "$profile:RadioClientsV3.csv";
+	protected string m_sClients = "$profile:RadioClientsV4.csv";
 	protected ref array<string> m_aRows = {};
 	protected ref map<int, int> m_mHeard = new map<int, int>();
 	protected int m_iFrameTick;
@@ -142,10 +173,10 @@ class GRAY_RadioBenchmark
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Start(SCR_BaseGameMode mode, int seconds)
+	bool Start(SCR_BaseGameMode mode, int seconds)
 	{
 		if (!Replication.IsServer() || !mode || seconds <= 0 || GRAY_RadioWindow.Active)
-			return;
+			return false;
 
 		m_Mode = mode;
 		m_sPolicy = Policy();
@@ -158,6 +189,7 @@ class GRAY_RadioBenchmark
 		mode.GetOnGameModeEnd().Insert(ModeEnded);
 		mode.GetOnGameEnd().Insert(Stop);
 		GetGame().GetCallqueue().CallLater(Frame, 0, true);
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -197,12 +229,16 @@ class GRAY_RadioBenchmark
 	// Numbers from one player's own machine. At most one row each per interval.
 	void Client(int player, array<int> values)
 	{
-		if (!m_Window || !values || values.Count() != GRAY_ClientWindow.FIELDS || m_aRows.Count() >= CLIENTS)
+		if (!m_Window)
 			return;
 		int tick = System.GetTickCount();
 		int last;
-		if (m_mHeard.Find(player, last) && tick - last < m_iInterval / 2)
+		if (!values || values.Count() != GRAY_ClientWindow.FIELDS || m_aRows.Count() >= CLIENTS
+			|| (m_mHeard.Find(player, last) && tick - last < m_iInterval / 2))
+		{
+			m_Window.ClientRejected++;
 			return;
+		}
 		m_mHeard.Set(player, tick);
 		string row = string.Format("%1,%2,%3", m_iSession, System.GetUnixTime(), player);
 		foreach (int value : values)
@@ -283,10 +319,12 @@ class GRAY_RadioBenchmark
 			row += string.Format(",%1,%2,%3,%4,%5", m_Window.SpeakerTicks, m_Window.SpeakerPeak, m_Window.SpeakerStarts,
 				m_Window.SpeakerMs, m_Window.SpeakerHardware);
 			row += string.Format(",%1,%2,%3,%4", m_Window.SpeakerRelays, m_Window.SpeakerRivals, m_Window.SpeakerSeeds, m_Window.SpeakerChecks);
+			row += string.Format(",%1,%2,%3,%4,%5", m_Window.PeakDispatch, m_Window.PeakDrain, m_Window.PeakRelay,
+				m_Window.PeakSpeaker, m_Window.ClientRejected);
 			if (!Append(m_sFile, HEADER, row))
 			{
 				Detach();
-				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV4.csv. Recording stopped for this mission.");
+				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV5.csv. Recording stopped for this mission.");
 				return;
 			}
 		}
@@ -301,7 +339,13 @@ class GRAY_RadioBenchmark
 			}
 			m_aRows.Clear();
 			if (!Append(m_sClients, GRAY_ClientWindow.HEADER, rows))
-				GRAY_VoiceLog.Warn("radio.benchmark-clients", "Cannot write RadioClientsV3.csv.");
+			{
+				// Keep the independent server file running. No more client
+				// reports or disk retries for a file that failed to write.
+				if (m_Mode)
+					m_Mode.GRAY_StopClientWindows(this);
+				GRAY_VoiceLog.Warn("radio.benchmark-clients", "Cannot write RadioClientsV4.csv. Client reporting stopped for this mission.");
+			}
 		}
 		Reset(tick, frame, waiting);
 	}
@@ -351,6 +395,8 @@ class GRAY_RadioBenchmark
 		{
 			m_Mode.GetOnGameModeEnd().Remove(ModeEnded);
 			m_Mode.GetOnGameEnd().Remove(Stop);
+			if (m_World && m_World == GetGame().GetWorld())
+				m_Mode.GRAY_StopClientWindows(this);
 		}
 		if (GRAY_RadioWindow.Active == m_Window)
 			GRAY_RadioWindow.Active = null;
