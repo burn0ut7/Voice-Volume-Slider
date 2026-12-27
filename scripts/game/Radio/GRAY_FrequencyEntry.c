@@ -130,10 +130,13 @@ modded class SCR_VONEntryRadio
 [BaseContainerProps()]
 modded class SCR_VONMenu
 {
+	// Two digits can be a complete MHz value or the start of a decimal frequency.
+	protected static const int GRAY_WHOLE_MHZ_WAIT_MS = 750;
+	protected static const int GRAY_ENTRY_WAIT_MS = 1300;
 	protected static const ref array<string> GRAY_TUNING_KEYS = {
 		"GRAY_Tune0", "GRAY_Tune1", "GRAY_Tune2", "GRAY_Tune3", "GRAY_Tune4",
 		"GRAY_Tune5", "GRAY_Tune6", "GRAY_Tune7", "GRAY_Tune8", "GRAY_Tune9",
-		"GRAY_TunePoint", "GRAY_TuneBack"
+		"GRAY_TunePoint", "GRAY_TuneBack", "GRAY_TuneConfirm"
 	};
 
 	protected SCR_VONEntryRadio m_GRAYTyping;
@@ -210,6 +213,13 @@ modded class SCR_VONMenu
 		if (!entry)
 			return;
 
+		if (actionName == "GRAY_TuneConfirm")
+		{
+			if (m_GRAYTyping)
+				GRAY_FinishTuning();
+			return;
+		}
+
 		int key = GRAY_TUNING_KEYS.Find(actionName);
 		if (key < 0)
 			return;
@@ -250,7 +260,10 @@ modded class SCR_VONMenu
 		}
 		entry.GRAY_PreviewTuning(mhz);
 		GetGame().GetCallqueue().Remove(GRAY_FinishTuning);
-		GetGame().GetCallqueue().CallLater(GRAY_FinishTuning, 1300);
+		int delay = GRAY_ENTRY_WAIT_MS;
+		if (point < 0 && mhz.Length() == 2)
+			delay = GRAY_WHOLE_MHZ_WAIT_MS;
+		GetGame().GetCallqueue().CallLater(GRAY_FinishTuning, delay);
 	}
 
 	//------------------------------------------------------------------------------------------------
