@@ -105,6 +105,19 @@ modded class SCR_VONController
 	}
 
 	// Both ordinary PTT and long-range switching can change the transmitter.
+	// Another operator's key can win on the server while this terminal is
+	// starting a press. Release only the losing rack, never another set or wire.
+	void GRAY_RackTaken(BaseRadioComponent primary, BaseRadioComponent secondary)
+	{
+		BaseTransceiver active = GRAY_KeyedSet();
+		if (!active || (active.GetRadio() != primary && active.GetRadio() != secondary))
+			return;
+		if (m_GRAYRadioHeld && m_VONComp && m_VONComp.GRAY_OnIntercom())
+			ActionVONBroadcast(0, EActionTrigger.UP);
+		else
+			DeactivateVON();
+	}
+
 	protected bool GRAY_AllowedEntry(SCR_VONEntry entry)
 	{
 		SCR_VONEntryRadio candidate = SCR_VONEntryRadio.Cast(entry);
@@ -115,7 +128,12 @@ modded class SCR_VONController
 			return false;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
 		if (endpoint)
-			return endpoint.Allowed(GetGame().GetPlayerController().GetControlledEntity());
+		{
+			SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+			if (!pc || !endpoint.Allowed(pc.GetControlledEntity()))
+				return false;
+			return !endpoint.m_bRack || pc.GRAY_KeyedRack(endpoint.Slot()) != tx.GetRadio();
+		}
 		if (m_VONComp && m_VONComp.GRAY_OnIntercom() && entry == m_DirectSpeechEntry)
 			return GRAY_IntercomTx() != null;
 		if (!m_VONComp || !m_VONComp.GRAY_IsSpectator())

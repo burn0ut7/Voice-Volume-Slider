@@ -70,6 +70,20 @@ class GRAY_RackPTT
 			other.GRAY_RackBusy(multiple || (first && other != first), m_iSlot);
 	}
 
+	// All crew terminals on one physical set share its transmitter, even
+	// in full duplex. The server serializes the first validated key reports.
+	// Existing ownership and expiry are enough. No second lease or timer.
+	static bool CanKey(SCR_PlayerController pc, BaseTransceiver dial, float now)
+	{
+		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(dial);
+		if (!terminal)
+			return true;
+		GRAY_RackUnit unit = terminal.RackUnit();
+		if (!terminal.m_bRack || terminal.Crew() != pc || !unit || !unit.RackPTT)
+			return false;
+		return !unit.RackPTT.Keyed(now) || pc.GRAY_RackUntil(unit.RackPTT, terminal.Slot()) > now;
+	}
+
 	// The report and release hooks precede the vehicle controller extension.
 	// Resolve the final controller type here for both callbacks.
 	static void Changed(SCR_PlayerController pc, BaseTransceiver tx)

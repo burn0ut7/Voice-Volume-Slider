@@ -471,6 +471,8 @@ modded class SCR_PlayerController
 		if (m_GRAYMonitorTx && (m_GRAYMonitorTx != dial || m_iGRAYMonitorKHz != freq))
 			GRAY_RivalReport.End(this);
 		bool keyDown = !m_GRAYMonitorTx || now >= m_fGRAYMonitorUntil;
+		if (keyDown && !GRAY_RackPTT.CanKey(this, dial, now))
+			return;
 		m_GRAYMonitorTx = dial;
 		m_iGRAYMonitorKHz = freq;
 		m_fGRAYMonitorUntil = now + GRAY_Rival.LIFE;

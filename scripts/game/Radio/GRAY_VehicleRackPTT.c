@@ -58,9 +58,17 @@ modded class SCR_PlayerController
 	{
 		if (this != GetGame().GetPlayerController())
 			return;
+		BaseRadioComponent primary = GRAY_KeyedRack();
+		BaseRadioComponent secondary = GRAY_KeyedRack(1);
+		if (primary || secondary)
+		{
+			SCR_VONController control = SCR_VONController.Cast(FindComponent(SCR_VONController));
+			if (control)
+				control.GRAY_RackTaken(primary, secondary);
+		}
 		Gray_VoiceSlider mix = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (mix)
-			mix.GRAY_CrewKey(GRAY_KeyedRack(), GRAY_KeyedRack(1));
+			mix.GRAY_CrewKey(primary, secondary);
 	}
 
 	//------------------------------------------------------------------------------------------------
