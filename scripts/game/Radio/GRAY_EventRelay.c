@@ -510,7 +510,7 @@ class GRAY_EventReturn
 		array<float> values = {eventGain};
 		if (i < GRAY_EventCatalog.BUILTIN_COUNT)
 		{
-			eventGain *= Receiver.Prepare(left, right, overload);
+			eventGain *= Receiver.Prepare(left, right, overload, !Speaker && Ear == GRAY_EarRouting.CENTER);
 			if (eventGain <= 0)
 			{
 				Drop(key);

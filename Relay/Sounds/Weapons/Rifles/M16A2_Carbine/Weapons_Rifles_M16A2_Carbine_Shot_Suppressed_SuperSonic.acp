@@ -625,6 +625,29 @@ AudioClass {
   }
  }
  filters {
+  FilterClass "1920012" {
+   id 1920012
+   name "Headset width"
+   version 5
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "2350110:65" {
+       id 2350110
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   wetDry 0
+   DSPObject MonoToStereoDSPTypeClass dsp {
+    delayTime 6
+   }
+  }
   FilterClass : "{8FE58EF9914F1AAA}Relay/Microphone/Input.conf" {
    id 1900054
    version 5
@@ -1268,11 +1291,20 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:16" {
+     id 16
+     links {
+      ConnectionClass "1920012:65" {
+       id 1920012
+       port 65
+      }
+     }
+    }
    }
    pi {
-    65534 0
+    131070 0
    }
-   ports 15
+   ports 16
   }
   FilterChainClass {
    id 399383
@@ -1479,6 +1511,13 @@ AudioClass {
    name "GRAY_ReturnOverload"
    version 5
    varName "GRAY_ReturnOverload"
+   varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
+  }
+  VariableClass "2350110" {
+   id 2350110
+   name "GRAY_ReturnWidth"
+   version 5
+   varName "GRAY_ReturnWidth"
    varResource "{1DB300FCFDB6D2EA}Relay/Receiver.conf"
   }
   VariableClass {

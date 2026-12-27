@@ -8,6 +8,8 @@ class GRAY_RelayReceiver
 	protected float m_fGain;
 	protected float m_fTick;
 	static const ResourceName CONTROLS = "{1DB300FCFDB6D2EA}Relay/Receiver.conf";
+	// Subtle B audition target. The return graph supplies the 6 ms spread.
+	protected static const float HEADSET_WIDTH = 0.23;
 	protected static const string NAMES[18] = {
 		"GRAY_ReturnLowCut", "GRAY_ReturnMicHz", "GRAY_ReturnEmphasis", "GRAY_ReturnRiseDb",
 		"GRAY_ReturnMic", "GRAY_ReturnLimit", "GRAY_ReturnGrain", "GRAY_ReturnSmear",
@@ -119,13 +121,18 @@ class GRAY_RelayReceiver
 	// stereo and DSP pins take snapshots of this private resource at start.
 	// Keep their update flags clear. Write every pin, even for the same dial,
 	// because another sender may have played since our previous sample.
-	float Prepare(float left, float right, float overload)
+	float Prepare(float left, float right, float overload, bool headset = false)
 	{
 		if (!m_Values || m_fGain <= 0)
 			return 0;
 		bool ok = AudioSystem.SetVariableByName("GRAY_ReturnLeft", left, CONTROLS);
 		ok = AudioSystem.SetVariableByName("GRAY_ReturnRight", right, CONTROLS) && ok;
 		ok = AudioSystem.SetVariableByName("GRAY_ReturnOverload", overload, CONTROLS) && ok;
+		// Only widen private Both. Reset the shared pin for every other route.
+		float width = 0;
+		if (headset && left > 0 && right > 0)
+			width = HEADSET_WIDTH;
+		ok = AudioSystem.SetVariableByName("GRAY_ReturnWidth", width, CONTROLS) && ok;
 		foreach (int i, float value : m_Values)
 			ok = AudioSystem.SetVariableByName(NAMES[i], value, CONTROLS) && ok;
 		if (!ok)
