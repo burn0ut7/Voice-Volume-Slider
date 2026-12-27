@@ -63,6 +63,42 @@ modded class SCR_VONController
 		super.Cleanup();
 	}
 
+	// Allocate once on registration. Retuning, cycling and opening the menu
+	// never reassign a key. The native controller still owns selection.
+	override void AddEntry(SCR_VONEntry entry)
+	{
+		super.AddEntry(entry);
+		SCR_VONEntryRadio candidate = SCR_VONEntryRadio.Cast(entry);
+		if (!candidate || candidate.GRAY_PTTSlot || GetOwner() != GetGame().GetPlayerController())
+			return;
+		BaseTransceiver dial = candidate.GetTransceiver();
+		if (!dial || !dial.GetRadio() || GRAY_SpeakerReceiver.From(dial))
+			return;
+		BaseRadioComponent radio = dial.GetRadio();
+		if (radio.GetEncryptionKey() == GRAY_SpectatorVoice.KEY || (m_VONComp && m_VONComp.GRAY_IsSpectator()))
+			return;
+		// Wired crew already has its own talk key. Allow explicit assignment only.
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
+		if (endpoint && !endpoint.m_bRack)
+			return;
+
+		int available;
+		for (int slot = 1; slot <= GRAY_SHORTCUTS.Count(); slot++)
+		{
+			if (GRAY_SlotEntry(slot))
+				continue;
+			if (!available)
+				available = slot;
+			if (slot <= radio.TransceiversCount() && radio.GetTransceiver(slot - 1) == dial)
+			{
+				available = slot;
+				break;
+			}
+		}
+		candidate.GRAY_PTTSlot = available;
+		candidate.GRAY_ShowShortcut();
+	}
+
 	override void RemoveEntry(SCR_VONEntry entry)
 	{
 		if (m_GRAYShortcut && entry == m_GRAYShortcut)
@@ -84,8 +120,7 @@ modded class SCR_VONController
 		return null;
 	}
 
-	// A second press on the same assignment clears it. Replacing a slot
-	// refreshes both labels without changing either frequency.
+	// Swap occupied slots so reversing CH1 and CH2 takes one gesture.
 	void GRAY_AssignPTT(SCR_VONEntryRadio entry, int slot)
 	{
 		if (!entry || slot < 1 || slot > GRAY_SHORTCUTS.Count() || !m_aEntries.Contains(entry) || m_bIsActive)
@@ -95,7 +130,10 @@ modded class SCR_VONController
 		SCR_VONEntryRadio old = GRAY_SlotEntry(slot);
 		if (old)
 		{
-			old.GRAY_PTTSlot = 0;
+			if (old == entry)
+				old.GRAY_PTTSlot = 0;
+			else
+				old.GRAY_PTTSlot = entry.GRAY_PTTSlot;
 			old.Update();
 		}
 		if (old != entry)
