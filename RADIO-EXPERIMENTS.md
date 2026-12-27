@@ -2,6 +2,40 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Stock radios and listener load
+
+27 December 2026, Reforger 1.9.0.42. [Configuration](RADIO-ROLLOUT.md) at `da4ebf2` and [listener scheduling](scripts/game/GRAY_VoiceSlider.c) at `79e88b6`. The private control and Dev projects share an Everon scene. One Workbench host and two Peer Tool clients operated on dry ground at 46 MHz. Both projects include the same silent transport and frame probe. Only Dev includes Slider and a separate receiver replay. The recorder is normally off.
+
+**Equipment.** The installed catalogue contained 284 vehicle nodes in the inspected stock families. Eighteen overrides cover 70 nodes through inheritance, including variants of the same vehicle. Nine portable paths resolve to five stock families. Of the templates with spawnable references, 68 equipped vehicles, nine exclusions and eight portables passed 85 checks in Play. Three paths had only static coverage (SP02 gunship, empty shark-nose gunship and COK PRC-77). Armed variants omit some passenger or gunner names from their parent. Only actual occupied seats establish access.
+
+**Three operators.** The M1025 driver and first right passenger shared a 5 W rack and separate crew circuit. The passenger retuned the rack from 48 to 46.8 MHz and enabled its speaker at level 10. Switching off silenced the panel for both. Battery loss removed both endpoints. Repair restored the wire and preserved the deliberate rack shutdown and tuning. The left rear passenger had neither endpoint. On the BTR-70 the driver had intercom only, the turret had intercom and a 20 W rack, and the sampled rear passenger had neither. These checks compare server and owner state. They do not establish audible speech.
+
+**Transport control.** Without Slider, the host received all 2,320 silent scripted radio messages across 0, 1, 4, 8 and 16 sources. The sequence ran forward and backward after a 60 s warmup, 10 s per load. The three processes recorded 35,261 frames with none at or above 50 ms. Native handheld range was 1,300 m. Dev used the host’s 18,828 m ceiling (18,816 m on the remote dials). All test paths were inside both ranges. Compare matched transport separately from receiver script load.
+
+**Receiver replay.** Every listener injected distinct authorized sender IDs into the production packet handler at a target 40 callbacks/s per speaker with moving hardware reports. The signal readout stayed on. Each of ten blocks lasted 6 s after an initial 4 s warmup. The host and peers shared the same machine. The timer measured whole milliseconds around the callback batch and mixer independently. The mixer already includes field work. Divide their combined time by elapsed seconds to compare runs with different frame rates. The peer column pools time across both processes.
+
+| 16 simultaneous senders | Host script ms/s | Peer script ms/s | Host batch ms/s | Peer batch ms/s | Slowest all paths ready |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Repeated mix on arrival | 48.72 | 41.27 | 26.65 | 20.99 | 563 ms |
+| Coalesced repeat packets | 23.79 | 22.57 | 4.66 | 4.41 | 263 ms |
+| Listener events and cached lookups | 21.82 | 19.44 | 4.41 | 3.62 | 284 ms |
+
+| Offered | Host ms/frame | Peer ms/frame | Longest wait for all paths | Highest block p99 host / peer |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 0.0052 | 0.0219 | — | 14 / 13 ms |
+| 1 | 0.0581 | 0.0666 | 61 ms | 14 / 13 ms |
+| 4 | 0.0919 | 0.0908 | 85 ms | 13 / 13 ms |
+| 8 | 0.1274 | 0.1261 | 111 ms | 13 / 13 ms |
+| 16 | 0.1911 | 0.1599 | 284 ms | 14 / 13 ms |
+
+All 41,586 packet observations in the last replay completed with zero overflow, fallback or reported faults. The largest timed mixer invocation was 1 ms. One idle host frame took 56 ms. The 2 ms peak budget applies to all charged work in a frame, so a mixer peak alone cannot certify it. An additional one-voice replay with up to 15 anonymous interfering powers used 6.49 ms/s on the host and 7.15 ms/s on peers at the highest load. Its inputs exercised the receiver only. No speech codec, live microphone, network voice fan-out, native DSP or full-server cost was timed here.
+
+**Profiler.** The host without nearby marked bodies averaged 12.6 updates/s at about 112 frames/s. Both remote controllers on that host recorded zero mixer updates. The two clients 25 m apart still serviced body markers at frame rate. Reforger can read those before the receive callback. One fresh idle Frame snapshot showed 13.3 µs for the Slider class, compared with 36.3 µs in the earlier user capture. Treat these as examples. The overlay retained duplicate script generations after reload. Use a fresh process, record the mode, separate fixture rows, and never add nested function times to the class time.
+
+**Failure at 17.** The fixed 16-slot version rejected 1,194 callbacks at 17 offered senders and kept the shared channel shut. No trial reached 17 ready paths. Reject its lower timing as a performance result. A fix must preserve the terrain budget, admit every delivered route and avoid opening unheard speech because geometry is backlogged.
+
+**Opt-in recorder.** Two clients issued 24 validated equipment reports. The host forwarded 48 copies with 18 cache hits and six fresh solves. Eight server windows and 21 listener windows decoded with the 59-column server and 38-column listener schemas. Three milliseconds of dispatch over 2,147 frames, 1 ms peak, no limited or dropped work. This small run verifies accounting and replication of the three detail modes. It does not establish recorder overhead under network voice.
+
 ### Radio event returns
 
 27 December 2026 · [Listener](scripts/game/Radio/GRAY_RelayReceiver.c) · [Event controls](Relay/Receiver.conf) · [Voice chain](sounds/VON/GRAY_Slider.acp)

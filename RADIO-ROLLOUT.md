@@ -1,0 +1,55 @@
+# Stock radio rollout
+
+Use this checklist to take Slider from the research branch into a match. [Architecture](RADIO-ARCHITECTURE.md) owns the design and the separate performance and realism grades. [Routing](VOICE-ROUTING.md#base-game-equipment) lists the exact vehicle installations. [Experiments](RADIO-EXPERIMENTS.md) records what was measured.
+
+A checked item covers only the scope written on that line. A template can be a parent or a livery. A scripted radio message can verify delivery without exercising voice encoding.
+
+## 1. Fit the game’s equipment
+
+- [x] Keep the dependency on Reforger alone. Use the existing PRC-68, PRC-77, R-148, R-107M and RF-10 families, including the FIA and COK paths. Reuse the existing hidden rack and wired endpoints. No new inventory or arsenal items.
+- [x] Trace the stock vehicle parents, variants and exclusions. Match the 18 override GUIDs and paths. Check that the covered military vehicles inherit a station, ordinary cargo trucks and civilian variants stay excluded and command variants retain both sets.
+- [x] Use a bounded single US or eastern dial on light vehicles, BTR and BRDM. Keep the LAV and military helicopters on one dual-watch set. Preserve two independently powered transmitters on each command truck.
+- [x] Apply the host delivery ceiling consistently to carried, deployable and installed sets. Default to map coverage. Keep campaign base stations and short wired circuits separate. Honor a shorter positive custom rack ceiling.
+- [x] Check 85 resolved cases in Play with 68 equipped vehicle variants, nine intentionally excluded vehicles and eight portable paths. [Equipment evidence](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) lists three additional paths with static checks only.
+- [x] Compare server and owner state in an M1025 and a BTR-70. Confirm the BTR driver’s wired access, the turret’s rack and wired circuit and cargo exclusion. Check shared tuning, speaker, shutdown, battery loss and repair on the M1025.
+- [ ] Check the remaining variant-specific seats, actual access points and antenna heights. Confirm transfers, cargo isolation, commander, gunner, permitted passenger, exterior user, unauthorized user and late joiner.
+- [ ] Verify the LAV’s two rear intercom connections and each command truck’s right cab radio connection. Pull the cable, change seats, walk away, exit, die, disconnect, repair and respawn. No stale key, duplicate stream, orphan listener or hidden equipment in inventory.
+- [ ] Power off, deplete batteries, repair, destroy and replace a vehicle. Recheck the shared switch, tuning, output, panel and transmit lock. A crew member’s handheld remains independent.
+
+## 2. Follow a call end to end
+
+- [ ] Check carried versus rack antenna, handheld position inside each hull, open hatch, standing, crouching and prone, building entry, trees, ridges, a plank edge, low coastal paths, water and aircraft altitude. Repeat while walking, driving and flying through the same threshold during one press. Keep the operators above water.
+- [ ] Confirm that movement updates path quality without retuning. Check first syllable, full and weak signals, gate opening and closing, release during static and immediate re-key. Compare native packet quality, modeled power and audible output at a fixed path while changing only the delivery limit.
+- [ ] Exercise half duplex and the server’s full-duplex option. Compete on the same physical transmitter, then the other set and the intercom. One owner may transmit per set. A second independent set can receive. Full duplex cannot recover packets the engine never delivered.
+- [ ] Overlap two distinct authorized voices at equal power and then swap the leader. Test offset channels, a different key, mixed dials, absent remote bodies, stale reports and a late retune. A competing foreign transmission can affect reception without giving the listener its speech.
+- [ ] Listen to the hardware voice chain on each stock family. Check voice level, distortion, FM noise, breakup and fading, lightning, tone and release timing. Verify the digital test option separately. No new digital stock set.
+- [ ] Check a dropped radio and a vehicle panel with a listener carrying no radio. Include private headset level, public volume, ear assignment, self-return, occlusion, retunes, two nearby speakers and a full pool. Check background engine and combat returns while keyed, including voice silence.
+- [ ] Regression-test direct speech, native mute, personal gain, ear routing, language restrictions, speaking levels, indicators, spectator isolation and wired crew in the standalone build and the deployment stack. Keep unrelated game modes independent of Lobby.
+
+## 3. Decide who owns each setting
+
+| Owner | Controls | Check |
+| --- | --- | --- |
+| Server | Transmission range ceiling, receiver path detail, terrain loss, cabin and fading realism, squelch assist, reflection, interference, crowding, duplex | Two peers with different old preferences must use the same policy, including after joining late. |
+| Server | Rack, intercom, exterior cable, speaker and background event availability and budget, optional third-party matching, Babel and permitted controls | Reject an unauthorized request at the owner. UI visibility alone never grants access. |
+| Physical set | Tuning, power, output steps, antenna, decoder and panel switch/level | Operators see the same state. Changing an ear or headset level leaves it unchanged. |
+| Listener | Allowed local levels, ear, confirmation tones and display preferences | A personal setting cannot open a closed link, change the sampled terrain, select a clearer decoder or cancel another user’s transmission. |
+| Workbench | A/B models, path lines, signal diagnostics and bypass | Laboratory overrides stay out of ordinary retail reception. Run performance comparisons with no listening preview active. |
+
+Use [server controls](VOICE-ROUTING.md#server-feature-switches) and [the recorder](RADIO-PROPAGATION.md#live-server-benchmark). Start with the realistic defaults. Change one setting at a time only when a measured bottleneck warrants it. No local performance preset changes which calls get through.
+
+## 4. Prove cost and delivery together
+
+- [ ] Run the same clean scene on the same machine with Reforger and the measurement helper, then add Slider Dev. Keep the world, participant count, seats, radio inventories, motion, viewport and peer settings matched. Warm up, repeat and reverse the load order. Separate idle, silent transport, scripted receiver work and real voice.
+- [x] Replay 0, 1, 4, 8 and 16 same-channel senders at three listeners. Check offered and processed counts, callback and mixer time, fallback, time to acquire all paths, and frame tails. Also replay a single voice with anonymous interference.
+- [ ] Resolve the [17-caller failure](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load). Check a larger collision, independent dials, cache expiry, call transitions, nearby off-channel power and missing positions. Verify the first solve, release and output before accepting any timing improvement.
+- [x] Decode the opt-in host and two-peer CSV windows and check delivery of all three host path-detail settings.
+- [ ] Compare identical traffic with recording off and on. Check the partial final window, distinguish the local host from real network samples and confirm no periodic output when idle.
+- [ ] Repeat with two real transmitters and a third listener, then a representative full server. Include idle, normal traffic, a busy command net, many enemy listeners, a convoy with panels, a helicopter, late joins, low frame rate and packet loss. Capture server and client frame distributions, audio thread, bandwidth, delivery delay, speech dropouts and first-word loss. Measure native costs outside the script recorder.
+- [ ] Use the [existing working budget](RADIO-EXPERIMENTS.md#whole-frame-cost-against-no-mod) of 0.25 ms average and 2 ms peak radio script work per frame as a review threshold. Investigate recurring misses, hitches, stale or dropped work, or a changed hearing result even if average time looks good. Never count dropped or bypassed calls as an optimization.
+
+## 5. Release and rollback
+
+- [ ] Compare the same build with and without the deployment stack. Verify join, late join, reconnect and mission change, stock channels, bindings and accessibility on representative machines. Never load Workshop and Dev Slider together.
+- [ ] Archive test results with build, map, hardware, settings and client count. Restore test-only settings and remove private fixtures. Exclude logs, recordings and generated databases from the change. Verify clean script and resource diagnostics relative to the control.
+- [ ] Review explicit overrides in existing host profiles. A missing key receives the new default. Back up the previous addon revision and settings before a limited playtest. Stop on unauthorized audio, missing routine calls, unbounded jobs, repeated hitches or unacceptable traffic. Restore the previous matching client/server build and policy if needed. Re-test before a wider deployment.

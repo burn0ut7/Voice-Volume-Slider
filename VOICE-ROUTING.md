@@ -4,9 +4,9 @@ For signal propagation, equipment profiles and received voice processing, start 
 
 ## Server feature switches
 
-The host creates `$profile:VoiceSliderServer.json` on first mission start. Edit the host's copy and restart the mission. The server replicates one integer with the game mode, including to late joiners. Use matching builds. Clients keep their own `VoiceSlider.json` preferences. Disabled controls ignore their saved values without deleting them.
+The host creates `$profile:VoiceSliderServer.json` on first mission start. Edit the host's copy and restart the mission. The game mode replicates the switch mask, terrain share, path detail and recorder interval to clients, including late joiners. Use matching builds. Clients keep their own `VoiceSlider.json` preferences. Disabled controls ignore their saved values without deleting them.
 
-Only `Babel`, `RadioFullDuplex` and `RadioSquelchAssist` default to false in this table. Existing explicit values take priority. Missing options use the default. An unreadable file produces a rate-limited warning and uses defaults. Enabling a feature does not issue spectator radios, add languages or install vehicle equipment. See [server defaults and assists](RADIO-PHYSICS.md#server-defaults-and-assists) for JSON examples and upgrades.
+`Babel`, `RadioFullDuplex`, `RadioSquelchAssist` and `ModdedVehicleProfiles` default to false in this table. Existing explicit values take priority. Missing options use the default. An unreadable file produces a rate-limited warning and uses defaults. Enabling a feature does not issue spectator radios, add languages or install vehicle equipment. See [server defaults and assists](RADIO-PHYSICS.md#server-defaults-and-assists) for JSON examples and upgrades.
 
 | Switch | Behavior when false |
 | --- | --- |
@@ -28,6 +28,7 @@ Only `Babel`, `RadioFullDuplex` and `RadioSquelchAssist` default to false in thi
 | `EarRouting` | Uses both ears and disables confirmation tones. |
 | `EarConfirmation` | Silences the ear-switch tone only. |
 | `Babel` | Bypasses language selection and scrambling. |
+| `ModdedVehicleProfiles` | Skip optional third-party vehicle matching. Explicit components and inherited stock stations keep working. |
 | `VehicleIntercom` / `VehicleRacks` | Disables the respective equipment, including exterior access. |
 | `ExternalIntercom` / `ExternalRacks` | Disables exterior access only. |
 | `HUD` | Hides Slider's adjustment display. |
@@ -37,11 +38,13 @@ Only `Babel`, `RadioFullDuplex` and `RadioSquelchAssist` default to false in thi
 
 `RadioDeliveryMetres` is a server-only cap on radio delivery distance. Zero (default) covers the map. See [delivery coverage](RADIO-PROPAGATION.md#delivery-coverage-check).
 
+`RadioPathDetail` sets terrain sampling for every receiver on the mission. Use 0 for Economy, 1 for Balanced (default) or 2 for High. Invalid values use Balanced. Check [movement and terrain sampling](RADIO-PROPAGATION.md) before trading fidelity for frame time.
+
 For simultaneous transmit and receive, set `"RadioFullDuplex": true` on the host. Leave `"RadioInterference": true` to keep [co-channel capture](RADIO-PHYSICS.md#multiple-transmitters). This lets the listener use any packets Reforger delivers during PTT. The mod cannot recover speech the engine withheld. Full duplex adds no sidetone, repeater, extra frequency or second transmit key. The two switches are independent. A server that previously disabled only foreign reports with `RadioInterference` also opts out of local collision modeling in this build.
 
 `RadioTerrainLoss` runs from 0 to 1, default 1. Lower values ease what hills, woods and towns take. See [terrain loss setting](RADIO-PROPAGATION.md#terrain-loss-setting).
 
-`RadioBenchmarkSeconds` is a server-only interval. It defaults to 0 (off). Use 10 for a [live server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) in `$profile:RadioServerV3.csv` and `$profile:RadioClientsV2.csv`.
+`RadioBenchmarkSeconds` is a server-only interval. It defaults to 0 (off). Use 10 for a [live server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) in `$profile:RadioServerV4.csv` and `$profile:RadioClientsV3.csv`.
 
 Spectator support remains opt-in through the game mode. To leave only ear controls enabled among the radio adjustment controls, set `TransceiverVolume` to false and leave `EarRouting` enabled. To disable all Slider volume and ear adjustments, set both `VolumeControls` and `EarRouting` to false.
 
@@ -78,9 +81,9 @@ Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compar
 | IntercomSet | Generic | Six selectable channels. Vehicle, Aircraft and Driver intercom only share one crew circuit. Driver intercom only reserves the rack for crew other than the driver. |
 | IntercomRadio / InitialChannel | VoiceIntercom / 1 | One native dial. Select the crew circuit or the starting channel for Generic. |
 | IntercomRange | 0 | Use the prefab range (60 m) or specify a positive override in metres |
-| RackRadio | VoiceRack | First physical set. VoiceRack has one dial at 20 km. The AN/PRC-68 and R-148 equivalents have two dials at 1.3 km. |
+| RackRadio | VoiceRack | Hidden control endpoint. Use USSet or EastSet for one bounded dial, ANPRC68 or R148 for two. The generic endpoint supports custom channel plans. |
 | SecondRackRadio | Empty | Optional separate set with its own switch, output, tuning, speaker and transmitter. Both sets inherit the vehicle installation unless an endpoint kit overrides it. |
-| RackRange | 0 | Use each transceiver’s preset range or specify a positive override in metres |
+| RackRange | 0 | Follow host delivery. A positive value can shorten it on this custom rack. RF power and squelch stay unchanged. |
 | RackInstallation / RackAntenna | Endpoint / Standard | Select a [radio and external antenna](RADIO-HARDWARE.md#installed-radios) per vehicle. An explicit kit on the endpoint overrides both. |
 | RackMountCm | 260 | Height of the rack antenna base above the vehicle origin in cm, 1–1000. See [radio hardware](RADIO-PROPAGATION.md#changing-hardware). |
 | RackFrequency / RackSecondFrequency | 0 / 0 | Initial tuning in kHz. The first uses the faction net by default. The second seeds dial 2 of the primary if present and dial 1 of the second set. Zero requests a distinct preset. Out-of-band values fall back to the model preset. |
@@ -89,20 +92,20 @@ Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compar
 
 ### Base-game equipment
 
-The dials and range below describe Reforger's native delivery configuration. The [equipment](RADIO-HARDWARE.md) determines initial transmitter power, antenna response, receiving electronics and wired station. A two-dial rack has one transmitter. Each command truck has two single-dial sets. US and Soviet models retain their respective AN/PRC-68 and R-148 tuning plans. Stock command relays remain in place.
+All stock racks follow the server's delivery ceiling. The [installation](RADIO-HARDWARE.md#installed-radios) sets RF output, antenna and receiver. The US plan uses the game’s AN/PRC-68 channels at 32–68 MHz. The eastern plan uses R-148 channels at 38–54 MHz. Both tune in 200 kHz steps. These two control plans allow operation with stock handsets. Two dials share one transmitter. Each command truck has two independent single-dial sets. Stock command relays stay in place.
 
-| Vehicle | Dials and range | Rack | Intercom | Extra crew beyond drivers, pilots and turrets | Exterior |
+| Vehicle | Sets and dials | Rack | Intercom | Extra crew beyond drivers, pilots and turrets | Exterior |
 | --- | --- | --- | --- | --- | --- |
-| M998, M997, M151A2 | 1 at 8 km | Switchable low, 5 W | None | Front right | None |
-| Military UAZ-469 | 1 at 8 km | Mobile, 5 W | None | Front right | None |
-| M1025 | 1 at 8 km | Switchable low, 5 W | Vehicle | Front right | None |
-| LAV-25 | 2 US at 12 km | Switchable high, 35 W | Vehicle | Commander | Intercom at both rear doors |
-| BTR-70 | 1 at 12 km | Ground, 20 W | Crew, driver on intercom only | None | None |
-| BRDM-2 | 1 at 12 km | Ground, 20 W | Vehicle | Scout passenger | None |
-| Military UH-1H | 2 US at 16 km | Air FM, 10 W, whip | Aircraft | Gunner seats | None |
-| Military Mi-8MT | 2 Soviet at 16 km | Air FM, 10 W, blade | Aircraft | Center crew seat where fitted | None |
-| M923A1 command | 2 US sets at 16 km | Switchable high, 35 W each | None | Center and right cab | Rack at right cab door |
-| Ural-4320 command | 2 Soviet sets at 16 km | Ground, 20 W each | None | Center and right cab | Rack at right cab door |
+| M998, M997, M151A2 | 1 US | Switchable low, 5 W | None | Front right | None |
+| Military UAZ-469 | 1 eastern | Mobile, 5 W | None | Front right | None |
+| M1025 | 1 US | Switchable low, 5 W | Vehicle | Front right | None |
+| LAV-25 | 2 US dials | Switchable high, 35 W | Vehicle | Commander | Intercom at both rear doors |
+| BTR-70 | 1 eastern | Ground, 20 W | Crew, driver on intercom only | None | None |
+| BRDM-2 | 1 eastern | Ground, 20 W | Vehicle | Scout passenger | None |
+| Military UH-1H | 2 US dials | Air FM, 10 W, whip | Aircraft | Gunner seats | None |
+| Military Mi-8MT | 2 eastern dials | Air FM, 10 W, blade | Aircraft | Center crew seat where fitted | None |
+| M923A1 command | 2 US sets | Switchable high, 35 W each | None | Center and right cab | Rack at right cab door |
+| Ural-4320 command | 2 eastern sets | Ground, 20 W each | None | Center and right cab | Rack at right cab door |
 
 The exterior connections use a 3 m cable. Anyone on foot who can reach a connection can use it, including opponents. Disable ExternalRacks or ExternalIntercom on the server to remove those actions. Ordinary troop seats, civilian vehicles and standard logistics trucks receive no new equipment. Variants inheriting a configured base inherit its equipment unless overridden.
 
@@ -110,16 +113,16 @@ The [Army radio installation bulletin](https://www.scribd.com/document/683385670
 
 ### Optional vehicle packs
 
-Set `"ModdedVehicleProfiles": false` in the server's VoiceSliderServer.json to disable automatic equipment. The default is enabled. The normal VehicleIntercom and VehicleRacks switches still apply. Explicit components and equipment inherited from base game presets keep working independently of this switch.
+Automatic profiles for third-party vehicles are off by default. Set `"ModdedVehicleProfiles": true` on the host to enable them. A previously saved `true` stays enabled. Set it to `false` on existing hosts for stock-only operation. `VehicleIntercom` and `VehicleRacks` still apply. Explicit components and equipment inherited from stock prefabs work independently of this option.
 
-Slider checks the occupied vehicle's loaded prefab and its ancestors against exact paths in GRAY_VehicleProfiles.c. The first match wins. The result, including a miss, is cached on that vehicle. No external prefab is loaded by name. Installing Slider does not require or install the vehicles. All Slider users get these defaults, including outside GC.
+When enabled, Slider checks the occupied vehicle's loaded prefab and its ancestors against exact paths in GRAY_VehicleProfiles.c. The first match wins. The result, including a miss, is cached on that vehicle. No external prefab is loaded by name. Installing Slider does not require or install the vehicles.
 
 | Preset | Examples | Equipment |
 | --- | --- | --- |
-| Armor | Abrams, Bradley, Stryker, M113, BMP, T-72, T-90, K-17 | Crew intercom and dual 12 km rack |
-| Helicopter | H-60, AH-6, AH-64, Chinook, Mi-24 | Crew intercom and dual 16 km rack |
-| Protected vehicle | JLTV, M-ATV, Tigr, K-4386 | Crew intercom and single 8 km rack |
-| Utility | Military Series III, RHIB, BM-21 | Single 8 km rack |
+| Armor | Abrams, Bradley, Stryker, M113, BMP, T-72, T-90, K-17 | Crew intercom and dual-dial rack |
+| Helicopter | H-60, AH-6, AH-64, Chinook, Mi-24 | Crew intercom and dual-dial rack |
+| Protected vehicle | JLTV, M-ATV, Tigr, K-4386 | Crew intercom and single-dial rack |
+| Utility | Military Series III, RHIB, BM-21 | Single-dial rack |
 
 These are gameplay presets. Crew access follows the provider's compartment types and named operator seats. Automatic profiles never add exterior connections. Those require verified interaction points on a dedicated prefab. A provider changing paths or seat names may need a new mapping. Manually equipped prefabs can opt out by clearing both service checkboxes.
 
@@ -231,6 +234,10 @@ Visible incoming rows are rechecked every 75 ms during speech and fade-out. The 
 | Yell | 100 m | 10.83 m | 1.25 |
 
 The reference is ACRE2 [selectable B](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_core/XEH_preInit.sqf#L72), its [distance table](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterPosition.cpp#L18) and [slider scale](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_gui/fnc_setVoiceCurveLevel.sqf). The table follows a capped inverse square with a reference distance of 8.33 m before scaling, then ends at 150 units. We use the midpoint scale of 0.7 for Normal and 1.3 for Yell. The character prefab specifies the other near distances to keep short-range speech usable. The seven HUD cutoffs take precedence over ACRE2's longer tail.
+
+Only the local controller runs a mixer. Body or ownership changes bind and release the input actions. A change to an ear, a level, the active set or a route wakes it. Repeated packets on the same unchanged route still extend its lifetime. The mixer can reuse the gain decision made earlier in that frame. Different dials and changed permissions are checked immediately.
+
+A quiet listener without marked speakers wakes at the distance-sampling interval. A local key, active receiver, live diagnostic trace or requested benchmark needs faster updates. A marked character also needs a check each frame because native voice can sample the character signal before the next receive callback. The marker check is independent of the slower distance and equipment checks. See [listener timings](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load).
 
 The listener samples every 75 ms. Beyond the full-level radius, Quiet through Yell use inverse distance in amplitude (exponent 1). The earlier inverse-square prototype made Yell hard to hear by 40–50 m. The last 10% of the range adds a smooth fade to zero. The direct shader stays flat through 125 m. Spatial positioning, occlusion and the server delivery radius still apply. Whisper keeps an empty HUD bar.
 

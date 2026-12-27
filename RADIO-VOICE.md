@@ -10,8 +10,8 @@ Open `RadioAcousticsLab/Receiver26/Listen.html` beside the addon. **Fresh calls*
 
 ## Select a voice path
 
-* In `$profile:VoiceSlider.json`, `fieldRadio` uses 1 for analog FM by default, 2 for digital voice and 0 to bypass the gameplay receiver. The native radio still controls which speech reaches the listener. A missing `hardwareVoice` preference selects Hardware. Set it to `false` for the earlier Original treatment. The existing profile is read at startup.
-* On a carried or rack [radio kit](scripts/game/Radio/GRAY_RadioKit.c), **Speech** defaults to **Inherit**. Use **Analog FM** or **Digital voice** to fix the listening treatment for that receiver while the gameplay envelope is active. This setting does not change the waveform on the network, alter tuning, reject transmissions from a different protocol or add a server field. A loudspeaker follows its physical radio when available and inherits the local mode if the item cannot be resolved.
+* Stock sets use analog FM with Hardware processing. Legacy `fieldRadio`, `hardwareVoice` and `fieldDetail` values in `VoiceSlider.json` no longer control gameplay. Levels and personal ear settings remain separate.
+* On a carried or rack [radio kit](scripts/game/Radio/GRAY_RadioKit.c), **Speech** defaults to **Inherit**. Use **Analog FM** or **Digital voice** to fix the listening treatment for that receiver while the gameplay envelope is active. This setting does not change the waveform on the network, alter tuning, reject transmissions from a different protocol or add a server field. A loudspeaker follows its physical radio when available and uses the stock analog default if the item cannot be resolved.
 * **Output** chooses Radio, Handset, Headset or Panel speaker. This only shapes the existing route. The separate speaker controls decide whether a bystander can hear a set. Direct voice, language, player gain, ears and physical access keep their own controls.
 * In Workbench, use **GameCode → Radio propagation → Source → Off** and **Voice processing** for gameplay. Key again after changing a setting. Diagnostic overrides expire at the end of the session. The [Signal lab](RADIO-PROPAGATION.md#receiver-families-and-signal-lab) has its own preview source and mode.
 
@@ -66,7 +66,7 @@ Choose **GameCode → Radio propagation → Voice processing** in a diagnostic b
 
 | Setting | What changes |
 | --- | --- |
-| Original | Earlier shared clipper and family EQ. Available through the menu or `hardwareVoice: false` in the listener profile. |
+| Original | Earlier shared clipper and family EQ. Available in the Workbench menu for comparison. |
 | Speaker EQ | Patrol FM high-pass 415 Hz / Q 1.11 and low-pass 2,515 Hz / Q 0.50. Digital uses 300–3,000 Hz / Q 0.707. Apply each family's existing ratios to Patrol. These are candidate sound signatures. |
 | Light | Add a 9 dB input pad to the live 20 dB clipper. Pad both speech and carrier to preserve their ratio. Reduce clear FM hiss by 6 dB, returning to the original level by 6 dB recovered SINAD. |
 | Dynamic | Add short, irregular increases in FM noise below 16 dB recovered SINAD or within 6 dB of a rival. On digital, group weak-link losses in three 25 ms slots. |

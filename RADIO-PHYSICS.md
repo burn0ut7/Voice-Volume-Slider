@@ -23,6 +23,8 @@ Edit the host's `$profile:VoiceSliderServer.json` and restart the mission. Missi
   "RadioTerrainLoss": 1,
   "RadioFullDuplex": false,
   "RadioInterference": true,
+  "RadioPathDetail": 1,
+  "ModdedVehicleProfiles": false,
   "RadioCrowding": true,
   "RadioDeliveryMetres": 0
 }
@@ -48,6 +50,8 @@ For more forgiving reception, change any of these three keys independently.
 | Nearby transmitters desensitize other channels | `RadioCrowding: false` skips the nearby scan. Keep `RadioInterference` on for same-channel collisions. |
 
 Use `RadioDeliveryMetres` only to budget native traffic. A positive cap can cause a hard cutoff. It cannot improve clarity. [Benchmark the mission](RADIO-PROPAGATION.md#live-server-benchmark) before reducing coverage.
+
+The host selects `RadioPathDetail` for everyone. The default Balanced setting (1) samples up to 128 terrain intervals. Economy (0) uses 64 and High (2) uses 256. Changing the sample density or refresh rate can change a marginal link. Measure it on the server before reducing it. Listener options affect presentation and levels. The stock installations work with `ModdedVehicleProfiles` off.
 
 ## Duplex and capture
 
@@ -110,4 +114,4 @@ A −80 dBm call against a single −86 dBm interferer has a lead and C/I of 6 d
 
 **FM speech calculation.** Convert the strongest carrier-to-noise ratio to a voltage ratio V, capped at 24.14 dB C/N from the paired speech test. For a competitor Δ dB behind, its fractional voltage difference is g = 1 − 10^(−Δ/20). Approximate the probability of the weaker carrier winning with ½ erfc(Vg). A finite receiver bandwidth leaves some residual speech. Bound the probability from below by ½(1 − z/√(1 + z²)), where z = (2/√π) × 10^(24.14/20) × g. Give each rival weight p/(1 − p) relative to the winner’s 1, then normalize once. This is a [fit to two demodulated voices](RADIO-EXPERIMENTS.md#two-voices-on-one-frequency). Extending the weights to more callers is a gameplay approximation. The receiver still adds all interfering power independently.
 
-**Engine limits.** Reforger can start rendering before `OnReceive`. One VON radio bus provides one shared filter. One replicated body can carry only one radio decision. Protect a second legitimate route and count unmarked overlaps that the graph cannot separate. Two near-equal authorized voices can still mix. Missing geometry, simultaneous receivers, wired traffic and overflow beyond four tracked links can force a shared fallback. Full duplex can pass only the packets the game delivers.
+**Engine limits.** Reforger can start rendering before `OnReceive`. One VON radio bus provides one shared filter. One replicated body can carry only one radio decision. Protect a second legitimate route and count unmarked overlaps that the graph cannot separate. Two near-equal authorized voices can still mix. Missing geometry, simultaneous receivers and wired traffic can require a shared fallback. Check the [receiver limits](RADIO-PROPAGATION.md#shared-receiver-limits) before interpreting timing data. Full duplex can pass only the packets the game delivers.
