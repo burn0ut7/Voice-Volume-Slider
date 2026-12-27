@@ -1,0 +1,21 @@
+# Voice Volume Slider Dev
+
+Branch dev uses VoiceVolumeSliderDev (647C19ACB69E7915). The original Workshop addon ends in 7914. Never load both builds together. They share resources, classes and profile settings.
+
+Use `$reforger` and direct Reforger MCP calls. No computer control. Slider depends only on Reforger. Keep GC and ACE dependencies out. Read individual sections of `VOICE-ROUTING.md` as needed. Its older experiments include superseded behavior.
+
+## Where to start
+
+Files below are under `scripts/game` unless noted.
+
+- `GRAY_Features.c` loads host policy from `$profile:VoiceSliderServer.json`. `GRAY_ListenerSettings.c` stores local preferences in `VoiceSlider.json`. One player gain covers direct and radio. The slider ends at 200%, typed values at 500%.
+- `GRAY_VoiceSlider.c` mixes locally. Volume and ears follow the receiving **transceiver** across retunes. Simultaneous radios share one stereo bus. Without a replicated speaker body, individual gain and Babel are limited.
+- `GRAY_SpeakerGain.c` encodes per-body state in `IsInPlayerVehicle` before receive callbacks. Keep its encoding synchronized with `sounds/VON/GRAY_Slider.acp` and its signals. Preserve foreign markers. Use true zero graph gain. Native mute can strand direct speech until radio traffic resumes it. Keep `GRAY_VoiceIndicators.c` aligned with audibility.
+- `GRAY_Language.c` defaults Babel off. Empty character lists inherit faction languages. Nonempty lists replace unless Add to faction languages is checked. GC Lobby limits Babel to matches. Spectators bypass it both ways. Avoid the legacy GC Babel graph.
+- `GRAY_SpectatorVoice.c` provides opt-in radio. Lobby owns phases, bodies and channel UI. Spectators hear living players. Living players must never hear spectator proximity speech.
+- `GRAY_VoiceTransmission.c` owns push-to-talk tones. Volume changes and spectator speech stay silent. GC Core suppresses ACE's separate cues when Slider is present. Outside Core, ACE controls its own sounds.
+- `Radio/` handles vehicle endpoints and background audio. Keep racks and intercom out of inventory. Relay bounded event data only while radio PTT is held, including mic silence. Clients play filtered samples. Unknown modded sounds have limited coverage.
+
+## Verification
+
+Restart Workbench if graph changes seem stale. Test nearby direct plus radio, beyond replication, and spectator transitions. Mute the sender in Windows and listen on Workbench. Mixer readings alone cannot verify sound. Keep test helpers outside the addon. Use rate-limited `GRAY_VoiceLog.Warn` with fixed keys.
