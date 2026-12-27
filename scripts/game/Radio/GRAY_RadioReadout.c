@@ -235,7 +235,7 @@ class GRAY_RadioReadout
 		}
 		if (GRAY_RadioRealism.Bounces)
 			Step("Mountain bounce", real.Bounce, digital);
-		if (GRAY_RadioRealism.Lobes)
+		if (GRAY_RadioRealism.GroundReflection())
 			Step("Aircraft ground bounce", real.Lobe, digital);
 		float dbm = row.ReceivedDbm + real.Total;
 		float rest = dbm - perfect;

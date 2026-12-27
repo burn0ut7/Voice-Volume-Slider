@@ -6,7 +6,7 @@ For signal propagation, equipment profiles and received voice processing, start 
 
 The host creates `$profile:VoiceSliderServer.json` on first mission start. Edit the host's copy and restart the mission. The server replicates one integer with the game mode, including to late joiners. Use matching builds. Clients keep their own `VoiceSlider.json` preferences. Disabled controls ignore their saved values without deleting them.
 
-Babel, RealisticVehicleLoss and RadioFullDuplex default to false. Other switches in the table default to true. Existing explicit values are preserved. Missing options use the default. A file that cannot be loaded produces a rate-limited warning and uses defaults. A switch permits its feature where already configured. It never issues spectator radios, adds languages or installs vehicle equipment by itself.
+Only `Babel`, `RadioFullDuplex` and `RadioSquelchAssist` default to false in this table. Existing explicit values take priority. Missing options use the default. An unreadable file produces a rate-limited warning and uses defaults. Enabling a feature does not issue spectator radios, add languages or install vehicle equipment. See [server defaults and assists](RADIO-PHYSICS.md#server-defaults-and-assists) for JSON examples and upgrades.
 
 | Switch | Behavior when false |
 | --- | --- |
@@ -14,6 +14,10 @@ Babel, RealisticVehicleLoss and RadioFullDuplex default to false. Other switches
 | `RadioConfirmationTones` | Suppresses native and Slider transmission tones and hides their selector. Ear routing feedback has its own switch. |
 | `RadioSpeakers` | Disables the [loudspeaker control](#radio-loudspeakers) and nearby receivers. Wired exterior connections keep their own switches. |
 | `RadioFullDuplex` | Default. Keying a radio closes reception on that physical set, including its other dials. An independent set, intercom and direct speech stay available. |
+| `RadioCrowding` | Skips nearby off-channel interference on inventory radios. Same-channel callers still compete if interference is enabled. |
+| `RealisticRadioFading` | Reduces position-dependent peaks and dips. Terrain, height, shielding and ordinary signal loss remain active. |
+| `RadioSquelchAssist` | Default. Squelched FM can hold an acquired signal 3 dB below opening. True widens this to 6 dB without changing the release timer. |
+| `RadioGroundReflection` | Skips the reflected ray on elevated clear links. The normal near-ground loss model still runs. |
 | `RadioInterference` | Stops anonymous interference reports and disables modeled competition between authorized callers on the same receiver. PTT and the receiver's ordinary noise floor still apply. |
 | `CustomVoiceProcessing` | Disables selectable voice profiles. Uses one fixed inverse-distance curve for ordinary direct speech, approximating the stock range with a 68 m cutoff. The shared audio graph stays installed for radio, isolation and the other independent settings. |
 | `VolumeControls` | Disables the six volume controls below together. Native game settings and mute remain available. |
@@ -27,7 +31,7 @@ Babel, RealisticVehicleLoss and RadioFullDuplex default to false. Other switches
 | `VehicleIntercom` / `VehicleRacks` | Disables the respective equipment, including exterior access. |
 | `ExternalIntercom` / `ExternalRacks` | Disables exterior access only. |
 | `HUD` | Hides Slider's adjustment display. |
-| `RealisticVehicleLoss` | Limits how much a vehicle body weakens handhelds inside it. See [vehicle loss setting](RADIO-PROPAGATION.md#vehicle-loss-setting). |
+| `RealisticVehicleLoss` | Softens the calculated cabin loss for handhelds. The default uses the full enclosure estimate. See [vehicle loss setting](RADIO-PROPAGATION.md#vehicle-loss-setting). |
 
 `RadioBackgroundBatchesPerSecond` is a server-only integer, default 64, clamped to 16–256. It limits relay dispatches across **all** channels before native radio delivery. Use `RadioBackgroundSounds: false` to disable them. Existing JSON files do not get new keys automatically. Missing keys use defaults.
 
@@ -37,7 +41,7 @@ For simultaneous transmit and receive, set `"RadioFullDuplex": true` on the host
 
 `RadioTerrainLoss` runs from 0 to 1, default 1. Lower values ease what hills, woods and towns take. See [terrain loss setting](RADIO-PROPAGATION.md#terrain-loss-setting).
 
-`RadioBenchmarkSeconds` is a server-only interval. It defaults to 0 (off). Use 10 for a [live server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) in `$profile:RadioServerV2.csv` and `$profile:RadioClientsV2.csv`.
+`RadioBenchmarkSeconds` is a server-only interval. It defaults to 0 (off). Use 10 for a [live server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) in `$profile:RadioServerV3.csv` and `$profile:RadioClientsV2.csv`.
 
 Spectator support remains opt-in through the game mode. To leave only ear controls enabled among the radio adjustment controls, set `TransceiverVolume` to false and leave `EarRouting` enabled. To disable all Slider volume and ear adjustments, set both `VolumeControls` and `EarRouting` to false.
 

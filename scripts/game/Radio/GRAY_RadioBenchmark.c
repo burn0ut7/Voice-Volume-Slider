@@ -104,11 +104,13 @@ class GRAY_RadioBenchmark
 		+ "work_frames,dispatch_ms,drain_ms,relay_ms,peak_work_ms,senders,reports,hardware_forwards,hardware_limited,"
 		+ "cache_hits,solved,rival_updates,rival_clears,deferred,merged,cancelled,expired,dropped,"
 		+ "peak_depth,waiting,peak_age_ms,age_100ms,relay_batches,relay_forwards,relay_limited,"
-		+ "worst_frame_ms,worst_frame_radio_ms,slow_frames,slow_radio_frames,talk_frames,talk_ms,quiet_frames,quiet_ms";
+		+ "worst_frame_ms,worst_frame_radio_ms,slow_frames,slow_radio_frames,talk_frames,talk_ms,quiet_frames,quiet_ms,"
+		+ "vehicle_loss_full,fading_full,squelch_assist,ground_reflection,crowding,full_duplex,terrain_share";
 	// A server frame this long is a visible hitch.
 	static const int SLOW_MS = 50;
 	protected static const int CLIENTS = 128;
-	protected string m_sFile = "$profile:RadioServerV2.csv";
+	protected string m_sFile = "$profile:RadioServerV3.csv";
+	protected string m_sPolicy;
 	protected string m_sClients = "$profile:RadioClientsV2.csv";
 	protected ref array<string> m_aRows = {};
 	protected ref map<int, int> m_mHeard = new map<int, int>();
@@ -128,12 +130,24 @@ class GRAY_RadioBenchmark
 	protected float m_fMinFps;
 
 	//------------------------------------------------------------------------------------------------
+	// Record mission settings once, independent of any local diagnostic overrides.
+	protected static string Policy()
+	{
+		bool cabin = GRAY_Features.Enabled(GRAY_Features.REALISTIC_VEHICLE_LOSS);
+		bool fading = GRAY_Features.Enabled(GRAY_Features.REALISTIC_RADIO_FADING);
+		bool assist = GRAY_Features.Enabled(GRAY_Features.RADIO_SQUELCH_ASSIST);
+		bool reflection = GRAY_Features.Enabled(GRAY_Features.RADIO_GROUND_REFLECTION);
+		return string.Format(",%1,%2,%3,%4,%5,%6,%7", cabin, fading, assist, reflection, GRAY_RivalMessage.Crowding, GRAY_RadioDuplex.FullDuplex(), GRAY_Features.TerrainLoss());
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Start(SCR_BaseGameMode mode, int seconds)
 	{
 		if (!Replication.IsServer() || !mode || seconds <= 0 || GRAY_RadioWindow.Active)
 			return;
 
 		m_Mode = mode;
+		m_sPolicy = Policy();
 		m_World = mode.GetWorld();
 		m_iInterval = Math.ClampInt(seconds, 5, 300) * 1000;
 		m_iSession = System.GetUnixTime();
@@ -243,10 +257,10 @@ class GRAY_RadioBenchmark
 			float fps = frames * 1000.0 / elapsed;
 			string row = string.Format("%1,%2,%3,%4,%5,%6,%7,", m_iSession, System.GetUnixTime(), elapsed, players, frames, fps, m_fMinFps);
 			row += string.Format("%1,%2,", GRAY_RadioReach.Metres(m_World), GRAY_RivalMessage.Enabled);
-			if (!Append(m_sFile, HEADER, row + m_Window.Values(waiting)))
+			if (!Append(m_sFile, HEADER, row + m_Window.Values(waiting) + m_sPolicy))
 			{
 				Detach();
-				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV2.csv. Recording stopped for this mission.");
+				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV3.csv. Recording stopped for this mission.");
 				return;
 			}
 		}

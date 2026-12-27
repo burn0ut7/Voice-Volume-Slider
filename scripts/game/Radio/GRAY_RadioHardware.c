@@ -180,14 +180,20 @@ class GRAY_RadioHardware
 		return s_aOpen[model];
 	}
 
-	// The low end of the 3 to 6 dB band in ETSI EN 300 698-1 §9.13.
-	// Representative analog hysteresis, not a measured PRC-68 adjustment.
-	// Receivers without squelch already run down to the demodulator floor.
+	// ETSI EN 300 698-1 §9.13 gives a 3–6 dB reference for VHF FM.
+	// Only an acquired carrier can use the extra margin. Keep cold starts,
+	// the demodulator floor and packet expiry independent of this setting.
+	static const float NORMAL_BAND_DB = 3;
+	static const float ASSISTED_BAND_DB = 6;
+
+	//------------------------------------------------------------------------------------------------
 	static float SquelchBand(int model)
 	{
 		if (SQUELCH[model] <= 0)
 			return 0;
-		return 3;
+		if (SCR_BaseGameMode.GRAY_FeatureOwner() && GRAY_Features.Enabled(GRAY_Features.RADIO_SQUELCH_ASSIST))
+			return ASSISTED_BAND_DB;
+		return NORMAL_BAND_DB;
 	}
 
 	//------------------------------------------------------------------------------------------------

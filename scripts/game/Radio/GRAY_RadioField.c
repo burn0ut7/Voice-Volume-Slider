@@ -297,6 +297,7 @@ class GRAY_FieldLink
 		{
 			TunedMHz = KHz * 0.001;
 			Path.Tune(TunedMHz);
+			Real.InvalidateGround();
 		}
 		if (moved || heights || txMoved || rxMoved || retune)
 		{

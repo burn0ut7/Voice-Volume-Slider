@@ -23,7 +23,7 @@ class GRAY_RadioCabin
 	// Head height above the seat in metres.
 	static const float HEAD = 0.7;
 	static const float DEEPEST = 100;
-	// The most a vehicle costs unless the server asks for realistic loss, in dB. Chosen for play.
+	// Optional gameplay ceiling in dB. Normal reception uses the full calculated enclosure loss.
 	static const float SOFT = 30;
 
 	protected static ref map<string, ref GRAY_RadioCabin> s_mSeats = new map<string, ref GRAY_RadioCabin>();

@@ -24,8 +24,13 @@ class GRAY_Features
 	static const int RADIO_SPEAKERS = 1048576;
 	static const int RADIO_FULL_DUPLEX = 2097152;
 	static const int RADIO_INTERFERENCE = 4194304;
+	// Append new switches so the existing replicated bit assignments stay stable.
+	static const int REALISTIC_RADIO_FADING = 8388608;
+	static const int RADIO_SQUELCH_ASSIST = 16777216;
+	static const int RADIO_GROUND_REFLECTION = 33554432;
+	static const int RADIO_CROWDING = 67108864;
 	// Options that are off unless the server turns them on.
-	static const int DEFAULT_OFF = BABEL | REALISTIC_VEHICLE_LOSS | RADIO_FULL_DUPLEX;
+	static const int DEFAULT_OFF = BABEL | RADIO_FULL_DUPLEX | RADIO_SQUELCH_ASSIST;
 	static const int DEFAULT_BATCH_LIMIT = 64;
 	static const string FILE = "$profile:VoiceSliderServer.json";
 	static int BenchmarkSeconds;
@@ -56,13 +61,19 @@ class GRAY_Features
 		"RealisticVehicleLoss",
 		"RadioSpeakers",
 		"RadioFullDuplex",
-		"RadioInterference"
+		"RadioInterference",
+		"RealisticRadioFading",
+		"RadioSquelchAssist",
+		"RadioGroundReflection",
+		"RadioCrowding"
 	};
 
 	static bool Enabled(int feature)
 	{
 		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
-		return !mode || (mode.GRAY_DisabledFeatures() & feature) == 0;
+		if (!mode)
+			return true;
+		return (mode.GRAY_DisabledFeatures() & feature) == 0;
 	}
 
 	// Share of the calculated hill, woods and town loss that calls keep, from 0 to 1.
@@ -84,8 +95,8 @@ class GRAY_Features
 	{
 		limit = DEFAULT_BATCH_LIMIT;
 		GRAY_RadioReach.Cap = 0;
-		GRAY_RivalMessage.Enabled = true;
-		GRAY_RivalMessage.Crowding = false;
+		GRAY_RivalMessage.Enabled = (DEFAULT_OFF & RADIO_INTERFERENCE) == 0;
+		GRAY_RivalMessage.Crowding = (DEFAULT_OFF & RADIO_CROWDING) == 0;
 		BenchmarkSeconds = 0;
 		ServerTerrainLoss = 1;
 		if (!FileIO.FileExists(path))
@@ -95,7 +106,6 @@ class GRAY_Features
 				defaults.WriteValue(name, ((1 << bit) & DEFAULT_OFF) == 0);
 			defaults.WriteValue("RadioBackgroundBatchesPerSecond", limit);
 			defaults.WriteValue("RadioDeliveryMetres", 0);
-			defaults.WriteValue("RadioCrowding", false);
 			defaults.WriteValue("RadioTerrainLoss", 1.0);
 			defaults.WriteValue("RadioBenchmarkSeconds", 0);
 			if (!defaults.SaveToFile(path))
@@ -117,10 +127,6 @@ class GRAY_Features
 		int delivery;
 		if (json.ReadValue("RadioDeliveryMetres", delivery))
 			GRAY_RadioReach.Cap = Math.Max(0, delivery);
-		// A radio talking right beside you on another channel can drown a weak call.
-		bool crowding;
-		if (json.ReadValue("RadioCrowding", crowding))
-			GRAY_RivalMessage.Crowding = crowding;
 		json.ReadValue("RadioBenchmarkSeconds", BenchmarkSeconds);
 		float terrain;
 		if (json.ReadValue("RadioTerrainLoss", terrain))
@@ -137,7 +143,10 @@ class GRAY_Features
 		}
 
 		// The same switch controls server reports and collisions between decodable calls.
+		if (disabled & RADIO_INTERFERENCE)
+			disabled |= RADIO_CROWDING;
 		GRAY_RivalMessage.Enabled = (disabled & RADIO_INTERFERENCE) == 0;
+		GRAY_RivalMessage.Crowding = (disabled & RADIO_CROWDING) == 0;
 		if (disabled & VOLUME_CONTROLS)
 			disabled |= SPEAKING_LEVELS | TRANSCEIVER_VOLUME | PLAYER_VOLUME | DIRECT_MASTER_VOLUME | RADIO_MASTER_VOLUME | SPECTATOR_MASTER_VOLUME;
 		if (disabled & CUSTOM_VOICE_PROCESSING)

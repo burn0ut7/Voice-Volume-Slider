@@ -287,14 +287,17 @@ class GRAY_RadioBounce
 	}
 }
 
-// Effects on top of the terrain model, each with its own switch. Flutter, background noise, weather
-// and storms are on. Bounces and lobes are prototypes and off. Listener side only. See RADIO-EXPERIMENTS.md#realism-prototypes.
+// Listener-side effects on top of the terrain model. Mission policy controls
+// small-scale fading and ground reflection. The mountain search stays diagnostic.
 class GRAY_RadioRealism
 {
 	static bool Fading = true;
-	protected static bool s_bFullFlutter;
 	static bool Bounces;
-	static bool Lobes;
+#ifdef ENABLE_DIAG
+	// Zero follows the replicated policy, including for late joiners.
+	protected static int s_iFlutterMode;
+	protected static int s_iGroundMode;
+#endif
 	static bool Noises = true;
 	// Waves come in mirrored pairs, so swapping the ends gives the same fade.
 	static const int PAIRS = 6;
@@ -331,19 +334,40 @@ class GRAY_RadioRealism
 	protected static ref array<float> s_aWave;
 	protected vector m_vFadeTx, m_vFadeRx;
 	protected float m_fFadeMHz, m_fFadeSteady;
+	protected bool m_bGroundReady;
+	protected bool m_bGroundHorizontal;
+
+	//------------------------------------------------------------------------------------------------
+	static bool FullFlutter()
+	{
+#ifdef ENABLE_DIAG
+		if (s_iFlutterMode != 0)
+			return s_iFlutterMode == 2;
+#endif
+		return GRAY_Features.Enabled(GRAY_Features.REALISTIC_RADIO_FADING);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool GroundReflection()
+	{
+#ifdef ENABLE_DIAG
+		if (s_iGroundMode != 0)
+			return s_iGroundMode == 2;
+#endif
+		return GRAY_Features.Enabled(GRAY_Features.RADIO_GROUND_REFLECTION);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	static bool Any()
 	{
-		return Fading || Bounces || Lobes || Noises || GRAY_RadioSky.Weather || GRAY_RadioSky.Storms;
+		return Fading || Bounces || Noises || GRAY_RadioSky.Weather || GRAY_RadioSky.Storms || GroundReflection();
 	}
 #ifdef ENABLE_DIAG
 	//------------------------------------------------------------------------------------------------
 	static void FlutterSwitch()
 	{
-		int choice = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
-		Fading = choice != 1;
-		s_bFullFlutter = choice == 2;
+		s_iFlutterMode = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
+		Fading = s_iFlutterMode != 1;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -351,7 +375,7 @@ class GRAY_RadioRealism
 	{
 		FlutterSwitch();
 		Bounces = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
-		Lobes = DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
+		s_iGroundMode = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
 		Noises = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE) == 0;
 		GRAY_RadioSky.Weather = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_WEATHER) == 0;
 		GRAY_RadioSky.Storms = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_REAL_STORM) == 0;
@@ -360,8 +384,17 @@ class GRAY_RadioRealism
 #endif
 
 	//------------------------------------------------------------------------------------------------
+	// The reflected ray uses the tuned terrain profile. It stays fixed
+	// between path updates even as the much faster diffuse fade changes.
+	void InvalidateGround()
+	{
+		m_bGroundReady = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Reset()
 	{
+		InvalidateGround();
 		RawFade = 0;
 		Fade = 0;
 		Bounce = 0;
@@ -388,20 +421,29 @@ class GRAY_RadioRealism
 		if (!link.Ready)
 			return;
 		float mhz = link.KHz * 0.001;
-		Lobe = 0;
 		Bounce = 0;
 		Noise = 0;
 		Air = 0;
 		Static = 0;
-		// A predicted sender also has a complete local terrain profile.
-		if (Lobes || everything)
-			Lobe = LobeOf(world, link.Path, link.TxFit < 0 && link.RxFit < 0);
+		bool reflection = GroundReflection();
+		bool horizontal = link.TxFit < 0 && link.RxFit < 0;
+		if (!reflection && !everything)
+		{
+			Lobe = 0;
+			InvalidateGround();
+		}
+		else if (!m_bGroundReady || horizontal != m_bGroundHorizontal)
+		{
+			Lobe = LobeOf(world, link.Path, horizontal);
+			m_bGroundHorizontal = horizontal;
+			m_bGroundReady = true;
+		}
 		if (GRAY_RadioSky.Weather || everything)
 			Air = link.Path.Soak(mhz, GRAY_RadioSky.Wet);
 		float direct = link.ReceivedDbm;
 		if (GRAY_RadioSky.Weather)
 			direct += Air;
-		if (Lobes)
+		if (reflection)
 			direct += Lobe;
 		if (Bounces || everything)
 		{
@@ -473,7 +515,7 @@ class GRAY_RadioRealism
 		}
 		if (GRAY_RadioSky.Weather)
 			Power += Air;
-		if (Lobes)
+		if (reflection)
 			Power += Lobe;
 		if (Bounces)
 			Power += Bounce;
@@ -493,13 +535,13 @@ class GRAY_RadioRealism
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Keep the locations and signs of the fades. Within 1 dB of squelch the
-	// ripple uses at most half the remaining margin on either side of the gate.
+	// Reduced mode preserves the locations and signs of fades. Within 1 dB
+	// of squelch it spends at most half the remaining margin on either side.
 	static float AppliedFade(float raw, float margin)
 	{
 		if (!Fading)
 			return 0;
-		if (s_bFullFlutter)
+		if (FullFlutter())
 			return raw;
 		float depth = Math.Min(FLUTTER_LIMIT, 0.5 * Math.AbsFloat(margin));
 		return depth * raw / (FLUTTER_HALF + Math.AbsFloat(raw));

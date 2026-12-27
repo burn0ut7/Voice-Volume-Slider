@@ -87,7 +87,7 @@ class GRAY_RivalMessage : GRAY_RelayMessage
 	// Host switch from VoiceSliderServer.json.
 	static bool Enabled = true;
 	// Radios beside the listener on other channels.
-	static bool Crowding;
+	static bool Crowding = true;
 	GRAY_RivalReport Report;
 	string TargetKey;
 

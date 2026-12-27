@@ -628,22 +628,37 @@ class GRAY_RadioPlot
 		Text(18, 12, "RADIO   /   REALISM       1 W   PRC-68 PAIR", GOLD, 17, 1);
 		Text(18, 40, string.Format("%1    %2 m    %3 MHz", source, Math.Round(link.Path.Distance), (link.KHz * 0.001).ToString(-1, 1)), MUTED);
 		GRAY_LinkReport report = link.Reception;
+		// This path probe has no call history. Show the band in which an
+		// existing analog call can hold, without implying voice is decoded.
+		float band = GRAY_RadioHardware.SquelchBand(link.RxModel);
 		int color = CLOSED;
-		string state = "CLOSED";
-		if (report.Ready && report.OpenMargin >= 0)
+		string state = "BELOW";
+		if (!report.Ready)
+			state = "WAITING";
+		else if (report.OpenMargin >= 0)
 		{
 			color = OPEN;
-			state = "OPEN";
+			state = "ACQUIRE";
+		}
+		else if (report.OpenMargin >= -band)
+		{
+			color = GOLD;
+			state = "HOLD BAND";
 		}
 		Text(18, 64, "Base " + link.ReceivedDbm.ToString(-1, 1) + " dBm", GOLD, 18, 1);
 		Text(190, 64, "Signal " + report.Signal.ToString(-1, 1) + " dBm", color, 18, 1);
 		Text(400, 64, state, color, 18, 1);
-		Effect(98, "Signal flutter", GRAY_RadioRealism.Fading, DB(real.Fade), "Raw " + DB(real.RawFade) + "   K " + DB(real.Steady));
+		string flutter = "Flutter (reduced)";
+		if (GRAY_RadioRealism.FullFlutter())
+			flutter = "Flutter (full)";
+		if (!GRAY_RadioRealism.Fading)
+			flutter = "Signal flutter";
+		Effect(98, flutter, GRAY_RadioRealism.Fading, DB(real.Fade), "Raw " + DB(real.RawFade) + "   K " + DB(real.Steady));
 		string note = "Searching";
 		if (real.Echo && real.Echo.Current)
 			note = string.Format("%1 slopes", real.Echo.Slopes);
 		Effect(122, "Mountain bounces", GRAY_RadioRealism.Bounces, DB(real.Bounce), note);
-		Effect(146, "Aircraft ground bounce", GRAY_RadioRealism.Lobes, DB(real.Lobe), string.Format("TX %1 RX %2 m", Math.Round(link.TxAGL), Math.Round(link.RxAGL)));
+		Effect(146, "Aircraft ground bounce", GRAY_RadioRealism.GroundReflection(), DB(real.Lobe), string.Format("TX %1 RX %2 m", Math.Round(link.TxAGL), Math.Round(link.RxAGL)));
 		Effect(170, "Background noise", GRAY_RadioRealism.Noises, DB(-real.Noise), "Town " + real.Town.ToString(-1, 2));
 		float bulge = link.Path.Bulge * link.Path.Segments * link.Path.Segments * 0.25;
 		Effect(194, "Earth curvature", GRAY_RadioPath.Curved, DB(probe.Curvature), "Bulge " + bulge.ToString(-1, 2) + " m, air x" + GRAY_RadioPath.Bend.ToString(-1, 2));
@@ -658,6 +673,7 @@ class GRAY_RadioPlot
 		Box(18, 302, 480, 130, 0xFF15222B);
 		// 60 dB tall, centred on squelch.
 		Box(18, 367, 480, 1, CLOSED);
+		Box(18, 367 + 2.1 * band, 480, 1, MUTED);
 		if (probe.Samples >= 2)
 		{
 			LineDrawCommand base = Stroke(GOLD, 2);
@@ -674,8 +690,8 @@ class GRAY_RadioPlot
 					Box(x - 3, 303, 3, 3 + 17 * probe.Hit[index], BLUE);
 			}
 		}
-		Text(18, 438, "120 samples    /    red gate    /    gold dry    /    blue pulse strength", MUTED, 15);
-		Text(18, 464, Channel(report), BLUE, 15);
+		Text(18, 435, "Red open    /    grey hold limit    /    gold dry    /    blue impulse", MUTED, 15);
+		Text(18, 455, Channel(report), BLUE, 15);
 		string spread = "searching";
 		if (real.Echo && real.Echo.Current)
 		{
@@ -683,7 +699,14 @@ class GRAY_RadioPlot
 			if (!report.SpreadValid)
 				spread += " (preview)";
 		}
-		Text(18, 488, "Open margin " + DB(report.OpenMargin) + "     Terrain RMS spread " + spread, WHITE, 15);
+		Text(18, 475, "Open margin " + DB(report.OpenMargin) + "     Terrain RMS spread " + spread, WHITE, 15);
+		string hull = "full";
+		if (!GRAY_Features.Enabled(GRAY_Features.REALISTIC_VEHICLE_LOSS))
+			hull = "reduced";
+		string crowding = "off";
+		if (GRAY_Features.Enabled(GRAY_Features.RADIO_CROWDING))
+			crowding = "on";
+		Text(18, 495, "Hull " + hull + "     /     FM hold " + DB(band) + "     /     Off-channel crowding " + crowding, MUTED, 15);
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}
 

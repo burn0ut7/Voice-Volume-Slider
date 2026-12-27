@@ -36,11 +36,7 @@ class GRAY_RadioCover : InteriorRequestCallback
 				State = EXPOSED;
 				if (seat.IsOccupantTurnedOut())
 					return;
-				float loss = GRAY_RadioCabin.Loss(seat, mhz);
-				if (!GRAY_Features.Enabled(GRAY_Features.REALISTIC_VEHICLE_LOSS))
-					loss = GRAY_RadioCabin.Soften(loss);
-				if (loss >= 0.5)
-					State = Inside(loss);
+				State = Cabin(GRAY_RadioCabin.Loss(seat, mhz));
 				return;
 			}
 		}
@@ -100,6 +96,18 @@ class GRAY_RadioCover : InteriorRequestCallback
 			hit = hit.GetParent();
 		}
 		return house;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Apply the host policy once at the seat. Remote hardware reports
+	// carry the resulting whole dB and must never apply the curve again.
+	static int Cabin(float loss)
+	{
+		if (!GRAY_Features.Enabled(GRAY_Features.REALISTIC_VEHICLE_LOSS))
+			loss = GRAY_RadioCabin.Soften(loss);
+		if (loss < 0.5)
+			return EXPOSED;
+		return Inside(loss);
 	}
 
 	//------------------------------------------------------------------------------------------------
