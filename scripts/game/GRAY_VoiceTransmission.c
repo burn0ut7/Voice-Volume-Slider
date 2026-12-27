@@ -4,6 +4,45 @@ modded class SCR_VONController
 	protected bool m_GRAYRadioHeld;
 	protected SCR_VONEntryRadio m_GRAYShortcut;
 
+	// Stock health settings may allow DIRECT while incapacitated, including
+	// radio fallback. Also cover the interval before the get-up animation ends.
+	protected bool GRAY_SpeechBlocked()
+	{
+		if (m_bIsUnconscious || m_eLifeState == ECharacterLifeState.INCAPACITATED)
+			return true;
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+		if (!pc)
+			return false;
+		ChimeraCharacter speaker = ChimeraCharacter.Cast(pc.GetControlledEntity());
+		if (!speaker)
+			return false;
+		CharacterControllerComponent cc = speaker.GetCharacterController();
+		return cc && (cc.IsUnconscious() || cc.GetLifeState() != ECharacterLifeState.ALIVE);
+	}
+
+	protected void GRAY_ReleaseSpeech()
+	{
+		m_GRAYRadioHeld = false;
+		m_GRAYDirectHeld = false;
+		m_fToggleOffDelay = 0;
+		// The stock toggle setter can reject even a release on an unusable
+		// entry. Clear the latch first so DeactivateVON cannot reopen capture.
+		if (m_bIsToggledDirect)
+		{
+			m_bIsToggledDirect = false;
+			m_OnVONActiveToggled.Invoke(false, false);
+		}
+		if (m_bIsActive || m_GRAYShortcut || m_eVONType != EVONTransmitType.NONE || !m_sActiveHoldAction.IsEmpty())
+			DeactivateVON();
+	}
+
+	override protected void OnLifeStateChanged(ECharacterLifeState previousLifeState, ECharacterLifeState newLifeState)
+	{
+		super.OnLifeStateChanged(previousLifeState, newLifeState);
+		if (newLifeState != ECharacterLifeState.ALIVE)
+			GRAY_ReleaseSpeech();
+	}
+
 	// Native double-tap only searches the active radio's dials, then calls
 	// ActivateVON even for a one-dial set. Select the next usable menu radio
 	// without opening capture. The next ordinary PTT uses the new selection.
@@ -78,7 +117,7 @@ modded class SCR_VONController
 	// connected and track which key actually owns capture across overlaps.
 	override protected void ActionVONProximityToggle(float value, EActionTrigger reason = EActionTrigger.UP)
 	{
-		if (m_GRAYShortcut)
+		if (m_GRAYShortcut || GRAY_SpeechBlocked())
 			return;
 		if (!m_VONComp || !m_VONComp.GRAY_OnIntercom())
 			super.ActionVONProximityToggle(value, reason);
@@ -86,7 +125,7 @@ modded class SCR_VONController
 
 	override protected void ActionVONProximity(float value, EActionTrigger reason = EActionTrigger.UP)
 	{
-		if (m_GRAYShortcut)
+		if (m_GRAYShortcut || (reason != EActionTrigger.UP && GRAY_SpeechBlocked()))
 			return;
 		if (m_VONComp && m_VONComp.GRAY_OnIntercom())
 		{
@@ -110,7 +149,7 @@ modded class SCR_VONController
 
 	override protected void ActionVONBroadcast(float value, EActionTrigger reason = EActionTrigger.UP)
 	{
-		if (m_GRAYShortcut)
+		if (m_GRAYShortcut || (reason != EActionTrigger.UP && GRAY_SpeechBlocked()))
 			return;
 		if (!m_VONComp || !m_VONComp.GRAY_OnIntercom())
 		{
@@ -142,6 +181,8 @@ modded class SCR_VONController
 
 	override void Update(float timeSlice)
 	{
+		if ((m_bIsActive || m_bIsToggledDirect) && GRAY_SpeechBlocked())
+			GRAY_ReleaseSpeech();
 		super.Update(timeSlice);
 		if (!m_GRAYRadioHeld && !m_GRAYDirectHeld)
 			return;
@@ -199,7 +240,7 @@ modded class SCR_VONController
 
 	override protected void SetVONProximityToggle(bool activate)
 	{
-		if (activate && m_VONComp && m_VONComp.GRAY_IsSpectator())
+		if (activate && (GRAY_SpeechBlocked() || (m_VONComp && m_VONComp.GRAY_IsSpectator())))
 			return;
 		super.SetVONProximityToggle(activate);
 	}
@@ -364,7 +405,7 @@ modded class SCR_VONController
 
 	override protected bool ActivateVON(notnull SCR_VONEntry entry, EVONTransmitType transmitType = EVONTransmitType.NONE)
 	{
-		if (!GRAY_AllowedEntry(entry))
+		if (GRAY_SpeechBlocked() || !GRAY_AllowedEntry(entry))
 			return false;
 		SCR_VONEntryRadio radioEntry = SCR_VONEntryRadio.Cast(entry);
 		if (radioEntry)
