@@ -373,6 +373,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	protected static const float REFERENCE_METRES = 1.5;
 	protected static const float TAIL_FRACTION = 0.5;
 	protected static const float SIDE_PAN = 0.95;
+	protected static const float SPEAKER_GAIN = 0.5;
 	protected static const float REAR_GAIN = 0.55;
 
 	// Keep the vertical component in the direction so walking over a
@@ -387,7 +388,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		vector direction = offset * (1.0 / Math.Max(distance, 0.35));
 		float pan = Math.Clamp(vector.Dot(direction, right), -1, 1) * SIDE_PAN;
 		float rear = Math.Clamp(-vector.Dot(direction, forward), 0, 1);
-		float level = (volume * 0.1) * (1 - (1 - REAR_GAIN) * rear);
+		float level = SPEAKER_GAIN * (volume * 0.1) * (1 - (1 - REAR_GAIN) * rear);
 		// Direct speech returns power. Convert it to amplitude once with the pan.
 		float near = Math.Min(REFERENCE_METRES, radius * (1 - TAIL_FRACTION));
 		float spread = SCR_VoNComponent.GRAY_DistanceGain(distance, radius, 1, 1, near, 0, TAIL_FRACTION);
