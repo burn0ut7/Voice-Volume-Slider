@@ -2,10 +2,6 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 {
 	protected bool m_LevelVisible;
 	protected bool m_Radio;
-	protected float m_From;
-	protected float m_Value;
-	protected float m_Target;
-	protected float m_Start;
 
 	static GRAY_VoiceSliderDisplay GetInstance()
 	{
@@ -51,25 +47,24 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		bool ears = radio && GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING);
 		ShowEar(root, "Left", ears, ear != GRAY_EarRouting.RIGHT);
 		ShowEar(root, "Right", ears, ear != GRAY_EarRouting.LEFT);
-		if (m_Radio != radio || maximum <= 0 || (!radio && level == 0))
-			m_Value = 0;
 		m_Radio = radio;
-		m_From = m_Value;
-		m_Target = 0;
-		if (maximum > 0)
-			m_Target = Math.Clamp(1.0 * level / maximum, 0, 1);
+		Widget fill = root.FindAnyWidget("LevelFill");
+		if (fill)
+		{
+			float fraction = 0;
+			if (maximum > 0)
+				fraction = Math.Clamp(1.0 * level / maximum, 0, 1);
+			FrameSlot.SetSizeX(fill, 267.0 * fraction);
+			fill.SetVisible(fraction > 0);
+		}
 
-		m_Start = GetGame().GetWorld().GetWorldTime();
 		ScriptCallQueue queue = GetGame().GetCallqueue();
-		queue.Remove(AnimateLevel);
 		if (!refresh)
 		{
 			queue.Remove(Hide);
 			Show(true);
-		}
-		AnimateLevel();
-		if (!refresh)
 			queue.CallLater(Hide, 2200);
+		}
 	}
 
 	protected void ShowEar(Widget root, string side, bool radio, bool active)
@@ -90,23 +85,6 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 			fill.SetColor(Color(1, 1, 1, 0.12));
 			label.SetColor(Color(0.8, 0.8, 0.8, 1));
 		}
-	}
-
-	protected void AnimateLevel()
-	{
-		Widget root = GetRootWidget();
-		if (!root)
-			return;
-		float t = Math.Clamp((GetGame().GetWorld().GetWorldTime() - m_Start) / 155.0, 0, 1);
-		m_Value = m_Target + (m_From - m_Target) * Math.Pow(1 - t, 3);
-		Widget fill = root.FindAnyWidget("LevelFill");
-		if (fill)
-		{
-			FrameSlot.SetSizeX(fill, 267.0 * m_Value);
-			fill.SetVisible(m_Value > 0);
-		}
-		if (t < 1 && m_From != m_Target)
-			GetGame().GetCallqueue().CallLater(AnimateLevel, 16);
 	}
 
 	void Hide()

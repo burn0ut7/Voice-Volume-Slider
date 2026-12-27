@@ -47,10 +47,8 @@ enum GRAY_EMixAction
 	NONE,
 	LANGUAGE,
 	ROUTING,
-	RADIO_UP,
-	RADIO_DOWN,
-	VOICE_UP,
-	VOICE_DOWN
+	RADIO_VOLUME,
+	VOICE_VOLUME
 }
 
 [ComponentEditorProps(category: "GameScripted/", description: "Local voice and radio mix")]
@@ -75,6 +73,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected int m_Policy;
 	protected InputManager m_Input;
 	protected GRAY_EMixAction m_Action;
+	protected int m_VolumeDelta;
 	protected SCR_VONController m_LocalControl;
 	protected GRAY_BabelComponent m_LocalBabel;
 	protected static const ResourceName CONFIRM = "{684B53D2F63BA9C1}sounds/VON/GRAY_EarConfirm.acp";
@@ -599,6 +598,7 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 		GetGame().GetCallqueue().Remove(ApplyInput);
 		m_Action = GRAY_EMixAction.NONE;
+		m_VolumeDelta = 0;
 	}
 
 	protected void OnLanguage(float value, EActionTrigger reason)
@@ -615,42 +615,54 @@ class Gray_VoiceSlider : ScriptComponent
 	protected void OnRadioUp(float value, EActionTrigger reason)
 	{
 		if (value != 0)
-			QueueInput(GRAY_EMixAction.RADIO_UP);
+			QueueInput(GRAY_EMixAction.RADIO_VOLUME, WheelSteps(value));
 	}
 
 	protected void OnRadioDown(float value, EActionTrigger reason)
 	{
 		if (value != 0)
-			QueueInput(GRAY_EMixAction.RADIO_DOWN);
+			QueueInput(GRAY_EMixAction.RADIO_VOLUME, -WheelSteps(value));
 	}
 
 	protected void OnVoiceUp(float value, EActionTrigger reason)
 	{
 		if (value != 0)
-			QueueInput(GRAY_EMixAction.VOICE_UP);
+			QueueInput(GRAY_EMixAction.VOICE_VOLUME, WheelSteps(value));
 	}
 
 	protected void OnVoiceDown(float value, EActionTrigger reason)
 	{
 		if (value != 0)
-			QueueInput(GRAY_EMixAction.VOICE_DOWN);
+			QueueInput(GRAY_EMixAction.VOICE_VOLUME, -WheelSteps(value));
 	}
 
-	// The wheel and the VON menu can share a chord. Collect only the
-	// triggered actions and apply the highest priority once for this input.
-	protected void QueueInput(GRAY_EMixAction action)
+	// Direction comes from the binding. Keep multi-notch relative values
+	// and accept a nonzero button or fractional pulse as one step.
+	protected int WheelSteps(float value)
+	{
+		return Math.Max(1, Math.Round(Math.AbsFloat(value)));
+	}
+
+	// Resolve overlapping chords once per input batch. Keep all movement
+	// for the winning control, including reversals, with one HUD/mix update.
+	protected void QueueInput(GRAY_EMixAction action, int delta = 0)
 	{
 		if (m_Action == GRAY_EMixAction.NONE)
 			GetGame().GetCallqueue().Call(ApplyInput);
-		else if (action >= m_Action)
+		else if (action > m_Action)
 			return;
+		if (action != m_Action)
+			m_VolumeDelta = 0;
 		m_Action = action;
+		m_VolumeDelta += delta;
 	}
 
 	protected void ApplyInput()
 	{
 		GRAY_EMixAction action = m_Action;
+		int delta = m_VolumeDelta;
 		m_Action = GRAY_EMixAction.NONE;
+		m_VolumeDelta = 0;
 		PlayerController pc = GetGame().GetPlayerController();
 		if (!m_Mixing || !m_Listener || !pc || pc != GetOwner() || pc.GetControlledEntity() != m_Listener)
 			return;
@@ -667,17 +679,10 @@ class Gray_VoiceSlider : ScriptComponent
 			if (target)
 				CycleEar(target);
 		}
-		else if (action == GRAY_EMixAction.RADIO_UP)
-			AdjustRadio(1);
-		else if (action == GRAY_EMixAction.RADIO_DOWN)
-			AdjustRadio(-1);
-		else if (!Observing() && m_ListenerVoice)
-		{
-			if (action == GRAY_EMixAction.VOICE_UP)
-				m_ListenerVoice.ChangeVoiceIndex(1);
-			else if (action == GRAY_EMixAction.VOICE_DOWN)
-				m_ListenerVoice.ChangeVoiceIndex(-1);
-		}
+		else if (action == GRAY_EMixAction.RADIO_VOLUME && delta)
+			AdjustRadio(delta);
+		else if (action == GRAY_EMixAction.VOICE_VOLUME && delta && !Observing() && m_ListenerVoice)
+			m_ListenerVoice.ChangeVoiceIndex(delta);
 	}
 
 	protected GRAY_TransceiverMix DialMix(notnull BaseTransceiver dial)
@@ -843,7 +848,7 @@ class Gray_VoiceSlider : ScriptComponent
 		{
 			SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
 			if (pc && delta)
-				pc.GRAY_RequestSpeaker(dial, true, delta);
+				pc.GRAY_RequestSpeaker(dial, true, Math.ClampInt(delta, -GRAY_ListenerSettings.MAX_DIAL_LEVEL, GRAY_ListenerSettings.MAX_DIAL_LEVEL));
 			return;
 		}
 		int before = mix.Level;
