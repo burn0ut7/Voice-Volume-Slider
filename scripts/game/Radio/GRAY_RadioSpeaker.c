@@ -238,8 +238,16 @@ class GRAY_RadioSpeaker
 
 		ItemId = GRAY_SpeakerReceiver.DeviceId(item);
 		AnchorId = ItemId;
+		PanelBusy = false;
 		if (Anchor != item)
+		{
 			AnchorId = GRAY_SpeakerReceiver.DeviceId(Anchor);
+			if (m_Gadget)
+			{
+				SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(OperatorId));
+				PanelBusy = pc && pc.GRAY_KeysPortable(this, GetGame().GetWorld().GetWorldTime());
+			}
+		}
 		return AnchorId != RplId.Invalid() && ItemId != RplId.Invalid() && GRAY_SpeakerReceiver.Locate(Anchor, item, Kind, Position, m_Gadget);
 	}
 
@@ -528,11 +536,23 @@ class GRAY_SpeakerNetwork
 
 	//------------------------------------------------------------------------------------------------
 	// The first native packet can precede the next 200 ms pass. Reuse
-	// the validated press and retune only listeners on the other panel.
+	// the validated press to silence the keyed portable before the next pass.
 	void KeyDown(SCR_PlayerController pc, float now)
 	{
 		if (!m_bRunning || !pc || !Replication.IsServer())
 			return;
+		foreach (GRAY_RadioSpeaker portable : m_aSources)
+		{
+			if (portable.Kind != GRAY_SpeakerReceiver.PORTABLE || portable.PanelBusy || !pc.GRAY_KeysPortable(portable, now))
+				continue;
+			portable.PanelBusy = true;
+			foreach (GRAY_SpeakerReceiver listener : m_aListeners)
+			{
+				if (listener && listener.Listener && listener.Listener.GRAY_SpeakerSource == portable && listener.Listener.GRAY_HasListener())
+					listener.Bind(portable, listener.Listener.GetControlledEntity());
+			}
+			break;
+		}
 		if (m_aSources.Count() > 1)
 		{
 			foreach (GRAY_RadioSpeaker source : m_aSources)

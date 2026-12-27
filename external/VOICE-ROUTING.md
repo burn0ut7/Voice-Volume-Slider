@@ -160,6 +160,8 @@ Design references include the ACRE2 [vehicle intercom](https://acre2.idi-systems
 
 ## Radio loudspeakers
 
+The speaker knob changes received radio audio only. Nearby speech follows the talker’s voice profile and the listener’s direct volume. In half-duplex mode, a portable’s external speaker goes silent while that physical set transmits, even if the speaker and transmitter use different dials. The speaker resumes at its saved level after release. A separate radio tuned to the call can still play it alongside the person’s voice.
+
 Hold **G**, highlight a powered radio dial and press **L** to switch its speaker on or off. An unmuted portable can play in your hand, in your personal inventory or on the ground. Nearby players can listen without carrying a radio, including opponents. They gain no transmit controls. Every set starts private. The host allows speakers by default. Rebind **Toggle radio speaker** under Voice Volume Slider.
 
 | Set | Audible radius | What moves the sound |

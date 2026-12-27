@@ -629,6 +629,16 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A bystander's receiver is a separate native radio. Apply the
+	// physical set's transmit lock there as well, across all its dials.
+	bool GRAY_KeysPortable(GRAY_RadioSpeaker source, float now)
+	{
+		return m_GRAYMonitorTx && now < m_fGRAYMonitorUntil && source.Anchor == GetControlledEntity()
+			&& source.SameRadio(m_GRAYMonitorTx, null) && !GRAY_RadioDuplex.FullDuplex()
+			&& GRAY_StillOwned(m_GRAYMonitorTx, source.Anchor, m_iGRAYMonitorKHz);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// A validated press can select the other panel in the same vehicle.
 	// This is a tuning hint only. Native reception and RF still gate audio.
 	bool GRAY_CarriesSpeaker(GRAY_RadioSpeaker source, IEntity body, float now)
