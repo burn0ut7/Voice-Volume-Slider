@@ -478,6 +478,8 @@ Not covered: internet latency, real voice, more than five connections or a secon
 
 **Second hardware build** — All 87 configuration checks, 12,200 packed selections, 500 link combinations, 21 angular cases, seven vertical path checks, 15 receiver cases and nine saved-prefab checks passed. The 500 paths needed a single terrain read. The vertical 162 m case gave −65.4614 dBm in both directions and the interference calculation. Removing the elevation correction for a horizontal receive fit returned −53.1957 dBm before its separate flat penalty. The experiment read the same 12.2657 dB as the live calculation. Three runs of 1,000 swaps over cached paths took 6, 7 and 6 ms without further terrain reads. The saved two-dial radio cycled the issued blade, a custom 112 cm whip, +2.5 dBi and a compatible dual-band spare, then returned to the blade.
 
+**Joint retest, 27 December.** Thirteen Workbench calls passed 40,387 assertions. These include 12,240 packing checks, 22,561 orientation and terminal-loss checks, and 1,125 directed combinations of 15 antennas at five frequencies using one terrain read. Three runs of 1,000 cached swaps took 3, 3 and 2 ms with no new terrain reads. The 46 MHz reference pair still lost 33.2446 dB. In the 162 m overhead case the upright pair received −65.4614 dBm. Crossing one whip replaced the 12.2657 dB elevation loss with 16.5369 dB of mismatch, giving −69.7326 dBm. This supersedes the separate flat penalty above.
+
 **Crew access, with one host and one peer** — Use a powered station and test both local and remote seats. Wait through a station update after boarding, changing power or leaving. Compare the owner's endpoint with the server's. Send a silent native scripted message to test delivery separately from any listening test.
 
 | Setup | Observed result |
@@ -586,6 +588,8 @@ The receiver keeps its own antenna efficiency when it estimates external noise. 
 
 **Engine check, 27 December.** On 360 route positions at 32, 46 and 68 MHz, `RF26Matrix2.csv` contains 1,080 groups of four orientations. Each group had the same receiver efficiency and cover on all four links. Both crossed pairs lost the expected amount relative to HH within 0.001 dB after CSV rounding. HH paid no mismatch. This held with either 64 or 128 path samples. At the same 64-sample resolution, the server’s interference estimate after receiver correction and the wanted power agreed within 0.000031 dB across all 4,320 cases, including 2,160 changes that reused the existing path. Changing sampling resolution can still change terrain loss, especially at a cliff.
 
+A separate 128-case sequence at 32, 46, 68 and 101.5 MHz tested ground, overhead, oblique and very short links in both orders. The 16 combinations of geometry and frequency used 16 fresh terrain evaluations. Flipping the antennas needed none. Sixty-four changes reused the interfering path. Reversing a link changed power by at most 0.000016 dB. The largest wanted versus interfering error was 0.000008 dB. The receiver’s external noise stayed fixed.
+
 ### RF-10 whips
 
 The [RF-10 technical description, figs. 53 and 54, printed p. 107](https://vu9967.cz/files/technika/rf-10/spoj_21-57-1_rf-10_technicky_popis_1_dil.pdf#page=54) plots both whips against the same dipole. The frequency plot gives a more direct comparison than the [1 km and 5 km planning distances](https://www.wd8das.net/RF-10/English-Operating-Instructions.pdf#page=4). The latter include terrain and operating conditions.
@@ -640,6 +644,8 @@ The second two-player run checked the shared knob independently of the operator 
 The offline verifier passed 845 assertions over 148 station and setup calls. The panel checks used production control handlers, server reports and receiver coefficients. They do not establish perceived loudness or how simultaneous calls sound on one bus.
 
 **Output level.** A separate isolated Workbench playback on 27 December tested both stereo channels with recorded speech and receiver noise. All 32 checks passed in `r5_panel-legs.csv`. A channel gain of 0.25 reduced speech by 12.04 dB and noise by 12.20 dB. The largest error at a nonzero gain was 0.155 dB. Muted, closed and zero-gain channels stayed below −96.6 dBFS. This verifies the [gain convention](#speaker-volume-and-call-starts). It does not measure intelligibility outside a moving vehicle.
+
+**Projection.** In Workbench, 344 checks covered the eleven public volume positions, mirrored balance, the rear and overhead directions and the cutoff. At 15 m directly ahead, full level gave 0.5683 per ear. Side panning preserved the predicted two-channel RMS gain within 0.000001. A loop of 50,000 projections including vector construction took 14 ms on this host. The timing excludes listener discovery, sound rendering and network work.
 
 ### Ground antenna check
 
