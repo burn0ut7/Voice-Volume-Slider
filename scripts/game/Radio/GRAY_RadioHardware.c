@@ -229,6 +229,14 @@ class GRAY_RadioHardware
 	static const float CAPTURE_AT_TIE = 14 - 8;
 	static const float LOSING_SLOPE = 2;
 
+	// Complementary error function for x >= 0 (Abramowitz and Stegun 7.1.25).
+	// Both the discriminator and co-channel capture already know exp(-x²).
+	static float NoiseTail(float x, float drop)
+	{
+		float k = 1 / (1 + 0.47047 * x);
+		return k * (0.3480242 + k * (0.7478556 * k - 0.0958798)) * drop;
+	}
+
 	// Voice over noise and distortion (SINAD, dB) out of an FM receiver, from Rice's click theory.
 	// It improves faster than the signal, then collapses in clicks near the threshold.
 	// carrier is over noise and lead over the sum of interfering powers, both in dB.
@@ -251,9 +259,7 @@ class GRAY_RadioHardware
 			clickBand = FM_CLICKS;
 		}
 		float hiss = hissBand * kept / (ratio * band);
-		// Complementary error function of the root of the ratio, Abramowitz and Stegun 7.1.25.
-		float k = 1 / (1 + 0.47047 * Math.Sqrt(ratio));
-		float tail = k * (0.3480242 + k * (0.7478556 * k - 0.0958798)) * drop;
+		float tail = NoiseTail(Math.Sqrt(ratio), drop);
 		float clicks = 2 * clickBand * (band * 0.288675 * tail + 0.63662 * swing * drop);
 		float wanted = Math.Max(0.000001, swing * swing * 0.5 * kept);
 		float noise = (hiss + clicks) / wanted;

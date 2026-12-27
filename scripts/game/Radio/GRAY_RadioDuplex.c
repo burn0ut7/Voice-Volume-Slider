@@ -131,12 +131,12 @@ class GRAY_Incoming
 		item.Until = now + GRAY_RadioDuplex.MIX_MS;
 	}
 
-	// Returns false when the sender has no remaining route. Out parameters
-	// distinguish an inhibited dial from losing capture to another caller.
-	bool Live(int sender, GRAY_RadioDuplex policy, GRAY_RadioField field, float now, out bool blocked, out float lead)
+	// One marker covers every native route for the speaker. Use the most
+	// audible non-inhibited route, regardless of arrival order.
+	bool Live(int sender, GRAY_RadioDuplex policy, GRAY_RadioField field, float now, out bool blocked, out float share)
 	{
 		blocked = true;
-		lead = GRAY_LinkReport.ALONE;
+		share = 0;
 		bool live;
 		GRAY_Incoming item = this;
 		while (item)
@@ -150,11 +150,13 @@ class GRAY_Incoming
 					blocked = false;
 					if (!field || !field.Collision)
 					{
-						lead = 0;
+						share = 1;
 						return true;
 					}
-					lead = Math.Min(lead, field.LostBy(sender, rx, item.KHz, now));
-					if (lead <= 0)
+					float route;
+					field.LostBy(sender, rx, item.KHz, now, route);
+					share = Math.Max(share, route);
+					if (share >= 1)
 						return true;
 				}
 			}

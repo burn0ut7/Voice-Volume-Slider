@@ -79,6 +79,15 @@ class GRAY_SpeakerGain
 		return EncodeSlot(GainIndex(gain) + RadioOffset(blocked), unknown, vehicle, percent);
 	}
 
+	// The marker's low bits are shared with direct speech. Keep the
+	// listener's stored volume intact when a nearby voice has both routes.
+	static int RadioPercent(int percent, float direct, float share)
+	{
+		if (direct <= 0 && share < 1)
+			return Math.Round(percent * share);
+		return percent;
+	}
+
 	protected static int RadioOffset(bool blocked)
 	{
 		if (blocked)
@@ -120,11 +129,7 @@ class GRAY_SpeakerGain
 			m_Marker = EncodeSlot(64, false, value > 0.5, Percent);
 		else
 		{
-			// Partial masking can reuse the player branch only when direct
-			// speech is already silent. Never change the saved player volume.
-			int level = Percent;
-			if (Gain <= 0 && RadioScale < 1)
-				level = Math.Round(Percent * RadioScale);
+			int level = RadioPercent(Percent, Gain, RadioScale);
 			m_Marker = EncodeSlot(m_GainSlot + RadioOffset(RadioBlocked), Unknown, value > 0.5, level);
 		}
 

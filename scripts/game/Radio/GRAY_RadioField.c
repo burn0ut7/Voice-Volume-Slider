@@ -74,6 +74,8 @@ class GRAY_FieldLink
 	BaseTransceiver Dial;
 	GRAY_SpeakerReceiver Speaker;
 	float Native;
+	// Relative speech amplitude for an authorized, co-channel caller.
+	float Share = 1;
 	float Last;
 	float Due;
 	// Noise in the receiver in ordinary countryside, in dBm.
@@ -448,6 +450,9 @@ class GRAY_RadioField
 	// Senders whose position never arrived. Their speech is not held back again.
 	protected ref array<int> m_Unplaced = {};
 	protected GRAY_FieldLink m_Owner;
+	// A small power reversal can change the voice balance without retuning
+	// the shared transmitter EQ. Never use this reference to pick RF power.
+	protected GRAY_FieldLink m_Timbre;
 	// Co-channel capture belongs to the receiving set.
 	ref GRAY_RadioCapture Rivals = new GRAY_RadioCapture();
 	protected int m_iChallenger;
@@ -639,7 +644,9 @@ class GRAY_RadioField
 				open = Response.Open;
 			else if (m_On)
 			{
-				if (LostBy(sender, dial, freq, now) >= GRAY_RadioCapture.REJECTION_DB)
+				float share;
+				LostBy(sender, dial, freq, now, share);
+				if (GRAY_RadioCapture.Suppressed(share))
 					return false;
 				open = row.Ready && row.Quality(Response.Digital) > 0;
 			}
@@ -738,6 +745,9 @@ class GRAY_RadioField
 		}
 		if (m_Owner == entry)
 			m_Owner = null;
+		if (m_Timbre == entry)
+			m_Timbre = null;
+		entry.Share = 1;
 		entry.Transmitter.Reset();
 		entry.Real.Reset();
 		entry.Reception.Reset();
@@ -851,15 +861,23 @@ class GRAY_RadioField
 
 	// Per-body RF rejection is meaningful only on this receiver, on this
 	// frequency and inside the current voice window. Never compare dials.
-	float LostBy(int sender, BaseTransceiver dial, int freq, float now)
+	float LostBy(int sender, BaseTransceiver dial, int freq, float now, out float share = 1)
 	{
-		if (!Collision || !m_Owner || m_Owner.Sender == sender || now - m_Owner.Last >= m_iVoiceWindow
-			|| m_Owner.Dial != dial || m_Owner.KHz != freq)
+		share = 1;
+		if (!Collision || !m_Owner || now - m_Owner.Last >= m_iVoiceWindow || m_Owner.Dial != dial || m_Owner.KHz != freq)
 			return 0;
+		if (m_Owner.Sender == sender)
+		{
+			share = m_Owner.Share;
+			return 0;
+		}
 		foreach (GRAY_FieldLink row : Links)
 		{
 			if (row.Sender == sender && row.Ready && row.Dial == dial && row.KHz == freq && now - row.Last < m_iVoiceWindow)
+			{
+				share = row.Share * m_Owner.Share;
 				return Math.Max(0, m_Owner.SignalDbm() - row.SignalDbm());
+			}
 		}
 		return 0;
 	}
@@ -904,6 +922,7 @@ class GRAY_RadioField
 		best.Reception.Lead = GRAY_LinkReport.ALONE;
 		best.Reception.CarrierInterference = GRAY_LinkReport.ALONE;
 		best.Reception.Foreign = false;
+		best.Share = 1;
 		Lead = 0;
 		bool clash = enabled && active > 1;
 		if (clash && !Collision)
@@ -915,6 +934,12 @@ class GRAY_RadioField
 		float wanted = best.SignalDbm();
 		if (clash)
 		{
+			// Fit only delivered voices on this front end. A foreign carrier
+			// can spoil the demodulation, but never contributes speech.
+			float total = 1;
+			float amplitude;
+			if (!Response.Digital)
+				amplitude = GRAY_RadioCapture.Voltage(best.ReceivedDbm + best.Real.Total - best.Base);
 			foreach (GRAY_FieldLink row : Links)
 			{
 				if (row == best || !row.Ready || now - row.Last >= m_iVoiceWindow || row.Dial != best.Dial || row.KHz != best.KHz)
@@ -922,7 +947,17 @@ class GRAY_RadioField
 				float signal = row.SignalDbm();
 				Rivals.Add(signal, row.Sender);
 				row.Reception.Lead = signal - wanted;
+				if (Response.Digital)
+					row.Share = 1 - GRAY_RadioCapture.Rejected(wanted - signal);
+				else
+				{
+					row.Share = GRAY_RadioCapture.Relative(amplitude, wanted - signal);
+					total += row.Share;
+				}
 			}
+			// Equal carriers share one speech budget. Keep the DSP's existing
+			// breakup, and never amplify voices merely because more arrived.
+			best.Share = 1 / total;
 			if (Rivals.Count)
 				Lead = wanted - Rivals.Strongest;
 		}
@@ -1211,23 +1246,23 @@ class GRAY_RadioField
 		digital = best.DigitalVoice(digital);
 		bool sameFM = m_On && m_Owner && !digital && !Response.Digital && Response.Chain == GRAY_RadioResponse.HARDWARE
 			&& m_Owner.Dial == best.Dial && m_Owner.KHz == best.KHz && now - m_Owner.Last < ROUTE_MS;
-		if (interference && sameFM && m_Owner != best && now - m_Owner.Last < RELEASE_MS && m_Owner.Ready && Response.Open
-			&& m_Owner.ReceivedDbm + m_Owner.Real.Total >= m_Owner.Squelch())
+		if (interference && sameFM && m_Timbre && m_Timbre != best && m_Timbre.Ready && Response.Open
+			&& m_Timbre.Dial == best.Dial && m_Timbre.KHz == best.KHz && now - m_Timbre.Last < RELEASE_MS
+			&& m_Timbre.ReceivedDbm + m_Timbre.Real.Total >= m_Timbre.Squelch())
 		{
-			float incumbent = m_Owner.SignalDbm();
-			Held = HoldOwner(best, top - incumbent, now);
+			Held = HoldOwner(best, top - m_Timbre.SignalDbm(), now);
 			if (Held)
-			{
-				best = m_Owner;
 				HeldTicks++;
-			}
 		}
 		else
 			m_iChallenger = 0;
+		if (!Held)
+			m_Timbre = best;
 
 		if (m_Owner != best || !m_On)
 		{
-			m_iChallenger = 0;
+			if (!Held)
+				m_iChallenger = 0;
 #ifdef ENABLE_DIAG
 			if (m_On && m_Owner && m_Owner != best)
 				m_iHandoffs++;
@@ -1260,7 +1295,7 @@ class GRAY_RadioField
 		GRAY_FMParts parts;
 		if (Response.Chain == GRAY_RadioResponse.HARDWARE)
 		{
-			Response.TxModel = best.TxModel;
+			Response.TxModel = m_Timbre.TxModel;
 			Response.RxModel = best.RxModel;
 			Response.Profile = GRAY_RadioHardware.VoiceFamily(best.RxModel);
 			if (!digital)
@@ -1291,7 +1326,7 @@ class GRAY_RadioField
 		m_Tick = now;
 		// The first equipment report may arrive after speech starts. Pick up
 		// the sender's model without restarting the gate or the receiver EQ.
-		Response.TxProfile = GRAY_RadioHardware.VoiceFamily(best.TxModel);
+		Response.TxProfile = GRAY_RadioHardware.VoiceFamily(m_Timbre.TxModel);
 		Response.Tick(q, ms, best.Reception.Lead);
 		if (!best.Ready)
 			Response.Noise = 0;

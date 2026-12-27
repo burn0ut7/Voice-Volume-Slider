@@ -3,8 +3,8 @@
 // See RADIO-PHYSICS.md#multiple-transmitters for limits and calibration.
 class GRAY_RadioCapture
 {
-	// Match the existing receiver's audible capture window. At twice that
-	// lead a separate marked source is fully suppressed. Neither is squelch.
+	// The outer bound applies to both speech paths. The inner FM transition
+	// also depends on the receiver noise and can be much narrower.
 	static const float WINDOW_DB = GRAY_RadioResponse.CAPTURE_WINDOW;
 	static const float REJECTION_DB = 2 * WINDOW_DB;
 	// A small reversal has to survive three control intervals. This is
@@ -68,6 +68,52 @@ class GRAY_RadioCapture
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Voltage of the strongest delivered carrier, in units of RMS IF noise.
+	// Stop sharpening beyond the top of the paired speech bench (24.14 dB
+	// C/N). Tiny differences on excellent links should not flip a full gate.
+	static const float TESTED_CN_DB = 24.14;
+	static const float TESTED_VOLTS = 16.106; // 10^(TESTED_CN_DB/20)
+	static const float ERF_SLOPE = 1.128379;
+	static float Voltage(float carrier)
+	{
+		if (carrier >= TESTED_CN_DB)
+			return TESTED_VOLTS;
+		return Math.Pow(10, carrier * 0.05);
+	}
+
+	// In the narrow region where two carriers nearly cancel, the projection
+	// of complex noise onto their difference has half the noise power.
+	// P(weaker wins) ~ erfc(voltage gap)/2. Return odds relative to the
+	// stronger talker. RadioField normalizes once across authorized voices.
+	// The summed RF interference still reaches the demodulator separately.
+	static float Relative(float amplitude, float behind)
+	{
+		if (behind <= 0)
+			return 1;
+		if (behind >= REJECTION_DB)
+			return 0;
+		float gap = 1 - Math.Pow(10, -0.05 * behind);
+		// A finite IF leaves more of the rival than an ideal noise decision.
+		// Bound rejection by the measured strong-pair envelope. The slope
+		// 2/sqrt(pi) matches erf at the origin, without a hard handover.
+		float z = ERF_SLOPE * TESTED_VOLTS * gap;
+		float tail = 1 - z / Math.Sqrt(1 + z * z);
+		if (amplitude < TESTED_VOLTS)
+		{
+			float x = amplitude * gap;
+			tail = Math.Max(tail, GRAY_RadioHardware.NoiseTail(x, Math.Pow(2.718282, -x * x)));
+		}
+		return tail / (2 - tail);
+	}
+
+	// Below half a step the ordinary 100 percent marker rounds to silence.
+	// Keep that gate independent of the listener's saved volume.
+	static bool Suppressed(float share)
+	{
+		return share < 0.005;
+	}
+
+	// Legacy digital voice demo.
 	static float Rejected(float lead)
 	{
 		float u = Math.Clamp(lead / REJECTION_DB, 0, 1);

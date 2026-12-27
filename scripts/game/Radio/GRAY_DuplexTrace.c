@@ -25,6 +25,10 @@ class GRAY_DuplexTick
 	float Lead;
 	float Ratio;
 	float Quality;
+	// Requested speech amplitudes before user volume and the native
+	// per-body marker. Never infer a voice for an anonymous carrier.
+	float SelectedGain;
+	float RivalGain;
 
 	//------------------------------------------------------------------------------------------------
 	void Sample(float now, GRAY_RadioField field, GRAY_RadioDuplex policy)
@@ -51,6 +55,8 @@ class GRAY_DuplexTick
 		Lead = GRAY_LinkReport.ALONE;
 		Ratio = GRAY_LinkReport.ALONE;
 		Quality = 0;
+		SelectedGain = 0;
+		RivalGain = 0;
 		if (!field)
 			return;
 		Active = field.Meter.Active;
@@ -69,7 +75,12 @@ class GRAY_DuplexTick
 		Rival = field.Rivals.Other;
 		Lead = link.Reception.Lead;
 		Ratio = link.Reception.CarrierInterference;
-		Latched = field.Collision && Lead >= GRAY_RadioCapture.REJECTION_DB;
+		SelectedGain = link.Share;
+		if (field.Collision && Rival)
+		{
+			field.LostBy(Rival, link.Dial, link.KHz, now, RivalGain);
+			Latched = GRAY_RadioCapture.Suppressed(RivalGain);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -78,7 +89,7 @@ class GRAY_DuplexTick
 		string text = string.Format("%1,%2,%3,%4,%5,%6", now, At, Full, Interference, Keyed, Shared);
 		text += string.Format(",%1,%2,%3,%4,%5,%6", Rack, Stops, Concurrent, Active, Others, Anonymous);
 		text += string.Format(",%1,%2,%3,%4,%5", Heard, Held, Open, Latched, Others > 0 && !Rival);
-		return text + string.Format(",%1,%2,%3,%4,%5", Signal, Floor, Lead, Ratio, Quality);
+		return text + string.Format(",%1,%2,%3,%4,%5,%6,%7", Signal, Floor, Lead, Ratio, Quality, SelectedGain, RivalGain);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -96,14 +107,14 @@ class GRAY_DuplexTick
 			return "Gate closed";
 		if (!Others)
 			return "No modeled rival";
-		if (Held)
-			return "Holding previous receiver";
 		if (Lead < 0)
 			return "Rival stronger";
+		if (Latched)
+			return "Captured   /   rival muted";
+		if (Held)
+			return "Contested   /   EQ held";
 		if (Ratio < GRAY_RadioCapture.WINDOW_DB)
 			return "Contested";
-		if (Latched)
-			return "Capture   /   reject weaker RF";
 		return "Capture";
 	}
 }
@@ -151,16 +162,16 @@ class GRAY_DuplexTrace
 	//------------------------------------------------------------------------------------------------
 	void Save(float now)
 	{
-		string file = "$profile:RadioDuplexV1.csv";
+		string file = "$profile:RadioDuplexV2.csv";
 		bool header = !FileIO.FileExists(file);
 		FileHandle output = FileIO.OpenFile(file, FileMode.APPEND);
 		if (!output)
 		{
-			GRAY_VoiceLog.Warn("duplex.export", "Cannot open RadioDuplexV1.csv");
+			GRAY_VoiceLog.Warn("duplex.export", "Cannot open RadioDuplexV2.csv");
 			return;
 		}
 		if (header)
-			output.WriteLine("snapshot_ms,world_ms,full_duplex,interference,ptt,shared_unmarked,crew_rack,blocked_callbacks,concurrent_callbacks,active,interferers,anonymous,measured,held,open,reject_weaker,strongest_anonymous,wanted_dbm,floor_dbm,lead_db,c_to_i_db,quality");
+			output.WriteLine("snapshot_ms,world_ms,full_duplex,interference,ptt,shared_unmarked,crew_rack,blocked_callbacks,concurrent_callbacks,active,interferers,anonymous,measured,held,open,reject_weaker,strongest_anonymous,wanted_dbm,floor_dbm,lead_db,c_to_i_db,quality,selected_gain,rival_gain");
 		for (int i = 0; i < Count; i++)
 			output.WriteLine(At(i).Row(now));
 		output.Close();

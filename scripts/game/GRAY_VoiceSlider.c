@@ -166,13 +166,12 @@ class Gray_VoiceSlider : ScriptComponent
 
 	// Only the RF branch is ever closed by this flag. The direct gain,
 	// Babel flag, spectator bank and player volume keep their own meanings.
-	protected void RadioMarker(GRAY_SpeakerGain source, bool blocked, float lead = 0)
+	protected void RadioMarker(GRAY_SpeakerGain source, bool blocked, float scale = 1)
 	{
 		if (!source)
 			return;
-		float scale = 1;
-		if (!blocked && lead > 0 && !source.Spectator)
-			scale -= GRAY_RadioCapture.Rejected(lead);
+		if (blocked || source.Spectator)
+			scale = 1;
 		if (source.RadioBlocked == blocked && source.RadioScale == scale)
 			return;
 		source.RadioScale = scale;
@@ -835,15 +834,15 @@ class Gray_VoiceSlider : ScriptComponent
 			int sender = m_Callers.GetKey(j);
 			GRAY_SpeakerGain source = m_Speakers.Get(sender);
 			bool blocked;
-			float lead;
-			if (!m_Callers.Get(sender).Live(sender, m_Duplex, m_Field, now, blocked, lead))
+			float share;
+			if (!m_Callers.Get(sender).Live(sender, m_Duplex, m_Field, now, blocked, share))
 			{
 				RadioMarker(source, false);
 				m_Callers.Remove(sender);
 				continue;
 			}
-			blocked = blocked || lead >= GRAY_RadioCapture.REJECTION_DB;
-			RadioMarker(source, blocked, lead);
+			blocked = blocked || GRAY_RadioCapture.Suppressed(share);
+			RadioMarker(source, blocked, share);
 			if (!source || !source.HasMarker())
 			{
 				if (blocked)

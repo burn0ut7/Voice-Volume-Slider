@@ -167,8 +167,11 @@ class GRAY_RadioPlot
 				if (sample.Rival > 0)
 					other = "#" + sample.Rival.ToString();
 			}
-			Text(18, 149, "Selected   #" + sample.Selected.ToString(), WHITE, 18, 1);
-			Text(220, 149, "Strongest rival   " + other, WHITE, 18, 1);
+			string target = "RX #" + sample.Selected.ToString() + "   " + Math.Round(100 * sample.SelectedGain).ToString() + "%";
+			if (sample.Rival)
+				other += "   " + Math.Round(100 * sample.RivalGain).ToString() + "%";
+			Text(18, 149, target, WHITE, 18, 1);
+			Text(220, 149, "Rival   " + other, WHITE, 18, 1);
 			Pair(182, "Selected at receiver", sample.Signal, "dBm");
 			Pair(209, "Receiver noise floor", sample.Floor, "dBm");
 			if (sample.Others)
@@ -211,7 +214,7 @@ class GRAY_RadioPlot
 			Text(18, 440, "Cannot split simultaneous unmarked voices", CLOSED, 16, 1);
 		else
 			Text(18, 440, "Unresolved shared-audio intervals    " + policy.Mixed.ToString(), WHITE, 16);
-		Text(18, 477, string.Format("%1 samples    /    Save gameplay CSV writes RadioDuplexV1", trace.Count), MUTED, 15);
+		Text(18, 477, string.Format("%1 samples    /    Save gameplay CSV writes RadioDuplexV2", trace.Count), MUTED, 15);
 		m_Canvas.SetDrawCommands(m_aCommands);
 	}
 
@@ -282,7 +285,7 @@ class GRAY_RadioPlot
 				if (!field.Heard())
 					gate = "Last";
 				else if (field.Held)
-					gate = "Holding";
+					gate = "EQ held";
 				Box(18, 338, 480, 1, RULE);
 				Text(18, 348, Cause(voice), WHITE, 16);
 				Text(18, 376, string.Format("Mic %1    Limit %2    Post %3    De-emph %4", voice.Dynamics.ToString(-1, 2), circuit.Limiter.ToString(-1, 2), circuit.Post.ToString(-1, 2), circuit.Deemphasis.ToString(-1, 2)), MUTED, 15);
