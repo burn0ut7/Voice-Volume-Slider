@@ -2,6 +2,13 @@
 // frequency can be applied to the same radio in one tuning operation.
 class GRAY_FrequencyEntry
 {
+	// Match SCR_VONEntryRadio.AdjustEntryModif for completed labels only.
+	static string TunedMHz(int khz)
+	{
+		float mhz = Math.Round(khz * 0.1) * 0.01;
+		return mhz.ToString(3, 1);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	static string Display(string typed)
 	{
@@ -118,7 +125,7 @@ modded class SCR_VONEntryRadio
 	{
 		m_iFrequency = khz;
 		m_RadioTransceiver.SetFrequency(khz);
-		m_sText = (khz / 1000).ToString() + "." + (khz % 1000).ToString(3) + " " + LABEL_FREQUENCY_UNITS;
+		m_sText = GRAY_FrequencyEntry.TunedMHz(khz) + " " + LABEL_FREQUENCY_UNITS;
 		SetChannelText(SCR_VONMenu.GetKnownChannel(khz));
 		if (cycle)
 			SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.SOUND_RADIO_FREQUENCY_CYCLE);

@@ -889,9 +889,7 @@ class Gray_VoiceSlider : ScriptComponent
 	{
 		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
 		int level = RadioLevel(m_AdjustedRadio);
-		int whole = frequency / 1000;
-		string mhz = whole.ToString() + "." + (frequency % 1000).ToString(3);
-		string label = mhz + " MHz";
+		string label = GRAY_FrequencyEntry.TunedMHz(frequency) + " MHz";
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_AdjustedRadio);
 		if (endpoint && !endpoint.m_bRack)
 			label = "Intercom " + endpoint.LineName(frequency);

@@ -155,7 +155,7 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 				if (panel >= 0)
 					rackName += "  SPK " + panel.ToString();
 				SetChannelText(rackName);
-				SetFrequencyTextOverwrite((m_iFrequency / 1000).ToString() + "." + (m_iFrequency % 1000).ToString(3) + " MHz");
+				SetFrequencyTextOverwrite(GRAY_FrequencyEntry.TunedMHz(m_iFrequency) + " " + LABEL_FREQUENCY_UNITS);
 			}
 			else
 			{
