@@ -269,6 +269,72 @@ The new spectrum is closer both to the separate FM simulation and to the low-mid
 
 **Seven matched pairs.** Using a common clear input, the matched analog calls ranged from 0.894 to 0.903 STOI in `r5_gear.csv`. The R-148 was 3.76 LU louder than the RF-10. Changing the transmitter from the matched 12.5 kHz set to the PRC-68 on the same narrow receiver reduced energy in 1,800–3,400 Hz relative to 750–1,800 Hz by 7.4 dB. This is a controlled EQ comparison. Actual mismatch also changes recovered quality in the RF model.
 
+**First hearing.** Before testing, select one word in each of 16 sentences from [Open Speech Repository, American English recordings 0014 and 0034](https://www.voiptroubleshooter.com/open_speech/american.html). Pair two sentences per call. Two independent AI listeners transcribed each call once with no replay. Randomize order and cross the treatment between listeners so the same person never hears the same words twice. Working files are `trial.py`, `trial-audio.csv`, `trial-result.csv` and `review-First.md`. The source is 8 kHz speech. The 16 delivered clips measured within 0.002 LU of −25 LUFS after matching. Both systems retained 14 of 16 targets.
+
+| Condition | Original targets / 4 | Hardware targets / 4 | Original mean STOI | Hardware mean STOI |
+| --- | ---: | ---: | ---: | ---: |
+| Threshold FM | 3 | 4 | 0.607 | 0.701 |
+| Varying co-channel advantage | 3 | 3 | 0.621 | 0.716 |
+| Digital Q 0.28 after acquisition | 4 | 4 | 0.824 | 0.827 |
+| Digital Q 0.20 after acquisition | 4 | 3 | 0.733 | 0.640 |
+
+Both reviewers identified their Hardware threshold FM take as the most convincing noisy transmission. Both described abrupt cuts on Hardware digital at Q 0.20. Neither heard “sickness” in the competing-signal example. With one target per sentence and only two listeners, the counts miss some audible damage. They do not establish a human preference or a general change in word recognition.
+
+**Panel controls.** On the live graph copy, play speech alone and receiver noise alone. Measure each channel relative to its own unattenuated reference. A raw gain of 0.25 yielded −12.04 dB for speech and −12.20 dB for noise. At 0.81 these were −1.83 and −1.77 dB. On a single leg at 0.09 they were −20.91 and −20.90 dB. Muted and zero legs were below −96.6 dBFS. All 32 checks passed in `r5_panel-legs.csv`. These are raw control gains, independent of how a vehicle panel maps knob positions.
+
+**Direct path and isolation.** Four direct-only controls with different receiver settings measured −54.18 dBFS RMS within 0.003 dB in `r5_wired.csv`. With direct still enabled, shutting just the receiver left −54.19 dBFS. Player gain zero returned to the −99.7 dBFS floor. The 14 accepted pass 5 captures covered 148 cases with 2,358 identity checks. All 14 released the temporary pause on scene effects. No discontinuity or failed write was reported. A separate attempt stopped when the process list changed. Its empty WAV was excluded. A new preflight and a new filename were required.
+
+**Pass 5 timing.** On one workstation, run five counterbalanced sets of six conditions including idle, one and four concurrent voices. The audio output thread used a median of 62.28 and 64.46 million cycles/s at one voice for Original and Hardware FM. At four voices the corresponding medians were 80.62 and 88.81. The median *paired* increments were 2.62 and 11.55 million cycles/s. Four Hardware digital voices added 12.33 million relative to four Original voices. The one-voice differences included both signs. Clock-origin estimates varied by 12.1 ms. These samples cover the named WASAPI thread, including mixing. They do not measure total CPU use, codec capacity or end-to-end latency.
+
+#### Receiver pass 6
+
+**Why the crackle could sound familiar.** In pass 5, an increment of one in the call seed had the same effect as advancing the detector by one 25 ms interval. Every impulse also used exactly one interval and the same filter mix. The older storm preview repeated at 100 and 125 ms spacings. In blinded assessment the equal-power collision resembled a smooth wash of noise. A version with amplitude modulation on the noise branch and a short gate on some peaks was preferred for field sound. The listener preferred less interference for mission use. The shipped approximation still receives only the permitted voice and a power report.
+
+**Timing experiment.** Hold Q at 0.338, the FM impulse share at 0.974, motion at zero and all competing signals off. The offline test `rhythm.cpp` uses the transcribed receiver laws in `law.h` and `law5.h`, with 2,048 seeds per treatment, 20 seconds per seed. The measured values below are control commands before the audio filters. They are tuning choices.
+
+| Weak FM control | Pass 5 | Pass 6 |
+| --- | ---: | ---: |
+| Burst starts per second | 5.05 | 3.53 |
+| Time in a burst | 12.6% | 12.8% |
+| Seconds with no new burst | 0.0% | 5.0% |
+| 10th, 50th and 90th percentile spacing, ms | 50, 150, 425 | 75, 175, 650 |
+| Variance / mean of starts per second | 0.54 | 1.22 |
+| Largest absolute correlation between adjacent seeds at offsets of 0–5 ticks | 1.000 | 0.001 |
+| Widths of 25, 50 and 75 ms | 100%, 0%, 0% | 64.2%, 26.2%, 9.6% |
+
+The fraction of one-second windows without an onset at Q 0.47 rose from 15.8% to 29.2%. At Q 1.0 and in the stationary hiss-only control there were no bursts. Fast and slow control schedules from 10 to 100 ms plus a varying 10–88 ms schedule produced mean squared noise commands within 0.09 dB of one another. At 100 ms the number of distinct onsets fell to 1.07/s. Missed transients stay missed. The controller does not replay a backlog. A test of 8,192 synthetic paired flashes gave 7,413 different onset and duration masks, before level variation.
+
+**Bounds.** The script transcription matched 4,915,200 legacy control updates and passed 983,040 Hardware bounds checks. Held digital input at Q 0.28 produced 16.76% damaged blocks against a target of 16.81%, with 3.00% completely lost. A pulse at 65 ms erased the rest of the current digital block in 1,299 of 2,048 cases and ended at 120 ms. This screen excludes network delivery and native effects.
+
+**Workbench control replay.** The same 16-bit permutation now serves weather and receiver draws. All 65,536 inputs matched the earlier permutation in Workbench. Receiver timing also mixes the time slot with the call key before the draw. A test of 96 eight-second calls in the engine held the weak conditions above. Across 30,720 ticks the receiver issued 2,676 attacks, occupying 3,903 intervals. There were 1,694 single, 706 double and 258 triple intervals completed before call end. Eighteen were still active at the cutoff. Thirty-four of the 768 seconds had no new attack. Two further runs of the same length at full quieting and at the weak setting with only hiss produced no attacks. Three 15,360-tick filter and gate runs, 1,600 preview updates, the 10 sample banks and all six sets of 2,048 acquisition checks passed. The engine reproduced the 1,299 digital pulse erasures at 65 ms. See `r6_checks.txt` and `r6_lock.txt` in the private lab.
+
+**Isolated recording check.** Ten batches of 84 cases in total passed 1,794 process checks with the external client stopped. The recorder reported zero discontinuities. All ten resumed scene effects. This replay used prerecorded speech, a finite test bank in the integration project and the live processing chain. It did not key a microphone. The two new sentence batches used the same eight matched prompts as pass 5. They were checked as waveforms and kept separate from the earlier first-hearing results.
+
+* **Fixed weak signal.** Four different seeds gave 24, 25, 22 and 36 attacks. Integrated levels ranged from −44.54 to −44.33 LUFS. The longest observed groups in the four recordings lasted 79–80 ms, compared with 32 ms in two pass 5 runs. Timing is sampled at control updates. Some adjacent attacks merged on the trace. Correlation between the four new activity masks peaked at 0.135 over shifts of ±50 ms. This compares independent calls. Forced same-seed replays still resembled each other, which is useful for comparing sets. The speech-to-residual estimates were 11.05–11.72 dB, with the 350–750 Hz residual 4.63–4.89 dB above 750–1,500 Hz. See `cadence-calls.csv` and `cadence-pairs.csv`.
+* **Changing capture.** Against equal power, the four-word test gave 0.574 STOI. With 0.5, 1, 1.8, 3 and 6 dB advantage, the scores rose to 0.620, 0.694, 0.767, 0.788 and 0.833. A different simulation added two modulated carriers before the discriminator. It used 15, 150 and 520 Hz carrier offsets, four source orders and eight power differences. At equal input the two voices made roughly equal contributions. With just 1 dB lead, the median projection onto the stronger isolated demodulated waveform was 25.6 dB above the weaker one. This steep change is sensitive to IF filtering, speech, noise and oscillator assumptions. These 96 offline cases are recorded separately in `paired.csv`. They cannot establish an in-game per-caller capture ratio.
+* **Digital and cover.** The four-word full-quieting, marginal FM, clean digital and Q 0.28 digital scores were 0.903, 0.760, 0.896 and 0.809. The two acquired runs at Q 0.28 with different seeds lost 157 and 373 ms on the control timeline. On the same rebased doorway trace, +10 dB stayed open. At +4 dB the FM tail lasted 76 ms followed by 1,293 ms closed. Digital closed for 1,423 ms and then spent 52 ms acquiring. These wall values are repeatable replays of measured geometry with controlled starting margins.
+* **Masked review.** A fresh AI listener compared 29 shuffled files including references and hidden duplicates. The reviewer recognized the duplicate weak-FM call and tie. They preferred the new rougher tie for realism and the older one for mission clarity. They preferred the earlier weak-FM tone and reported a thump on one of the new calls. The new storm example won its group, but successive flashes still landed near the same words. This prompted a final reduction of the loudest peaks and replacement of the periodic preview windows. See `review-Cypress.md`. This was an AI preference check, not a human listening panel.
+
+#### Receiver pass 7
+
+**Final tuning.** A blind AI reviewer heard a thump on one weak FM call. This pass rounds the highest attacks and narrows the burst filter mix to 0.43–0.60. It leaves the clean speech path, output voicing and timing law in place. After a fresh Workbench reload the three 30,720-tick runs reproduced the 2,676 weak-signal attacks and zero attacks in each control. Three 15,360-tick runs passed with zero filter errors. The preview made 1,150 writes across 1,600 updates, with no failed writes or changes to live controls.
+
+**Storm preview.** The Hardware preview uses a private instance of the distant-flash simulation. It looks for a populated interval and moves the listening window near its first stroke. A PRC-68 at 46 MHz and −63 dBm supplies a common reference. The weather clock, real lightning callbacks and each player's actual carrier stay independent of this preview. On the 25 ms control grid, 256 paired inputs agreed. First nonzero pulses ranged from 150 to 1,600 ms, changing between 252 of 255 successive trials. This measures variation in a short demonstration. It cannot estimate how often lightning will occur in the field. See `r7_checks.txt`.
+
+**Repeated speech.** With the same PRC-68 at 0.05 dB above opening, four call seeds produced 22, 25, 33 and 35 burst starts. Integrated speech plus noise ranged from −44.51 to −44.30 LUFS. Some adjacent starts merged on the control timeline. The longest observed group per call lasted 79–82 ms. Across these different calls the largest absolute correlation of the burst masks within ±50 ms was 0.163. The two marginal digital calls spent 206 and 342 ms muted on that timeline.
+
+**Peak check.** The offline comparison aligns each weak call to the unchanged pass 6 clear control, fits the level and subtracts that speech in the 300–3,500 Hz band. It measures the residual, which also includes distortion. The table gives the range across four recordings per version. Each version used different calls. These few observations support the softer peak setting without establishing a universal improvement.
+
+| Measured residual | Pass 6 | Pass 7 |
+| --- | ---: | ---: |
+| 99.5th percentile above median, 1 ms windows | 8.85–11.12 dB | 8.54–9.24 dB |
+| 99.5th percentile above median, 25 ms windows | 6.01–8.97 dB | 5.15–5.94 dB |
+| Fitted speech level above residual | 11.05–11.72 dB | 11.62–12.03 dB |
+
+**Matched storms.** The four FM recordings first registered a burst at 498, 686, 1,431 and 1,551 ms. Corresponding digital cases spent 27, 128, 0 and 0 ms muted on the control trace. A stroke can be audible on FM without interrupting digital speech. Each comparison used the same simulated weather input across the two modes. The second FM recording lost the first word despite an open control trace. Its first programmed burst occurred later, at 686 ms. The recorder reported no stream discontinuity. The cause of the missing onset is unresolved. The listening page omits this pair, retains the other three and preserves the original case numbers. All four traces remain available for the timing check. These are prerecorded speech tests on a single isolated host. They leave live two-speaker reception, human preferences and absolute radio matching open.
+
+**Closeout.** The two final batches aligned all 16 cases, passed 376 process isolation checks, reported zero output discontinuities and restored scene effects. Across passes 6 and 7 this brings the total to 100 cases and 2,170 checks. No second client, system mix or microphone contributed audio. The latest Workbench reload reported no script errors. The three old TrenchAssault resource messages are outside this test. After recording, all 79 temporary voice fixtures were matched against their manifest and removed from the integration addon. The local study retains the original captures, two short comparisons, a listening page and its control tests outside the product.
+
 ### Hardware voice prototype
 
 Research branch following `238c7d8` · [Voice path](RADIO-VOICE.md#hardware-voice-prototype) · [Controls and exports](RADIO-PROPAGATION.md#receiver-families-and-signal-lab). Implementation and experimental design only. Testing is paused. No compile result, recordings, player feedback or performance measurements for this revision.
