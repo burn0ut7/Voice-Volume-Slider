@@ -2,12 +2,15 @@ modded class SCR_VONController
 {
 	protected bool m_GRAYDirectHeld;
 	protected bool m_GRAYRadioHeld;
+	protected SCR_VONEntryRadio m_GRAYShortcut;
 
 	// Native double-tap only searches the active radio's dials, then calls
 	// ActivateVON even for a one-dial set. Select the next usable menu radio
 	// without opening capture. The next ordinary PTT uses the new selection.
 	override protected void TransceiverCycle()
 	{
+		if (m_GRAYShortcut)
+			return;
 		if (!m_VONComp || m_VONComp.GRAY_IsSpectator() || m_bIsDisabled || m_bIsPauseDisabled || m_bIsUnconscious)
 			return;
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
@@ -75,12 +78,16 @@ modded class SCR_VONController
 	// connected and track which key actually owns capture across overlaps.
 	override protected void ActionVONProximityToggle(float value, EActionTrigger reason = EActionTrigger.UP)
 	{
+		if (m_GRAYShortcut)
+			return;
 		if (!m_VONComp || !m_VONComp.GRAY_OnIntercom())
 			super.ActionVONProximityToggle(value, reason);
 	}
 
 	override protected void ActionVONProximity(float value, EActionTrigger reason = EActionTrigger.UP)
 	{
+		if (m_GRAYShortcut)
+			return;
 		if (m_VONComp && m_VONComp.GRAY_OnIntercom())
 		{
 			m_GRAYDirectHeld = reason != EActionTrigger.UP;
@@ -103,6 +110,8 @@ modded class SCR_VONController
 
 	override protected void ActionVONBroadcast(float value, EActionTrigger reason = EActionTrigger.UP)
 	{
+		if (m_GRAYShortcut)
+			return;
 		if (!m_VONComp || !m_VONComp.GRAY_OnIntercom())
 		{
 			super.ActionVONBroadcast(value, reason);
@@ -239,6 +248,11 @@ modded class SCR_VONController
 			return;
 
 		SCR_VONEntryRadio accepted = SCR_VONEntryRadio.Cast(GetEntryByTransmitType(m_eVONType));
+		GRAY_StartRadioTone(accepted);
+	}
+
+	protected void GRAY_StartRadioTone(SCR_VONEntryRadio accepted)
+	{
 		if (!accepted)
 			return;
 		BaseTransceiver dial = accepted.GetTransceiver();
@@ -253,6 +267,8 @@ modded class SCR_VONController
 
 	override protected void DeactivateVON(EVONTransmitType transmitType = EVONTransmitType.NONE)
 	{
+		if (transmitType == EVONTransmitType.NONE || transmitType == m_eVONType)
+			m_GRAYShortcut = null;
 		super.DeactivateVON(transmitType);
 		SyncRelayPress();
 		// Native deactivation ignores releases for another key.
@@ -316,6 +332,14 @@ modded class SCR_VONController
 	{
 		if (!GRAY_AllowedEntry(entry))
 			return;
+		// A momentary PTT uses the native transmitter without selecting
+		// a new default dial or changing the stock long-range toggle.
+		if (m_GRAYShortcut && entry == m_GRAYShortcut && m_VONComp)
+		{
+			m_VONComp.SetCommMethod(ECommMethod.SQUAD_RADIO);
+			m_VONComp.SetTransmitRadio(m_GRAYShortcut.GetTransceiver());
+			return;
+		}
 		if (entry == m_DirectSpeechEntry && m_VONComp && m_VONComp.GRAY_OnIntercom())
 		{
 			// Seat state and the usable headset can arrive on different frames.

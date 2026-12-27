@@ -186,7 +186,7 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 		if (endpoint && !endpoint.m_bRack)
 		{
 			SCR_VONEntryComponent row = SCR_VONEntryComponent.Cast(m_EntryComponent);
-			if (row)
+			if (row && !GRAY_PTTSlot)
 				row.SetTransceiverText(string.Empty);
 		}
 	}

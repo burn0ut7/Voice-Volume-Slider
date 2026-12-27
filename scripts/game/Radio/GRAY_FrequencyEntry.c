@@ -214,6 +214,15 @@ modded class SCR_VONMenu
 	{
 		if (!m_RadialMenu || !m_RadialMenu.IsOpened())
 			return;
+		if (GetGame().GetInputManager().GetActionTriggered("GRAY_AssignPTT"))
+		{
+			int slot = GRAY_TUNING_KEYS.Find(actionName);
+			if (m_GRAYTyping)
+				GRAY_ResetTuning();
+			if (slot >= 1 && slot <= 5 && m_VONController && !m_bIsDisabled)
+				m_VONController.GRAY_AssignPTT(SCR_VONEntryRadio.Cast(m_RadialMenu.GetSelectionEntry()), slot);
+			return;
+		}
 		SCR_VONEntryRadio entry = GRAY_TuningTarget();
 		if (!m_sGRAYFrequency.IsEmpty() && (!entry || m_GRAYTyping != entry || entry.GetTransceiver().GetFrequency() != m_iGRAYOriginalKHz))
 			GRAY_ResetTuning();
