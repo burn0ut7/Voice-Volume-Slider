@@ -44,7 +44,7 @@ For simultaneous transmit and receive, set `"RadioFullDuplex": true` on the host
 
 `RadioTerrainLoss` runs from 0 to 1, default 1. Lower values ease what hills, woods and towns take. See [terrain loss setting](RADIO-PROPAGATION.md#terrain-loss-setting).
 
-`RadioBenchmarkSeconds` is a server-only interval. It defaults to 0 (off). Use 10 for a [live server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) in `$profile:RadioServerV5.csv` and `$profile:RadioClientsV4.csv`.
+`RadioBenchmarkSeconds` defaults to `10`. The [live recorder](RADIO-PROPAGATION.md#live-server-benchmark) collects server and client timing in the host profile. It requires no debug menu, player action or local configuration. An existing explicit `0` keeps it off. Check older server files before the match.
 
 Spectator support remains opt-in through the game mode. To leave only ear controls enabled among the radio adjustment controls, set `TransceiverVolume` to false and leave `EarRouting` enabled. To disable all Slider volume and ear adjustments, set both `VolumeControls` and `EarRouting` to false.
 

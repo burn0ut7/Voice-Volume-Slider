@@ -310,11 +310,13 @@ See [delivery cost](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery).
 
 ### Live server benchmark
 
-Set `"RadioBenchmarkSeconds": 10` in the host's existing `$profile:VoiceSliderServer.json` and restart the mission. No client setting or debug build is required. Omitted, zero or negative disables recording and leaves the sampler unscheduled. Positive intervals are clamped to 5–300 seconds. Restore zero and restart after testing.
+**Recording starts automatically every mission.** New host profiles use `"RadioBenchmarkSeconds": 10` in `$profile:VoiceSliderServer.json`. An omitted key also means 10 seconds. An existing explicit `0` or negative value disables the recorder and its sampler. Positive intervals are clamped to 5–300 seconds. Restart the mission after editing. No client setting, diagnostic overlay or debug executable is required. Logging never starts a test call or records speech.
 
 The [server](scripts/game/Radio/GRAY_RadioBenchmark.c) appends to `$profile:RadioServerV5.csv`. Each [listener](scripts/game/Radio/GRAY_ClientWindow.c) sends 38 integers per interval to the host. The host adds session, time, player number and two connection measurements to `$profile:RadioClientsV4.csv`. Files close after each flush. A normal game end includes the final partial server window. Empty intervals without players or work are skipped. A failed server write stops the recorder with a rate-limited warning. A client-file failure stops client reporting while the server continues. A respawn starts a new listener window without charging time spent between characters to one frame. No names, account IDs, positions, frequencies, voice recordings or periodic console output.
 
-**Compare matching policies.** The server file includes `vehicle_loss_full`, `fading_full`, `squelch_assist`, `ground_reflection`, `crowding`, `full_duplex`, `terrain_share` and `path_detail`. These are mission defaults. The listener’s `detail` records the effective setting including diagnostics. Archive each pair of files with the build, test phases and server configuration. Server V5 and client V4 include the breakdown of the busiest radio frame. Keep older V4/V3 pairs separate. Numeric player IDs only have meaning within one session.
+The host buffers up to 128 listener reports per flush. A full buffer, an incorrect field count or another row from the same player inside half an interval increments `client_reports_rejected`. Check this alongside the roster and actual coverage. A missing report does not imply an idle listener. This buffer is separate from the rate limit on sharing transmitter equipment.
+
+**Compare matching policies.** The server file includes `vehicle_loss_full`, `fading_full`, `squelch_assist`, `ground_reflection`, `crowding`, `full_duplex`, `terrain_share` and `path_detail`. These are mission defaults. The listener’s `detail` records the effective setting including diagnostics. Archive each pair of files with the build, test phases and server configuration. Server V5 and client V4 include the breakdown of the busiest radio frame. Keep older V4/V3 pairs separate. Numeric player IDs only have meaning within one session. These files append across missions. Rotate both together between sessions and limit access to the match team.
 
 To inspect the last six intervals in PowerShell, run this from the server profile directory after the first row appears. Read a copy if your spreadsheet locks files for editing.
 
@@ -419,7 +421,7 @@ To listen, choose **Panel → Signal lab** and **Preview input → Driving behin
 
 ### Signal readout
 
-A box at the top right shows the incoming call on this player’s receiver. Its large number is the final input quality from 0 to 1. Without an incoming call, the operator transmitting sees TX, the tuned frequency and the duplex rule. To see the remote margin, inspect the listening client. A transmit indicator alone cannot prove remote reception.
+In a diagnostic build, enable **GameCode → Radio propagation → Signal quality** to open this panel. It starts off, even if an older listener profile saved `signalReadout` as true. While enabled, a box at the top right shows the incoming call on this player’s receiver. Its large number is the final input quality from 0 to 1. Without an incoming call, the operator transmitting sees TX, the tuned frequency and the duplex rule. To see the remote margin, inspect the listening client. A transmit indicator alone cannot prove remote reception.
 
 | Quality | Word | Voice over noise |
 | --- | --- | --- |
@@ -459,7 +461,7 @@ Quality still drives the sound. None of these values changes the voice by itself
 - **Someone talking over it** is the loss from a second caller on the channel. **Unknown transmitter over it** is the loss from one this radio cannot decode. **DROWNED OUT** means it silenced the call.
 - The digital demo shows dB only, because its quality does not follow dB in a straight line.
 
-Toggle the detailed overlay in diagnostic builds with **GameCode → Radio propagation → Signal quality**. Retail clients do not draw it. The normal voice indicator and level HUD are separate.
+Closing the diagnostic readout releases its canvas. Its switch is local to the current listener session. Retail builds omit it. The normal speaking indicators and volume HUD remain independent.
 
 ## Try it
 
@@ -474,7 +476,7 @@ With a controlled character, open **GameCode → Radio propagation** in the engi
 * **Active model** controls simulated squelch. **Models** shows the five predictions side by side. The header describes the terrain even if the active model ignores it. **Profile** shows Hybrid, Free space and either Single edge or the active alternative.
 * **Signal scale** defaults to **Gameplay**, which uses the same distance and height fit as the live receiver and the squelch and quality of a PRC-68. It does not swap in the live sets' whips. Squelch opens at 0 dB of margin. Noise floor and sensitivity presets do not apply in this mode. The panel's antenna, reflection, cover and rival conditions are still added on top. Leave them at their defaults to compare base path power. The Realism panel shows the extra effects. **Lab 82, 92 or 102 dB** restores the earlier fixed budgets of tolerable path loss for comparison with old recordings. Those open at +3 dB, close below 0 dB and set clarity to margin divided by 18 dB. Listening test, Receiver lab and Signal lab always use the lab scale. Changes to the band, scale, model or radio conditions start a fresh gate decision.
 * **Terrain segments** caps the number of intervals at 64, 128 (default) or 256. Sampling aims for 10 m until the cap. The point count includes both endpoints. Last scan time includes analysis and tuning, excludes rendering, and uses an integer millisecond clock.
-* **World trace** independently shows the direct line, dominant edges or both horizons. Green means open and red means closed. The gold polyline connects sampled points for inspection. Use **Compact** or **Hidden** for less overlay. **Source → Off** stops measurements and clears history.
+* **World trace** starts **Hidden**. Select **Path and edges**, **Path only** or **Horizons** to draw path geometry. Green means open and red means closed. The gold polyline connects sampled points for inspection. Use **Compact** or **Hidden** for less overlay. **Source → Off** stops measurements and clears history.
 
 ## Diagnostic panels
 

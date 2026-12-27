@@ -2,6 +2,34 @@
 
 Use this checklist to take Slider from the research branch into a match. [Architecture](RADIO-ARCHITECTURE.md) owns the design and the separate performance and realism grades. [Routing](VOICE-ROUTING.md#base-game-equipment) lists the exact vehicle installations. [Experiments](RADIO-EXPERIMENTS.md) records what was measured.
 
+**Release status, 27 December 2026.** Ready for a controlled match on the Dev build. Hold public release until the live voice, access and performance checks below pass. Use the same build on the host and every client. Slider requires only Reforger.
+
+## Implemented features
+
+| Area | What is in this build |
+| --- | --- |
+| [Stock radios](RADIO-HARDWARE.md) | PRC-68, PRC-77, R-148, R-107M and RF-10 families, carried and deployed sets, and existing vehicle installations. Equipment supplies power, sensitivity, squelch, antenna, mounting and voice characteristics. No new player inventory. |
+| [Signal propagation](RADIO-PHYSICS.md) | Frequency, distance, antenna height and orientation, posture, terrain diffraction over up to three ridges, ground and reflected paths, Earth curvature, water, vegetation, towns, buildings and hulls. Movement updates the path during transmission. Weather, lightning, noise and fading affect reception. Native delivery defaults to map coverage and stays separate from calculated quality. |
+| [Interference and duplex](RADIO-PHYSICS.md#multiple-transmitters) | Half duplex per physical set, a single transmit owner on a shared rack, independent second set and wired intercom. Competing signals use relative power, FM capture, close ties, anonymous interference and nearby off-channel crowding. Full duplex is optional and requires native packets. |
+| [Voice processing](RADIO-VOICE.md) | Radio-specific microphone filtering, compression, modulation and receiver response, distortion, breakup, hiss, interference and squelch. Stock sets use analog FM. Digital voice is available for experiments. |
+| [Vehicle installations](VOICE-ROUTING.md#base-game-equipment) | Seat and cable access, shared tuning, switch, output and speaker, vehicle supply and damage, single and dual-watch radios, independent command-truck sets, crew and aircraft intercom, headset and private levels. |
+| [Public speakers](VOICE-ROUTING.md#radio-loudspeakers) | A listener without a radio can hear a nearby portable, dropped radio, panel or supported intercom speaker. Speakers start private. Position, distance, occlusion, tuning and public level matter. |
+| [Background sounds](VOICE-ROUTING.md#radio-and-nearby-events) | Bounded radio event relay while keyed, including speech pauses. Vehicle engines and movement, shots, explosions, impacts and destruction pass through the receiving mix. |
+| [Player controls](VOICE-ROUTING.md#player-controls) | Seven direct speech levels, numeric tuning, faction and squad frequency cycling, per-dial level and ear, key bindings, gamepad controls, voice indicators, level HUD and selectable PTT and ear cues. |
+| [Listener mix](VOICE-ROUTING.md#listener-volume) | Direct, radio and spectator masters, voice boost, per-player levels with typed overrides, saved preferences and native mute. Spectator 100% uses the former 60% playback level. Babel and mode-provided spectator channels are opt-in. |
+| [Server policy](VOICE-ROUTING.md#server-feature-switches) | Replicated reception policy, permissions, delivery cap, terrain detail, relay budget and optional assists. Full terrain and cabin loss, fading, reflection, interference and crowding are on. Full duplex, squelch assist, Babel and optional third-party vehicle matching start off. |
+| [Live performance](RADIO-PROPAGATION.md#live-server-benchmark) | The host saves server and listener performance windows automatically. Frame spikes, receiver, callbacks, dispatch, queue, hardware limits, speakers, relays, listener coverage and connection samples can be compared after the match. |
+| [Developer diagnostics](RADIO-PROPAGATION.md#signal-readout) | Manual signal display, path lines, capture and hardware panels, prediction and coverage comparisons, audio previews, histories and detailed exports. They start inactive. Normal player indicators stay available. |
+
+## Before the first match
+
+- [x] [Verify startup](RADIO-EXPERIMENTS.md#release-defaults) with an older profile, including a previously enabled readout. Confirm silent diagnostics and both recorder formats. Keep test scripts and recordings outside the addon.
+- [ ] Inspect the deployment host’s `$profile:VoiceSliderServer.json`. New profiles and older files that omit `RadioBenchmarkSeconds` use 10 seconds. A saved `0` still opts out. If needed, set the value to `10` and restart the mission. Leave personal profiles alone.
+- [ ] After two intervals with players controlling characters, verify fresh `RadioServerV5.csv` and `RadioClientsV4.csv` rows on the **host**. Compare player coverage, rejected reports and session timestamps. Rotate both files together between missions. Limit access to the logs, which contain session-local player numbers.
+- [ ] Start with two speaking players and an independent listener. Check a clean call, then interrupt and reverse the leader. Include a listener outside body replication. Test native mute, different keys, one half-duplex set and an independent second set before opening the exercise to everyone.
+
+**Highest risks.** Overlapping distant voices share a return. Individual attenuation can fail or a locally blocked voice can come through. Use native mute to block a player. The 16 equipment reports allowed per listener per second can repeatedly favor the same senders. Check missed updates and bandwidth together. A [synthetic replay](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) saw one 15 ms update at 32 senders. Acquiring all 48 paths took up to 624 ms. Measure first-word delay separately.
+
 A checked item covers only the scope written on that line. A template can be a parent or a livery. A scripted radio message can verify delivery without exercising voice encoding.
 
 ## 1. Fit the game’s equipment
@@ -46,13 +74,14 @@ Use [server controls](VOICE-ROUTING.md#server-feature-switches) and [the recorde
 - [x] Profile 0–48 synthetic callers with synchronized and staggered inputs in both orders. See [timings and limits](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load).
 - [ ] Investigate the 15 ms update at 32 senders, slow acquisition of a new collision and overdue refreshes. Validate the first word and the previously active links together.
 - [ ] Reproduce the 16/s equipment return limit at a real listener. Measure delivery and bandwidth before changing policy. Include independent dials, missing positions and a mobile sender.
-- [x] Decode the opt-in host and two-peer CSV windows and check delivery of all three host path-detail settings.
-- [x] Compare the same receiver workload with the [recorder off and on](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load). Validate the final partial server window, per-player coverage, remote connection samples, same-frame peak breakdowns and no rejected reports. Keep logging off outside scheduled tests.
+- [x] Decode the host and two-peer CSV windows and check delivery of all three host path-detail settings.
+- [x] Compare the same receiver workload with the [recorder off and on](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load). Validate the final partial server window, per-player coverage, remote connection samples, same-frame peak breakdowns and no rejected reports.
 - [ ] Repeat with two real transmitters and a third listener, then a representative full server. Include idle, normal traffic, a busy command net, many enemy listeners, a convoy with panels, a helicopter, late joins, low frame rate and packet loss. Capture server and client frame distributions, audio thread, bandwidth, delivery delay, speech dropouts and first-word loss. Measure native costs outside the script recorder.
 - [ ] Use the [existing working budget](RADIO-EXPERIMENTS.md#whole-frame-cost-against-no-mod) of 0.25 ms average and 2 ms peak radio script work per frame as a review threshold. Investigate recurring misses, hitches, stale or dropped work, or a changed hearing result even if average time looks good. Never count dropped or bypassed calls as an optimization.
 
 ## 5. Release and rollback
 
 - [ ] Compare the same build with and without the deployment stack. Verify join, late join, reconnect and mission change, stock channels, bindings and accessibility on representative machines. Never load Workshop and Dev Slider together.
+- [ ] Check the built package for the correct addon ID, dependency list and stock prefab references. Keep the [tone sources and notices](sounds/VON/RadioTones/NOTICE.txt) with the audio. Exclude audit projects, temporary worlds and player data. Confirm a clean install and rollback on both sides.
 - [ ] Archive test results with build, map, hardware, settings and client count. Restore test-only settings and remove private fixtures. Exclude logs, recordings and generated databases from the change. Verify clean script and resource diagnostics relative to the control.
 - [ ] Review explicit overrides in existing host profiles. A missing key receives the new default. Back up the previous addon revision and settings before a limited playtest. Stop on unauthorized audio, missing routine calls, unbounded jobs, repeated hitches or unacceptable traffic. Restore the previous matching client/server build and policy if needed. Re-test before a wider deployment.

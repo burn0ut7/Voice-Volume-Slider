@@ -2,9 +2,17 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Release defaults
+
+27 December 2026, Reforger 1.9.0.42, `5f9adc9`. A private, solo Workbench scene loaded Reforger and Slider Dev. The current server profile lacked the recorder key. The older listener profile requested the signal display. Gameplay used equipment and three ridges. Both recorder sides started at 10 s. All 15 checked diagnostic switches and actions were idle, the world trace was hidden and the readout had no canvas. The native-resolution capture showed no Slider debug overlay. Switching Signal quality on created the waiting display. Switching it off released the canvas. Both preference files retained their original hashes.
+
+A scratch policy check produced 10 s on first use, wrote 10 to the generated file, and retained 10 on a missing key. Explicit 0, 30 and −1 read back unchanged. The recorder starts only for a positive interval. The normal writer produced a 64-column server row at 10,002 ms and a 43-column local listener row at 10,001 ms. The fixture redirected the final writes to disposable files and verified the requested filenames. No remote audio or network load was generated. Play ended, the fixture was archived outside the addon and Workbench closed. The [previous two-peer run](#stock-radios-and-listener-load) covers remote reports.
+
+The offline retail check examined 74 scripts. Only the live recorder retained a CSV append path and only the warning logger retained console printing. The deployment reader decoded both rows. Workbench reported the existing PacejkaPlotTool leak on reload, unrelated Chalk Line, Rally and CSI references and a missing AI world in the private scene. No Slider compile or runtime error appeared in this check. Validate the packaged build on the deployment stack.
+
 ### Stock radios and listener load
 
-27 December 2026, Reforger 1.9.0.42. [Configuration](RADIO-ROLLOUT.md) at `da4ebf2` and [listener scheduling](scripts/game/GRAY_VoiceSlider.c) at `79e88b6`. The private control and Dev projects share an Everon scene. One Workbench host and two Peer Tool clients operated on dry ground at 46 MHz. Both projects include the same silent transport and frame probe. Only Dev includes Slider and a separate receiver replay. The recorder is normally off.
+27 December 2026, Reforger 1.9.0.42. [Configuration](RADIO-ROLLOUT.md) at `da4ebf2` and [listener scheduling](scripts/game/GRAY_VoiceSlider.c) at `79e88b6`. The private control and Dev projects share an Everon scene. One Workbench host and two Peer Tool clients operated on dry ground at 46 MHz. Both projects include the same silent transport and frame probe. Only Dev includes Slider and a separate receiver replay. At those revisions the recorder defaulted off. The current [release defaults](#release-defaults) enable it.
 
 **Equipment.** The installed catalogue contained 284 vehicle nodes in the inspected stock families. Eighteen overrides cover 70 nodes through inheritance, including variants of the same vehicle. Nine portable paths resolve to five stock families. Of the templates with spawnable references, 68 equipped vehicles, nine exclusions and eight portables passed 85 checks in Play. Three paths had only static coverage (SP02 gunship, empty shark-nose gunship and COK PRC-77). Armed variants omit some passenger or gunner names from their parent. Only actual occupied seats establish access.
 

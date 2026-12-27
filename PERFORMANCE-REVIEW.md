@@ -2,7 +2,7 @@
 
 **26 December 2026 · VoiceVolumeSliderDev · Review only**
 
-**27 December follow-up.** [Measured listener results](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) and [release gates](RADIO-ROLLOUT.md) supersede the original planning estimates. The [current recorder](RADIO-PROPAGATION.md#live-server-benchmark) writes server V5 and listener V4. The older experiments below retain their original conditions.
+**27 December follow-up.** [Measured listener results](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) and [release gates](RADIO-ROLLOUT.md) supersede the original planning estimates. The [current recorder](RADIO-PROPAGATION.md#live-server-benchmark) writes server V5 and listener V4 every 10 seconds by default. Detailed overlays start off. The older experiments below retain their original conditions.
 
 [Server and client trade-offs](#where-the-work-should-run) · [Findings](#part-1--performance-findings) · [Test plan](#part-2--tests-and-logging) · [Comparison scorecard](#scorecard-for-each-alternative) · [Existing logs](#what-to-collect-now) · [Decision criteria](#how-to-judge-the-results)
 
