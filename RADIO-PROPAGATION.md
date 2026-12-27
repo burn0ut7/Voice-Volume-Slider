@@ -24,7 +24,7 @@ Use differences between snapshots for cumulative counters. `radio_callbacks` cou
 
 For release timing, compare `packet_age_ms` since the last valid radio callback to `owner_age_ms` for the selected caller. An absent owner has age −1. `challenge_ms` records how long an EQ change has been pending. The strongest measured voice takes priority immediately. It reads −1 while idle, including ties inside the 2 dB deadband. `intercom` marks the plain intercom window. `sent_voice` and `sent_noise` are the latest successful mixer variable writes including the input pad and any skipped ramps. An unwritten control is −1. These values can identify when the script requested silence. They cannot measure when the listener heard silence.
 
-Gameplay FM uses [the radio’s published figures](#radio-hardware) to set its opening threshold and estimate speech clarity. A squelched set can [keep an acquired signal](RADIO-PHYSICS.md#when-a-weak-signal-disappears) up to 3 dB below that threshold. It still computes voice and noise from the actual link. This applies only to hardware FM. Release after a packet gap stays at 70 ms. Native quality is recorded for comparison. The isolated graph keeps language processing and removes the stock quality-driven gain, crusher and noise controls. The simpler power-based FM comparison still uses [ACRE2’s inverse quality term](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterRadio.cpp), 1.25 minus smoothed quality. The hardware receiver models hiss, clicks and competing signals separately.
+Gameplay FM uses [the radio’s published figures](#radio-hardware) to set its opening threshold and estimate speech clarity. A squelched set can [keep an acquired signal](RADIO-PHYSICS.md#when-a-weak-signal-disappears) up to 3 dB below that threshold by default, or 6 dB with `RadioSquelchAssist`. It still computes voice and noise from the actual link. This applies only to hardware FM. Release after a packet gap stays at 70 ms. Native quality is recorded for comparison. The isolated graph keeps language processing and removes the stock quality-driven gain, crusher and noise controls. The simpler power-based FM comparison still uses [ACRE2’s inverse quality term](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/extensions/src/ACRE2Core/FilterRadio.cpp), 1.25 minus smoothed quality. The hardware receiver models hiss, clicks and competing signals separately.
 
 **Live hardware (Source off)** shows the most recent call, its age, TX and RX model, power, each antenna and its loss, estimated level, terrain, controls and fallback counts. The panel refreshes at 5 Hz when enabled. TX Proxy means the receiver lacks a recognized model. **Predicted TX** marks a missing remote body. Compare sample age with the terrain and signal panels, and watch for an unavailable path when the sample expires. A missing equipment hint uses a 1 W estimate only when the body is present.
 
@@ -229,12 +229,14 @@ Share of calls that open between two PRC-68s on the same 300 Everon pairs per di
 
 #### Vehicle loss setting
 
-`RealisticVehicleLoss` in `$profile:VoiceSliderServer.json` is `false` by default. The server shares it with every player. Restart the mission after changing it. Add the key by hand to a file made before this option existed.
+`RealisticVehicleLoss` defaults to `true` in the host's `$profile:VoiceSliderServer.json`. Restart the mission after changing it. An older file with explicit `false` keeps the gentler behavior. See [server settings](RADIO-PHYSICS.md#server-defaults-and-assists).
 
-- **false** — A closed vehicle weakens a handheld heavily but does not kill it. The calculated loss `L` becomes `30 * (1 - e^(-L/30))` dB. The 30 dB ceiling (`GRAY_RadioCabin.SOFT`) is a gameplay choice, not a measurement.
-- **true** — The full calculated loss, up to 67 dB. That is the most the check can detect. It ignores leaks through hatch seams and wiring, so it is probably high for a real vehicle.
+- **True** uses the full calculated loss. A closed armored hull reached 67 dB in the test. This is a geometry estimate and can overstate shielding because rays miss seams and wiring.
+- **False** reduces loss `L` to `30 * (1 - e^(-L/30))` dB. The 30 dB ceiling is a gameplay choice. A weak call can still disappear.
 
-| Seat | false | true |
+The policy applies once per enclosed handheld. A rack antenna outside the hull, turned-out crew and a wired intercom avoid this loss. Two handhelds known to be inside the same cabin do not cross the hull.
+
+| Seat | Reduced (false) | Full (true, default) |
 |---|---:|---:|
 | Jeep, or turned out, or on top | 0 dB | 0 dB |
 | Armored Humvee | 6–14 dB | 6–19 dB |
@@ -250,7 +252,7 @@ Calls that stay readable (quality 0.3 or better) between two standing PRC-68s at
 | 500 m | 98% | 33% | 0% |
 | 1,000 m | 70% | 11% | 0% |
 
-Vehicle racks lose nothing in either mode.
+Rack antennas stay outside the cabin. Their own antenna gain, transmitter power and propagation losses still apply.
 
 #### Laying the antenna flat
 
@@ -310,12 +312,14 @@ See [delivery cost](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery).
 
 Set `"RadioBenchmarkSeconds": 10` in the host's existing `$profile:VoiceSliderServer.json` and restart the mission. No client setting or debug build is required. Omitted, zero or negative disables recording and leaves the sampler unscheduled. Positive intervals are clamped to 5–300 seconds. Restore zero and restart after testing.
 
-The [recorder](scripts/game/Radio/GRAY_RadioBenchmark.c) appends to `$profile:RadioServerV2.csv` on the host. Each player's game also keeps [its own totals](scripts/game/Radio/GRAY_ClientWindow.c) in memory and sends 29 numbers to the server once per interval. Those go to `$profile:RadioClientsV2.csv`, so players have nothing to turn on or send. It closes each file after each row so you can read it during play. It skips empty intervals without players or work and flushes a partial interval on normal game end. A crash can lose the last interval. Archive the CSV between tests if needed. No per-call console output, names, account identifiers, positions, frequencies or voice samples. The client file has the session's player number. A failed write stops recording with a single rate-limited warning.
+The [recorder](scripts/game/Radio/GRAY_RadioBenchmark.c) appends to `$profile:RadioServerV3.csv` on the host. Each player's game also keeps [its own totals](scripts/game/Radio/GRAY_ClientWindow.c) in memory and sends 29 numbers to the server once per interval. Those go to `$profile:RadioClientsV2.csv`, so players have nothing to turn on or send. It closes each file after each row so you can read it during play. It skips empty intervals without players or work and flushes a partial interval on normal game end. A crash can lose the last interval. Archive the CSV between tests if needed. No per-call console output, names, account identifiers, positions, frequencies or voice samples. The client file has the session's player number. A failed write stops recording with a single rate-limited warning.
+
+**Keep the settings with the data.** V3 appends `vehicle_loss_full`, `fading_full`, `squelch_assist`, `ground_reflection`, `crowding`, `full_duplex` and `terrain_share` after the original server columns. These describe mission policy at startup. Workbench preview overrides are local. Compare the same calls twice with only `RadioCrowding` changed to isolate the nearby scan. Earlier V2 files and the client schema stay separate.
 
 To inspect the last six intervals in PowerShell, run this from the server profile directory after the first row appears. Read a copy if your spreadsheet locks files for editing.
 
 ```powershell
-Import-Csv -LiteralPath .\RadioServerV2.csv |
+Import-Csv -LiteralPath .\RadioServerV3.csv |
     Select-Object -Last 6 |
     Format-Table end_utc, players, fps, min_sample_fps, senders, peak_work_ms, worst_frame_ms, slow_radio_frames, waiting, expired, dropped
 ```
@@ -323,7 +327,7 @@ Import-Csv -LiteralPath .\RadioServerV2.csv |
 To rank the costs over the whole file:
 
 ```powershell
-$s = Import-Csv .\RadioServerV2.csv; $t = ($s | Measure-Object elapsed_ms -Sum).Sum / 1000
+$s = Import-Csv .\RadioServerV3.csv; $t = ($s | Measure-Object elapsed_ms -Sum).Sum / 1000
 'dispatch_ms','drain_ms','relay_ms' | ForEach-Object { [pscustomobject]@{ Cost = $_; MsPerSecond = [math]::Round(($s | Measure-Object $_ -Sum).Sum / $t, 2) } } | Sort-Object MsPerSecond -Descending
 ```
 
@@ -365,8 +369,8 @@ With **RadioInterference** on, [decoded voices and anonymous carriers](RADIO-PHY
 - A controller release or switch ends the previous report immediately. A 200 ms watchdog also checks key and power. Routes without an accepted controller key use the 300 ms capture gap as a fallback. The server cancels queued work on release. A missed clear expires after the 2.5 s report lifetime and the next check.
 - On the Workbench host, **Save gameplay CSV** also logs `GRAY radio interference` with current and peak queue depth, deferred, merged, cancelled and dropped counts, and the largest elapsed span in a frame. See [burst tests and limits](RADIO-EXPERIMENTS.md#server-interference-bursts).
 - Radios on a key that belongs to no faction are not covered. Flutter is not applied to the unknown transmitter.
-- [Radios side by side](RADIO-EXPERIMENTS.md#radios-side-by-side) on other channels are an experiment, off by default.
-- Set `RadioInterference` to `false` in `$profile:VoiceSliderServer.json` to turn it off.
+- Nearby transmitters on other frequencies can [desensitize carried radios](RADIO-EXPERIMENTS.md#radios-side-by-side). `RadioCrowding` defaults to true. Set it to false to skip only that search. It checks inventory radios on other players within 120 m, excluding installed sets and the sender's own radios.
+- Set `RadioInterference` to false to disable both nearby reports and co-channel competition. The separate [duplex policy](RADIO-PHYSICS.md#duplex-and-capture) still applies.
 
 Tested on 25 December 2026 with a second client, a simulated friend and the host 250 m away on the other faction's key. All used PRC-68s at 46 MHz.
 
@@ -394,15 +398,20 @@ Keep weak paths in the contest. A signal below squelch can still narrow the lead
 
 [Multipath](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1406-2-201507-I%21%21PDF-E.pdf#page=6) creates localized peaks and dips. At 46 MHz half a wavelength is 3.26 m. Crossing a dip while walking takes longer than driving through it. The model uses the same wave pattern for the same positions, frequency and scattering. It adds no per-tick random roll. Nearby moving reflectors are outside this model.
 
-Under **GameCode → Radio propagation → Realism → Signal flutter**, compare these settings on the same path. Only Workbench exposes the comparison. Normal players use **Gameplay**.
+The host selects the depth with `RealisticRadioFading`. In **GameCode → Radio propagation → Realism → Signal flutter**, compare these choices on the same path. The Workbench selector starts on **Server** and only overrides your local preview and receiver.
 
 | Setting | Sound and signal |
 | --- | --- |
-| Gameplay | Keeps the peaks and dips in place. Compresses ±3 dB to ±0.25 dB and ±10 dB to ±0.38 dB. Approaches ±0.5 dB at most. Within 1 dB of squelch the limit shrinks to half the distance to the threshold. Flutter alone cannot move the carrier through that threshold. |
+| Server | Follows the host. True selects Full by default. False selects Reduced. |
 | Off | No flutter. Distance, terrain, antenna, noise and interference still apply. |
-| Full | Original depth, including deep nulls down to −30 dB. Useful as a stress test. |
+| Full | Uses the simulated variation, including gains and deep nulls capped at −30 dB. A weak call can drop and recover as you walk. |
+| Reduced | Keeps the peaks and dips in place. Compresses ±3 dB to ±0.25 dB and ±10 dB to ±0.38 dB. Approaches ±0.5 dB at most. Within 1 dB of squelch the limit shrinks to half the distance to the threshold. Flutter alone cannot move the carrier through that threshold. |
 
-In **Panel → Realism**, the first amount is the applied change. **Raw** is the wave model before compression. **K** is the steady-to-scattered power ratio in dB. To listen, choose **Panel → Signal lab** and **Preview input → Driving behind a hill**. Select **Play signal** once per mode. It uses a PRC-68 at 46 MHz, 3 dB above squelch before flutter. See [comparisons and limits](RADIO-EXPERIMENTS.md#flutter-depth-and-speech-quality).
+In **Panel → Realism**, the first amount is the applied change. **Raw** precedes compression and **K** is the steady-to-scattered power ratio in dB. Red marks the opening threshold. The grey line below marks the FM hold limit. **ACQUIRE** means sufficient carrier power to open squelch. **HOLD BAND** requires a previously open call. **BELOW** means the signal is out of that band. This PRC-68 probe shows thresholds, so inspect **Live hardware** to confirm what an actual listener decoded. The footer shows hull policy, FM holding band and effective off-channel crowding.
+
+**Aircraft ground bounce** also starts on **Server**. With `RadioGroundReflection` on, clear elevated links include a reflected ray whose phase depends on the path, surface and wavelength. Low links keep the normal ground model. Retuning, changing the path or changing the reflecting polarization refreshes the result. Workbench can force the contribution off or on. Mountain bounces remain a separate [experimental search](RADIO-EXPERIMENTS.md#cost-of-optional-reflections).
+
+To listen, choose **Panel → Signal lab** and **Preview input → Driving behind a hill**. Select **Play signal** once per mode. It uses a PRC-68 at 46 MHz, 3 dB above squelch before flutter. See [comparisons and limits](RADIO-EXPERIMENTS.md#flutter-depth-and-speech-quality).
 
 ### Signal readout
 

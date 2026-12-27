@@ -10,17 +10,46 @@ The receiver answers three questions in order.
 
 The same two callers can trade places at listeners on opposite sides of a hill. Two crew members operating the same rack share one physical transmitter. Someone with two independent sets can talk on one while listening on the other.
 
-## Duplex and capture
+## Server defaults and assists
 
-Edit the host's `$profile:VoiceSliderServer.json` and restart the mission. Missing settings use these defaults.
+Edit the host's `$profile:VoiceSliderServer.json` and restart the mission. Missing keys use the following defaults. Existing values take priority, including an older file that explicitly set `RealisticVehicleLoss` or `RadioCrowding` to `false`. Change those keys to `true` or remove them to adopt the new settings. Keep unrelated settings in the file.
 
 ```json
 {
+  "RealisticVehicleLoss": true,
+  "RealisticRadioFading": true,
+  "RadioSquelchAssist": false,
+  "RadioGroundReflection": true,
+  "RadioTerrainLoss": 1,
   "RadioFullDuplex": false,
   "RadioInterference": true,
-  "RadioCrowding": false
+  "RadioCrowding": true,
+  "RadioDeliveryMetres": 0
 }
 ```
+
+For more forgiving reception, change any of these three keys independently.
+
+```json
+{
+  "RealisticVehicleLoss": false,
+  "RealisticRadioFading": false,
+  "RadioSquelchAssist": true
+}
+```
+
+| Problem | What to change |
+| --- | --- |
+| A handheld struggles inside armor | `RealisticVehicleLoss: false` eases the [hull loss](RADIO-PROPAGATION.md#vehicle-loss-setting). Outside antennas and wired intercom stay independent. |
+| A few steps can take out a weak signal | `RealisticRadioFading: false` compresses [multipath flutter](RADIO-PROPAGATION.md#signal-flutter) to less than ±0.5 dB. Height, cover and terrain still matter. |
+| Weak FM keeps dropping after acquisition | `RadioSquelchAssist: true` widens the [holding band](#when-a-weak-signal-disappears) from 3 to 6 dB. Speech buried in noise still disappears. |
+| Airborne reception varies over water | `RadioGroundReflection: false` skips the coherent reflected ray. The low-antenna ground model still runs. |
+| Hills, woods and towns dominate | Lower [RadioTerrainLoss](RADIO-PROPAGATION.md#terrain-loss-setting) toward 0 in small steps. |
+| Nearby transmitters desensitize other channels | `RadioCrowding: false` skips the nearby scan. Keep `RadioInterference` on for same-channel collisions. |
+
+Use `RadioDeliveryMetres` only to budget native traffic. A positive cap can cause a hard cutoff. It cannot improve clarity. [Benchmark the mission](RADIO-PROPAGATION.md#live-server-benchmark) before reducing coverage.
+
+## Duplex and capture
 
 | Setting | What the listener experiences |
 | --- | --- |
@@ -28,7 +57,7 @@ Edit the host's `$profile:VoiceSliderServer.json` and restart the mission. Missi
 | Full duplex | The mod permits simultaneous transmit and receive. Native delivery, permissions, mute, power, reception and interference still apply. This option assumes adequate isolation between transmitter and receiver. It adds no sidetone, second frequency, repeater or second PTT. |
 | Interference on | Multiple carriers on one channel compete, including signals the receiver cannot decode. |
 | Interference off | The server stops sending anonymous reports. The listener also skips co-channel masking of authorized calls. The strongest measured call still supplies the shared filter. Duplex, path loss and receiver noise remain active. |
-| Crowding on | Include the existing close off-channel blocker experiment when interference reports are enabled. Its search and network costs need a populated-server trial. |
+| Crowding on, default | Nearby off-channel transmitters can mask weak calls on inventory radios. The [two-player check](RADIO-EXPERIMENTS.md#two-player-check-of-vehicles-stance-and-nearby-radios) covers a limited case. Load with a full server is still open. Turning interference off also turns crowding off. |
 
 The service is often called **simplex** when both stations take turns on one frequency. **Half duplex** here describes the set's inability to receive while transmitting, following [ACRE's guide](https://acre2.idi-systems.com/wiki/user/basic-concepts#half-duplex-radios) and its [server settings](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_core/initSettings.inc.sqf). The gameplay override does not imply that a PRC-68 has full-duplex hardware.
 
@@ -50,11 +79,11 @@ The [receiver model](scripts/game/Radio/GRAY_RadioHardware.c) integrates two spe
 
 ### When a weak signal disappears
 
-A receiver needs enough signal to open its squelch. A slightly weaker signal can keep it open. The [PRC-68 maintenance manual](https://www.radionerds.com/images/2/2a/TM_11-5820-882-23.pdf#page=10) gives 0.5 µV squelch sensitivity. It does not establish a closing offset. We use the low end of the 3–6 dB hysteresis range in [ETSI EN 300 698-1 §9.13](https://www.etsi.org/deliver/etsi_en/300600_300699/30069801/01.03.01_60/en_30069801v010301p.pdf#page=36) as a prototype for squelched FM. That standard covers inland-waterway equipment.
+A receiver needs enough signal to open its squelch. A slightly weaker signal can keep it open. The [PRC-68 maintenance manual](https://www.radionerds.com/images/2/2a/TM_11-5820-882-23.pdf#page=10) gives 0.5 µV squelch sensitivity. It does not establish a closing offset. The normal 3 dB and assisted 6 dB holding bands use the endpoints of the range in [ETSI EN 300 698-1 §9.13](https://www.etsi.org/deliver/etsi_en/300600_300699/30069801/01.03.01_60/en_30069801v010301p.pdf#page=36) as a reference for squelched FM. That standard covers inland-waterway equipment.
 
 - At **0 dB margin**, a fresh signal meets the hardware opening threshold. Demodulated speech must also clear the audio gate.
-- From **0 down to −3 dB**, an acquired carrier on the same receiver and frequency can continue. Read **Holding weak carrier** for the remaining margin. Quality still uses actual power, noise and interference. A fresh call in this band stays closed.
-- Below **−3 dB**, or when the voice is buried, input quality falls to zero. The existing audio gate closes after 100 ms continuously below its closing threshold. The 65 ms smoothing step changes level while open. [TIA-603-E §3.1.13](https://fasma.org/wp-content/uploads/TIA-603-E-1.pdf#page=148) gives a 250 ms maximum on signal removal for its land-mobile test.
+- From **0 down to −3 dB** (−6 dB with assistance), an acquired carrier on the same receiver and frequency can continue. Read **Holding weak carrier** for the remaining margin. Quality still uses actual power, noise and interference. A fresh call below 0 dB stays closed.
+- Below the selected limit, or when the voice is buried, input quality falls to zero. The audio gate closes after 100 ms continuously below its closing threshold. The 65 ms smoothing step changes level while open. [TIA-603-E §3.1.13](https://fasma.org/wp-content/uploads/TIA-603-E-1.pdf#page=148) gives a 250 ms maximum on signal removal for its land-mobile test.
 
 A packet gap of 70 ms ends hardware speech independently. The extra margin gives no RF gain, added release time or extension to native delivery. Digital and unsquelched receivers keep their own rules. See the [48 MHz height test](RADIO-EXPERIMENTS.md#walking-off-a-plank).
 

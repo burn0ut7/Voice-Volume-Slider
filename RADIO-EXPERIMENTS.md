@@ -558,7 +558,7 @@ The loaded server case is over the average budget. Nearly all of it is fresh ter
 | Transmitter cover check outdoors | 0.006-0.007 ms |
 | Routing one empty radio message to 64 radios | 0.05 ms |
 | Routing one hardware report to 64 radios, no players attached | 0.11-0.12 ms |
-| Crowding scan per nearby player (off by default) | 0.006 ms |
+| Crowding scan per nearby player (earlier build) | 0.006 ms |
 
 **Not covered** - Real connected players, sending reports to each of them, network bytes, live microphone audio, slower computers, and modded maps in this whole-frame test. Headless parts stub the audio writes.
 
@@ -939,11 +939,11 @@ The RF-10 short whip still exceeds its roughly 1 km planning range. The PRC-77 c
 
 ### Flutter depth and speech quality
 
-25 December 2026, Workbench 1.9.0.42, SliderDistance and one Peer Tool client. A temporary companion addon replayed positions through the production wave model, FM receiver and 25 ms envelope. See [Signal flutter](RADIO-PROPAGATION.md#signal-flutter) for controls.
+25 December 2026, Workbench 1.9.0.42, SliderDistance and one Peer Tool client. A temporary companion addon replayed positions through the production wave model, FM receiver and 25 ms envelope. See [Signal flutter](RADIO-PROPAGATION.md#signal-flutter) for controls. The earlier **Gameplay** setting is now **Reduced**. Compare the current [server defaults](#realism-defaults-and-assists).
 
 **Real signal.** [ITU-R P.1406-2 §§3.2.2–3.3](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1406-2-201507-I%21%21PDF-E.pdf#page=6) describes rapid spatial fading and local nulls of 30 dB or more. At 46 MHz a half wavelength spans 3.26 m. The [Rayleigh model](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1057-7-202208-I%21%21PDF-E.pdf#page=9) gives a useful reference for many scattered waves with no dominant path. The probability of power falling at least D dB below the local median is `1 − 2^(−10^(−D/10))`. For 10, 20 and 30 dB the fractions are about 6.70%, 0.69% and 0.069%. These are theoretical spatial fractions. They do not predict lost words. [ACRE2](https://acre2.idi-systems.com/wiki/user/radio-signal-loss) uses LOS Multipath by default and gives no universal percentage target for speech loss.
 
-**Gameplay decision.** Keep the existing frequency-dependent spatial field and compress its effect on the receiver. A PRC-68 just 3 dB above squelch has 0.701 clarity. Subtracting 2 dB drops it to 0.435. With Gameplay the same dip costs 0.2 dB, about 0.03 clarity. The 0.5 dB limit is a playability choice. The full model also uses estimated scattering strengths, so neither mode is a calibration against a particular set in the field.
+**Reduced option.** Keep the existing frequency-dependent spatial field and compress its effect on the receiver. A PRC-68 just 3 dB above squelch has 0.701 clarity. Subtracting 2 dB drops it to 0.435. With Reduced the same dip costs 0.2 dB, about 0.03 clarity. The 0.5 dB limit is a playability choice. The full model also uses estimated scattering strengths, so neither mode is a calibration against a particular set in the field.
 
 **Moving tests.** At 46 MHz two PRC-68s had a constant underlying signal 3 dB above squelch. Each speed and scattering condition had 12 straight 10-second runs, 4,800 samples. The table shows equal steady and scattered power (K = 0 dB). Loss compares instantaneous quality with the same call without flutter. Gate closure includes the 100 ms hold. The closed fraction can be much smaller than the fraction of poor samples.
 
@@ -1141,9 +1141,28 @@ The original results below predate [independent speech gains](#two-voices-on-one
 - With the earlier gain curve a weaker marked FM caller at 0, 3, 6, 9 and 12 dB behind produced approximately 0, 1.53, 6.04, 15.93 and at least 62.29 dB attenuation. A radio block preserved direct speech. For spatial direct sound, pool the two ears by reference energy. Maximum paired error was 0.085 dB. The shadowed ear alone was as much as 0.82 dB low.
 - The controls returned to their previous values. The test verifies transfer of the requested gains to audible output on this build. It bypasses live packet delivery, microphone dynamics and the arbitration of real calls.
 
+### Realism defaults and assists
+
+27 December 2026, `2d3cfed`, Workbench 1.9.0.42, solo SliderDistance. A private companion ran the [mission defaults](RADIO-PHYSICS.md#server-defaults-and-assists), an assisted setup, older explicit overrides, interference disabled with crowding requested, a partial file and a fresh file after cleanup. Both passes completed all 2,270 checks with zero script errors. They covered config creation and round trip, the effects of all eight receiver IDs on cold and held signals, strongly masked speech, release, 0–100 dB cabin encoding and rack bypass. Explicit settings survived. The new bits follow all 23 existing ones. Each test restored the mission policy before returning. No player settings changed.
+
+**A weak call on foot.** We repeated the [plank path](#walking-off-a-plank) with two modeled PRC-68s. The 81 points span about 7.6 horizontal metres. We fed each fresh calculation to the production hardware gate for two 25 ms ticks, giving 4.05 s of continuous input. At the largest vertical step (3.35 s) the receiver was already closed on the 48 MHz default run. The 48 MHz margin ranged from −18.69 to +6.72 dB at full depth, or −3.30 to +0.50 dB at reduced depth. Multipath creates both peaks and nulls. Reducing it can also remove a recovery.
+
+| Fading and hold band | Gate closed at 48 MHz | Gate closed at 46 MHz |
+| --- | ---: | ---: |
+| Full, 3 dB (default) | 900 ms across two dips | 725 ms |
+| Full, 6 dB | 750 ms across two dips | 625 ms |
+| Reduced, 3 dB | Last 625 ms | Last 225 ms |
+| Reduced, 6 dB | 0 ms | 0 ms |
+
+The 48 MHz default gate closed at 1.125 and 3.175 s, reopening at 1.550 and 3.650 s. At reduced depth and 3 dB, both calls stayed closed at the end of the replay. An independent threshold replay matched all 1,296 gate states. These numbers describe sampled receiver controls for a particular walk. They cannot establish word loss, packet delivery or the cause of the original recording. The full model uses estimated scattering and the hull estimate may miss leaks. Test live speech and an occupied vehicle before claiming field accuracy.
+
+**Reflection and cost.** We compared 81 clear elevated paths over water with 81 low links over the same water. The reflected ray exceeded 3 dB in absolute value at 59 elevated positions, ranging from −23.18 to +5.80 dB. It contributed zero on the low paths and both walks. The effect followed height through one cached terrain profile. Ground reflection now reuses the previous fit until the path, frequency or reflecting polarization changes. Diffuse fading still follows motion on each control tick.
+
+All 26 shared values in each of 324 rows matched before and after caching at CSV precision. Four repeats of 512 axis, frequency and height comparisons matched a fresh calculation within 0.0001 dB. On one fixed elevated link, four interleaved trials of 1,000 updates each took 2–3 ms cached and 17–20 ms forcing a fresh fit. The timer resolves milliseconds. These timings include the local effects update. Moving-link cost and off-channel traffic on a populated server remain open. [Record the policy and load](RADIO-PROPAGATION.md#live-server-benchmark) together.
+
 ### Walking off a plank
 
-27 December 2026, 48 MHz, two modeled AN/PRC-68s. A screen recording lost speech mid-word around 2.25 s. The speech band was near the ambient floor by 2.30 s, with boards still in view. The transmitter’s channel label remained visible. The remote listener’s packet ages, gate and powers were missing. The reproduction tests one plausible cause. The actual cause remains unconfirmed.
+27 December 2026, 48 MHz, two modeled AN/PRC-68s. A screen recording lost speech mid-word around 2.25 s. The speech band was near the ambient floor by 2.30 s, with boards still in view. The transmitter’s channel label remained visible. The remote listener’s packet ages, gate and powers were missing. The reproduction tests one plausible cause. The actual cause remains unconfirmed. This first test used reduced fading. The [same route with full fading](#realism-defaults-and-assists) gives different margins.
 
 **Path.** Reconstruct a short route from three nearby position samples. Use a vertical world trace for the walking surface plus a 4 cm foot offset and 1.5 m antenna height. Run the production link on 113 points, five geometry variants, two directions and two frequencies (2,260 rows). The first dial on the original snapshots was 46 MHz. A fresh equipment check found 48 MHz on the second dial and a native delivery radius of 18,828 m. The table uses the moving transmitter, fixed listener and fresh 48 MHz surface trace.
 
@@ -1710,7 +1729,7 @@ The large losses come from ground that blocks the lower whip. The prone heading 
 
 **Audio gaps** — In some calls the engine's own receive event stopped while the talker still held the key and nobody moved. The mod did not drop those. A quiet microphone is the likely cause but was not proven. When events arrived they came at about 65 per second in both directions.
 
-These numbers use the full calculated loss, now `RealisticVehicleLoss: true`. The [default](RADIO-PROPAGATION.md#vehicle-loss-setting) limits it.
+These figures use full hull loss, the current [default](RADIO-PROPAGATION.md#vehicle-loss-setting). Set `RealisticVehicleLoss` to false for a softer curve.
 
 Not covered: a person speaking and listening, more than two players, two handhelds inside one vehicle, and a dedicated server.
 
@@ -1746,7 +1765,7 @@ Calculated quality of a PRC-68 call while a 2 W set talks over 1 MHz away in fre
 
 The ETSI limits describe modern land mobile sets. No figures for these military sets were found. A [1967 procurement decision](https://www.gao.gov/products/b-161031) says the PRC-77 was redesigned to resist this better than the PRC-25. Vehicle racks and your own second radio are not covered.
 
-The prototype is off by default. Set `RadioCrowding` to `true` in `$profile:VoiceSliderServer.json` to try it. It compiles, but has not run with two players.
+`RadioCrowding` is now on by default. See the [two-player check](#two-player-check-of-vehicles-stance-and-nearby-radios) for a 100 kHz offset. Setting the key to false skips this nearby scan. A populated-server comparison is still needed.
 
 ### Weather and lightning
 
@@ -1784,7 +1803,7 @@ Clients read the game's weather and lightning. Added storm strikes use the share
 
 ### Realism prototypes
 
-Four effects on top of the terrain model, each with its own switch under **GameCode → Radio propagation → Realism**. Background noise and flutter are now on by default. Mountain bounces and aircraft ground bounce stay off. All apply to analog and digital. With all off, the received level and quality were identical on 150 links per map.
+Four effects on top of the terrain model, each with its own switch under **GameCode → Radio propagation → Realism**. The [current defaults](RADIO-PHYSICS.md#server-defaults-and-assists) enable full flutter, background noise and aircraft ground reflection. Mountain bounces remain experimental. All apply to analog and digital. With all four off, the earlier test found identical received level and quality on 150 links per map.
 
 | Switch | What it does | Measured | Weak point |
 | --- | --- | --- | --- |
@@ -1797,7 +1816,7 @@ Four effects on top of the terrain model, each with its own switch under **GameC
 - **Flutter by speed:** 12 straight 10 s runs each at 46 MHz, with a typical level of −104 dBm, 9 dB above squelch. Behind cover (steady and scattered signal equal) the call fell silent 8.3% of the time walking at 1.5 m/s, 7.5% at 15 m/s and 8.1% at 65 m/s, with 0.2, 1.9 and 3.2 dropouts a second. Rayleigh theory gives 8.4%. An open path never dropped. Standing still never changed.
 - **Hear flutter alone:** **Panel → Signal lab**, **Preview input → Driving behind a hill**, then **Play signal**.
 - **Cost:** a bounce search takes 45 control ticks at about 0.4 ms each and repeats after 25 m of movement. Performance is a later slice.
-- **Limits:** the effects run on the listener. For speakers too distant to have a body on your machine, only flutter and noise apply. Flutter follows their reported position and speed. Switches are diagnostic only.
+- **Limits.** The listener models the effects on delivered calls, including predicted positions for distant senders. The server estimates anonymous interference with a cheaper path. It omits the instantaneous flutter and aircraft reflection. The Workbench selectors can override the host policy locally.
 
 ### Modded maps
 
