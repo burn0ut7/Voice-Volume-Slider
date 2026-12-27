@@ -374,7 +374,7 @@ Research branch following `238c7d8` · [Voice path](RADIO-VOICE.md#hardware-voic
 
 **Peer Tool.** On dry ground, compare both previous graphs and current Original, Balanced and Hardware using the same speech and delivery path. Check onset, stale static after PTT, subsequent calls, rapid retunes, native quality isolation, Babel, mute, ear routing, spectator transitions and direct speech. Compare shuffled level-matched clips with the [reference bank](RADIO-VOICE.md#listen-first). Preserve raw levels and ask independent listeners for transcription, realism and long-session comfort separately.
 
-Use two real transmitting clients on the same frequency. Hold the challenger within 2 dB, then exceed 2 dB briefly, sustain it past 75 ms and cross 6 dB. Reverse the order and stop the dominant transmitter. Save the rolling history while the panel is open. Check signed lead, held ticks, direct handoffs and control gaps. Repeat with different channels and during an unresolved path. The shared output cannot prove individual caller isolation.
+Use two transmitting clients and a third listener on one frequency. Sweep the challenger through equality, 2 dB and 6 dB. Reverse the order and stop the dominant transmitter. Save the rolling history during each event. Compare the immediately selected caller with any retained EQ, speech gains and control gaps. Repeat with separate channels and unresolved geometry. A shared output alone cannot prove isolation.
 
 **Release and overlap checks.** During Hardware FM, stop the stronger caller while the weaker one continues. Compare the selected owner's age with the last packet age. Expect a change on the first control tick at or after 70 ms without a callback from the old owner. If the sole remaining sender has no position yet, expect a hushed bus during acquisition. Release both, then check the last successful voice and noise writes for zero before measuring audible release. Bring intercom in during a weak FM call and repeat in reverse order. Expect an untreated bus with no generated carrier during the 150 ms intercom guard. Correlate audio and [trace](RADIO-PROPAGATION.md) timestamps separately.
 
@@ -1087,13 +1087,15 @@ This is a controlled fallback test on Everon. Its wall time cannot predict frame
 
 ### Duplex and capture checks
 
+The original results below predate [independent speech gains](#two-voices-on-one-frequency), [weak-carrier tracking](#walking-off-a-plank) and [shared transmitter arbitration](#two-operators-on-one-transmitter). The latest trace uses [RadioDuplexV2.csv](RADIO-PHYSICS.md#duplex-and-capture).
+
 26 December 2026, SliderDistance on the GraySliderIntegration Workbench host and one Peer Tool client, dry ground on Everon. Build through `be95081`. [Policy, units and limits](RADIO-PHYSICS.md#duplex-and-capture). The experiments below distinguish native voice, injected radio reports, receiver calculations and a shared playback graph.
 
 **Live microphone.** Two PRC-68s at 46 MHz, 252.56 m apart. Only counters were saved for this call. The first and last unkeyed periods received 174 and 157 callbacks. During two simultaneous half-duplex periods the host received 157 and 153 callbacks from the peer. Slider blocked all 310 on that set. Reforger therefore delivered speech during PTT in this build. Full duplex allowed 130 of 133 during the intervening period. Three arrived while the previous policy was still effective. The test ended back in half duplex. These counts measure admission before mixing. They cannot establish audible silence or show when a listener heard the transition.
 
 **First packet.** Reread the policy on the packet path while keyed. Eight immediate changes in the two-player fixture passed on the first synthetic packet and restored the original policy. The combined policy and marker checks passed 1,014 cases. Repeat the policy transition with live speech before marking the live case fixed. An offline enumeration checked 104,208 normal and inhibited markers, 1,002 spectator encodings and seven boundary or foreign values.
 
-**Two sets in one vehicle.** Two real occupants of an M1025 test installation used validated key reports without microphone audio. The primary 5 W set watched 48 and 32 MHz. An independent 25 W set also listened on 32 MHz. On the remote seat, half duplex closed both primary dials and left the other set open. A switch to the auxiliary without an explicit release reversed the masks. With opposite operators on separate sets, each saw the other set busy. Normal release and a missed release checked at 2.75 s both cleared the state. Full duplex retained physical key state with every receive mask open. A separate wired message delivered once. The test restored the original policy, vehicle and handheld setup. Simultaneous operation of the *same* transmitter still needs arbitration.
+**Two sets in one vehicle.** Two real occupants of an M1025 test installation used validated key reports without microphone audio. The primary 5 W set watched 48 and 32 MHz. An independent 25 W set also listened on 32 MHz. On the remote seat, half duplex closed both primary dials and left the other set open. A switch to the auxiliary without an explicit release reversed the masks. With opposite operators on separate sets, each saw the other set busy. Normal release and a missed release checked at 2.75 s both cleared the state. Full duplex retained physical key state with every receive mask open. A separate wired message delivered once. The test restored the original policy, vehicle and handheld setup. This run did not try two operators on the same transmitter.
 
 **Capture and power.** Synthetic paths used production ranking, receiver and control code. Across 980 cases all 824 unambiguous winners matched independent calculations. Reversing order preserved the result. Worst aggregate C/I difference was 0.000013 dB, worst quality difference 0.00000056. Two competitors 6 dB below the caller gave 2.990 dB total C/I. Two, three and four equal signals gave 0.232, 0.100 and 0.053 quality in this fixture. In 480 handoff samples an advantage under 2 dB held the incumbent until it expired in the fixture. A sustained 2 to under 6 dB reversal took 75 ms and a 6 dB reversal was immediate. The hold time is a gameplay choice. No physical time constant was measured.
 
@@ -1106,8 +1108,54 @@ This is a controlled fallback test on Everon. Its wall time cannot predict frame
 27 December, local SliderDistance host, Peer Tool stopped. The channel and master checks passed 16,665 and 84 cases respectively. A separate 26-event playback replaced the microphone with the same short phrase in a copy of the radio graph. Process-only capture had zero discontinuities. Matched the 400–3,500 Hz waveform to a full-level event on the same route and ear. The acceptance limits were 0.4 dB active error and 40 dB rejection.
 
 - Player 25%, 50% and 200% gave −12.04, −6.02 and +6.02 dB. Three independent 50% stages together gave −18.10 to −18.11 dB. Worst active radio error was 0.072 dB. Muted signal measured at least 60.98 dB below the reference.
-- A weaker marked FM caller at 0, 3, 6, 9 and 12 dB behind produced approximately 0, 1.53, 6.04, 15.93 and at least 62.29 dB attenuation. A radio block preserved direct speech. For spatial direct sound, pool the two ears by reference energy. Maximum paired error was 0.085 dB. The shadowed ear alone was as much as 0.82 dB low.
+- With the earlier gain curve a weaker marked FM caller at 0, 3, 6, 9 and 12 dB behind produced approximately 0, 1.53, 6.04, 15.93 and at least 62.29 dB attenuation. A radio block preserved direct speech. For spatial direct sound, pool the two ears by reference energy. Maximum paired error was 0.085 dB. The shadowed ear alone was as much as 0.82 dB low.
 - The controls returned to their previous values. The test verifies transfer of the requested gains to audible output on this build. It bypasses live packet delivery, microphone dynamics and the arbitration of real calls.
+
+### Walking off a plank
+
+27 December 2026, 48 MHz, two modeled AN/PRC-68s. A screen recording lost speech mid-word around 2.25 s. The speech band was near the ambient floor by 2.30 s, with boards still in view. The transmitter’s channel label remained visible. The remote listener’s packet ages, gate and powers were missing. The reproduction tests one plausible cause. The actual cause remains unconfirmed.
+
+**Path.** Reconstruct a short route from three nearby position samples. Use a vertical world trace for the walking surface plus a 4 cm foot offset and 1.5 m antenna height. Run the production link on 113 points, five geometry variants, two directions and two frequencies (2,260 rows). The first dial on the original snapshots was 46 MHz. A fresh equipment check found 48 MHz on the second dial and a native delivery radius of 18,828 m. The table uses the moving transmitter, fixed listener and fresh 48 MHz surface trace.
+
+| Position | Path length | Antenna above terrain | Signal before local variation | Margin above opening after local variation |
+| --- | ---: | ---: | ---: | ---: |
+| Upper boards | 1,228.18 m | 2.60 m | −112.59 dBm | +0.36 dB |
+| Lower boards | 1,231.61 m | 2.40 m | −114.42 dBm | −1.19 dB |
+| Ground | 1,234.30 m | 1.54 m | −116.32 dBm | −3.10 dB |
+
+Free-space loss rose by only 0.04 dB. Ground excess rose by 0.97 dB and terrain including clutter by 2.71 dB. Neither end incurred building loss. The model crossed its original opening threshold while still on the boards. No material-specific switch was involved. Exact low-antenna losses remain [uncertain](#terminal-exposure).
+
+**Receiver.** Compare a fixed threshold with [3 dB of FM hysteresis](RADIO-PHYSICS.md#when-a-weak-signal-disappears) in `472c96f`. Replay one point per 50 ms, sweeping every phase of 200, 250 and 500 ms sample periods at 25 ms control intervals. Use fresh and reused paths. All 75,788 checks passed across the receiver controls and 380 walks. A same-dial change to digital had carried over analog state in an earlier run. Resetting the decoder on that change passed the rerun. The traced walks each opened and closed once. Every ground-only cold start stayed closed. Whenever the previous receiver had positive input, the new value agreed within 0.00001.
+
+**Audio.** Replayed a fixed phrase in Workbench. On the reused path the last 10 ms block above −73 dBFS moved from 2.15 to 4.90 s. With fresh paths it moved from 1.62 to 4.15 s. Reversing the walk closed the new gate at 3.68 s and reopened it at 6.61 s. An isolated start at −2.88 dB measured −99.7 dBFS RMS. One blinded listener preferred the longer weak reception but flagged two loud bursts. More hiss was present than in the submitted recording. These timings follow the replay speed and geometry. No extra release timer was added.
+
+**Next field check.** Record both ends of a continuous call, then a distinct release and re-key at the same spot. Keep the receiver’s Live hardware history open. Save immediately on dropout. Compare `packet_age_ms`, `owner_age_ms`, `sent_voice`, `sent_noise`, signal, floor and opening threshold. An increasing packet age can end speech independently of a falling margin. Compare the cached path with a fresh path at the same pose before changing terrain gain.
+
+### Two voices on one frequency
+
+27 December 2026, `e8735e0`. [ACRE’s PRC-77](https://github.com/IDI-Systems/acre2/blob/549822ee5675bcb056beb0bc54207cd2969d4d78/addons/sys_prc77/radio/fnc_handleMultipleTransmissions.sqf#L175-L208) ranks transmissions and can leave no winner at a tie. [Leentvaar and Flint](https://2n3904.net/library/CaptureEffectFM.pdf#page=3) show how receiver bandwidth affects FM capture. The [hardware tests](#fm-receiver-reference-checks) constrain total interference. To estimate the audible share of each authorized voice we also demodulated two simultaneous FM signals with independent modulation, receiver noise and 15, 150 or 520 Hz relative offset.
+
+**Calibration.** A 96-case reference used two pairs of [Open Speech Repository](https://www.voiptroubleshooter.com/open_speech/american.html) phrases, both source orders and eight power differences. Another 288 cases used different phrases and three margins. Fit each result to both solo demodulations. Across 24 cell medians the earlier curve missed the relative speech level by 13.8 dB on average. The [bounded voltage model](RADIO-PHYSICS.md#multiple-transmitters) missed by 0.71 dB after nominal whole-percent gain rounding, with ratios capped at 40 dB for scoring. This measures agreement with a synthetic receiver. It does not validate the absolute threshold of historic hardware.
+
+**Workbench.** Two independent local radio events used separate sender markers and the receiver graph. Peer Tool was stopped during isolated playback. The stronger signal had a 1 dB lead in this table. The columns give the fitted level difference between the two voices at the output. RF levels and SINAD are separate measurements.
+
+| Stronger signal above opening | Offline median speech advantage | Workbench speech advantage |
+| --- | ---: | ---: |
+| 20 dB | 27.3 dB | 23.7 dB, 25.9 dB reversing the lead |
+| 10 dB | 12.1 dB | 11.0 dB |
+| 3 dB | 5.6 dB | 5.1 dB |
+
+The last two rows are supplementary. The two speaker tracks required a 6.87 ms relative alignment, beyond the original 6 ms fit window. Both equal-power controls reproduced that offset. Use these for separation only. A separate take drifted by over 80 ms during playback and is excluded from timing conclusions.
+
+At equal power on a good link, the fit differed by 0.08 dB. Sweeping ±3 dB changed the selected speaker twice. Keying the stronger caller twice mid-sentence gave that voice about 26 dB of advantage during each overlap. With the listener keyed, two half-duplex windows measured −97.2 dBFS and the intervening full-duplex window measured −52.2 dBFS. A single blinded listener preferred the new ±1 dB cases and the moving crossover. The stronger voice sometimes sounded too clean to reveal a collision. Sudden keying sounded edited and the tie was fatiguing. Repeated phrases made recognition easier.
+
+**Controls and cost.** The 980 competition cases and 480 handoff samples passed against independent power arithmetic. The strongest eligible signal now changes immediately. Only the shared transmitter EQ can wait. Another 4,249 checks covered 240 static pairs and 1,320 motion samples. No extra terrain queries or per-sample audio processing were added by the gain calculation. In 32 paired batches per scene, 65,536 evaluations per arm, the former strongest-only calculation and the current one took 0.290 → 0.473 µs for one voice, 0.458 → 1.007 µs for two, 0.534 → 1.770 µs for four, and 1.587 → 3.632 µs for four plus eight anonymous rivals. The largest increase was 2.045 µs (paired bootstrap 95% interval 1.85–2.26). This times the receiver calculation after ranking. Network, mixing and populated-server load remain open.
+
+### Two operators on one transmitter
+
+27 December 2026, `86153cf`, SliderDistance host plus one Peer Tool client. Two crew in an M1025 shared set A with 46.8 and 47.2 MHz dials, set B at 47 MHz and a wired circuit. Exercise both key orders, both dials, a retune by the owner, an independent simultaneous claim, switching, release and a deliberately missed release. The first valid claim retained its transmitter under both policies. A second operator could use the independent set.
+
+All ten remote state samples matched in each policy. The client inhibited the busy receiver on all five applicable half-duplex samples and allowed it on all five full-duplex samples. The other five samples in each run had no remote key. One silent wired test arrived once. The eight first-packet policy checks passed again. The fixture restored half duplex, cleared both leases, removed the vehicle and left both users on foot. These were validated key reports and client observations. Simultaneous live microphone onsets before busy replication still need a listening test.
 
 ### FM receiver reference checks
 
