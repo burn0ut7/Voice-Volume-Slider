@@ -39,7 +39,7 @@ The offline retail check examined 74 scripts. Only the live recorder retained a 
 
 ### Stock radios and listener load
 
-27 December 2026, Reforger 1.9.0.42. [Configuration](RADIO-ROLLOUT.md) at `da4ebf2` and [listener scheduling](scripts/game/GRAY_VoiceSlider.c) at `79e88b6`. The private control and Dev projects share an Everon scene. One Workbench host and two Peer Tool clients operated on dry ground at 46 MHz. Both projects include the same silent transport and frame probe. Only Dev includes Slider and a separate receiver replay. At those revisions the recorder defaulted off. The current [release defaults](#release-defaults) enable it.
+27 December 2026, Reforger 1.9.0.42. [Configuration](RADIO-ROLLOUT.md) at `da4ebf2` and [listener scheduling](../scripts/game/GRAY_VoiceSlider.c) at `79e88b6`. The private control and Dev projects share an Everon scene. One Workbench host and two Peer Tool clients operated on dry ground at 46 MHz. Both projects include the same silent transport and frame probe. Only Dev includes Slider and a separate receiver replay. At those revisions the recorder defaulted off. The current [release defaults](#release-defaults) enable it.
 
 **Equipment.** The installed catalogue contained 284 vehicle nodes in the inspected stock families. Eighteen overrides cover 70 nodes through inheritance, including variants of the same vehicle. Nine portable paths resolve to five stock families. Of the templates with spawnable references, 68 equipped vehicles, nine exclusions and eight portables passed 85 checks in Play. Three paths had only static coverage (SP02 gunship, empty shark-nose gunship and COK PRC-77). Armed variants omit some passenger or gunner names from their parent. Only actual occupied seats establish access.
 
@@ -108,11 +108,11 @@ At 48 staggered senders the peers spent 35.65 ms/s on the measured script work. 
 
 ### Radio event returns
 
-27 December 2026 · [Listener](scripts/game/Radio/GRAY_RelayReceiver.c) · [Event controls](Relay/Receiver.conf) · [Voice chain](sounds/VON/GRAY_Slider.acp)
+27 December 2026 · [Listener](../scripts/game/Radio/GRAY_RelayReceiver.c) · [Event controls](../Relay/Receiver.conf) · [Voice chain](../sounds/VON/GRAY_Slider.acp)
 
 **Reproduction.** A Workbench stereo capture reproduced centered rifle fire and motors even on left and right dials. With a fixed sample, both ears stayed within 0.01 dB when the event supplied left and right signals. Adding resource paths and enabling channel updates on the bus did not help. The same mixer, mono fold and stereo output isolated either ear when fed from an audio variable. The mixer therefore preserves stereo.
 
-**Control lifetime.** A second capture compared 16 plays of the same waveform. We changed the private variables 400 ms into each play. With updates enabled the muted side came back. With updates disabled the opposite channel stayed near −96.7 dBFS and moving the low-pass cutoff from 2,850 to 200 Hz reduced output by 28.46 dB. A main level of 0.25 measured about −12 dB. The event bus takes amplitude. Each return now writes all 21 [private variables](Relay/Receiver.conf) before playback and keeps the main level on the event signal. The receiver, overload and ear inputs sample once at start. Leave the update flags clear on these pins.
+**Control lifetime.** A second capture compared 16 plays of the same waveform. We changed the private variables 400 ms into each play. With updates enabled the muted side came back. With updates disabled the opposite channel stayed near −96.7 dBFS and moving the low-pass cutoff from 2,850 to 200 Hz reduced output by 28.46 dB. A main level of 0.25 measured about −12 dB. The event bus takes amplitude. Each return now writes all 21 [private variables](../Relay/Receiver.conf) before playback and keeps the main level on the event signal. The receiver, overload and ear inputs sample once at start. Leave the update flags clear on these pins.
 
 **Offline checks.** Across 91 projects, all 806 active paths from 235 sound nodes reach a stereo return. Twelve direct links in the M2 and helicopter crash projects now pass through the corresponding mono inputs. All 762 stereo buses have the level, receiver and ear controls. All 1,092 receiver filter instances matched the order, DSP parameters and control wires of the 12 live voice filters. Source banks, shaders and mixer definitions were unchanged. A 720-case amplitude check covered mute, 200% dial and radio gains, 500% player gain and hardware trim. Single-ear amplitude matched √2 times the centered channel within 0.00001. Another 43,200 combinations varied speaker gain, balance and ear selection. Peak input was 42.64 or less for personal dials and 168.86 or less for speaker cases against a signal limit of 256.
 
@@ -130,7 +130,7 @@ At 48 staggered senders the peers spent 35.65 ms/s on the measured script work. 
 
 ### Spectator speech and monitored radios
 
-27 December 2026 · [Local mix](scripts/game/GRAY_VoiceSlider.c) · [Speaker marker](scripts/game/GRAY_SpeakerGain.c) · [Voice graph](sounds/VON/GRAY_Slider.acp)
+27 December 2026 · [Local mix](../scripts/game/GRAY_VoiceSlider.c) · [Speaker marker](../scripts/game/GRAY_SpeakerGain.c) · [Voice graph](../sounds/VON/GRAY_Slider.acp)
 
 **Observation.** The supplied briefing recording contains short in-speech level drops around 27.73 and 28.36–28.54 seconds. Several reach the background level for roughly 6–22 ms. The final mix peaks well below clipping. This is consistent with missing or suppressed samples but does not identify where the interruption happened. The session log has no matching append failure. The older 250–900 ms callback warning cannot measure gaps of this duration.
 
@@ -154,7 +154,7 @@ At 48 staggered senders the peers spent 35.65 ms/s on the measured script work. 
 
 ### Intercom voice delivery
 
-27 December 2026 · [Vehicle equipment](scripts/game/Radio/GRAY_VehicleComms.c) · [Private receiver](scripts/game/Radio/GRAY_SpeakerReceiver.c) · [Direct speech](scripts/game/modded/GRAY_SCR_VoNComponent_M.c)
+27 December 2026 · [Vehicle equipment](../scripts/game/Radio/GRAY_VehicleComms.c) · [Private receiver](../scripts/game/Radio/GRAY_SpeakerReceiver.c) · [Direct speech](../scripts/game/modded/GRAY_SCR_VoNComponent_M.c)
 
 **Failure.** Crew reported silence on intercom and nearby. The previous gain function returned zero for all direct speech from a character with a powered headset. The [earlier vehicle trials](#installed-hardware-and-crew-circuits) exercised radio messages and station settings. A hierarchy-only terminal can receive a scripted ping even when native VoN cannot resolve its listener.
 
@@ -172,9 +172,9 @@ At 48 staggered senders the peers spent 35.65 ms/s on the measured script work. 
 
 ### External radio speakers
 
-26 December 2026 · [Controls](VOICE-ROUTING.md#radio-loudspeakers) · [Server selection](scripts/game/Radio/GRAY_RadioSpeaker.c) · [Listener](scripts/game/Radio/GRAY_SpeakerReceiver.c)
+26 December 2026 · [Controls](VOICE-ROUTING.md#radio-loudspeakers) · [Server selection](../scripts/game/Radio/GRAY_RadioSpeaker.c) · [Listener](../scripts/game/Radio/GRAY_SpeakerReceiver.c)
 
-**Choice of delivery.** The installed 1.9.0.42 declarations in `game/data/data007.pak`, catalogue `90448523757d4188af863affe0425b0f`, give `VoNComponent.OnReceive` a player, receiving dial, frequency and quality. They expose no decoded sample buffer or handle to move. The radio shader in [Slider](sounds/VON/GRAY_Slider.acp) has a shared stereo output. A listener-side pan alone would miss anyone without native radio delivery.
+**Choice of delivery.** The installed 1.9.0.42 declarations in `game/data/data007.pak`, catalogue `90448523757d4188af863affe0425b0f`, give `VoNComponent.OnReceive` a player, receiving dial, frequency and quality. They expose no decoded sample buffer or handle to move. The radio shader in [Slider](../sounds/VON/GRAY_Slider.acp) has a shared stereo output. A listener-side pan alone would miss anyone without native radio delivery.
 
 | Option | Server work | Client work and limitations |
 | --- | --- | --- |
@@ -255,7 +255,7 @@ After the selection change, a dropped set followed a retune from 44 to 45 MHz wi
 
 #### Speaker performance review
 
-26 December 2026 · Offline comparison against `56ea6b2` · [Radio events](scripts/game/Radio/GRAY_SpeakerDials.c) · [Interference](scripts/game/Radio/GRAY_RadioRival.c)
+26 December 2026 · Offline comparison against `56ea6b2` · [Radio events](../scripts/game/Radio/GRAY_SpeakerDials.c) · [Interference](../scripts/game/Radio/GRAY_RadioRival.c)
 
 **Where the work runs.** The server limits the native audience before voice delivery. Client subscriptions would require distributing speaker availability, tracking movement and validating each request on the server. Muting unwanted streams on the client would still deliver them. The current design adds neither a discovery RPC nor a position stream. Only listeners with an active route calculate stereo gains. A successful projection can be shared within the frame across speech, the mix and effects. Personal reception keeps its own cover probe. A speaker-only route probes the set's location.
 
@@ -282,7 +282,7 @@ Selection matched the previous implementation for 20,000 independent cases and 1
 
 #### Live speaker routing
 
-26 December 2026 · [Controller](scripts/game/Radio/GRAY_SpeakerController.c) · [Private receiver](scripts/game/Radio/GRAY_SpeakerReceiver.c) · [Voice callbacks](scripts/game/Radio/GRAY_RelayRadio.c)
+26 December 2026 · [Controller](../scripts/game/Radio/GRAY_SpeakerController.c) · [Private receiver](../scripts/game/Radio/GRAY_SpeakerReceiver.c) · [Voice callbacks](../scripts/game/Radio/GRAY_RelayRadio.c)
 
 **Reported failure.** A standalone player switched on the speaker, dropped the radio and stood beside it. The Workbench player transmitted by radio beyond talking distance. The standalone listener heard nothing from the set. The Workbench player also reported silence near the set. The first observation already fails remote reception independently of self-return. There was no receiver trace for that attempt. The earlier scripted radio ping checked reachability, the forced receive call checked gain and the recorded phrase checked the graph. None exercised live VoN from capture through the dropped speaker.
 
@@ -309,7 +309,7 @@ The external diagnostic `GRAY_NativeVoiceProbe.c` provides `SpeakerTrace(playerI
 
 #### Receiver ownership after insertion
 
-26 December 2026 · [Receiver](scripts/game/Radio/GRAY_SpeakerReceiver.c) · [Controller](scripts/game/Radio/GRAY_SpeakerController.c)
+26 December 2026 · [Receiver](../scripts/game/Radio/GRAY_SpeakerReceiver.c) · [Controller](../scripts/game/Radio/GRAY_SpeakerController.c)
 
 **Failed listening test on `ea7a735`.** The standalone listener still heard silence after dropping an enabled speaker. Workbench session `logs_2026-12-26_10-09-52` recorded `speaker.owner slot=2` at 10:59:01.927 and 11:01:08.516. Here `slot=2` identifies the player. The combined check rejected a receiver before it could serve that listener. It could not distinguish a missing inventory slot from a changed network parent. The second warning followed the inventory interaction by approximately the three-second startup timeout.
 
@@ -323,7 +323,7 @@ The external diagnostic `GRAY_NativeVoiceProbe.c` provides `SpeakerTrace(playerI
 
 #### Speaker volume and call starts
 
-26 December 2026 · [Dial controls](VOICE-ROUTING.md#radio-loudspeakers) · [Selection](scripts/game/Radio/GRAY_RadioSpeaker.c) · [Gain](scripts/game/Radio/GRAY_SpeakerReceiver.c)
+26 December 2026 · [Dial controls](VOICE-ROUTING.md#radio-loudspeakers) · [Selection](../scripts/game/Radio/GRAY_RadioSpeaker.c) · [Gain](../scripts/game/Radio/GRAY_SpeakerReceiver.c)
 
 **Listening report.** After the ownership repair in `9bea243`, the player heard speech from a dropped radio. They reported a loud or centered start, different processing from the handheld, and missing speaker audio when the transmitter was also within direct hearing range. They also reported no self-return on the transmitter. A later report described good playback and requested more volume. It did not separately confirm nearby reception or self-return.
 
@@ -413,7 +413,7 @@ In a separate masked review of 39 clips, the reviewer picked the handset for its
 
 **Controls.** Three runs of 15,360 ticks passed on the host, including filter bounds, release, gain and recovery. The preview made 986 writes in 1,600 updates. No writes failed and the gameplay mix was unchanged. Script timings for 16,384 calls were 9, 17 and 16 ms for Original, Hardware FM and Hardware digital. See `r5_checks.txt`. These wall-clock observations include scheduling noise.
 
-**Matched rerun.** On the joint build with [the pass 5 receiver](scripts/game/Radio/GRAY_RadioResponse.c), all eight takes aligned to the source. The standard deviation of the offsets was 2.4 ms. The signal measured 130–350 ms after the programmed gate closed was below −99 dBFS in all eight cases. Each score uses the same four spoken prompts as the earlier matched test.
+**Matched rerun.** On the joint build with [the pass 5 receiver](../scripts/game/Radio/GRAY_RadioResponse.c), all eight takes aligned to the source. The standard deviation of the offsets was 2.4 ms. The signal measured 130–350 ms after the programmed gate closed was below −99 dBFS in all eight cases. Each score uses the same four spoken prompts as the earlier matched test.
 
 | Condition | Original | Hardware, pass 5 |
 | --- | ---: | ---: |
@@ -1101,7 +1101,7 @@ Four batches of 5,000 moving wave calculations per mode took 11–13 ms per batc
 
 ### Server interference bursts
 
-25 December 2026, Workbench 1.9.0.42, SliderDistance on Everon. The [earlier replay](#foreign-radio-paths) found that every path needed a new terrain profile when the transmitter moved. This test synchronized 1, 4 or 8 transmitters with 64 synthetic listeners each at 46 MHz. It compared fresh calculations in a single frame with [queued calculations](scripts/game/Radio/GRAY_RivalQueue.c) at the same coordinates. One Peer Tool client was connected.
+25 December 2026, Workbench 1.9.0.42, SliderDistance on Everon. The [earlier replay](#foreign-radio-paths) found that every path needed a new terrain profile when the transmitter moved. This test synchronized 1, 4 or 8 transmitters with 64 synthetic listeners each at 46 MHz. It compared fresh calculations in a single frame with [queued calculations](../scripts/game/Radio/GRAY_RivalQueue.c) at the same coordinates. One Peer Tool client was connected.
 
 | Fresh paths | Single frame | Queued frames | Most jobs in one frame | Last result | Power mismatches |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -1715,7 +1715,7 @@ Results are shared by everyone in the same 2 m spot and kept for 30 s, so a dest
 
 #### Vehicles
 
-[GRAY_RadioCabin](scripts/game/Radio/GRAY_RadioCabin.c) replaces the flat 8 dB. It sends 256 rays from the occupant's head, 64 per visit. Metal and armor stop a ray. Glass, canvas, plastic and open doors let it out. An unknown material counts as metal. Two things then give the loss:
+[GRAY_RadioCabin](../scripts/game/Radio/GRAY_RadioCabin.c) replaces the flat 8 dB. It sends 256 rays from the occupant's head, 64 per visit. Metal and armor stop a ray. Glass, canvas, plastic and open doors let it out. An unknown material counts as metal. Two things then give the loss:
 
 - **Share of the view that is open.** It is treated as one round hole in a metal sheet with the same view. The static field behind such a hole has an exact answer. A metal body on the ground gathers three times the field, as a hemisphere does.
 - **Rim of the opening against the wave.** An opening whose rim reaches one wavelength (6.5 m at 46 MHz) lets the signal straight in. Smaller ones cut it off quickly.

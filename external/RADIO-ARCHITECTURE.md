@@ -10,7 +10,7 @@ Use the [stock rollout checklist](RADIO-ROLLOUT.md) for release decisions. It di
 
 ## Follow one call
 
-Reforger controls delivery. [Slider](scripts/game/GRAY_VoiceSlider.c) identifies each delivered link by sender, receiving transceiver and frequency. The gameplay model records native quality for comparison only. Delivery radius must never enter the signal calculation. [Hardware reports](RADIO-PROPAGATION.md#distant-listeners) include a server-sampled position and velocity. The listener prefers the replicated body, predicts only when it is missing and computes both paths locally. [Crowded receivers](RADIO-EXPERIMENTS.md#first-reports-and-crowded-receivers) share a host budget of 48 equipment reports per second per listener by default. The receiver spreads new terrain measurements across frames and prioritizes the current carrier and nearby or competing signals. The propagation calculation and half-duplex rules remain independent of these budgets.
+Reforger controls delivery. [Slider](../scripts/game/GRAY_VoiceSlider.c) identifies each delivered link by sender, receiving transceiver and frequency. The gameplay model records native quality for comparison only. Delivery radius must never enter the signal calculation. [Hardware reports](RADIO-PROPAGATION.md#distant-listeners) include a server-sampled position and velocity. The listener prefers the replicated body, predicts only when it is missing and computes both paths locally. [Crowded receivers](RADIO-EXPERIMENTS.md#first-reports-and-crowded-receivers) share a host budget of 48 equipment reports per second per listener by default. The receiver spreads new terrain measurements across frames and prioritizes the current carrier and nearby or competing signals. The propagation calculation and half-duplex rules remain independent of these budgets.
 
 | Stage | Responsibility |
 | --- | --- |
@@ -27,7 +27,7 @@ Reforger controls delivery. [Slider](scripts/game/GRAY_VoiceSlider.c) identifies
 
 ### 1. Signal propagation
 
-The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency-dependent free-space loss, ground wave, height, posture, terrain, woods, towns and cover. **[Three ridges](RADIO-PROPAGATION.md#site-propagation-model)** is the default for replicated and predicted paths. Site and Original Hybrid remain selectable in Workbench. Cache terrain and charge each loss once.
+The [field calculation](../scripts/game/Radio/GRAY_RadioField.c) combines frequency-dependent free-space loss, ground wave, height, posture, terrain, woods, towns and cover. **[Three ridges](RADIO-PROPAGATION.md#site-propagation-model)** is the default for replicated and predicted paths. Site and Original Hybrid remain selectable in Workbench. Cache terrain and charge each loss once.
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
-| [Transmitter power](scripts/game/Radio/GRAY_RadioHardware.c) and [identity](scripts/game/Radio/GRAY_RadioIdentity.c) | **Open** — Measure report traffic per listener during retunes and equipment swaps. | **Pass** — At fixed geometry, 1 → 3.5 W and 1 → 5 W produced the expected [5.44 and 6.99 dB gains](RADIO-EXPERIMENTS.md#separation-results-on-the-research-branch). |
+| [Transmitter power](../scripts/game/Radio/GRAY_RadioHardware.c) and [identity](../scripts/game/Radio/GRAY_RadioIdentity.c) | **Open** — Measure report traffic per listener during retunes and equipment swaps. | **Pass** — At fixed geometry, 1 → 3.5 W and 1 → 5 W produced the expected [5.44 and 6.99 dB gains](RADIO-EXPERIMENTS.md#separation-results-on-the-research-branch). |
 | [Power and antenna swaps](RADIO-EXPERIMENTS.md#installed-hardware-and-crew-circuits) | **Pass** — Three groups of 1,000 changes took 2–4 ms each in the stock retest with no extra terrain reads. | **Pass** — Two controllers agreed on power and antenna changes. The mast rejected incompatible feeds and preserved the carried whip. [RF-10 response](RADIO-EXPERIMENTS.md#rf-10-whips) reproduced the handbook difference to 0.22 dB. **Open** — Field calibration of portable gain and installation losses. |
 | [Custom whips and FM presets](RADIO-EXPERIMENTS.md#installed-hardware-and-crew-circuits) | **Pass** — 50,000 evaluations took a median of 12 ms at fixed tuning and 14 ms while retuning. | **Pass** — Saved two-dial kit, signed gain, tuning sweep and round trips. **Open** — A measured pattern for each installation. |
 | [Channel gain and elevation](RADIO-EXPERIMENTS.md#installed-hardware-and-crew-circuits) | **Pass** — One terrain read across 1,125 stationary combinations. The interfering path reused geometry for 2,160 changes of receiver orientation. | **Pass** — Forward, reverse and interfering power agreed on the same sampling grid. No overhead dropout in the airborne replay. All 1,080 [four-orientation groups](RADIO-EXPERIMENTS.md#polarization-of-two-whips) applied the pair correction once. **Open** — Scattered energy remains an estimate. [Manpack heading](RADIO-EXPERIMENTS.md#manpack-orientation) remains outside the model. |
@@ -68,7 +68,7 @@ The [field calculation](scripts/game/Radio/GRAY_RadioField.c) combines frequency
 
 [Hardware](RADIO-VOICE.md#hardware-voice-prototype) is the default treatment. Analog FM remains the default mode. A receiver kit can inherit the listener’s mode or request analog FM or digital voice. Modern includes both generic FM channel widths. Classic covers R-148 and R-107M. Patrol covers PRC-68, PRC-77, RF-10 and unknown sets.
 
-The propagation and hardware layers own signal strength, interference powers and terrain. The [voice circuit](scripts/game/Radio/GRAY_RadioCircuit.c) shapes the decoded stream using transmitter electronics, detector noise shares, recent movement and the receiving transducer. It does not apply another distance fade. A single [crew intercom](RADIO-VOICE.md#select-a-voice-path) bypasses RF. A shared bus limits processing of simultaneous calls. Digital models grouped speech damage on that bus. It does not replace the engine codec. [Listening guidance](RADIO-VOICE.md#listen-first) covers controlled comparisons and source recordings.
+The propagation and hardware layers own signal strength, interference powers and terrain. The [voice circuit](../scripts/game/Radio/GRAY_RadioCircuit.c) shapes the decoded stream using transmitter electronics, detector noise shares, recent movement and the receiving transducer. It does not apply another distance fade. A single [crew intercom](RADIO-VOICE.md#select-a-voice-path) bypasses RF. A shared bus limits processing of simultaneous calls. Digital models grouped speech damage on that bus. It does not replace the engine codec. [Listening guidance](RADIO-VOICE.md#listen-first) covers controlled comparisons and source recordings.
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ The propagation and hardware layers own signal strength, interference powers and
 
 ### 2C. External radio speakers
 
-[G-menu speaker](VOICE-ROUTING.md#radio-loudspeakers) is opt-in per set. [Server selection](scripts/game/Radio/GRAY_RadioSpeaker.c) limits the native audience before delivery. Each affected client uses the box's receiver hardware and antenna, then applies [position and volume](scripts/game/Radio/GRAY_SpeakerReceiver.c) to the shared output. Keep the one-dial limit until a test can isolate simultaneous calls on different outputs.
+[G-menu speaker](VOICE-ROUTING.md#radio-loudspeakers) is opt-in per set. [Server selection](../scripts/game/Radio/GRAY_RadioSpeaker.c) limits the native audience before delivery. Each affected client uses the box's receiver hardware and antenna, then applies [position and volume](../scripts/game/Radio/GRAY_SpeakerReceiver.c) to the shared output. Keep the one-dial limit until a test can isolate simultaneous calls on different outputs.
 
 | Feature | Performance | Realism |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ The propagation and hardware layers own signal strength, interference powers and
 
 ## Next checks in order
 
-1. **Isolate live audio.** Repeat matched speech through the live codec, varying only delivery radius. Use a third listener for simultaneous calls. Compare the [two-voice replay](RADIO-EXPERIMENTS.md#two-voices-on-one-frequency) with actual collisions, owner changes and same-set PTT under both duplex policies. Check [output](sounds/VON/GRAY_Slider.acp) for residual stock gain or filtering.
+1. **Isolate live audio.** Repeat matched speech through the live codec, varying only delivery radius. Use a third listener for simultaneous calls. Compare the [two-voice replay](RADIO-EXPERIMENTS.md#two-voices-on-one-frequency) with actual collisions, owner changes and same-set PTT under both duplex policies. Check [output](../sounds/VON/GRAY_Slider.acp) for residual stock gain or filtering.
 2. **Validate hardware in motion.** Verify vehicle mounts and retest antenna and power changes during motion. Cross modeled squelch during speech, then release and re-key. Check direct speech, mute, ear routing and Babel.
 3. **Load-test delivery.** Take larger overlaps to a live session. Verify the [packet replay](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) against what listeners actually hear. Run the [server benchmark](RADIO-PROPAGATION.md#live-server-benchmark) and compare traffic and frame times against stock on a busy channel. Include local and distant recipients, a fast transmitter and a burst of building collapses. Check interference queue depth, cancellations and drops at 30 frames per second.
 4. **Check propagation against independent data.** Prioritize the [low antenna discrepancy](RADIO-EXPERIMENTS.md#terminal-exposure), steep paths, cabin and wall penetration, and near-threshold FM. Compare held-out sites before adopting any correction.
