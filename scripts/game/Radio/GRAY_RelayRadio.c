@@ -683,9 +683,15 @@ modded class SCR_VoNComponent
 	override protected event void OnReceive(int playerId, bool isSenderEditor, BaseTransceiver receiver, int frequency, float quality)
 	{
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (pc && !receiver && !isSenderEditor && playerId > 0 && playerId != pc.GetPlayerId())
+		{
+			Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(pc.FindComponent(Gray_VoiceSlider));
+			if (slider)
+				slider.GRAY_DirectPacket(playerId);
+		}
 		// Native VoN needs a storage slot to find the listener. Present the
 		// corresponding vehicle dial to both the native HUD and our mixer.
-		if (pc && receiver && !isSenderEditor && frequency >= GRAY_VehicleEndpoint.BASE && frequency < GRAY_VehicleEndpoint.BASE + GRAY_VehicleEndpoint.CHANNELS)
+		if (pc && receiver && !isSenderEditor && GRAY_VehicleEndpoint.IsChannel(frequency))
 		{
 			GRAY_SpeakerReceiver bridge = GRAY_SpeakerReceiver.From(receiver);
 			if (bridge && bridge.Kind() == GRAY_SpeakerReceiver.HEADSET)

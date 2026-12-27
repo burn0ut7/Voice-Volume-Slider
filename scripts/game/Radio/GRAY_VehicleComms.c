@@ -42,7 +42,7 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("1", UIWidgets.CheckBox, "Issue an intercom headset to eligible occupants")]
 	bool Intercom;
 
-	[Attribute("0", UIWidgets.ComboBox, "Generic has six selectable lines. Other stations share one crew circuit. Driver intercom only reserves rack access for the rest of the crew.", "", ParamEnumArray.FromEnum(GRAY_EIntercomSet))]
+	[Attribute("0", UIWidgets.ComboBox, "All headsets have six selectable channels. Driver intercom only reserves rack access for the rest of the crew.", "", ParamEnumArray.FromEnum(GRAY_EIntercomSet))]
 	int IntercomSet;
 
 	[Attribute("", UIWidgets.Auto, "Exact compartment object names for cargo seats serving as crew, e.g. Passenger_r01 or Commander. Applies to both services.")]
@@ -57,7 +57,7 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0", UIWidgets.EditBox, "Intercom range override in metres. Zero uses the selected radio.")]
 	int IntercomRange;
 
-	[Attribute("1", UIWidgets.Slider, "Crew circuit or starting channel on a generic station", "1 6 1")]
+	[Attribute("1", UIWidgets.Slider, "Starting channel for a newly connected headset", "1 6 1")]
 	int InitialChannel;
 
 	[Attribute("1", UIWidgets.CheckBox, "Issue access to the vehicle faction radio")]
@@ -388,12 +388,6 @@ class GRAY_VehicleStation
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool CommonLine()
-	{
-		return IntercomSet != GRAY_EIntercomSet.GENERIC;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	int CrewFrequency()
 	{
 		return GRAY_VehicleEndpoint.BASE + Math.ClampInt(InitialChannel, 1, GRAY_VehicleEndpoint.CHANNELS) - 1;
@@ -670,14 +664,9 @@ class GRAY_VehicleEndpoint : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	string LineName(int frequency)
+	static bool IsChannel(int frequency)
 	{
-		int crew = CrewSet();
-		if (crew == GRAY_EIntercomSet.AIRCRAFT)
-			return "ICS";
-		if (crew == GRAY_EIntercomSet.VEHICLE || crew == GRAY_EIntercomSet.DRIVER_INTERCOM_ONLY)
-			return "Crew";
-		return ChannelName(frequency);
+		return frequency >= BASE && frequency < BASE + CHANNELS;
 	}
 
 	// Server spawns and replica arrivals both carry world coordinates.
@@ -695,7 +684,9 @@ class GRAY_VehicleEndpoint : ScriptComponent
 
 	static string ChannelName(int frequency)
 	{
-		return "CH" + (frequency - BASE + 1).ToString();
+		if (!IsChannel(frequency))
+			return "Intercom";
+		return "CH " + (frequency - BASE + 1).ToString();
 	}
 
 	static GRAY_VehicleEndpoint From(BaseTransceiver tx)
@@ -734,7 +725,8 @@ class GRAY_VehicleEndpoint : ScriptComponent
 		}
 		if (m_bRack)
 			return vehicle.SeatRack(body, cargo);
-		if (vehicle.CommonLine() && radio.GetTransceiver(0).GetFrequency() != vehicle.CrewFrequency())
+		BaseTransceiver line = radio.GetTransceiver(0);
+		if (!line || !IsChannel(line.GetFrequency()))
 			return false;
 		return mic.GRAY_OnIntercom() && vehicle.AllowsIntercom() && (!cargo || vehicle.PassengerIntercom) && radio.GetEncryptionKey() == vehicle.IntercomKey();
 	}
@@ -1204,12 +1196,6 @@ modded class SCR_PlayerController
 		{
 			GRAY_StopWire();
 			m_GRAYHeadset = GRAY_IssueRadio(body, station.IntercomRadio, station.IntercomKey(), station.CrewFrequency(), station.IntercomRange, false);
-		}
-		if (m_GRAYHeadset && station.CommonLine())
-		{
-			BaseTransceiver line = m_GRAYHeadset.GetTransceiver(0);
-			if (line && line.GetFrequency() != station.CrewFrequency())
-				line.SetFrequency(station.CrewFrequency());
 		}
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
 		if (mic)

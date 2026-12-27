@@ -10,7 +10,7 @@ Inside a vehicle, the personal radio still uses its own antenna inside the hull.
 | --- | --- | --- |
 | Equip a handheld or pack | In `SCR_RadioComponent`, add `m_GRAYRadioKit` under Radio hardware. Choose **Model**. | Set **Antenna** for the issued item. Set **SpareAntennas** only to narrow or customize the supplied list. |
 | Install a vehicle radio | On `GRAY_VehicleComms`, choose **RackInstallation**. | **RackAntenna** replaces a compatible external antenna. **RackMountCm** locates its base. **SecondRackRadio** adds a separate set. |
-| Wire a crew | Enable **Intercom** and choose **IntercomSet** on the same component. | Keep **Generic** for the original six selectable circuits. **InitialChannel** selects the starting or shared line. |
+| Wire a crew | Enable **Intercom** and choose **IntercomSet** on the same component. | Each headset has six channels. **InitialChannel** selects its starting line. |
 | Fit custom equipment to a specific endpoint | Put `m_GRAYRackKit` on the rack prefab's `GRAY_VehicleEndpoint`. | This kit takes precedence over the vehicle's installation and antenna. Height still belongs to the vehicle. |
 
 The five base-game portables need no configuration. Auto follows prefab ancestry. Unknown sets fall back to the 1 W reference. Radio identity, native tuning limits, delivery range, power and antenna are separate. Changing a hardware preset leaves the underlying Reforger channel plan, routing and encryption key alone. The equipment is simulated on existing entities. It does not spawn a visible replacement antenna or consume inventory space or battery charge.
@@ -65,7 +65,7 @@ Loss of supply removes the controls, releases a keyed rack and disconnects exter
 
 ### Intercom
 
-**Vehicle** and **Aircraft** connect eligible operators to one crew circuit. **Driver intercom only** gives the BTR-70 driver internal communication and gives the commander and gunner access to the rack. Selecting **Generic** restores the selectable lines and ordinary crew access. Intercom uses the vehicle's own key. Matching channel numbers in nearby vehicles do not join their circuits. This is a wired service, with no aerial, transmitter wattage, terrain path or FM squelch.
+All profiles offer six channels per vehicle as a gameplay option. Operators start together and can retune individually. **Driver intercom only** gives the BTR-70 driver internal communication and gives the commander and gunner access to the rack. Selecting **Generic** restores ordinary crew access. Intercom uses the vehicle's own key. Matching channel numbers in nearby vehicles do not join their circuits. This is a wired service, with no aerial, transmitter wattage, terrain path or FM squelch.
 
 Crew stations use a headset. An exterior jack or a rack installed without an intercom uses a handset. An explicitly enabled vehicle loudspeaker uses the panel speaker output. An explicit rack kit can specify a local output. A speaker does not confer transmit access. The existing [server policy and cable checks](VOICE-ROUTING.md#exterior-actions) govern exterior use.
 

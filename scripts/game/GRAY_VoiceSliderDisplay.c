@@ -87,6 +87,14 @@ class GRAY_VoiceSliderDisplay : SCR_InfoDisplay
 		}
 	}
 
+	void DismissRadioPreview()
+	{
+		GetGame().GetCallqueue().Remove(Hide);
+		m_LevelVisible = false;
+		if (GetRootWidget())
+			Show(false, 0);
+	}
+
 	void Hide()
 	{
 		m_LevelVisible = false;

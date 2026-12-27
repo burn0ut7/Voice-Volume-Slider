@@ -120,16 +120,16 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 			super.AdjustEntryModif(modifier);
 			return;
 		}
-		bool cargo;
-		GRAY_VehicleStation station = GRAY_VehicleStation.Connected(GetGame().GetPlayerController().GetControlledEntity(), cargo);
-		if (!station || station.CommonLine())
+		if (!modifier || !IsUsable() || !endpoint.Allowed(GetGame().GetPlayerController().GetControlledEntity()))
 			return;
-		int index = m_RadioTransceiver.GetFrequency() - GRAY_VehicleEndpoint.BASE;
-		index = Math.ClampInt(index + modifier, 0, GRAY_VehicleEndpoint.CHANNELS - 1);
+		int index = m_iFrequency - GRAY_VehicleEndpoint.BASE;
+		if (!GRAY_VehicleEndpoint.IsChannel(m_iFrequency))
+			index = m_RadioTransceiver.GetFrequency() - GRAY_VehicleEndpoint.BASE;
+		int count = GRAY_VehicleEndpoint.CHANNELS;
+		index = (index + (modifier % count) + count) % count;
 		m_iFrequency = GRAY_VehicleEndpoint.BASE + index;
 		m_sText = GRAY_VehicleEndpoint.ChannelName(m_iFrequency);
-		if (modifier != 0 && IsUsable())
-			m_RadioTransceiver.SetFrequency(m_iFrequency);
+		m_RadioTransceiver.SetFrequency(m_iFrequency);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -141,7 +141,7 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 			// The immediate redraw must not roll a highlighted rack back to
 			// the previous tune. A changed shared frequency always takes priority.
 			int tuned = m_RadioTransceiver.GetFrequency();
-			if (!endpoint.m_bRack || !m_bIsSelected || tuned != m_iTuningShown)
+			if (!m_bIsSelected || tuned != m_iTuningShown)
 				m_iFrequency = tuned;
 			m_iTuningShown = tuned;
 			m_bPowerShown = m_RadioTransceiver.GetRadio().IsPowered();
@@ -160,7 +160,7 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 			else
 			{
 				SetChannelText("Intercom");
-				SetFrequencyTextOverwrite(endpoint.LineName(m_iFrequency));
+				SetFrequencyTextOverwrite(GRAY_VehicleEndpoint.ChannelName(m_iFrequency));
 			}
 		}
 		super.Update();

@@ -233,6 +233,28 @@ class Gray_VoiceSlider : ScriptComponent
 		}
 	}
 
+	// The vehicle signal can be reset after this frame's mix. Restore only
+	// the nearby speaker's existing local mix on delivery, even without a HUD.
+	// Never substitute a radio packet or change the listener's player level.
+	void GRAY_DirectPacket(int sender)
+	{
+		if (!m_Mixing || !m_Listener || !m_Speakers)
+			return;
+		GRAY_SpeakerGain source = m_Speakers.Get(sender);
+		if (!source || !source.Speaker || !source.Body || source.Spectator || !source.Speaker.GRAY_OnIntercom())
+			return;
+		if (source.Body != GetGame().GetPlayerManager().GetPlayerControlledEntity(sender))
+			return;
+		float gain = source.Speaker.GRAY_Gain(m_Listener.GetOrigin(), source.Body.GetOrigin());
+		if (source.Gain != gain)
+		{
+			source.Gain = gain;
+			source.Apply();
+		}
+		else if (source.NeedsMarker())
+			source.Apply(false);
+	}
+
 	void GRAY_ObserveRadio(int sender, BaseTransceiver dial, int frequency, float quality)
 	{
 #ifdef ENABLE_DIAG
@@ -636,11 +658,12 @@ class Gray_VoiceSlider : ScriptComponent
 			QueueInput(GRAY_EMixAction.VOICE_VOLUME, -WheelSteps(value));
 	}
 
-	// Direction comes from the binding. Keep multi-notch relative values
-	// and accept a nonzero button or fractional pulse as one step.
+	// A raw wheel detent is 120 input units. The binding supplies direction.
+	// A button pulse is already one step, even though its value is only 1.
+	protected static const float WHEEL_UNITS_PER_STEP = 120.0;
 	protected int WheelSteps(float value)
 	{
-		return Math.Max(1, Math.Round(Math.AbsFloat(value)));
+		return Math.Max(1, Math.Round(Math.AbsFloat(value) / WHEEL_UNITS_PER_STEP));
 	}
 
 	// Resolve overlapping chords once per input batch. Keep all movement
@@ -799,7 +822,13 @@ class Gray_VoiceSlider : ScriptComponent
 	{
 		if (!m_Mixing || !m_Listener || Observing())
 			return;
-		PreviewFrequency(DialMix(dial));
+		if (m_AdjustedRadio)
+		{
+			m_AdjustedRadio = null;
+			GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
+			if (display && display.IsRadioPreview())
+				display.DismissRadioPreview();
+		}
 		if (!GRAY_Features.Enabled(GRAY_Features.EAR_CONFIRMATION))
 			return;
 		float gain = GRAY_FeedbackGain(dial);
@@ -908,7 +937,7 @@ class Gray_VoiceSlider : ScriptComponent
 		string label = GRAY_FrequencyEntry.TunedMHz(frequency) + " MHz";
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_AdjustedRadio);
 		if (endpoint && !endpoint.m_bRack)
-			label = "Intercom " + endpoint.LineName(frequency);
+			label = "Intercom " + GRAY_VehicleEndpoint.ChannelName(frequency);
 		else if (endpoint && endpoint.SpeakerLevel(m_AdjustedRadio) >= 0)
 			label = "R" + (endpoint.Slot() + 1).ToString() + " " + label;
 		if (display)

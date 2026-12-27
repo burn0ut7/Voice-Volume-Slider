@@ -127,7 +127,7 @@ modded class SCR_VONController
 		m_GRAYRadioHeld = false;
 		DeactivateVON();
 		if (GRAY_DirectStillHeld()
-			&& !m_bIsDisabled && !m_bIsPauseDisabled && GRAY_IntercomTx())
+			&& !m_bIsDisabled && !m_bIsPauseDisabled)
 			super.ActionVONProximity(1, EActionTrigger.DOWN);
 	}
 
@@ -183,8 +183,6 @@ modded class SCR_VONController
 				return false;
 			return !endpoint.m_bRack || pc.GRAY_KeyedRack(endpoint.Slot()) != tx.GetRadio();
 		}
-		if (m_VONComp && m_VONComp.GRAY_OnIntercom() && entry == m_DirectSpeechEntry)
-			return GRAY_IntercomTx() != null;
 		if (!m_VONComp || !m_VONComp.GRAY_IsSpectator())
 			return !tx || !tx.GetRadio() || tx.GetRadio().GetEncryptionKey() != GRAY_SpectatorVoice.KEY;
 		return candidate && candidate.GetVONMethod() == ECommMethod.SQUAD_RADIO && tx && tx.GetRadio() && tx.GetRadio().IsPowered() && tx.GetRadio() == m_VONComp.GRAY_SpectatorRadio();
@@ -320,9 +318,15 @@ modded class SCR_VONController
 			return;
 		if (entry == m_DirectSpeechEntry && m_VONComp && m_VONComp.GRAY_OnIntercom())
 		{
-			m_VONComp.SetCommMethod(ECommMethod.SQUAD_RADIO);
-			m_VONComp.SetTransmitRadio(GRAY_IntercomTx());
-			return;
+			// Seat state and the usable headset can arrive on different frames.
+			// Never swallow proximity PTT or select a null radio during that gap.
+			BaseTransceiver line = GRAY_IntercomTx();
+			if (line)
+			{
+				m_VONComp.SetCommMethod(ECommMethod.SQUAD_RADIO);
+				m_VONComp.SetTransmitRadio(line);
+				return;
+			}
 		}
 		super.SetActiveTransmit(entry);
 	}

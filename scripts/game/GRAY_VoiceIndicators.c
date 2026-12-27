@@ -175,7 +175,7 @@ modded class SCR_VonDisplay
 			return shown;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioTransceiver);
 		if (endpoint && !endpoint.m_bRack && data.m_Widgets.m_wFrequency)
-			data.m_Widgets.m_wFrequency.SetText(endpoint.LineName(frequency));
+			data.m_Widgets.m_wFrequency.SetText(GRAY_VehicleEndpoint.ChannelName(frequency));
 		return shown;
 	}
 }
