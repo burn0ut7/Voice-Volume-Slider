@@ -14,6 +14,18 @@ class GRAY_WhipComponent : ScriptComponent
 	[Attribute("0", UIWidgets.CheckBox, "Use a matched unity gain radiator instead of the VHF whip length estimate")]
 	bool UnityGain;
 
+	[Attribute("0", UIWidgets.EditBox, "Rated gain in dBi when specified. Zero retains the ordinary length estimate unless Unity Gain is checked.", "-40 10 0.1")]
+	float RatedGainDBI;
+
+	int Profile()
+	{
+		if (UnityGain)
+			return GRAY_Antenna.Custom(GRAY_EAntenna.INSTALLED_DBI, 0);
+		if (RatedGainDBI != 0)
+			return GRAY_Antenna.Custom(GRAY_EAntenna.INSTALLED_DBI, RatedGainDBI);
+		return GRAY_Antenna.Custom(GRAY_EAntenna.WHIP_CM, LengthCM);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	static GRAY_WhipComponent Find(IEntity item)
 	{
@@ -116,11 +128,7 @@ class GRAY_RadioSocketComponent : ScriptComponent
 	{
 		GRAY_WhipComponent whip = GRAY_WhipComponent.Find(Part());
 		if (whip && !whip.Positioning)
-		{
-			if (whip.UnityGain)
-				return GRAY_Antenna.Custom(GRAY_EAntenna.INSTALLED_DBI, 0);
-			return GRAY_Antenna.Custom(GRAY_EAntenna.WHIP_CM, whip.LengthCM);
-		}
+			return whip.Profile();
 
 		// A disconnected port uses the largest terminal loss supported by Slider.
 		return GRAY_Antenna.Custom(GRAY_EAntenna.INSTALLED_DBI, -40);
@@ -160,12 +168,18 @@ class GRAY_RadioSocketComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected InventoryStorageManagerComponent SocketOperator(GRAY_HandheldRadioComponent radio, SCR_PlayerController pc)
+	{
+		return radio.HeldBy(pc);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool Begin(SCR_PlayerController pc, int operation)
 	{
 		GRAY_HandheldRadioComponent radio = Radio();
 		if (!Replication.IsServer() || m_iMotion || !radio)
 			return false;
-		InventoryStorageManagerComponent inventory = radio.HeldBy(pc);
+		InventoryStorageManagerComponent inventory = SocketOperator(radio, pc);
 		if (!inventory)
 			return false;
 
@@ -222,6 +236,13 @@ class GRAY_RadioSocketComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void TurnPose(float twist, float lift, out vector turn[4])
+	{
+		Math3D.AnglesToMatrix(Vector(-900 * twist, 0, 0), turn);
+		turn[3] = Vector(-0.013 * lift * lift, 0.009 * twist + 0.048 * lift * lift, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Turn()
 	{
 		float elapsed = (GetGame().GetWorld().GetWorldTime() - m_fStarted) / TURN_MS;
@@ -243,8 +264,7 @@ class GRAY_RadioSocketComponent : ScriptComponent
 		float lift = Math.Clamp((t - 0.79) / 0.21, 0, 1);
 		twist = twist * twist * (3 - 2 * twist);
 		vector turn[4];
-		Math3D.AnglesToMatrix(Vector(-900 * twist, 0, 0), turn);
-		turn[3] = Vector(-0.013 * lift * lift, 0.009 * twist + 0.048 * lift * lift, 0);
+		TurnPose(twist, lift, turn);
 		m_Storage.GetSlot(m_iSlot).SetAdditiveTransformLS(turn);
 	}
 
@@ -268,7 +288,7 @@ class GRAY_RadioSocketComponent : ScriptComponent
 		GRAY_HandheldRadioComponent radio = Radio();
 		if (radio && m_iMotion < 0 && m_Whip && Part(m_iSlot) == m_Whip)
 		{
-			InventoryStorageManagerComponent inventory = radio.HeldBy(m_Operator);
+			InventoryStorageManagerComponent inventory = SocketOperator(radio, m_Operator);
 			if (inventory)
 			{
 				BaseInventoryStorageComponent dst = Destination(inventory, m_Whip);

@@ -35,7 +35,7 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 				cover.State = GRAY_RadioCover.OUTSIDE;
 		}
 		Velocity = GRAY_HardwareHint.Speed(anchor, Position, feed);
-		Equipment = GRAY_HardwareHint.Pack(model, rack, cover.State, height, mountCm);
+		Equipment = GRAY_HardwareHint.Pack(GRAY_RadioHardware.Code(model, Source), rack, cover.State, height, mountCm);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -68,6 +68,7 @@ class GRAY_HardwareHint
 	bool Rack;
 	float Expires;
 	int TxCover;
+	bool NoTone;
 	float Height;
 	float Sampled;
 	vector Velocity;
@@ -107,9 +108,21 @@ class GRAY_HardwareHint
 
 	//------------------------------------------------------------------------------------------------
 	// Bits 0..18 carry the model, mount, cover, stance and cabin loss or rack height.
-	// Use the remaining positive bits for the receiving dial on the wire.
+	// The receiving dial retains all 12 positive bits. Bit 31 carries the new
+	// model high bit, leaving every existing equipment and dial value intact.
 	static const int INDEX_SHIFT = 19;
-	static const int POSE_MASK = (1 << INDEX_SHIFT) - 1;
+	static const int INDEX_MASK = 4095;
+	static const int POSE_MASK = ((1 << INDEX_SHIFT) - 1) | (1 << 31);
+
+	static int Code(int equipment)
+	{
+		return (equipment & 7) | ((equipment >> 28) & 8);
+	}
+
+	static int Slot(int equipment)
+	{
+		return (equipment >> INDEX_SHIFT) & INDEX_MASK;
+	}
 	// Unused combination of prone and crouch. The rack still owns all ten mount bits.
 	static const int SEATED = 128 | 256;
 
@@ -125,14 +138,15 @@ class GRAY_HardwareHint
 	static int Pack(int model, bool rack, int cover, float height, int mountCm = 0)
 	{
 		int kind = GRAY_RadioCover.Kind(cover);
+		int encoded = (model & 7) | ((model & 8) << 28);
 		if (rack)
 		{
 			// The external antenna has neither a cabin penalty nor an operator stance.
 			if (kind == GRAY_RadioCover.ROOF)
 				kind = GRAY_RadioCover.OUTSIDE;
-			return model | 8 | (kind << 4) | (GRAY_VehicleStation.MountCm(mountCm) << 9);
+			return encoded | 8 | (kind << 4) | (GRAY_VehicleStation.MountCm(mountCm) << 9);
 		}
-		int state = model | (kind << 4);
+		int state = encoded | (kind << 4);
 		int loss = GRAY_RadioCover.Vehicle(cover);
 		if (height == GRAY_RadioCabin.HEAD && (kind == GRAY_RadioCover.ROOF || kind == GRAY_RadioCover.EXPOSED))
 			state |= SEATED | (loss << 9);
@@ -169,7 +183,9 @@ class GRAY_HardwareHint
 			return false;
 		m_Stamp = stamp;
 		KHz = freq;
-		Model = equipment & 7;
+		int code = Code(equipment);
+		Model = GRAY_RadioHardware.Decode(code);
+		NoTone = code == GRAY_RadioHardware.ASIP_NO_TONE;
 		Fit = fit;
 		Rack = (equipment & 8) != 0;
 		TxCover = (equipment >> 4) & 7;
@@ -607,6 +623,7 @@ modded class SCR_PlayerController
 		m_GRAYMonitorTx = dial;
 		m_iGRAYMonitorKHz = freq;
 		m_fGRAYMonitorUntil = now + GRAY_Rival.LIFE;
+		GRAY_ASIPCarrier(dial, keyDown, now, m_fGRAYMonitorUntil);
 		if (keyDown)
 			GRAY_RackPTT.Changed(this, dial);
 		GRAY_RadioWindow window = GRAY_RadioWindow.Active;
@@ -682,7 +699,7 @@ modded class SCR_PlayerController
 		if (!Replication.IsServer())
 			return;
 		// Only a validated destination may spend this listener's allowance.
-		if (index < 0 || index > 4095)
+		if (index < 0 || index > GRAY_HardwareHint.INDEX_MASK)
 			return;
 		BaseTransceiver rx = GRAY_OwnedDial(receiverId, index, freq, true);
 		if (!rx || rx.IsMuted() || rx.GetRadio().GetEncryptionKey() != message.Source.GetRadio().GetEncryptionKey())
@@ -731,7 +748,7 @@ modded class SCR_PlayerController
 		SCR_PlayerController listener = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!listener || this != listener || listener.GRAY_IsVoiceBlocked(sender))
 			return;
-		int index = pose >> GRAY_HardwareHint.INDEX_SHIFT;
+		int index = GRAY_HardwareHint.Slot(pose);
 		BaseTransceiver dial = GRAY_OwnedDial(receiverId, index, freq, true);
 		if (!dial || dial.IsMuted())
 			return;

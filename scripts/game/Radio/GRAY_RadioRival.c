@@ -493,6 +493,7 @@ modded class SCR_PlayerController
 	{
 		BaseTransceiver released = m_GRAYMonitorTx;
 		m_GRAYMonitorTx = null;
+		GRAY_ASIPRelease();
 		GRAY_RackPTT.Changed(this, released);
 		m_GRAYRivalReport = null;
 		if (m_mGRAYRivalListeners)

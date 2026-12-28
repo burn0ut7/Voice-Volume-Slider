@@ -109,8 +109,50 @@ class GRAY_FrequencyEntry
 modded class SCR_VONEntryRadio
 {
 	//------------------------------------------------------------------------------------------------
+	protected GRAY_ASIPConsole m_GRAYASIP;
+
+	override void Update()
+	{
+		if (m_GRAYASIP && m_RadioTransceiver && m_GRAYASIP.Dial() == m_RadioTransceiver)
+		{
+			m_iFrequency = m_RadioTransceiver.GetFrequency();
+			SetChannelText(m_GRAYASIP.WheelLabel());
+			if (m_GRAYASIP.Controls() & GRAY_ASIPSet.EMPTY)
+				SetFrequencyTextOverwrite("NOCALL");
+			else
+				SetFrequencyTextOverwrite(GRAY_FrequencyEntry.TunedMHz(m_iFrequency) + " " + LABEL_FREQUENCY_UNITS);
+		}
+		super.Update();
+	}
+
 	override void AdjustEntryModif(int modifier)
 	{
+		// The native dial has a 5 kHz resolution for offsets. Normal tuning
+		// advances 25 kHz, otherwise the first wheel step would round back.
+		m_GRAYASIP = GRAY_ASIPConsole.From(m_RadioTransceiver);
+		if (m_GRAYASIP)
+		{
+			// Native InitEntry requests a zero-step read. It needs the frequency
+			// immediately but must never reprogram a new, empty or offset memory.
+			if (!modifier)
+			{
+				m_GRAYASIP.Watch(this);
+				m_iFrequency = m_RadioTransceiver.GetFrequency();
+				m_sText = GRAY_FrequencyEntry.TunedMHz(m_iFrequency) + " " + LABEL_FREQUENCY_UNITS;
+				return;
+			}
+			SCR_PlayerController operatorPC = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+			if (IsUsable() && operatorPC && operatorPC.GRAY_CanTune(m_RadioTransceiver))
+			{
+				int carrier = GRAY_ASIPSet.DialStep(m_iFrequency) + GRAY_ASIPSet.STEP_KHZ * modifier;
+				if (carrier > GRAY_ASIPSet.MAX_KHZ)
+					carrier = GRAY_ASIPSet.MIN_KHZ;
+				else if (carrier < GRAY_ASIPSet.MIN_KHZ)
+					carrier = GRAY_ASIPSet.MAX_KHZ;
+				GRAY_TuneTo(carrier);
+			}
+			return;
+		}
 		GRAY_ChannelRadioComponent channels = GRAY_ChannelRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver));
 		if (!channels)
 		{
@@ -131,6 +173,13 @@ modded class SCR_VONEntryRadio
 	// the active PTT selection. Read its cached kHz while replication catches up.
 	override void AdjustEntry(int modifier)
 	{
+		GRAY_ASIPConsole console = GRAY_ASIPConsole.From(m_RadioTransceiver);
+		if (console)
+		{
+			if (modifier)
+				console.Request(GRAY_EASIPKey.CHANNEL, Math.ClampInt(modifier, -1, 1));
+			return;
+		}
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!IsUsable() || !pc || !pc.GRAY_CanTune(m_RadioTransceiver))
 			return;
@@ -340,7 +389,7 @@ modded class SCR_VONMenu
 		BaseTransceiver dial = m_GRAYTyping.GetTransceiver();
 		bool rack = GRAY_VehicleEndpoint.From(dial) != null;
 		int khz = GRAY_FrequencyEntry.Kilohertz(m_sGRAYFrequency, dial.GetMinFrequency(), dial.GetMaxFrequency(), dial.GetFrequencyResolution(), rack);
-		if (khz > 0)
+		if (khz > 0 && (!GRAY_ASIPConsole.From(dial) || GRAY_ASIPSet.Valid(khz)))
 		{
 			m_GRAYTyping.GRAY_TuneTo(khz);
 			if (m_Display && m_RadialMenu.IsOpened())

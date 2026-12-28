@@ -147,6 +147,8 @@ class GRAY_RadioCircuit
 				return 3850;
 			case GRAY_RadioHardware.RF10:
 				return 4050;
+			case GRAY_RadioHardware.ASIP:
+				return 3000;
 			case GRAY_RadioHardware.FM25:
 				return 3200;
 			case GRAY_RadioHardware.FM12:

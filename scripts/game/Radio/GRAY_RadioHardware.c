@@ -45,7 +45,32 @@ class GRAY_RadioHardware
 	static const int FM25 = GRAY_ERadioModel.FM_25_KHZ;
 	static const int FM12 = GRAY_ERadioModel.FM_12_5_KHZ;
 	// Three bits in GRAY_HardwareHint. Do not add a ninth ID without changing the wire format.
-	static const int COUNT = 8;
+	static const int ASIP = GRAY_ERadioModel.RT_1523F;
+	static const int COUNT = 9;
+
+	// The fourth model bit lives in an unused bit of the equipment and
+	// loudspeaker reports. Reserve one wire code for 150 Hz tone defeat.
+	static const int ASIP_NO_TONE = 15;
+
+	static int Code(int model, BaseTransceiver dial)
+	{
+		if (model == ASIP)
+		{
+			GRAY_ASIPConsole rt = GRAY_ASIPConsole.From(dial);
+			if (rt && rt.Function() == GRAY_EASIPFunction.SQ_OFF)
+				return ASIP_NO_TONE;
+		}
+		return model;
+	}
+
+	static int Decode(int code)
+	{
+		if (code == ASIP_NO_TONE)
+			return ASIP;
+		if (code < 0 || code >= COUNT)
+			return UNKNOWN;
+		return code;
+	}
 
 	static int Match(string path)
 	{
@@ -94,7 +119,7 @@ class GRAY_RadioHardware
 
 	static string Label(int model)
 	{
-		string labels[COUNT] = {"Proxy", "PRC-68", "PRC-77", "R-148", "R-107M", "RF-10", "FM 25", "FM 12.5"};
+		string labels[COUNT] = {"Proxy", "PRC-68", "PRC-77", "R-148", "R-107M", "RF-10", "FM 25", "FM 12.5", "RT-1523F"};
 		return labels[Math.ClampInt(model, 0, COUNT - 1)];
 	}
 
@@ -105,25 +130,28 @@ class GRAY_RadioHardware
 	{
 		if (model == R148 || model == R107M)
 			return GRAY_RadioResponse.CLASSIC;
-		if (model == FM25 || model == FM12)
+		if (model == FM25 || model == FM12 || model == ASIP)
 			return GRAY_RadioResponse.MODERN;
 		return GRAY_RadioResponse.PATROL;
 	}
 
-	// GRAY_ERadioModel order. The last two columns approximate land mobile FM
+	// GRAY_ERadioModel order. Columns 6 and 7 approximate land mobile FM
 	// at 25 and 12.5 kHz channel spacing. The prefab supplies its actual power.
-	static const float POWER[COUNT] = {1000, 1000, 2000, 1000, 5000, 1000, 1000, 1000};
+	// RT-1523F: TM 11-5820-890-10-8 pp. 2-3/4, 0.35 uV and 6.5 kHz swing.
+	// Approximate occupied band with 2*(swing + 3 kHz speech). The manual
+	// does not give SINAD or squelch limits, so use the existing FM convention.
+	static const float POWER[COUNT] = {1000, 1000, 2000, 1000, 5000, 1000, 1000, 1000, 5000};
 	// Terminal microvolts on the common 50 ohm scale. R-148 manual 3.3:
 	// 0.8 uV on ordinary channels at 10:1 voltage S/N, or 20 dB.
-	static const float SENSE[COUNT] = {0.5, 0.5, 0.5, 0.8, 1.5, 0.5, 0.25, 0.22};
-	static const float RATED[COUNT] = {10, 10, 10, 20, 20, 12, 12, 12};
+	static const float SENSE[COUNT] = {0.5, 0.5, 0.5, 0.8, 1.5, 0.5, 0.25, 0.22, 0.35};
+	static const float RATED[COUNT] = {10, 10, 10, 20, 20, 12, 12, 12, 12};
 	// Receiver bandwidth and test deviation in kHz.
-	static const float BAND[COUNT] = {30, 30, 30, 18, 16, 22, 16, 11};
-	static const float SWING[COUNT] = {9, 9, 7.2, 5, 5, 5, 3, 1.5};
+	static const float BAND[COUNT] = {30, 30, 30, 18, 16, 22, 16, 11, 19};
+	static const float SWING[COUNT] = {9, 9, 7.2, 5, 5, 5, 3, 1.5, 6.5};
 	// Voice over noise that opens the squelch, in dB. Zero is a set without one.
 	// The R-148 has switchable squelch. Use a representative open threshold
 	// for routine calls, distinct from the sensitivity test's voice ratio.
-	static const float SQUELCH[COUNT] = {10, 10, 10, 10, 0, 12, 12, 12};
+	static const float SQUELCH[COUNT] = {10, 10, 10, 10, 0, 12, 12, 12, 12};
 	// Voice this far over noise is as clean as these sets get. RF-10 manual, items 7 and 15.
 	static const float CLEAN = 30;
 	// Voice fainter than this under the noise counts as no signal.
@@ -269,7 +297,7 @@ class GRAY_RadioHardware
 		// (test tone / f) squared. The sensitivity solver uses the same integral.
 		float hissBand = FLAT_HISS;
 		float clickBand = SPEECH;
-		if (rxModel == FM25 || rxModel == FM12)
+		if (rxModel == FM25 || rxModel == FM12 || rxModel == ASIP)
 		{
 			hissBand = FM_HISS;
 			clickBand = FM_CLICKS;

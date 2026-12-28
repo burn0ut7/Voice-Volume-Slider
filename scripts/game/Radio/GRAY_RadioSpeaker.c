@@ -185,7 +185,8 @@ class GRAY_RadioSpeaker
 		int model;
 		bool mounted;
 		Fit = GRAY_RadioKit.Read(Dial, model, mounted);
-		Profile = Kind | (model << 3) | (GRAY_RadioKit.Listen(Dial, 0) << 6);
+		int code = GRAY_RadioHardware.Code(model, Dial);
+		Profile = Kind | GRAY_SpeakerReceiver.ModelBits(code) | (GRAY_RadioKit.Listen(Dial, 0) << 6);
 		if (mounted)
 			Profile |= 4;
 	}

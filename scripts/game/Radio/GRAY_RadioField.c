@@ -73,6 +73,8 @@ class GRAY_FieldLink
 	int KHz;
 	BaseTransceiver Dial;
 	GRAY_HandheldRadioComponent PanelReceiver;
+	GRAY_ASIPConsole ASIP;
+	bool NoTone;
 	GRAY_SpeakerReceiver Speaker;
 	// Weak, owned by this receiver's reports. Retunes and expiry still apply.
 	GRAY_HardwareHint Report;
@@ -381,8 +383,21 @@ class GRAY_FieldLink
 		return Base + GRAY_RadioHardware.OpenAt(RxModel) + ReceiverAdjustment();
 	}
 
+	protected bool ASIPMonitor()
+	{
+		if (Speaker)
+			return Speaker.OpenMonitor();
+		return ASIP && ASIP.Function() == GRAY_EASIPFunction.SQ_OFF;
+	}
+
 	protected float ReceiverAdjustment()
 	{
+		if (RxModel == GRAY_RadioHardware.ASIP)
+		{
+			if (ASIPMonitor())
+				return -GRAY_RadioHardware.OpenAt(RxModel);
+			return 0;
+		}
 		if (PanelReceiver)
 			return PanelReceiver.SquelchOffset();
 		return 0;
@@ -409,6 +424,10 @@ class GRAY_FieldLink
 			parts.Clear();
 		// Isolated bench. An unresolved link cannot establish power.
 		if (!Ready)
+			return 0;
+		// The untoned carrier still contributes its full interference power.
+		// Unknown/legacy transmitters do not assert tone defeat.
+		if (NoTone && RxModel == GRAY_RadioHardware.ASIP && !ASIPMonitor())
 			return 0;
 		float level = ReceivedDbm + Real.Total;
 		// Digital voice uses the same RF link, with a steeper decode curve.
@@ -835,7 +854,7 @@ class GRAY_RadioField
 		foreach (GRAY_FieldLink row : Links)
 		{
 			if (row.Sender == sender && row.Dial == dial && row.KHz == freq
-				&& (!row.Ready || row.TxModel != hint.Model || row.TxRack != hint.Rack || row.TxFit != hint.Fit))
+				&& (!row.Ready || row.TxModel != hint.Model || row.NoTone != hint.NoTone || row.TxRack != hint.Rack || row.TxFit != hint.Fit))
 				row.Due = 0;
 		}
 	}
@@ -956,6 +975,10 @@ class GRAY_RadioField
 		entry.Sender = sender;
 		entry.Dial = dial;
 		entry.PanelReceiver = GRAY_HandheldRadioComponent.FromDial(dial);
+		entry.NoTone = false;
+		entry.ASIP = null;
+		if (entry.RxModel == GRAY_RadioHardware.ASIP && !speaker)
+			entry.ASIP = GRAY_ASIPConsole.From(dial);
 		entry.Report = null;
 		entry.Speaker = speaker;
 		entry.KHz = freq;
@@ -997,7 +1020,7 @@ class GRAY_RadioField
 	void SampleReturn(GRAY_FieldLink row, IEntity body, float now)
 	{
 		GRAY_HardwareHint hardware = HintFor(row, now);
-		if (now < row.Due && (!hardware || (hardware.Model == row.TxModel && hardware.Fit == row.TxFit && hardware.Rack == row.TxRack && row.Ready)))
+		if (now < row.Due && (!hardware || (hardware.Model == row.TxModel && hardware.NoTone == row.NoTone && hardware.Fit == row.TxFit && hardware.Rack == row.TxRack && row.Ready)))
 		{
 			// A silent PTT wakes this path only for a real relay event.
 			// Follow the same cached plane with no periodic relay task.
@@ -1030,11 +1053,13 @@ class GRAY_RadioField
 	{
 		if (row == m_Verify)
 			m_Verify = null;
+		row.NoTone = false;
 		row.TxModel = GRAY_RadioHardware.UNKNOWN;
 		row.TxRack = false;
 		row.TxFit = 0;
 		if (hardware)
 		{
+			row.NoTone = hardware.NoTone;
 			row.TxModel = hardware.Model;
 			row.TxRack = hardware.Rack;
 			row.TxFit = hardware.Fit;

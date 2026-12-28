@@ -94,6 +94,10 @@ modded class SCR_VoNComponent
 			return 0;
 
 		GRAY_Voice profile = GetVoice();
+		if (m_bASIPWhisper && profile && m_aVoices && m_aVoices.Count() && m_aVoices[0]
+			&& profile.GetDistance() > m_aVoices[0].GetDistance() && profile.GetVolumeMultiplier() > 0
+			&& GRAY_Features.Enabled(GRAY_Features.SPEAKING_LEVELS))
+			profile = m_aVoices[0];
 		if (!profile || profile.GetDistance() <= 0)
 			return 0;
 

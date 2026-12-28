@@ -6,10 +6,10 @@ class GRAY_RadioTimbre
 	static const ResourceName AIR = "{7DF903C43659F103}sounds/VON/GRAY_LocalVariables_VON.conf";
 	// Output transducer presets in GRAY_ERadioModel order. The first row
 	// follows PRC-68. Cutoffs in Hz and Q are listening fits, not RF ratings.
-	protected static const float SPEAKER_HP[GRAY_RadioHardware.COUNT] = {420, 420, 335, 475, 305, 394, 305, 338};
-	protected static const float SPEAKER_LP[GRAY_RadioHardware.COUNT] = {2850, 2850, 3020, 2830, 3680, 2640, 3220, 2640};
-	protected static const float SPEAKER_HQ[GRAY_RadioHardware.COUNT] = {1.02, 1.02, 0.85, 1.20, 0.80, 0.72, 0.79, 0.85};
-	protected static const float SPEAKER_LQ[GRAY_RadioHardware.COUNT] = {0.72, 0.72, 0.89, 1.02, 0.77, 0.71, 0.80, 0.74};
+	protected static const float SPEAKER_HP[GRAY_RadioHardware.COUNT] = {420, 420, 335, 475, 305, 394, 305, 338, 305};
+	protected static const float SPEAKER_LP[GRAY_RadioHardware.COUNT] = {2850, 2850, 3020, 2830, 3680, 2640, 3220, 2640, 3220};
+	protected static const float SPEAKER_HQ[GRAY_RadioHardware.COUNT] = {1.02, 1.02, 0.85, 1.20, 0.80, 0.72, 0.79, 0.85, 0.79};
+	protected static const float SPEAKER_LQ[GRAY_RadioHardware.COUNT] = {0.72, 0.72, 0.89, 1.02, 0.77, 0.71, 0.80, 0.74, 0.80};
 	protected int m_iCurrent = STOCK;
 	protected int m_iMode;
 	protected int m_iTake;

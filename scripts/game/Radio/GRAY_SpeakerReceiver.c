@@ -266,9 +266,26 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Bits 3..5 and 15 are the four-bit radio code. Leave level, output
+	// and speech in their original positions.
+	static int ModelBits(int code)
+	{
+		return ((code & 7) << 3) | ((code & 8) << 12);
+	}
+
+	static int ModelCode(int profile)
+	{
+		return ((profile >> 3) & 7) | ((profile >> 12) & 8);
+	}
+
+	bool OpenMonitor()
+	{
+		return ModelCode(m_iProfile) == GRAY_RadioHardware.ASIP_NO_TONE;
+	}
+
 	int Fit(out int model, out bool rack)
 	{
-		model = (m_iProfile >> 3) & 7;
+		model = GRAY_RadioHardware.Decode(ModelCode(m_iProfile));
 		rack = (m_iProfile & 4) != 0;
 		return m_iFit;
 	}

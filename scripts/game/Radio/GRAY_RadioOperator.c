@@ -14,7 +14,7 @@ class GRAY_CarriedRadioCondition : SCR_VONMenuActiveActionCondition
 			return false;
 		BaseTransceiver dial = entry.GetTransceiver();
 		GRAY_HandheldRadioComponent handheld = GRAY_HandheldRadioComponent.FromDial(dial);
-		if (handheld && handheld.UsesPhysicalSocket())
+		if (handheld && handheld.UsesPhysicalSocket() && (!IncludeRack || !GRAY_RT1523Component.Cast(handheld)))
 			return false;
 		if (!entry.GetGadget())
 		{
@@ -93,7 +93,11 @@ modded class SCR_VONMenu
 	//------------------------------------------------------------------------------------------------
 	protected void GRAY_StepAntenna(float value, EActionTrigger reason)
 	{
-		GRAY_StepRadio(false);
+		GRAY_ASIPConsole console = GRAY_SelectedASIP();
+		if (console)
+			console.Request(GRAY_EASIPKey.BEND);
+		else
+			GRAY_StepRadio(false);
 	}
 
 	//------------------------------------------------------------------------------------------------

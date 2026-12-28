@@ -9,7 +9,8 @@ enum GRAY_ERadioModel
 	R107M,
 	RF10,
 	FM_25_KHZ,
-	FM_12_5_KHZ
+	FM_12_5_KHZ,
+	RT_1523F
 }
 
 // Local listening equipment only. This is independent of the transmitted

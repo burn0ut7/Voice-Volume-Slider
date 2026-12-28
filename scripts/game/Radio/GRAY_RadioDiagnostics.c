@@ -233,7 +233,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TREATMENT, "", "Degradation", signal, "Original,Adaptive");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_EDGES, "", "FM squelch noise", signal);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_INPUT, "", "Preview input", signal, "Path,Clear 1.00,Weak 0.30,Fringe 0.10,Two dips,Driving behind a hill,Thunderstorm,Field clear,Field weak,Field tie FM,FM detector,Digital damage");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_SENDER, "", "Preview transmitter", signal, "Match,PRC-68,PRC-77,R-148,R-107M,RF-10,FM 25,FM 12.5,Modern");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_SENDER, "", "Preview transmitter", signal, "Match,PRC-68,PRC-77,R-148,R-107M,RF-10,FM 25,FM 12.5,RT-1523F,Modern");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CAUSE, "", "FM texture probe", signal, "Auto,Hiss,Clicks,Co-channel,Motion");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MARGIN, "", "Detector above open (dB)", signal, "0,3,9,20,-1");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_COMPETITOR, "", "Detector lead (dB)", signal, "Alone,12,6,2,0,-3");
