@@ -102,6 +102,23 @@ modded class SCR_VonDisplay
 {
 	protected Gray_VoiceSlider m_GRAYListenerMix;
 	protected float m_GRAYNextRowCheck;
+	protected int m_GRAYTransmitChannel = -1;
+
+	// Stock caches the transmitter and kHz. Two different memories can share both.
+	override void OnCapture(BaseTransceiver transmitter)
+	{
+		int memory = -1;
+		GRAY_PresetRadioComponent presets = GRAY_PresetRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(transmitter));
+		if (presets)
+			memory = presets.LiveChannel(transmitter.GetFrequency());
+		if (memory != m_GRAYTransmitChannel)
+		{
+			m_GRAYTransmitChannel = memory;
+			if (m_OutTransmission)
+				m_OutTransmission.m_bForceUpdate = true;
+		}
+		super.OnCapture(transmitter);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	// Check before allocation. Otherwise even a hidden talker occupies a slot
@@ -173,6 +190,11 @@ modded class SCR_VonDisplay
 		}
 		if (!shown || data.m_bIsAdditional || !data.m_Widgets)
 			return shown;
+		if (!IsReceiving && data == m_OutTransmission && m_GRAYTransmitChannel >= 0 && data.m_Widgets.m_wFrequency)
+		{
+			data.m_Widgets.m_wFrequency.SetText("Channel " + (m_GRAYTransmitChannel + 1).ToString());
+			return shown;
+		}
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioTransceiver);
 		if (endpoint && !endpoint.m_bRack && data.m_Widgets.m_wFrequency)
 			data.m_Widgets.m_wFrequency.SetText(GRAY_VehicleEndpoint.ChannelName(frequency));
