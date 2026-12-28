@@ -6,6 +6,8 @@ This page tracks handheld and vehicle rack voice. See [how a call reaches the li
 
 Use the [ACRE2 comparison](ACRE2-COMPARISON.md) to track differences by feature and revision. The [terrain reflection study](TERRAIN-REFLECTIONS.md) covers phase, moving links and the cost of searching for additional paths.
 
+The [antenna and Longley–Rice study](ANTENNA-PATTERNS.md) compares the two aircraft fits, angular gain, bank and alternative terrain predictions. Audit the installed aircraft gains before adding roll or hull patterns. Keep Longley–Rice as an offline reference for elevated paths.
+
 Use [issued radio presets](RADIO-PRESETS.md) to configure named memories and starting channels for a faction, group or character. [Initial inventory checks](RADIO-EXPERIMENTS.md#interactive-radio-panels) cover both handhelds.
 
 Use the [stock rollout checklist](RADIO-ROLLOUT.md) for release decisions. It distinguishes the in-game equipment checks, receiver replay and live voice tests.
