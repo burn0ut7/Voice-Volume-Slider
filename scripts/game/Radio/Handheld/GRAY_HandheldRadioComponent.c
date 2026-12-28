@@ -654,7 +654,7 @@ modded class SCR_CharacterControllerComponent
 		if (now < m_fGRAYNextImpact)
 			return false;
 		m_fGRAYNextImpact = now + 800;
-		GetGame().GetCallqueue().CallLater(GRAY_RadioImpact, 260, false, radio, sender);
+		GetGame().GetCallqueue().CallLater(GRAY_RadioImpact, 315, false, radio, sender);
 		return true;
 	}
 
@@ -662,8 +662,10 @@ modded class SCR_CharacterControllerComponent
 	{
 		if (!Replication.IsServer() || !radio || !sender || sender.GetControlledEntity() != GetOwner() || !radio.HeldBy(sender) || !GRAY_CanSwing())
 			return;
-		SCR_MeleeWeaponProperties props = GRAY_HandheldRadioComponent.HeldMelee(GetOwner());
-		if (props && props.GetOwner() == radio.GetOwner())
+		// HeldBy above verifies the same equipped item and inventory on the server.
+		// A remote player's local gadget selection need not be available here.
+		SCR_MeleeWeaponProperties props = SCR_MeleeWeaponProperties.Cast(radio.GetOwner().FindComponent(SCR_MeleeWeaponProperties));
+		if (props)
 			m_MeleeComponent.GRAY_Strike(props);
 	}
 
@@ -721,7 +723,7 @@ modded class SCR_CharacterControllerComponent
 	}
 }
 
-// Use the same first-hit sweep, authority check and delayed damage as a weapon.
+// Retain the engine's authority check and damage handling for the handset.
 modded class SCR_MeleeComponent
 {
 	void GRAY_Strike(notnull SCR_MeleeWeaponProperties props)
@@ -733,6 +735,53 @@ modded class SCR_MeleeComponent
 		m_MeleeHitData.m_Bayonet = null;
 		m_fWeaponMeleeRange = props.GetWeaponRange();
 		m_fWeaponMeleeAccuracy = props.GetWeaponMeleeAccuracy();
+		m_bGRAYBatterySweep = true;
 		ProcessMeleeAttack();
+		m_bGRAYBatterySweep = false;
+	}
+
+	protected bool m_bGRAYBatterySweep;
+
+	// The weapon sweep goes straight from the eye. Trace the battery along
+	// the reach and downswing, stopping at the first surface on either leg.
+	override protected bool CheckCollisionsSimple(out SCR_MeleeHitDataClass pHitData)
+	{
+		if (!m_bGRAYBatterySweep)
+			return super.CheckCollisionsSimple(pHitData);
+
+		SCR_ChimeraCharacter body = SCR_ChimeraCharacter.Cast(GetOwner());
+		if (!body)
+			return false;
+
+		vector eye = body.EyePosition();
+		vector forward = GetAimingVector(body) * m_fWeaponMeleeRange;
+		vector crest = eye + forward * 0.49 + "0 0.32 0";
+		vector end = eye + forward * 0.98 - "0 0.17 0";
+		array<IEntity> excluded = {body, pHitData.m_Weapon};
+		TraceSphere sweep = new TraceSphere();
+		sweep.LayerMask = EPhysicsLayerDefs.Projectile;
+		sweep.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
+		sweep.ExcludeArray = excluded;
+		sweep.Radius = Math.Min(0.115, m_fWeaponMeleeAccuracy);
+		sweep.Start = eye;
+		sweep.End = crest;
+		float fraction = body.GetWorld().TraceMove(sweep, TraceFilter);
+		if (fraction >= 1)
+		{
+			sweep.Start = crest;
+			sweep.End = end;
+			fraction = body.GetWorld().TraceMove(sweep, TraceFilter);
+		}
+		if (fraction >= 1 || !sweep.TraceEnt)
+			return false;
+
+		pHitData.m_Entity = sweep.TraceEnt;
+		pHitData.m_iColliderIndex = sweep.ColliderIndex;
+		pHitData.m_vHitPosition = vector.Lerp(sweep.Start, sweep.End, fraction);
+		pHitData.m_vHitDirection = (sweep.End - sweep.Start).Normalized();
+		pHitData.m_vHitNormal = sweep.TraceNorm;
+		pHitData.m_SurfaceProps = sweep.SurfaceProps;
+		pHitData.m_iNodeIndex = sweep.NodeIndex;
+		return true;
 	}
 }

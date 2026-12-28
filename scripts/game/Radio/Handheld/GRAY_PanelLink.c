@@ -61,8 +61,9 @@ class GRAY_PanelLink
 
 	void Swing()
 	{
+		// A swing does not edit the menu. Preserve the holder's pending recall.
 		m_bSwing = true;
-		m_bDirty = true;
+		m_fNext = 0;
 	}
 
 	//------------------------------------------------------------------------------------------------

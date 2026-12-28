@@ -81,7 +81,7 @@ class GRAY_RadioPose
 
 	void Swing()
 	{
-		m_fSwingEnd = m_Body.GetWorld().GetWorldTime() + 580;
+		m_fSwingEnd = m_Body.GetWorld().GetWorldTime() + 650;
 	}
 	protected TNodeId m_Head;
 	protected vector m_View[4];
@@ -191,7 +191,7 @@ class GRAY_RadioPose
 		if (!raised && !swinging && m_fBlend <= 0)
 			return;
 		if (swinging)
-			m_fBlend = Math.Clamp(Math.Min((580 - left) / 165, left / 235), 0.001, 1);
+			m_fBlend = Math.Clamp(Math.Min((650 - left) / 185, left / 215), 0.001, 1);
 		else if (raised)
 			m_fBlend = Math.Min(1, m_fBlend + dt / 0.34);
 		else if (m_fBlend <= dt / 0.26)
@@ -291,11 +291,17 @@ class GRAY_RadioPose
 		offset[3] = m_Keypad + Vector(0.01 * side, 0, 0.028 * side) - offset[1] * m_fPivot;
 		if (swinging)
 		{
-			// Wind up outside the sight line, drive the top edge forward, then recover.
-			float thrust = Math.Clamp(Math.Min((475 - left) / 155, (left - 90) / 230), 0, 1);
-			thrust = thrust * thrust * (3 - 2 * thrust);
-			Math3D.AnglesToMatrix(Vector(-30 + 42 * thrust, 18 - 58 * thrust, 20 - 35 * thrust), offset);
-			offset[3] = vector.Lerp("-0.25 -0.21 0.19", "-0.035 -0.17 0.49", thrust);
+			// Hammer grip. Keep the antenna back and the battery below the fist.
+			// Extend during the lift, accelerate down, then kick back off contact.
+			float lift = Math.Clamp((650 - left) / 200, 0, 1);
+			float drive = Math.Clamp((450 - left) / 125, 0, 1);
+			float drop = drive * drive;
+			float recoil = Math.Clamp((325 - left) / 92, 0, 1);
+			float rebound = recoil * (2 - recoil);
+			float height = 0.073 - 0.197 * drop + 0.044 * rebound;
+			float forward = 0.19 + 0.045 * lift + 0.135 * drive - 0.052 * rebound;
+			Math3D.AnglesToMatrix(Vector(-7, 19 - 12 * drive + 4 * rebound, -5), offset);
+			offset[3] = Vector(-0.183 + 0.098 * drive, height, forward);
 		}
 		Math3D.MatrixMultiply4(view, offset, mount);
 		Math3D.MatrixMultiply4(mount, grip, target);
@@ -311,11 +317,20 @@ class GRAY_RadioPose
 		}
 
 		vector reach = target[3] - shoulder;
-		float span = Math.Clamp(reach.Length(), 0.06, upper + lower - 0.001);
+		float reachLimit = upper + lower - 0.001;
+		if (swinging)
+		{
+			// Leave room for elbow flexion, especially in first-person rigs.
+			float extension = Math.Clamp((450 - left) / 125, 0, 1);
+			reachLimit = (upper + lower) * (0.81 + 0.085 * extension);
+		}
+		float span = Math.Clamp(reach.Length(), 0.06, reachLimit);
 		vector axis = reach.Normalized();
 		float along = (upper * upper - lower * lower + span * span) / (2 * span);
 		float bend = Math.Sqrt(Math.Max(0, upper * upper - along * along));
 		vector pole = -view[0] * 0.82 - view[1] + view[2] * 0.32;
+		if (swinging)
+			pole = -view[0] * 0.6 - view[1] - view[2] * 0.2;
 		vector elbow = axis * along + (pole - axis * vector.Dot(axis, pole)).Normalized() * bend;
 		m_Arm.Aim(elbow, m_Arm.Base[0]);
 		vector rawForearm[4];
