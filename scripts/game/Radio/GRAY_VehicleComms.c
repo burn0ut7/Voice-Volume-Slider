@@ -834,7 +834,10 @@ modded class SCR_PlayerController
 				return mastCm * 0.01;
 			}
 			if (gadget)
+			{
 				flat = gadget.GRAY_IsFlat();
+				cut = gadget.GRAY_CarriedPattern(index);
+			}
 		}
 		position = listener.GetOrigin();
 		return GRAY_FieldLink.Height(listener);

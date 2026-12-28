@@ -428,6 +428,27 @@ modded class SCR_RadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A carried receiver uses its fitted pattern for rival power too.
+	// Resolve the dial only before the first fit. Operators share one
+	// selection across the set. A plugged-in mast is handled separately.
+	GRAY_VerticalCut GRAY_CarriedPattern(int index)
+	{
+		BaseTransceiver dial;
+		if (!m_iGRAYIssued)
+		{
+			BaseRadioComponent radio = GetRadioComponent();
+			if (!radio || index < 0 || index >= radio.TransceiversCount())
+				return null;
+			dial = radio.GetTransceiver(index);
+			if (!dial)
+				return null;
+		}
+		int model;
+		int fit = GRAY_Fit(dial, model);
+		return GRAY_Antenna.Cut(GRAY_RadioKit.Aerial(fit, model, false));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool GRAY_IsFlat(BaseTransceiver dial = null)
 	{
 		// Issued whips are upright. The pose is shared by all dials.

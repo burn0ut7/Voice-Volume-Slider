@@ -84,7 +84,7 @@ class GRAY_FieldLink
 	float Surveyed;
 	// Noise in the receiver in ordinary countryside, in dBm.
 	float Base = -116;
-	// Gain of both antennas over the pair in the distance fit, in dB.
+	// Sum of the two installed antenna gains in dB, before angular loss.
 	float Antennas;
 	// 0 is the original Hybrid ridge fit. 1 is the Site model with ground height
 	// above the surroundings, delta-Bullington terrain, woods and towns.
@@ -317,10 +317,10 @@ class GRAY_FieldLink
 			if (Path.UseSite && txY == Path.Source[1] && rxY == Path.Listener[1])
 				ExcessLoss = Path.LocalGround;
 			else
-				ExcessLoss = GRAY_RadioHardware.GroundWave(TunedMHz, Path.Distance, TxAGL, RxAGL);
+				ExcessLoss = GRAY_RadioPath.FlatGround(TunedMHz, Path.Distance, TxAGL, RxAGL);
 			HeightGain = 0;
 			if (TxAGL != 1.5 || RxAGL != 1.5)
-				HeightGain = GRAY_RadioHardware.GroundWave(TunedMHz, Path.Distance, 1.5, 1.5) - ExcessLoss;
+				HeightGain = GRAY_RadioPath.FlatGround(TunedMHz, Path.Distance, 1.5, 1.5) - ExcessLoss;
 			TerrainLoss = Path.Hybrid;
 			if (model != HYBRID)
 				TerrainLoss = Path.Site;
@@ -342,9 +342,7 @@ class GRAY_FieldLink
 			m_fUprightLoss = GRAY_Antenna.Elevation(Path, TxCut, RxCut);
 		TxLoss = GRAY_Antenna.Loss(TxAntenna, TunedMHz, TxRack);
 		RxLoss = GRAY_Antenna.Loss(RxAntenna, TunedMHz, RxRack);
-		// GroundWave includes the historical reference pair. Remove it
-		// once here. Received power then contains only the two fitted gains.
-		Antennas = GRAY_RadioHardware.PAIR_LOSS - TxLoss - RxLoss;
+		Antennas = -TxLoss - RxLoss;
 		ElevationLoss = GRAY_Antenna.PairPattern(TxFit < 0, RxFit < 0, m_fUprightLoss, TunedMHz);
 		Base = GRAY_RadioHardware.Thermal(RxModel) + GRAY_RadioRealism.Usual(TunedMHz, RxModel, RxRack, RxLoss);
 		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) + Antennas - Path.Free - ExcessLoss - TerrainLoss - BuildingLoss - ElevationLoss;
@@ -2038,7 +2036,8 @@ class GRAY_RadioField
 			if (row.Ready)
 			{
 				line += string.Format("%1,%2,%3,",row.Path.Distance,row.TerrainLoss,row.Path.Free);
-				line += string.Format("%1,%2,%3,",row.ExcessLoss,row.TxModel,row.RxModel);
+				// Keep V16 excess_db comparable with older captures.
+				line += string.Format("%1,%2,%3,",row.ExcessLoss + GRAY_RadioHardware.PAIR_LOSS,row.TxModel,row.RxModel);
 			}
 			else
 				line += ",,,,,,";
