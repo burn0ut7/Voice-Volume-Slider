@@ -180,17 +180,18 @@ class GRAY_RadioReadout
 		Marks.Clear();
 		GRAY_RadioPath path = row.Path;
 		GRAY_RadioRealism real = row.Real;
-		// Flat open ground, both players standing, 1 W.
-		float open = GRAY_RadioHardware.GroundWave(row.TunedMHz, path.Distance, 1.5, 1.5);
+		// Explain distance against the original standing 1 W pair. This
+		// reference changes only the split between the two displayed steps.
+		float open = GRAY_RadioPath.FlatGround(row.TunedMHz, path.Distance, 1.5, 1.5);
 		float perfect = row.Base + GRAY_RadioHardware.CleanAt(row.RxModel);
-		float range = 30 - perfect - path.Free - open;
+		float range = 30 - perfect - path.Free - (open + GRAY_RadioHardware.PAIR_LOSS);
 		string far = " (" + Math.Round(row.Separation).ToString() + " m)";
 		if (range > 0)
 			Step("Close range" + far, range, digital, true);
 		else
 			Step("Distance" + far, range, digital, true);
 		Step("Radio power (" + GRAY_RadioKit.PowerLabel(row.PowerMW) + ")", GRAY_RadioHardware.PowerDbm(row.PowerMW) - 30, digital);
-		Step("Antennas on both radios", row.Antennas, digital);
+		Step("Antennas on both radios", row.Antennas + GRAY_RadioHardware.PAIR_LOSS, digital);
 		if ((row.TxFit < 0) != (row.RxFit < 0))
 			Step("Crossed polarization", -row.ElevationLoss, digital);
 		else

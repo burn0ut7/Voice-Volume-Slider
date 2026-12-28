@@ -177,7 +177,7 @@ class GRAY_RadioBounce
 			Sites[i] = m_vTop[i];
 		}
 #endif
-		Loss = GRAY_RadioHardware.PAIR_LOSS - 10 * Math.Log10(m_fSum) - 10 * Math.Log10(m_fWave * m_fWave / (32 * Math.PI * Math.PI * Math.PI));
+		Loss = -10 * Math.Log10(m_fSum) - 10 * Math.Log10(m_fWave * m_fWave / (32 * Math.PI * Math.PI * Math.PI));
 	}
 
 #ifdef ENABLE_DIAG

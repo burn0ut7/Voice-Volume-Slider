@@ -52,7 +52,7 @@ class GRAY_RadioPath
 	float Town;
 	// Site terrain and cover, booked above free space and the ground fit.
 	float Site;
-	// GroundWave at the antenna heights used in Solve, including the reference pair.
+	// Ground terms above free space in dB. Antenna gains belong to the link.
 	float LocalGround;
 	float SiteGround;
 	// Loss removed by sea or lake under the path, and loss of a submerged antenna.
@@ -949,7 +949,7 @@ class GRAY_RadioPath
 	{
 		float tx = Source[1] - Ground[0];
 		float rx = Listener[1] - Ground[Segments];
-		LocalGround = GRAY_RadioHardware.GroundWave(mhz, Distance, tx, rx);
+		LocalGround = FlatGround(mhz, Distance, tx, rx);
 		SiteGround = LocalGround;
 		TxSite = Math.Max(0.1, TxClear);
 		RxSite = Math.Max(0.1, RxClear);
@@ -1004,10 +1004,10 @@ class GRAY_RadioPath
 		float height = 2 * product;
 		float edge = Math.Sqrt(2.0 / (Wavelength * span * shape));
 		SmoothKnife = BullingtonLoss(-height * edge);
-		// Height does not cure a short whip, so its loss stays on any site.
-		float near = GRAY_RadioHardware.PAIR_LOSS;
-		float smooth = GRAY_RadioHardware.GroundWave(mhz, Distance, txClear, rxClear);
-		SiteGround = near + Math.Max(smooth - near - SmoothKnife, 0);
+		// Diffraction already includes the smooth-path edge. Only charge
+		// the remaining ground loss. No hardware term enters the path.
+		float smooth = FlatGround(mhz, Distance, txClear, rxClear);
+		SiteGround = Math.Max(smooth - SmoothKnife, 0);
 		if (m_fBend > 0)
 		{
 			// Smooth Earth's extra loss for low antennas, P.526 eq. 14 and 17b. It fades out as
@@ -1017,7 +1017,7 @@ class GRAY_RadioPath
 			curve *= Math.Clamp(1 - height / (0.552 * Math.Sqrt(shape * span * Wavelength)), 0, 1);
 			// The terrain edges already hold the bulge's share of it.
 			float bent = BullingtonLoss(-height * edge);
-			SiteGround = Math.Max(SiteGround + curve - bent + SmoothKnife, Math.Min(SiteGround, near));
+			SiteGround = Math.Max(SiteGround + curve - bent + SmoothKnife, 0);
 			SmoothKnife = bent;
 		}
 		Cover(mhz);
@@ -1038,14 +1038,26 @@ class GRAY_RadioPath
 			// Bullington term. Credit both portions, preserving the extra diffraction
 			// from real ridges, curvature and the radio's own antenna loss.
 			float lift = Lift(mhz, txClear, m_fTxSea, m_fTxLake) + Lift(mhz, rxClear, m_fRxSea, m_fRxLake);
-			float groundBudget = SiteGround - near + shared;
-			float dry = smooth - near;
-			float excess = Math.Pow(10, dry * 0.1) - 1;
+			float groundBudget = SiteGround + shared;
+			float excess = Math.Pow(10, smooth * 0.1) - 1;
 			float wet = 10 * Math.Log10(1 + excess * Math.Pow(10, -lift * 0.1));
-			WaterGain = Math.Clamp(dry - wet, 0, Math.Max(0, groundBudget));
+			WaterGain = Math.Clamp(smooth - wet, 0, Math.Max(0, groundBudget));
 			SiteGround -= WaterGain;
 		}
 		Site = hills + SiteGround - LocalGround + Woods + Town + Submerged;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Excess over free space on flat dry ground, dB. The reflected wave
+	// nearly cancels the direct one near grazing. The surface impedance
+	// limits this effect for low terminals. See RADIO-EXPERIMENTS.md#ground-wave.
+	static float FlatGround(float mhz, float distance, float tx, float rx)
+	{
+		float wave = LIGHT / mhz;
+		float ground = SurfaceHeight(mhz, SOIL_EPS, SOIL_SIGMA);
+		ground *= ground;
+		float part = Math.Max(1, distance) * wave / (4 * Math.PI);
+		return 10 * Math.Log10(1 + part * part / ((tx * tx + ground) * (rx * rx + ground)));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1087,7 +1099,7 @@ class GRAY_RadioPath
 		float rx = RxSite;
 		gain += Math.Max(0, 1 - m_fTxSea - m_fTxLake) * 10 * Math.Log10((tx * tx + moist * moist) / (tx * tx + dry * dry));
 		gain += Math.Max(0, 1 - m_fRxSea - m_fRxLake) * 10 * Math.Log10((rx * rx + moist * moist) / (rx * rx + dry * dry));
-		return Math.Clamp(gain, 0, Math.Max(0, SiteGround - GRAY_RadioHardware.PAIR_LOSS)) - 0.2 * soaked * Woods;
+		return Math.Clamp(gain, 0, Math.Max(0, SiteGround)) - 0.2 * soaked * Woods;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -93,7 +93,7 @@ class GRAY_RadioPlot
 		if (id >= GRAY_Antenna.FLAT)
 			return label;
 		if (cut)
-			return label + "    vehicle dipole";
+			return label + "    elevation table";
 		return label + "    short dipole";
 	}
 
@@ -265,7 +265,7 @@ class GRAY_RadioPlot
 			else if (row.Ready)
 			{
 				Text(18, 74, Received(row), BLUE);
-				Text(18, 103, string.Format("Free %1    ground %2    terrain %3    cover %4 dB", row.Path.Free.ToString(-1, 1), (row.ExcessLoss - GRAY_RadioHardware.PAIR_LOSS).ToString(-1, 1), row.TerrainLoss.ToString(-1, 1), row.BuildingLoss));
+				Text(18, 103, string.Format("Free %1    ground %2    terrain %3    cover %4 dB", row.Path.Free.ToString(-1, 1), row.ExcessLoss.ToString(-1, 1), row.TerrainLoss.ToString(-1, 1), row.BuildingLoss));
 				Text(18, 132, string.Format("Native %1    link %2    bus %3", row.Native.ToString(-1, 3), row.Quality(field.Response.Digital).ToString(-1, 3), field.Response.Input.ToString(-1, 3)), OPEN);
 			}
 			else

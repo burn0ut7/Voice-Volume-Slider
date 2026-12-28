@@ -137,8 +137,8 @@ class GRAY_RadioHardware
 	protected static const float FLAT_HISS = SPEECH * SPEECH * SPEECH / 3;
 	protected static const float FM_HISS = TEST_TONE * TEST_TONE * (SPEECH - SPEECH_LOW);
 	protected static const float FM_CLICKS = TEST_TONE * TEST_TONE * (1 / SPEECH_LOW - 1 / SPEECH);
-	// Loss of two 1.5 m carried whips and their operators, against ideal antennas. Calls replace it
-	// with the two sets' own antennas, so it cancels out.
+	// Historical two-whip reference for the experiment, readout and V16
+	// export only. Live propagation uses the installed gains directly.
 	static const float PAIR_LOSS = 28.3;
 	protected static ref array<float> s_aFigure;
 	protected static ref array<float> s_aOpen;
@@ -314,16 +314,9 @@ class GRAY_RadioHardware
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Loss over free space along flat ground between two low vertical antennas, plus PAIR_LOSS.
-	// The wave off the ground nearly cancels the direct one, so loss grows with the square of
-	// distance. The surface wave keeps a low antenna working as if it stood a few metres up.
-	// Within 1 dB of the exact ground wave. See RADIO-EXPERIMENTS.md#ground-wave.
+	// Preserve the reference-pair convention of existing diagnostic callers.
 	static float GroundWave(float mhz, float distance, float tx, float rx)
 	{
-		float wave = GRAY_RadioPath.LIGHT / mhz;
-		float ground = GRAY_RadioPath.SurfaceHeight(mhz, GRAY_RadioPath.SOIL_EPS, GRAY_RadioPath.SOIL_SIGMA);
-		ground *= ground;
-		float part = Math.Max(1, distance) * wave / (4 * Math.PI);
-		return PAIR_LOSS + 10 * Math.Log10(1 + part * part / ((tx * tx + ground) * (rx * rx + ground)));
+		return PAIR_LOSS + GRAY_RadioPath.FlatGround(mhz, distance, tx, rx);
 	}
 }
