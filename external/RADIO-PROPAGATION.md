@@ -292,7 +292,9 @@ Loss along flat ground follows the ground wave between two low vertical antennas
 
 The loss of the whips themselves follows [one rule for every set](#radio-hardware).
 
-The code carries 28.3 dB for a reference pair of whips. Live links replace it with the two sets' own, so it cancels out. These distances do not set or enlarge Reforger's transport limit. R-148 and AN/PRC-148 are distinct sets.
+These distances do not set or enlarge Reforger's transport limit. R-148 and AN/PRC-148 are distinct sets.
+
+**Reference pair in the diagnostics.** The [live model](ANTENNA-PATTERNS.md#model-contract) computes surface loss independently of both radios. For comparison with earlier tests the distance and antenna steps in the receiver readout split their sum around a 28.3 dB reference pair. The laboratory's legacy ground-wave helper and `RadioHardwareV16.csv` retain that reference. Subtract 28.3 dB from `excess_db` to compare it with the live flat-ground term. Subtract the signed `tx_loss_db` and `rx_loss_db` once each when reconstructing dry power. Changing the historical reference cannot change live reception.
 
 The receiver measures every new path with the configured terrain detail before using its power. A burst can span several frames. When a call is already open, its carrier gets a due refresh first. New measurements then fill the remaining slots, up to eight measurements in the batch. After the first elapsed millisecond no additional path starts. The last one may finish later. Between 25 ms controls, only unfinished starts can wake the path solver. They cannot advance the audio envelope or select a winner.
 
