@@ -210,7 +210,7 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 	//------------------------------------------------------------------------------------------------
 	protected GRAY_PanelControl Key(GRAY_RadioPanel panel, int key, vector center, string bone)
 	{
-		return panel.Add(key, GRAY_EPanelPart.KEY, center, "-0.005938 0 0", "0 -0.002983 0", 1, 0, bone, 0.00078);
+		return panel.Add(key, GRAY_EPanelPart.KEY, center, "-0.005938 0 0", "0 -0.002983 0", 1, 0, bone, 0.00078).Pad(1.295, 0.355, 0.558, 6, 0.066);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -218,13 +218,13 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 	{
 		panel.SetDeck(68);
 		panel.SetCase("-0.033 0 -0.019195", "0.033 0.20255 0.017535");
-		GRAY_PanelControl mode = Key(panel, GRAY_E148Key.MODE, "0.0161 0.11772 0.01955", "i_key_mode");
-		Key(panel, GRAY_E148Key.GROUP, "0 0.11772 0.01955", "i_key_group");
-		GRAY_PanelControl back = Key(panel, GRAY_E148Key.ESC, "-0.0161 0.11772 0.01955", "i_key_escape");
-		GRAY_PanelControl down = Key(panel, GRAY_E148Key.DOWN, "0.0161 0.10945 0.01955", "i_key_down");
-		GRAY_PanelControl up = Key(panel, GRAY_E148Key.UP, "0 0.10945 0.01955", "i_key_up");
-		Key(panel, GRAY_E148Key.ENTER, "-0.0161 0.10945 0.01955", "i_key_enter");
-		GRAY_PanelControl alt = panel.Add(GRAY_E148Key.ALT, GRAY_EPanelPart.KEY, "0.0176 0.09998 0.01955", "-0.004158 0 0", "0 -0.004158 0", 1, 0, "i_key_alt", 0.00078);
+		GRAY_PanelControl mode = Key(panel, GRAY_E148Key.MODE, "0.0161 0.11772 0.019545", "i_key_mode");
+		Key(panel, GRAY_E148Key.GROUP, "0 0.11772 0.019545", "i_key_group");
+		GRAY_PanelControl back = Key(panel, GRAY_E148Key.ESC, "-0.0161 0.11772 0.019545", "i_key_escape");
+		GRAY_PanelControl down = Key(panel, GRAY_E148Key.DOWN, "0.0161 0.10945 0.019545", "i_key_down");
+		GRAY_PanelControl up = Key(panel, GRAY_E148Key.UP, "0 0.10945 0.019545", "i_key_up");
+		Key(panel, GRAY_E148Key.ENTER, "-0.0161 0.10945 0.019545", "i_key_enter");
+		GRAY_PanelControl alt = panel.Add(GRAY_E148Key.ALT, GRAY_EPanelPart.KEY, "0.0176 0.09998 0.019545", "-0.004158 0 0", "0 -0.004158 0", 1, 0, "i_key_alt", 0.00078).Pad(1.295, 0.355, 0.558, 5, 0.066);
 		up.Opposite = down;
 		down.Opposite = up;
 		up.Repeat = true;
@@ -238,11 +238,11 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 		m_Selector.Profile("-0.00016 0.20298 0.00808", "0 1 0", {"0 0.00773 0", "0.00056 0.00799 0", "0.00401 0.00789 0", "0.0077 0.00689 0", "0.010 0.00554 0", "0.0111 0.0041 0"});
 
 		m_Antenna = panel.Add(GRAY_E148Key.ANTENNA, GRAY_EPanelPart.FITTING, "0.01528 0.231 -0.00822", "-0.0059 0 0", "0 -0.016 0", 0.28, -1);
-		panel.Add(GRAY_E148Key.F1, GRAY_EPanelPart.KEY, "0.0335 0.1661 -0.0006", "0 0 0.0066", "0 -0.003575 0", 0.394, 1, "i_side_function1", 0.00064);
-		panel.Add(GRAY_E148Key.F2, GRAY_EPanelPart.KEY, "0.0335 0.1566 -0.0006", "0 0 0.0066", "0 -0.003575 0", 0.394, 1, "i_side_function2", 0.00064);
-		panel.Add(GRAY_E148Key.PTT, GRAY_EPanelPart.KEY, "0.0335 0.1318 -0.0006", "0 0 0.0068", "0 -0.0134 0", 0.207, 1, "i_side_ptt", 0.00091);
-		panel.Add(GRAY_E148Key.SQUELCH, GRAY_EPanelPart.KEY, "0.0335 0.1072 -0.0006", "0 0 0.00485", "0 -0.00315 0", 0.448, 1, "i_side_squelch", 0.00064);
-		panel.Add(GRAY_E148Key.LOCK, GRAY_EPanelPart.KEY, "0.03325 0.19587 0.010445", "0 0 0.0045", "0 -0.00706 0", 0.276, 1, "i_interlock", -0.0031);
+		panel.Add(GRAY_E148Key.F1, GRAY_EPanelPart.KEY, "0.03336 0.1661 -0.0006", "0 0 0.0066", "0 -0.003575 0", 0.394, 1, "i_side_function1", 0.00064).Pad(1.22, 0.29, 0.29);
+		panel.Add(GRAY_E148Key.F2, GRAY_EPanelPart.KEY, "0.03336 0.1566 -0.0006", "0 0 0.0066", "0 -0.003575 0", 0.394, 1, "i_side_function2", 0.00064).Pad(1.22, 0.29, 0.29);
+		panel.Add(GRAY_E148Key.PTT, GRAY_EPanelPart.KEY, "0.03345 0.1318 -0.0006", "0 0 0.0068", "0 -0.0134 0", 0.207, 1, "i_side_ptt", 0.00091).Pad(1.31, 0.29, 0.29);
+		panel.Add(GRAY_E148Key.SQUELCH, GRAY_EPanelPart.KEY, "0.03336 0.1072 -0.0006", "0 0 0.00485", "0 -0.00315 0", 0.448, 1, "i_side_squelch", 0.00064).Pad(1.22, 0.29, 0.29);
+		panel.Add(GRAY_E148Key.LOCK, GRAY_EPanelPart.KEY, "0.03326 0.19587 0.010445", "0 0 0.0045", "0 -0.00706 0", 0.276, 1, "i_interlock", -0.0031).Pad(1.32, 0, 0, 2);
 	}
 
 	//------------------------------------------------------------------------------------------------

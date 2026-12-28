@@ -5,10 +5,33 @@ class GRAY_PRC152RadioComponentClass : GRAY_PRC152ComponentClass
 
 class GRAY_PRC152RadioComponent : GRAY_PRC152Component
 {
+	// The PTT peaks are six grip ridges. The two volume arrows likewise
+	// project past the rocker body. Keep the gaps at their measured depth.
+	protected GRAY_PanelSolid TalkFace()
+	{
+		GRAY_PanelSolid cap = new GRAY_PanelSolid();
+		cap.Pad("0.04022 0.15962 0", "0 0 0.005445", "0 -0.010265 0", 0.922, 3.32, 0, 0, 4, 0);
+		for (int i; i < 6; i++)
+			cap.Pad(Vector(0.04081, 0.15361 + i * 0.00241, 0), "0 0 0.004135", "0 -0.00056 0", 0.965, 0.84, 0, 0, 4, 0);
+		return cap;
+	}
+
+	protected GRAY_PanelSolid VolumeFace()
+	{
+		GRAY_PanelSolid cap = new GRAY_PanelSolid();
+		cap.Pad("0.03904 0.1837 0", "0 0 0.0052", "0 -0.0068 0", 0.869, 2.8, 0, 0, 4, 0);
+		array<int> faces = {0,1,2, 3,5,4, 0,4,1, 0,3,4, 1,5,2, 1,4,5, 2,3,0, 2,5,3};
+		cap.Skin("0 0.1837 0", {"38.96 1.9 2.62","38.96 4.71 0","38.96 1.9 -2.62",
+			"39.64 1.9 2.62","39.64 4.71 0","39.64 1.9 -2.62"}, faces);
+		cap.Skin("0 0.1837 0", {"38.96 -1.9 -2.62","38.96 -4.71 0","38.96 -1.9 2.62",
+			"39.64 -1.9 -2.62","39.64 -4.71 0","39.64 -1.9 2.62"}, faces);
+		return cap;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	protected GRAY_PanelControl Key(GRAY_RadioPanel panel, int id, vector center, string bone)
 	{
-		return panel.Add(id, GRAY_EPanelPart.KEY, center, "-0.004645 0 0", "0 -0.00329 0", 0.67, 0, bone, 0.00082);
+		return panel.Add(id, GRAY_EPanelPart.KEY, center, "-0.004645 0 0", "0 -0.00329 0", 0.7295, 0, bone, 0.00082).Pad(2.15, 0.32, 0.515);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -38,15 +61,17 @@ class GRAY_PRC152RadioComponent : GRAY_PRC152Component
 
 		// PRE spans two rows. Both halves move the same bone around the center pivot.
 		GRAY_PanelControl preset = panel.Add(GRAY_E152Key.PRESET, GRAY_EPanelPart.ROCKER, "-0.0174 0.100 0.02101",
-			"-0.004645 0 0", "0 -0.00807 0", 0.5, 0, "i_preset");
+			"-0.004645 0 0", "0 -0.00807 0", 0.5167, 0, "i_preset").Pad(2.15, 0.32, 0.515);
 		preset.Rocker(5);
 		preset.Repeat = true;
 		GRAY_PanelControl volume = panel.Add(GRAY_E152Key.VOLUME, GRAY_EPanelPart.ROCKER, "0.03964 0.1837 0",
-			"0 0 0.0052", "0 -0.0068 0", 0.88, 1, "i_volume");
+			"0 0 0.0052", "0 -0.0068 0", 0.869, 1, "i_volume");
+		volume.Solid = VolumeFace();
 		volume.Rocker(-6);
 		volume.Repeat = true;
-		panel.Add(GRAY_E152Key.PTT, GRAY_EPanelPart.KEY, "0.04081 0.15962 0", "0 0 0.005445", "0 -0.010265 0", 0.87, 1, "i_side_ptt", 0.0012);
-		panel.Add(GRAY_E152Key.MONITOR, GRAY_EPanelPart.KEY, "0.03796 0.14346 0", "0 0 0.005285", "0 -0.00288 0", 1, 1, "i_side_monitor", 0.00085);
+		GRAY_PanelControl ptt = panel.Add(GRAY_E152Key.PTT, GRAY_EPanelPart.KEY, "0.04081 0.15962 0", "0 0 0.005445", "0 -0.010265 0", 0.922, 1, "i_side_ptt", 0.0012);
+		ptt.Solid = TalkFace();
+		panel.Add(GRAY_E152Key.MONITOR, GRAY_EPanelPart.KEY, "0.03796 0.14346 0", "0 0 0.005285", "0 -0.00288 0", 0.9653, 1, "i_side_monitor", 0.00085).Pad(1.94, 0, 0, 4);
 
 		m_Selector = panel.Add(GRAY_E152Key.SELECTOR, GRAY_EPanelPart.KNOB, "0 0.22976 0.01698", "-0.0098 0 0", "0 -0.0086 0", 0.45, 0, "i_channel01");
 		m_Cipher = panel.Add(GRAY_E152Key.CIPHER, GRAY_EPanelPart.KNOB, "0 0.23042 -0.01419", "-0.008 0 0", "0 0 0.008", 1, 2, "i_cipher");

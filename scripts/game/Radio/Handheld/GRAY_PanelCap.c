@@ -8,6 +8,7 @@ class GRAY_PanelCap
 	protected vector m_vCenter;
 	protected float m_fRadiusSq;
 	protected int m_iSides;
+	protected int m_iFaceCount;
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_PanelCap(array<vector> surface, array<vector> edge, array<int> indices = null)
@@ -39,6 +40,30 @@ class GRAY_PanelCap
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Continue the measured edge down to the key well. Keep the printed
+	// outline where it was, at the rounded lip of the moving cap.
+	void Sidewall(vector inward)
+	{
+		if (m_iFaceCount)
+			return;
+		m_iFaceCount = m_aIndices.Count();
+		int start = m_aSurface.Count();
+		for (int i; i < m_iSides; i++)
+		{
+			int j = Math.Mod(i + 1, m_iSides);
+			vector p = m_aContact[i] + inward;
+			m_aContact.Insert(p);
+			m_aSurface.Insert(p);
+			m_fRadiusSq = Math.Max(m_fRadiusSq, vector.DistanceSq(p, m_vCenter));
+			m_aIndices.Insert(i);
+			m_aIndices.Insert(start + i);
+			m_aIndices.Insert(j);
+			m_aIndices.Insert(j);
+			m_aIndices.Insert(start + i);
+			m_aIndices.Insert(start + j);
+		}
+	}
+
 	float HitDepth(vector eye, vector ray)
 	{
 		// Include the rolled edge of the button. The two percent allowance
@@ -79,9 +104,9 @@ class GRAY_PanelCap
 	// One focused cap, or both sides of the rocker in the all-controls view.
 	Resource Surface(Material fill, Material outline, GRAY_PanelCap second = null)
 	{
-		vector vertices[160];
-		float uv[320];
-		int face[660], rim[480];
+		vector vertices[240];
+		float uv[480];
+		int face[1140], rim[480];
 		int verts, faces, edges;
 		array<GRAY_PanelCap> caps = {this};
 		if (second)
@@ -91,12 +116,17 @@ class GRAY_PanelCap
 			int first = verts;
 			int sides = cap.m_iSides;
 			int outer = first + cap.m_aSurface.Count();
-			if (outer + sides > 160 || faces + cap.m_aIndices.Count() > 660 || edges + sides * 6 > 480)
+			if (outer + sides > 240 || faces + cap.m_aIndices.Count() > 1140 || edges + sides * 6 > 480)
 				return null;
 			foreach (vector point : cap.m_aSurface)
 				vertices[verts++] = point;
-			foreach (int index : cap.m_aIndices)
-				face[faces++] = first + index;
+			foreach (int offset, int index : cap.m_aIndices)
+			{
+				if (cap.m_iFaceCount && offset >= cap.m_iFaceCount && index < sides)
+					face[faces++] = outer + index;
+				else
+					face[faces++] = first + index;
+			}
 			for (int i; i < sides; i++)
 			{
 				vertices[verts++] = cap.m_aContact[i];

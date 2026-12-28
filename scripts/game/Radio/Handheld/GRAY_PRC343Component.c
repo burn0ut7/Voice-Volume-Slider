@@ -343,6 +343,23 @@ class GRAY_PRC343Component : GRAY_ChannelRadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The soft PTT has a domed square face. Each station gives the local
+	// X, half width and corner radius of one LOD0 section in millimetres.
+	protected GRAY_PanelSolid TalkFace()
+	{
+		array<vector> rings = {"-39.15 6.37 0.89", "-42.11 6.37 0.89", "-42.67 6.26 1.02",
+			"-43.08 5.975 1.25", "-43.45 5.36 1.93", "-43.78 4.08 2.48", "-43.94 2.625 2.04", "-44 1.235 1.04"};
+		GRAY_PanelSolid cap = new GRAY_PanelSolid();
+		cap.Begin(8);
+		foreach (vector layer : rings)
+		{
+			float r = layer[1] * 0.001;
+			cap.Ring(Vector(layer[0] * 0.001, 0.07816, 0), Vector(0, 0, -r), Vector(0, -r, 0), layer[2] * 0.001);
+		}
+		cap.End();
+		return cap;
+	}
+
 	override protected void BuildPanel(GRAY_RadioPanel panel)
 	{
 		panel.SetDeck(55);
@@ -357,11 +374,12 @@ class GRAY_PRC343Component : GRAY_ChannelRadioComponent
 		m_Thread = panel.Add(ANTENNA, GRAY_EPanelPart.FITTING, "0.03445 0.114 0.001", "0.007 0 0", "0 0 0.007", 1, -1);
 		m_Thread.Profile("0.03445 0.111 0.001", "0 1 0", {"0 0.0073 0", "0.003 0.0073 0", "0.007 0.004 0"});
 		m_Thread.Enabled = false;
-		m_PTT = panel.Add(PTT, GRAY_EPanelPart.KEY, "-0.044 0.07816 0", "0 0 -0.00635", "0 -0.00635 0", 0.45, -1, "i_ptt", 0.00094);
+		m_PTT = panel.Add(PTT, GRAY_EPanelPart.KEY, "-0.044 0.07816 0", "0 0 -0.00637", "0 -0.00637 0", 0.45, -1, "i_ptt", 0.00094);
+		m_PTT.Solid = TalkFace();
 		m_PTT.ConfigureMotion("1 0 0", vector.Zero);
-		m_Screw = panel.Add(PACK, GRAY_EPanelPart.KEY, "-0.043 0.01808 0", "0 0 -0.006", "0 -0.006 0", 1, -1, "i_captivescrew");
+		m_Screw = panel.Add(PACK, GRAY_EPanelPart.KEY, "-0.04328 0.01808 0", "0 0 -0.004706", "0 -0.004706 0", 1, -1, "i_captivescrew").Pad(2.6, 0.39, 0.38, 7);
 		m_Screw.ConfigureMotion(vector.Zero, "0 1 0");
-		m_Block = panel.Add(BLOCK, GRAY_EPanelPart.KNOB, "-0.0163 0.052 0.003", "0 0 -0.006", "0 -0.006 0", 1, -1, "i_blockselector");
+		m_Block = panel.Add(BLOCK, GRAY_EPanelPart.KNOB, "-0.0163 0.052 0.003", "0 0 -0.006", "0 -0.006 0", 1, -1, "i_blockselector").Pad(1.3, 0.25, 0.26, 6);
 		m_Block.ConfigureMotion(vector.Zero, "0 1 0");
 		// The loose module and the empty threaded insert both start refitting.
 		m_ReturnFaces = {};

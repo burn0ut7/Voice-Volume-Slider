@@ -127,6 +127,7 @@ class GRAY_PanelControl
 	GRAY_PanelControl HeldWheel;
 	ref GRAY_PanelCap Cap;
 	ref GRAY_PanelCap LowerCap;
+	ref GRAY_PanelSolid Solid;
 	// Local screen direction of a rocker's positive half or a handle's stroke.
 	vector Axis = "0 -1 0";
 	protected vector m_Stroke;
@@ -166,6 +167,38 @@ class GRAY_PanelControl
 	protected vector m_Radial;
 	protected bool m_bShaft;
 	protected IEntity m_Whip;
+	protected vector m_ShaftFocus = "0 0.024 0";
+
+	// A shaped attachment owns its own coordinates. A bare socket lives
+	// on the radio again when the attachment is taken off.
+	void Fitting(IEntity part, GRAY_PanelSolid shape, vector focus)
+	{
+		m_Whip = part;
+		m_bShaft = part != null;
+		m_ShaftFocus = focus;
+		Solid = shape;
+	}
+
+	// Measured sidewall and chamfer dimensions are in millimetres.
+	GRAY_PanelControl Pad(float depth, float bevel = 0, float inset = 0, int corners = 3, float taper = 0)
+	{
+		Solid = new GRAY_PanelSolid();
+		Solid.Pad(Center, Right, Down, Radius, depth, bevel, inset, corners, taper);
+		return this;
+	}
+
+	// Installed hardware can already be turned when a viewer arrives.
+	// Keep the rig's rest basis, never the live angle at the time of focus.
+	void RiggedShape(GRAY_PanelSolid shape, vector restAngles)
+	{
+		Solid = shape;
+		if (m_bAnimated)
+		{
+			vector pivot = m_BindPose[3];
+			Math3D.AnglesToMatrix(restAngles, m_BindPose);
+			m_BindPose[3] = pivot;
+		}
+	}
 
 	void Whip(IEntity item, bool harris = false, bool gps = false)
 	{
@@ -396,11 +429,17 @@ class GRAY_PanelControl
 			return;
 
 		vector center = ProjectedCenter();
+		if ((Solid || Cap) && m_bAnimated && !m_bShaft && owner.GetAnimation())
+		{
+			vector current[4];
+			if (owner.GetAnimation().GetBoneMatrix(m_Bone, current))
+				center = Center.InvMultiply4(m_BindPose).Multiply4(current);
+		}
 		if (m_bShaft && m_Whip)
 		{
 			// Follow the inventory attachment while it twists and lifts out of the socket.
 			projection.Use(m_Whip);
-			center = "0 0.024 0";
+			center = m_ShaftFocus;
 		}
 		else
 			projection.Use(owner);
@@ -414,7 +453,7 @@ class GRAY_PanelControl
 		U = (projection.Point(center + Right) - projection.Point(center - Right)) * 0.5;
 		V = (projection.Point(center + Down) - projection.Point(center - Down)) * 0.5;
 		m_fDet = U[0] * V[1] - U[1] * V[0];
-		if (m_Rings)
+		if (m_Rings || Solid || Cap)
 		{
 			Visible = true;
 			if (Math.AbsFloat(m_fDet) < 2)
@@ -438,13 +477,29 @@ class GRAY_PanelControl
 	{
 		if (!Visible)
 			return float.MAX;
-		projection.Use(HighlightParent());
+		IEntity parent = HighlightParent();
+		if (!parent || parent.IsDeleted())
+			return float.MAX;
+		projection.Use(parent);
 		vector eye, ray;
 		projection.Ray(cursor, eye, ray);
 		if (m_Rings)
 			return ProfileDepth(eye, ray);
-		if (Cap)
+		if (Solid || Cap)
 		{
+			// The control shell is authored at rest. Follow the live bone
+			// for both the rotating selector and the spring-loaded toggles.
+			if (m_bAnimated && !m_bShaft && parent.GetAnimation())
+			{
+				vector current[4];
+				if (parent.GetAnimation().GetBoneMatrix(m_Bone, current))
+				{
+					eye = eye.InvMultiply4(current).Multiply4(m_BindPose);
+					ray = ray.InvMultiply3(current).Multiply3(m_BindPose);
+				}
+			}
+			if (Solid)
+				return Solid.Depth(eye, ray);
 			float contactDepth = Cap.HitDepth(eye, ray);
 			if (LowerCap)
 				contactDepth = Math.Min(contactDepth, LowerCap.HitDepth(eye, ray));
@@ -587,6 +642,7 @@ class GRAY_PanelControl
 //! coordinates. The engine moves the mesh with the control, including between ticks.
 class GRAY_PanelHighlight
 {
+	protected GRAY_PanelSolid m_Geometry;
 	protected static int s_iSerial;
 	protected ref Material m_Fill;
 	protected ref Material m_Rim;
@@ -628,6 +684,7 @@ class GRAY_PanelHighlight
 		m_Visual = null;
 		m_Mesh = null;
 		m_Part = null;
+		m_Geometry = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -639,7 +696,7 @@ class GRAY_PanelHighlight
 			Hide();
 			return;
 		}
-		if (m_Part == part && m_Visual && m_Visual.GetParent() == parent && minimum == m_Minimum && maximum == m_Maximum
+		if (m_Part == part && m_Geometry == part.Solid && m_Visual && m_Visual.GetParent() == parent && minimum == m_Minimum && maximum == m_Maximum
 			&& m_Right == part.Right && m_Center == part.Center && m_Down == part.Down)
 			return;
 
@@ -657,12 +714,18 @@ class GRAY_PanelHighlight
 		m_Right = part.Right;
 		m_Down = part.Down;
 		m_Part = part;
-		if (part.HasProfile())
+		m_Geometry = part.Solid;
+		if (part.HasProfile() || part.Solid)
 		{
 			if (!m_Silhouette)
 				m_Silhouette = Paint("0.63", true);
 			if (m_Silhouette)
-				m_Mesh = part.Surface(m_Fill, m_Silhouette);
+			{
+				if (part.HasProfile())
+					m_Mesh = part.Surface(m_Fill, m_Silhouette);
+				else
+					m_Mesh = part.Solid.Surface(m_Fill, m_Silhouette);
+			}
 		}
 		else if (part.Cap)
 		{

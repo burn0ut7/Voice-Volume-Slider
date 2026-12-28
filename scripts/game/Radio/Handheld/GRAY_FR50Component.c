@@ -344,20 +344,26 @@ class GRAY_FR50Component : GRAY_ChannelRadioComponent
 
 		GRAY_PanelControl mon = panel.Add(MON, GRAY_EPanelPart.KEY, "0.01612 0.05907 0.01880", "-0.004 0 0.00064", "0 -0.004 0.0002", 1, 0, "i_key_mon", 0.000672);
 		mon.Cap = GRAY_FR50Caps.Monitor();
+		mon.Cap.Sidewall("-0.00028 0 -0.00174");
 		mon.HeldWheel = m_Volume;
 		GRAY_PanelControl callKey = panel.Add(CALL, GRAY_EPanelPart.KEY, "0 0.06048 0.02019", "-0.0082 0 0", "0 -0.00345 0", 0.9, 0, "i_key_call", 0.000723);
 		callKey.Cap = GRAY_FR50Caps.Call();
+		callKey.Cap.Sidewall("0 0 -0.00193");
 		GRAY_PanelControl chan = panel.Add(CHAN, GRAY_EPanelPart.KEY, "-0.01612 0.05907 0.01880", "-0.004 0 -0.00064", "0 -0.004 0.0002", 1, 0, "i_key_chan", 0.000672);
 		chan.Cap = GRAY_FR50Caps.Channel();
+		chan.Cap.Sidewall("0.00028 0 -0.00174");
 		// Use the printed arrow centres for navigation and the pivot line for direction.
 		GRAY_PanelControl rocker = panel.Add(SCROLL, GRAY_EPanelPart.ROCKER, "-0.01593 0.081 0.01691",
 			"-0.003 0 -0.00077", "0.00324 -0.01280 0.00276", 0.79, 0, "i_scroll");
 		rocker.Cap = GRAY_FR50Caps.Up();
 		rocker.LowerCap = GRAY_FR50Caps.Down();
+		rocker.Cap.Sidewall("0.00046 -0.00026 -0.0018");
+		rocker.LowerCap.Sidewall("0.00046 -0.00026 -0.0018");
 		rocker.Rocker(-4);
 		rocker.Repeat = true;
 		GRAY_PanelControl talk = panel.Add(PTT, GRAY_EPanelPart.KEY, "0.02898 0.0704 0.00712", "-0.00222 0 0.00665", "0 -0.01545 0", 0.56, 1, "i_side_ptt", 0.000953);
 		talk.Cap = GRAY_FR50Caps.Talk();
+		talk.Cap.Sidewall("-0.0021 0 -0.0007");
 		panel.Navigation(chan, null, null);
 	}
 
