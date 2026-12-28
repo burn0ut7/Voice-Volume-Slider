@@ -75,7 +75,8 @@ modded enum SCR_DebugMenuID
 	GRAY_RADIO_SENDER,
 	GRAY_RADIO_CAUSE,
 	GRAY_RADIO_MARGIN,
-	GRAY_RADIO_COMPETITOR
+	GRAY_RADIO_COMPETITOR,
+	GRAY_RADIO_PROBE_AXES
 }
 
 // Local diagnostics. Only a manual listening test starts a separate sound.
@@ -83,7 +84,7 @@ class GRAY_RadioDiagnostics
 {
 	ref GRAY_RadioReadout Readout;
 	protected ref GRAY_RadioPath m_Path = new GRAY_RadioPath();
-	protected ref GRAY_RadioPlot m_Plot = new GRAY_RadioPlot();
+	protected ref GRAY_RayPlot m_Plot = new GRAY_RayPlot();
 	protected ref GRAY_RadioStudy m_Study = new GRAY_RadioStudy();
 	protected ref GRAY_RadioTraffic m_Traffic;
 	protected ref GRAY_RadioTrials m_Trials;
@@ -141,6 +142,13 @@ class GRAY_RadioDiagnostics
 
 	void ShowHardware(GRAY_RadioField field, float now, GRAY_RadioDuplex policy)
 	{
+		if (LiveRays())
+		{
+			GRAY_FieldLink carrier;
+			if (field)
+				carrier = field.Heard();
+			m_Plot.Rays(carrier, m_iPanel, now, field);
+		}
 		bool capture = !m_iMode && DiagMenu.GetBool(SCR_DebugMenuID.GRAY_RADIO_CAPTURE_PANEL);
 		if (capture)
 		{
@@ -192,18 +200,19 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MODEL, "", "Active model", menu, "Gameplay default,Single edge,Free space,Deygout,Bullington");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_MHZ, "", "Test MHz", menu, "Auto,32,38,46,46.2,54,68");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_BUDGET, "", "Signal scale", menu, "PRC-68 pair,Lab 82 dB,Lab 92 dB,Lab 102 dB,Legacy pair");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TX, "", "TX antenna (m)", menu, "1.5,0.5,3,10,30");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RX, "", "RX antenna (m)", menu, "1.5,0.5,3,10,30");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_TX, "", "TX antenna (m)", menu, "1.5,0.5,3,10,30,80,160");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RX, "", "RX antenna (m)", menu, "1.5,0.5,3,10,30,80,160");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DETAIL, "", "Terrain segments", menu, "128,64,256");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage,Reception,Listening test,Receiver lab,Signal lab,Realism");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PANEL, "", "Panel", menu, "Profile,Compact,Hidden,Models,Frequency sweep,Receiver,History,Coverage,Reception,Listening test,Receiver lab,Signal lab,Realism,Reflections,Scatter");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RADIUS, "", "Coverage radius (m)", menu, "1000,500,2000,5000");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception,Listening test,Receiver lab,Signal lab,Coverage");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_CSV, "", "CSV contents", menu, "Snapshot,Band sweep,History,Reception,Listening test,Receiver lab,Signal lab,Coverage,Reflections");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_SAVE, "", "Save CSV now", menu);
 		string real = "Realism";
 		DiagMenu.RegisterMenu(SCR_DebugMenuID.GRAY_RADIO_REAL, real, menu);
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE, "", "Signal flutter", real, "Server,Off,Full,Reduced");
 		DiagMenu.RegisterBool(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE, "", "Mountain bounces", real);
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE, "", "Aircraft ground bounce", real, "Server,Off,On");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE, "", "Ground reflection", real, "Server,Off,On");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_PROBE_AXES, "", "Ray probe whips", real, "Both upright,TX flat,RX flat,Both flat");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE, "", "Background noise", real, "On,Off");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_CURVE, "", "Earth curvature", real, "On,Off");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_REAL_WEATHER, "", "Weather", real, "On,Off");
@@ -255,7 +264,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_NOISE, "", "Noise floor (dBm)", conditions, "-110,-100,-90,-80,-122");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_RIVAL, "", "Rival at RX (dBm)", conditions, "None,-85,-70,-55,-40");
 		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DUPLEX, "", "Receiver PTT (bench)", conditions, "Idle,Keyed mission,Keyed half,Keyed full");
-		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DRAW, "", "World trace", menu, "Path and edges,Path only,Hidden,Horizons");
+		DiagMenu.RegisterItem(SCR_DebugMenuID.GRAY_RADIO_DRAW, "", "World trace", menu, "Path and edges,Path only,Hidden,Horizons,Reflected rays");
 		Defaults();
 	}
 
@@ -297,7 +306,8 @@ class GRAY_RadioDiagnostics
 			SCR_DebugMenuID.GRAY_RADIO_REAL_WEATHER,
 			SCR_DebugMenuID.GRAY_RADIO_REAL_STORM,
 			SCR_DebugMenuID.GRAY_RADIO_REAL_SKY,
-			SCR_DebugMenuID.GRAY_RADIO_REAL_CURVE
+			SCR_DebugMenuID.GRAY_RADIO_REAL_CURVE,
+			SCR_DebugMenuID.GRAY_RADIO_PROBE_AXES
 		};
 		foreach (int item : items)
 			DiagMenu.SetValue(item, 0);
@@ -321,6 +331,7 @@ class GRAY_RadioDiagnostics
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_WEATHER);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_CURVE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_NOISE);
+		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_PROBE_AXES);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_LOBE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_BOUNCE);
 		DiagMenu.Unregister(SCR_DebugMenuID.GRAY_RADIO_REAL_FADE);
@@ -517,15 +528,25 @@ class GRAY_RadioDiagnostics
 			if (!m_Study.Scanning || m_Study.Grid.Count() % 64 == 0)
 				Present();
 		}
-		if (m_bValid && m_iPanel == GRAY_RadioRealismProbe.PANEL)
+		bool rays = GRAY_RayPlot.RayPanel(m_iPanel);
+		if (m_bValid && (m_iPanel == GRAY_RadioRealismProbe.PANEL || rays) && !LiveRays())
 		{
 			if (!m_Real)
 				m_Real = new GRAY_RadioRealismProbe();
 			vector ear = m_vEnd;
 			if (!m_bHeld)
 				ear = body.GetOrigin();
-			if (m_Real.Update(body.GetWorld(), m_vStart, ear, m_Path, m_fMHz, now))
-				m_Plot.Realism(m_Real, m_sSource);
+			bool changed = m_Real.Update(body.GetWorld(), m_vStart, ear, m_Path, m_fMHz, now, rays);
+			if (rays)
+				m_Plot.Rays(m_Real.Link, m_iPanel, now);
+			else
+			{
+				if (changed)
+					m_Plot.Realism(m_Real, m_sSource);
+				GRAY_RadioBounce echo = m_Real.Link.Real.Echo;
+				if (echo && echo.Current && echo.Loss < GRAY_RadioBounce.NONE && DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_DRAW) != 2)
+					Shape.CreateSphere(0xFFFFDC71, ShapeFlags.ONCE | ShapeFlags.WIREFRAME | ShapeFlags.NOZBUFFER, echo.Best, 2);
+			}
 		}
 		else
 		{
@@ -533,6 +554,14 @@ class GRAY_RadioDiagnostics
 		}
 		if (m_bValid)
 			Draw(DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_DRAW));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The unheld auto-band view follows the actual selected receiver,
+	// including a predicted or speaker endpoint with no replicated body.
+	protected bool LiveRays()
+	{
+		return m_iMode == 2 && GRAY_RayPlot.RayPanel(m_iPanel) && !m_bHeld && DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MHZ) == 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -562,7 +591,7 @@ class GRAY_RadioDiagnostics
 	//------------------------------------------------------------------------------------------------
 	protected void Present()
 	{
-		if (m_iPanel == 8 || m_iPanel == GRAY_RadioRealismProbe.PANEL || IsTrial(m_iPanel))
+		if (m_iPanel == 8 || m_iPanel == GRAY_RadioRealismProbe.PANEL || GRAY_RayPlot.RayPanel(m_iPanel) || IsTrial(m_iPanel))
 			return;
 		m_Plot.Show(m_Path, m_sSource, m_Study, m_bHeld, m_iPanel, m_iLastMs);
 	}
@@ -692,8 +721,8 @@ class GRAY_RadioDiagnostics
 	//------------------------------------------------------------------------------------------------
 	protected static float Height(int preset)
 	{
-		float heights[5] = {1.5, 0.5, 3, 10, 30};
-		if (preset < 0 || preset >= 5)
+		float heights[7] = {1.5, 0.5, 3, 10, 30, 80, 160};
+		if (preset < 0 || preset >= 7)
 			return heights[0];
 		return heights[preset];
 	}
@@ -831,6 +860,12 @@ class GRAY_RadioDiagnostics
 			m_Study.ExportHistory(now);
 		if (save == 8 && panel != 7)
 			m_Study.ExportState = "Use coverage";
+		if (save == 9)
+		{
+			m_Study.ExportState = "Use ray panel";
+			if (GRAY_RayPlot.RayPanel(panel) && panel == m_iPanel)
+				m_Study.ExportState = m_Plot.SaveRays(now);
+		}
 		bool switched = panel != m_iPanel;
 		if (switched && m_Trials)
 		{
@@ -868,6 +903,14 @@ class GRAY_RadioDiagnostics
 		if (hold != m_bHeld || panel != m_iPanel)
 			m_bDirty = true;
 		m_iPanel = panel;
+		if (!hold && m_iMode == 2 && GRAY_RayPlot.RayPanel(panel) && DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_MHZ) == 0)
+		{
+			m_bHeld = false;
+			m_bValid = false;
+			m_bCallback = false;
+			FinishTraffic(body, now, "Live receiver", save, false);
+			return;
+		}
 		string reason;
 		if (!hold || !m_bValid)
 		{
@@ -994,6 +1037,10 @@ class GRAY_RadioDiagnostics
 	{
 		if (mode == 2)
 			return;
+		if (mode == GRAY_RayPlot.TRACE && GRAY_RayPlot.RayPanel(m_iPanel))
+			return;
+		if (mode == GRAY_RayPlot.TRACE)
+			mode = 1;
 		int color = GRAY_RadioPlot.CLOSED;
 		if (m_bOpen)
 			color = GRAY_RadioPlot.OPEN;

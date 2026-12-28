@@ -5,6 +5,9 @@ class GRAY_RadioPath
 	protected ref array<float> m_aResiduals = {};
 	protected vector m_vStart;
 	protected vector m_vEnd;
+	// Index and surface after each shoreline in the sampled profile. Dry and
+	// all-water profiles need no list or extra world query at the reflection.
+	protected ref array<int> m_aShore;
 	protected int m_iLimit;
 	protected float m_fDominant;
 	protected float m_fRelief;
@@ -203,6 +206,8 @@ class GRAY_RadioPath
 		m_fRxSea = 0;
 		m_fTxLake = 0;
 		m_fRxLake = 0;
+		if (m_aShore)
+			m_aShore.Clear();
 		int water, run;
 		float began;
 		vector at;
@@ -231,6 +236,10 @@ class GRAY_RadioPath
 			}
 			if (water != run)
 			{
+				if (!m_aShore)
+					m_aShore = {};
+				m_aShore.Insert(i);
+				m_aShore.Insert(water);
 				float edge = (i - 0.5) / Segments;
 				if (run)
 					Wet(run, began, edge);
@@ -247,6 +256,27 @@ class GRAY_RadioPath
 		HasCover = false;
 		if (UseSite)
 			SampleCover(world, span);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Match the half-cell boundary used by Wet. At a tie prefer the wetter
+	// material in either travel direction.
+	int SurfaceAt(float t)
+	{
+		int water = m_iTxWater;
+		if (!m_aShore)
+			return water;
+		float sample = t * Segments + 0.5;
+		for (int i = 0; i < m_aShore.Count(); i += 2)
+		{
+			float edge = m_aShore[i];
+			if (sample < edge)
+				break;
+			if (sample == edge)
+				return Math.Max(water, m_aShore[i + 1]);
+			water = m_aShore[i + 1];
+		}
+		return water;
 	}
 
 	//------------------------------------------------------------------------------------------------

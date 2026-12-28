@@ -18,6 +18,7 @@ class GRAY_RadioResponse
 	// Audition settings. Slot lengths follow the existing control clock.
 	static const int LOSS_SLOT = 2 * STEP;
 	static const float DIGITAL_KNEE = 0.50;
+	static const float DIGITAL_OPEN = 0.26;
 	static const float DIGITAL_FLOOR = 0.14;
 	static const float MAX_LOSS_RATE = 0.45;
 	static const float SOFT_GAIN = 0.32;
@@ -153,7 +154,7 @@ class GRAY_RadioResponse
 	float OpenAt()
 	{
 		if (Digital)
-			return 0.26;
+			return DIGITAL_OPEN;
 		if (Treatment)
 			return 0.045;
 		return 0.11;

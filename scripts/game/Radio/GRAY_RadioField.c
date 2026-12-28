@@ -81,6 +81,7 @@ class GRAY_FieldLink
 	float Share = 1;
 	float Last;
 	float Due;
+	float Surveyed;
 	// Noise in the receiver in ordinary countryside, in dBm.
 	float Base = -116;
 	// Gain of both antennas over the pair in the distance fit, in dB.
@@ -174,10 +175,11 @@ class GRAY_FieldLink
 		return 1.5;
 	}
 
-	void Measure(IEntity txBody, IEntity rxBody, int cover, float now, GRAY_HardwareHint hint = null)
+	void Measure(IEntity txBody, IEntity rxBody, int cover, float now, GRAY_HardwareHint hint = null, bool verify = false)
 	{
 		Remote = false;
 		SampleAge = 0;
+		Surveyed = now;
 		Measures++;
 		Due = now + REFRESH_MS;
 		Limit = 128;
@@ -250,7 +252,7 @@ class GRAY_FieldLink
 			cover = GRAY_RadioCover.OUTSIDE;
 			originCover = GRAY_RadioCover.OUTSIDE;
 		}
-		Evaluate(rxBody.GetWorld(), at, receiver, tx, rx, cover, RxRack, originCover);
+		Evaluate(rxBody.GetWorld(), at, receiver, tx, rx, cover, RxRack, originCover, verify);
 	}
 
 	// Isolate the link calculation so field trials can replay the same poses.
@@ -433,6 +435,43 @@ class GRAY_FieldLink
 	}
 }
 
+// Only the strongest two decodable powers are needed to find the best
+// competitor for any caller. An anonymous carrier can never own the dial.
+class GRAY_CarrierPair
+{
+	protected GRAY_FieldLink m_Strongest;
+	protected float m_fBest, m_fSecond;
+
+	//------------------------------------------------------------------------------------------------
+	void Reset()
+	{
+		m_Strongest = null;
+		m_fBest = -float.MAX;
+		m_fSecond = -float.MAX;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Offer(GRAY_FieldLink row, float level)
+	{
+		if (level > m_fBest)
+		{
+			m_fSecond = m_fBest;
+			m_fBest = level;
+			m_Strongest = row;
+		}
+		else if (level > m_fSecond)
+			m_fSecond = level;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float Other(GRAY_FieldLink row, float foreign)
+	{
+		if (m_Strongest == row)
+			return Math.Max(m_fSecond, foreign);
+		return Math.Max(m_fBest, foreign);
+	}
+}
+
 class GRAY_RadioField
 {
 	// Up to eight *new* paths in one frame, always stop after the first
@@ -489,6 +528,22 @@ class GRAY_RadioField
 	int Cover;
 	float Lead;
 	int Scans;
+	// One outstanding request for this receiver, not a queue per caller.
+	protected GRAY_FieldLink m_Verify;
+	protected ref GRAY_CarrierPair m_Projected;
+	protected ref GRAY_CarrierPair m_Confirmed;
+	protected bool m_bEarlyTurn;
+	protected bool m_bSpare;
+	protected int m_iSampleStart;
+#ifdef ENABLE_DIAG
+	int RayRequests;
+	int RayChecks;
+	int RayDeferred;
+	int RayExpired;
+	int RayCrossings;
+	int RaySamples;
+	int RayReused;
+#endif
 	int Fallback;
 	int Collisions;
 	bool Collision;
@@ -509,6 +564,7 @@ class GRAY_RadioField
 	// Open the radio untreated. Only for voices this field cannot judge.
 	void Clear()
 	{
+		m_Verify = null;
 		Tracking = false;
 		m_iChallenger = 0;
 		Held = false;
@@ -528,6 +584,7 @@ class GRAY_RadioField
 	// sees it, so an open bus would let the start and tail of a dead call through.
 	void Hush()
 	{
+		m_Verify = null;
 		Tracking = false;
 		m_bWired = false;
 		m_iChallenger = 0;
@@ -863,6 +920,8 @@ class GRAY_RadioField
 			m_Owner = null;
 		if (m_Timbre == entry)
 			m_Timbre = null;
+		if (m_Verify == entry)
+			m_Verify = null;
 		entry.Share = 1;
 		entry.Transmitter.Reset();
 		entry.Real.Reset();
@@ -923,7 +982,22 @@ class GRAY_RadioField
 	{
 		GRAY_HardwareHint hardware = HintFor(row, now);
 		if (now < row.Due && (!hardware || (hardware.Model == row.TxModel && hardware.Fit == row.TxFit && hardware.Rack == row.TxRack && row.Ready)))
+		{
+			// A silent PTT wakes this path only for a real relay event.
+			// Follow the same cached plane with no periodic relay task.
+			if (row.Ready && row.Real.Ground && row.Real.Ground.Fitted && body)
+			{
+				vector source, listener;
+				Antennas(row, GetGame().GetPlayerManager(), body.GetOrigin(), now, source, listener);
+				row.Real.Ground.Track(row.Path, source, listener);
+				float value;
+				if (GRAY_RadioRealism.GroundReflection())
+					value = row.Real.Ground.Value;
+				if (value != row.Real.Lobe)
+					row.Real.ApplyGround(row, value);
+			}
 			return;
+		}
 		row.Detail = PathDetail();
 		IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
 		if (GRAY_RadioRealism.Any())
@@ -936,8 +1010,10 @@ class GRAY_RadioField
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void MeasureLink(GRAY_FieldLink row, IEntity tx, IEntity body, GRAY_HardwareHint hardware, float now)
+	protected void MeasureLink(GRAY_FieldLink row, IEntity tx, IEntity body, GRAY_HardwareHint hardware, float now, bool verify = false)
 	{
+		if (row == m_Verify)
+			m_Verify = null;
 		row.TxModel = GRAY_RadioHardware.UNKNOWN;
 		row.TxRack = false;
 		row.TxFit = 0;
@@ -955,7 +1031,7 @@ class GRAY_RadioField
 			if (!m_SpeakerCover)
 				m_SpeakerCover = new GRAY_FieldCover();
 			int state = m_SpeakerCover.Sample(anchor, now, row.KHz * 0.001, row.RxRack);
-			row.Measure(tx, anchor, state, now, hardware);
+			row.Measure(tx, anchor, state, now, hardware, verify);
 			if (!row.RxRack)
 				row.RxMount = anchor;
 		}
@@ -964,7 +1040,7 @@ class GRAY_RadioField
 			// Evaluate the actual dial, even with a speaker or a second
 			// frequency at the head of the list.
 			Cover = m_Receiver.Sample(body, now, row.KHz * 0.001, row.RxRack);
-			row.Measure(tx, body, Cover, now, hardware);
+			row.Measure(tx, body, Cover, now, hardware, verify);
 		}
 		Scans += row.Reads - reads;
 	}
@@ -998,11 +1074,13 @@ class GRAY_RadioField
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool RefreshLink(GRAY_FieldLink row, IEntity body, float now)
+	protected bool RefreshLink(GRAY_FieldLink row, IEntity body, float now, bool verify = false)
 	{
 		IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
 		GRAY_HardwareHint hardware = HintFor(row, now);
-		if (now < row.Due)
+		if (verify && (!body || (!tx && !hardware)))
+			return false;
+		if (!verify && now < row.Due)
 		{
 			// Fast movers can spend the same early refresh budget on either side
 			// of body replication. A fresh body always supersedes the estimate.
@@ -1021,7 +1099,11 @@ class GRAY_RadioField
 			if (row.Ready && row.Remote == (tx == null) && vector.DistanceSq(origin, row.LastTx) < 36 && vector.DistanceSq(listener, row.LastRx) < 36)
 				return false;
 		}
-		MeasureLink(row, tx, body, hardware, now);
+		MeasureLink(row, tx, body, hardware, now, verify);
+#ifdef ENABLE_DIAG
+		if (verify)
+			RayChecks++;
+#endif
 		return true;
 	}
 
@@ -1075,6 +1157,7 @@ class GRAY_RadioField
 	//------------------------------------------------------------------------------------------------
 	protected void Sample(IEntity body, float now, int window = ROUTE_MS)
 	{
+		m_bSpare = false;
 		int detail = PathDetail();
 		float early = 125;
 		if (detail == 0)
@@ -1082,6 +1165,7 @@ class GRAY_RadioField
 		else if (detail == 2)
 			early = 100;
 		int started = System.GetTickCount();
+		m_iSampleStart = started;
 		if (m_bBacklog)
 		{
 			// The bus waits for its first complete capture. Until then, do
@@ -1104,9 +1188,37 @@ class GRAY_RadioField
 			step = Math.Max(step, now - m_Tick);
 		int turns = Math.Ceil(Meter.Active * (2 * step / GRAY_HardwareHint.HORIZON));
 		turns = Math.ClampInt(turns, 1, MAX_REFRESH);
+		bool bonus = Meter.Active > PRIORITY_LOAD;
+		// A deferred boundary may use the priority turn. With only one
+		// turn, never borrow consecutive turns from the ordinary cursor.
+		GRAY_FieldLink pending = m_Verify;
+		m_Verify = null;
+		bool previous = m_bEarlyTurn;
+		m_bEarlyTurn = false;
+		if (pending && (!previous || bonus || turns > 1) && pending.Ready && now - pending.Last < window
+			&& pending.Real.Ground && pending.Real.Ground.Projected && GRAY_RadioRealism.GroundReflection())
+		{
+			pending.Detail = detail;
+			if (RefreshLink(pending, body, now, true))
+			{
+				m_bEarlyTurn = true;
+				if (bonus)
+					bonus = false;
+				else
+					turns--;
+				if (turns == 0 || System.GetTickCount(started) > 0)
+					return;
+			}
+		}
+#ifdef ENABLE_DIAG
+		if (pending && !m_bEarlyTurn)
+			RayExpired++;
+#endif
 		int refreshed = RefreshPaths(body, now, window, detail, early, false, turns, started);
-		if (refreshed == turns && Meter.Active > PRIORITY_LOAD && System.GetTickCount(started) == 0)
-			RefreshPaths(body, now, window, detail, early, true, 1, started);
+		if (refreshed == turns && bonus && System.GetTickCount(started) == 0)
+			m_bSpare = RefreshPaths(body, now, window, detail, early, true, 1, started) == 0;
+		else
+			m_bSpare = refreshed < turns;
 	}
 
 	// Per-body RF rejection is meaningful only on this receiver, on this
@@ -1316,9 +1428,35 @@ class GRAY_RadioField
 #endif
 	}
 
-	// Runs every control tick, because a fast listener crosses a fade in a tenth of a second.
-	protected void Embellish(IEntity body, float now, int window = ROUTE_MS)
+	//------------------------------------------------------------------------------------------------
+	// Motion follows the same antenna anchors for voice and for an
+	// intermittent relay event, including seats and public speakers.
+	protected void Antennas(GRAY_FieldLink row, PlayerManager players, vector listener, float now, out vector tx, out vector rx)
 	{
+		tx = row.LastTx;
+		IEntity sender = players.GetPlayerControlledEntity(row.Sender);
+		if (sender && row.TxMount)
+			tx = row.TxMount.GetOrigin();
+		else if (sender)
+			tx = sender.GetOrigin();
+		else
+		{
+			GRAY_HardwareHint report = HintFor(row, now);
+			if (report)
+				tx = report.Motion(now);
+		}
+		rx = listener;
+		if (row.RxMount)
+			rx = row.RxMount.GetOrigin();
+		tx[1] = tx[1] + (row.Path.Source[1] - row.LastTx[1]);
+		rx[1] = rx[1] + (row.Path.Listener[1] - row.LastRx[1]);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Runs every control tick, because a fast listener crosses a fade in a tenth of a second.
+	protected bool Embellish(IEntity body, float now, int window = ROUTE_MS)
+	{
+		bool projected;
 		bool any = GRAY_RadioRealism.Any() && body;
 		PlayerManager players = GetGame().GetPlayerManager();
 		vector listener;
@@ -1347,32 +1485,226 @@ class GRAY_RadioField
 					row.Reception.Reset();
 				continue;
 			}
-			vector tx = row.LastTx;
-			IEntity sender = players.GetPlayerControlledEntity(row.Sender);
-			if (sender && row.TxMount)
-				tx = row.TxMount.GetOrigin();
-			else if (sender)
-				tx = sender.GetOrigin();
-			else
-			{
-				// Follow a sender with no body here between path updates, or its flutter would freeze.
-				GRAY_HardwareHint report = HintFor(row, now);
-				if (report)
-					tx = report.Motion(now);
-			}
-			vector rx = listener;
-			if (row.RxMount)
-				rx = row.RxMount.GetOrigin();
-			// Track the measured antenna offsets between terrain updates.
-			tx[1] = tx[1] + (row.Path.Source[1] - row.LastTx[1]);
-			rx[1] = rx[1] + (row.Path.Listener[1] - row.LastRx[1]);
+			vector tx, rx;
+			Antennas(row, players, listener, now, tx, rx);
 			if (any)
+			{
 				row.Real.Advance(world, row, tx, rx, false);
+				GRAY_GroundRay ground = row.Real.Ground;
+				if (ground && ground.Projected && ground.Value != ground.Confirmed && row.Surveyed < now)
+					projected = true;
+#ifdef ENABLE_DIAG
+				if (ground && ground.Fitted)
+				{
+					if (row.Surveyed == now)
+						RaySamples++;
+					else
+						RayReused++;
+				}
+#endif
+			}
 			row.Reception.Lead = GRAY_LinkReport.ALONE;
 			row.Reception.CarrierInterference = GRAY_LinkReport.ALONE;
 			row.Reception.Foreign = false;
 			row.Reception.Take(row, tx, rx, now);
 		}
+		return projected;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Compare the same contest twice, with and without this movement.
+	// Take both snapshots before refreshing either link. Two simultaneous
+	// small changes can reverse the winner even if neither could alone.
+	protected float Candidates(GRAY_FieldLink route, float now)
+	{
+		if (!m_Projected)
+		{
+			m_Projected = new GRAY_CarrierPair();
+			m_Confirmed = new GRAY_CarrierPair();
+		}
+		m_Projected.Reset();
+		m_Confirmed.Reset();
+		GRAY_FieldLink receiver;
+		foreach (GRAY_FieldLink row : Links)
+		{
+			if (!row.Ready || now - row.Last >= m_iVoiceWindow || row.Dial != route.Dial || row.KHz != route.KHz)
+				continue;
+			receiver = row;
+			float level = row.Reception.Signal;
+			m_Projected.Offer(row, level);
+			GRAY_GroundRay ray = row.Real.Ground;
+			if (ray && ray.Projected && ray.Value != ray.Confirmed && row.Surveyed < now)
+				level -= row.Real.ProjectionDelta(row);
+			m_Confirmed.Offer(row, level);
+		}
+		float foreign = -float.MAX;
+		if (m_aRivals.IsEmpty() || !receiver)
+			return foreign;
+		float local = GRAY_Antenna.Loss(0, receiver.TunedMHz) - receiver.RxLoss - receiver.RxBuilding;
+		foreach (GRAY_Rival item : m_aRivals)
+		{
+			if (item.Dial == route.Dial && item.KHz == route.KHz && now < item.Expires)
+				foreign = Math.Max(foreign, item.Dbm + local);
+		}
+		return foreign;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Estimate only the strongest interferer here. Final quality uses the
+	// normal receiver with all of the admitted powers.
+	protected static float DecodeAt(float gate, float lead)
+	{
+		float strength = GRAY_FieldLink.Fade(gate);
+		if (lead >= GRAY_RadioCapture.REJECTION_DB)
+			return strength;
+		return strength * Drown(lead);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// At a boundary compare with the last measured return, keeping the
+	// current noise, body, power and flutter. Uncertainty requests a look
+	// ahead only. It cannot open the receiver or change capture by itself.
+	protected int RayRisk(GRAY_FieldLink row, GRAY_GroundRay ray, float rival, float priorRival, bool tracking)
+	{
+		float delta = row.Real.ProjectionDelta(row);
+		float gate = row.ReceivedDbm + row.Real.Total - row.Squelch();
+		float lead = GRAY_LinkReport.ALONE;
+		float prior = GRAY_LinkReport.ALONE;
+		if (rival > -float.MAX)
+		{
+			lead = row.Reception.Signal - rival;
+			prior = row.Reception.Signal - delta - priorRival;
+		}
+		bool digital = row.DigitalVoice(m_bDefaultDigital);
+		float threshold;
+		bool above;
+		if (digital)
+		{
+			// A new digital owner starts with a closed decoder.
+			threshold = GRAY_RadioResponse.DIGITAL_OPEN;
+			if (m_On && m_Owner == row && Response.Digital && Response.Open)
+				threshold = GRAY_RadioResponse.DIGITAL_FLOOR;
+			above = DecodeAt(gate, lead) >= threshold;
+			if (above != (DecodeAt(gate - delta, prior) >= threshold))
+				return GRAY_GroundRay.GATE;
+		}
+		else
+		{
+			if (tracking)
+				gate += GRAY_RadioHardware.SquelchBand(row.RxModel);
+			if ((gate >= 0) != (gate - delta >= 0))
+				return GRAY_GroundRay.GATE;
+		}
+		float margin = Math.AbsFloat(gate);
+		if (rival > -float.MAX)
+		{
+			if ((lead >= 0) != (prior >= 0) || (lead > 0) != (prior > 0))
+				return GRAY_GroundRay.CAPTURE;
+			margin = Math.Min(margin, Math.AbsFloat(lead));
+			if (!digital && m_Timbre && Response.Open)
+			{
+				float ahead = Math.AbsFloat(lead);
+				float before = Math.AbsFloat(prior);
+				if ((ahead >= GRAY_RadioCapture.HOLD_DB) != (before >= GRAY_RadioCapture.HOLD_DB)
+					|| (ahead >= GRAY_RadioCapture.WINDOW_DB) != (before >= GRAY_RadioCapture.WINDOW_DB))
+					return GRAY_GroundRay.CAPTURE;
+			}
+		}
+		if (ray.LeftPatch())
+			return GRAY_GroundRay.PATCH;
+		int reason = GRAY_GroundRay.NEAR;
+		float width = GRAY_RadioCapture.HOLD_DB * 0.5;
+		if (ray.Leaving)
+		{
+			width = GRAY_RadioCapture.HOLD_DB;
+			reason = GRAY_GroundRay.PATCH;
+		}
+		else
+		{
+			if (!digital && margin >= width)
+				return 0;
+			width = Math.Min(width, ray.Uncertainty(row.Path));
+		}
+		if (!digital)
+		{
+			if (margin < width)
+				return reason;
+			return 0;
+		}
+		// Digital level is monotonic in wanted power. Probe just the edge
+		// toward the active decision. Power and lead change together.
+		if (width <= 0)
+			return 0;
+		if (Math.AbsFloat(lead) < width)
+			return reason;
+		if (above)
+			width = -width;
+		if (above != (DecodeAt(gate + width, lead + width) >= threshold))
+			return reason;
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Only entered for a moving, eligible reflected signal. Late requests
+	// get at most one reserved turn on the next control, after cold starts.
+	protected void VerifyRays(IEntity body, GRAY_FieldLink route, float now, bool interference)
+	{
+		bool contest = interference && (Meter.Active > 1 || !m_aRivals.IsEmpty());
+		float foreign = -float.MAX;
+		if (contest)
+			foreign = Candidates(route, now);
+		bool tracking = Tracking && m_On && m_Owner && !Response.Digital && Response.Chain == GRAY_RadioResponse.HARDWARE
+			&& m_Owner.Dial == route.Dial && m_Owner.KHz == route.KHz && now - m_Owner.Last < RELEASE_MS;
+		int priority;
+		foreach (GRAY_FieldLink row : Links)
+		{
+			GRAY_GroundRay ray = row.Real.Ground;
+			if (!row.Ready || !ray || !ray.Projected || ray.Value == ray.Confirmed || row.Surveyed >= now || now - row.Last >= m_iVoiceWindow)
+				continue;
+			float rival = -float.MAX;
+			float prior = -float.MAX;
+			if (contest)
+			{
+				rival = m_Projected.Other(row, foreign);
+				prior = m_Confirmed.Other(row, foreign);
+			}
+			int risk = RayRisk(row, ray, rival, prior, tracking);
+			if (!risk)
+				continue;
+#ifdef ENABLE_DIAG
+			RayRequests++;
+			if (risk >= GRAY_GroundRay.GATE)
+				RayCrossings++;
+#endif
+			if (risk > priority || (risk == priority && row.Surveyed < m_Verify.Surveyed))
+			{
+				m_Verify = row;
+				priority = risk;
+			}
+		}
+		if (!priority)
+			return;
+		// Leave both carriers at the same instant while a check waits.
+		// Rolling either one back to its surveyed power can erase a
+		// short opening or reverse a real capture. Track rejects motion
+		// outside the measured surface before these comparisons.
+		GRAY_FieldLink check = m_Verify;
+		if (m_bSpare && System.GetTickCount(m_iSampleStart) == 0 && RefreshLink(check, body, now, true))
+		{
+			if (check.Ready)
+			{
+				vector tx = check.Path.Source;
+				vector rx = check.Path.Listener;
+				check.Real.Advance(body.GetWorld(), check, tx, rx, false);
+				check.Reception.Take(check, tx, rx, now);
+			}
+			else
+				check.Reception.Reset();
+		}
+#ifdef ENABLE_DIAG
+		else
+			RayDeferred++;
+#endif
 	}
 
 	// Hold the current electronics through a near tie. Use actual power for
@@ -1459,6 +1791,7 @@ class GRAY_RadioField
 		}
 		if (!best || bypass)
 		{
+			m_Verify = null;
 			if (bypass)
 				Fallback++;
 			// Do not resume a long overlap using an expired position.
@@ -1493,9 +1826,11 @@ class GRAY_RadioField
 		else
 			GRAY_RadioPath.Bend = GRAY_RadioPath.ORDINARY;
 		Sample(body, now, m_iVoiceWindow);
-		Embellish(body, now, m_iVoiceWindow);
+		bool projected = Embellish(body, now, m_iVoiceWindow);
 		// Missing geometry has to get a chance to resolve on every eligible tick.
 		bool interference = GRAY_Features.Enabled(GRAY_Features.RADIO_INTERFERENCE);
+		if (projected)
+			VerifyRays(body, best, now, interference);
 		// Embellish just filled Reception for each active, ready link.
 		// Use its instantaneous signal here and in the capture sum.
 		float top = best.Reception.Signal;
@@ -1720,6 +2055,8 @@ class GRAY_RadioField
 			outFile.WriteLine(line + Response.Circuit.Values() + row.Reception.Values(row));
 		}
 		outFile.Close();
+		if (!GRAY_RayLog.Save(now, null, this))
+			GRAY_VoiceLog.Warn("field.rays", "Cannot open RadioReflectionsV2.csv");
 		if (Trace && !Trace.Save(now))
 			GRAY_VoiceLog.Warn("field.trace", "Cannot open RadioVoiceTraceV2.csv");
 	}

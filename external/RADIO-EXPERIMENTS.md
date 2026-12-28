@@ -2,6 +2,48 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Moving ground reflection
+
+**28 December 2026 · SliderDistance · Workbench Play.** The [new single ground return](RADIO-PHYSICS.md#ground-reflection-in-motion) replaces the 50 m cutoff in the [initial investigation](TERRAIN-REFLECTIONS.md). Server policy still defaults to ground reflection on. It applies to repeat paths of the same transmission. Other operators compete by power. Broad hillside searches stay in diagnostics.
+
+**Geometry and motion.** On in-game terrain, move simulated PRC-68 endpoints through 481 poses per path at 46 MHz, 25 ms apart. Compare the original calculation, a fresh fit every step, a 250 ms fit with moving phase, and the same cache with a spare early check whenever the production risk test asks. The last case isolates the reflection at a deliberately weak −1 dB margin before adding the return and 3 dB squelch hysteresis. Its gate agreed with fresh geometry at all 2,886 points, including four state changes. The small number of changes motivated a separate stress test. The fixed schedule used 49 profile reads per path. Extra checks restart the refresh interval.
+
+| Path | Largest old → fresh step, dB | Worst cache error before → after priority, dB | Reads with priority |
+| --- | ---: | ---: | ---: |
+| Airfield flyover | 7.207 → 0.086 | 0.054 → 0.054 | 49 |
+| Sea crossing | 4.395 → 0.335 | <0.001 → <0.001 | 49 |
+| Tight turn | 2.515 → 1.204 | 1.921 → 0.401 | 94 |
+| Ground control | 0 → 0 | 0 → 0 | 49 |
+| Oblique flight | 1.634 → 0.443 | 0.309 → 0.240 | 88 |
+| Sloping ground | 0.137 → 0.039 | 0.012 → 0.012 | 49 |
+
+At the original 50.75 → 49 m transition, the new step was 0.043 dB. Over water the return ranged from −10.57 to +4.57 dB. With actual simulated path losses and fading the five elevated routes all had at least 35.9 dB to spare and full quality. Even the water route stayed 42.5 dB above opening. A dip in the field need not produce an audible dropout. The ground control had a weak section with zero reflection contribution.
+
+**Receiver work.** Run the silent receiver with 1, 4, 16 and 48 synthetic sender reports on one 32 MHz dial. Compare ground reflection off/on/on/off and the reverse order, with 1,200 controls per setting per cell. Times are batch averages using the millisecond game timer. The test includes path updates, projection, verification and competition. It excludes rendering, audio, network traffic and the rest of the frame.
+
+| Scenario | 1 sender, ms off → on | 4 | 16 | 48 |
+| --- | ---: | ---: | ---: | ---: |
+| Moving on foot | 0.028 → 0.022 | 0.052 → 0.061 | 0.177 → 0.177 | 0.403 → 0.417 |
+| Stationary aloft | 0.014 → 0.023 | 0.028 → 0.039 | 0.080 → 0.085 | 0.193 → 0.219 |
+| Moving aloft at 70 m/s | 0.026 → 0.038 | 0.073 → 0.083 | 0.183 → 0.256 | 0.429 → 0.620 |
+| Moving near squelch | 0.029 → 0.034 | 0.076 → 0.111 | 0.178 → 0.282 | 0.446 → 0.650 |
+
+All 38,400 controls on the final receiver respected the refresh limits. The longest timed step registered 1 ms. With 48 moving airborne signals, enabling the return added 0.191 ms per 25 ms control on average. The four paired differences ranged from 0.154 to 0.229 ms. At 48 near-threshold signals the mean increase was 0.204 ms. There were 659 priority checks and 680 controls with a deferred request in 1,200 enabled controls. The oldest measured path reached 700 ms. Small time differences on ground links fall within repeat variation.
+
+An earlier 38,400-control run before the delayed-check and digital changes also stayed within budget. Moving aloft with 48 signals then cost 0.419 → 0.649 ms. Separate sessions can differ in CPU load and route. Do not attribute their timing difference to the scheduling change. On a separate clear 128-interval profile the fit took 38.3 µs, moving reprojection 1.61 µs and a stationary repeat 0.17 µs.
+
+**Accuracy when busy.** In an offline stress test, combine 75 additional flight paths on five terrain exports with ten clock offsets and five power offsets. Use dry signal variations from the Workbench flights and compare against fresh fits. With one spare verification, mean squelch disagreement fell from 176.6 to 5.1 ms per 12 s run. Mean disagreement on the stronger of two competing carriers fell from 242 to 63 ms. Across 1,803,750 paired observations, all remaining disagreements were at leads below 2 dB. This tests instantaneous power ordering. The shared FM tone can stay with its prior owner across a near tie.
+
+**When verification waits**, retain the current phase inside the fitted patch. Earlier tests rolled a predicted crossing back to the measured return. Forcing checks to wait until the next control produced 183 ms of mean gate disagreement and 265 ms of mean stronger-signal disagreement with that rollback. Continuing the projection reduced these to 93 and 144 ms. In the latter test, one choice differed at a lead of at least 2 dB and none at 6 dB. All times sum disagreement across a 12 s run.
+
+**A remaining failure near squelch.** With fixed dry margins, a 3 dB hold band and every early check forced one turn late, 52 of 15,820 trials disagreed with fresh geometry for over 500 ms. All 52 started 1 dB below opening before the return. The cached gate stayed closed in 46 and open in six. In the longest case the fresh signal cleared opening by 0.10 dB for one 25 ms step. The cached calculation missed it. Both then stayed inside the hold band, leaving the gates in different states for 6.05 s. These are synthetic receiver decisions. They do not estimate audible dropout rates. Compare pending requests, actual gate state and packet timing on weak moving calls under load.
+
+**Digital priority.** Replay the digital gate with a 100 ms closing delay on three sets of 75 routes. Use ten starting clocks and five margins per route. With a fixed rival at −2, +2 or +4 dB relative to opening, anticipating the decoder threshold instead of the carrier threshold reduced mean disagreement from 50.0 to 4.5 ms per 12 s run, with 3.4% more profile reads. Forcing a one-control delay gave 69.6 → 57.0 ms. With no rival the immediate check gave 37.4 → 6.2 ms with 7.9% fewer reads, but delayed checks gave 65.0 → 73.1 ms. This is a test of receiver decisions. It excludes codec sound, packets and competing refresh requests.
+
+**Independent checks.** Workbench passed 6,970 ray and panel checks, 37 interfering-path checks, 25 receiver boundary checks and 733 checks of two competing signals. In 108 flat-water cases at 32, 46 and 68 MHz, the delayed policy reproduced all 84 changes of leader and all 24 unchanged outcomes. Changing both probe whips through upright, crossed in either direction, horizontal and back reused a single profile. The two crossed cases recorded no coherent field. The [Reflections and Scatter panels](RADIO-PROPAGATION.md#inspect-a-reflection) and 50-column CSV were checked in Play. The live speech path still needs a moving two-client listen.
+
+An offline translation agreed with 2,034 analytic tilted-plane cases within 0.86 mm horizontally and 0.0032 dB. On 7,680 map pairs, reversing the link changed the term by less than 0.00005 dB. All 3,840 low controls stayed at zero. Repeating the [Nordic height sweep](TERRAIN-REFLECTIONS.md#a-real-vhf-height-sweep) with the implemented horizontal pattern reproduced stronger reception at 5 than at 10 m at all 51 frequencies. Height-centred RMS error was 3.99 dB at the estimated 60 m separation and 2.16 dB at 70 m. One directional antenna site at 138–148 MHz cannot establish absolute handheld or vehicle loss.
+
 ### Terrain reflections and phase
 
 **28 December 2026 · Slider 50468c0 · offline.** See the [methods, cases and next checks](TERRAIN-REFLECTIONS.md) and [ACRE2 comparison, row 04](ACRE2-COMPARISON.md#radio-propagation-and-movement). Gameplay and defaults are unchanged.

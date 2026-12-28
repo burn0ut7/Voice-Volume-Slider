@@ -3,6 +3,7 @@
 class GRAY_RivalPath
 {
 	protected static ref GRAY_FieldLink s_Link;
+	protected static ref GRAY_GroundRay s_Ray;
 	GRAY_RivalTask Pending;
 	protected vector m_vFrom, m_vTo;
 	protected float m_fTx, m_fRx, m_fBend;
@@ -11,6 +12,8 @@ class GRAY_RivalPath
 	protected float m_fUntil;
 	protected float m_fPower;
 	protected float m_fPattern;
+	protected float m_fReflection;
+	protected bool m_bReflect;
 
 	//------------------------------------------------------------------------------------------------
 	bool Matches(vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
@@ -19,7 +22,8 @@ class GRAY_RivalPath
 			&& m_fTx == tx && m_fRx == rx
 			&& vector.DistanceSq(a, m_vFrom) == 0 && vector.DistanceSq(b, m_vTo) == 0
 			&& m_iTerrain == GRAY_FieldLink.Model && m_iRubble == GRAY_RadioRubble.Version
-			&& m_bCurved == GRAY_RadioPath.Curved && m_fBend == GRAY_RadioPath.Bend;
+			&& m_bCurved == GRAY_RadioPath.Curved && m_fBend == GRAY_RadioPath.Bend
+			&& m_bReflect == GRAY_RadioRealism.GroundReflection();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -27,9 +31,12 @@ class GRAY_RivalPath
 	{
 		// Share the path between receivers. Their antenna orientation can
 		// change without a new terrain read or a change to the wire format.
+		float power = m_fPower;
 		if (receiverFlat)
-			return m_fPower + m_fPattern - GRAY_Antenna.PairPattern(m_iFit < 0, true, 0, m_iFreq * 0.001);
-		return m_fPower;
+			power += m_fPattern - GRAY_Antenna.PairPattern(m_iFit < 0, true, 0, m_iFreq * 0.001);
+		if (receiverFlat == (m_iFit < 0))
+			power += m_fReflection;
+		return power;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -53,6 +60,17 @@ class GRAY_RivalPath
 			return s_Link.ReceivedDbm;
 		m_fPower = s_Link.ReceivedDbm;
 		m_fPattern = s_Link.ElevationLoss;
+		// Only a co-polar pair has a coherent return. Cache that one
+		// scalar beside the dry power. Never send geometry or a phase.
+		m_bReflect = GRAY_RadioRealism.GroundReflection();
+		m_fReflection = 0;
+		if (m_bReflect && s_Link.Path.IsClear())
+		{
+			if (!s_Ray)
+				s_Ray = new GRAY_GroundRay();
+			s_Ray.Solve(s_Link.Path, fit < 0, fit < 0);
+			m_fReflection = s_Ray.Value;
+		}
 		// A provisional path still needs the current transmitter axis and
 		// frequency. Only a finished path gets a positive cache lifetime.
 		m_iFit = fit;

@@ -2,6 +2,8 @@
 
 **28 December 2026 · Investigation 04 · [Slider 50468c0](https://github.com/burn0ut7/Voice-Volume-Slider/tree/50468c0c90d145c147433e836dd4f0daa19d293c)**
 
+**Follow-up** — The [moving ground return](RADIO-PHYSICS.md#ground-reflection-in-motion) has since been implemented. See the [Workbench results and limits](RADIO-EXPERIMENTS.md#moving-ground-reflection) and [ray panel guide](RADIO-PROPAGATION.md#inspect-a-reflection). “Current” below refers to the original comparison build.
+
 **Recommendation — improve the first return.** Keep the existing ground reflection and movement-dependent fading enabled. Leave the wide mountain search in diagnostics. The strongest case for more work is a moving, elevated link over a smooth surface. On dry handheld paths the first priorities are still antenna height, diffraction and cover.
 
 No production script, radio setting, network message or sound changed in this investigation. The numerical prototypes ran outside the addon. The results below separate archived Workbench samples, offline calculations, an independent antenna experiment and open questions.

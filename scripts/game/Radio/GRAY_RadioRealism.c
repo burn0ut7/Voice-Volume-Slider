@@ -25,6 +25,15 @@ class GRAY_RadioBounce
 	bool Running;
 	bool Current;
 	protected float m_fBestPower;
+#ifdef ENABLE_DIAG
+	// Keep the three largest power contributions only for a diagnostic
+	// drawing. Never feed a guessed hillside phase to the receiver.
+	static const int DETAILS = 3;
+	float Peaks[DETAILS];
+	vector Sites[DETAILS];
+	protected float m_fTop[DETAILS];
+	protected vector m_vTop[DETAILS];
+#endif
 	protected vector m_vBest;
 	protected float m_fSum;
 	// First and second power-weighted moments of excess path length, metres.
@@ -125,6 +134,10 @@ class GRAY_RadioBounce
 		m_iSlopes = 0;
 		m_fWoods = 0;
 		m_fBestPower = 0;
+#ifdef ENABLE_DIAG
+		for (int i = 0; i < DETAILS; i++)
+			m_fTop[i] = 0;
+#endif
 		Running = true;
 		m_fSea = -float.MAX;
 		if (world.IsOcean())
@@ -148,8 +161,37 @@ class GRAY_RadioBounce
 		Woods = m_fWoods / Math.Max(1, m_iSlopes);
 		if (m_fSum <= 0)
 			return;
+#ifdef ENABLE_DIAG
+		for (int i = 0; i < DETAILS; i++)
+		{
+			Peaks[i] = m_fTop[i] / m_fSum;
+			Sites[i] = m_vTop[i];
+		}
+#endif
 		Loss = GRAY_RadioHardware.PAIR_LOSS - 10 * Math.Log10(m_fSum) - 10 * Math.Log10(m_fWave * m_fWave / (32 * Math.PI * Math.PI * Math.PI));
 	}
+
+#ifdef ENABLE_DIAG
+	//------------------------------------------------------------------------------------------------
+	protected void Rank(float power, vector point)
+	{
+		int slot = DETAILS - 1;
+		while (slot > 0 && power > m_fTop[slot - 1])
+		{
+			m_fTop[slot] = m_fTop[slot - 1];
+			m_vTop[slot] = m_vTop[slot - 1];
+			slot--;
+		}
+		m_fTop[slot] = power;
+		m_vTop[slot] = point;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float ExcessAt(int index)
+	{
+		return Math.Max(0, vector.Distance(Sites[index], m_vA) + vector.Distance(Sites[index], m_vB) - m_fDirect);
+	}
+#endif
 
 	//------------------------------------------------------------------------------------------------
 	// RMS delay spread of the direct ray and the resolved terrain returns only.
@@ -176,7 +218,13 @@ class GRAY_RadioBounce
 		float s = Math.Sin(phase);
 		float x = 1 + real * c + imaginary * s;
 		float y = imaginary * c - real * s;
-		return x * x + y * y;
+		float power = x * x + y * y;
+		// A vertical whip has cos^2(elevation) power in this leg.
+		// A horizontal whip has no recorded azimuth. Use broadside
+		// here as for HH on the direct and specular paths.
+		if (!horizontal)
+			power *= Math.Max(0, 1 - sine * sine);
+		return power;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -257,6 +305,10 @@ class GRAY_RadioBounce
 			float two = Launch(sineB, m_fWave, m_fHeightB, m_iWaterB, m_bFlatB);
 			float area = r * RING * Math.PI2 / BEARINGS * size;
 			float power = give * area * lit * seenBy * one * two / (near * near * far * far);
+#ifdef ENABLE_DIAG
+			if (power > m_fTop[DETAILS - 1])
+				Rank(power, Vector(x, y, z));
+#endif
 			m_fSum += power;
 			float extra = Math.Max(0, near + far - m_fDirect);
 			m_fFirst += power * extra;
@@ -334,8 +386,12 @@ class GRAY_RadioRealism
 	protected static ref array<float> s_aWave;
 	protected vector m_vFadeTx, m_vFadeRx;
 	protected float m_fFadeMHz, m_fFadeSteady;
+#ifdef ENABLE_DIAG
+	float FittedAt;
+#endif
 	protected bool m_bGroundReady;
-	protected bool m_bGroundHorizontal;
+	protected bool m_bTxFlat, m_bRxFlat;
+	ref GRAY_GroundRay Ground;
 
 	//------------------------------------------------------------------------------------------------
 	static bool FullFlutter()
@@ -384,8 +440,8 @@ class GRAY_RadioRealism
 #endif
 
 	//------------------------------------------------------------------------------------------------
-	// The reflected ray uses the tuned terrain profile. It stays fixed
-	// between path updates even as the much faster diffuse fade changes.
+	// Only the plane is fixed between terrain updates. The reflected
+	// voltage follows the antenna positions on the voice control clock.
 	void InvalidateGround()
 	{
 		m_bGroundReady = false;
@@ -395,6 +451,7 @@ class GRAY_RadioRealism
 	void Reset()
 	{
 		InvalidateGround();
+		Ground = null;
 		RawFade = 0;
 		Fade = 0;
 		Bounce = 0;
@@ -426,17 +483,33 @@ class GRAY_RadioRealism
 		Air = 0;
 		Static = 0;
 		bool reflection = GroundReflection();
-		bool horizontal = link.TxFit < 0 && link.RxFit < 0;
 		if (!reflection && !everything)
 		{
 			Lobe = 0;
+			Ground = null;
 			InvalidateGround();
 		}
-		else if (!m_bGroundReady || horizontal != m_bGroundHorizontal)
+		else
 		{
-			Lobe = LobeOf(world, link.Path, horizontal);
-			m_bGroundHorizontal = horizontal;
-			m_bGroundReady = true;
+			if (!m_bGroundReady || m_bTxFlat != (link.TxFit < 0) || m_bRxFlat != (link.RxFit < 0))
+			{
+				m_bTxFlat = link.TxFit < 0;
+				m_bRxFlat = link.RxFit < 0;
+				if (!Ground && (everything || link.Path.IsClear()))
+					Ground = new GRAY_GroundRay();
+				if (Ground)
+					Ground.Solve(link.Path, m_bTxFlat, m_bRxFlat);
+#ifdef ENABLE_DIAG
+				FittedAt = link.Surveyed;
+#endif
+				m_bGroundReady = true;
+			}
+			Lobe = 0;
+			if (Ground)
+			{
+				Ground.Track(link.Path, tx, rx);
+				Lobe = Ground.Value;
+			}
 		}
 		if (GRAY_RadioSky.Weather || everything)
 			Air = link.Path.Soak(mhz, GRAY_RadioSky.Wet);
@@ -535,6 +608,51 @@ class GRAY_RadioRealism
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Preserve the independent power of the optional hillside returns
+	// when the direct-plus-ground level changes under them.
+	protected float BounceAt(float value)
+	{
+		if (!Bounces || Bounce <= 0)
+			return Bounce;
+		float extra = Math.Pow(10, Bounce * 0.1) - 1;
+		return 10 * Math.Log10(1 + extra * Math.Pow(10, (Lobe - value) * 0.1));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Relative to the confirmed ground return at the same instant. In
+	// reduced flutter mode the fade itself depends on the gate margin.
+	float ProjectionDelta(GRAY_FieldLink link)
+	{
+		float change = Lobe - Ground.Confirmed;
+		if (Bounces)
+			change += Bounce - BounceAt(Ground.Confirmed);
+		if (!Fading || FullFlutter() || RawFade == 0)
+			return change;
+		float dry = link.ReceivedDbm + Total - Fade - change - link.Squelch();
+		return change + Fade - AppliedFade(RawFade, dry);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A background relay can move on a silent push-to-talk. Refresh
+	// just the ground term and the effects that depend on it when
+	// an event arrives between measurements.
+	void ApplyGround(GRAY_FieldLink link, float value)
+	{
+		float change = value - Lobe;
+		if (Bounces)
+		{
+			float next = BounceAt(value);
+			change += next - Bounce;
+			Bounce = next;
+		}
+		Lobe = value;
+		Power += change;
+		Total += change - Fade;
+		Fade = AppliedFade(RawFade, link.ReceivedDbm + Total - link.Squelch());
+		Total += Fade;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Reduced mode preserves the locations and signs of fades. Within 1 dB
 	// of squelch it spends at most half the remaining margin on either side.
 	static float AppliedFade(float raw, float margin)
@@ -630,96 +748,28 @@ class GRAY_RadioRealism
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Two waves reach a high antenna, one straight and one off the ground or water below. They
-	// add and cancel in bands. Low antennas stay under the first band, which the terrain model covers.
-	static float LobeOf(BaseWorld world, GRAY_RadioPath path, bool horizontal = false)
+#ifdef ENABLE_DIAG
+	// The diffuse model has no fitted impact points. Expose its actual
+	// directions as phase relative to its own steady wave, on demand.
+	float ScatterAngle(int index)
 	{
-		float span = path.Step * path.Segments;
-		if (span < 50 || !path.IsClear())
+		if (!s_aWave || m_fFadeMHz <= 0 || index < 0 || index >= 2 * PAIRS)
 			return 0;
-		int n = path.Segments;
-		float low, slope, spread;
-		float t = 0.5;
-		float up, down;
-		for (int pass = 0; pass < 3; pass++)
-		{
-			int middle = Math.Round(t * n);
-			int half = Math.Max(5, n / 12);
-			int first = Math.Max(0, middle - half);
-			int last = Math.Min(n, middle + half);
-			Fit(path, first, last, low, slope, spread);
-			up = path.Source[1] - low;
-			down = path.Listener[1] - low - slope * n;
-			if (up <= 0 || down <= 0)
-				return 0;
-			t = up / (up + down);
-		}
-		float wave = path.Wavelength;
-		float straight = Math.Sqrt(span * span + (up - down) * (up - down));
-		float folded = Math.Sqrt(span * span + (up + down) * (up + down));
-		float turn = Math.PI2 * 4 * up * down / ((straight + folded) * wave);
-		// Below here the terrain model already holds the ground wave.
-		float weight = Math.Clamp(turn * 3 / Math.PI - 1, 0, 1);
-		if (weight <= 0)
-			return 0;
-		float foot = t * n;
-		float bounce = low + slope * foot;
-		for (int i = 1; i < n; i++)
-		{
-			// Comparing an int with a float would drop the float's fraction.
-			float along = i;
-			float ray;
-			if (along < foot)
-				ray = Math.Lerp(path.Source[1], bounce, along / foot);
-			else
-				ray = Math.Lerp(bounce, path.Listener[1], (along - foot) / (n - foot));
-			if (path.Level(i) > ray + 2 * spread + 1)
-				return 0;
-		}
-		float sine = Math.Min(1, (up + down) / folded);
-		vector at = path.Point(Math.Round(t * n));
-		int water;
-		GRAY_RadioPath.Surface(world, at[0], at[2], water);
-		float real, imaginary;
-		Mirror(sine, wave, water, real, imaginary, horizontal);
-		// Rough ground and woods scatter the second wave.
-		float rough = Math.PI2 / wave * spread * sine;
-		float keep = Math.Pow(2.7182818, -2 * rough * rough) * (1 - path.ForestAt(t));
-		float c = Math.Cos(turn) * keep;
-		float s = -Math.Sin(turn) * keep;
-		float x = 1 + real * c - imaginary * s;
-		float y = real * s + imaginary * c;
-		return weight * Math.Max(-25, 10 * Math.Log10(Math.Max(x * x + y * y, 0.00001)));
+		int start = (index / 2) * 5;
+		int a = start + (index % 2) * 2;
+		int b = 2 * start + 2 - a;
+		float k = Math.PI2 * m_fFadeMHz / GRAY_LinkReport.LIGHT;
+		float first = m_vFadeRx[0] * s_aWave[a] + m_vFadeRx[2] * s_aWave[a + 1];
+		float last = m_vFadeTx[0] * s_aWave[b] + m_vFadeTx[2] * s_aWave[b + 1];
+		float phase = k * (first + last + s_aWave[start + 4]);
+		float direct = -k * vector.Distance(m_vFadeTx, m_vFadeRx);
+		float x = Math.Cos(phase) * Math.Cos(direct) + Math.Sin(phase) * Math.Sin(direct);
+		float y = Math.Sin(phase) * Math.Cos(direct) - Math.Cos(phase) * Math.Sin(direct);
+		return Math.Atan2(y, x) * Math.RAD2DEG;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Straight line through part of the profile, by index, and the spread around it.
-	protected static void Fit(GRAY_RadioPath path, int first, int last, out float low, out float slope, out float spread)
-	{
-		int count = last - first + 1;
-		float middle = (first + last) * 0.5;
-		float mean, lean, weight;
-		for (int i = first; i <= last; i++)
-		{
-			mean += path.Level(i);
-			lean += (i - middle) * path.Level(i);
-			weight += (i - middle) * (i - middle);
-		}
-		mean /= count;
-		slope = 0;
-		if (weight > 0)
-			slope = lean / weight;
-		low = mean - slope * middle;
-		float square;
-		for (int i = first; i <= last; i++)
-		{
-			float off = path.Level(i) - low - slope * i;
-			square += off * off;
-		}
-		spread = Math.Sqrt(square / count);
-	}
-
-	//------------------------------------------------------------------------------------------------
+#endif
 	// Fresnel reflection by land, sea or fresh water. Vertical by default.
 	static void Mirror(float sine, float wave, int water, out float real, out float imaginary, bool horizontal = false)
 	{
@@ -844,6 +894,7 @@ class GRAY_RadioRealismProbe
 	int Samples;
 	protected float m_fNext;
 	protected float m_fMeasure;
+	protected int m_iAxes;
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_RadioRealismProbe()
@@ -869,7 +920,7 @@ class GRAY_RadioRealismProbe
 
 	//------------------------------------------------------------------------------------------------
 	// Antenna heights follow the panel's own path. True when there is something new to draw.
-	bool Update(BaseWorld world, vector tx, vector rx, GRAY_RadioPath panel, float mhz, float now)
+	bool Update(BaseWorld world, vector tx, vector rx, GRAY_RadioPath panel, float mhz, float now, bool groundOnly = false)
 	{
 		if (now < m_fNext)
 			return false;
@@ -877,6 +928,20 @@ class GRAY_RadioRealismProbe
 		GRAY_RadioRealism.Switches();
 		GRAY_RadioSky.Update(world, rx);
 		tx[1] = panel.Source[1];
+		// The ray pages own this comparison. Preserve the issued aerial
+		// and output, and never write the real dial or a live field link.
+		int axes;
+		if (groundOnly)
+			axes = DiagMenu.GetValue(SCR_DebugMenuID.GRAY_RADIO_PROBE_AXES);
+		if (axes != m_iAxes)
+		{
+			int fit = GRAY_RadioKit.Pack(GRAY_RadioKit.Power(0, Link.TxModel), GRAY_RadioKit.Aerial(0, Link.TxModel, false));
+			Link.TxFit = GRAY_RadioKit.Lay(fit, (axes & 1) != 0);
+			Link.RxFit = GRAY_RadioKit.Lay(fit, (axes & 2) != 0);
+			m_iAxes = axes;
+			Samples = 0;
+			m_fMeasure = 0;
+		}
 		int khz = Math.Round(mhz * 1000);
 		if (now >= m_fMeasure || Link.KHz != khz)
 		{
@@ -884,30 +949,32 @@ class GRAY_RadioRealismProbe
 			if (Link.KHz != khz)
 				Samples = 0;
 			Link.KHz = khz;
+			Link.Surveyed = now;
+			Link.Limit = GRAY_RadioDiagnostics.Limit();
 			Link.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, false);
-			// The same link on a flat or curved Earth, whichever is not in use.
-			Other.KHz = Link.KHz;
-			bool curved = GRAY_RadioPath.Curved;
-			GRAY_RadioPath.Curved = !curved;
-			Other.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, false);
-			GRAY_RadioPath.Curved = curved;
-			Curvature = Link.ReceivedDbm - Other.ReceivedDbm;
-			if (!curved)
-				Curvature = -Curvature;
+			if (!groundOnly)
+				CompareEarth(world, tx, rx);
 		}
 		rx[1] = rx[1] + GRAY_RadioDiagnostics.RxHeight();
-		Link.Real.Advance(world, Link, tx, rx, true, 16);
+		Link.Real.Advance(world, Link, tx, rx, !groundOnly, 16);
 		Link.Reception.Take(Link, tx, rx, now);
 		Record();
-		if (Link.Real.Echo && Link.Real.Bounce > 0.5)
-		{
-			vector line[3];
-			line[0] = Link.Path.Source;
-			line[1] = Link.Real.Echo.Best;
-			line[2] = Link.Path.Listener;
-			Shape.CreateLines(GRAY_RadioPlot.BLUE, ShapeFlags.ONCE | ShapeFlags.NOZBUFFER, line, 3);
-		}
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CompareEarth(BaseWorld world, vector tx, vector rx)
+	{
+		Other.Limit = Link.Limit;
+		// The same link on a flat or curved Earth, whichever is not in use.
+		Other.KHz = Link.KHz;
+		bool curved = GRAY_RadioPath.Curved;
+		GRAY_RadioPath.Curved = !curved;
+		Other.Evaluate(world, tx, rx, 0, GRAY_RadioDiagnostics.RxHeight(), 0, false);
+		GRAY_RadioPath.Curved = curved;
+		Curvature = Link.ReceivedDbm - Other.ReceivedDbm;
+		if (!curved)
+			Curvature = -Curvature;
 	}
 }
 #endif

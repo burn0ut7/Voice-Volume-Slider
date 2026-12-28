@@ -273,6 +273,12 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Split the 12 dB direct-to-scatter ratio once, for both direct and
+	// reflected elevation patterns. Only the directed fields can cancel.
+	static const float SCATTER_POWER = 0.059351;
+	static const float DIRECT_POWER = 1 - SCATTER_POWER;
+
+	//------------------------------------------------------------------------------------------------
 	// Two vertical short dipoles give cos^4(elevation) in power. Leave a
 	// diffuse component (12 dB direct to scattered power) to soften the
 	// overhead null. This is a direct-ray term, never a receiver noise loss.
@@ -298,7 +304,7 @@ class GRAY_Antenna
 			weight *= Blend((span - 2) * 0.125);
 		float sine = rise / span;
 		float transverse = 1 - sine * sine;
-		return -10 * weight * Math.Log10(0.059351 + 0.940649 * transverse * transverse);
+		return -10 * weight * Math.Log10(SCATTER_POWER + DIRECT_POWER * transverse * transverse);
 	}
 
 	//------------------------------------------------------------------------------------------------

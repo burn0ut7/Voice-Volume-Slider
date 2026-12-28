@@ -429,9 +429,24 @@ The host selects the depth with `RealisticRadioFading`. In **GameCode → Radio 
 
 In **Panel → Realism**, the first amount is the applied change. **Raw** precedes compression and **K** is the steady-to-scattered power ratio in dB. Red marks the opening threshold. The grey line below marks the FM hold limit. **ACQUIRE** means sufficient carrier power to open squelch. **HOLD BAND** requires a previously open call. **BELOW** means the signal is out of that band. This PRC-68 probe shows thresholds, so inspect **Live hardware** to confirm what an actual listener decoded. The footer shows hull policy, FM holding band and effective off-channel crowding.
 
-**Aircraft ground bounce** also starts on **Server**. With `RadioGroundReflection` on, clear elevated links include a reflected ray whose phase depends on the path, surface and wavelength. Low links keep the normal ground model. Retuning, changing the path or changing the reflecting polarization refreshes the result. Workbench can force the contribution off or on. Mountain bounces remain a separate [experimental search](RADIO-EXPERIMENTS.md#cost-of-optional-reflections).
+**Ground reflection** starts on **Server**. With `RadioGroundReflection` on, a clear elevated path can have [one coherent ground return](RADIO-PHYSICS.md#ground-reflection-in-motion). Low links retain the ordinary ground model. The return changes with motion even between terrain samples. Workbench can force the contribution off or on. Mountain bounces remain a separate [experimental search](RADIO-EXPERIMENTS.md#cost-of-optional-reflections).
 
 To listen, choose **Panel → Signal lab** and **Preview input → Driving behind a hill**. Select **Play signal** once per mode. It uses a PRC-68 at 46 MHz, 3 dB above squelch before flutter. See [comparisons and limits](RADIO-EXPERIMENTS.md#flutter-depth-and-speech-quality).
+
+### Inspect a reflection
+
+Open **GameCode → Radio propagation** in a diagnostic build. Start with **Panel → Reflections**.
+
+| Question | Controls and readings |
+| --- | --- |
+| What reached my receiver? | Use **Source → Last receive**, **Test MHz → Auto** and **Hold path** off. **LIVE** follows the selected carrier while it has a usable path. Watch **Predicted**, **Applied**, **Open margin** and **Lead** as either endpoint moves. The panel waits when there is no measured carrier. |
+| Can I reproduce a dip alone? | Use **Source → Look ahead**, **Look ahead → 500 m**, **Test MHz → 46**, and both antenna heights at 80 m over open terrain. Stop turning, enable **Hold path**, then vary either height. Look for a sign change in the cross term. **PROBE** uses PRC-68s. **Realism → Ray probe whips** changes their orientation on the two ray panels only. |
+| Where did the ray go? | Set **World trace → Reflected rays**. Blue connects the terminals. The bent path meets the surface at the reflection marker. The gold line is the surface normal. The grey line spans the fit. The RX height plot covers one wavelength either side of the current height. Red squares and world markers identify opposing phases. A nearby cancellation can still leave plenty of signal. Gaps indicate unsupported heights. |
+| How much comes from other directions? | **Panel → Scatter** shows twelve simulated waves relative to their steady component. Bars show the in-phase component. There are no terrain coordinates for those waves. Enable **Realism → Mountain bounces** only for a deliberate search. Hold still and match R1–R3 to the coloured paths. Each percentage is a share of total hillside power. Travel lag omits unknown surface phase. |
+
+**Save a sample** with **CSV contents → Reflections** and **Save CSV now** on either ray panel. **Save gameplay CSV** also appends recent measured links to `$profile:RadioReflectionsV2.csv`. Each row contains the surface, footprint, field components, phase, nearest 180° crossing, applied level and reason. Blank geometry means no usable fit. A blank phase means no coherent contribution. Receiver counters repeat across rows in one save. Compare changes between snapshots instead of summing across senders.
+
+**Checks** counts fresh priority measurements. **Deferred** counts control ticks with a request still waiting. **Reused** counts fitted links updated without a new endpoint measurement. In the CSV, `requests` counts individual candidates, including ones resolved on that tick. The subset `crossings` counts predicted squelch and capture boundary changes. A prediction can repeat across ticks. `expired` counts pending turns that lost eligibility or priority. `reads` counts full terrain profiles on the link. `receiver_ms` includes the entire receiver. Turn **Mountain bounces** off, set **Ground reflection → Server**, **World trace → Hidden** and **Source → Off** when finished.
 
 ### Signal readout
 

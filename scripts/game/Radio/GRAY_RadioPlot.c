@@ -658,7 +658,7 @@ class GRAY_RadioPlot
 		if (real.Echo && real.Echo.Current)
 			note = string.Format("%1 slopes", real.Echo.Slopes);
 		Effect(122, "Mountain bounces", GRAY_RadioRealism.Bounces, DB(real.Bounce), note);
-		Effect(146, "Aircraft ground bounce", GRAY_RadioRealism.GroundReflection(), DB(real.Lobe), string.Format("TX %1 RX %2 m", Math.Round(link.TxAGL), Math.Round(link.RxAGL)));
+		Effect(146, "Ground reflection", GRAY_RadioRealism.GroundReflection(), DB(real.Lobe), string.Format("TX %1 RX %2 m", Math.Round(link.TxAGL), Math.Round(link.RxAGL)));
 		Effect(170, "Background noise", GRAY_RadioRealism.Noises, DB(-real.Noise), "Town " + real.Town.ToString(-1, 2));
 		float bulge = link.Path.Bulge * link.Path.Segments * link.Path.Segments * 0.25;
 		Effect(194, "Earth curvature", GRAY_RadioPath.Curved, DB(probe.Curvature), "Bulge " + bulge.ToString(-1, 2) + " m, air x" + GRAY_RadioPath.Bend.ToString(-1, 2));
