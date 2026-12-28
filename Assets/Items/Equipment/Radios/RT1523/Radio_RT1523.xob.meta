@@ -1,0 +1,59 @@
+MetaFileClass {
+ Name "{AA10DBBF257CD5BE}Assets/Items/Equipment/Radios/RT1523/Radio_RT1523.xob"
+ Configurations {
+  FBXResourceClass PC {
+   ExportSkinning 1
+   MaterialAssigns {
+    MaterialAssignClass "{A064A40862A94098}" {
+     SourceMaterial "RT1523"
+     AssignedMaterial "{A064A40862A94098}Assets/Items/Equipment/Radios/RT1523/Data/RT1523.emat"
+    }
+    MaterialAssignClass "{B1DEB9A121890C83}" {
+     SourceMaterial "LCD1523"
+     AssignedMaterial "{B1DEB9A121890C83}Assets/Items/Equipment/Radios/RT1523/Data/LCD1523.emat"
+    }
+   }
+   MeshParams {
+    MeshParam Radio_RT1523 {
+    }
+    MeshParam Radio_RT1523_LCD {
+    }
+   }
+   GeometryParams {
+    GeometryParam UBX_Radio_RT1523 {
+     LayerPreset "ItemFireView"
+     SurfaceProperties {
+      "{D7AE19B4708E0F3D}Common/Materials/Game/Gadgets/gadget_metal.gamemat"
+     }
+     Mass 0
+     Margin 0
+    }
+   }
+   Common TXOCommonClass "{6B39199590FEF853}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "5.3.1"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+   Common TXOCommonClass "{6B39199590FEF985}" : "{9D5B6207F7628CE2}Configs/System/ResourceTypes/XBOX_ONE/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+   Common TXOCommonClass "{6B39199590FEFF30}" : "{DD9F02115C764647}Configs/System/ResourceTypes/XBOX_SERIES/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS4 : PC {
+   Common TXOCommonClass "{6B39199590FEFF6C}" : "{53EC476BC921D99A}Configs/System/ResourceTypes/PS4/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS5 : PC {
+   Common TXOCommonClass "{6B39199590FEFFAB}" : "{F62AA8E7B8EA9D26}Configs/System/ResourceTypes/PS5/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass HEADLESS : PC {
+   Common TXOCommonClass "{6B39199590FEFFE0}" : "{3A5B3356978039E8}Configs/System/ResourceTypes/HEADLESS/MeshObjectCommon.conf" {
+   }
+  }
+ }
+}
