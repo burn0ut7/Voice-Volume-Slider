@@ -1,9 +1,9 @@
 [EntityEditorProps(category: "Voice Slider/Radio", description: "AN/PRC-343 personal role radio")]
-class GRAY_PRC343ComponentClass : GRAY_HandheldRadioComponentClass
+class GRAY_PRC343ComponentClass : GRAY_ChannelRadioComponentClass
 {
 }
 
-class GRAY_PRC343Component : GRAY_HandheldRadioComponent
+class GRAY_PRC343Component : GRAY_ChannelRadioComponent
 {
 	static const int CHANNEL = 8;
 	static const int VOLUME = 1;
@@ -86,15 +86,17 @@ class GRAY_PRC343Component : GRAY_HandheldRadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	BaseTransceiver Dial()
-	{
-		return m_BaseRadioComp.GetTransceiver(0);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	bool Opened()
 	{
 		return m_bOpen;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override int WheelFrequency(int khz, int delta)
+	{
+		if (m_bOpen)
+			return 0;
+		return Next(khz, delta);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -116,7 +118,7 @@ class GRAY_PRC343Component : GRAY_HandheldRadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	string NetLabel()
+	override string NetLabel()
 	{
 		int bank = Bank();
 		int channel = CARRIERS.Find(Dial().GetFrequency());

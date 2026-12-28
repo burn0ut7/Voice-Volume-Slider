@@ -703,6 +703,16 @@ class GRAY_RadioPanel
 			Release(true);
 			return;
 		}
+		// A momentary monitor key can be held while adjusting its volume dial.
+		if (wheel != 0 && m_Captured && m_Captured.HeldWheel && (buttons & 1))
+		{
+			GRAY_PanelControl dial = m_Captured.HeldWheel;
+			int direction = 1;
+			if (wheel < 0)
+				direction = -1;
+			dial.Target.PanelEvent(dial.Id, GRAY_EPanelEvent.TURN, vector.Zero, direction);
+			return;
+		}
 		if (m_Focus && m_Focus.Kind == GRAY_EPanelPart.KNOB && (wheel != 0 || (pressed & 2)) && (!m_Captured || m_Captured == m_Focus))
 		{
 			int step = -1;

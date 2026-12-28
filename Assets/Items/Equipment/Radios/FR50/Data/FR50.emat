@@ -1,0 +1,10 @@
+MatPBRBasic {
+ SurfaceProperties "{DFAD927815FE1E61}Common/Materials/Game/Gadgets/gadget_plastic.gamemat"
+ BCRMap "{ACF50100FDFE000A}Assets/Items/Equipment/Radios/FR50/Data/FR50_BCR.edds"
+ NMOMap "{ACF50100FDFE000B}Assets/Items/Equipment/Radios/FR50/Data/FR50_NMO.edds"
+ Emissive 1 1 1 0
+ EmissiveLV 1
+ EmissiveMap "{ACF50100FDFE000C}Assets/Items/Equipment/Radios/FR50/Data/FR50_EM.edds"
+ RoughnessScale 1
+ NormalPower 0.92
+}

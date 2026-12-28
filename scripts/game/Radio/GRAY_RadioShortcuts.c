@@ -8,11 +8,11 @@ modded class SCR_VONEntryRadio
 	{
 		GRAY_HandheldRadioComponent handheld = GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver);
 		GRAY_PresetRadioComponent presets = GRAY_PresetRadioComponent.Cast(handheld);
-		GRAY_PRC343Component prr = GRAY_PRC343Component.Cast(handheld);
-		if (prr)
+		GRAY_ChannelRadioComponent plan = GRAY_ChannelRadioComponent.Cast(handheld);
+		if (plan)
 		{
-			SetChannelText(prr.NetLabel());
-			SetFrequencyTextOverwrite(GRAY_FrequencyEntry.TunedMHz(m_RadioTransceiver.GetFrequency(), true) + " " + LABEL_FREQUENCY_UNITS);
+			SetChannelText(plan.NetLabel());
+			SetFrequencyTextOverwrite(plan.DialMHz(m_RadioTransceiver.GetFrequency()) + " " + LABEL_FREQUENCY_UNITS);
 		}
 		if (presets)
 		{

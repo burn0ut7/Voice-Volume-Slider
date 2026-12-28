@@ -1,11 +1,12 @@
 # Radio controls across handhelds, manpacks and mounts
 
-The [AN/PRC-148 JEM](PRC148-MENUS.md#using-the-radio-in-slider) and [AN/PRC-152](PRC152-MENUS.md#using-the-radio-in-slider) are playable handhelds. The equipment comparison documents physical controls and menu conventions for future profiles. The shared code handles pointing and control events. Each device supplies its own menus, tuning rules and hardware actions.
+The [AN/PRC-148 JEM](PRC148-MENUS.md#using-the-radio-in-slider), [AN/PRC-152](PRC152-MENUS.md#using-the-radio-in-slider), [PRC-343](PRC343.md) and [Motovola Talkalong FR50](FR50.md) share pointing and control events. Each device supplies its own menus, tuning rules and hardware actions.
 
 ## Equipment reference
 
 | Equipment | Physical interaction | What varies by profile |
 | --- | --- | --- |
+| [Motovola Talkalong FR50](FR50.md) | Turn the power and volume dial. Hold MON to open squelch. Press CHAN and use the rocker, then confirm with CHAN or PTT. | The 14 fixed FRS channels wrap. CALL sends one tone. In-hand alerts use the handset speaker when the host allows it. |
 | [AN/PRC-148 JEM][jem] | Turn the 16-position selector, change groups with GR, or hold ALT with another key. | Each group maps switch positions to stored channels. The same position can select a different channel after a group change. |
 | [AN/PRC-152 student guide, controls and VULOS][152] | The rotary switch mixes OFF, five quick presets, Scan and front-panel mode. Use PRE +/− to browse presets 01–99 in front-panel mode. Volume, monitor and PTT are separate controls. | A numbered key can enter a digit or open a menu. OPT changes operating options. PGM takes this set offline for programming. The antenna threads on, while the battery has a sliding latch and twist fitting. |
 | [AN/PRC-152A, L3Harris specifications, p. 2][152a] | Five quick selections coexist with Scan and front-panel control. The manufacturer also lists remote and software keypad/display units. | There are 99 programmable presets. A remote panel can address the same radio. Check the variant before reusing exact key assignments or page layouts. |

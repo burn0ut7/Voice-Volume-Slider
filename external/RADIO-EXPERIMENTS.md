@@ -2,6 +2,53 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Installed antennas and clearance
+
+**28 December 2026 · SliderDistance · Workbench solo.** [Model, source data, mount coordinates and limitations](ANTENNA-PATTERNS.md#model-contract). The implementation uses geometry and installed antenna data. The altitude-dependent and archive-specific candidates below were excluded. The two Workbench runs used a shared development checkout first, then a separate copy of radio revision `1bc3039` without the parallel uncommitted phone and handheld edits. Tests stayed outside the addon.
+
+**Hardware.** Spawn and remove 39 catalog entries. Thirty vehicles included two unequipped cargo controls. A roof accessory was the third negative control. The other 28 vehicles provided 31 sets and 36 dials. Eight portable variants provided 16 more. Check 30, 32, 44, 46, 54, 68 and 76 MHz against an independent calculation. Of 364 probes, 225 were in the respective dial bands. No changes in the stock readback of power, tune or scalar gain. Maximum numerical gain error was below 0.000007 dB. This establishes consistency with the model. Absolute field strength remains open.
+
+- At 83° yaw, 12° pitch and 29° roll, 13 vehicle variants used surveyed feed offsets. The 15 unresolved variants kept the upright height convention. Compare local coordinates and point velocity with `v_cm + ω × r`. Errors were below 0.46 mm and 0.000044 m/s. Cached and fresh positions matched. The maximum added tangent speed in this artificial turn was 4.45 m/s.
+- At 46 MHz, compare previous height, revised height at the origin, then the complete local offset against a standing PRC-68. Three sites × five radii (100–4,000 m) × eight bearings × nine placements. Skip off-map points and endpoints below the one-metre dry-ground margin. For the 585 retained paths, median height-only change was −0.71 dB on the BRDM-2, +1.03 dB on M923A1 command and +0.54 dB on Ural command. Absolute combined change exceeded 1 dB on 63 paths, with P95 1.35 and maximum 2.83 dB. Raising the assumed 3.2 m dipole reference another 1.5 m added a median 1.05–1.14 dB by installation. That hypothetical offset is excluded.
+- Hold power at 10 W, electronics and geometry identical. Change only the blade versus whip at 38, 46 and 54 MHz, over land and sea at 20, 80, 150 and 300 m. Across 24 pairs the 46 MHz difference was 7.4629 dB. Forward, reversed and rival comparisons agreed within 0.000006 dB, without new terrain reads or a change in reflection. No flight-attitude loss was added.
+- Re-read the [M998 proxy plot](https://www.comrod.com/wp-content/uploads/VHF30512DB-HG.pdf#page=2) on all 181 channels from 32 to 68 MHz. Mean absolute difference from the existing curve was 0.304 dB, maximum 1.002 dB. The [signed rack pattern](ANTENNA-PATTERNS.md#applying-a-published-pattern) used both sides of the published plots. Against the digitized curves at 1° steps, absolute error including upper clipping had P95 0.16 / 0.16 / 0.91 dB at 30 / 60 / 88 MHz. This checks interpolation at the source frequencies. The 88 MHz row anchors the high end above the tested dial band. No hardware-specific accuracy is inferred between curves.
+
+**Reciprocity and reuse.** 20,420 checks passed. These include 7,489 validation and paired geometry checks (600 reversed shapes), 1,728 desired/rival checks (192 warmed cache hits), 7,783 checks over 181 channels and 3,420 independent complex hillside launch checks. Reversal changed the ground return by at most 0.000005 dB. Cached rival differences stayed below 0.000007 dB with either orientation at each end. Invalid tables fall back to the analytic pattern. A test caught fractional frequency weights discarded by an integer comparison. Using the fractional remainder restored interpolation. The hardware and path panels showed the chosen pattern, dBi and the fractional clearance point. Both panels were closed after inspection.
+
+**Elevated path geometry.** In a profile of `n` intervals, the local clearance divided by the first Fresnel radius is proportional to `g(x)/sqrt(x(n−x))`. On a positive linear gap, extrapolate the chord to the two ends as `a` and `b`. Its interior minimum occurs at `x = n a / (a+b)`, with squared score `4ab/n²`. Check only candidates inside that chord. After checking the end vertices, the endpoint terms of `g² − best × x(n−x)` are nonnegative. A nonnegative cross coefficient excludes any lower result. This prunes candidates during the original scan. A preliminary four-chord shortcut missed a near tie and was removed. The result is exact on the positive piecewise-linear profile, subject to floating-point error. It cannot invent obstacles between world samples. Blocked ridges retain the multi-edge solver. The smooth reference uses the same continuous minimum.
+
+- On flat ground, 1.5 to 600 m over 2.2 km at 46 MHz puts the tightest gap 5.49 m from the low end. The old 64/128-interval results were 0.731 / 0.586 first-zone radii. Both now give 0.501. This corrects classification without a range or altitude switch. With curvature disabled, 800 pairs at 64 and 128 intervals disagreed on 14 clearance decisions before and zero afterward. Maximum loss difference fell from 3.41 dB to zero at reported precision.
+- Offline, 10,800 flat controls and 24,000 varied profiles included 8,000 near ties. No reversal or clear-flag disagreement. Maximum error on 17,104 positive profiles was 0.000060 first-zone radii. Separately, 3,072 profiles run inside Workbench agreed with an independent chord calculation on every clear flag. P95 error was 0.0000022 radii, peak 0.000043. Maximum forward/reverse loss difference was 0.00010 dB.
+- On 2,711 archived profiles, one of 966 positive-clearance paths changed its clear flag and the maximum absolute change was 2.62 dB. Among 1,745 obstructed paths no flag changed and the maximum change was 0.0049 dB from the smooth reference. Workbench agreed with the offline implementation within 0.00075 dB. The two sessions produced identical profile, stock and dry-site files.
+
+**Why there is no elevated-path bonus.** [NTIA ITM](https://github.com/NTIA/itm/blob/master/src/LineOfSightLoss.cpp) provided a comparison for clear paths and diffraction. Adding its complete line-of-sight term would count ground interaction again. An exploratory screen of 25 variants improved mean absolute error on 111 [Virginia paths](https://its.ntia.gov/publications/download/91-282.pdf#page=11) from 10.10 to 8.63 dB, but moved seven profiles by more than 6 dB and one by 13.63 dB across the evaluation. It did not establish a general rule. A subsequent geometry-only trial weighted terrain exposure by the clear-zone area and the two terminal height fractions. Its equations were written down before opening the comparison groups. It improved the original subset from 10.10 to 9.97 dB and **worsened all four** further checks. Both candidates were dropped. The exploratory screen used its own reference reconstruction. Only compare runs with the same reconstruction. The [original ITM table](ANTENNA-PATTERNS.md#where-longleyrice-helps) used an earlier one.
+
+| Further comparison, mean absolute error | Profiles | Existing ground term | Rejected trial |
+| --- | ---: | ---: | ---: |
+| BBC1A | 652 | 5.563 dB | 5.584 dB |
+| BBC2A | 1,018 | 5.734 dB | 5.738 dB |
+| DE2B | 1,104 | 14.622 dB | 14.626 dB |
+| US3A | 189 | 18.683 dB | 18.799 dB |
+
+The first three groups cover 20–40 km. US3A covers 1–40 km. These [ITU study datasets](https://www.itu.int/en/ITU-R/study-groups/rsg3/Pages/dtbank-vhf-uhf.aspx) include broadcast sites, higher frequencies and reconstructed terrain. US3A reused terrain data. Their value is in testing transfer. They do not establish tactical range, aircraft bank loss or an absolute gain correction.
+
+**Cost.** Five alternating batches per timer, 1 ms clock resolution, no per-frame prints. In the isolated build, 48,000 path solves per arm on a 128-interval grid yielded median paired increases of 3.02 µs open and 1.46 µs obstructed relative to the old solver. The earlier mixed checkout measured +4.27 / +2.88 µs. Terrain reads were unchanged. Reusing a moving specular fit took median 1.48 / 2.65 / 3.34 µs with zero / one / two tabulated ends, 115,200 updates per arm. Reusing a stationary pair cost 0.14 µs. These are elapsed Script Tools batches in one editor, excluding network and mixer costs.
+
+**Scheduled receiver load.** One Workbench listener at 32 MHz. Synthetic 5 W rack transmitters had the same nominal height, scalar gain and reports every 500 ms. Compare generic 3 m whip with the 3.2 m directional profile, alternating order over four repeats in each session. Each run advances 640 controls at 25 ms with the real sampler, motion, ray priority, carrier selection and interference. The 70 m/s run moves the test racks radially outward at an elevation 150 m above the initial receiver origin. A four-second reset deliberately stresses prediction. It does not represent installed aircraft hardware. Values are medians of each run's mean elapsed **ms per receiver update**, rounded. Differences within run-to-run variation do not demonstrate an improvement.
+
+| Active links and motion | Development, generic | Development, directional | Isolated, generic | Isolated, directional |
+| --- | ---: | ---: | ---: | ---: |
+| 1 fast | 0.027 | 0.039 | 0.027 | 0.033 |
+| 8 fast | 0.153 | 0.164 | 0.146 | 0.159 |
+| 16 fast | 0.274 | 0.300 | 0.284 | 0.298 |
+| 48 fast | 0.641 | 0.665 | 0.617 | 0.663 |
+| 48 stationary | 0.233 | 0.230 | 0.227 | 0.227 |
+| 48 near ground, 4 m/s | 0.434 | 0.418 | 0.417 | 0.413 |
+
+All 96 runs preserved the refresh budget and correct pattern selection. All links acquired by step nine and none were missing after warmup. Fast 48-link runs used at most three ordinary refreshes per step, including priority. The oldest survey reached 700 ms with motion estimated between measurements. The largest individual recorded step across the runs was 2 ms on the coarse timer. This is a partial CPU benchmark. There were no voice streams, network delivery, real player contention or FPS measurements.
+
+**What expired checks mean.** A separate 33,280-control replay used 1–11, 16 and 48 competing sources on two trajectories, including a continuous flypast. All 480 expired priority requests followed the rule against taking consecutive single turns from ordinary updates. The regular sampler handled 66 on that step. The test re-solved the other 414 reflections at the same predicted point, leaving direct power, noise and flutter fixed. A fresh return changed the instantaneous strongest signal 21 times, eight with positive modeled clarity. The largest resulting lead was 0.312 dB, below the 2 dB shared-EQ hold threshold. There were zero raw squelch reversals. Two steps crossed the buried-speech cutoff. The maximum absolute change in normalized clarity over all 414 comparisons was 0.036. Listening remains unverified for these modeled differences. Retain the fairness rule. Validate marginal moving FM speech, actual capture and client/server cost with real players before a multiplayer sign-off.
+
 ### Moving ground reflection
 
 **28 December 2026 · SliderDistance · Workbench Play.** The [new single ground return](RADIO-PHYSICS.md#ground-reflection-in-motion) replaces the 50 m cutoff in the [initial investigation](TERRAIN-REFLECTIONS.md). Server policy still defaults to ground reflection on. It applies to repeat paths of the same transmission. Other operators compete by power. Broad hillside searches stay in diagnostics.
@@ -2522,3 +2569,31 @@ Projected clicks on the screw released the pack with the radio on or off. Native
 A PRC-148 JEM and standard PRC-152 matched at 30, 32.025, 49, 155.125, 225, 450 and 512 MHz. A 25 kHz mismatch failed, as did cross-band PRR reception. This checks receiver selection. Multiplayer audio, sensitivity, terrain range and processing cost remain unmeasured.
 
 Repeated volume turns stopped at off and full with mixer settings of 10, 40, 70 and 100 percent. Removing and refitting the stub changed the installed gain. Checked carry, inspection, top controls, side release, selector and refitting in first person. Additional gloves, third person and remote observers still need coverage.
+
+## Motovola Talkalong FR50
+
+The [FR50 operating guide](FR50.md) describes the controls and channel plan. The release check used a private Workbench project with only the base game, Slider and the test fixture. The fixture called production panel, VON and radio handlers. No helper ships with the radio.
+
+**Panel and grip.** The stock AN/PRC-68 grip with a corrected thumb position left the display clear. Lowering the existing inspection offset 30 mm put the LCD centre within 5 pixels on each axis of the centre of a 790 × 632 review frame. Front and left projections selected all 528 sampled points on the visible key surfaces. MON and CHAN had 96 each, CALL 78, up 69, down 84 and PTT 105. Right view selected all 423 visible points and excluded the hidden PTT. The dial had a separate focus and rotation check. Front and rear distance checks covered six sets from 0.38 to 10.4 m. They show the silhouettes at those distances. The renderer did not report its active LOD.
+
+**Operation.** The native dial returned the expected rounded carrier for every channel. Panel and wheel checks covered 14 to 1 and back, draft confirmation, automatic save after five seconds, invalid selections, power, monitor, CALL and stow / re-equip. The PTT test was still keyed at 59 seconds and had cut out by 62. The test drove the input handlers and sampled the native transmit state. Physical keyboard hold, microphone quality, other gloves and other FOVs remain unverified.
+
+**Reach.** A second physical FR50 received a native CALL delivery at 3,218 m and none at 3,220 m. A receiver 30 m away on a different channel or powered down received none. Native delivery alone does not establish audible reception.
+
+The terrain check used the live Everon surface and `GRAY_FieldLink.Evaluate` with matching 500 mW, channel 14 sets at 1.5 m outdoors. For each horizontal distance, seeds 50325 through 50334 contributed 100 paths each. The sample excluded endpoints below 2 m elevation, crossings with sampled water, incomplete paths and separations beyond the 3,219 m cap. Counts use positive link quality rounded to thousandths, without time fading or a speech source.
+
+| Distance in metres | 250 | 500 | 800 | 1,000 | 1,200 | 1,600 | 2,000 | 2,400 | 3,000 | 3,200 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Open links per 1,000 | 999 | 927 | 752 | 619 | 496 | 343 | 275 | 207 | 139 | 132 |
+
+At 3,200 m all 49 paths with clear terrain registered a signal. Only 42 of the 895 paths with terrain more than 10 m above the direct ray did. These are map-specific simulation results. A controlled comparison to the original hardware is still open.
+
+**Call audio.** A dedicated server and two clients exercised sender, tuned receiver and off-channel bystander roles. A held sender and a held receiver could each emit a nearby alert. A tuned listener prioritised their own alert. A stowed receiver played privately. A powered-down receiver did not open, although its wearer could hear a nearby caller. A stale speaker request produced no relay. Disabling `RadioSpeakers` retained private calls and suppressed proximity at 1 m. Re-enabling it restored the nearby route.
+
+| Dial | Nearby event started | No nearby event |
+| --- | --- | --- |
+| 1 | 1.1 m | 5 m |
+| 5 | 4.9 m | 11 m |
+| 10 | 3.9, 11.0 and 14.0 m | 17 m |
+
+The CALL bank is 12 dB quieter than the initial mix. At normal volume the louder channel fell from 0.266 at 3.9 m to 0.052 at 11 m and 0.0038 at 14 m. The dominant channel reversed during a crossing. The background clients reported zero output volume. These checks cover delivery, live handles and gain variables only. Final listening with active output, intelligibility and simultaneous-caller load remain ungraded.

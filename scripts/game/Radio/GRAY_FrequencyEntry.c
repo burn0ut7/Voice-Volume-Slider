@@ -111,15 +111,19 @@ modded class SCR_VONEntryRadio
 	//------------------------------------------------------------------------------------------------
 	override void AdjustEntryModif(int modifier)
 	{
-		GRAY_PRC343Component prr = GRAY_PRC343Component.Cast(GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver));
-		if (!prr)
+		GRAY_ChannelRadioComponent channels = GRAY_ChannelRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver));
+		if (!channels)
 		{
 			super.AdjustEntryModif(modifier);
 			return;
 		}
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (modifier && IsUsable() && pc && pc.GRAY_CanTune(m_RadioTransceiver) && !prr.Opened())
-			GRAY_TuneTo(prr.Next(m_iFrequency, modifier));
+		if (modifier && IsUsable() && pc && pc.GRAY_CanTune(m_RadioTransceiver))
+		{
+			int next = channels.WheelFrequency(m_iFrequency, modifier);
+			if (next)
+				GRAY_TuneTo(next);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -131,7 +135,7 @@ modded class SCR_VONEntryRadio
 		if (!IsUsable() || !pc || !pc.GRAY_CanTune(m_RadioTransceiver))
 			return;
 
-		if (GRAY_PRC343Component.Cast(GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver)))
+		if (GRAY_ChannelRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver)))
 		{
 			AdjustEntryModif(modifier);
 			return;
@@ -245,7 +249,7 @@ modded class SCR_VONMenu
 			return null;
 		SCR_VONEntryRadio entry = SCR_VONEntryRadio.Cast(m_RadialMenu.GetSelectionEntry());
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (!entry || GRAY_PRC343Component.Cast(GRAY_HandheldRadioComponent.FromDial(entry.GetTransceiver())) || entry != m_SelectedEntry || !entry.IsUsable() || !pc || !pc.GRAY_CanTune(entry.GetTransceiver()))
+		if (!entry || GRAY_ChannelRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(entry.GetTransceiver())) || entry != m_SelectedEntry || !entry.IsUsable() || !pc || !pc.GRAY_CanTune(entry.GetTransceiver()))
 			return null;
 		return entry;
 	}
