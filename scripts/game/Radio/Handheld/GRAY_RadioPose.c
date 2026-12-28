@@ -291,17 +291,14 @@ class GRAY_RadioPose
 		offset[3] = m_Keypad + Vector(0.01 * side, 0, 0.028 * side) - offset[1] * m_fPivot;
 		if (swinging)
 		{
-			// Hammer grip. Keep the antenna back and the battery below the fist.
-			// Extend during the lift, accelerate down, then kick back off contact.
-			float lift = Math.Clamp((650 - left) / 200, 0, 1);
-			float drive = Math.Clamp((450 - left) / 125, 0, 1);
-			float drop = drive * drive;
-			float recoil = Math.Clamp((325 - left) / 92, 0, 1);
+			// Keep the wrist upright above the aim point. Stop at head height
+			// for 35 ms before letting the battery bounce off the strike.
+			float drive = Math.Clamp((435 - left) / 100, 0, 1);
+			float recoil = Math.Clamp((300 - left) / 70, 0, 1);
 			float rebound = recoil * (2 - recoil);
-			float height = 0.073 - 0.197 * drop + 0.044 * rebound;
-			float forward = 0.19 + 0.045 * lift + 0.135 * drive - 0.052 * rebound;
-			Math3D.AnglesToMatrix(Vector(-7, 19 - 12 * drive + 4 * rebound, -5), offset);
-			offset[3] = Vector(-0.183 + 0.098 * drive, height, forward);
+			float height = 0.165 - 0.157 * drive * drive + 0.026 * rebound;
+			Math3D.AnglesToMatrix("0 7 -3", offset);
+			offset[3] = Vector(-0.012, height, 0.296);
 		}
 		Math3D.MatrixMultiply4(view, offset, mount);
 		Math3D.MatrixMultiply4(mount, grip, target);
@@ -319,11 +316,7 @@ class GRAY_RadioPose
 		vector reach = target[3] - shoulder;
 		float reachLimit = upper + lower - 0.001;
 		if (swinging)
-		{
-			// Leave room for elbow flexion, especially in first-person rigs.
-			float extension = Math.Clamp((450 - left) / 125, 0, 1);
-			reachLimit = (upper + lower) * (0.81 + 0.085 * extension);
-		}
+			reachLimit = (upper + lower) * 0.87;
 		float span = Math.Clamp(reach.Length(), 0.06, reachLimit);
 		vector axis = reach.Normalized();
 		float along = (upper * upper - lower * lower + span * span) / (2 * span);
