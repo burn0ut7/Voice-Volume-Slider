@@ -33,6 +33,22 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 	protected int m_iViewDirection = 1;
 
 	//------------------------------------------------------------------------------------------------
+	// The manager may also return a hidden gadget. Only an equipped handset
+	// with explicit melee properties can substitute for the current weapon.
+	static SCR_MeleeWeaponProperties HeldMelee(IEntity body)
+	{
+		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(body);
+		if (!gadgets)
+			return null;
+
+		GRAY_HandheldRadioComponent radio = GRAY_HandheldRadioComponent.Cast(gadgets.GetHeldGadgetComponent());
+		if (!radio || radio.GetMode() != EGadgetMode.IN_HAND || radio.m_CharacterOwner != body)
+			return null;
+
+		return SCR_MeleeWeaponProperties.Cast(radio.GetOwner().FindComponent(SCR_MeleeWeaponProperties));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static GRAY_HandheldRadioComponent FromDial(BaseTransceiver dial)
 	{
 		if (!dial || !dial.GetRadio() || !dial.GetRadio().GetOwner())
@@ -387,6 +403,15 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 
 	//------------------------------------------------------------------------------------------------
 	// A bystander gets a display and physical motion only. No input polling or VON bindings.
+	bool Swing()
+	{
+		if (!m_Pose || !m_Link || m_bViewing || PanelBlocked())
+			return false;
+		m_Pose.Swing();
+		m_Link.Swing();
+		return true;
+	}
+
 	void ViewPanel(IEntity body, int bits, vector aim, string data)
 	{
 		if (!m_Link || !body || body != m_CharacterOwner || GetMode() != EGadgetMode.IN_HAND || (m_Panel && !m_bViewing))
@@ -405,6 +430,8 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 		m_bRaised = (bits & GRAY_PanelMotion.RAISED) != 0;
 		m_ViewGoal = GRAY_PanelMotion.Turn(bits);
 		m_Pose.SetRemote(aim);
+		if (bits & GRAY_PanelMotion.SWING)
+			m_Pose.Swing();
 		int key = GRAY_PanelMotion.Key(bits);
 		int direction = 1;
 		if (bits & GRAY_PanelMotion.REVERSE)
@@ -589,8 +616,69 @@ modded class SCR_CharacterControllerComponent
 	protected bool m_bGRAYPanelRight;
 
 	//------------------------------------------------------------------------------------------------
+	protected float m_fGRAYNextSwing;
+	protected float m_fGRAYNextImpact;
+	protected bool m_bGRAYMeleeDown;
+
+	bool GRAY_CanSwing()
+	{
+		return m_MeleeComponent && !GetInspect() && !IsFalling() && GetStance() != ECharacterStance.PRONE
+			&& GetLifeState() == ECharacterLifeState.ALIVE && !IsUnconscious() && !IsMeleeAttack()
+			&& !GetCharacter().IsInVehicle() && !GRAY_SpectatorVoice.Active(GetOwner());
+	}
+
+	// The native melee command stows a left-hand gadget before impact.
+	// Consume only the held radio's action and drive its separate arm pose.
+	void GRAY_RadioInput(bool down)
+	{
+		bool pressed = down && !m_bGRAYMeleeDown;
+		m_bGRAYMeleeDown = down;
+		if (!pressed || !GRAY_CanSwing() || GetGame().GetMenuManager().GetTopMenu())
+			return;
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (now < m_fGRAYNextSwing)
+			return;
+		SCR_MeleeWeaponProperties props = GRAY_HandheldRadioComponent.HeldMelee(GetOwner());
+		if (!props)
+			return;
+		GRAY_HandheldRadioComponent radio = GRAY_HandheldRadioComponent.Cast(props.GetOwner().FindComponent(GRAY_HandheldRadioComponent));
+		if (radio && radio.Swing())
+			m_fGRAYNextSwing = now + 800;
+	}
+
+	bool GRAY_RequestImpact(GRAY_HandheldRadioComponent radio, SCR_PlayerController sender)
+	{
+		if (!Replication.IsServer() || !GRAY_CanSwing())
+			return false;
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (now < m_fGRAYNextImpact)
+			return false;
+		m_fGRAYNextImpact = now + 800;
+		GetGame().GetCallqueue().CallLater(GRAY_RadioImpact, 260, false, radio, sender);
+		return true;
+	}
+
+	protected void GRAY_RadioImpact(GRAY_HandheldRadioComponent radio, SCR_PlayerController sender)
+	{
+		if (!Replication.IsServer() || !radio || !sender || sender.GetControlledEntity() != GetOwner() || !radio.HeldBy(sender) || !GRAY_CanSwing())
+			return;
+		SCR_MeleeWeaponProperties props = GRAY_HandheldRadioComponent.HeldMelee(GetOwner());
+		if (props && props.GetOwner() == radio.GetOwner())
+			m_MeleeComponent.GRAY_Strike(props);
+	}
+
 	override void OnPrepareControls(IEntity owner, ActionManager am, float dt, bool player)
 	{
+		if (player && am && owner == SCR_PlayerController.GetLocalControlledEntity())
+		{
+			if (IsGadgetInHands() && GRAY_HandheldRadioComponent.HeldMelee(owner))
+			{
+				GRAY_RadioInput(am.GetActionTriggered("CharacterMelee") || am.GetActionTriggered("MouseMiddle"));
+				am.SetActionValue("CharacterMelee", 0);
+			}
+			else
+				m_bGRAYMeleeDown = false;
+		}
 		if (player && am && (GetInspect() || m_bGRAYPanelLeft || m_bGRAYPanelRight) && owner == SCR_PlayerController.GetLocalControlledEntity())
 			GRAY_PrepareHandset(owner, am);
 
@@ -630,5 +718,21 @@ modded class SCR_CharacterControllerComponent
 			am.SetActionValue("CharacterMelee", 0);
 			am.SetActionValue("CharacterWeaponBipod", 0);
 		}
+	}
+}
+
+// Use the same first-hit sweep, authority check and delayed damage as a weapon.
+modded class SCR_MeleeComponent
+{
+	void GRAY_Strike(notnull SCR_MeleeWeaponProperties props)
+	{
+		if (!Replication.IsServer() || m_bAttackAlreadyExecuted || !m_MeleeHitData)
+			return;
+		m_MeleeHitData.m_Weapon = props.GetOwner();
+		m_MeleeHitData.m_fDamage = props.GetWeaponDamage();
+		m_MeleeHitData.m_Bayonet = null;
+		m_fWeaponMeleeRange = props.GetWeaponRange();
+		m_fWeaponMeleeAccuracy = props.GetWeaponMeleeAccuracy();
+		ProcessMeleeAttack();
 	}
 }

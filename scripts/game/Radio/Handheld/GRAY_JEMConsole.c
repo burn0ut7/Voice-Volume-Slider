@@ -33,6 +33,7 @@ class GRAY_JEMConsole
 	protected SCR_VONController m_VON;
 	// Observers can paint the owner's indicators, but never operate the receiver.
 	protected bool m_bViewing;
+	protected int m_iViewLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
 	protected int m_iViewAudio = -1;
 	protected bool m_bViewMonitor;
 	protected int m_iViewStatus;
@@ -113,7 +114,8 @@ class GRAY_JEMConsole
 	protected static const int STANDBY = 21;
 	protected static const int RECEIVED = 22;
 	protected static const int SENT = 23;
-	protected static const int MASKS = 24;
+	protected static const int LEVEL = 24;
+	protected static const int MASKS = 25;
 	protected static const int EDIT = 1;
 	protected static const int LOCKED = 2;
 	protected static const int LIT = 4;
@@ -123,9 +125,10 @@ class GRAY_JEMConsole
 	protected static const int TESTING = 64;
 	// Number of cursor positions in GRAY_EJEMPage order. Readouts have one resting position.
 	protected static const int ROWS[21] = {1, 1, 7, 5, 4, 8, 2, 4, 4, 4, 1, 4, 4, 3, 1, 1, 1, 1, 4, 16, 1};
-	protected static const string NOTICES[12] = {
+	protected static const int VOLUME_NOTICE = 12;
+	protected static const string NOTICES[13] = {
 		"", "INVALID NAME", "KEEP ONE CHANNEL", "EMPTY PLAN", "KEYPAD LOCKED", "UNLOCKED",
-		"ALT ESC UNLOCK", "NO KEY MATERIAL", "TX TIMEOUT", "NO POUCH SPACE", "NO SPARE WHIP", "NOT CHANGED"
+		"ALT ESC UNLOCK", "NO KEY MATERIAL", "TX TIMEOUT", "NO POUCH SPACE", "NO SPARE WHIP", "NOT CHANGED", "VOLUME"
 	};
 
 	//------------------------------------------------------------------------------------------------
@@ -237,7 +240,7 @@ class GRAY_JEMConsole
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Never serialize the LCD lines. In particular a volume change has no shared notice.
+	// Send the detent and notice ID. The viewer formats the LCD without touching the mixer.
 	string Snapshot()
 	{
 		int bits, draft, digit, feature, notice, scanned;
@@ -267,7 +270,7 @@ class GRAY_JEMConsole
 			feature = m_Return * 16 + m_iReturnRow;
 		if (now < m_fNotice && !m_sNotice.IsEmpty())
 		{
-			for (int n = 1; n < 12; n++)
+			for (int n = 1; n <= VOLUME_NOTICE; n++)
 			{
 				if (m_sNotice == NOTICES[n])
 					notice = n;
@@ -283,7 +286,7 @@ class GRAY_JEMConsole
 		array<int> values = {
 			m_Page, m_iRow, m_iFirst, bits, draft, digit, 0, m_iChannel, m_iGroup, m_iPosition, m_iMap, m_iPlan,
 			m_iLightTime, m_iTimeout, m_iBrightness, m_iContrast, AudioPath() + 1, feature, notice, status, scanned,
-			Math.ClampInt(m_fStandby, 0, 999999), Math.ClampInt(m_fReceive, 0, 999999), Math.ClampInt(m_fTransmit, 0, 999999)
+			Math.ClampInt(m_fStandby, 0, 999999), Math.ClampInt(m_fReceive, 0, 999999), Math.ClampInt(m_fTransmit, 0, 999999), Level()
 		};
 		string data;
 		foreach (int index, int value : values)
@@ -380,7 +383,7 @@ class GRAY_JEMConsole
 	// exclude signs, leading zeroes, whitespace and partially parsed numbers.
 	protected static bool DecodeSnapshot(string data, array<int> v, out string name)
 	{
-		if (data.Length() < 63 || data.Length() > 240 || data.IndexOf("||") >= 0)
+		if (data.Length() < 65 || data.Length() > 240 || data.IndexOf("||") >= 0)
 			return false;
 		if (data.Substring(0, 1) == "|" || data.Substring(data.Length() - 1, 1) == "|")
 			return false;
@@ -414,7 +417,9 @@ class GRAY_JEMConsole
 			return false;
 		if (v[BRIGHTNESS] < 1 || v[BRIGHTNESS] > 5 || v[CONTRAST] < 1 || v[CONTRAST] > 5 || v[AUDIO] > 3)
 			return false;
-		if (v[NOTICE] >= 12 || v[STATUS] > 4 || v[SCANNED] > 256 || ((v[STATUS] < 2 || v[STATUS] == 4) && v[SCANNED]))
+		if (v[LEVEL] > GRAY_ListenerSettings.MAX_DIAL_LEVEL)
+			return false;
+		if (v[NOTICE] > VOLUME_NOTICE || v[STATUS] > 4 || v[SCANNED] > 256 || ((v[STATUS] < 2 || v[STATUS] == 4) && v[SCANNED]))
 			return false;
 		if (v[PAGE] == GRAY_EJEMPage.UNAVAILABLE)
 		{
@@ -490,6 +495,13 @@ class GRAY_JEMConsole
 		if (v[FLAGS] & TESTING)
 			m_fBIT = now + 1.2;
 		m_sNotice = NOTICES[v[NOTICE]];
+		if (viewing)
+		{
+			m_iViewLevel = v[LEVEL];
+			m_Set.AnimateDials(m_Set.PanelSelector(), m_iViewLevel);
+		}
+		else if (v[NOTICE] == VOLUME_NOTICE)
+			m_sNotice = string.Empty;
 		m_fNotice = now + 1.4;
 		m_iViewStatus = v[STATUS];
 		m_iViewChannel = v[SCANNED] - 1;
@@ -548,6 +560,8 @@ class GRAY_JEMConsole
 	//------------------------------------------------------------------------------------------------
 	protected int Level()
 	{
+		if (m_bViewing)
+			return m_iViewLevel;
 		if (!m_Mixer || !m_Dial)
 			return 10;
 		return m_Mixer.RadioLevel(m_Dial);
@@ -1046,7 +1060,7 @@ class GRAY_JEMConsole
 		}
 		if (m_Mixer)
 			m_Mixer.AdjustFrequency(m_Dial, step, false, false);
-		Notify("VOLUME " + (Level() * 10).ToString() + "%");
+		Notify(NOTICES[VOLUME_NOTICE]);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1580,7 +1594,11 @@ class GRAY_JEMConsole
 		if (m_bAlt)
 			lines[3] = "       [ALT]";
 		else if (m_fNotice > m_fLastDraw && !m_sNotice.IsEmpty())
+		{
 			lines[3] = m_sNotice;
+			if (m_sNotice == NOTICES[VOLUME_NOTICE])
+				lines[3] = lines[3] + " " + (Level() * 10).ToString() + "%";
+		}
 		if (m_Page == GRAY_EJEMPage.HOME)
 		{
 			int flags;

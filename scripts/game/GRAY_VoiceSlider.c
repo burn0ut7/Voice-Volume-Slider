@@ -100,6 +100,8 @@ class Gray_VoiceSlider : ScriptComponent
 	protected float m_SpectatorMaster = -1;
 	protected float m_UnmarkedMaster = -1;
 	protected bool m_UnmarkedSpectator;
+	protected SCR_InventoryStorageManagerComponent m_ListenerInventory;
+	protected bool m_CheckHandhelds;
 	protected SCR_InventoryStorageManagerComponent m_ObserverInventory;
 	protected bool m_ObserverGearChanged;
 	protected int m_DirectFailures;
@@ -410,6 +412,9 @@ class Gray_VoiceSlider : ScriptComponent
 
 		m_Mixing = true;
 		m_Listener = current;
+		m_ListenerInventory = SCR_InventoryStorageManagerComponent.Cast(current.FindComponent(SCR_InventoryStorageManagerComponent));
+		if (m_ListenerInventory)
+			m_ListenerInventory.m_OnItemRemovedInvoker.Insert(HandheldRemoved);
 		m_ListenerVoice = SCR_VoNComponent.Cast(current.FindComponent(SCR_VoNComponent));
 		m_LocalControl = SCR_VONController.Cast(pc.FindComponent(SCR_VONController));
 		m_LocalBabel = GRAY_BabelComponent.Cast(current.FindComponent(GRAY_BabelComponent));
@@ -703,6 +708,32 @@ class Gray_VoiceSlider : ScriptComponent
 			AdjustRadio(delta);
 		else if (action == GRAY_EMixAction.VOICE_VOLUME && delta && !Observing() && m_ListenerVoice)
 			m_ListenerVoice.ChangeVoiceIndex(delta);
+	}
+
+	// A removal can be a slot move or an entire bag leaving the character.
+	// Check after the move so stowing a handheld preserves its listening level.
+	protected void HandheldRemoved(IEntity item, BaseInventoryStorageComponent storage)
+	{
+		if (m_CheckHandhelds || m_Dials.IsEmpty())
+			return;
+		m_CheckHandhelds = true;
+		GetGame().GetCallqueue().Call(CheckHandhelds);
+	}
+
+	protected void CheckHandhelds()
+	{
+		m_CheckHandhelds = false;
+		if (!m_ListenerInventory || m_ListenerInventory.GetOwner() != m_Listener)
+			return;
+
+		foreach (GRAY_TransceiverMix mix : m_Dials)
+		{
+			if (mix.Level == GRAY_TransceiverMix.NORMAL_LEVEL)
+				continue;
+			GRAY_HandheldRadioComponent radio = GRAY_HandheldRadioComponent.FromDial(mix.Dial);
+			if (radio && !m_ListenerInventory.Contains(radio.GetOwner()))
+				mix.Level = GRAY_TransceiverMix.NORMAL_LEVEL;
+		}
 	}
 
 	protected GRAY_TransceiverMix DialMix(notnull BaseTransceiver dial)
@@ -1568,6 +1599,11 @@ class Gray_VoiceSlider : ScriptComponent
 			m_LocalControl.GRAY_SyncVehicleEntries(null, null);
 		m_LocalControl = null;
 		m_LocalBabel = null;
+		if (m_ListenerInventory)
+			m_ListenerInventory.m_OnItemRemovedInvoker.Remove(HandheldRemoved);
+		m_ListenerInventory = null;
+		GetGame().GetCallqueue().Remove(CheckHandhelds);
+		m_CheckHandhelds = false;
 		m_Listener = null;
 		m_ListenerVoice = null;
 		m_Dials.Clear();

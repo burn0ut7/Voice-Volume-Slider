@@ -15,6 +15,7 @@ class GRAY_PRC152RadioComponent : GRAY_PRC152Component
 	override protected void BuildPanel(GRAY_RadioPanel panel)
 	{
 		panel.SetDeck(74);
+		panel.SetCase("-0.0364 0 -0.021", "0.0364 0.2182 0.019");
 		Key(panel, GRAY_E152Key.ONE, "0.0174 0.124 0.02101", "i_key_1");
 		GRAY_PanelControl light = Key(panel, GRAY_E152Key.TWO, "0.0058 0.124 0.02101", "i_key_2");
 		Key(panel, GRAY_E152Key.THREE, "-0.0058 0.124 0.02101", "i_key_3");
@@ -49,8 +50,10 @@ class GRAY_PRC152RadioComponent : GRAY_PRC152Component
 
 		m_Selector = panel.Add(GRAY_E152Key.SELECTOR, GRAY_EPanelPart.KNOB, "0 0.22976 0.01698", "-0.0098 0 0", "0 -0.0086 0", 0.45, 0, "i_channel01");
 		m_Cipher = panel.Add(GRAY_E152Key.CIPHER, GRAY_EPanelPart.KNOB, "0 0.23042 -0.01419", "-0.008 0 0", "0 0 0.008", 1, 2, "i_cipher");
-		m_Antenna = panel.Add(GRAY_E152Key.ANTENNA, GRAY_EPanelPart.FITTING, "-0.0217 0.248 0.017", "-0.0098 0 0", "0 -0.014 0", 0.3);
-		m_GPS = panel.Add(GRAY_E152Key.GPS, GRAY_EPanelPart.FITTING, "-0.02134 0.245 -0.0377", "0.008 0 0", "0 -0.021 0", 0.4, 3);
+		m_Selector.Profile("0 0.220885 0.0072", "0 1 0", {"0 0.00978 0", "0.0108 0.009 0", "0.0164 0.008 0", "0.017745 0.00782 0"});
+		m_Cipher.Profile("-0.00049 0.21927 -0.01468", "0 1 0", {"0 0.009 0", "0.00644 0.009 0", "0.01115 0.008 0"});
+		m_Antenna = panel.Add(GRAY_E152Key.ANTENNA, GRAY_EPanelPart.FITTING, "-0.0217 0.22935 0.00725", "-0.0098 0 0", "0 0 0.0098", 1, -1);
+		m_GPS = panel.Add(GRAY_E152Key.GPS, GRAY_EPanelPart.FITTING, "-0.02134 0.21893 -0.02925", "-0.008 0 0", "0 0 0.008", 1, -1);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -77,52 +80,8 @@ class GRAY_PRC152RadioComponent : GRAY_PRC152Component
 		if (!inspecting)
 			return;
 
-		vector turn = m_Panel.Rotation();
-		bool deck = m_Panel.View() == 2;
-		bool whip = HasAntenna();
 		if (m_Socket)
 			m_Antenna.Whip(m_Socket.Part(), true);
-		bool gps = GPS() != null;
-
-		// The front dial hides the rear lever until the wrist has turned far enough.
-		m_Cipher.Enabled = turn[1] >= 62;
-		m_Antenna.Enabled = deck || whip;
-		m_Antenna.View = -1;
-		m_GPS.Enabled = (deck && turn[1] >= 62) || (gps && Math.AbsFloat(turn[0]) >= 130 && turn[1] >= -12);
-		if (deck)
-		{
-			// Looking down on the deck, the front edge of the case is +Z.
-			m_Selector.View = 2;
-			m_Selector.Center = "0 0.23863 0.0072";
-			m_Selector.Down = "0 0 0.0098";
-			m_Selector.Radius = 1;
-			m_Antenna.Center = "-0.0217 0.22935 0.00725";
-			if (whip)
-				m_Antenna.Center = "-0.0217 0.248 0.00725";
-			m_Antenna.Down = "0 0 0.0098";
-			m_Antenna.Radius = 1;
-			m_GPS.View = 2;
-			m_GPS.Center = "-0.02134 0.21893 -0.02925";
-			if (gps)
-				m_GPS.Center = "-0.02134 0.27354 -0.02925";
-			m_GPS.Right = "-0.008 0 0";
-			m_GPS.Down = "0 0 0.008";
-			m_GPS.Radius = 1;
-			return;
-		}
-
-		// On the case faces only the installed collars are accessible. The rear reverses X.
-		m_Selector.View = 0;
-		m_Selector.Center = "0 0.22976 0.01698";
-		m_Selector.Down = "0 -0.0086 0";
-		m_Selector.Radius = 0.45;
-		m_Antenna.Center = "-0.0217 0.248 0.017";
-		m_Antenna.Down = "0 -0.014 0";
-		m_Antenna.Radius = 0.3;
-		m_GPS.View = 3;
-		m_GPS.Center = "-0.02134 0.245 -0.0377";
-		m_GPS.Right = "0.008 0 0";
-		m_GPS.Down = "0 -0.021 0";
-		m_GPS.Radius = 0.4;
+		m_GPS.Whip(GPS(), true, true);
 	}
 }

@@ -77,6 +77,12 @@ class GRAY_RadioPose
 	protected TNodeId m_Prop;
 	protected IEntity m_Body;
 	protected float m_fBlend;
+	protected float m_fSwingEnd;
+
+	void Swing()
+	{
+		m_fSwingEnd = m_Body.GetWorld().GetWorldTime() + 580;
+	}
 	protected TNodeId m_Head;
 	protected vector m_View[4];
 	protected vector m_Turn;
@@ -176,9 +182,17 @@ class GRAY_RadioPose
 	//------------------------------------------------------------------------------------------------
 	void Update(float dt, bool raised, vector turn, InventoryStorageSlot slot)
 	{
-		if (!m_Body || (!raised && m_fBlend <= 0))
+		if (!m_Body)
 			return;
 		if (raised)
+			m_fSwingEnd = 0;
+		float left = m_fSwingEnd - m_Body.GetWorld().GetWorldTime();
+		bool swinging = left > 0;
+		if (!raised && !swinging && m_fBlend <= 0)
+			return;
+		if (swinging)
+			m_fBlend = Math.Clamp(Math.Min((580 - left) / 165, left / 235), 0.001, 1);
+		else if (raised)
 			m_fBlend = Math.Min(1, m_fBlend + dt / 0.34);
 		else if (m_fBlend <= dt / 0.26)
 		{
@@ -275,6 +289,14 @@ class GRAY_RadioPose
 		// Pivot at the keypad so it does not arc out of sight during a tilt.
 		float side = Math.AbsFloat(wrist) / 58;
 		offset[3] = m_Keypad + Vector(0.01 * side, 0, 0.028 * side) - offset[1] * m_fPivot;
+		if (swinging)
+		{
+			// Wind up outside the sight line, drive the top edge forward, then recover.
+			float thrust = Math.Clamp(Math.Min((475 - left) / 155, (left - 90) / 230), 0, 1);
+			thrust = thrust * thrust * (3 - 2 * thrust);
+			Math3D.AnglesToMatrix(Vector(-30 + 42 * thrust, 18 - 58 * thrust, 20 - 35 * thrust), offset);
+			offset[3] = vector.Lerp("-0.25 -0.21 0.19", "-0.035 -0.17 0.49", thrust);
+		}
 		Math3D.MatrixMultiply4(view, offset, mount);
 		Math3D.MatrixMultiply4(mount, grip, target);
 		Math3D.MatrixCopy(target, m_Hand.Goal);

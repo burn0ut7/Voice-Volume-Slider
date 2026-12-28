@@ -34,6 +34,8 @@ class GRAY_RadioPanel
 	protected GRAY_PanelControl m_Focus;
 	protected GRAY_PanelControl m_Captured;
 	protected GRAY_PanelControl m_First;
+	protected vector m_CaseMin;
+	protected vector m_CaseMax;
 	protected vector m_Cursor;
 	protected vector m_Anchor;
 	protected vector m_LastTouch;
@@ -342,26 +344,70 @@ class GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected GRAY_PanelControl Hit()
+	// Local casing bounds, excluding raised controls and inventory attachments.
+	void SetCase(vector minimum, vector maximum)
 	{
+		m_CaseMin = minimum;
+		m_CaseMax = maximum;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float CaseDepth(vector cursor)
+	{
+		if (m_CaseMin == m_CaseMax)
+			return float.MAX;
+		m_Projection.Use(m_Device.Owner);
+		vector eye, ray;
+		m_Projection.Ray(cursor, eye, ray);
+		float enter = 0.025;
+		float leave = float.MAX;
+		for (int i; i < 3; i++)
+		{
+			if (Math.AbsFloat(ray[i]) < 0.000001)
+			{
+				if (eye[i] < m_CaseMin[i] || eye[i] > m_CaseMax[i])
+					return float.MAX;
+				continue;
+			}
+			float a = (m_CaseMin[i] - eye[i]) / ray[i];
+			float b = (m_CaseMax[i] - eye[i]) / ray[i];
+			enter = Math.Max(enter, Math.Min(a, b));
+			leave = Math.Min(leave, Math.Max(a, b));
+			if (leave < enter)
+				return float.MAX;
+		}
+		return enter;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected GRAY_PanelControl HitAt(vector cursor)
+	{
+		float nearest = CaseDepth(cursor);
+		GRAY_PanelControl result;
 		foreach (GRAY_PanelControl part : m_aParts)
 		{
-			if (part.Hit(m_Cursor))
-				return part;
+			float depth = part.HitDepth(cursor, m_Projection);
+			if (depth < nearest)
+			{
+				result = part;
+				nearest = depth;
+			}
 		}
-		return null;
+		return result;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected GRAY_PanelControl InitialFocus()
 	{
-		if (m_First && m_First.Visible && m_First.Enabled)
+		if (m_First && m_First.Visible && m_First.Enabled && HitAt(m_First.Pixel) == m_First)
 			return m_First;
 		GRAY_PanelControl closest;
 		float distance = float.MAX;
 		foreach (GRAY_PanelControl part : m_aParts)
 		{
 			if (!part.Visible || !part.Enabled)
+				continue;
+			if (HitAt(part.Pixel) != part)
 				continue;
 			float offset = vector.DistanceSq(part.Pixel, m_Cursor);
 			if (offset < distance)
@@ -402,6 +448,8 @@ class GRAY_RadioPanel
 			for (int half = first; half <= 1; half += 2)
 			{
 				if (part == m_Focus && (first == 1 || half == part.Direction(part.Coordinates(m_Cursor))))
+					continue;
+				if (HitAt(part.FocusPoint(half)) != part)
 					continue;
 				vector d = part.FocusPoint(half) - m_Cursor;
 				float along = vector.Dot(d, direction);
@@ -568,13 +616,13 @@ class GRAY_RadioPanel
 		}
 		if (m_bSnapped)
 		{
-			if (!m_Focus || !m_Focus.Visible || !m_Focus.Enabled)
+			if (!m_Focus || !m_Focus.Visible || !m_Focus.Enabled || HitAt(m_Focus.FocusPoint(m_iHalf)) != m_Focus)
 				m_Focus = InitialFocus();
 			if (m_Focus)
 				m_Cursor = m_Focus.FocusPoint(m_iHalf);
 		}
 		else
-			m_Focus = Hit();
+			m_Focus = HitAt(m_Cursor);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -777,7 +825,7 @@ class GRAY_RadioPanel
 		float height = m_fHeight;
 		m_Projection.Begin(GetGame().GetWorkspace(), m_Device.Owner, width, height, dt, eyeToGrip);
 		foreach (GRAY_PanelControl part : m_aParts)
-			part.Project(part.Target.Owner, m_Projection, m_iView, width, height);
+			part.Project(part.Target.Owner, m_Projection, m_iView, m_CaseMin != m_CaseMax, width, height);
 
 		if (m_Captured && (!m_Captured.Visible || !m_Captured.Enabled))
 			Release(true);

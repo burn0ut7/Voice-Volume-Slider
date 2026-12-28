@@ -185,8 +185,6 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 
 		if (!inspecting)
 			return;
-		vector turn = m_Panel.Rotation();
-		m_Antenna.Enabled = installed || (turn[1] >= 21 && Math.AbsFloat(turn[0]) < 52);
 		if (m_Socket)
 			m_Antenna.Whip(m_Socket.Part());
 		m_Antenna.Center = "0.01528 0.210 -0.00822";
@@ -194,9 +192,6 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 			m_Antenna.Center = "0.01528 0.231 -0.00822";
 		m_Antenna.Down = "0 0 0.0059";
 		m_Antenna.Radius = 1;
-		int face = PanelView(turn);
-		m_Volume.Enabled = face == 0 || face == 2;
-		m_Selector.Enabled = m_Volume.Enabled;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -222,6 +217,7 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 	override protected void BuildPanel(GRAY_RadioPanel panel)
 	{
 		panel.SetDeck(68);
+		panel.SetCase("-0.033 0 -0.019195", "0.033 0.20255 0.017535");
 		GRAY_PanelControl mode = Key(panel, GRAY_E148Key.MODE, "0.0161 0.11772 0.01955", "i_key_mode");
 		Key(panel, GRAY_E148Key.GROUP, "0 0.11772 0.01955", "i_key_group");
 		GRAY_PanelControl back = Key(panel, GRAY_E148Key.ESC, "-0.0161 0.11772 0.01955", "i_key_escape");
@@ -242,9 +238,6 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 		m_Selector.Profile("-0.00016 0.20298 0.00808", "0 1 0", {"0 0.00773 0", "0.00056 0.00799 0", "0.00401 0.00789 0", "0.0077 0.00689 0", "0.010 0.00554 0", "0.0111 0.0041 0"});
 
 		m_Antenna = panel.Add(GRAY_E148Key.ANTENNA, GRAY_EPanelPart.FITTING, "0.01528 0.231 -0.00822", "-0.0059 0 0", "0 -0.016 0", 0.28, -1);
-		m_Volume.CaseLip("0.03164 0.20384 0.01903", "0.01695 0.20750 0.01737");
-		m_Selector.CaseLip("0.006 0.20255 0.015", "-0.006 0.20255 0.015");
-		m_Antenna.CaseLip("0.02107 0.20670 0.01903", "0.00633 0.20877 0.01450");
 		panel.Add(GRAY_E148Key.F1, GRAY_EPanelPart.KEY, "0.0335 0.1661 -0.0006", "0 0 0.0066", "0 -0.003575 0", 0.394, 1, "i_side_function1", 0.00064);
 		panel.Add(GRAY_E148Key.F2, GRAY_EPanelPart.KEY, "0.0335 0.1566 -0.0006", "0 0 0.0066", "0 -0.003575 0", 0.394, 1, "i_side_function2", 0.00064);
 		panel.Add(GRAY_E148Key.PTT, GRAY_EPanelPart.KEY, "0.0335 0.1318 -0.0006", "0 0 0.0068", "0 -0.0134 0", 0.207, 1, "i_side_ptt", 0.00091);

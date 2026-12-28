@@ -40,6 +40,9 @@ class GRAY_PRC152Console
 	protected int m_iNotice;
 	protected float m_fNotice;
 	protected float m_fVolume;
+	protected int m_iViewLevel;
+	protected static const int SHOW_VOLUME = 32;
+	protected static const int SHOW_METER = 64;
 	protected float m_fMeterUntil;
 	protected float m_fNext;
 	protected int m_iLastKey = -1;
@@ -217,7 +220,17 @@ class GRAY_PRC152Console
 
 
 	//------------------------------------------------------------------------------------------------
-	// Never send rendered text, personal volume, held PTT or executable commands.
+	protected int DisplayLevel()
+	{
+		if (m_bViewing)
+			return m_iViewLevel;
+		if (m_Mixer && m_Dial)
+			return m_Mixer.RadioLevel(m_Dial);
+		return GRAY_TransceiverMix.NORMAL_LEVEL;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Publish a display reading only while the footer or meter is visible.
 	string Snapshot()
 	{
 		int flags = m_Set.CipherPosition() << 3;
@@ -228,13 +241,22 @@ class GRAY_PRC152Console
 			flags |= 2;
 		if (Monitor())
 			flags |= 4;
-		if (Now() < m_fNotice)
+		float now = Now();
+		if (now < m_fNotice)
 			notice = m_iNotice;
+		if (now < m_fVolume)
+			flags |= SHOW_VOLUME;
+		if (now < m_fMeterUntil)
+			flags |= SHOW_METER;
+		int level;
+		if (flags & (SHOW_VOLUME | SHOW_METER))
+			level = DisplayLevel();
 		string draft = m_sText;
 		if (draft.IsEmpty())
 			draft = "_";
 		string data = string.Format("%1|%2|%3|%4|%5|%6|%7|%8", m_iPage, m_iRow, m_iField, m_iProgram, m_iChoice, m_iCursor, flags, draft);
 		data += string.Format("|%1|%2|%3|%4|%5|%6|%7", m_iBrightness, m_iContrast, m_iTimeout, Status(), m_iDwell + 1, notice, Audio() + 1);
+		data += "|" + level.ToString();
 		// A manual home tune can differ from both the saved memory and current scan dwell.
 		if (m_bScanning)
 			data += "|" + m_iHomeKHz.ToString();
@@ -244,33 +266,35 @@ class GRAY_PRC152Console
 	//------------------------------------------------------------------------------------------------
 	protected static bool Decode(string data, array<int> values, out string draft)
 	{
-		if (data.Length() < 29 || data.Length() > 85 || data.IndexOf("||") >= 0)
+		if (data.Length() < 31 || data.Length() > 88 || data.IndexOf("||") >= 0)
 			return false;
 		if (data.Substring(0, 1) == "|" || data.Substring(data.Length() - 1, 1) == "|")
 			return false;
 		array<string> fields = {};
 		data.Split("|", fields, false);
-		if (fields.Count() != 15 && fields.Count() != 16)
+		if (fields.Count() != 16 && fields.Count() != 17)
 			return false;
-		values.Resize(16);
+		values.Resize(17);
 		foreach (int index, string token : fields)
 		{
 			if (index == 7)
 				continue;
-			if (token.IsEmpty() || token.Length() > 6 || (index != 15 && token.Length() > 3))
+			if (token.IsEmpty() || token.Length() > 6 || (index != 16 && token.Length() > 3))
 				return false;
 			int n = token.ToInt();
 			if (n < 0 || n.ToString() != token)
 				return false;
 			values[index] = n;
 		}
-		if (fields.Count() == 16 && !GRAY_FrequencyEntry.OnDial(values[15], 30000, 512000, 25))
+		if (fields.Count() == 17 && !GRAY_FrequencyEntry.OnDial(values[16], 30000, 512000, 25))
 			return false;
 		int page = values[0];
 		int field = values[2];
 		if (page > GRAY_E152Page.VULOS_OPTIONS || values[1] >= ROWS[page] || field > GRAY_E152Field.TUNE)
 			return false;
-		if (values[3] >= GRAY_PRC152Component.COUNT || values[4] > 7 || values[5] > 6 || values[6] > 23)
+		if (values[3] >= GRAY_PRC152Component.COUNT || values[4] > 7 || values[5] > 6 || (values[6] & ~(SHOW_VOLUME | SHOW_METER)) > 23)
+			return false;
+		if (values[15] > GRAY_ListenerSettings.MAX_DIAL_LEVEL || (values[15] && !(values[6] & (SHOW_VOLUME | SHOW_METER))))
 			return false;
 		if (values[8] < 1 || values[8] > 5 || values[9] < 1 || values[9] > 5 || values[10] > 120 || values[10] % 30)
 			return false;
@@ -343,13 +367,22 @@ class GRAY_PRC152Console
 		m_iTimeout = values[10];
 		m_iViewStatus = values[11];
 		m_iViewChannel = values[12] - 1;
-		m_iViewHomeKHz = values[15];
+		m_iViewHomeKHz = values[16];
 		m_iNotice = values[13];
 		m_iViewAudio = values[14] - 1;
 		m_fNotice = Now() + 1.4;
 		m_iLastKey = -1;
 		if (viewing)
-			m_Set.ViewCipher(values[6] >> 3);
+		{
+			m_Set.ViewCipher((values[6] >> 3) & 3);
+			m_iViewLevel = values[15];
+			m_fVolume = 0;
+			m_fMeterUntil = 0;
+			if (values[6] & SHOW_VOLUME)
+				m_fVolume = m_fNotice;
+			if (values[6] & SHOW_METER)
+				m_fMeterUntil = Now() + 4;
+		}
 		else
 		{
 			m_Set.SetAudioPath(m_iViewAudio);
@@ -1164,8 +1197,8 @@ class GRAY_PRC152Console
 	protected string Footer(string line)
 	{
 		float now = Now();
-		if (!m_bViewing && m_Mixer && now < m_fVolume)
-			return "VOLUME  " + (m_Mixer.RadioLevel(m_Dial) * 10).ToString() + "%";
+		if (now < m_fVolume)
+			return "VOLUME  " + (DisplayLevel() * 10).ToString() + "%";
 		if (m_iNotice && now < m_fNotice)
 			return NOTICES[m_iNotice];
 		return line;
@@ -1241,10 +1274,10 @@ class GRAY_PRC152Console
 		if (activity == 1)
 			first = "T ";
 		int meter = -1;
-		if (!m_bViewing && m_Mixer && Now() < m_fMeterUntil)
+		if (Now() < m_fMeterUntil)
 		{
 			first += "VOL";
-			meter = Math.ClampInt(m_Mixer.RadioLevel(m_Dial) * 100 / GRAY_ListenerSettings.MAX_DIAL_LEVEL, 0, 100);
+			meter = Math.ClampInt(DisplayLevel() * 100 / GRAY_ListenerSettings.MAX_DIAL_LEVEL, 0, 100);
 		}
 		else
 			first += "BAT";

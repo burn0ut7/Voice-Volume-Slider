@@ -4,6 +4,8 @@
 
 Equip the [handset](../prefabs/Items/Equipment/Radios/Radio_PRC152.et) and hold inspect (**R** or Xbox **Y** by default). Use free look to aim the center dot. A faint outline marks the physical control under it. The four-line LCD is read-only. Release inspect to lower the radio.
 
+With the radio in your hand and **R released**, press middle mouse or the melee binding to swing the handset. While inspecting, middle mouse only rotates the set.
+
 | Action | Mouse and keyboard | Xbox |
 | --- | --- | --- |
 | Aim or step focus | Mouse or keyboard arrows | Right stick or D-pad |
@@ -23,7 +25,7 @@ Leave the cipher switch at **PT**. The function knob selects **OFF**, quick pres
 
 ## Operating screens
 
-Press **0/NEXT** to cycle through four screens. **PRE +/−** changes presets immediately and keeps the current screen. The top strip shows receive or transmit, battery, VULOS, noise squelch or monitor, and PT. The battery symbol stays full while powered. Moving VOL replaces it with a personal volume meter for four seconds.
+Press **0/NEXT** to cycle through four screens. **PRE +/−** changes presets immediately and keeps the current screen. The top strip shows receive or transmit, battery, VULOS, noise squelch or monitor, and PT. The battery symbol stays full while powered. Moving VOL replaces it with a volume meter for four seconds.
 
 | Screen | Readout |
 | --- | --- |
@@ -54,7 +56,7 @@ The [keypad](../scripts/game/Radio/Handheld/GRAY_PRC152Panel.c) uses **6/↑** a
 
 **S** scans presets 01–05 by default while raised. The single receiver steps about every 0.9 seconds and pauses for two seconds after traffic. Lowering stops scan. PTT returns to the home frequency before transmitting. An external retune supersedes the scan.
 
-Hold side **PTT** to speak. Side **MON** toggles monitoring and the **VOL** rocker changes personal listening volume. Nearby viewers can see the panel without receiving your volume setting.
+Hold side **PTT** to speak. Side **MON** toggles monitoring and the **VOL** rocker changes personal listening volume. Nearby viewers see the same VOL meter and temporary percentage as the operator. Each player controls their own audio. A picked-up radio starts at 100% listening volume.
 
 With inventory space available, press the RF whip or GPS fitting to unscrew it. The handset tips toward its sockets. Press the empty socket to fit a compatible spare. Removing the RF whip severely reduces signal. GPS status reports the fitted part only.
 

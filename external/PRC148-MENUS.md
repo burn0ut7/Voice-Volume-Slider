@@ -60,6 +60,8 @@ The [JEM keypad and View/Edit Scan Plan sections][jem] confirm the shortcut, nam
 
 Equip the radio and hold the normal inspect action (**R** or **Y** by default). Look around normally with the mouse or right stick. Aim the **fixed center dot** at a physical control until its faint outline appears. Release inspect to leave the panel. The [input configuration](../configs/System/chimeraInputCommon.conf) and [panel code](../scripts/game/Radio/Handheld/GRAY_RadioPanel.c) define the bindings below. See [Workbench checks](#workbench-checks) for test status.
 
+With the radio in your hand and **R released**, press middle mouse or the melee binding to swing the handset. While inspecting, middle mouse only rotates the set.
+
 | Action while inspecting | Mouse and keyboard | Xbox |
 | --- | --- | --- |
 | Free look and aim the center dot | Move the mouse | Move the right stick |
@@ -98,7 +100,7 @@ This table describes the [console](../scripts/game/Radio/Handheld/GRAY_JEMConsol
 
 | Area | Coverage in this build |
 | --- | --- |
-| Home and keys | **Implemented.** ENT shows linked RX/TX. ALT then ESC locks or unlocks the keypad. ALT then ENT or side F1 toggles the lamp. The volume knob also controls power. Home arrows change listening volume. The battery graphic shows a powered set. Slider does not simulate battery depletion. |
+| Home and keys | **Implemented.** ENT shows linked RX/TX. ALT then ESC locks or unlocks the keypad. ALT then ENT or side F1 toggles the lamp. The volume knob also controls power. Home arrows change listening volume. Nearby viewers see both the volume knob angle and the temporary percentage. A picked-up radio starts at 100% listening volume. The battery graphic shows a powered set. Slider does not simulate battery depletion. |
 | MODE | **Partial.** Internal, top and side select speaker, handset and headset listening profiles. An explicit listening override takes priority. Sidetone variants, beacon, data, retransmission, cloning, situational awareness and updates are unavailable. |
 | GLOBAL | **Partial.** Native PTT, numbered shortcuts and side PTT share one transmit timer. It reads the limit once when the game accepts a press on this handheld's active dial. The lamp timer, display settings and side connector toggle are present. Clock setting, microphone sensitivity, tone volume and PC access are unavailable. |
 | CHANNEL and GROUP | **Implemented for plain FM.** The server checks preset names, power, frequency, group labels and assignments. Use the physical selector inside PROGRAM → GROUP to choose a position to edit. Disabling it preserves its assigned channel for later recall. A group must retain one enabled position. |

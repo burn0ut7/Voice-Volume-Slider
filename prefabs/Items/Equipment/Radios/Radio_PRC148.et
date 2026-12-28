@@ -72,6 +72,8 @@ GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
     FixedAntenna 1
    }
   }
+  SCR_MeleeWeaponProperties "{AC148100FDFE003B}" {
+  }
   GRAY_RadioSocketComponent "{AC148100FDFE0025}" {
   }
   SCR_EquipmentStorageComponent "{AC148100FDFE0013}" {

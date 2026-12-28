@@ -68,6 +68,20 @@ class GRAY_PanelProjection
 		Math3D.MatrixInvMultiply4(camera, model, m_Local);
 	}
 
+	//------------------------------------------------------------------------------------------------
+	// Use the very same camera-relative transform as the projection. The ray's
+	// parameter is camera depth, even when a fitting has its own parent.
+	void Ray(vector pixel, out vector origin, out vector direction)
+	{
+		vector delta = (pixel - m_Middle) / m_fFocal;
+		vector ray = Vector(delta[0], -delta[1], 1);
+		for (int i; i < 3; i++)
+		{
+			origin[i] = -vector.Dot(m_Local[3], m_Local[i]);
+			direction[i] = vector.Dot(ray, m_Local[i]);
+		}
+	}
+
 	vector Point(vector local)
 	{
 		vector p = m_Local[3] + m_Local[0] * local[0] + m_Local[1] * local[1] + m_Local[2] * local[2];
@@ -143,50 +157,22 @@ class GRAY_PanelControl
 	//------------------------------------------------------------------------------------------------
 	// Each ring is an offset along the spindle and a radius, in metres.
 	protected ref array<vector> m_Rings;
-	protected ref array<vector> m_Contour = {};
 	protected vector m_Base;
 	protected vector m_Axis;
 	protected vector m_Radial;
 	protected bool m_bShaft;
-	protected vector m_LipStart;
-	protected vector m_LipEnd;
-	protected ref array<vector> m_Clipped = {};
-
-	void CaseLip(vector start, vector end)
-	{
-		m_LipStart = start;
-		m_LipEnd = end;
-	}
-
-	// Clip the outline and the clickable polygon against the case in front of it.
-	protected void ClipLip(vector start, vector end)
-	{
-		vector edge = end - start;
-		vector normal = Vector(-edge[1], edge[0], 0);
-		vector previous = m_Contour[m_Contour.Count() - 1];
-		float before = vector.Dot(previous - start, normal);
-		m_Clipped.Clear();
-		foreach (vector point : m_Contour)
-		{
-			float after = vector.Dot(point - start, normal);
-			if ((before > 0) != (after > 0))
-				m_Clipped.Insert(vector.Lerp(previous, point, before / (before - after)));
-			if (after <= 0)
-				m_Clipped.Insert(point);
-			previous = point;
-			before = after;
-		}
-		array<vector> swap = m_Contour;
-		m_Contour = m_Clipped;
-		m_Clipped = swap;
-	}
 	protected IEntity m_Whip;
 
-	void Whip(IEntity item, bool harris = false)
+	void Whip(IEntity item, bool harris = false, bool gps = false)
 	{
 		if (item == m_Whip && (item || !m_Rings))
 			return;
 		m_Whip = item;
+		if (gps && item)
+		{
+			Profile(vector.Zero, "0 1 0", {"0 0.00922 0", "0.01292 0.00947 0", "0.03143 0.00653 0", "0.05141 0.00605 0", "0.05461 0.00225 0"}, true);
+			return;
+		}
 		GRAY_WhipComponent whip = GRAY_WhipComponent.Find(item);
 		if (!whip)
 		{
@@ -215,87 +201,57 @@ class GRAY_PanelControl
 		m_bShaft = shaft;
 	}
 
-	// The two tangents follow each change of diameter, including the thin whip
-	// beyond the collar. The tip may be outside the viewport or behind the eye.
-	protected void Shaft(GRAY_PanelProjection projection)
+	//------------------------------------------------------------------------------------------------
+	// Intersect the tapered wall between consecutive measured rings. Check
+	// the ends separately so a sight looking down the spindle hits the cap.
+	protected float ProfileDepth(vector origin, vector ray)
 	{
-		vector first = projection.Point(m_Base);
-		vector along = projection.Point(m_Base + m_Axis * 0.02) - first;
-		if (along.LengthSq() < 1)
+		vector offset = origin - m_Base;
+		float height = vector.Dot(offset, m_Axis);
+		float speed = vector.Dot(ray, m_Axis);
+		vector radial = offset - m_Axis * height;
+		vector across = ray - m_Axis * speed;
+		float best = float.MAX;
+		vector previous = m_Rings[0];
+		for (int i = 1; i < m_Rings.Count(); i++)
 		{
-			Dial(projection);
-			return;
-		}
-		along.Normalize();
-		vector normal = Vector(-along[1], along[0], 0);
-		foreach (vector ring : m_Rings)
-		{
-			vector center = m_Base + m_Axis * ring[0];
-			vector pixel = projection.Point(center);
-			vector u = projection.Point(center + m_Radial * ring[1]) - pixel;
-			vector v = projection.Point(center + Vector(0, 0, ring[1])) - pixel;
-			float x = vector.Dot(u, normal);
-			float y = vector.Dot(v, normal);
-			vector side = normal * Math.Sqrt(x * x + y * y);
-			m_Contour.InsertAt(pixel - side, 0);
-			m_Contour.Insert(pixel + side);
-			if (projection.Depth(center) <= 0.025)
-				break;
-		}
-	}
-
-	// A dial is the envelope of the projected rings. Sample support points on
-	// their ellipses so the same boundary covers both the wall and the cap.
-	protected void Dial(GRAY_PanelProjection projection)
-	{
-		vector centers[8], horizontal[8], vertical[8];
-		int count = Math.Min(m_Rings.Count(), 8);
-		for (int j; j < count; j++)
-		{
-			vector ring = m_Rings[j];
-			vector pos = m_Base + m_Axis * ring[0];
-			centers[j] = projection.Point(pos);
-			horizontal[j] = (projection.Point(pos + m_Radial * ring[1]) - projection.Point(pos - m_Radial * ring[1])) * 0.5;
-			vector z = Vector(0, 0, ring[1]);
-			vertical[j] = (projection.Point(pos + z) - projection.Point(pos - z)) * 0.5;
-		}
-		for (int i; i < 40; i++)
-		{
-			float a = Math.PI2 * i / 40;
-			vector normal = Vector(Math.Cos(a), Math.Sin(a), 0);
-			float best = -float.MAX;
-			vector point;
-			for (int k; k < count; k++)
+			vector ring = m_Rings[i];
+			float slope = (ring[1] - previous[1]) / (ring[0] - previous[0]);
+			float radius = previous[1] + slope * (height - previous[0]);
+			float change = slope * speed;
+			float a = across.LengthSq() - change * change;
+			float b = vector.Dot(across, radial) - radius * change;
+			float c = radial.LengthSq() - radius * radius;
+			float disc = b * b - a * c;
+			if (disc >= 0)
 			{
-				float x = vector.Dot(horizontal[k], normal);
-				float y = vector.Dot(vertical[k], normal);
-				float extent = Math.Sqrt(x * x + y * y);
-				float score = vector.Dot(centers[k], normal) + extent;
-				if (score > best)
+				// The entering root has negative derivative. Use the equivalent
+				// reciprocal form for nearly parallel or grazing rays.
+				float root = Math.Sqrt(disc);
+				float t = float.MAX;
+				if (b < 0)
+					t = c / (root - b);
+				else if (a < 0)
+					t = (-b - root) / a;
+				if (t > 0.025 && t < best)
 				{
-					best = score;
-					point = centers[k] + (horizontal[k] * x + vertical[k] * y) / Math.Max(0.001, extent);
+					float axial = height + speed * t;
+					if (axial >= previous[0] && axial <= ring[0])
+						best = t;
 				}
 			}
-			m_Contour.Insert(point);
+			previous = ring;
 		}
-	}
-
-	protected bool InsideContour(vector cursor)
-	{
-		bool inside;
-		vector previous = m_Contour[m_Contour.Count() - 1];
-		foreach (vector point : m_Contour)
+		if (Math.AbsFloat(speed) > 0.00001)
 		{
-			if ((point[1] > cursor[1]) != (previous[1] > cursor[1]))
-			{
-				float t = (cursor[1] - point[1]) / (previous[1] - point[1]);
-				if (cursor[0] < point[0] + (previous[0] - point[0]) * t)
-					inside = !inside;
-			}
-			previous = point;
+			vector cap = previous;
+			if (speed > 0)
+				cap = m_Rings[0];
+			float depth = (cap[0] - height) / speed;
+			if (depth > 0.025 && depth < best && (radial + across * depth).LengthSq() <= cap[1] * cap[1])
+				best = depth;
 		}
-		return inside;
+		return best;
 	}
 
 	void Bind(IEntity owner, string name, float travel)
@@ -421,11 +377,10 @@ class GRAY_PanelControl
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Project(IEntity owner, GRAY_PanelProjection projection, int view, float width, float height)
+	void Project(IEntity owner, GRAY_PanelProjection projection, int view, bool physical, float width, float height)
 	{
 		Visible = false;
-		m_Contour.Clear();
-		if (!owner || !Enabled || (View != -1 && View != view))
+		if (!owner || !Enabled || (m_bShaft && !m_Whip) || (!physical && View != -1 && View != view))
 			return;
 
 		vector center = ProjectedCenter();
@@ -440,7 +395,7 @@ class GRAY_PanelControl
 		if (projection.Depth(center) <= 0.025 && (!m_bShaft || projection.Depth(m_Base) <= 0.025))
 			return;
 		vector pixel = projection.Point(center);
-		if (!m_bShaft && (pixel[0] < 0 || pixel[0] >= width || pixel[1] < 0 || pixel[1] >= height))
+		if (!physical && !m_bShaft && (pixel[0] < 0 || pixel[0] >= width || pixel[1] < 0 || pixel[1] >= height))
 			return;
 
 		Pixel = pixel;
@@ -449,25 +404,12 @@ class GRAY_PanelControl
 		m_fDet = U[0] * V[1] - U[1] * V[0];
 		if (m_Rings)
 		{
-			if (m_bShaft)
-			{
-				if (!m_Whip)
-					return;
-				Shaft(projection);
-			}
-			else
-				Dial(projection);
-			if (view == 0 && m_LipStart != vector.Zero && !m_Contour.IsEmpty())
-			{
-				projection.Use(owner);
-				ClipLip(projection.Point(m_LipStart), projection.Point(m_LipEnd));
-			}
-			Visible = m_Contour.Count() >= 3;
+			Visible = true;
 			if (Math.AbsFloat(m_fDet) < 2)
 				m_fDet = 2;
 		}
 		else
-			Visible = m_fDet > 2;
+			Visible = m_fDet > 0.001;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -480,23 +422,35 @@ class GRAY_PanelControl
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool Hit(vector cursor)
+	float HitDepth(vector cursor, GRAY_PanelProjection projection)
 	{
 		if (!Visible)
-			return false;
+			return float.MAX;
+		projection.Use(HighlightParent());
+		vector eye, ray;
+		projection.Ray(cursor, eye, ray);
+		if (m_Rings)
+			return ProfileDepth(eye, ray);
 
-		if (!m_Contour.IsEmpty())
-			return InsideContour(cursor);
-
-		vector uv = Coordinates(cursor);
-		float x = Math.AbsFloat(uv[0] * 2 - 1);
-		float y = Math.AbsFloat(uv[1] * 2 - 1);
-		float w = U.Length();
-		float h = V.Length();
+		// Test the local rounded face, preserving its perspective at steep angles.
+		vector normal = (Right * Down).Normalized();
+		float speed = vector.Dot(ray, normal);
+		if (speed >= -0.00001)
+			return float.MAX;
+		vector offset = eye - ProjectedCenter();
+		float depth = -vector.Dot(offset, normal) / speed;
+		if (depth <= 0.025)
+			return float.MAX;
+		vector contact = offset + ray * depth;
+		float w = Right.Length();
+		float h = Down.Length();
 		float r = Math.Min(w, h) * Radius;
-		float dx = Math.Max(0, (x - 1) * w + r);
-		float dy = Math.Max(0, (y - 1) * h + r);
-		return dx * dx + dy * dy <= (r + 1.5) * (r + 1.5);
+		float dx = Math.Max(0, Math.AbsFloat(vector.Dot(contact, Right)) / w - w + r);
+		float dy = Math.Max(0, Math.AbsFloat(vector.Dot(contact, Down)) / h - h + r);
+		float limit = r + 0.00023;
+		if (dx * dx + dy * dy > limit * limit)
+			return float.MAX;
+		return depth;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -531,14 +485,14 @@ class GRAY_PanelControl
 	//------------------------------------------------------------------------------------------------
 	// A shallow shell follows the same axial measurements as the hit contour.
 	// Keep depth testing enabled so the case hides the base of each dial.
-	Resource Surface(Material fill)
+	Resource Surface(Material fill, Material silhouette)
 	{
 		int count = m_Rings.Count();
 		if (count < 2 || count > 12)
 			return null;
-		vector vertices[385];
-		float uv[770];
-		int indices[2208];
+		vector vertices[386], hull[386];
+		float uv[772];
+		int indices[2304];
 		int used;
 		for (int j; j < count; j++)
 		{
@@ -548,6 +502,7 @@ class GRAY_PanelControl
 			{
 				center += m_Axis * 0.00023;
 				vertices[count * 32] = center;
+				hull[count * 32] = center + m_Axis * 0.00032;
 			}
 			for (int i; i < 32; i++)
 			{
@@ -556,8 +511,10 @@ class GRAY_PanelControl
 				int a = j * 32 + i;
 				int b = j * 32 + Math.Mod(i + 1, 32);
 				vertices[a] = center + radial * (ring[1] + 0.00019);
+				hull[a] = vertices[a] + radial * 0.00032;
 				if (j == count - 1)
 				{
+					hull[a] = hull[a] + m_Axis * 0.00032;
 					indices[used++] = a;
 					indices[used++] = count * 32;
 					indices[used++] = b;
@@ -571,12 +528,17 @@ class GRAY_PanelControl
 				indices[used++] = b + 32;
 			}
 		}
-		int vertexCounts[1] = {count * 32 + 1};
-		int indexCounts[1] = {used};
-		string name;
-		fill.GetName(name);
-		string materials[1] = {name};
-		Resource resource = MeshObject.Create(1, vertexCounts, indexCounts, materials, 0);
+		// A slightly larger, inward-facing shell is hidden by the radio depth
+		// everywhere except the silhouette, including when the dial is tilted.
+		int cap = count * 32 + 1;
+		hull[cap] = m_Base;
+		int vertexCounts[2] = {cap, cap + 1};
+		int indexCounts[2] = {used, used + 96};
+		string fillName, rimName;
+		fill.GetName(fillName);
+		silhouette.GetName(rimName);
+		string materials[2] = {fillName, rimName};
+		Resource resource = MeshObject.Create(2, vertexCounts, indexCounts, materials, 0);
 		if (!resource || !resource.GetResource())
 			return null;
 		MeshObject mesh = resource.GetResource().ToMeshObject();
@@ -584,6 +546,20 @@ class GRAY_PanelControl
 			return null;
 		mesh.UpdateVerts(0, vertices, uv);
 		mesh.UpdateIndices(0, indices);
+		for (int k; k < used; k += 3)
+		{
+			int swap = indices[k];
+			indices[k] = indices[k + 1];
+			indices[k + 1] = swap;
+		}
+		for (int side; side < 32; side++)
+		{
+			indices[used++] = side;
+			indices[used++] = cap;
+			indices[used++] = Math.Mod(side + 1, 32);
+		}
+		mesh.UpdateVerts(1, hull, uv);
+		mesh.UpdateIndices(1, indices);
 		return resource;
 	}
 }
@@ -595,6 +571,7 @@ class GRAY_PanelHighlight
 	protected static int s_iSerial;
 	protected ref Material m_Fill;
 	protected ref Material m_Rim;
+	protected ref Material m_Silhouette;
 	protected ref Resource m_Mesh;
 	protected IEntity m_Visual;
 	protected GRAY_PanelControl m_Part;
@@ -605,7 +582,7 @@ class GRAY_PanelHighlight
 	protected vector m_Down;
 
 	//------------------------------------------------------------------------------------------------
-	protected Material Paint(string opacity)
+	protected Material Paint(string opacity, bool singleSided = false)
 	{
 		map<string, string> parameters = new map<string, string>();
 		// MatCommon blends in linear scene space, before tone mapping.
@@ -618,7 +595,8 @@ class GRAY_PanelHighlight
 		parameters.Set("ReceiveShadow", "0");
 		parameters.Set("DisableVertexColor", "1");
 		parameters.Set("DisablePrexposure", "1");
-		parameters.Set("Cull", "none");
+		if (!singleSided)
+			parameters.Set("Cull", "none");
 		s_iSerial++;
 		return Material.Create("GRAY_Focus_" + s_iSerial.ToString(), "MatCommon", parameters);
 	}
@@ -661,7 +639,12 @@ class GRAY_PanelHighlight
 		m_Down = part.Down;
 		m_Part = part;
 		if (part.HasProfile())
-			m_Mesh = part.Surface(m_Fill);
+		{
+			if (!m_Silhouette)
+				m_Silhouette = Paint("0.63", true);
+			if (m_Silhouette)
+				m_Mesh = part.Surface(m_Fill, m_Silhouette);
+		}
 		else
 			m_Mesh = Face();
 

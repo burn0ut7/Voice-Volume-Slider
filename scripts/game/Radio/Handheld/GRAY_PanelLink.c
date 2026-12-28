@@ -1,10 +1,11 @@
-//! Public mechanical state. The remaining angle on the volume shaft belongs to the listener.
+//! Public motion. The console snapshot carries the volume dial position.
 class GRAY_PanelMotion
 {
 	static const int RAISED = 1 << 21;
 	static const int RECALL = -1;
 	static const int REVERSE = 1 << 26;
-	static const int MAX_VALUE = (1 << 27) - 1;
+	static const int SWING = 1 << 27;
+	static const int MAX_VALUE = (1 << 28) - 1;
 
 	//------------------------------------------------------------------------------------------------
 	static int Pack(bool raised, vector turn, int key, int selector)
@@ -56,6 +57,13 @@ class GRAY_PanelLink
 	protected int m_iMessages;
 	protected bool m_bReady;
 	protected bool m_bDirty;
+	protected bool m_bSwing;
+
+	void Swing()
+	{
+		m_bSwing = true;
+		m_bDirty = true;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_PanelLink(GRAY_HandheldRadioComponent radio)
@@ -74,6 +82,7 @@ class GRAY_PanelLink
 		m_fNext = 0;
 		m_fRefresh = 0;
 		m_bReady = false;
+		m_bSwing = false;
 		m_bDirty = false;
 	}
 
@@ -135,8 +144,11 @@ class GRAY_PanelLink
 		int bits = GRAY_PanelMotion.Pack(raised, turn, key, m_Radio.PanelSelector());
 		if (raised && key != -1 && m_bReverse)
 			bits |= GRAY_PanelMotion.REVERSE;
+		if (m_bSwing && !raised)
+			bits |= GRAY_PanelMotion.SWING;
+		m_bSwing = false;
 		string data = m_Radio.PanelSnapshot();
-		bool refresh = now >= m_fRefresh;
+		bool refresh = now >= m_fRefresh || (bits & GRAY_PanelMotion.SWING);
 		if (!refresh && bits == m_iSent && data == m_sSent && !m_bDirty)
 			return;
 		m_bDirty = false;
@@ -193,6 +205,13 @@ class GRAY_PanelLink
 		}
 		if (m_sSaved.IsEmpty())
 			return;
+
+		if (bits & GRAY_PanelMotion.SWING)
+		{
+			SCR_CharacterControllerComponent cc = SCR_CharacterControllerComponent.Cast(sender.GetControlledEntity().FindComponent(SCR_CharacterControllerComponent));
+			if ((bits & GRAY_PanelMotion.RAISED) || !cc || !cc.GRAY_RequestImpact(m_Radio, sender))
+				return;
+		}
 
 		PlayerManager players = GetGame().GetPlayerManager();
 		array<int> ids = {};
