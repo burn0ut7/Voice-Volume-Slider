@@ -27,14 +27,14 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 		Fit = GRAY_RadioKit.Read(Source, model, rack);
 		cover.Probe(Body, Position + Vector(0, height, 0), true, Source.GetFrequency() * 0.001, rack);
 		IEntity anchor = Body;
+		vector feed;
 		if (rack)
 		{
-			anchor = GRAY_VehicleStation.RackBase(Body, mountCm);
-			Position = anchor.GetOrigin();
+			Position = GRAY_VehicleStation.RackPosition(Body, mountCm, anchor, feed);
 			if (GRAY_GroundAntenna.Of(anchor))
 				cover.State = GRAY_RadioCover.OUTSIDE;
 		}
-		Velocity = GRAY_HardwareHint.Speed(anchor);
+		Velocity = GRAY_HardwareHint.Speed(anchor, Position, feed);
 		Equipment = GRAY_HardwareHint.Pack(model, rack, cover.State, height, mountCm);
 	}
 
@@ -80,7 +80,7 @@ class GRAY_HardwareHint
 	protected WorldTimestamp m_Stamp;
 
 	//------------------------------------------------------------------------------------------------
-	static vector Speed(IEntity body)
+	static vector Speed(IEntity body, vector position = "0 0 0", vector feed = "0 0 0")
 	{
 		IEntity vehicle = CompartmentAccessComponent.GetVehicleIn(body);
 		if (vehicle)
@@ -88,7 +88,16 @@ class GRAY_HardwareHint
 		Physics physics = body.GetPhysics();
 		if (physics)
 		{
-			vector velocity = physics.GetVelocity();
+			// Extrapolate the antenna, including the tangential velocity of
+			// a tail-mounted whip in a turn. The wire format is unchanged.
+			vector velocity;
+			if (feed != vector.Zero)
+			{
+				position[1] = position[1] + feed[1];
+				velocity = physics.GetVelocityAt(position);
+			}
+			else
+				velocity = physics.GetVelocity();
 			float speedSq = velocity.LengthSq();
 			if (speedSq >= 0.04 && speedSq <= 350 * 350)
 				return velocity;
@@ -337,17 +346,20 @@ modded class SCR_VoNComponent
 		bool rack;
 		int fit = GRAY_RadioKit.Read(transmitter, model, rack);
 		IEntity anchor = body;
+		vector at, feed;
 		float height;
 		if (rack)
 		{
 			int mount;
-			anchor = GRAY_VehicleStation.RackBase(body, mount);
+			at = GRAY_VehicleStation.RackPosition(body, mount, anchor, feed);
 			height = mount * 0.01;
 		}
 		else
+		{
+			at = body.GetOrigin();
 			height = GRAY_FieldLink.Height(body);
-		vector at = anchor.GetOrigin();
-		vector speed = GRAY_HardwareHint.Speed(anchor);
+		}
+		vector speed = GRAY_HardwareHint.Speed(anchor, at, feed);
 		// A wave or seat change can cross the waterline without moving
 		// three metres. Use the existing rate-limited report at either edge.
 		bool wet = m_bGRAYReportedWet;

@@ -235,8 +235,8 @@ class GRAY_RivalReport
 		if (Rack)
 		{
 			int mountCm;
-			IEntity mount = GRAY_VehicleStation.RackBase(Body, mountCm);
-			Position = mount.GetOrigin();
+			IEntity mount;
+			Position = GRAY_VehicleStation.RackPosition(Body, mountCm, mount);
 			Height = mountCm * 0.01;
 			if (GRAY_RadioCover.Kind(Cover) == GRAY_RadioCover.ROOF || GRAY_GroundAntenna.Of(mount))
 				Cover = GRAY_RadioCover.OUTSIDE;

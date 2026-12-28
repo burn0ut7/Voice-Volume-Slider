@@ -4,6 +4,8 @@ Vehicle {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    RackAntenna 26
    RackMountCm 109
+   RackRightCm -101
+   RackForwardCm -257
   }
  }
 }

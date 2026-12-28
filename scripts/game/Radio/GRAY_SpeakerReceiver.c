@@ -320,7 +320,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		if (m_iProfile & 4)
 		{
 			int cm;
-			position = GRAY_VehicleStation.RackBase(body, cm).GetOrigin();
+			position = GRAY_VehicleStation.RackPosition(body, cm);
 			return cm * 0.01;
 		}
 		position = body.GetOrigin();

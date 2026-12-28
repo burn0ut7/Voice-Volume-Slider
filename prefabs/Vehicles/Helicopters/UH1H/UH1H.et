@@ -11,6 +11,8 @@ Vehicle {
    RackInstallation 5
    RackAntenna 25
    RackMountCm 354
+   RackRightCm 1
+   RackForwardCm -861
   }
  }
 }

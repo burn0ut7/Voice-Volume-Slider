@@ -9,6 +9,9 @@ Vehicle {
    RackRadio "{6B65BB97780AC111}Prefabs/Radio_VoiceUSSet.et"
    SecondRackRadio "{6B65BB97780AC111}Prefabs/Radio_VoiceUSSet.et"
    RackInstallation 2
+   RackMountCm 396
+   RackRightCm -102
+   RackForwardCm 45
    ExternalRack 1
   }
   ActionsManagerComponent "{C97BE5489221AE18}" {

@@ -90,6 +90,12 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("260", UIWidgets.EditBox, "Antenna base in cm above the vehicle origin (1 to 1000). Exclude the whip itself.")]
 	int RackMountCm;
 
+	[Attribute("0", UIWidgets.EditBox, "Antenna base offset in cm along local X. Positive toward the right side of the vehicle.")]
+	int RackRightCm;
+
+	[Attribute("0", UIWidgets.EditBox, "Antenna base offset in cm along local Z. Negative toward the rear.")]
+	int RackForwardCm;
+
 	[Attribute("0", UIWidgets.CheckBox, "Allow an exterior intercom connection at assigned interaction points")]
 	bool ExternalIntercom;
 
@@ -109,6 +115,7 @@ class GRAY_VehicleStation
 	protected SCR_DamageManagerComponent m_Damage;
 	protected ref array<HitZone> m_Batteries;
 	protected int m_iMountCm = DEFAULT_MOUNT_CM;
+	protected vector m_vRackFeed;
 	protected int m_iInstallation;
 	protected int m_iRackAntenna;
 	bool Automatic;
@@ -137,6 +144,7 @@ class GRAY_VehicleStation
 	protected void SetVehicle(IEntity owner)
 	{
 		m_Owner = owner;
+		m_vRackFeed = vector.Zero;
 		if (!owner)
 			return;
 		m_Supply = SCR_PowerComponent.Cast(owner.FindComponent(SCR_PowerComponent));
@@ -199,6 +207,8 @@ class GRAY_VehicleStation
 		m_iInstallation = settings.RackInstallation;
 		m_iRackAntenna = settings.RackAntenna;
 		m_iMountCm = MountCm(settings.RackMountCm);
+		if (settings.RackRightCm || settings.RackForwardCm)
+			m_vRackFeed = Vector(settings.RackRightCm, m_iMountCm, settings.RackForwardCm) * 0.01;
 		ExternalIntercom = settings.ExternalIntercom;
 		ExternalRack = settings.ExternalRack;
 		CableLength = settings.CableLength;
@@ -307,8 +317,9 @@ class GRAY_VehicleStation
 	//------------------------------------------------------------------------------------------------
 	// All seats and exterior operators share one mast. Resolve only for rack
 	// traffic, never for a portable merely carried inside the same vehicle.
-	static IEntity RackBase(IEntity body, out int cm = 0)
+	static IEntity RackBase(IEntity body, out int cm = 0, out vector feed = "0 0 0")
 	{
+		feed = vector.Zero;
 		bool cargo;
 		// A panel loudspeaker follows the hull even with no operator aboard.
 		GRAY_VehicleStation station = Resolve(body);
@@ -317,6 +328,7 @@ class GRAY_VehicleStation
 		if (station && station.m_Owner)
 		{
 			cm = station.m_iMountCm;
+			feed = station.m_vRackFeed;
 			return station.m_Owner;
 		}
 		if (body)
@@ -335,6 +347,28 @@ class GRAY_VehicleStation
 		}
 		cm = DEFAULT_MOUNT_CM;
 		return body;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Existing links and remote reports add the nominal height separately.
+	// Rotate a surveyed feed with its hull, then leave that addition to the
+	// caller. Unsurveyed installations and stationary masts stay upright.
+	static vector RackOrigin(notnull IEntity mount, vector feed)
+	{
+		if (feed == vector.Zero)
+			return mount.GetOrigin();
+		vector position = mount.CoordToParent(feed);
+		position[1] = position[1] - feed[1];
+		return position;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static vector RackPosition(IEntity body, out int cm, out IEntity mount = null, out vector feed = "0 0 0")
+	{
+		mount = RackBase(body, cm, feed);
+		if (!mount)
+			return vector.Zero;
+		return RackOrigin(mount, feed);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -774,7 +808,7 @@ modded class SCR_PlayerController
 			if (node && node.Id() == radio)
 			{
 				int mountCm;
-				position = GRAY_VehicleStation.RackBase(listener, mountCm).GetOrigin();
+				position = GRAY_VehicleStation.RackPosition(listener, mountCm);
 				return mountCm * 0.01;
 			}
 		}
@@ -785,7 +819,7 @@ modded class SCR_PlayerController
 			if (gadget && gadget.GRAY_Mast())
 			{
 				int mastCm;
-				position = GRAY_VehicleStation.RackBase(listener, mastCm).GetOrigin();
+				position = GRAY_VehicleStation.RackPosition(listener, mastCm);
 				return mastCm * 0.01;
 			}
 			if (gadget)

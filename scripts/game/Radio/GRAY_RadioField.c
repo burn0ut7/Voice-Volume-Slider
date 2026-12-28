@@ -114,6 +114,8 @@ class GRAY_FieldLink
 	// follow the same point without resolving seats on every control tick.
 	IEntity TxMount;
 	IEntity RxMount;
+	vector TxFeed;
+	vector RxFeed;
 	float PowerMW = 1000;
 	float ExcessLoss;
 	float TxAGL;
@@ -200,6 +202,8 @@ class GRAY_FieldLink
 		Ready = false;
 		TxMount = null;
 		RxMount = null;
+		TxFeed = vector.Zero;
+		RxFeed = vector.Zero;
 		if ((!txBody && (!hint || now >= hint.Expires)) || !rxBody || !Dial || !Dial.GetRadio() || KHz <= 0)
 		{
 			ReceivedDbm = 0;
@@ -228,8 +232,7 @@ class GRAY_FieldLink
 			int txCm = GRAY_VehicleStation.DEFAULT_MOUNT_CM;
 			if (txBody)
 			{
-				TxMount = GRAY_VehicleStation.RackBase(txBody, txCm);
-				at = TxMount.GetOrigin();
+				at = GRAY_VehicleStation.RackPosition(txBody, txCm, TxMount, TxFeed);
 			}
 			tx = txCm * 0.01;
 			if (hint)
@@ -240,8 +243,7 @@ class GRAY_FieldLink
 		if (RxRack)
 		{
 			int mountCm;
-			RxMount = GRAY_VehicleStation.RackBase(rxBody, mountCm);
-			receiver = RxMount.GetOrigin();
+			receiver = GRAY_VehicleStation.RackPosition(rxBody, mountCm, RxMount, RxFeed);
 			rx = mountCm * 0.01;
 			if (GRAY_GroundAntenna.Of(RxMount))
 				cover = GRAY_RadioCover.OUTSIDE;
@@ -1088,14 +1090,14 @@ class GRAY_RadioField
 				return false;
 			vector origin;
 			if (tx && row.TxMount)
-				origin = row.TxMount.GetOrigin();
+				origin = GRAY_VehicleStation.RackOrigin(row.TxMount, row.TxFeed);
 			else if (tx)
 				origin = tx.GetOrigin();
 			else
 				origin = hardware.Predict(now);
 			vector listener = body.GetOrigin();
 			if (row.RxMount)
-				listener = row.RxMount.GetOrigin();
+				listener = GRAY_VehicleStation.RackOrigin(row.RxMount, row.RxFeed);
 			if (row.Ready && row.Remote == (tx == null) && vector.DistanceSq(origin, row.LastTx) < 36 && vector.DistanceSq(listener, row.LastRx) < 36)
 				return false;
 		}
@@ -1436,7 +1438,7 @@ class GRAY_RadioField
 		tx = row.LastTx;
 		IEntity sender = players.GetPlayerControlledEntity(row.Sender);
 		if (sender && row.TxMount)
-			tx = row.TxMount.GetOrigin();
+			tx = GRAY_VehicleStation.RackOrigin(row.TxMount, row.TxFeed);
 		else if (sender)
 			tx = sender.GetOrigin();
 		else
@@ -1447,7 +1449,7 @@ class GRAY_RadioField
 		}
 		rx = listener;
 		if (row.RxMount)
-			rx = row.RxMount.GetOrigin();
+			rx = GRAY_VehicleStation.RackOrigin(row.RxMount, row.RxFeed);
 		tx[1] = tx[1] + (row.Path.Source[1] - row.LastTx[1]);
 		rx[1] = rx[1] + (row.Path.Listener[1] - row.LastRx[1]);
 	}

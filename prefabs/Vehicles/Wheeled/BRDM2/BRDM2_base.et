@@ -9,6 +9,9 @@ Vehicle {
    }
    RackRadio "{6B65BB97780AC112}Prefabs/Radio_VoiceEastSet.et"
    RackInstallation 3
+   RackMountCm 153
+   RackRightCm 105
+   RackForwardCm 99
   }
  }
 }
