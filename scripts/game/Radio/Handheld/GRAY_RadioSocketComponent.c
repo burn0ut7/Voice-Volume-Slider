@@ -11,6 +11,9 @@ class GRAY_WhipComponent : ScriptComponent
 	[Attribute("0", UIWidgets.CheckBox, "Receive-only positioning antenna for the auxiliary socket")]
 	bool Positioning;
 
+	[Attribute("0", UIWidgets.CheckBox, "Use a matched unity gain radiator instead of the VHF whip length estimate")]
+	bool UnityGain;
+
 	//------------------------------------------------------------------------------------------------
 	static GRAY_WhipComponent Find(IEntity item)
 	{
@@ -113,7 +116,11 @@ class GRAY_RadioSocketComponent : ScriptComponent
 	{
 		GRAY_WhipComponent whip = GRAY_WhipComponent.Find(Part());
 		if (whip && !whip.Positioning)
+		{
+			if (whip.UnityGain)
+				return GRAY_Antenna.Custom(GRAY_EAntenna.INSTALLED_DBI, 0);
 			return GRAY_Antenna.Custom(GRAY_EAntenna.WHIP_CM, whip.LengthCM);
+		}
 
 		// A disconnected port uses the largest terminal loss supported by Slider.
 		return GRAY_Antenna.Custom(GRAY_EAntenna.INSTALLED_DBI, -40);

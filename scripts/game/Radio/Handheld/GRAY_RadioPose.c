@@ -96,6 +96,14 @@ class GRAY_RadioPose
 	protected vector m_GripOffset;
 	protected vector m_Keypad;
 	protected float m_fPivot;
+	protected ref GRAY_RadioJoint m_Twist;
+
+	// A compact set can reach every control without rolling it through the fingers.
+	void UseFixedGrip()
+	{
+		Animation anim = m_Body.GetAnimation();
+		m_Twist = new GRAY_RadioJoint(anim, "LeftForeArmTwist");
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void Configure(vector angles, vector offset, vector keypad, float pivot)
@@ -128,6 +136,8 @@ class GRAY_RadioPose
 		{
 			m_Arm.Clear(m_Body, anim);
 			m_Forearm.Clear(m_Body, anim);
+			if (m_Twist)
+				m_Twist.Clear(m_Body, anim);
 			m_Hand.Clear(m_Body, anim);
 		}
 		m_bAnchored = false;
@@ -206,7 +216,12 @@ class GRAY_RadioPose
 
 		Animation anim = m_Body.GetAnimation();
 		vector prop[4], camera[4], model[4], view[4];
-		if (!anim || !anim.GetBoneMatrix(m_Prop, prop) || !m_Arm.Read(anim, null) || !m_Forearm.Read(anim, m_Arm) || !m_Hand.Read(anim, m_Forearm))
+		if (!anim || !anim.GetBoneMatrix(m_Prop, prop) || !m_Arm.Read(anim, null) || !m_Forearm.Read(anim, m_Arm))
+			return;
+		GRAY_RadioJoint parent = m_Forearm;
+		if (m_Twist && m_Twist.Read(anim, m_Forearm))
+			parent = m_Twist;
+		if (!m_Hand.Read(anim, parent))
 			return;
 
 		if (!m_bRemote)
@@ -274,7 +289,9 @@ class GRAY_RadioPose
 			m_Turn = turn;
 		float wrist = Math.Clamp(m_Turn[0], -58, 56);
 		float excess = m_Turn[0] - wrist;
-		if (slot && excess != m_fRoll)
+		if (m_Twist)
+			wrist = Math.Clamp(m_Turn[0] - m_GripAngles[0], -58, 56);
+		else if (slot && excess != m_fRoll)
 		{
 			vector roll[4];
 			Math3D.AnglesToMatrix(m_GripAngles + Vector(excess, 0, 0), roll);
@@ -286,9 +303,20 @@ class GRAY_RadioPose
 		vector mount[4], grip[4], offset[4], target[4];
 		Math3D.MatrixInvMultiply4(prop, m_Hand.Pose, grip);
 		Math3D.AnglesToMatrix(Vector(wrist, -4 + m_Turn[1], 0), offset);
+		if (m_Twist)
+		{
+			// Tilt around the radio's horizontal axis, then align the supporting hand.
+			vector face[4], support[4];
+			Math3D.AnglesToMatrix(Vector(wrist + m_GripAngles[0], -4 + m_Turn[1], 0), face);
+			Math3D.AnglesToMatrix(Vector(-m_GripAngles[0], 0, 0), support);
+			Math3D.MatrixMultiply3(face, support, offset);
+		}
 		// Pivot at the keypad so it does not arc out of sight during a tilt.
 		float side = Math.AbsFloat(wrist) / 58;
 		offset[3] = m_Keypad + Vector(0.01 * side, 0, 0.028 * side) - offset[1] * m_fPivot;
+		// Leave room for the extended switch pack as the screw turns into view.
+		if (m_Twist)
+			offset[3] = offset[3] + Vector(0, 0.024, 0.016) * Math.Clamp((-m_Turn[0] - 12) / 50, 0, 1);
 		float swingPhase;
 		if (swinging)
 		{
@@ -331,14 +359,35 @@ class GRAY_RadioPose
 		if (swinging)
 			pole = -view[0] * (1.25 - 0.75 * swingPhase) - view[1] - view[2] * 0.2;
 		vector elbow = axis * along + (pole - axis * vector.Dot(axis, pole)).Normalized() * bend;
-		m_Arm.Aim(elbow, m_Arm.Base[0]);
-		vector rawForearm[4];
-		Math3D.MatrixMultiply3(m_Arm.Base, m_Forearm.Base, rawForearm);
-		m_Forearm.Aim(axis * span - elbow, rawForearm[0]);
+		vector forearm = axis * span - elbow;
+		vector cuff;
+		if (m_Twist)
+		{
+			// The elbow hinge is upper-arm Z and forearm X in the bind pose.
+			// Use the bend plane instead of projecting an unrelated animated axis.
+			m_Arm.Aim(elbow, -forearm);
+			// Recover the cuff axis from the LeftHand bind rotation, and
+			// distribute the turn across the forearm and its twist bone.
+			cuff = m_Hand.Goal[2] * 0.91717 + m_Hand.Goal[1] * 0.20794 - m_Hand.Goal[0] * 0.33994;
+			vector hinge = (elbow * forearm).Normalized();
+			m_Forearm.Aim(forearm, vector.Lerp(hinge, cuff, 0.36));
+		}
+		else
+		{
+			m_Arm.Aim(elbow, m_Arm.Base[0]);
+			vector rawForearm[4];
+			Math3D.MatrixMultiply3(m_Arm.Base, m_Forearm.Base, rawForearm);
+			m_Forearm.Aim(forearm, rawForearm[0]);
+		}
 
 		float w = m_fBlend * m_fBlend * (3 - 2 * m_fBlend);
 		m_Arm.Apply(m_Body, anim, null, w);
 		m_Forearm.Apply(m_Body, anim, m_Arm, w);
-		m_Hand.Apply(m_Body, anim, m_Forearm, w);
+		if (parent == m_Twist)
+		{
+			m_Twist.Aim(m_Forearm.Goal[1], cuff);
+			m_Twist.Apply(m_Body, anim, m_Forearm, w);
+		}
+		m_Hand.Apply(m_Body, anim, parent, w);
 	}
 }

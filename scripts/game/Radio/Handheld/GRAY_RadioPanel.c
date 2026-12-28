@@ -51,6 +51,11 @@ class GRAY_RadioPanel
 	protected int m_iView;
 	protected int m_iHalf = 1;
 	protected float m_fDeck;
+	protected float m_fMinYaw = -180;
+	protected float m_fMaxYaw = 180;
+	protected float m_fMinPitch = -36;
+	protected float m_fTiltFalloff;
+	protected vector m_PrimaryTurn;
 	protected vector m_TargetTurn;
 	protected vector m_EasedTurn;
 	protected vector m_Turn;
@@ -71,6 +76,34 @@ class GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void SetGripViews(vector primary, float minYaw, float maxYaw, float minPitch, float tiltFalloff)
+	{
+		m_fMinYaw = minYaw;
+		m_fMaxYaw = maxYaw;
+		m_fMinPitch = minPitch;
+		m_fTiltFalloff = tiltFalloff;
+		m_PrimaryTurn = LimitTurn(primary);
+		ResetTurn();
+	}
+
+	protected void ResetTurn()
+	{
+		m_Turn = m_PrimaryTurn;
+		m_EasedTurn = m_PrimaryTurn;
+		m_TargetTurn = m_PrimaryTurn;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected vector LimitTurn(vector angle)
+	{
+		angle[0] = Math.Clamp(angle[0], m_fMinYaw, m_fMaxYaw);
+		// Leave room for wrist flexion as the hand turns toward the side controls.
+		float top = Math.Max(52, m_fDeck) + Math.Min(0, angle[0]) * m_fTiltFalloff;
+		angle[1] = Math.Clamp(angle[1], m_fMinPitch, top);
+		return angle;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	vector Rotation()
 	{
 		return m_Turn;
@@ -82,7 +115,7 @@ class GRAY_RadioPanel
 	{
 		if (m_bTurning || !m_Canvas)
 			return;
-		m_TargetTurn = angle;
+		m_TargetTurn = LimitTurn(angle);
 		if (m_bSnapped)
 			m_Focus = part;
 	}
@@ -107,12 +140,20 @@ class GRAY_RadioPanel
 			// Once the gesture travels, returning to the start is still a drag.
 			if (!m_bDragged && m_Drag.LengthSq() >= 0.64)
 				m_bDragged = true;
-			m_TargetTurn[0] = Math.Clamp(m_TargetTurn[0] - delta[0], -180, 180);
-			m_TargetTurn[1] = Math.Clamp(m_TargetTurn[1] + delta[1], -36, Math.Max(52, m_fDeck));
+			m_TargetTurn = LimitTurn(m_TargetTurn + Vector(-delta[0], delta[1], 0));
 		}
 		else if (m_bTurning && m_fGestureTime <= 0.23 && !m_bDragged)
 		{
-			if (m_fDeck > 0 && vector.DistanceSq(m_StartTurn, m_Device.SecondaryView()) < 4)
+			if (m_PrimaryTurn != vector.Zero)
+			{
+				// After a manual drag, switch to the farther of the two control faces.
+				vector secondary = m_Device.SecondaryView();
+				if (vector.DistanceSq(m_StartTurn, secondary) < vector.DistanceSq(m_StartTurn, m_PrimaryTurn))
+					m_TargetTurn = m_PrimaryTurn;
+				else
+					m_TargetTurn = secondary;
+			}
+			else if (m_fDeck > 0 && vector.DistanceSq(m_StartTurn, m_Device.SecondaryView()) < 4)
 				m_TargetTurn = Vector(0, m_fDeck, 0);
 			else if (m_StartTurn.LengthSq() > 25)
 				m_TargetTurn = vector.Zero;
@@ -269,9 +310,7 @@ class GRAY_RadioPanel
 		m_Root = null;
 		m_Canvas = null;
 		m_iView = 0;
-		m_Turn = vector.Zero;
-		m_EasedTurn = vector.Zero;
-		m_TargetTurn = vector.Zero;
+		ResetTurn();
 		m_bTurning = false;
 		m_Focus = null;
 		m_aDraw.Clear();

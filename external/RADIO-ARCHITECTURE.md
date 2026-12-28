@@ -105,3 +105,7 @@ The propagation and hardware layers own signal strength, interference powers and
 **Measure a live server** — The host [records server and listener timings](RADIO-PROPAGATION.md#live-server-benchmark) every 10 seconds by default. Check older profiles for an explicit `RadioBenchmarkSeconds` of `0`. The [local audit](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) covers two peers and scripted load. Populated-server performance remains open.
 
 **Inspect a call** — In Workbench choose **GameCode → Radio propagation → Source → Off**. Listening panels override gameplay while another source is active. Use **Live hardware (Source off)** and **Save gameplay CSV**. Check prediction status, sample age, readiness and bypass counts first. Compare Economy, Balanced (default) and High on the same path.
+
+## Personal role radio
+
+See [PRC-343 controls and compatibility](PRC343.md) and [test scope](RADIO-EXPERIMENTS.md#prc-343). Keep the 50 mW digital headset profile separate from the 148 and 152 FM nets. The existing hardware identifier has three bits. Until a dedicated spread-spectrum receiver is calibrated, the 343 uses the common FM 25 receiver budget with its own power, installed gain and carrier. Realism and performance grades for this band are pending.

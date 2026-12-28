@@ -202,7 +202,7 @@ class GRAY_RadioSpeaker
 			return false;
 		Key = radio.GetEncryptionKey();
 		Frequency = Dial.GetFrequency();
-		if (Key == GRAY_SpectatorVoice.KEY || Frequency < 1 || Frequency > 999999)
+		if (Key == GRAY_SpectatorVoice.KEY || Frequency < 1 || Frequency > 2479000)
 			return false;
 
 		IEntity item = radio.GetOwner();

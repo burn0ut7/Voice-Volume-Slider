@@ -9,7 +9,7 @@ GenericEntity {
      ChannelFrequency 32000
      "Transmitting Range" 1
      "Min tunable frequency" 1
-     "Max tunable frequency" 999999
+     "Max tunable frequency" 2479000
      "Frequency resolution" 1
     }
    }

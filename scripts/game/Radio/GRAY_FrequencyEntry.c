@@ -109,6 +109,20 @@ class GRAY_FrequencyEntry
 modded class SCR_VONEntryRadio
 {
 	//------------------------------------------------------------------------------------------------
+	override void AdjustEntryModif(int modifier)
+	{
+		GRAY_PRC343Component prr = GRAY_PRC343Component.Cast(GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver));
+		if (!prr)
+		{
+			super.AdjustEntryModif(modifier);
+			return;
+		}
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (modifier && IsUsable() && pc && pc.GRAY_CanTune(m_RadioTransceiver) && !prr.Opened())
+			GRAY_TuneTo(prr.Next(m_iFrequency, modifier));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// The menu calls AdjustEntry on the hovered dial, independently of
 	// the active PTT selection. Read its cached kHz while replication catches up.
 	override void AdjustEntry(int modifier)
@@ -116,6 +130,12 @@ modded class SCR_VONEntryRadio
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!IsUsable() || !pc || !pc.GRAY_CanTune(m_RadioTransceiver))
 			return;
+
+		if (GRAY_PRC343Component.Cast(GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver)))
+		{
+			AdjustEntryModif(modifier);
+			return;
+		}
 
 		SCR_GroupsManagerComponent manager = SCR_GroupsManagerComponent.GetInstance();
 		SCR_FactionManager factions = SCR_FactionManager.Cast(GetGame().GetFactionManager());
@@ -225,7 +245,7 @@ modded class SCR_VONMenu
 			return null;
 		SCR_VONEntryRadio entry = SCR_VONEntryRadio.Cast(m_RadialMenu.GetSelectionEntry());
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (!entry || entry != m_SelectedEntry || !entry.IsUsable() || !pc || !pc.GRAY_CanTune(entry.GetTransceiver()))
+		if (!entry || GRAY_PRC343Component.Cast(GRAY_HandheldRadioComponent.FromDial(entry.GetTransceiver())) || entry != m_SelectedEntry || !entry.IsUsable() || !pc || !pc.GRAY_CanTune(entry.GetTransceiver()))
 			return null;
 		return entry;
 	}

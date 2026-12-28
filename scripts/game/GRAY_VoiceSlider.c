@@ -944,7 +944,10 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		}
 		int before = mix.Level;
-		mix.Level = Math.ClampInt(mix.Level + delta, 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
+		int maximum = GRAY_ListenerSettings.MAX_DIAL_LEVEL;
+		if (GRAY_PRC343Component.Cast(GRAY_HandheldRadioComponent.FromDial(dial)))
+			maximum = GRAY_TransceiverMix.NORMAL_LEVEL;
+		mix.Level = Math.ClampInt(mix.Level + delta, 0, maximum);
 		if (mix.SpeakerEnabled && mix.Level != before)
 			PublishSpeakerLevel(mix);
 		if (preview)

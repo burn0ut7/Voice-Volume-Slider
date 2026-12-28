@@ -2460,3 +2460,11 @@ The local link is tracked at up to 4 Hz. A one-metre horizontal movement or a se
 2. Repeat with more closely matched senders and a real relay. Test power-based capture against both voices remaining audible. Verify separate live speaker control upstream of the shared bus before enabling effects. Preserve native reach and leave missing-body traffic alone.
 3. Test material-specific differences, moving vehicles, windows and doors before changing any default. Auto RX ignores individual walls, vehicle materials, foliage and transmitter cover. It does not attempt to detect a rack’s external antenna. Keep reflection optional. Curvature, weather and lightning are now [active](#weather-and-lightning).
 4. Repeat start latency and frame-time measurements at lower frame rates with more speakers. Check the age of the oldest queued link before setting a general work budget.
+
+## PRC-343
+
+Solo Workbench, GraySliderIntegration, SliderDistance. An external probe equipped the production [PRC-343](PRC343.md) and used panel commands and native radio components. Cycling 16 blocks by 16 positions yielded 256 distinct key and carrier pairs. Powered pack release and block changes were rejected. The speaker matching path accepted a second set on the same pair and rejected a different block on the same carrier.
+
+A PRC-148 JEM and standard PRC-152 matched at 30, 32.025, 49, 155.125, 225, 450 and 512 MHz. A 25 kHz mismatch failed, as did cross-band PRR reception. This checks receiver selection. Multiplayer audio, sensitivity, terrain range and processing cost remain unmeasured.
+
+Repeated volume turns stopped at off and full with mixer settings of 10, 40, 70 and 100 percent. Removing and refitting the stub changed the installed gain. Checked carry, inspection, top controls, side release, selector and refitting in first person. Additional gloves, third person and remote observers still need coverage.

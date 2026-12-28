@@ -151,6 +151,7 @@ class GRAY_PanelControl
 	protected float m_fRocker;
 	protected int m_iDirection;
 	protected float m_fTarget;
+	bool MechanicalStops;
 	protected bool m_bAnimated;
 	protected bool m_bPressed;
 
@@ -185,6 +186,8 @@ class GRAY_PanelControl
 		array<vector> rings = {};
 		if (harris)
 			rings = {"0 0.0098 0", "0.032 0.0098 0", "0.06 0.005 0", Vector(length, 0.004, 0)};
+		else if (length <= 0.06)
+			rings = {"0 0.0073 0", "0.024 0.0073 0", "0.044 0.004 0", Vector(length, 0.004, 0)};
 		else if (length < 0.2)
 			rings = {"0 0.00782 0", "0.00157 0.00887 0", "0.01392 0.00886 0", "0.01677 0.0085 0", "0.02995 0.00633 0", "0.0394 0.00583 0", "0.069 0.00541 0", Vector(length - 0.00157, 0.00442, 0), Vector(length, 0.0034, 0)};
 		else
@@ -357,9 +360,9 @@ class GRAY_PanelControl
 			m_fReturn = Math.Max(0, m_fReturn - dt);
 
 		float distance = m_fTarget - m_fAngle;
-		if (distance > 180)
+		if (!MechanicalStops && distance > 180)
 			distance -= 360;
-		else if (distance < -180)
+		else if (!MechanicalStops && distance < -180)
 			distance += 360;
 		float step = dt * 420;
 		if (Math.AbsFloat(distance) <= step)
