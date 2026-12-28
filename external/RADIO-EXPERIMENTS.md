@@ -2463,7 +2463,9 @@ The local link is tracked at up to 4 Hz. A one-metre horizontal movement or a se
 
 ## PRC-343
 
-Solo Workbench, GraySliderIntegration, SliderDistance. An external probe equipped the production [PRC-343](PRC343.md) and used panel commands and native radio components. Cycling 16 blocks by 16 positions yielded 256 distinct key and carrier pairs. Powered pack release and block changes were rejected. The speaker matching path accepted a second set on the same pair and rejected a different block on the same carrier.
+Solo Workbench, GraySliderIntegration, SliderDistance. An external probe equipped the production [PRC-343](PRC343.md) and used panel commands and native radio components. Cycling 16 blocks by 16 positions yielded 256 distinct key and carrier pairs. The closed pack rejected block changes. The speaker matching path accepted a second set on the same pair and rejected a different block on the same carrier.
+
+Projected clicks on the screw released the pack with the radio on or off. Native power stayed off during selector adjustment and reseating. Clicking the loose pack or the empty threaded insert returned the pack and restored the previous power state. A first-person recording covered release, two block changes, refitting and the return to the dials after stowing and re-equipping. The stock gadget grip detached during one live mesh reimport. A fresh Play start and subsequent re-equip restored the expected hand-to-prop transform. Check production grips in a fresh Play session after rebuilding the mesh.
 
 A PRC-148 JEM and standard PRC-152 matched at 30, 32.025, 49, 155.125, 225, 450 and 512 MHz. A 25 kHz mismatch failed, as did cross-band PRR reception. This checks receiver selection. Multiplayer audio, sensitivity, terrain range and processing cost remain unmeasured.
 

@@ -167,6 +167,11 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 	{
 	}
 
+	// Physical linkages run for the holder and nearby viewers, independent of panel input.
+	protected void UpdateMechanism(float dt)
+	{
+	}
+
 
 	//------------------------------------------------------------------------------------------------
 	override void OnPostInit(IEntity owner)
@@ -463,6 +468,7 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 		float dt = Math.Clamp((now - m_fViewTick) * 0.001, 0.001, 0.1);
 		m_fViewTick = now;
 		m_ViewTurn = vector.Lerp(m_ViewTurn, m_ViewGoal, 1 - Math.Pow(0.5, dt / 0.05));
+		UpdateMechanism(dt);
 		m_Panel.Animate(dt);
 		m_Pose.Update(dt, m_bRaised, m_ViewTurn, m_Grip);
 	}
@@ -588,6 +594,7 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 
 		bool raised = !cc.IsUnconscious() && cc.GetInspect() && cc.GetInspectEntity() == GetOwner() && !PanelBlocked();
 		UpdateDisplay(timeSlice, raised);
+		UpdateMechanism(timeSlice);
 		m_Panel.Update(timeSlice, raised);
 		PanelFrame(GetOwner(), m_Panel.PointerActive());
 		CaptureClick(m_Panel.PointerActive() && GetGame().GetInputManager().IsUsingMouseAndKeyboard());

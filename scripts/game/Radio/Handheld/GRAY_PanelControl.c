@@ -285,6 +285,12 @@ class GRAY_PanelControl
 		SetAngle(angle);
 	}
 
+	// Let an interlocked part follow the actual end of a stroke, even at low frame rates.
+	bool StrokeComplete(float position)
+	{
+		return m_fPosition == position && (!m_bAnimated || m_fAngle == m_fTarget);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	// The hit plane follows a sliding control. During a drag its origin stays at pickup
 	// so an absolute UV delivered to the device does not feed back into its own motion.
