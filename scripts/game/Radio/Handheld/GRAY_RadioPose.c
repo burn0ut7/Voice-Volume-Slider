@@ -191,7 +191,7 @@ class GRAY_RadioPose
 		if (!raised && !swinging && m_fBlend <= 0)
 			return;
 		if (swinging)
-			m_fBlend = Math.Clamp(Math.Min((650 - left) / 185, left / 215), 0.001, 1);
+			m_fBlend = Math.Clamp(Math.Min((650 - left) / 170, left / 215), 0.001, 1);
 		else if (raised)
 			m_fBlend = Math.Min(1, m_fBlend + dt / 0.34);
 		else if (m_fBlend <= dt / 0.26)
@@ -289,16 +289,22 @@ class GRAY_RadioPose
 		// Pivot at the keypad so it does not arc out of sight during a tilt.
 		float side = Math.AbsFloat(wrist) / 58;
 		offset[3] = m_Keypad + Vector(0.01 * side, 0, 0.028 * side) - offset[1] * m_fPivot;
+		float swingPhase;
 		if (swinging)
 		{
-			// Keep the wrist upright above the aim point. Stop at head height
-			// for 35 ms before letting the battery bounce off the strike.
-			float drive = Math.Clamp((435 - left) / 100, 0, 1);
-			float recoil = Math.Clamp((300 - left) / 70, 0, 1);
+			// Cock the elbow out by the left shoulder. Sweep the fist over
+			// the target in an arc while the battery stays directly below the grip.
+			float drive = Math.Clamp((480 - left) / 145, 0, 1);
+			swingPhase = drive * drive * (1.65 - 0.65 * drive);
+			vector start = "-0.226 0.067 0.277";
+			vector crest = "-0.060 0.206 0.301";
+			vector contact = "-0.009 0.008 0.304";
+			vector rising = vector.Lerp(start, crest, swingPhase);
+			vector falling = vector.Lerp(crest, contact, swingPhase);
+			float recoil = Math.Clamp((312 - left) / 85, 0, 1);
 			float rebound = recoil * (2 - recoil);
-			float height = 0.165 - 0.157 * drive * drive + 0.026 * rebound;
-			Math3D.AnglesToMatrix("0 7 -3", offset);
-			offset[3] = Vector(-0.012, height, 0.296);
+			Math3D.AnglesToMatrix(Vector(-24 + 31 * swingPhase, 0, 0), offset);
+			offset[3] = vector.Lerp(rising, falling, swingPhase) + Vector(0.026, 0.028, -0.012) * rebound;
 		}
 		Math3D.MatrixMultiply4(view, offset, mount);
 		Math3D.MatrixMultiply4(mount, grip, target);
@@ -323,7 +329,7 @@ class GRAY_RadioPose
 		float bend = Math.Sqrt(Math.Max(0, upper * upper - along * along));
 		vector pole = -view[0] * 0.82 - view[1] + view[2] * 0.32;
 		if (swinging)
-			pole = -view[0] * 0.6 - view[1] - view[2] * 0.2;
+			pole = -view[0] * (1.25 - 0.75 * swingPhase) - view[1] - view[2] * 0.2;
 		vector elbow = axis * along + (pole - axis * vector.Dot(axis, pole)).Normalized() * bend;
 		m_Arm.Aim(elbow, m_Arm.Base[0]);
 		vector rawForearm[4];
