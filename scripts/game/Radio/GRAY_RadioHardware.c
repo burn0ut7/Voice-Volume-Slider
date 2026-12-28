@@ -223,14 +223,35 @@ class GRAY_RadioHardware
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static float Needed(int model, float voice)
+	// Monitor removes the operator's squelch. Speech is still lost at
+	// the existing detector floor. Solve only on first use of a given pair.
+	protected static ref map<int, float> s_mDetector;
+
+	static float DetectorAt(int txModel, int rxModel)
 	{
+		if (!s_mDetector)
+			s_mDetector = new map<int, float>();
+		int key = txModel * COUNT + rxModel;
+		float threshold;
+		if (!s_mDetector.Find(key, threshold))
+		{
+			threshold = Needed(rxModel, BURIED, txModel);
+			s_mDetector.Set(key, threshold);
+		}
+		return threshold;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static float Needed(int model, float voice, int txModel = -1)
+	{
+		if (txModel < 0)
+			txModel = model;
 		float low = -15;
 		float high = 40;
 		for (int i = 0; i < 30; i++)
 		{
 			float mid = (low + high) * 0.5;
-			if (Voice(mid, model, model) < voice)
+			if (Voice(mid, txModel, model) < voice)
 				low = mid;
 			else
 				high = mid;

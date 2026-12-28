@@ -300,11 +300,9 @@ class GRAY_PRC152Component : GRAY_PresetRadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override float SquelchOffset()
+	override bool ReceptionBlocked()
 	{
-		if (m_iCipher || m_iFunction == ZEROIZE || (!m_bViewing && m_Console && m_Console.Programming()))
-			return 200;
-		return super.SquelchOffset();
+		return m_iCipher != 0 || m_iFunction == ZEROIZE || (!m_bViewing && m_Console && m_Console.Programming());
 	}
 
 	//------------------------------------------------------------------------------------------------

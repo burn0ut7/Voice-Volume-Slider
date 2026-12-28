@@ -65,7 +65,7 @@ class GRAY_LinkReport
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Take(GRAY_FieldLink link, vector tx, vector rx, float now)
+	void Take(GRAY_FieldLink link, vector tx, vector rx, float now, bool digital = false)
 	{
 		if (!link.Ready || link.KHz <= 0)
 		{
@@ -85,7 +85,7 @@ class GRAY_LinkReport
 		if (GRAY_RadioSky.Storms)
 			Floor += real.Static;
 		Margin = Signal - Floor;
-		OpenMargin = Margin - GRAY_RadioHardware.OpenAt(link.RxModel);
+		OpenMargin = Margin - link.OpenAt(digital);
 		Pulse = real.Pulse;
 		SpreadValid = GRAY_RadioRealism.Bounces && real.Echo && real.Echo.Current;
 		SpreadUs = 0;

@@ -44,6 +44,8 @@ class GRAY_RelayReceiver
 		GRAY_FieldLink live = field.Heard();
 		if (live && live.Dial == dial && live.KHz == frequency && now - live.Last < GRAY_RadioField.RELEASE_MS)
 		{
+			if (live.Blocked())
+				return false;
 			float share;
 			field.LostBy(sender, dial, frequency, now, share);
 			if (GRAY_RadioCapture.Suppressed(share))
@@ -52,16 +54,19 @@ class GRAY_RelayReceiver
 				return Capture(field.Response, share);
 		}
 
-		if (!m_Link || m_Link.Dial != dial || m_Link.KHz != frequency)
+		if (!m_Link || m_Link.Sender != sender || m_Link.Dial != dial || m_Link.Speaker != speaker || m_Link.KHz != frequency)
 		{
 			m_Link = new GRAY_FieldLink();
 			m_Link.Sender = sender;
-			m_Link.Dial = dial;
-			m_Link.Speaker = speaker;
+			m_Link.BindReceiver(dial, speaker);
 			m_Link.KHz = frequency;
-			m_Link.SpeechMode = GRAY_RadioKit.SpeechMode(dial, speaker);
 			m_Local = new GRAY_RadioResponse();
 			m_fTick = 0;
+		}
+		if (m_Link.Blocked())
+		{
+			m_fTick = 0;
+			return false;
 		}
 		field.SampleReturn(m_Link, body, now);
 

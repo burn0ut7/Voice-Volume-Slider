@@ -375,17 +375,37 @@ class GRAY_FieldLink
 		return GRAY_RadioStatic.Hit(Real.Pulse, SignalDbm());
 	}
 
-	// Received level that opens this receiver in ordinary countryside, in dBm.
-	float Squelch()
+	// A voice packet and a background event must listen through the same
+	// physical receiver. Keep the device, not a copy of its switch positions.
+	void BindReceiver(BaseTransceiver dial, GRAY_SpeakerReceiver speaker = null)
 	{
-		return Base + GRAY_RadioHardware.OpenAt(RxModel) + ReceiverAdjustment();
+		Dial = dial;
+		Speaker = speaker;
+		SpeechMode = GRAY_RadioKit.SpeechMode(dial, speaker);
+		PanelReceiver = GRAY_HandheldRadioComponent.FromDial(dial);
 	}
 
-	protected float ReceiverAdjustment()
+	//------------------------------------------------------------------------------------------------
+	bool Blocked()
 	{
-		if (PanelReceiver)
-			return PanelReceiver.SquelchOffset();
-		return 0;
+		return PanelReceiver && PanelReceiver.ReceptionBlocked();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The switch controls analog squelch, never the digital decoder's C/N.
+	float OpenAt(bool digital = false)
+	{
+		if (!PanelReceiver || digital || SpeechMode == GRAY_ERadioSpeech.DIGITAL_VOICE)
+			return GRAY_RadioHardware.OpenAt(RxModel);
+		if (PanelReceiver.Monitor())
+			return GRAY_RadioHardware.DetectorAt(TxModel, RxModel);
+		return GRAY_RadioHardware.OpenAt(RxModel) + PanelReceiver.SquelchOffset();
+	}
+
+	// Received level that opens this receiver in ordinary countryside, in dBm.
+	float Squelch(bool digital = false)
+	{
+		return Base + OpenAt(digital);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -408,19 +428,24 @@ class GRAY_FieldLink
 		if (parts)
 			parts.Clear();
 		// Isolated bench. An unresolved link cannot establish power.
-		if (!Ready)
+		if (!Ready || Blocked())
 			return 0;
 		float level = ReceivedDbm + Real.Total;
 		// Digital voice uses the same RF link, with a steeper decode curve.
 		if (digital)
-			return Fade(level - Squelch());
-		return Clarity(level - Base, TxModel, RxModel, lead, parts, tracking, ReceiverAdjustment());
+			return Fade(level - Squelch(true));
+		return Recover(level - Base, TxModel, RxModel, lead, parts, tracking, OpenAt());
 	}
 
 	//------------------------------------------------------------------------------------------------
 	static float Clarity(float carrier, int txModel, int rxModel, float lead = 200, GRAY_FMParts parts = null, bool tracking = false, float adjustment = 0)
 	{
-		float gate = GRAY_RadioHardware.OpenAt(rxModel) + adjustment;
+		return Recover(carrier, txModel, rxModel, lead, parts, tracking, GRAY_RadioHardware.OpenAt(rxModel) + adjustment);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float Recover(float carrier, int txModel, int rxModel, float lead, GRAY_FMParts parts, bool tracking, float gate)
+	{
 		if (tracking)
 			gate -= GRAY_RadioHardware.SquelchBand(rxModel);
 		if (carrier < gate)
@@ -636,7 +661,7 @@ class GRAY_RadioField
 		{
 			if (now - row.Last >= 150 || Waiting(row, now))
 				continue;
-			if (!row.Ready || row.Quality(row.DigitalVoice(digital)) > 0)
+			if (!row.Blocked() && (!row.Ready || row.Quality(row.DigitalVoice(digital)) > 0))
 				return false;
 		}
 		return true;
@@ -770,6 +795,8 @@ class GRAY_RadioField
 		{
 			if (row.Sender != sender || row.Dial != dial || row.KHz != freq)
 				continue;
+			if (row.Blocked())
+				return false;
 			// Let the native display time out a finished call that was heard.
 			if (now - row.Last >= 150)
 				return row.Shown > 0;
@@ -948,16 +975,13 @@ class GRAY_RadioField
 		entry.RxMount = null;
 		entry.TxFit = 0;
 		entry.RxFit = GRAY_RadioKit.Read(dial, entry.RxModel, entry.RxRack);
-		entry.SpeechMode = GRAY_RadioKit.SpeechMode(dial, speaker);
+		entry.BindReceiver(dial, speaker);
 		entry.PowerMW = 1000;
 		if (entry.Sender != sender && m_mRecent.Get(entry.Sender) == entry)
 			m_mRecent.Remove(entry.Sender);
 		m_mRecent.Set(sender, entry);
 		entry.Sender = sender;
-		entry.Dial = dial;
-		entry.PanelReceiver = GRAY_HandheldRadioComponent.FromDial(dial);
 		entry.Report = null;
-		entry.Speaker = speaker;
 		entry.KHz = freq;
 		entry.Native = Math.Clamp(quality, 0, 1);
 		entry.Ready = false;
@@ -1522,7 +1546,7 @@ class GRAY_RadioField
 			row.Reception.Lead = GRAY_LinkReport.ALONE;
 			row.Reception.CarrierInterference = GRAY_LinkReport.ALONE;
 			row.Reception.Foreign = false;
-			row.Reception.Take(row, tx, rx, now);
+			row.Reception.Take(row, tx, rx, now, row.DigitalVoice(m_bDefaultDigital));
 		}
 		return projected;
 	}
@@ -1583,7 +1607,8 @@ class GRAY_RadioField
 	protected int RayRisk(GRAY_FieldLink row, GRAY_GroundRay ray, float rival, float priorRival, bool tracking)
 	{
 		float delta = row.Real.ProjectionDelta(row);
-		float gate = row.ReceivedDbm + row.Real.Total - row.Squelch();
+		bool digital = row.DigitalVoice(m_bDefaultDigital);
+		float gate = row.ReceivedDbm + row.Real.Total - row.Squelch(digital);
 		float lead = GRAY_LinkReport.ALONE;
 		float prior = GRAY_LinkReport.ALONE;
 		if (rival > -float.MAX)
@@ -1591,7 +1616,6 @@ class GRAY_RadioField
 			lead = row.Reception.Signal - rival;
 			prior = row.Reception.Signal - delta - priorRival;
 		}
-		bool digital = row.DigitalVoice(m_bDefaultDigital);
 		float threshold;
 		bool above;
 		if (digital)
@@ -1712,7 +1736,7 @@ class GRAY_RadioField
 				vector tx = check.Path.Source;
 				vector rx = check.Path.Listener;
 				check.Real.Advance(body.GetWorld(), check, tx, rx, false);
-				check.Reception.Take(check, tx, rx, now);
+				check.Reception.Take(check, tx, rx, now, check.DigitalVoice(m_bDefaultDigital));
 			}
 			else
 				check.Reception.Reset();
@@ -1831,6 +1855,14 @@ class GRAY_RadioField
 				Clear();
 			else
 				Hush();
+			return;
+		}
+		// This route has only one receiver. A locally inhibited handset must
+		// also stay quiet when the distant sender has no position yet.
+		if (best.Blocked())
+		{
+			m_bBacklog = false;
+			Hush();
 			return;
 		}
 		// Establish the sky before computing the first path of a call.

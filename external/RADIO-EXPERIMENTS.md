@@ -2,6 +2,10 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Handset receiver gates
+
+**28 December 2026 · SliderDistance · Workbench solo.** Sweep the PRC-148 and PRC-152 squelch settings 0–7 at fixed received powers. Check voice, hardware reports and the return used by radio background sounds. Test monitor against weak digital reception and stop/restart the receiver while a hardware inhibit is set. At +2.5 dB relative to the normal threshold, setting 7 formerly silenced speech while the sound return stayed at 0.723 and the meter still read +2.5 dB. The adjusted margin is −5.5 dB and both returns close. Of 1,087 checks, 375 failed on the original build and zero failed after the change. Default setting 3 passed on both. This tests decisions at solved link powers. It does not measure live audio, CPU cost or real keypad calibration.
+
 ### Installed gains and the live power budget
 
 **28 December 2026 · SliderDistance · Workbench solo.** The question was whether two radios with the same radiated power, directivity and geometry produce the same dry received level. The [model contract](ANTENNA-PATTERNS.md#model-contract) assigns antenna gain to the hardware and surface loss to the path. The old reference pair had contributed equal and opposite terms. Revision `89d24e3` removes both from the live calculation. The [distance readout and V16 convention](RADIO-PROPAGATION.md#distance) remain compatible. Tests checked the internal terms and readout. They did not write a V16 capture.

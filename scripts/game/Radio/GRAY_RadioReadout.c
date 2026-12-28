@@ -247,7 +247,8 @@ class GRAY_RadioReadout
 		float carrier = dbm - row.Base;
 		if (flutter >= 0)
 			carrier -= real.Fade;
-		float alone = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel, GRAY_LinkReport.ALONE, null, tracking);
+		float gate = row.OpenAt();
+		float alone = GRAY_FieldLink.Recover(carrier, row.TxModel, row.RxModel, GRAY_LinkReport.ALONE, null, tracking, gate);
 		float hurt = 0;
 		foreach (int index, float loss : Steps)
 		{
@@ -280,7 +281,7 @@ class GRAY_RadioReadout
 			float separation = row.Reception.CarrierInterference;
 			if (flutter >= 0)
 				separation -= real.Fade;
-			steady = GRAY_FieldLink.Clarity(carrier, row.TxModel, row.RxModel, separation, null, tracking);
+			steady = GRAY_FieldLink.Recover(carrier, row.TxModel, row.RxModel, separation, null, tracking, gate);
 		}
 		if (flutter >= 0)
 			Marks[flutter] = Signed(final - steady, 2);

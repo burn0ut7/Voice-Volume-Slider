@@ -87,11 +87,16 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A local inhibit is independent of RF power, monitor and the selected preset.
+	bool ReceptionBlocked()
+	{
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	float SquelchOffset()
 	{
-		// Level 3 is Slider's normal threshold. Monitor bypasses only the receiver gate.
-		if (m_bMonitor)
-			return -80;
+		// Level 3 is the normal FM setting. This control changes only the gate.
 		return (SquelchLevel() - 3) * 2;
 	}
 
