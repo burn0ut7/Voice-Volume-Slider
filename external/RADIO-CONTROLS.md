@@ -4,6 +4,8 @@ The [AN/PRC-148 JEM](PRC148-MENUS.md#using-the-radio-in-slider), [AN/PRC-152](PR
 
 ## Equipment reference
 
+The [RT-1523F prototype](RT1523.md) uses the shared aiming controls in hand and on the ground. A fitted rack has a **Lean in to radio** action that moves only the local view. The keys and toggles follow the animated hardware in three dimensions.
+
 | Equipment | Physical interaction | What varies by profile |
 | --- | --- | --- |
 | [Motovola Talkalong FR50](FR50.md) | Turn the power and volume dial. Hold MON to open squelch. Press CHAN and use the rocker, then confirm with CHAN or PTT. | The 14 fixed FRS channels wrap. CALL sends one tone. In-hand alerts use the handset speaker when the host allows it. |

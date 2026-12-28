@@ -1,6 +1,31 @@
 Vehicle {
  ID "BBCBA43A9778AE21"
  components {
+  ActionsManagerComponent "{C97BE5489221AE18}" {
+   ActionContexts {
+    UserActionContext "{A515122750000032}" {
+     UIInfo SCR_ActionContextUIInfo "{A515122750000036}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "ASIPPanel"
+     Position PointInfo "{A515122750000033}" {
+      Offset 0.06 1.24 0.326
+     }
+     Radius 0.173
+     Omnidirectional 1
+    }
+   }
+   additionalActions {
+    GRAY_ASIPRackAction "{A515122750000034}" {
+     ParentContextList {
+      "ASIPPanel"
+     }
+     UIInfo SCR_ActionUIInfo "{A515122750000035}" {
+      Name "Lean in to radio"
+     }
+     VisibilityRange 2.2
+    }
+   }
+  }
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    Intercom 0
    AdditionalCrewSeats {

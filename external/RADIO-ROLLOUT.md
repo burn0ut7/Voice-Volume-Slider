@@ -2,6 +2,15 @@
 
 Use this checklist to take Slider from the research branch into a match. [Architecture](RADIO-ARCHITECTURE.md) owns the design and the separate performance and realism grades. [Routing](VOICE-ROUTING.md#base-game-equipment) lists the exact vehicle installations. [Experiments](RADIO-EXPERIMENTS.md) records what was measured.
 
+## RT-1523F prototype
+
+This [removable ASIP](RT1523.md) is an opt-in inventory item on the isolated device branch. It does not replace stock loadouts. Keep the game independent of the editor tests and artwork repository.
+
+- [x] Check native cargo movement, dedicated carrier transfer and a fixed endpoint with two players. See [device results](RADIO-EXPERIMENTS.md#rt-1523f-device-prototype).
+- [x] Verify the mounted screen inside, outside and on return from Lean in, including a passive observer and a distant observer.
+- [ ] Reconcile model 8 and code 15 with the current branch's hardware, equipment report and receiver. Keep the high model bit and speaker representation consistent across all participants.
+- [ ] Verify actual transmission, reception, monitoring and squelch on the merged build. Measure a busy vehicle pool and confirm the camera feel with human mouse and controller input before release.
+
 **Release status, 27 December 2026.** Ready for a controlled match on the Dev build. Hold public release until the live voice, access and performance checks below pass. Use the same build on the host and every client. Slider requires only Reforger.
 
 ## Implemented features

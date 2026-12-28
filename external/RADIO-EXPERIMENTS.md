@@ -2,6 +2,20 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+## RT-1523F device prototype
+
+28 December 2026. Isolated PC Workbench project, [controls and equipment](RT1523.md). Re-run these cases after changing the radio scripts, skeleton, input mappings or vehicle registration. The named evidence files stay outside the addon.
+
+| Check | Result and scope |
+| --- | --- |
+| Control state | `RT31KeysCheck` passed 139,521 assertions, including channel grid enumeration, memory, offsets, menus, entry, long press, standby, deletion timers and idle status. These are state assertions, not individual manual play sessions. |
+| Driver and exterior | `J-RackView.json` records native action selection, use, exit, a closed versus open door, a lit screen while leaning back and release on departure. All 16 keys, the selector and both switches were reachable. The in-engine input check used action values. Human sensitivity preferences remain open. |
+| Camera path | `J-CameraMotion.json` records elapsed ms, horizontal and vertical offsets in thousandths of viewport height, tenths of a degree of vertical FOV, distance to the plate in mm and local view state. For the same M1025 driver approach the projected panel centre moved a cumulative 85.57% of screen height before tracking and 7.56% after. Passenger entry stayed between its starting offset and the centre. The open-door check moved continuously from 1.82 m to 0.21 m. |
+| Picking | All 482 sampled selector vertices hit at each of nine stops. Both switch states used the same moving 139-point surface as the highlight. In `J-Antenna.json`, biasing samples toward the base sometimes moved them outside a bend. Sampling directly on the short whip, long whip and empty socket produced 13,785 hits and 52 correctly occluded points out of 13,837 on-screen samples. A separate 380 checks exercised 38 FR50, PRC-148, PRC-152 and PRC-343 surfaces from front and side angles and checked highlight creation. |
+| Storage | `I-storage.json` covers the six named bags, supported Humvees, unsupported ambulance, occupancy and item identity. Check modded bags against their own limits. |
+| Two clients, dedicated | `I-MP-Fixed3.json` passed 55 checks on the invisible installation. `I-MP-Range5.json` passed 99 for direct cargo. `I-MP-MotionD.json` passed 100 for the carrier route. A second crew member saw 46325, a nearby player outside saw the same physical page without control access, and moving away released the local glass. No panel menu was opened. An offline base-game identity lookup raised an exception at join. The checks completed. No voice quality claim follows from these tests. |
+| Native assets | `TestI-native.json` confirms five decreasing levels on ten meshes, 26 retained identifiers, 5.43 MiB of XOB and 27.52 MiB of EDDS on disk. Imported geometry checks found no flat faces, collapsed UV triangles or opposing vertex normals. Distance views were inspected at about 0.5, 3, 8, 15 and 30 metres. The engine selects levels dynamically. No fixed distance is implied. |
+
 ### Installed gains and the live power budget
 
 **28 December 2026 · SliderDistance · Workbench solo.** The question was whether two radios with the same radiated power, directivity and geometry produce the same dry received level. The [model contract](ANTENNA-PATTERNS.md#model-contract) assigns antenna gain to the hardware and surface loss to the path. The old reference pair had contributed equal and opposite terms. Revision `89d24e3` removes both from the live calculation. The [distance readout and V16 convention](RADIO-PROPAGATION.md#distance) remain compatible. Tests checked the internal terms and readout. They did not write a V16 capture.

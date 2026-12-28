@@ -1,0 +1,477 @@
+//! A physical rack uses the real model. A hidden or stowed set uses
+//! a local mesh in the current world. Neither path spawns another radio.
+class GRAY_ASIPViewClass : GenericEntityClass
+{
+}
+
+class GRAY_ASIPView : GenericEntity
+{
+	protected static const ResourceName RADIO = "{AA10DBBF257CD5BE}Assets/Items/Equipment/Radios/RT1523/Radio_RT1523.xob";
+	protected static const ResourceName MOUNT = "{B44D578FEF407DA4}Assets/Items/Equipment/Radios/RT1523/Mount_MX12275.xob";
+
+	protected static GRAY_ASIPView s_Active;
+	protected ref GRAY_ASIPPanel m_Face;
+	protected ref GRAY_ASIPLCD m_LCD;
+	protected GRAY_ASIPHousing m_Physical;
+	protected ref GRAY_ASIPFocus m_Lens;
+	protected GRAY_ASIPConsole m_Console;
+	protected SCR_ChimeraCharacter m_Operator;
+	protected CharacterControllerComponent m_Controls;
+	protected IEntity m_Frame;
+	protected IEntity m_Model;
+	protected IEntity m_Mount;
+	protected IEntity m_Fitting;
+	protected IEntity m_Aerial;
+	protected vector m_Bearing[4];
+	protected float m_fNextCheck;
+	protected bool m_bOwnLook;
+	protected bool m_bCurved;
+	protected bool m_bRack;
+	protected bool m_bGround;
+	protected bool m_bClose;
+	protected bool m_bReady;
+
+	static GRAY_ASIPView Current()
+	{
+		return s_Active;
+	}
+
+	static GRAY_ASIPFocus LensFor(IEntity actor)
+	{
+		if (s_Active && s_Active.m_Operator == actor && s_Active.m_Lens && s_Active.m_Lens.Active())
+			return s_Active.m_Lens;
+		return null;
+	}
+
+	static bool Inspect(GRAY_ASIPConsole console)
+	{
+		if (!console || (!console.Dial() && !GRAY_ASIPHousing.Cast(console)) || System.IsConsoleApp())
+			return false;
+		MenuManager menus = GetGame().GetMenuManager();
+		SCR_ChimeraCharacter actor = SCR_ChimeraCharacter.Cast(SCR_PlayerController.GetLocalControlledEntity());
+		if (!menus || menus.GetTopMenu() || !actor)
+			return false;
+		if (s_Active)
+		{
+			bool same = s_Active.m_Console == console;
+			s_Active.Exit();
+			if (same)
+				return true;
+		}
+
+		GRAY_ASIPView view = GRAY_ASIPView.Cast(GetGame().SpawnEntity(GRAY_ASIPView, actor.GetWorld()));
+		if (!view)
+			return false;
+		if (!view.Connect(console, actor))
+		{
+			view.Exit();
+			return false;
+		}
+		s_Active = view;
+		return true;
+	}
+
+	protected bool ValidOperator()
+	{
+		if (!m_Console || !m_Operator || !m_Controls || !m_Frame || SCR_PlayerController.GetLocalControlledEntity() != m_Operator)
+			return false;
+		if (!GRAY_RadioSpeaker.Alive(m_Operator) || m_Controls.IsUnconscious() || m_Controls.GetInspect() || GRAY_SpectatorVoice.Active(m_Operator))
+			return false;
+		if (m_Lens && (!m_Physical || !m_Lens.Active() || !m_Mount))
+			return false;
+		if (m_Physical)
+			return m_Physical.Source(m_Operator, true) == m_Console;
+		if (!m_Console.Dial())
+			return false;
+		if (m_bRack)
+			return m_Console.Terminal() && m_Console.Terminal().Attached(m_Operator);
+		if (m_bGround)
+			return m_Console.WithinReach(m_Operator, true);
+		InventoryStorageManagerComponent mgr = InventoryStorageManagerComponent.Cast(m_Operator.FindComponent(InventoryStorageManagerComponent));
+		return !m_Console.Mounted() && mgr && mgr.Contains(m_Console.GetOwner());
+	}
+
+	protected IEntity Part(ResourceName asset)
+	{
+		Resource res = Resource.Load(asset);
+		if (!res || !res.IsValid())
+			return null;
+		IEntity obj = GetGame().SpawnEntity(GenericEntity, GetWorld());
+		if (!obj)
+			return null;
+		obj.SetObject(res.GetResource().ToMeshObject(), "");
+		obj.ClearFlags(EntityFlags.TRACEABLE);
+		obj.SetFlags(EntityFlags.VISIBLE);
+		return obj;
+	}
+
+	protected bool Connect(GRAY_ASIPConsole console, SCR_ChimeraCharacter actor)
+	{
+		m_Console = console;
+		m_Operator = actor;
+		m_Controls = actor.GetCharacterController();
+		m_Physical = GRAY_ASIPHousing.Cast(console);
+		if (console.Terminal())
+			m_Physical = GRAY_ASIPHousing.Station(CompartmentAccessComponent.GetVehicleIn(actor), console.Terminal().Slot());
+		m_bRack = console.Terminal() != null || m_Physical != null;
+		m_bGround = !m_bRack && console.WithinReach(actor, false);
+		m_Frame = CompartmentAccessComponent.GetVehicleIn(actor);
+		if (!m_Frame)
+			m_Frame = actor;
+		if (!ValidOperator())
+			return false;
+		if (m_Physical)
+		{
+			m_Model = m_Physical.GetOwner();
+			m_Mount = m_Physical.Adapter();
+			m_Lens = new GRAY_ASIPFocus();
+			if (!m_Lens.Open(m_Model, m_Operator == m_Frame))
+				return false;
+		}
+		else
+		{
+			m_Model = Part(RADIO);
+			if (m_bRack)
+				m_Mount = Part(MOUNT);
+		}
+		if (!m_Model || (m_bRack && !m_Mount))
+			return false;
+		// A rack owns its one render target for all viewing angles. Never
+		// replace it when leaning closer or unbind it on the way back out.
+		if (m_Physical)
+			m_Physical.RefreshGlass();
+		else
+		{
+			m_LCD = new GRAY_ASIPLCD();
+			if (!m_LCD.Open(m_Model))
+				return false;
+		}
+		GRAY_ASIPTarget target = new GRAY_ASIPTarget(m_Model);
+		target.Console = m_Console;
+		m_Face = new GRAY_ASIPPanel(target);
+		m_Face.Bind(m_Console, m_Mount, m_Lens != null);
+
+		// Capture the direction once. A turning hull carries the set with it,
+		// but turning the head leaves the face still under the centre sight.
+		vector basis[4], camera[4];
+		m_Frame.GetWorldTransform(basis);
+		GetWorld().GetCurrentCamera(camera);
+		Math3D.MatrixInvMultiply3(basis, camera, m_Bearing);
+		if (!m_Controls.IsFreeLookForced())
+		{
+			m_bOwnLook = true;
+			m_Controls.SetForcedFreeLook(true);
+		}
+		if (!m_Lens)
+			Place(true);
+		if (m_LCD)
+			m_LCD.Paint(m_Console);
+		SetFlags(EntityFlags.ACTIVE);
+		SetEventMask(EntityEvent.FRAME | EntityEvent.POSTFRAME);
+		return true;
+	}
+
+	protected void Place(bool first)
+	{
+		vector basis[4], camera[4], pose[4], at[4], twist[4];
+		m_Frame.GetWorldTransform(basis);
+		GetWorld().GetCurrentCamera(camera);
+		Math3D.MatrixMultiply3(basis, m_Bearing, pose);
+		vector target = "0 -0.010 0.223";
+		if (m_bRack)
+			target = "0 0.028 0.252";
+		pose[3] = camera[3] + pose[0] * target[0] + pose[1] * target[1] + pose[2] * target[2];
+		Math3D.AnglesToMatrix("180 0 0" + m_Face.Rotation(), twist);
+		Math3D.MatrixMultiply4(pose, twist, at);
+		m_Model.SetWorldTransform(at);
+		m_Model.Update();
+		if (m_Mount)
+		{
+			m_Mount.SetWorldTransform(at);
+			m_Mount.Update();
+		}
+		else
+			FitAntenna(first);
+	}
+
+	// Borrow the actual item's mesh. The copy has no inventory, radio or
+	// physics. The real threaded joint supplies its animated local transform.
+	protected void FitAntenna(bool reframe)
+	{
+		IEntity part = m_Console.Whip();
+		if (m_Aerial && (m_Fitting != part || !part))
+		{
+			delete m_Aerial;
+			m_Fitting = null;
+		}
+		if (!part || part.IsDeleted())
+			return;
+
+		if (!m_Aerial)
+		{
+			if (!part.GetVObject())
+				return;
+			m_Aerial = GetGame().SpawnEntity(GenericEntity, GetWorld());
+			if (!m_Aerial)
+				return;
+			m_Aerial.SetObject(part.GetVObject(), "");
+			m_Aerial.ClearFlags(EntityFlags.TRACEABLE);
+			m_Aerial.SetFlags(EntityFlags.VISIBLE);
+			m_Fitting = part;
+			reframe = true;
+		}
+
+		bool bent = m_Console.Bent();
+		if (reframe || bent != m_bCurved)
+		{
+			GRAY_RT1523Component.Flex(m_Aerial, bent);
+			m_bCurved = bent;
+		}
+		vector at[4], fitting[4], scene[4];
+		m_Model.GetWorldTransform(at);
+		part.GetLocalTransform(fitting);
+		Math3D.MatrixMultiply4(at, fitting, scene);
+		m_Aerial.SetWorldTransform(scene);
+		m_Aerial.Update();
+	}
+
+	bool Prepare(IEntity body, ActionManager actions, float dt)
+	{
+		if (m_bClose || !m_Face || m_Operator != body || !m_Console)
+			return false;
+		if (m_Lens)
+		{
+			// The rack camera has the look input while the character stays put.
+			if (m_Lens.ReadLook(actions, dt) != vector.Zero)
+				m_Face.ResumeLook();
+			actions.SetActionValue("FreelookRight", 0);
+			actions.SetActionValue("FreelookLeft", 0);
+			actions.SetActionValue("FreelookDown", 0);
+			actions.SetActionValue("FreelookUp", 0);
+			actions.SetActionValue("FreelookGamepadRight", 0);
+			actions.SetActionValue("FreelookGamepadLeft", 0);
+			actions.SetActionValue("FreelookGamepadDown", 0);
+			actions.SetActionValue("FreelookGamepadUp", 0);
+			actions.SetActionValue("CharacterTurnRight", 0);
+			actions.SetActionValue("CharacterTurnUp", 0);
+		}
+		if (!m_Lens || m_Lens.Settled())
+			m_Face.ReadPointer(actions);
+		return true;
+	}
+
+	override protected void EOnFrame(IEntity owner, float timeSlice)
+	{
+		if (m_bClose)
+			return;
+		if (!m_Console || !m_Model || !m_Operator || !m_Frame || !m_Controls || (m_Lens && (!m_Mount || !m_Lens.Active())) || GetGame().GetMenuManager().GetTopMenu())
+		{
+			Exit();
+			return;
+		}
+		m_fNextCheck -= timeSlice;
+		if (m_fNextCheck <= 0)
+		{
+			IEntity vehicle = CompartmentAccessComponent.GetVehicleIn(m_Operator);
+			if (!ValidOperator() || (vehicle && vehicle != m_Frame) || (!vehicle && m_Frame != m_Operator))
+			{
+				Exit();
+				return;
+			}
+			m_fNextCheck = 0.1;
+		}
+		InputManager input = GetGame().GetInputManager();
+		input.ActivateAction("GRAY_ASIPInspect");
+		bool held = input.GetActionTriggered("GRAY_ASIPInspect");
+		if (m_bReady && held)
+		{
+			Back();
+			return;
+		}
+		if (!held)
+			m_bReady = true;
+		if (m_Lens)
+		{
+			m_Lens.Update(timeSlice);
+			if (m_Lens.Returned())
+			{
+				Exit();
+				return;
+			}
+			if (m_Lens.Returning())
+				return;
+		}
+		if (m_Aerial && m_Console.Bent() != m_bCurved)
+			FitAntenna(false);
+		m_Face.Refresh(timeSlice, m_Aerial);
+		if (m_LCD)
+			m_LCD.Paint(m_Console);
+	}
+
+	override protected void EOnPostFrame(IEntity owner, float timeSlice)
+	{
+		if (m_bClose || !m_Console || !m_Frame || !m_Model || !m_Face)
+			return;
+		if (!m_Lens)
+			Place(false);
+		else if (!m_Lens.Settled())
+			return;
+		m_Face.PostFrame(timeSlice, vector.Zero);
+	}
+
+	// Ease back on a deliberate close only. A lost radio, owner or
+	// permission must still release the camera and input immediately.
+	void Back()
+	{
+		if (!m_Lens || !m_Lens.Active())
+		{
+			Exit();
+			return;
+		}
+		if (!m_Lens.Returning())
+		{
+			m_Lens.Back();
+			if (m_Console)
+				m_Console.EndHold();
+			if (m_Face)
+				m_Face.Finish();
+		}
+	}
+
+	void Exit()
+	{
+		if (m_bClose)
+			return;
+		m_bClose = true;
+		ClearEventMask(EntityEvent.FRAME | EntityEvent.POSTFRAME);
+		if (s_Active == this)
+			s_Active = null;
+		if (m_bOwnLook && m_Controls && m_Controls.IsFreeLookForced())
+			m_Controls.SetForcedFreeLook(false);
+		m_bOwnLook = false;
+		if (m_Console)
+			m_Console.EndHold();
+		if (m_Face && (!m_Lens || !m_Lens.Returning()))
+			m_Face.Finish();
+		m_Face = null;
+		if (m_LCD)
+			m_LCD.Close(m_Model);
+		m_LCD = null;
+		if (m_Aerial)
+			delete m_Aerial;
+		if (m_Lens)
+		{
+			m_Lens.Close();
+			if (m_Physical)
+				m_Physical.Pose();
+			m_Lens = null;
+		}
+		else
+		{
+			if (m_Mount)
+				delete m_Mount;
+			if (m_Model)
+				delete m_Model;
+		}
+		m_Physical = null;
+		m_Model = null;
+		m_Mount = null;
+		m_Console = null;
+		m_Operator = null;
+		GetGame().GetCallqueue().Call(Dispose);
+	}
+
+	protected void Dispose()
+	{
+		delete this;
+	}
+}
+
+//! The view has no gadget entity in the player's hands. Only intercept the
+//! pointer while it is open. Keep movement, driving, radio and look contexts.
+modded class SCR_CharacterControllerComponent
+{
+	protected bool m_bASIPLeft;
+	protected bool m_bASIPRight;
+	protected bool m_bASIPInspect;
+
+	// The base action is HoldOnce on R / gamepad Y. Preserve native inspection
+	// for held gear outside the rack or the selected ground action.
+	protected bool GRAY_FocusASIP(IEntity owner)
+	{
+		GRAY_ASIPView current = GRAY_ASIPView.Current();
+		if (current)
+		{
+			current.Back();
+			return true;
+		}
+		if (GetInspect() || GetGame().GetMenuManager().GetTopMenu())
+			return false;
+
+		SCR_InteractionHandlerComponent handler = SCR_InteractionHandlerComponent.Cast(GetGame().GetPlayerController().FindComponent(SCR_InteractionHandlerComponent));
+		if (handler)
+		{
+			BaseUserAction selected = handler.GetSelectedAction();
+			GRAY_ASIPRackAction rack = GRAY_ASIPRackAction.Cast(selected);
+			if (rack)
+				return rack.Focus(owner);
+			GRAY_ASIPInspectAction loose = GRAY_ASIPInspectAction.Cast(selected);
+			if (loose)
+				return loose.Focus(owner);
+		}
+		if (!CompartmentAccessComponent.GetVehicleIn(owner))
+			return false;
+		for (int i = 1; i >= 0; i--)
+		{
+			GRAY_ASIPConsole panel = GRAY_ASIPHousing.CrewRadio(owner, i);
+			if (panel)
+				return GRAY_ASIPView.Inspect(panel);
+		}
+		return false;
+	}
+
+	override void OnPrepareControls(IEntity owner, ActionManager am, float dt, bool player)
+	{
+		GRAY_ASIPView view = GRAY_ASIPView.Current();
+		if (player && am && owner == SCR_PlayerController.GetLocalControlledEntity())
+		{
+			InputManager input = GetGame().GetInputManager();
+			SCR_ChimeraCharacter body = SCR_ChimeraCharacter.Cast(owner);
+			if (view || (body && body.IsInVehicle()))
+				input.ActivateAction("CharacterInspect");
+			bool inspect = am.GetActionTriggered("CharacterInspect") || input.GetActionTriggered("CharacterInspect");
+			if (inspect && !m_bASIPInspect && GRAY_FocusASIP(owner))
+			{
+				am.SetActionValue("CharacterInspect", 0);
+				view = GRAY_ASIPView.Current();
+			}
+			m_bASIPInspect = inspect;
+		}
+		if (player && am && (view || m_bASIPLeft || m_bASIPRight) && owner == SCR_PlayerController.GetLocalControlledEntity())
+		{
+			bool active = view && view.Prepare(owner, am, dt);
+			if (active || m_bASIPLeft || m_bASIPRight)
+				am.SetActionValue("CharacterWeaponRaised", 0);
+			if (active || m_bASIPLeft)
+			{
+				am.SetActionValue("CharacterFire", 0);
+				am.SetActionValue("CharacterFireStatic", 0);
+				am.SetActionValue("CharacterThrowGrenade", 0);
+				m_bASIPLeft = am.GetActionTriggered("MouseLeft");
+			}
+			if (active || m_bASIPRight)
+			{
+				am.SetActionValue("CharacterWeaponADS", 0);
+				am.SetActionValue("CharacterWeaponADSHold", 0);
+				m_bASIPRight = am.GetActionTriggered("MouseRight");
+			}
+			if (active)
+			{
+				am.SetActionValue("CharacterInspect", 0);
+				am.SetActionValue("CharacterMelee", 0);
+				am.SetActionValue("CharacterWeaponBipod", 0);
+			}
+		}
+		super.OnPrepareControls(owner, am, dt, player);
+	}
+}
