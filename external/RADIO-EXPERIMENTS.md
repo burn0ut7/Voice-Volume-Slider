@@ -2,6 +2,14 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Terrain reflections and phase
+
+**28 December 2026 · Slider 50468c0 · offline.** See the [methods, cases and next checks](TERRAIN-REFLECTIONS.md) and [ACRE2 comparison, row 04](ACRE2-COMPARISON.md#radio-propagation-and-movement). Gameplay and defaults are unchanged.
+
+**Realism.** The archived 46 MHz Everon flyover crossed the 50 m horizontal cutoff with a 7.20 dB step in the isolated reflection term. Recorded quality stayed at 1.0. On the exported terrain, simulating a 250 ms solve and a 25 ms control tick gave a 7.21 dB maximum step with the current calculation and 1.48 dB with a tilted, distance-scaled return, short-distance taper and prepared moving plane. A separate Nordic VHF measurement confirms a real height reversal. Predicted depth remains uncertain. Near squelch a stale fit could produce a false second mute.
+
+**Performance.** A second fitted return changed one of 1,466 eligible dry links by at least 1 dB. Assigning exact phase to every hillside cell moved one result by 17.11 dB when the grid changed. Keep the wide search diagnostic. Checking predicted gate transitions immediately up to twice per interval added 1.61% more terrain solves to the low-receiver flight tests and 13.15% to the high ones. This is a deliberately difficult simulation of 20 additional tracks. Client cost, native speech and capture under load remain open.
+
 ### Interactive radio panels
 
 **Issued presets.** In SliderDistance a server-side test set up faction, group and character rows on an actual squad member. Both handhelds retained COMMAND at 40500 kHz, replaced the faction's memory 5 with GROUP at 36500 kHz, and started on the character's EAGLE 1 at 50500 kHz in memory 86. The PRC-152 reported F. Only the matching PRC-148 received ONLY148 in memory 7. An off-grid 45551 kHz row left memory 4 unchanged. A PRC-148 edited to CHANGED retained that name after stow, drop and pickup. A separate rifleman prefab with a serialized preset array and a PRC-148 in its pants loaded memory 86 and inherited GROUP in memory 5. These checks used fixed frequencies. Dynamic net lookup, the Faction Manager inspector, dedicated replication and GC Lobby slot spawning were not exercised.
