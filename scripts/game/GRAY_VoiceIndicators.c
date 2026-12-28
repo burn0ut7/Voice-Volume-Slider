@@ -121,9 +121,9 @@ modded class SCR_VonDisplay
 			if (memory >= 0)
 				presetName = presets.ChannelName(memory);
 		}
-		GRAY_PRC343Component prr = GRAY_PRC343Component.Cast(GRAY_HandheldRadioComponent.FromDial(transmitter));
-		if (prr)
-			presetName = prr.NetLabel();
+		GRAY_ChannelRadioComponent channels = GRAY_ChannelRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(transmitter));
+		if (channels)
+			presetName = channels.NetLabel();
 		if (presetName != m_GRAYTransmitName)
 		{
 			m_GRAYTransmitName = presetName;

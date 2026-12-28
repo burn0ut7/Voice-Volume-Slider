@@ -120,3 +120,9 @@ The propagation and hardware layers own signal strength, interference powers and
 ## Personal role radio
 
 See [PRC-343 controls and compatibility](PRC343.md) and [test scope](RADIO-EXPERIMENTS.md#prc-343). Keep the 50 mW digital headset profile separate from the 148 and 152 FM nets. The existing hardware identifier has three bits. Until a dedicated spread-spectrum receiver is calibrated, the 343 uses the common FM 25 receiver budget with its own power, installed gain and carrier. Realism and performance grades for this band are pending.
+
+## Family radio
+
+The [Motovola Talkalong FR50](FR50.md) and PRC-343 share the fixed-channel wheel contract. The FR50 uses one 500 mW analog FM transceiver with a fixed aerial. Native delivery identifies candidate receivers. The listener checks tuning, power, mute and link quality before playing the alert. An accepted CALL or native delivery permits one brief proximity cue from a held radio. The server checks ownership, frequency, power and the RadioSpeakers setting. Nearby listeners use the portable speaker mix with a 15 m limit. Speech keeps its existing ear routing.
+
+See [FR50 checks](RADIO-EXPERIMENTS.md#motovola-talkalong-fr50) for the observed control and delivery behaviour. Realism remains provisional pending measured FR50 sensitivity and antenna data. Performance under many simultaneous callers remains ungraded.

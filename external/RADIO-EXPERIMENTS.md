@@ -2569,3 +2569,31 @@ Projected clicks on the screw released the pack with the radio on or off. Native
 A PRC-148 JEM and standard PRC-152 matched at 30, 32.025, 49, 155.125, 225, 450 and 512 MHz. A 25 kHz mismatch failed, as did cross-band PRR reception. This checks receiver selection. Multiplayer audio, sensitivity, terrain range and processing cost remain unmeasured.
 
 Repeated volume turns stopped at off and full with mixer settings of 10, 40, 70 and 100 percent. Removing and refitting the stub changed the installed gain. Checked carry, inspection, top controls, side release, selector and refitting in first person. Additional gloves, third person and remote observers still need coverage.
+
+## Motovola Talkalong FR50
+
+The [FR50 operating guide](FR50.md) describes the controls and channel plan. The release check used a private Workbench project with only the base game, Slider and the test fixture. The fixture called production panel, VON and radio handlers. No helper ships with the radio.
+
+**Panel and grip.** The stock AN/PRC-68 grip with a corrected thumb position left the display clear. Lowering the existing inspection offset 30 mm put the LCD centre within 5 pixels on each axis of the centre of a 790 × 632 review frame. Front and left projections selected all 528 sampled points on the visible key surfaces. MON and CHAN had 96 each, CALL 78, up 69, down 84 and PTT 105. Right view selected all 423 visible points and excluded the hidden PTT. The dial had a separate focus and rotation check. Front and rear distance checks covered six sets from 0.38 to 10.4 m. They show the silhouettes at those distances. The renderer did not report its active LOD.
+
+**Operation.** The native dial returned the expected rounded carrier for every channel. Panel and wheel checks covered 14 to 1 and back, draft confirmation, automatic save after five seconds, invalid selections, power, monitor, CALL and stow / re-equip. The PTT test was still keyed at 59 seconds and had cut out by 62. The test drove the input handlers and sampled the native transmit state. Physical keyboard hold, microphone quality, other gloves and other FOVs remain unverified.
+
+**Reach.** A second physical FR50 received a native CALL delivery at 3,218 m and none at 3,220 m. A receiver 30 m away on a different channel or powered down received none. Native delivery alone does not establish audible reception.
+
+The terrain check used the live Everon surface and `GRAY_FieldLink.Evaluate` with matching 500 mW, channel 14 sets at 1.5 m outdoors. For each horizontal distance, seeds 50325 through 50334 contributed 100 paths each. The sample excluded endpoints below 2 m elevation, crossings with sampled water, incomplete paths and separations beyond the 3,219 m cap. Counts use positive link quality rounded to thousandths, without time fading or a speech source.
+
+| Distance in metres | 250 | 500 | 800 | 1,000 | 1,200 | 1,600 | 2,000 | 2,400 | 3,000 | 3,200 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Open links per 1,000 | 999 | 927 | 752 | 619 | 496 | 343 | 275 | 207 | 139 | 132 |
+
+At 3,200 m all 49 paths with clear terrain registered a signal. Only 42 of the 895 paths with terrain more than 10 m above the direct ray did. These are map-specific simulation results. A controlled comparison to the original hardware is still open.
+
+**Call audio.** A dedicated server and two clients exercised sender, tuned receiver and off-channel bystander roles. A held sender and a held receiver could each emit a nearby alert. A tuned listener prioritised their own alert. A stowed receiver played privately. A powered-down receiver did not open, although its wearer could hear a nearby caller. A stale speaker request produced no relay. Disabling `RadioSpeakers` retained private calls and suppressed proximity at 1 m. Re-enabling it restored the nearby route.
+
+| Dial | Nearby event started | No nearby event |
+| --- | --- | --- |
+| 1 | 1.1 m | 5 m |
+| 5 | 4.9 m | 11 m |
+| 10 | 3.9, 11.0 and 14.0 m | 17 m |
+
+The CALL bank is 12 dB quieter than the initial mix. At normal volume the louder channel fell from 0.266 at 3.9 m to 0.052 at 11 m and 0.0038 at 14 m. The dominant channel reversed during a crossing. The background clients reported zero output volume. These checks cover delivery, live handles and gain variables only. Final listening with active output, intelligibility and simultaneous-caller load remain ungraded.

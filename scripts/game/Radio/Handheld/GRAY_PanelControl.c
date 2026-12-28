@@ -124,6 +124,9 @@ class GRAY_PanelControl
 	bool Enabled = true;
 	bool Repeat;
 	GRAY_PanelControl Opposite;
+	GRAY_PanelControl HeldWheel;
+	ref GRAY_PanelCap Cap;
+	ref GRAY_PanelCap LowerCap;
 	// Local screen direction of a rocker's positive half or a handle's stroke.
 	vector Axis = "0 -1 0";
 	protected vector m_Stroke;
@@ -440,6 +443,13 @@ class GRAY_PanelControl
 		projection.Ray(cursor, eye, ray);
 		if (m_Rings)
 			return ProfileDepth(eye, ray);
+		if (Cap)
+		{
+			float contactDepth = Cap.HitDepth(eye, ray);
+			if (LowerCap)
+				contactDepth = Math.Min(contactDepth, LowerCap.HitDepth(eye, ray));
+			return contactDepth;
+		}
 
 		// Test the local rounded face, preserving its perspective at steep angles.
 		vector normal = (Right * Down).Normalized();
@@ -653,6 +663,15 @@ class GRAY_PanelHighlight
 				m_Silhouette = Paint("0.63", true);
 			if (m_Silhouette)
 				m_Mesh = part.Surface(m_Fill, m_Silhouette);
+		}
+		else if (part.Cap)
+		{
+			if (part.LowerCap && minimum[1] >= 0.5)
+				m_Mesh = part.LowerCap.Surface(m_Fill, m_Rim);
+			else if (maximum[1] > 0.5)
+				m_Mesh = part.Cap.Surface(m_Fill, m_Rim, part.LowerCap);
+			else
+				m_Mesh = part.Cap.Surface(m_Fill, m_Rim);
 		}
 		else
 			m_Mesh = Face();

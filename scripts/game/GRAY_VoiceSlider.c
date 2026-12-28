@@ -903,7 +903,15 @@ class Gray_VoiceSlider : ScriptComponent
 		return PlayFeedback(eventName, RadioEar(dial), GRAY_FeedbackGain(dial));
 	}
 
-	protected AudioHandle PlayFeedback(string eventName, GRAY_EarRouting ear, float gain)
+	AudioHandle GRAY_EquipmentCue(BaseTransceiver dial, ResourceName project, string cue, float scale)
+	{
+		float gain = GRAY_FeedbackGain(dial) * scale;
+		if (gain <= 0)
+			return AudioHandle.Invalid;
+		return PlayFeedback(cue, RadioEar(dial), gain, project);
+	}
+
+	protected AudioHandle PlayFeedback(string eventName, GRAY_EarRouting ear, float gain, ResourceName project = CONFIRM)
 	{
 		if (!m_Listener)
 			return AudioHandle.Invalid;
@@ -917,12 +925,12 @@ class Gray_VoiceSlider : ScriptComponent
 			right = 0;
 		vector mat[4];
 		m_Listener.GetWorldTransform(mat);
-		AudioSystem.PlayEventInitialize(CONFIRM);
+		AudioSystem.PlayEventInitialize(project);
 		if (!AudioSystem.SetVariableByName("GRAY_ConfirmLeft", left, VARIABLES))
 			return AudioHandle.Invalid;
 		if (!AudioSystem.SetVariableByName("GRAY_ConfirmRight", right, VARIABLES))
 			return AudioHandle.Invalid;
-		return AudioSystem.PlayEvent(CONFIRM, eventName, mat);
+		return AudioSystem.PlayEvent(project, eventName, mat);
 	}
 
 	void AdjustFrequency(notnull BaseTransceiver dial, int delta, bool highlighted = true, bool preview = true)
@@ -988,6 +996,9 @@ class Gray_VoiceSlider : ScriptComponent
 		GRAY_VoiceSliderDisplay display = GRAY_VoiceSliderDisplay.GetInstance();
 		int level = RadioLevel(m_AdjustedRadio);
 		string label = GRAY_FrequencyEntry.TunedMHz(frequency) + " MHz";
+		GRAY_ChannelRadioComponent plan = GRAY_ChannelRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(m_AdjustedRadio));
+		if (plan)
+			label = plan.DialMHz(frequency) + " MHz";
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_AdjustedRadio);
 		if (endpoint && !endpoint.m_bRack)
 			label = "Intercom " + GRAY_VehicleEndpoint.ChannelName(frequency);

@@ -97,10 +97,12 @@ class GRAY_RadioPose
 	protected vector m_Keypad;
 	protected float m_fPivot;
 	protected ref GRAY_RadioJoint m_Twist;
+	protected float m_fPalmYaw;
 
 	// A compact set can reach every control without rolling it through the fingers.
-	void UseFixedGrip()
+	void UseFixedGrip(float frontYaw = 0)
 	{
+		m_fPalmYaw = m_GripAngles[0] - frontYaw;
 		Animation anim = m_Body.GetAnimation();
 		m_Twist = new GRAY_RadioJoint(anim, "LeftForeArmTwist");
 	}
@@ -290,7 +292,7 @@ class GRAY_RadioPose
 		float wrist = Math.Clamp(m_Turn[0], -58, 56);
 		float excess = m_Turn[0] - wrist;
 		if (m_Twist)
-			wrist = Math.Clamp(m_Turn[0] - m_GripAngles[0], -58, 56);
+			wrist = Math.Clamp(m_Turn[0] - m_fPalmYaw, -58, 56);
 		else if (slot && excess != m_fRoll)
 		{
 			vector roll[4];
@@ -307,8 +309,8 @@ class GRAY_RadioPose
 		{
 			// Tilt around the radio's horizontal axis, then align the supporting hand.
 			vector face[4], support[4];
-			Math3D.AnglesToMatrix(Vector(wrist + m_GripAngles[0], -4 + m_Turn[1], 0), face);
-			Math3D.AnglesToMatrix(Vector(-m_GripAngles[0], 0, 0), support);
+			Math3D.AnglesToMatrix(Vector(wrist + m_fPalmYaw, -4 + m_Turn[1], 0), face);
+			Math3D.AnglesToMatrix(Vector(-m_fPalmYaw, 0, 0), support);
 			Math3D.MatrixMultiply3(face, support, offset);
 		}
 		// Pivot at the keypad so it does not arc out of sight during a tilt.
