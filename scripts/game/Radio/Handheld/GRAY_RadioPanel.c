@@ -16,6 +16,8 @@ class GRAY_RadioPanel
 		"MouseLeft",
 		"MouseRight",
 		"MouseMiddle",
+		"GRAY_PanelMouseX",
+		"GRAY_PanelMouseY",
 		"MouseWheel"
 	};
 
@@ -26,8 +28,7 @@ class GRAY_RadioPanel
 	protected Widget m_Root;
 	protected CanvasWidget m_Canvas;
 	protected ref array<ref CanvasWidgetCommand> m_aDraw = {};
-	protected ref LineDrawCommand m_Halo;
-	protected ref LineDrawCommand m_Edge;
+	protected ref GRAY_PanelHighlight m_Highlight = new GRAY_PanelHighlight();
 	protected ref PolygonDrawCommand m_Shadow;
 	protected ref PolygonDrawCommand m_Dot;
 	protected GRAY_PanelControl m_Focus;
@@ -54,6 +55,8 @@ class GRAY_RadioPanel
 	protected vector m_StartTurn;
 	protected vector m_Drag;
 	protected float m_fGestureTime;
+	protected bool m_bDragged;
+	protected vector m_MouseTurn;
 	protected float m_fWheel;
 	protected bool m_bTurning;
 
@@ -91,15 +94,21 @@ class GRAY_RadioPanel
 			{
 				Release(true);
 				m_StartTurn = m_TargetTurn;
+				// Grab the visible pose, even halfway through a preset transition.
+				m_TargetTurn = m_Turn;
 				m_Drag = vector.Zero;
 				m_fGestureTime = 0;
+				m_bDragged = false;
 			}
 			m_fGestureTime += dt;
 			m_Drag += delta;
-			m_TargetTurn[0] = Math.Clamp(m_StartTurn[0] - m_Drag[0], -180, 180);
-			m_TargetTurn[1] = Math.Clamp(m_StartTurn[1] + m_Drag[1], -36, Math.Max(52, m_fDeck));
+			// Once the gesture travels, returning to the start is still a drag.
+			if (!m_bDragged && m_Drag.LengthSq() >= 0.64)
+				m_bDragged = true;
+			m_TargetTurn[0] = Math.Clamp(m_TargetTurn[0] - delta[0], -180, 180);
+			m_TargetTurn[1] = Math.Clamp(m_TargetTurn[1] + delta[1], -36, Math.Max(52, m_fDeck));
 		}
-		else if (m_bTurning && m_fGestureTime <= 0.3 && m_Drag.LengthSq() < 25)
+		else if (m_bTurning && m_fGestureTime <= 0.23 && !m_bDragged)
 		{
 			if (m_fDeck > 0 && vector.DistanceSq(m_StartTurn, m_Device.SecondaryView()) < 4)
 				m_TargetTurn = Vector(0, m_fDeck, 0);
@@ -112,10 +121,15 @@ class GRAY_RadioPanel
 		// Ease into preset turns as well as out of them. Keep direct drag responsive.
 		float response = 1 - Math.Pow(0.5, dt / 0.035);
 		if (held)
+		{
 			m_EasedTurn = m_TargetTurn;
+			m_Turn = m_TargetTurn;
+		}
 		else
+		{
 			m_EasedTurn = vector.Lerp(m_EasedTurn, m_TargetTurn, response);
-		m_Turn = vector.Lerp(m_Turn, m_EasedTurn, response);
+			m_Turn = vector.Lerp(m_Turn, m_EasedTurn, response);
+		}
 		if (vector.DistanceSq(m_Turn, m_TargetTurn) < 0.001)
 			m_Turn = m_TargetTurn;
 		m_iView = m_Device.PanelView(m_Turn);
@@ -139,11 +153,33 @@ class GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Sample the signed wheel before native movement consumes it. These actions
-	// share a physical wheel, so take one reading rather than adding both.
-	void ReadWheel(ActionManager actions)
+	// Capture mouse motion and signed wheel input before native movement consumes them.
+	void ReadPointer(ActionManager actions)
 	{
-		if (!m_Canvas || !m_bReady || m_bTurning || !GetGame().GetInputManager().IsUsingMouseAndKeyboard())
+		InputManager input = GetGame().GetInputManager();
+		if (!m_Canvas || !m_bReady || !input.IsUsingMouseAndKeyboard())
+			return;
+
+		if (actions.GetActionTriggered("MouseMiddle") || input.GetActionTriggered("MouseMiddle") || input.GetActionValue("GRAY_PanelFace") >= 0.5)
+		{
+			// Read the inspection axes before the character consumes them. Keep
+			// inspection itself active so releasing the modifier resumes free look.
+			float x = actions.GetActionValue("FreelookRight") - actions.GetActionValue("FreelookLeft");
+			float y = actions.GetActionValue("FreelookDown") - actions.GetActionValue("FreelookUp");
+			if (!x)
+				x = input.GetActionValue("GRAY_PanelMouseX");
+			if (!y)
+				y = input.GetActionValue("GRAY_PanelMouseY");
+			m_MouseTurn = m_MouseTurn + Vector(x, y, 0);
+			actions.SetActionValue("FreelookRight", 0);
+			actions.SetActionValue("FreelookLeft", 0);
+			actions.SetActionValue("FreelookDown", 0);
+			actions.SetActionValue("FreelookUp", 0);
+			actions.SetActionValue("CharacterTurnRight", 0);
+			actions.SetActionValue("CharacterTurnUp", 0);
+			return;
+		}
+		if (m_bTurning)
 			return;
 
 		float wheel = actions.GetActionValue("MouseWheel");
@@ -209,10 +245,6 @@ class GRAY_RadioPanel
 			Close();
 			return false;
 		}
-		m_Halo = new LineDrawCommand();
-		m_Halo.m_Vertices = {};
-		m_Edge = new LineDrawCommand();
-		m_Edge.m_Vertices = {};
 		m_Shadow = new PolygonDrawCommand();
 		m_Shadow.m_Vertices = {};
 		m_Dot = new PolygonDrawCommand();
@@ -230,6 +262,7 @@ class GRAY_RadioPanel
 		if (!m_Root)
 			return;
 		Release(true);
+		m_Highlight.Hide();
 		m_Root.RemoveFromHierarchy();
 		m_Root = null;
 		m_Canvas = null;
@@ -241,6 +274,7 @@ class GRAY_RadioPanel
 		m_Focus = null;
 		m_aDraw.Clear();
 		m_fWidth = 0;
+		m_MouseTurn = vector.Zero;
 		m_fWheel = 0;
 		m_iButtons = 0;
 	}
@@ -285,18 +319,13 @@ class GRAY_RadioPanel
 			if (minimum[0] >= 0 && maximum[0] <= 1 && minimum[0] < maximum[0]
 				&& minimum[1] >= 0 && maximum[1] <= 1 && minimum[1] < maximum[1])
 			{
-				m_Halo.m_iColor = 0x19FFE9B5;
-				m_Edge.m_iColor = 0x75FFEAC2;
-				if (m_Captured)
-					m_Edge.m_iColor = 0xD9FFCC78;
-				m_Edge.m_fWidth = Math.Max(1.5, 1.35 * m_fScale);
-				m_Halo.m_fWidth = 3 * m_fScale;
-				part.Outline(m_Edge, minimum, maximum);
-				m_Halo.m_Vertices = m_Edge.m_Vertices;
-				m_aDraw.Insert(m_Halo);
-				m_aDraw.Insert(m_Edge);
+				m_Highlight.Show(part, minimum, maximum);
 			}
+			else
+				m_Highlight.Hide();
 		}
+		else
+			m_Highlight.Hide();
 		// Keep the sight unobtrusive over non-interactive glass.
 		float radius = 1.65;
 		m_Shadow.m_iColor = 0x68171919;
@@ -717,10 +746,16 @@ class GRAY_RadioPanel
 		}
 		else if (turning)
 		{
-			input.ActivateAction("GRAY_PanelMouseX");
-			input.ActivateAction("GRAY_PanelMouseY");
-			rotation = Vector(input.GetActionValue("GRAY_PanelMouseX"), input.GetActionValue("GRAY_PanelMouseY"), 0) * 225;
+			// A relative sample is already a distance. Only rate-limit spikes.
+			vector motion = m_MouseTurn;
+			if (motion == vector.Zero)
+				motion = Vector(input.GetActionValue("GRAY_PanelMouseX"), input.GetActionValue("GRAY_PanelMouseY"), 0);
+			rotation = motion * 0.4;
+			float limit = Math.Min(2, dt * 90);
+			if (rotation.LengthSq() > limit * limit)
+				rotation = rotation.Normalized() * limit;
 		}
+		m_MouseTurn = vector.Zero;
 		Rotate(turning, rotation, dt);
 		m_iSample = buttons;
 	}
@@ -753,6 +788,7 @@ class GRAY_RadioPanel
 		{
 			m_iButtons = buttons;
 			Release(true);
+			m_Highlight.Hide();
 			m_Canvas.SetVisible(false);
 			return;
 		}

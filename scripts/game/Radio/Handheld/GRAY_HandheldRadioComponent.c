@@ -108,7 +108,7 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 		if (!m_Panel || m_bViewing || m_CharacterOwner != body || GetMode() != EGadgetMode.IN_HAND || PanelBlocked())
 			return false;
 
-		m_Panel.ReadWheel(actions);
+		m_Panel.ReadPointer(actions);
 		return true;
 	}
 

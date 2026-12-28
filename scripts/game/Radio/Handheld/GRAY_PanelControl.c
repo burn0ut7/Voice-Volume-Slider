@@ -130,6 +130,7 @@ class GRAY_PanelControl
 	bool Visible;
 	protected float m_fDet;
 	protected TNodeId m_Bone;
+	protected vector m_BindPose[4];
 	protected float m_fTravel;
 	protected float m_fReturn;
 	protected float m_fAngle;
@@ -303,8 +304,7 @@ class GRAY_PanelControl
 			return;
 		m_Bone = owner.GetAnimation().GetBoneIndex(name);
 		m_fTravel = travel;
-		vector mat[4];
-		m_bAnimated = owner.GetAnimation().GetBoneMatrix(m_Bone, mat);
+		m_bAnimated = owner.GetAnimation().GetBoneMatrix(m_Bone, m_BindPose);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -500,45 +500,242 @@ class GRAY_PanelControl
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Outline(LineDrawCommand line, vector minimum, vector maximum)
+	IEntity HighlightParent()
 	{
-		if (!m_Contour.IsEmpty())
+		if (m_bShaft)
+			return m_Whip;
+		return Target.Owner;
+	}
+
+	bool HasProfile()
+	{
+		return m_Rings != null;
+	}
+
+	void AttachHighlight(IEntity parent, IEntity visual)
+	{
+		vector local[4];
+		Math3D.MatrixIdentity4(local);
+		if (m_bAnimated && !m_Rings)
 		{
-			line.m_Vertices.Clear();
-			foreach (vector point : m_Contour)
+			parent.AddChild(visual, m_Bone, EAddChildFlags.AUTO_TRANSFORM);
+			vector identity[4];
+			Math3D.MatrixIdentity4(identity);
+			Math3D.MatrixInvMultiply4(m_BindPose, identity, local);
+		}
+		else
+			parent.AddChild(visual, -1, EAddChildFlags.AUTO_TRANSFORM);
+		visual.SetLocalTransform(local);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A shallow shell follows the same axial measurements as the hit contour.
+	// Keep depth testing enabled so the case hides the base of each dial.
+	Resource Surface(Material fill)
+	{
+		int count = m_Rings.Count();
+		if (count < 2 || count > 12)
+			return null;
+		vector vertices[385];
+		float uv[770];
+		int indices[2208];
+		int used;
+		for (int j; j < count; j++)
+		{
+			vector ring = m_Rings[j];
+			vector center = m_Base + m_Axis * ring[0];
+			if (j == count - 1)
 			{
-				line.m_Vertices.Insert(point[0]);
-				line.m_Vertices.Insert(point[1]);
+				center += m_Axis * 0.00023;
+				vertices[count * 32] = center;
 			}
-			line.m_Vertices.Insert(line.m_Vertices[0]);
-			line.m_Vertices.Insert(line.m_Vertices[1]);
+			for (int i; i < 32; i++)
+			{
+				float angle = Math.PI2 * i / 32;
+				vector radial = m_Radial * Math.Cos(angle) + Vector(0, 0, Math.Sin(angle));
+				int a = j * 32 + i;
+				int b = j * 32 + Math.Mod(i + 1, 32);
+				vertices[a] = center + radial * (ring[1] + 0.00019);
+				if (j == count - 1)
+				{
+					indices[used++] = a;
+					indices[used++] = count * 32;
+					indices[used++] = b;
+					continue;
+				}
+				indices[used++] = a;
+				indices[used++] = a + 32;
+				indices[used++] = b;
+				indices[used++] = b;
+				indices[used++] = a + 32;
+				indices[used++] = b + 32;
+			}
+		}
+		int vertexCounts[1] = {count * 32 + 1};
+		int indexCounts[1] = {used};
+		string name;
+		fill.GetName(name);
+		string materials[1] = {name};
+		Resource resource = MeshObject.Create(1, vertexCounts, indexCounts, materials, 0);
+		if (!resource || !resource.GetResource())
+			return null;
+		MeshObject mesh = resource.GetResource().ToMeshObject();
+		if (!mesh)
+			return null;
+		mesh.UpdateVerts(0, vertices, uv);
+		mesh.UpdateIndices(0, indices);
+		return resource;
+	}
+}
+
+//! A local, non-replicated render child. Vertices are in the owning model's
+//! coordinates. The engine moves the mesh with the control, including between ticks.
+class GRAY_PanelHighlight
+{
+	protected static int s_iSerial;
+	protected ref Material m_Fill;
+	protected ref Material m_Rim;
+	protected ref Resource m_Mesh;
+	protected IEntity m_Visual;
+	protected GRAY_PanelControl m_Part;
+	protected vector m_Minimum;
+	protected vector m_Maximum;
+	protected vector m_Right;
+	protected vector m_Center;
+	protected vector m_Down;
+
+	//------------------------------------------------------------------------------------------------
+	protected Material Paint(string opacity)
+	{
+		map<string, string> parameters = new map<string, string>();
+		// MatCommon blends in linear scene space, before tone mapping.
+		parameters.Set("Color", "0.090 0.087 0.079 1");
+		parameters.Set("AlphaMul", opacity);
+		parameters.Set("BlendMode", "AlphaBlend");
+		parameters.Set("Sort", "translucent");
+		parameters.Set("ZWrite", "0");
+		parameters.Set("CastShadow", "0");
+		parameters.Set("ReceiveShadow", "0");
+		parameters.Set("DisableVertexColor", "1");
+		parameters.Set("DisablePrexposure", "1");
+		parameters.Set("Cull", "none");
+		s_iSerial++;
+		return Material.Create("GRAY_Focus_" + s_iSerial.ToString(), "MatCommon", parameters);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Hide()
+	{
+		if (m_Visual && !m_Visual.IsDeleted())
+			delete m_Visual;
+		m_Visual = null;
+		m_Mesh = null;
+		m_Part = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Show(GRAY_PanelControl part, vector minimum, vector maximum)
+	{
+		IEntity parent = part.HighlightParent();
+		if (!parent || parent.IsDeleted())
+		{
+			Hide();
 			return;
 		}
-		vector middle = Pixel + U * (minimum[0] + maximum[0] - 1) + V * (minimum[1] + maximum[1] - 1);
-		vector horizontal = U * (maximum[0] - minimum[0]);
-		vector vertical = V * (maximum[1] - minimum[1]);
-		float radius = Math.Min(horizontal.Length(), vertical.Length()) * Math.Min(Radius, 0.97);
-		float rx = radius / horizontal.Length();
-		float ry = radius / vertical.Length();
-		line.m_Vertices.Clear();
-		for (int corner; corner < 4; corner++)
+		if (m_Part == part && m_Visual && m_Visual.GetParent() == parent && minimum == m_Minimum && maximum == m_Maximum
+			&& m_Right == part.Right && m_Center == part.Center && m_Down == part.Down)
+			return;
+
+		Hide();
+		if (!m_Fill)
+			m_Fill = Paint("0.10");
+		if (!m_Rim)
+			m_Rim = Paint("0.63");
+		if (!m_Fill || !m_Rim)
+			return;
+
+		m_Minimum = minimum;
+		m_Maximum = maximum;
+		m_Center = part.Center;
+		m_Right = part.Right;
+		m_Down = part.Down;
+		m_Part = part;
+		if (part.HasProfile())
+			m_Mesh = part.Surface(m_Fill);
+		else
+			m_Mesh = Face();
+
+		if (!m_Mesh || !m_Mesh.GetResource())
+			return;
+		m_Visual = GetGame().SpawnEntity(GenericEntity, parent.GetWorld());
+		if (!m_Visual)
+			return;
+		m_Visual.SetObject(m_Mesh.GetResource().ToMeshObject(), "");
+		part.AttachHighlight(parent, m_Visual);
+		m_Visual.SetFlags(EntityFlags.VISIBLE);
+		m_Visual.Update();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Share the inner edge between the translucent face and the narrow rim.
+	protected Resource Face()
+	{
+		vector vertices[81];
+		float uv[162];
+		int face[120], rim[240];
+		vector horizontal = m_Right * (m_Maximum[0] - m_Minimum[0]);
+		vector vertical = m_Down * (m_Maximum[1] - m_Minimum[1]);
+		vector normal = (horizontal * vertical).Normalized();
+		vector middle = m_Center + m_Right * (m_Minimum[0] + m_Maximum[0] - 1) + m_Down * (m_Minimum[1] + m_Maximum[1] - 1);
+		middle += normal * 0.00023;
+		float size = Math.Min(horizontal.Length(), vertical.Length());
+		float radius = size * Math.Clamp(m_Part.Radius, 0.05, 1);
+		float inset = Math.Min(0.00032, radius * 0.8);
+		vector x = horizontal.Normalized();
+		vector y = vertical.Normalized();
+		vertices[0] = middle;
+		for (int i; i < 40; i++)
 		{
+			int corner = i / 10;
 			float sx = 1;
 			float sy = 1;
 			if (corner == 1 || corner == 2)
 				sx = -1;
-			if (corner > 1)
+			if (corner >= 2)
 				sy = -1;
-
-			for (int i; i <= 9; i++)
-			{
-				float a = Math.PI2 * (corner * 9 + i) / 36;
-				vector p = middle + horizontal * (sx * (1 - rx) + Math.Cos(a) * rx) + vertical * (sy * (1 - ry) + Math.Sin(a) * ry);
-				line.m_Vertices.Insert(p[0]);
-				line.m_Vertices.Insert(p[1]);
-			}
+			float angle = Math.PI2 * (i - corner) / 36;
+			vector radial = x * Math.Cos(angle) + y * Math.Sin(angle);
+			vector pivot = middle + (horizontal - x * radius) * sx + (vertical - y * radius) * sy;
+			int a = 1 + i;
+			int b = 1 + Math.Mod(i + 1, 40);
+			vertices[a] = pivot + radial * (radius - inset);
+			vertices[a + 40] = pivot + radial * radius;
+			face[3 * i] = 0;
+			face[3 * i + 1] = a;
+			face[3 * i + 2] = b;
+			rim[6 * i] = a;
+			rim[6 * i + 1] = a + 40;
+			rim[6 * i + 2] = b;
+			rim[6 * i + 3] = b;
+			rim[6 * i + 4] = a + 40;
+			rim[6 * i + 5] = b + 40;
 		}
-		line.m_Vertices.Insert(line.m_Vertices[0]);
-		line.m_Vertices.Insert(line.m_Vertices[1]);
+		string fillName, rimName;
+		m_Fill.GetName(fillName);
+		m_Rim.GetName(rimName);
+		string materials[2] = {fillName, rimName};
+		int counts[2] = {41, 81};
+		int indices[2] = {120, 240};
+		Resource resource = MeshObject.Create(2, counts, indices, materials, 0);
+		if (!resource || !resource.GetResource())
+			return null;
+		MeshObject mesh = resource.GetResource().ToMeshObject();
+		if (!mesh)
+			return null;
+		mesh.UpdateVerts(0, vertices, uv);
+		mesh.UpdateIndices(0, face);
+		mesh.UpdateVerts(1, vertices, uv);
+		mesh.UpdateIndices(1, rim);
+		return resource;
 	}
 }
