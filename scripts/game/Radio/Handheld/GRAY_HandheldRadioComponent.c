@@ -23,6 +23,7 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 	protected bool m_bMonitor;
 	protected ref GRAY_PanelLink m_Link;
 	protected bool m_bViewing;
+	protected bool m_bPanelFrame;
 	protected bool m_bRaised;
 	protected float m_fViewUntil;
 	protected float m_fViewTick;
@@ -99,6 +100,16 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 	bool UsesPhysicalSocket()
 	{
 		return m_Socket != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool PreparePanelInput(IEntity body, ActionManager actions)
+	{
+		if (!m_Panel || m_bViewing || m_CharacterOwner != body || GetMode() != EGadgetMode.IN_HAND || PanelBlocked())
+			return false;
+
+		m_Panel.ReadWheel(actions);
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -474,8 +485,29 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void PanelFrame(IEntity owner, bool active)
+	{
+		if (active == m_bPanelFrame)
+			return;
+
+		m_bPanelFrame = active;
+		if (active)
+			SetEventMask(owner, EntityEvent.POSTFRAME);
+		else
+			ClearEventMask(owner, EntityEvent.POSTFRAME);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void EOnPostFrame(IEntity owner, float timeSlice)
+	{
+		if (m_bPanelFrame && m_Panel && !m_bViewing && m_CharacterOwner == SCR_PlayerController.GetLocalControlledEntity())
+			m_Panel.PostFrame(timeSlice, m_Pose.EyeToGrip());
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void ReleaseDisplay(IEntity owner)
 	{
+		PanelFrame(owner, false);
 		CaptureClick(false);
 		if (m_Link)
 			m_Link.Reset();
@@ -530,6 +562,7 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 		bool raised = !cc.IsUnconscious() && cc.GetInspect() && cc.GetInspectEntity() == GetOwner() && !PanelBlocked();
 		UpdateDisplay(timeSlice, raised);
 		m_Panel.Update(timeSlice, raised);
+		PanelFrame(GetOwner(), m_Panel.PointerActive());
 		CaptureClick(m_Panel.PointerActive() && GetGame().GetInputManager().IsUsingMouseAndKeyboard());
 		m_Pose.Update(timeSlice, raised, m_Panel.Rotation(), m_Grip);
 		if (m_Link)
@@ -545,5 +578,57 @@ class GRAY_UnequipHintCondition : SCR_AvailableActionCondition
 	{
 		GRAY_HandheldRadioComponent radio = GRAY_HandheldRadioComponent.Cast(data.GetHeldGadgetComponent());
 		return !radio || !radio.OwnsPanelClick();
+	}
+}
+
+// The gadget update runs too late to keep native weapon controls from consuming a
+// panel click. Filter only the local inspected handset, before the character acts.
+modded class SCR_CharacterControllerComponent
+{
+	protected bool m_bGRAYPanelLeft;
+	protected bool m_bGRAYPanelRight;
+
+	//------------------------------------------------------------------------------------------------
+	override void OnPrepareControls(IEntity owner, ActionManager am, float dt, bool player)
+	{
+		if (player && am && (GetInspect() || m_bGRAYPanelLeft || m_bGRAYPanelRight) && owner == SCR_PlayerController.GetLocalControlledEntity())
+			GRAY_PrepareHandset(owner, am);
+
+		super.OnPrepareControls(owner, am, dt, player);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_PrepareHandset(IEntity owner, ActionManager am)
+	{
+		bool inspecting;
+		IEntity item = GetInspectEntity();
+		if (GetInspect() && item && !IsUnconscious())
+		{
+			GRAY_HandheldRadioComponent radio = GRAY_HandheldRadioComponent.Cast(item.FindComponent(GRAY_HandheldRadioComponent));
+			inspecting = radio && radio.PreparePanelInput(owner, am);
+		}
+
+		// Finish a click that began on the handset even if R is released first.
+		// Include the release frame because ADS can trigger on button-up.
+		if (inspecting || m_bGRAYPanelLeft || m_bGRAYPanelRight)
+			am.SetActionValue("CharacterWeaponRaised", 0);
+		if (inspecting || m_bGRAYPanelLeft)
+		{
+			am.SetActionValue("CharacterFire", 0);
+			am.SetActionValue("CharacterFireStatic", 0);
+			am.SetActionValue("CharacterThrowGrenade", 0);
+			m_bGRAYPanelLeft = am.GetActionTriggered("MouseLeft");
+		}
+		if (inspecting || m_bGRAYPanelRight)
+		{
+			am.SetActionValue("CharacterWeaponADS", 0);
+			am.SetActionValue("CharacterWeaponADSHold", 0);
+			m_bGRAYPanelRight = am.GetActionTriggered("MouseRight");
+		}
+		if (inspecting)
+		{
+			am.SetActionValue("CharacterMelee", 0);
+			am.SetActionValue("CharacterWeaponBipod", 0);
+		}
 	}
 }

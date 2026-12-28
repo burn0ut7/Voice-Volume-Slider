@@ -183,49 +183,20 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 		}
 		m_iLastMotion = motion;
 
-		// The case hides an empty connector in a straight-on view. Never offer a hit on the grille.
-		vector turn = m_Panel.Rotation();
-		m_Antenna.Enabled = (installed && turn[1] >= -12) || (turn[1] >= 21 && Math.AbsFloat(turn[0]) < 52);
-		// Switch from the sides of the dials to their caps as the top comes into view.
-		if (m_Panel.View() == 2)
-		{
-			m_Volume.View = 2;
-			m_Volume.Center = "0.02208 0.2163 0.00365";
-			m_Volume.Down = "0 0 0.0066";
-			m_Volume.Radius = 1;
-			m_Selector.View = 2;
-			m_Selector.Center = "-0.00016 0.2158 0.00003";
-			m_Selector.Down = "0 0 0.00805";
-			m_Selector.Radius = 1;
-			m_Antenna.Center = "0.01528 0.210 -0.00822";
-			if (installed)
-				m_Antenna.Center = "0.01528 0.231 -0.00822";
-			m_Antenna.Right = "-0.0059 0 0";
-			m_Antenna.Down = "0 0 0.0059";
-			m_Antenna.Radius = 1;
+		if (!inspecting)
 			return;
-		}
-		m_Volume.View = 0;
-		m_Volume.Center = "0.02208 0.211 0.01025";
-		m_Volume.Down = "0 -0.0053 0";
-		m_Volume.Radius = 0.65;
-		m_Selector.View = 0;
-		m_Selector.Center = "-0.00016 0.2101 0.00808";
-		m_Selector.Down = "0 -0.0057 0";
-		m_Selector.Radius = 0.72;
-		m_Antenna.Radius = 0.28;
-		float yaw = turn[0] * Math.DEG2RAD;
-		m_Antenna.Right = Vector(-0.0059 * Math.Cos(yaw), 0, -0.0059 * Math.Sin(yaw));
+		vector turn = m_Panel.Rotation();
+		m_Antenna.Enabled = installed || (turn[1] >= 21 && Math.AbsFloat(turn[0]) < 52);
+		if (m_Socket)
+			m_Antenna.Whip(m_Socket.Part());
+		m_Antenna.Center = "0.01528 0.210 -0.00822";
 		if (installed)
-		{
 			m_Antenna.Center = "0.01528 0.231 -0.00822";
-			m_Antenna.Down = "0 -0.016 0";
-		}
-		else
-		{
-			m_Antenna.Center = "0.01528 0.210 -0.00822";
-			m_Antenna.Down = "0 -0.005 0";
-		}
+		m_Antenna.Down = "0 0 0.0059";
+		m_Antenna.Radius = 1;
+		int face = PanelView(turn);
+		m_Volume.Enabled = face == 0 || face == 2;
+		m_Selector.Enabled = m_Volume.Enabled;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -244,7 +215,7 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 	//------------------------------------------------------------------------------------------------
 	protected GRAY_PanelControl Key(GRAY_RadioPanel panel, int key, vector center, string bone)
 	{
-		return panel.Add(key, GRAY_EPanelPart.KEY, center, "-0.00635 0 0", "0 -0.00328 0", 1, 0, bone, 0.00078);
+		return panel.Add(key, GRAY_EPanelPart.KEY, center, "-0.005938 0 0", "0 -0.002983 0", 1, 0, bone, 0.00078);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -257,22 +228,28 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 		GRAY_PanelControl down = Key(panel, GRAY_E148Key.DOWN, "0.0161 0.10945 0.01955", "i_key_down");
 		GRAY_PanelControl up = Key(panel, GRAY_E148Key.UP, "0 0.10945 0.01955", "i_key_up");
 		Key(panel, GRAY_E148Key.ENTER, "-0.0161 0.10945 0.01955", "i_key_enter");
-		GRAY_PanelControl alt = panel.Add(GRAY_E148Key.ALT, GRAY_EPanelPart.KEY, "0.0176 0.09998 0.01955", "-0.00445 0 0", "0 -0.00445 0", 1, 0, "i_key_alt", 0.00078);
+		GRAY_PanelControl alt = panel.Add(GRAY_E148Key.ALT, GRAY_EPanelPart.KEY, "0.0176 0.09998 0.01955", "-0.004158 0 0", "0 -0.004158 0", 1, 0, "i_key_alt", 0.00078);
 		up.Opposite = down;
 		down.Opposite = up;
 		up.Repeat = true;
 		down.Repeat = true;
 		panel.Navigation(mode, back, alt);
 
-		m_Volume = panel.Add(GRAY_E148Key.VOLUME, GRAY_EPanelPart.KNOB, "0.02208 0.211 0.01025", "-0.0066 0 0", "0 -0.0053 0", 0.65, 0, "i_volume");
-		m_Selector = panel.Add(GRAY_E148Key.SELECTOR, GRAY_EPanelPart.KNOB, "-0.00016 0.2101 0.00808", "-0.00805 0 0", "0 -0.0057 0", 0.72, 0, "i_channel01");
+		m_Volume = panel.Add(GRAY_E148Key.VOLUME, GRAY_EPanelPart.KNOB, "0.0229 0.210 0.01025", "-0.0062 0 0", "0 -0.005 0", 0.65, -1, "i_volume");
+		m_Selector = panel.Add(GRAY_E148Key.SELECTOR, GRAY_EPanelPart.KNOB, "-0.00016 0.209 0.00808", "-0.008 0 0", "0 -0.0055 0", 0.72, -1, "i_channel01");
+
+		m_Volume.Profile("0.022061 0.205862 0.01025", "0.2101967 0.9776591 0", {"0 0.00613 0", "0.00093 0.00628 0", "0.00702 0.00571 0", "0.00798 0.00456 0"});
+		m_Selector.Profile("-0.00016 0.20298 0.00808", "0 1 0", {"0 0.00773 0", "0.00056 0.00799 0", "0.00401 0.00789 0", "0.0077 0.00689 0", "0.010 0.00554 0", "0.0111 0.0041 0"});
 
 		m_Antenna = panel.Add(GRAY_E148Key.ANTENNA, GRAY_EPanelPart.FITTING, "0.01528 0.231 -0.00822", "-0.0059 0 0", "0 -0.016 0", 0.28, -1);
-		panel.Add(GRAY_E148Key.F1, GRAY_EPanelPart.KEY, "0.0335 0.1661 -0.0006", "0 0 0.0068", "0 -0.00375 0", 0.5, 1, "i_side_function1", 0.00064);
-		panel.Add(GRAY_E148Key.F2, GRAY_EPanelPart.KEY, "0.0335 0.1566 -0.0006", "0 0 0.0068", "0 -0.00375 0", 0.5, 1, "i_side_function2", 0.00064);
-		panel.Add(GRAY_E148Key.PTT, GRAY_EPanelPart.KEY, "0.0335 0.1318 -0.0006", "0 0 0.007", "0 -0.0137 0", 0.35, 1, "i_side_ptt", 0.00091);
-		panel.Add(GRAY_E148Key.SQUELCH, GRAY_EPanelPart.KEY, "0.0335 0.1072 -0.0006", "0 0 0.0051", "0 -0.0034 0", 0.65, 1, "i_side_squelch", 0.00064);
-		panel.Add(GRAY_E148Key.LOCK, GRAY_EPanelPart.KEY, "0.03325 0.196 0.010445", "0 0 0.0047", "0 -0.0075 0", 0.26, 1, "i_interlock", -0.0031);
+		m_Volume.CaseLip("0.03164 0.20384 0.01903", "0.01695 0.20750 0.01737");
+		m_Selector.CaseLip("0.006 0.20255 0.015", "-0.006 0.20255 0.015");
+		m_Antenna.CaseLip("0.02107 0.20670 0.01903", "0.00633 0.20877 0.01450");
+		panel.Add(GRAY_E148Key.F1, GRAY_EPanelPart.KEY, "0.0335 0.1661 -0.0006", "0 0 0.0066", "0 -0.003575 0", 0.394, 1, "i_side_function1", 0.00064);
+		panel.Add(GRAY_E148Key.F2, GRAY_EPanelPart.KEY, "0.0335 0.1566 -0.0006", "0 0 0.0066", "0 -0.003575 0", 0.394, 1, "i_side_function2", 0.00064);
+		panel.Add(GRAY_E148Key.PTT, GRAY_EPanelPart.KEY, "0.0335 0.1318 -0.0006", "0 0 0.0068", "0 -0.0134 0", 0.207, 1, "i_side_ptt", 0.00091);
+		panel.Add(GRAY_E148Key.SQUELCH, GRAY_EPanelPart.KEY, "0.0335 0.1072 -0.0006", "0 0 0.00485", "0 -0.00315 0", 0.448, 1, "i_side_squelch", 0.00064);
+		panel.Add(GRAY_E148Key.LOCK, GRAY_EPanelPart.KEY, "0.03325 0.19587 0.010445", "0 0 0.0045", "0 -0.00706 0", 0.276, 1, "i_interlock", -0.0031);
 	}
 
 	//------------------------------------------------------------------------------------------------

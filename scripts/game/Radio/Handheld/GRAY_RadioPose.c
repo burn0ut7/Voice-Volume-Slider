@@ -146,6 +146,24 @@ class GRAY_RadioPose
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Recover the short eye-to-hand vector before either end is rounded to terrain
+	// coordinates. The world camera remains authoritative for viewing direction.
+	vector EyeToGrip()
+	{
+		if (!m_Body || m_bRemote || !m_bAnchored)
+			return vector.Zero;
+		Animation anim = m_Body.GetAnimation();
+		vector head[4], prop[4], model[4];
+		if (!anim || !anim.GetBoneMatrix(m_Head, head) || !anim.GetBoneMatrix(m_Prop, prop))
+			return vector.Zero;
+		vector eye = head[3] + head[1] * 0.03 - head[2] * 0.07;
+		vector grip = prop[3] + prop[0] * m_GripOffset[0] + prop[1] * m_GripOffset[1] + prop[2] * m_GripOffset[2];
+		vector offset = grip - eye;
+		m_Body.GetWorldTransform(model);
+		return model[0] * offset[0] + model[1] * offset[1] + model[2] * offset[2];
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void RestGrip(InventoryStorageSlot slot)
 	{
 		vector rest[4];

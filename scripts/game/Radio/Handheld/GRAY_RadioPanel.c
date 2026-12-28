@@ -16,10 +16,11 @@ class GRAY_RadioPanel
 		"MouseLeft",
 		"MouseRight",
 		"MouseMiddle",
-		"GRAY_PanelWheel"
+		"MouseWheel"
 	};
 
 	protected ref array<ref GRAY_PanelControl> m_aParts = {};
+	protected ref GRAY_PanelProjection m_Projection = new GRAY_PanelProjection();
 	protected ref GRAY_PanelTarget m_Device;
 	protected ref GRAY_PanelTarget m_Module;
 	protected Widget m_Root;
@@ -40,6 +41,7 @@ class GRAY_RadioPanel
 	protected float m_fScale;
 	protected float m_fRepeat;
 	protected int m_iButtons;
+	protected int m_iSample;
 	protected bool m_bStepped;
 	protected bool m_bSnapped;
 	protected bool m_bReady;
@@ -52,6 +54,7 @@ class GRAY_RadioPanel
 	protected vector m_StartTurn;
 	protected vector m_Drag;
 	protected float m_fGestureTime;
+	protected float m_fWheel;
 	protected bool m_bTurning;
 
 
@@ -133,6 +136,26 @@ class GRAY_RadioPanel
 		m_Module = module;
 		if (!m_Module)
 			m_Module = m_Device;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Sample the signed wheel before native movement consumes it. These actions
+	// share a physical wheel, so take one reading rather than adding both.
+	void ReadWheel(ActionManager actions)
+	{
+		if (!m_Canvas || !m_bReady || m_bTurning || !GetGame().GetInputManager().IsUsingMouseAndKeyboard())
+			return;
+
+		float wheel = actions.GetActionValue("MouseWheel");
+		if (!wheel)
+			wheel = GetGame().GetInputManager().GetActionValue("MouseWheel");
+		if (!wheel)
+			wheel = actions.GetActionValue("CharacterSpeedAnalog");
+		if (wheel)
+		{
+			m_fWheel = wheel;
+			actions.SetActionValue("CharacterSpeedAnalog", 0);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -218,6 +241,7 @@ class GRAY_RadioPanel
 		m_Focus = null;
 		m_aDraw.Clear();
 		m_fWidth = 0;
+		m_fWheel = 0;
 		m_iButtons = 0;
 	}
 
@@ -265,8 +289,8 @@ class GRAY_RadioPanel
 				m_Edge.m_iColor = 0x75FFEAC2;
 				if (m_Captured)
 					m_Edge.m_iColor = 0xD9FFCC78;
-				m_Edge.m_fWidth = Math.Max(1, 1.04 * m_fScale);
-				m_Halo.m_fWidth = 3.6 * m_fScale;
+				m_Edge.m_fWidth = Math.Max(1.5, 1.35 * m_fScale);
+				m_Halo.m_fWidth = 3 * m_fScale;
 				part.Outline(m_Edge, minimum, maximum);
 				m_Halo.m_Vertices = m_Edge.m_Vertices;
 				m_aDraw.Insert(m_Halo);
@@ -698,15 +722,34 @@ class GRAY_RadioPanel
 			rotation = Vector(input.GetActionValue("GRAY_PanelMouseX"), input.GetActionValue("GRAY_PanelMouseY"), 0) * 225;
 		}
 		Rotate(turning, rotation, dt);
+		m_iSample = buttons;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// GadgetsSystem runs at Frame. Project and hit-test together after animation
+	// and camera updates, using the same transforms for the dot and the stroke.
+	void PostFrame(float dt, vector eyeToGrip)
+	{
+		if (!m_Canvas || !m_Device.Owner)
+			return;
+
+		InputManager input = GetGame().GetInputManager();
+		int buttons = m_iSample;
+		float wheel = m_fWheel;
+		m_fWheel = 0;
+		bool pad = !input.IsUsingMouseAndKeyboard();
+		float width = m_fWidth;
+		float height = m_fHeight;
+		m_Projection.Begin(GetGame().GetWorkspace(), m_Device.Owner, width, height, dt, eyeToGrip);
 		foreach (GRAY_PanelControl part : m_aParts)
-			part.Project(part.Target.Owner, workspace, m_iView, width, height);
+			part.Project(part.Target.Owner, m_Projection, m_iView, width, height);
 
 		if (m_Captured && (!m_Captured.Visible || !m_Captured.Enabled))
 			Release(true);
 		if (m_Focus && (!m_Focus.Visible || !m_Focus.Enabled))
 			m_Focus = null;
 
-		if (turning)
+		if (m_bTurning)
 		{
 			m_iButtons = buttons;
 			Release(true);
@@ -730,7 +773,7 @@ class GRAY_RadioPanel
 			Point(vector.Zero);
 		}
 		else
-			Process(buttons, vector.Zero, input.GetActionValue("GRAY_PanelWheel"), dt, pad);
+			Process(buttons, vector.Zero, wheel, dt, pad);
 
 		m_Canvas.SetVisible(true);
 		Draw();

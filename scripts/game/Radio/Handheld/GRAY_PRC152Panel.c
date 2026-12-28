@@ -80,11 +80,14 @@ class GRAY_PRC152RadioComponent : GRAY_PRC152Component
 		vector turn = m_Panel.Rotation();
 		bool deck = m_Panel.View() == 2;
 		bool whip = HasAntenna();
+		if (m_Socket)
+			m_Antenna.Whip(m_Socket.Part(), true);
 		bool gps = GPS() != null;
 
 		// The front dial hides the rear lever until the wrist has turned far enough.
 		m_Cipher.Enabled = turn[1] >= 62;
-		m_Antenna.Enabled = deck || (whip && turn[1] >= -12);
+		m_Antenna.Enabled = deck || whip;
+		m_Antenna.View = -1;
 		m_GPS.Enabled = (deck && turn[1] >= 62) || (gps && Math.AbsFloat(turn[0]) >= 130 && turn[1] >= -12);
 		if (deck)
 		{
@@ -93,7 +96,6 @@ class GRAY_PRC152RadioComponent : GRAY_PRC152Component
 			m_Selector.Center = "0 0.23863 0.0072";
 			m_Selector.Down = "0 0 0.0098";
 			m_Selector.Radius = 1;
-			m_Antenna.View = 2;
 			m_Antenna.Center = "-0.0217 0.22935 0.00725";
 			if (whip)
 				m_Antenna.Center = "-0.0217 0.248 0.00725";
@@ -114,7 +116,6 @@ class GRAY_PRC152RadioComponent : GRAY_PRC152Component
 		m_Selector.Center = "0 0.22976 0.01698";
 		m_Selector.Down = "0 -0.0086 0";
 		m_Selector.Radius = 0.45;
-		m_Antenna.View = 0;
 		m_Antenna.Center = "-0.0217 0.248 0.017";
 		m_Antenna.Down = "0 -0.014 0";
 		m_Antenna.Radius = 0.3;
