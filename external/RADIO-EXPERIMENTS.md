@@ -126,6 +126,18 @@ At 48 staggered senders the peers spent 35.65 ms/s on the measured script work. 
 
 **Earlier recorder, server V4 and listener V3.** Two clients issued 24 validated equipment reports. The host forwarded 48 copies with 18 cache hits and six fresh solves. Eight server windows and 21 listener windows decoded with the 59-column server and 38-column listener schemas. Three milliseconds of dispatch over 2,147 frames, 1 ms peak, no limited or dropped work. This small run verifies accounting and replication of the three detail modes. It does not establish recorder overhead under network voice.
 
+### Simultaneous headset speech
+
+On 27 December 2026, a private solo Workbench test used two stock receivers and two temporary character signals. The real receive history and mixer kept the left dial at 30% and the right at 170% in either packet order. Changing ears, muting one dial, retuning to an alternate route and expiring both calls restored the expected markers. When only the right caller lacked a marker, the shared left and right gains read 0 and 2.40416.
+
+A separate test replaced the microphone stream with two finite tones in copies of the processing graph. It kept the direct path connected, used private mixer variables, and measured the Workbench render session before Windows mute. A silent direct marker isolated the radio return. The 800 Hz tone measured -47.65 dBFS on the left and the 1400 Hz tone measured -41.97 dBFS on the right. Both readings held during simultaneous playback and exchanged sides when routing was reversed. A 50% dial or player level reduced just that caller by 6.02 dB. Across twelve steady-state cases, nonzero channels were within 0.001 dB of the expected gains. The muted sides measured zero. Tests covered both single-ear mutes, player mute and one unmarked caller.
+
+A second twelve-case run checked proximity, the common return, spectator audio, closed radio, player mute and the ends of the volume range. Direct balance stayed within 0.02 dB of the ordinary marker in both vehicle states. A 10% left dial measured -67.65 dBFS. A 200% right dial with a 200% player setting measured -35.61 dBFS.
+
+The input tables passed 3,126,240 headset combinations and 105,217 existing marker or endpoint cases. Keep the separate two-channel player level stage after the two returns join. Combining it with the individual channel volumes bypassed player mute in Workbench. An earlier graph with extra serial buses initialized but returned invalid playback handles. Check actual audio after graph edits.
+
+A live network test still needs two talkers and a listener. Start on different nets, reverse the order, change one level during overlap and move each talker beyond character replication. Expect separate ears with two marked voices or one of each. When neither body is available, native audio provides only a shared return. Also check the first sound block before the receive notification and any nearby proximity speech. See [voice routing](VOICE-ROUTING.md) for the marker format.
+
 ### Radio event returns
 
 27 December 2026 · [Listener](../scripts/game/Radio/GRAY_RelayReceiver.c) · [Event controls](../Relay/Receiver.conf) · [Voice chain](../sounds/VON/GRAY_Slider.acp)

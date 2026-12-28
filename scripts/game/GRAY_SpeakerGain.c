@@ -14,10 +14,13 @@ class GRAY_SpeakerGain
 	static const int RADIO_CLOSED = 80;
 	bool RadioBlocked;
 	float RadioScale = 1;
+	// 0 keeps the ordinary return. A negative code silences only the radio.
+	// Positive codes carry the listener's dial and ear before voices are summed.
+	int Headset;
 
 	bool NeedsMarker()
 	{
-		return Spectator || RadioBlocked || RadioScale < 1 || SeparateRadio || Gain > 0 || Unknown || Percent != 100;
+		return Headset != 0 || Spectator || RadioBlocked || RadioScale < 1 || SeparateRadio || Gain > 0 || Unknown || Percent != 100;
 	}
 
 	bool HasMarker()
@@ -96,8 +99,27 @@ class GRAY_SpeakerGain
 		return 0;
 	}
 
-	protected static float EncodeSlot(int index, bool unknown, bool vehicle, int percent)
+	static int HeadsetCode(int level, GRAY_EarRouting ear)
 	{
+		if (level <= 0)
+			return -1;
+		// GRAY_HeadsetLeft/Right decode 1..20 both, 21..40 right, 41..60 left.
+		return 20 * ear + Math.Min(level, 20);
+	}
+
+	protected static float EncodeSlot(int index, bool unknown, bool vehicle, int percent, int headset = 0)
+	{
+		// Mirror the 64-slot bank, keeping the ear code and player level
+		// identical in vehicles. Every marker still rounds to its original bit.
+		if (headset > 0)
+		{
+			if (unknown)
+				index += 26;
+			int bank = 192 + 64 * index;
+			if (vehicle)
+				bank = 8192 - 64 - bank;
+			return ((bank + headset) * 1024 + 256 + Math.ClampInt(percent, 0, 500)) / 8388608.0;
+		}
 		int slot = 16 + index;
 		if (unknown)
 			slot += 28;
@@ -143,7 +165,10 @@ class GRAY_SpeakerGain
 		else
 		{
 			int level = RadioPercent(Percent, Gain, RadioScale);
-			m_Marker = EncodeSlot(m_GainSlot + RadioOffset(RadioBlocked), Unknown, value > 0.5, level);
+			if (RadioBlocked || Headset < 0)
+				m_Marker = EncodeSlot(m_GainSlot + RADIO_CLOSED, Unknown, value > 0.5, level);
+			else
+				m_Marker = EncodeSlot(m_GainSlot, Unknown, value > 0.5, level, Headset);
 		}
 
 		if (value != m_Marker)

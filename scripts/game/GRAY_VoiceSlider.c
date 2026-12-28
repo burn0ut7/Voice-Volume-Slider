@@ -7,6 +7,10 @@ class GRAY_TransceiverMix
 	GRAY_VehicleEndpoint Endpoint;
 	bool External;
 	bool SpeakerEnabled;
+	// Accumulated and consumed in one UpdateRadio pass. A single receiving
+	// dial can have both individually routed and unidentified callers.
+	bool IndividualReturn;
+	bool SharedReturn;
 	int Frequency;
 	int Level = NORMAL_LEVEL;
 	GRAY_EarRouting Ear = GRAY_EarRouting.CENTER;
@@ -212,14 +216,15 @@ class Gray_VoiceSlider : ScriptComponent
 
 	// Only the RF branch is ever closed by this flag. The direct gain,
 	// Babel flag, spectator bank and player volume keep their own meanings.
-	protected void RadioMarker(GRAY_SpeakerGain source, bool blocked, float scale = 1)
+	protected void RadioMarker(GRAY_SpeakerGain source, bool blocked, float scale = 1, int headset = 0)
 	{
 		if (!source)
 			return;
 		if (blocked || source.Spectator)
 			scale = 1;
-		if (source.RadioBlocked == blocked && source.RadioScale == scale)
+		if (source.RadioBlocked == blocked && source.RadioScale == scale && source.Headset == headset)
 			return;
+		source.Headset = headset;
 		source.RadioScale = scale;
 		source.RadioBlocked = blocked;
 		if (source.NeedsMarker())
@@ -1096,7 +1101,8 @@ class Gray_VoiceSlider : ScriptComponent
 		return false;
 	}
 
-	// The radio voice bus is shared. Avoid packet-order volume flutter on overlap.
+	// Route each identified voice before the stereo sum. Only callers without
+	// an individual return, spectators and loudspeakers need the common pair.
 	protected void UpdateRadio(float now)
 	{
 		bool observing = Observing();
@@ -1110,10 +1116,70 @@ class Gray_VoiceSlider : ScriptComponent
 		GRAY_RadioDuplex inhibited;
 		if (m_Duplex.Inhibiting())
 			inhibited = m_Duplex;
+		bool useLevel = GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME);
+		bool useEar = GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING);
+		int count, single;
+		bool silentRemote, openRemote;
+		for (int j = m_Callers.Count() - 1; j >= 0; j--)
+		{
+			int sender = m_Callers.GetKey(j);
+			GRAY_SpeakerGain source = m_Speakers.Get(sender);
+			bool blocked;
+			float share;
+			BaseTransceiver selected;
+			if (!m_Callers.Get(sender).Live(sender, inhibited, m_Field, now, blocked, share, selected))
+			{
+				RadioMarker(source, false);
+				m_Callers.Remove(sender);
+				continue;
+			}
+			blocked = blocked || GRAY_RadioCapture.Suppressed(share);
+			GRAY_TransceiverMix route;
+			int headset;
+			if (selected && !blocked)
+			{
+				route = DialMix(selected);
+				if (source && !source.Spectator && !route.External && route.Active(now)
+					&& !(m_StandbySpeaker && m_StandbySpeaker.Speaker && m_StandbySpeaker.Speaker.Replaces(selected, route.Frequency)))
+				{
+					int dialLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
+					GRAY_EarRouting dialEar = GRAY_EarRouting.CENTER;
+					if (useLevel)
+						dialLevel = route.Level;
+					if (useEar)
+						dialEar = route.Ear;
+					headset = GRAY_SpeakerGain.HeadsetCode(dialLevel, dialEar);
+				}
+			}
+			RadioMarker(source, blocked, share, headset);
+			if (!source || !source.HasMarker())
+			{
+				if (blocked)
+					silentRemote = true;
+				else
+					openRemote = true;
+			}
+			else if (headset != 0)
+			{
+				route.IndividualReturn = true;
+				continue;
+			}
+			if (!blocked)
+			{
+				if (route)
+					route.SharedReturn = true;
+				count++;
+				single = sender;
+			}
+		}
+
 		GRAY_TransceiverMix loudspeaker;
 		for (int i = m_Dials.Count() - 1; i >= 0; --i)
 		{
 			GRAY_TransceiverMix mix = m_Dials[i];
+			bool separate = mix.IndividualReturn && !mix.SharedReturn;
+			mix.IndividualReturn = false;
+			mix.SharedReturn = false;
 			if (!mix.Dial)
 			{
 				m_Dials.Remove(i);
@@ -1135,6 +1201,8 @@ class Gray_VoiceSlider : ScriptComponent
 				mix.Until = 0;
 				continue;
 			}
+			if (separate)
+				continue;
 			if (!haveActive)
 			{
 				level = mix.Level;
@@ -1167,45 +1235,13 @@ class Gray_VoiceSlider : ScriptComponent
 			ear = m_LastDial.Ear;
 		}
 
-		// Decide per body first. When native audio has no individual marker,
-		// close its common return only if no unrelated caller would be lost.
-		int count;
-		int single;
-		bool silentRemote, openRemote;
-		for (int j = m_Callers.Count() - 1; j >= 0; j--)
-		{
-			int sender = m_Callers.GetKey(j);
-			GRAY_SpeakerGain source = m_Speakers.Get(sender);
-			bool blocked;
-			float share;
-			if (!m_Callers.Get(sender).Live(sender, inhibited, m_Field, now, blocked, share))
-			{
-				RadioMarker(source, false);
-				m_Callers.Remove(sender);
-				continue;
-			}
-			blocked = blocked || GRAY_RadioCapture.Suppressed(share);
-			RadioMarker(source, blocked, share);
-			if (!source || !source.HasMarker())
-			{
-				if (blocked)
-					silentRemote = true;
-				else
-					openRemote = true;
-			}
-			if (!blocked)
-			{
-				count++;
-				single = sender;
-			}
-		}
 		bool unresolved = silentRemote && openRemote;
 		if (unresolved && !m_Duplex.Unresolved)
 			m_Duplex.Mixed++;
 		m_Duplex.Unresolved = unresolved;
-		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+		if (!useLevel)
 			level = 10;
-		if (!GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING))
+		if (!useEar)
 			ear = GRAY_EarRouting.CENTER;
 		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();
 		float radio = Boosted(settings.RadioPercent());
@@ -1224,8 +1260,8 @@ class Gray_VoiceSlider : ScriptComponent
 		float scaled = level;
 		if (count == 1 && !m_Speakers.Contains(single))
 			scaled *= PlayerPercent(single) * 0.01;
-		// A mixed radio bus cannot move just one overlapping voice. Keep the
-		// private ear selection and cap both channels at the quieter route.
+		// A loudspeaker and a caller without a body marker still share this
+		// return. Individually routed headsets bypass its gain and direction.
 		float left = 1;
 		float right = 1;
 		if (loudspeaker && !(haveActive && PrivateCopy(loudspeaker, now)))

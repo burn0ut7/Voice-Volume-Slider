@@ -132,6 +132,72 @@ AudioClass {
    }
    path "{BC17FBC97B92F130}sounds/VON/GRAY_RadioGate.sig"
   }
+  SignalClass "276493" {
+   id 276493
+   name "Headset gate"
+   tl -880 -2260
+   res "{BC17FBC97B92F133}sounds/VON/GRAY_HeadsetGate.sig"
+   inputsport {
+    1
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+   path "{BC17FBC97B92F133}sounds/VON/GRAY_HeadsetGate.sig"
+  }
+  SignalClass "277517" {
+   id 277517
+   name "Headset left"
+   tl -430 -2500
+   res "{BC17FBC97B92F134}sounds/VON/GRAY_HeadsetLeft.sig"
+   inputsport {
+    1
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+   path "{BC17FBC97B92F134}sounds/VON/GRAY_HeadsetLeft.sig"
+  }
+  SignalClass "278541" {
+   id 278541
+   name "Headset right"
+   tl -430 -2400
+   res "{BC17FBC97B92F135}sounds/VON/GRAY_HeadsetRight.sig"
+   inputsport {
+    1
+   }
+   outputsport {
+    4
+   }
+   inputvalues {
+    0
+   }
+   inputvaluesmin {
+    0
+   }
+   inputvaluesmax {
+    1
+   }
+   path "{BC17FBC97B92F135}sounds/VON/GRAY_HeadsetRight.sig"
+  }
   SignalClass "66573" {
    id 66573
    name "Signal Occlusion"
@@ -1914,12 +1980,21 @@ AudioClass {
    varLocName "VONAmplitude"
    varLocalResource "{27F15E80D6E36E07}Sounds/_SharedData/LocalVariables/LocalVariables_VON.conf"
   }
-  BusClass "230407" {
-   id 230407
-   name "Microphone"
+  BusClass "219143" {
+   id 219143
+   name "Microphone and voice gain"
    version 7
    tl -784 -1168
    ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "215070:65" {
+       id 215070
+       port 65
+      }
+     }
+    }
     ConnectionsClass "con:1" {
      id 1
      links {
@@ -1940,36 +2015,7 @@ AudioClass {
     }
    }
    pi {
-    2 0
-   }
-  }
-  BusClass "219143" {
-   id 219143
-   name "Receiver Voice"
-   version 7
-   tl -910 -900
-   ins {
-    ConnectionsClass "con:0" {
-     id 0
-     links {
-      ConnectionClass "215070:65" {
-       id 215070
-       port 65
-      }
-     }
-    }
-    ConnectionsClass "con:64" {
-     id 64
-     links {
-      ConnectionClass "230407:65" {
-       id 230407
-       port 65
-      }
-     }
-    }
-   }
-   pi {
-    1 0
+    3 0
    }
    pu {
     1 0
@@ -2184,7 +2230,7 @@ AudioClass {
    id 111623
    name "Radio listener level"
    version 7
-   tl -128 -768
+   tl 60 -2040
    ins {
     ConnectionsClass "con:0" {
      id 0
@@ -2198,16 +2244,12 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "144391:65" {
-       id 144391
+      ConnectionClass "92270:65" {
+       id 92270
        port 65
       }
-      ConnectionClass "148487:65" {
-       id 148487
-       port 65
-      }
-      ConnectionClass "152583:65" {
-       id 152583
+      ConnectionClass "279559:65" {
+       id 279559
        port 65
       }
      }
@@ -2219,12 +2261,13 @@ AudioClass {
    pu {
     1 0
    }
+   channels "2"
   }
   BusClass "233479" {
    id 233479
-   name "Receiver output trim"
+   name "Receiver mix and trim"
    version 7
-   tl -496 -104
+   tl -990 -2020
    ins {
     ConnectionsClass "con:0" {
      id 0
@@ -2235,29 +2278,6 @@ AudioClass {
       }
      }
     }
-    ConnectionsClass "con:64" {
-     id 64
-     links {
-      ConnectionClass "50183:65" {
-       id 50183
-       port 65
-      }
-     }
-    }
-   }
-   pi {
-    1 0
-   }
-   pu {
-    1 0
-   }
-  }
-  BusClass "50183" {
-   id 50183
-   name "Bus Voice + Noise"
-   version 7
-   tl -256 -256
-   ins {
     ConnectionsClass "con:1" {
      id 1
      links {
@@ -2282,7 +2302,10 @@ AudioClass {
     }
    }
    pi {
-    2 0
+    3 0
+   }
+   pu {
+    1 0
    }
   }
   BusClass "52231" {
@@ -2448,7 +2471,7 @@ AudioClass {
    id 143367
    name "Radio stream gate"
    version 7
-   tl -650 -1900
+   tl -620 -1900
    ins {
     ConnectionsClass "con:0" {
      id 0
@@ -2462,8 +2485,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "233479:65" {
-       id 233479
+      ConnectionClass "144391:65" {
+       id 144391
        port 65
       }
      }
@@ -2480,7 +2503,7 @@ AudioClass {
    id 144391
    name "Radio master"
    version 7
-   tl -260 -1900
+   tl -840 -2020
    ins {
     ConnectionsClass "con:0" {
      id 0
@@ -2494,8 +2517,8 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "143367:65" {
-       id 143367
+      ConnectionClass "233479:65" {
+       id 233479
        port 65
       }
      }
@@ -2642,9 +2665,9 @@ AudioClass {
   }
   BusClass "92270" {
    id 92270
-   name "Listener radio gain"
+   name "Common radio level and ears"
    version 7
-   tl -120 -380
+   tl -200 -1820
    ins {
     ConnectionsClass "con:2" {
      id 2
@@ -2667,8 +2690,91 @@ AudioClass {
     ConnectionsClass "con:64" {
      id 64
      links {
-      ConnectionClass "111623:65" {
-       id 111623
+      ConnectionClass "143367:65" {
+       id 143367
+       port 65
+      }
+      ConnectionClass "148487:65" {
+       id 148487
+       port 65
+      }
+      ConnectionClass "152583:65" {
+       id 152583
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    12 0
+   }
+   pu {
+    12 0
+   }
+   channels "2"
+   channelVolume 1
+  }
+  BusClass "276487" {
+   id 276487
+   name "Headset stream"
+   version 7
+   tl -620 -2260
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "276493:4" {
+       id 276493
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "144391:65" {
+       id 144391
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+  }
+  BusClass "279559" {
+   id 279559
+   name "Individual headset ears"
+   version 7
+   tl -200 -2260
+   ins {
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "277517:4" {
+       id 277517
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:3" {
+     id 3
+     links {
+      ConnectionClass "278541:4" {
+       id 278541
+       port 4
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "276487:65" {
+       id 276487
        port 65
       }
      }
@@ -2824,8 +2930,8 @@ AudioClass {
        id 92176
        port 65
       }
-      ConnectionClass "92270:65" {
-       id 92270
+      ConnectionClass "111623:65" {
+       id 111623
        port 65
       }
      }

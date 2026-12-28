@@ -137,8 +137,9 @@ class GRAY_Incoming
 
 	// One marker covers every native route for the speaker. Use the most
 	// audible non-inhibited route, regardless of arrival order.
-	bool Live(int sender, GRAY_RadioDuplex policy, GRAY_RadioField field, float now, out bool blocked, out float share)
+	bool Live(int sender, GRAY_RadioDuplex policy, GRAY_RadioField field, float now, out bool blocked, out float share, out BaseTransceiver selected = null)
 	{
+		selected = null;
 		blocked = true;
 		share = 0;
 		bool live;
@@ -154,11 +155,16 @@ class GRAY_Incoming
 					blocked = false;
 					if (!field || !field.Collision)
 					{
+						selected = rx;
 						share = 1;
 						return true;
 					}
 					float route = field.ShareFor(sender, rx, item.KHz, now, item.Link);
-					share = Math.Max(share, route);
+					if (route > share)
+					{
+						share = route;
+						selected = rx;
+					}
 					if (share >= 1)
 						return true;
 				}
