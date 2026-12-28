@@ -39,13 +39,13 @@ modded class Gray_VoiceSlider
 			return false;
 
 		IEntity body = GetGame().GetPlayerManager().GetPlayerControlledEntity(id);
-		if (!GRAY_AudibleRoute(listener, body, receiver, frequency, now))
+		if (!GRAY_AudibleRoute(id, listener, body, receiver, frequency, now))
 			return false;
 		return GRAY_Passes(id, receiver, frequency, now) || pc.GRAY_PlayingRelay(id, receiver, frequency);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool GRAY_AudibleRoute(notnull IEntity listener, IEntity body, BaseTransceiver receiver, int frequency, float now)
+	protected bool GRAY_AudibleRoute(int id, notnull IEntity listener, IEntity body, BaseTransceiver receiver, int frequency, float now)
 	{
 		SCR_VoNComponent speaker;
 		if (body)
@@ -80,11 +80,17 @@ modded class Gray_VoiceSlider
 		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
 			return true;
 
-		// Match the stereo mixer's minimum across live dials. Do not use the
-		// previous idle dial's cached gain for the first packet of a new call.
+		// Marked headset calls bypass the shared return. A muted headset
+		// must neither hide a different caller nor silence clean chat.
+		GRAY_SpeakerGain source = m_Speakers.Get(id);
+		bool privateRoute = source && source.HasMarker() && !source.Spectator && radio.GetEncryptionKey() != GRAY_SpectatorVoice.KEY;
 		foreach (GRAY_TransceiverMix dial : m_Dials)
 		{
-			if (dial.Level <= 0 && (dial.Dial == receiver || (dial.Active(now) && !GRAY_DialInhibited(dial.Dial))))
+			if (dial.Level > 0)
+				continue;
+			if (dial.Dial == receiver)
+				return false;
+			if (!privateRoute && !dial.HeadsetOnly && !dial.External && dial.Active(now) && !GRAY_DialInhibited(dial.Dial))
 				return false;
 		}
 		return true;
@@ -179,7 +185,16 @@ modded class SCR_VonDisplay
 	//------------------------------------------------------------------------------------------------
 	override protected bool UpdateTransmission(TransmissionData data, BaseTransceiver radioTransceiver, int frequency, bool IsReceiving)
 	{
-		bool shown = super.UpdateTransmission(data, radioTransceiver, frequency, IsReceiving);
+		// Stock rounds to 10 kHz and warns on every refresh below half
+		// a step. These positive sub-step IDs are logical channels.
+		const int DISPLAY_STEP_KHZ = 10;
+		bool channel = radioTransceiver && frequency > 0 && frequency < DISPLAY_STEP_KHZ / 2;
+		int display = frequency;
+		if (channel)
+			display = DISPLAY_STEP_KHZ;
+		bool shown = super.UpdateTransmission(data, radioTransceiver, display, IsReceiving);
+		if (shown && channel)
+			data.m_fFrequency = frequency;
 		// Native overflow rows return before storing the channel. Keep it for
 		// the eligibility check and promotion back into a full row.
 		if (shown && IsReceiving)
@@ -198,6 +213,8 @@ modded class SCR_VonDisplay
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioTransceiver);
 		if (endpoint && !endpoint.m_bRack && data.m_Widgets.m_wFrequency)
 			data.m_Widgets.m_wFrequency.SetText(GRAY_VehicleEndpoint.ChannelName(frequency));
+		else if (channel && data.m_Widgets.m_wFrequency)
+			data.m_Widgets.m_wFrequency.SetText("CH " + frequency.ToString());
 		return shown;
 	}
 }

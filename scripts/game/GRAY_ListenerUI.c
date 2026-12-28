@@ -17,19 +17,58 @@ modded class SCR_SliderComponent
 	}
 }
 
-// Use the game's own settings lifecycle for the part above the native ceiling.
-// A missing module, muted voice or a reduced native setting always wins.
+// Old profiles have a ModuleGameSettings entry. Read it once and edit
+// a detached copy. Writing a mod class into the shared settings breaks
+// deserialization of that entry when returning to an unmodded menu.
 class GRAY_VoiceBoost : ModuleGameSettings
 {
 	[Attribute(defvalue: "1", uiwidget: UIWidgets.Slider, params: "1 2 0.01")]
 	float ExtraGain;
 
-	static BaseContainer Module()
+	protected static ref Resource s_Edit;
+
+	protected static BaseContainer Legacy()
 	{
 		UserSettings settings = GetGame().GetGameUserSettings();
 		if (!settings)
 			return null;
 		return settings.GetModule("GRAY_VoiceBoost");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void ClearLegacy()
+	{
+		BaseContainer old = Legacy();
+		float gain;
+		if (old && old.Get("ExtraGain", gain) && gain > 1)
+			old.ClearVariable("ExtraGain");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static BaseContainer Module()
+	{
+		if (s_Edit)
+			return s_Edit.GetResource().ToBaseContainer();
+		BaseContainer old = Legacy();
+		if (!old)
+			return null;
+		Resource copy = BaseContainerTools.CloneContainer(old);
+		if (!copy || !copy.GetResource())
+			return null;
+		BaseContainer edit = copy.GetResource().ToBaseContainer();
+		if (!edit || edit == old)
+			return null;
+		s_Edit = copy;
+		GRAY_ListenerSettings local = GRAY_ListenerSettings.Get();
+		float legacyGain;
+		if (local.ExtraGain > 0)
+			edit.Set("ExtraGain", local.ExtraGain);
+		else if (old.Get("ExtraGain", legacyGain) && legacyGain > 1)
+		{
+			local.ExtraGain = Math.Clamp(legacyGain, 1, 2);
+			local.Save();
+		}
+		return edit;
 	}
 
 	static float Factor(float value, float ceiling)
@@ -100,7 +139,14 @@ class GRAY_VoiceBinding : SCR_SettingBindingEngine
 			float previous;
 			float gain = GRAY_VoiceBoost.Factor(value, m_fMax);
 			if (m_Boost.Get("ExtraGain", previous) && !float.AlmostEqual(previous, gain))
+			{
 				m_Boost.Set("ExtraGain", gain);
+				if (m_Boost == GRAY_VoiceBoost.Module())
+				{
+					GRAY_ListenerSettings.Get().ExtraGain = gain;
+					GRAY_ListenerSettings.Get().QueueSave();
+				}
+			}
 		}
 		// The base handler notifies the game and analytics after both values agree.
 		if (m_bHasLimits)

@@ -143,9 +143,9 @@ class GRAY_RadioBenchmark
 	// A server frame this long is a visible hitch.
 	static const int SLOW_MS = 50;
 	protected static const int CLIENTS = 128;
-	protected string m_sFile = "$profile:RadioServerV6.csv";
+	protected string m_sFile = "RadioServerV6.csv";
 	protected string m_sPolicy;
-	protected string m_sClients = "$profile:RadioClientsV4.csv";
+	protected string m_sClients = "RadioClientsV4.csv";
 	protected ref array<string> m_aRows = {};
 	protected ref map<int, int> m_mHeard = new map<int, int>();
 	protected int m_iFrameTick;
@@ -355,18 +355,11 @@ class GRAY_RadioBenchmark
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool Append(string path, string header, string row)
+	// Reuse each completed batch. A missing session log directory must
+	// never disable the existing server profile recorder, or vice versa.
+	protected bool Append(string name, string header, string row)
 	{
-		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
-		if (!file)
-			return false;
-
-		if (!file.GetLength())
-			row = header + "\n" + row;
-		row += "\n";
-		int written = file.Write(row);
-		file.Close();
-		return written == row.Length();
+		return GRAY_RadioLogFiles.Batch(name, header, row, true);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -1,14 +1,17 @@
-// One player's frame times and radio script time, kept in memory and sent to the server
-// once per interval while it records. Numbers only. No names, positions, channels or audio.
+// One player's frame times and radio script time. One batch per interval
+// while the server records. No names, positions, channels or audio.
 // See RADIO-PROPAGATION.md#live-server-benchmark.
 class GRAY_ClientWindow
 {
-	static const string HEADER = "session_utc,end_utc,player,elapsed_ms,frames,call_frames,call_ms,quiet_frames,quiet_ms,"
+	static const string METRICS = "elapsed_ms,frames,call_frames,call_ms,quiet_frames,quiet_ms,"
 		+ "worst_frame_ms,worst_frame_mod_ms,slow_frames,slow_mod_frames,mod_ms,peak_mod_ms,receiver_ms,mix_ms,readout_ms,"
 		+ "most_callers,terrain_paths,width,height,detail,"
 		+ "full_duplex,keyed_frames,blocked_callbacks,concurrent_callbacks,contested_frames,anonymous_frames,held_frames,shared_unmarked_frames,peak_interferers,"
 		+ "radio_callbacks,overdue_callbacks,fallback_ticks,callback_ms,"
-		+ "peak_frame_ms,peak_callback_ms,peak_receiver_ms,peak_mix_ms,peak_readout_ms,rtt_us,loss_ppm";
+		+ "peak_frame_ms,peak_callback_ms,peak_receiver_ms,peak_mix_ms,peak_readout_ms";
+	static const string HEADER = "session_utc,end_utc,player," + METRICS + ",rtt_us,loss_ppm";
+	protected static const string LOCAL_HEADER = "end_utc," + METRICS + ",spectator_callbacks,spectator_gaps,peak_gap_ms,gaps_past_mix";
+	protected int m_iSpectatorPackets, m_iGaps, m_iLongestGap, m_iExpiredGaps;
 	// Three identifiers and the last two connection measurements come from the host.
 	static const int FIELDS = 38;
 	// A frame under 20 per second.
@@ -53,6 +56,21 @@ class GRAY_ClientWindow
 		m_iCallbackMs += spent;
 		m_iWork += spent;
 		m_iWorkMs += spent;
+	}
+
+	// Local-only details. A callback gap can be a natural pause. Count
+	// crossings of the mix hold separately from packet spacing.
+	static void SpectatorPacket(int gapMs, bool expired)
+	{
+		if (!s_Window)
+			return;
+		s_Window.m_iSpectatorPackets++;
+		if (!gapMs)
+			return;
+		s_Window.m_iGaps++;
+		s_Window.m_iLongestGap = Math.Max(s_Window.m_iLongestGap, gapMs);
+		if (expired)
+			s_Window.m_iExpiredGaps++;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -227,6 +245,15 @@ class GRAY_ClientWindow
 		};
 		if (pc)
 			pc.GRAY_SendClientWindow(values);
+		string row = System.GetUnixTime().ToString();
+		foreach (int value : values)
+			row += "," + value.ToString();
+		row += string.Format(",%1,%2,%3,%4", m_iSpectatorPackets, m_iGaps, m_iLongestGap, m_iExpiredGaps);
+		GRAY_RadioLogFiles.Batch("RadioLocalV1.csv", LOCAL_HEADER, row, false);
+		m_iSpectatorPackets = 0;
+		m_iGaps = 0;
+		m_iLongestGap = 0;
+		m_iExpiredGaps = 0;
 		m_iStart = tick;
 		m_iFrames = 0;
 		m_iCallFrames = 0;
@@ -265,6 +292,41 @@ class GRAY_ClientWindow
 		m_iHeld = 0;
 		m_iShared = 0;
 		m_iPeakRivals = 0;
+	}
+}
+
+// Cache failures per path so a denied write cannot become a periodic
+// disk retry. The two destinations are independent.
+class GRAY_RadioLogFiles
+{
+	protected static ref set<string> s_Failed = new set<string>();
+
+	static bool Batch(string name, string header, string rows, bool archive)
+	{
+		bool logged = Append("$logs:" + name, header, rows);
+		if (!archive)
+			return logged;
+		return Append("$profile:" + name, header, rows) || logged;
+	}
+
+	protected static bool Append(string path, string header, string rows)
+	{
+		if (s_Failed.Contains(path))
+			return false;
+		FileHandle file = FileIO.OpenFile(path, FileMode.APPEND);
+		if (file)
+		{
+			if (!file.GetLength())
+				rows = header + "\n" + rows;
+			rows += "\n";
+			int written = file.Write(rows);
+			file.Close();
+			if (written == rows.Length())
+				return true;
+		}
+		s_Failed.Insert(path);
+		GRAY_VoiceLog.Warn("radio.log", "Could not append " + path + ". Disabled this output for the session.");
+		return false;
 	}
 }
 

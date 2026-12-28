@@ -13,6 +13,8 @@ class GRAY_ListenerSettings
 	protected ref map<string, int> m_Levels = new map<string, int>();
 	int Direct = 100;
 	int Radio = 100;
+	// Zero means this profile has not imported the old VOIP multiplier yet.
+	float ExtraGain;
 #ifdef ENABLE_DIAG
 	// In-memory bench inputs only. A saved player profile cannot choose
 	// receiver bypass, decoding, processing or terrain resolution.
@@ -43,6 +45,9 @@ class GRAY_ListenerSettings
 		}
 
 		int value;
+		float gain;
+		if (json.ReadValue("extraGain", gain))
+			ExtraGain = Math.Clamp(gain, 1, 2);
 		if (json.ReadValue("radioTones", value) && value >= GRAY_RadioToneMode.OFF && value <= GRAY_RadioToneMode.SLIDER)
 			RadioTones = value;
 		if (json.ReadValue("direct", value))
@@ -143,12 +148,16 @@ class GRAY_ListenerSettings
 		json.WriteValue("volumeVersion", VOLUME_VERSION);
 		json.WriteValue("direct", Direct);
 		json.WriteValue("radio", Radio);
+		if (ExtraGain > 0)
+			json.WriteValue("extraGain", ExtraGain);
 		json.WriteValue("spectator", Spectator);
 		json.WriteValue("radioTones", RadioTones);
 		json.WriteValue("players", keys);
 		json.WriteValue("levels", levels);
 		if (!json.SaveToFile(m_File))
 			GRAY_VoiceLog.Warn("settings.save", "Could not write listener preferences.");
+		else if (this == s_Instance && ExtraGain > 0)
+			GRAY_VoiceBoost.ClearLegacy();
 	}
 }
 

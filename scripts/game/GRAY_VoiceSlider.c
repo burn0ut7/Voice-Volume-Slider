@@ -11,6 +11,7 @@ class GRAY_TransceiverMix
 	// dial can have both individually routed and unidentified callers.
 	bool IndividualReturn;
 	bool SharedReturn;
+	bool HeadsetOnly;
 	int Frequency;
 	int Level = NORMAL_LEVEL;
 	GRAY_EarRouting Ear = GRAY_EarRouting.CENTER;
@@ -25,24 +26,35 @@ class GRAY_TransceiverMix
 	protected int m_GapSender, m_GapCount;
 	protected float m_LastReceive, m_WindowStart;
 
-	void ObserveSpectator(int sender, float now, bool overlap, bool replicated)
+	void ObserveSpectator(int sender, int frequency, float now, bool overlap, bool marked)
 	{
 		float gap = now - m_LastReceive;
 		m_LastReceive = now;
-		if (sender != m_GapSender || now - m_WindowStart >= 10000 || gap < 0 || gap > 900)
+		if (frequency != Frequency || sender != m_GapSender || gap < 0 || gap > 900)
 		{
 			m_GapSender = sender;
 			m_WindowStart = now;
 			m_GapCount = 0;
+			GRAY_ClientWindow.SpectatorPacket(0, false);
 			return;
 		}
 
 		// These are callback gaps. Silence detection and natural pauses also cause them.
-		if (gap < 250)
+		if (gap < GRAY_RadioDuplex.MIX_MS)
+		{
+			GRAY_ClientWindow.SpectatorPacket(0, false);
 			return;
+		}
+		bool expired = now >= Until;
+		GRAY_ClientWindow.SpectatorPacket(Math.Round(gap), expired);
+		if (now - m_WindowStart >= 10000)
+		{
+			m_WindowStart = now;
+			m_GapCount = 0;
+		}
 		m_GapCount++;
 		if (m_GapCount == 4)
-			GRAY_VoiceLog.Warn("spectator.gaps", string.Format("Four short receive gaps within 10 s. Last=%1 ms, dial=%2, overlap=%3, body=%4", Math.Round(gap), Level, overlap, replicated), sender);
+			GRAY_VoiceLog.Warn("spectator.gaps", string.Format("Four callback gaps within 10 s. Last=%1 ms, level=%2, overlap=%3, marked=%4, pastMix=%5", Math.Round(gap), Level, overlap, marked, expired), sender);
 	}
 }
 
@@ -84,6 +96,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected static const ResourceName CONFIRM = "{684B53D2F63BA9C1}sounds/VON/GRAY_EarConfirm.acp";
 	protected ref array<ref GRAY_TransceiverMix> m_Dials;
 	protected GRAY_TransceiverMix m_LastDial;
+	protected GRAY_TransceiverMix m_LastSharedDial;
 	protected GRAY_TransceiverMix m_StandbySpeaker;
 	protected float m_SpeakerTailUntil;
 	protected GRAY_EarRouting m_AppliedEar = GRAY_EarRouting.CENTER;
@@ -984,7 +997,8 @@ class Gray_VoiceSlider : ScriptComponent
 	// The receiver provides a frequency even without a replicated speaker.
 	void ReceiveFrequency(notnull BaseTransceiver dial, int sender = 0, bool spectator = false)
 	{
-		if (dial.GetFrequency() <= 0 || GetOwner() != GetGame().GetPlayerController())
+		int frequency = dial.GetFrequency();
+		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
 			return;
 
 		float now = GetGame().GetWorld().GetWorldTime();
@@ -1000,16 +1014,17 @@ class Gray_VoiceSlider : ScriptComponent
 		// Marked streams choose their own effect before OnReceive. Unmarked
 		// audio keeps the last known route through pauses and queued audio.
 		GRAY_SpeakerGain source = m_Speakers.Get(sender);
-		if (!source || !source.HasMarker())
+		bool marked = source && source.HasMarker();
+		if (!marked)
 			m_UnmarkedSpectator = spectator;
 		if (spectator)
 		{
 			if (sender > 0)
-				m_LastDial.ObserveSpectator(sender, now, now < m_OrdinaryUntil, m_Speakers.Contains(sender));
+				m_LastDial.ObserveSpectator(sender, frequency, now, now < m_OrdinaryUntil, marked);
 		}
 		else
 			m_OrdinaryUntil = now + grace;
-		m_LastDial.Frequency = dial.GetFrequency();
+		m_LastDial.Frequency = frequency;
 		m_LastDial.Until = now + grace;
 		// The mix and its dial are weak references once the proxy leaves.
 		m_SpeakerTailUntil = 0;
@@ -1138,7 +1153,10 @@ class Gray_VoiceSlider : ScriptComponent
 	{
 		bool observing = Observing();
 		if (!observing)
+		{
 			m_UnmarkedSpectator = false;
+			m_LastSharedDial = null;
+		}
 		SetCleanRadio(m_UnmarkedSpectator);
 		SetRadioTones(observing, now);
 		int level = 10;
@@ -1208,7 +1226,7 @@ class Gray_VoiceSlider : ScriptComponent
 		for (int i = m_Dials.Count() - 1; i >= 0; --i)
 		{
 			GRAY_TransceiverMix mix = m_Dials[i];
-			bool separate = mix.IndividualReturn && !mix.SharedReturn;
+			mix.HeadsetOnly = mix.IndividualReturn && !mix.SharedReturn;
 			mix.IndividualReturn = false;
 			mix.SharedReturn = false;
 			if (!mix.Dial)
@@ -1232,8 +1250,12 @@ class Gray_VoiceSlider : ScriptComponent
 				mix.Until = 0;
 				continue;
 			}
-			if (separate)
+			if (mix.HeadsetOnly)
 				continue;
+			// Remember the actual shared return, including an unmarked
+			// monitored caller. Marked headsets carry their own ear and level.
+			if (observing && (!haveActive || mix == m_LastDial))
+				m_LastSharedDial = mix;
 			if (!haveActive)
 			{
 				level = mix.Level;
@@ -1260,10 +1282,16 @@ class Gray_VoiceSlider : ScriptComponent
 			m_SpeakerTailUntil = 0;
 		else if (!observing && !haveActive && !loudspeaker)
 			closed = true;
-		if (!haveActive && !loudspeaker && m_LastDial && m_LastDial.Dial && !m_LastDial.External)
+		if (!haveActive && !loudspeaker)
 		{
-			level = m_LastDial.Level;
-			ear = m_LastDial.Ear;
+			GRAY_TransceiverMix idle = m_LastDial;
+			if (observing)
+				idle = m_LastSharedDial;
+			if (idle && idle.Dial && !idle.External && (!observing || idle.Frequency == idle.Dial.GetFrequency()))
+			{
+				level = idle.Level;
+				ear = idle.Ear;
+			}
 		}
 
 		bool unresolved = silentRemote && openRemote;
@@ -1624,6 +1652,7 @@ class Gray_VoiceSlider : ScriptComponent
 		m_UnmarkedMaster = -1;
 		m_DirectFailures = 0;
 		m_LastDial = null;
+		m_LastSharedDial = null;
 		m_SpeakerTailUntil = 0;
 		m_LastPacketFrame = -1;
 		m_StandbySpeaker = null;
