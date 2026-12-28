@@ -38,6 +38,133 @@ class GRAY_PresetRadioComponent : GRAY_HandheldRadioComponent
 	protected ref array<string> m_aGroups = {};
 
 	//------------------------------------------------------------------------------------------------
+	// Only a newly created radio gets a loadout pass. Never reprogram a
+	// dropped radio when somebody equips it, changes groups or takes a slot.
+	override void OnPostInit(IEntity owner)
+	{
+		super.OnPostInit(owner);
+		if (GetGame().InPlayMode() && Replication.IsServer())
+			GetGame().GetCallqueue().Call(FindLoadout);
+	}
+
+	protected SCR_ChimeraCharacter Carrier()
+	{
+		IEntity item = GetOwner();
+		while (item)
+		{
+			SCR_ChimeraCharacter body = SCR_ChimeraCharacter.Cast(item);
+			if (body)
+				return body;
+			InventoryItemComponent inventoryItem = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
+			if (!inventoryItem || !inventoryItem.GetParentSlot())
+				return null;
+			BaseInventoryStorageComponent storage = inventoryItem.GetParentSlot().GetStorage();
+			if (!storage || storage.GetOwner() == item)
+				return null;
+			item = storage.GetOwner();
+		}
+		return null;
+	}
+
+	protected void FindLoadout()
+	{
+		if (!Replication.IsServer())
+			return;
+		SCR_ChimeraCharacter body = Carrier();
+		if (body)
+			GetGame().GetCallqueue().CallLater(ProgramLoadout, 1, false, body);
+	}
+
+	// Let native group tuning and optional mission tuning finish first.
+	protected void ProgramLoadout(SCR_ChimeraCharacter body)
+	{
+		if (!Replication.IsServer() || !body || Carrier() != body || !Dial())
+			return;
+		AIControlComponent control = AIControlComponent.Cast(body.FindComponent(AIControlComponent));
+		SCR_AIGroup group;
+		if (control && control.GetAIAgent())
+			group = SCR_AIGroup.Cast(control.GetAIAgent().GetParentGroup());
+
+		if (!group)
+		{
+			int id = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(body);
+			SCR_GroupsManagerComponent groups = SCR_GroupsManagerComponent.GetInstance();
+			if (id > 0 && groups)
+				group = groups.GetPlayerGroup(id);
+		}
+
+		SCR_Faction faction = SCR_Faction.Cast(body.GetFaction());
+		if (group && group.GetFaction() != faction)
+			group = null;
+		int start = -1;
+		bool changed;
+		if (faction)
+			changed = ProgramRows(faction.GRAY_RadioPresets(), body, group, start);
+		if (group && ProgramRows(group.GRAY_RadioPresets(), body, group, start))
+			changed = true;
+		if (ProgramRows(body.GRAY_RadioPresets(), body, group, start))
+			changed = true;
+		if (!changed)
+			return;
+
+		if (start >= 0)
+			StartOnMemory(start);
+		Replication.BumpMe();
+	}
+
+	protected bool ProgramRows(array<ref GRAY_RadioPreset> rows, SCR_ChimeraCharacter body, SCR_AIGroup group, inout int start)
+	{
+		if (!rows || rows.IsEmpty())
+			return false;
+		string guid;
+		if (GetOwner().GetPrefabData())
+			guid = SCR_ConfigHelper.GetGUID(GetOwner().GetPrefabData().GetPrefabName());
+		bool changed;
+		foreach (GRAY_RadioPreset row : rows)
+		{
+			if (!row)
+				continue;
+			if (!row.m_sRadio.IsEmpty() && (guid.IsEmpty() || SCR_ConfigHelper.GetGUID(row.m_sRadio) != guid))
+				continue;
+
+			int index = row.m_iChannel - 1;
+			if (index < 0 || index >= MemoryCount())
+			{
+				GRAY_VoiceLog.Warn("preset.channel", "Unsupported preset number " + row.m_iChannel.ToString());
+				continue;
+			}
+			string label = row.m_sName.Trim();
+			if (label.IsEmpty())
+				label = ChannelName(index);
+			label.ToUpper();
+			while (label.Length() < 7)
+				label += " ";
+			int khz = row.Resolve(body, group);
+			if (!StoreChannel(index, khz, Power(index), label))
+			{
+				GRAY_VoiceLog.Warn("preset.invalid", string.Format("Skipped memory %1 (%2, %3 kHz). Check name, net and tuning step.", row.m_iChannel, label, khz));
+				continue;
+			}
+			changed = true;
+			if (row.m_bStartHere)
+				start = index;
+		}
+		return changed;
+	}
+
+	protected int MemoryCount()
+	{
+		return CHANNELS;
+	}
+
+	protected void StartOnMemory(int index)
+	{
+		m_iSlot = index;
+		Dial().SetFrequency(Frequency(index));
+		RefreshHardware(Power(index));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	BaseTransceiver Dial()
 	{
 		if (!m_BaseRadioComp || !m_BaseRadioComp.TransceiversCount())

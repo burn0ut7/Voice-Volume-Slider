@@ -4,6 +4,8 @@ Dated measurements and comparisons for the radio simulation. Settings and result
 
 ### Interactive radio panels
 
+**Issued presets.** In SliderDistance a server-side test set up faction, group and character rows on an actual squad member. Both handhelds retained COMMAND at 40500 kHz, replaced the faction's memory 5 with GROUP at 36500 kHz, and started on the character's EAGLE 1 at 50500 kHz in memory 86. The PRC-152 reported F. Only the matching PRC-148 received ONLY148 in memory 7. An off-grid 45551 kHz row left memory 4 unchanged. A PRC-148 edited to CHANGED retained that name after stow, drop and pickup. A separate rifleman prefab with a serialized preset array and a PRC-148 in its pants loaded memory 86 and inherited GROUP in memory 5. These checks used fixed frequencies. Dynamic net lookup, the Faction Manager inspector, dedicated replication and GC Lobby slot spawning were not exercised.
+
 **27 December 2026, Workbench 1.9.0.42.** Tested the [PRC-148 JEM](PRC148-MENUS.md) prefab in SliderDistance with a private addon. These checks distinguish the real in-game inventory and transceiver from the simulated input events used to drive them.
 
 - Before the display redesign, all 48 keypad sequences produced the expected LCD content. They cover MODE, group selection, ALT combinations, the lock, scan setup, programming, display adjustments and the status and maintenance branches. A center press over the LCD found no control and left the home page unchanged. The LCD has no entry in the hit list.

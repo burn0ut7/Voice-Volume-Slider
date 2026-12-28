@@ -128,6 +128,18 @@ class GRAY_PRC152Component : GRAY_PresetRadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected override int MemoryCount()
+	{
+		return COUNT;
+	}
+
+	protected override void StartOnMemory(int index)
+	{
+		m_iFront = index;
+		m_iFunction = FRONT;
+		LoadPreset(index);
+	}
+
 	protected void LoadPreset(int index)
 	{
 		m_iSlot = index;

@@ -4,6 +4,8 @@
 
 This page tracks handheld and vehicle rack voice on `research/radio-propagation`. See [how a call reaches the listener](RADIO-PHYSICS.md) for the power budget, duplex policy and capture. See [radio propagation](RADIO-PROPAGATION.md) for current behavior and diagnostics, and [radio experiments](RADIO-EXPERIMENTS.md) for measurements. [Voice routing](VOICE-ROUTING.md) covers listener controls, direct speech, intercom, spectators and Babel.
 
+Use [issued radio presets](RADIO-PRESETS.md) to configure named memories and starting channels for a faction, group or character. [Initial inventory checks](RADIO-EXPERIMENTS.md#interactive-radio-panels) cover both handhelds.
+
 Use the [stock rollout checklist](RADIO-ROLLOUT.md) for release decisions. It distinguishes the in-game equipment checks, receiver replay and live voice tests.
 
 **[Default policy](RADIO-PHYSICS.md#server-defaults-and-assists).** Use the full terrain and enclosure estimates, position-dependent fading, coherent ground reflection on elevated paths, half duplex and both same-channel and nearby off-channel interference. Squelched FM holds an acquired signal up to 3 dB below opening. Hosts can ease the hull and fading separately or widen the hold band to 6 dB. Each assist changes one part of reception. Equipment power, tuning, access and the native delivery limit stay separate. Keep uncalibrated mountain echoes in the diagnostic menu.

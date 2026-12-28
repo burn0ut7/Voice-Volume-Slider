@@ -2,6 +2,8 @@
 
 ## Using the radio in Slider
 
+Mission authors can [set named memories and the starting channel](RADIO-PRESETS.md) on a faction, group or character.
+
 Equip the [handset](../prefabs/Items/Equipment/Radios/Radio_PRC152.et) and hold inspect (**R** or Xbox **Y** by default). Use free look to aim the center dot. A faint outline marks the physical control under it. The four-line LCD is read-only. Release inspect to lower the radio.
 
 With the radio in your hand and **R released**, press middle mouse or the melee binding to swing the handset. While inspecting, middle mouse only rotates the set.

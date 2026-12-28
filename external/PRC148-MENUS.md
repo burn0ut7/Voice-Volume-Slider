@@ -58,6 +58,8 @@ The [JEM keypad and View/Edit Scan Plan sections][jem] confirm the shortcut, nam
 
 ## Using the radio in Slider
 
+Mission authors can [set named memories and the starting channel](RADIO-PRESETS.md) on a faction, group or character.
+
 Equip the radio and hold the normal inspect action (**R** or **Y** by default). Look around normally with the mouse or right stick. Aim the **fixed center dot** at a physical control until its faint outline appears. Release inspect to leave the panel. The [input configuration](../configs/System/chimeraInputCommon.conf) and [panel code](../scripts/game/Radio/Handheld/GRAY_RadioPanel.c) define the bindings below. See [Workbench checks](#workbench-checks) for test status.
 
 With the radio in your hand and **R released**, press middle mouse or the melee binding to swing the handset. While inspecting, middle mouse only rotates the set.
