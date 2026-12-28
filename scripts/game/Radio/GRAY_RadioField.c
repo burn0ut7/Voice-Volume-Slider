@@ -108,6 +108,8 @@ class GRAY_FieldLink
 	// the vertical pattern. It does not attenuate diffuse external noise.
 	float ElevationLoss;
 	protected float m_fUprightLoss;
+	GRAY_VerticalCut TxCut;
+	GRAY_VerticalCut RxCut;
 	bool TxRack;
 	bool RxRack;
 	// Weak vehicle references, refreshed with the path. Motion and flutter
@@ -258,7 +260,7 @@ class GRAY_FieldLink
 	}
 
 	// Isolate the link calculation so field trials can replay the same poses.
-	void Evaluate(BaseWorld world, vector a, vector b, float tx, float rx, int cover, bool rack, int originCover = 0, bool fresh = false)
+	void Evaluate(BaseWorld world, vector a, vector b, float tx, float rx, int cover, bool rack, int originCover = 0, bool fresh = false, GRAY_VerticalCut receiveCut = null)
 	{
 		Ready = false;
 		bool txMoved = a[0] != LastTx[0] || a[2] != LastTx[2];
@@ -307,7 +309,8 @@ class GRAY_FieldLink
 			Path.Tune(TunedMHz);
 			Real.InvalidateGround();
 		}
-		if (moved || heights || txMoved || rxMoved || retune)
+		bool geometry = moved || heights || txMoved || rxMoved || retune;
+		if (geometry)
 		{
 			TxAGL = txY - Path.Ground[0];
 			RxAGL = rxY - Path.Ground[Path.Segments];
@@ -321,13 +324,26 @@ class GRAY_FieldLink
 			TerrainLoss = Path.Hybrid;
 			if (model != HYBRID)
 				TerrainLoss = Path.Site;
-			m_fUprightLoss = GRAY_Antenna.Elevation(Path);
 		}
 		PowerMW = GRAY_RadioKit.Power(TxFit, TxModel);
 		TxAntenna = GRAY_RadioKit.Aerial(TxFit, TxModel, TxRack);
 		RxAntenna = GRAY_RadioKit.Aerial(RxFit, RxModel, RxRack);
+		GRAY_VerticalCut txCut = GRAY_Antenna.Cut(TxAntenna);
+		if (!receiveCut)
+			receiveCut = GRAY_Antenna.Cut(RxAntenna);
+		bool changedCut = txCut != TxCut || receiveCut != RxCut;
+		if (changedCut)
+		{
+			TxCut = txCut;
+			RxCut = receiveCut;
+			Real.InvalidateGround();
+		}
+		if (geometry || changedCut)
+			m_fUprightLoss = GRAY_Antenna.Elevation(Path, TxCut, RxCut);
 		TxLoss = GRAY_Antenna.Loss(TxAntenna, TunedMHz, TxRack);
 		RxLoss = GRAY_Antenna.Loss(RxAntenna, TunedMHz, RxRack);
+		// GroundWave includes the historical reference pair. Remove it
+		// once here. Received power then contains only the two fitted gains.
 		Antennas = GRAY_RadioHardware.PAIR_LOSS - TxLoss - RxLoss;
 		ElevationLoss = GRAY_Antenna.PairPattern(TxFit < 0, RxFit < 0, m_fUprightLoss, TunedMHz);
 		Base = GRAY_RadioHardware.Thermal(RxModel) + GRAY_RadioRealism.Usual(TunedMHz, RxModel, RxRack, RxLoss);

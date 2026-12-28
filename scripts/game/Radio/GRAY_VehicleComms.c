@@ -789,14 +789,17 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	// A crew member can have both a portable and a rack. Match the actual
 	// receiving radio before using the external mount for the rival path.
-	float GRAY_RivalHeight(RplId radio, IEntity listener, out vector position, out bool flat = false)
+	float GRAY_RivalHeight(RplId radio, IEntity listener, out vector position, out bool flat = false, out GRAY_VerticalCut cut = null, int index = 0)
 	{
 		flat = false;
+		cut = null;
 		if (m_GRAYReceiver && radio == m_GRAYListenerId)
 		{
 			int model;
 			bool rack;
-			flat = m_GRAYReceiver.Fit(model, rack) < 0;
+			int fit = m_GRAYReceiver.Fit(model, rack);
+			flat = fit < 0;
+			cut = GRAY_Antenna.Cut(GRAY_RadioKit.Aerial(fit, model, rack));
 			return m_GRAYReceiver.Antenna(position);
 		}
 		for (int slot = 0; slot < 2; slot++)
@@ -807,6 +810,13 @@ modded class SCR_PlayerController
 			RplComponent node = RplComponent.Cast(device.GetOwner().FindComponent(RplComponent));
 			if (node && node.Id() == radio)
 			{
+				if (index >= 0 && index < device.TransceiversCount())
+				{
+					int rackModel;
+					bool mounted;
+					int rackFit = GRAY_RadioKit.Read(device.GetTransceiver(index), rackModel, mounted);
+					cut = GRAY_Antenna.Cut(GRAY_RadioKit.Aerial(rackFit, rackModel, mounted));
+				}
 				int mountCm;
 				position = GRAY_VehicleStation.RackPosition(listener, mountCm);
 				return mountCm * 0.01;
@@ -818,6 +828,7 @@ modded class SCR_PlayerController
 			SCR_RadioComponent gadget = SCR_RadioComponent.Cast(carried.GetEntity().FindComponent(SCR_RadioComponent));
 			if (gadget && gadget.GRAY_Mast())
 			{
+				cut = GRAY_Antenna.Cut(gadget.GRAY_Mast());
 				int mastCm;
 				position = GRAY_VehicleStation.RackPosition(listener, mastCm);
 				return mastCm * 0.01;

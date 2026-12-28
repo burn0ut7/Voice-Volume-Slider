@@ -82,11 +82,19 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected string AntennaLine(int id, float loss)
+	protected string AntennaLine(int id, float loss, GRAY_VerticalCut cut)
 	{
-		if (GRAY_Antenna.Installed(id))
-			return "Installed gain    " + GRAY_Antenna.Label(id);
-		return GRAY_Antenna.Label(id) + "    loss " + loss.ToString(-1, 1) + " dB";
+		string label = GRAY_Antenna.Label(id);
+		int code = id;
+		if (code >= GRAY_Antenna.FLAT)
+			code -= GRAY_Antenna.FLAT;
+		if (!GRAY_Antenna.Installed(code))
+			label += "    " + (-loss).ToString(-1, 1) + " dBi";
+		if (id >= GRAY_Antenna.FLAT)
+			return label;
+		if (cut)
+			return label + "    vehicle dipole";
+		return label + "    short dipole";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -271,8 +279,8 @@ class GRAY_RadioPlot
 				Text(18, 227, string.Format("TX rack %1    RX rack %2    active %3", row.TxRack, row.RxRack, field.Meter.Active), MUTED);
 			if (row.Ready)
 			{
-				Text(18, 255, "TX   " + AntennaLine(row.TxAntenna, row.TxLoss));
-				Text(18, 282, "RX   " + AntennaLine(row.RxAntenna, row.RxLoss));
+				Text(18, 255, "TX   " + AntennaLine(row.TxAntenna, row.TxLoss, row.TxCut));
+				Text(18, 282, "RX   " + AntennaLine(row.RxAntenna, row.RxLoss, row.RxCut));
 			}
 			Text(18, 310, Processing(field.Response), BLUE, 15);
 			if (row.Ready && row.Reception.Ready)
@@ -760,7 +768,7 @@ class GRAY_RadioPlot
 			if (path.Crest > 0)
 			{
 				mechanism = "Shadow";
-				if (path.SiteRatio() >= 0.6)
+				if (path.SiteRatio() >= GRAY_RadioPath.CLEAR_F1)
 					mechanism = "Clear";
 				else if (path.SiteRatio() >= 0)
 					mechanism = "Fresnel";

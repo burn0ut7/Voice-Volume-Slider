@@ -146,7 +146,7 @@ class GRAY_RadioCabin
 		float side = 1 - 2 * open;
 		float deep = side / Math.Sqrt(1 - side * side);
 		// A hole whose rim is as long as the wave rings and lets it straight in.
-		float rim = Math.PI2 * distance / deep * mhz / 299.792458;
+		float rim = Math.PI2 * distance / deep * mhz / GRAY_RadioPath.LIGHT;
 		if (rim >= 0.999)
 			return 0;
 		// Static field behind a hole in a metal sheet. A metal body on the ground gathers three times

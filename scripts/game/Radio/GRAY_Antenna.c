@@ -49,10 +49,20 @@ class GRAY_Antenna
 	// Rate every whip at the same point. Retuning cannot move one whip past
 	// the length limit while another still improves.
 	static const float REFERENCE_MHZ = 46;
+	// One free-space quarter wavelength in cm, c × 100 / 4 with c
+	// expressed in metres per microsecond and the product rounded to 0.1.
 	protected static const float REFERENCE_CM = 7494.8 / REFERENCE_MHZ;
-	// Loss of a whip long enough to need no loading coil, on any set or vehicle. Measured gain of a
-	// 2.4 m whip near 46 MHz is -5.8 dBi, Comrod VHF30512DB-HG.
+	// Gameplay datum for a whip long enough to need no loading coil.
+	// Measured or modeled net assemblies use their own curves below.
 	static const float WHIP_LOSS = 5.8;
+	// Only the generic whip uses these approximations. Convert the cubic
+	// length penalty to dB, then keep the existing gentler gameplay slope
+	// through the low VHF band. A raised rack uses half that slope again.
+	protected static const float LENGTH_DB_PER_DECADE = 10 * 3;
+	protected static const float BAND_DB_PER_DECADE = LENGTH_DB_PER_DECADE * 0.5;
+	protected static const float RACK_BAND_SHARE = 0.5;
+	protected static const float WHIP_LOW_MHZ = 30;
+	protected static const float WHIP_HIGH_MHZ = 76;
 	// Reserve 0..255 for catalog entries. Other codes are self-contained in
 	// the radio report, including for a transmitter outside body replication.
 	protected static const int CM_BASE = 255;
@@ -203,7 +213,7 @@ class GRAY_Antenna
 			s_aShortfall.Resize(Math.Ceil(REFERENCE_CM));
 		}
 		if (s_aShortfall[cm] == 0)
-			s_aShortfall[cm] = 30 * Math.Log10(REFERENCE_CM / cm);
+			s_aShortfall[cm] = LENGTH_DB_PER_DECADE * Math.Log10(REFERENCE_CM / cm);
 		return s_aShortfall[cm];
 	}
 
@@ -215,7 +225,7 @@ class GRAY_Antenna
 	{
 		if (mhz != s_fLastMHz)
 		{
-			s_fBandLoss = 15 * Math.Log10(REFERENCE_MHZ / Math.Clamp(mhz, 30, 76));
+			s_fBandLoss = BAND_DB_PER_DECADE * Math.Log10(REFERENCE_MHZ / Math.Clamp(mhz, WHIP_LOW_MHZ, WHIP_HIGH_MHZ));
 			s_fLastMHz = mhz;
 		}
 		return s_fBandLoss;
@@ -266,6 +276,13 @@ class GRAY_Antenna
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Existing close-range gameplay taper in metres. Do not infer a
+	// physical far-field boundary from it. Skip only analytic paths with
+	// |sin(elevation)| <= 0.02 (under 0.0035 dB for two short dipoles).
+	protected static const float ANGLE_START_M = 2;
+	protected static const float ANGLE_FULL_M = 10;
+	protected static const float LEVEL_SINE = 0.02;
+
 	// Smooth the edge of the direct path and the near-field transition.
 	protected static float Blend(float t)
 	{
@@ -275,18 +292,77 @@ class GRAY_Antenna
 	//------------------------------------------------------------------------------------------------
 	// Split the 12 dB direct-to-scatter ratio once, for both direct and
 	// reflected elevation patterns. Only the directed fields can cancel.
+	// Diffuse fraction = 1 / (1 + 10^(12/10)), rounded once at build time.
 	static const float SCATTER_POWER = 0.059351;
 	static const float DIRECT_POWER = 1 - SCATTER_POWER;
+
+	//------------------------------------------------------------------------------------------------
+	// Comrod VHF3088VM/CEF p.3. Representative of a centre-fed vehicle
+	// dipole. Both sides averaged in power. See external/ANTENNA-PATTERNS.md
+	// for the source, normalization and uncertainty of this approximation.
+	protected static GRAY_VerticalCut VehicleDipole()
+	{
+		array<float> bands = {30, 60, 88};
+		array<float> amplitudes = {
+			// 30 MHz
+			0.0557, 0.0778, 0.1139, 0.1751, 0.2660, 0.3742, 0.4689, 0.5625, 0.6530, 0.7300, 0.8113,
+			0.8663, 0.9143, 0.9553, 0.9858, 0.9933, 1.0000, 1.0000, 1.0000, 0.9841, 0.9549, 0.9186,
+			0.8649, 0.8030, 0.6923, 0.5788, 0.4781, 0.3632, 0.2604, 0.1785, 0.1214, 0.0843, 0.0603,
+			// 60 MHz
+			0.0525, 0.0665, 0.0873, 0.1267, 0.1971, 0.2877, 0.3874, 0.4678, 0.5392, 0.6277, 0.7163,
+			0.8176, 0.8826, 0.9408, 0.9767, 0.9941, 1.0000, 1.0000, 0.9946, 0.9853, 0.9653, 0.9110,
+			0.8261, 0.7216, 0.6212, 0.5114, 0.4063, 0.3163, 0.2260, 0.1561, 0.1119, 0.0794, 0.0567,
+			// 88 MHz
+			0.0602, 0.0752, 0.0967, 0.1316, 0.1920, 0.2702, 0.3563, 0.4291, 0.4538, 0.4467, 0.4359,
+			0.4603, 0.4891, 0.5937, 0.7472, 0.8899, 1.0000, 1.0000, 1.0000, 1.0000, 1.0000, 1.0000,
+			1.0000, 0.9561, 0.8292, 0.7164, 0.5856, 0.4698, 0.3617, 0.2431, 0.1685, 0.0999, 0.0626
+		};
+		return GRAY_VerticalCut.Create(bands, amplitudes);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Only the installed antenna selects the pattern. An uncharacterized
+	// set keeps the analytic short-dipole response at any frequency.
+	protected static ref GRAY_VerticalCut s_VehicleDipole;
+
+	static GRAY_VerticalCut Cut(int antenna)
+	{
+		if (antenna >= FLAT)
+			antenna -= FLAT;
+		if (antenna != GRAY_EAntenna.VEHICLE_320CM)
+			return null;
+		if (!s_VehicleDipole)
+			s_VehicleDipole = VehicleDipole();
+		return s_VehicleDipole;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static float Field(GRAY_VerticalCut cut, float band, float run, float rise, float length)
+	{
+		if (length <= 0)
+			return 1;
+		if (cut)
+			return cut.At(band, run, rise);
+		return Math.Min(1, run / length);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Each antenna looks toward the other end. Reversing the entire link
+	// preserves the two signed angles and their product.
+	static float DirectField(GRAY_VerticalCut txCut, GRAY_VerticalCut rxCut, float txBand, float rxBand, float run, float rise, float length)
+	{
+		return Field(txCut, txBand, run, rise, length) * Field(rxCut, rxBand, run, -rise, length);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	// Two vertical short dipoles give cos^4(elevation) in power. Leave a
 	// diffuse component (12 dB direct to scattered power) to soften the
 	// overhead null. This is a direct-ray term, never a receiver noise loss.
-	static float Elevation(GRAY_RadioPath path)
+	static float Elevation(GRAY_RadioPath path, GRAY_VerticalCut txCut = null, GRAY_VerticalCut rxCut = null)
 	{
 		float span = path.Distance;
-		float rise = Math.AbsFloat(path.Listener[1] - path.Source[1]);
-		if (span <= 2 || rise <= 0.02 * span)
+		float rise = path.Listener[1] - path.Source[1];
+		if (span <= ANGLE_START_M || rise == 0 || (!txCut && !rxCut && Math.AbsFloat(rise) <= LEVEL_SINE * span))
 			return 0;
 		float weight = 1;
 		// A vertical shot has no terrain profile, even in clear air.
@@ -297,13 +373,23 @@ class GRAY_Antenna
 				gap = path.SiteRatio();
 			if (gap <= 0)
 				return 0;
-			if (gap < 0.6)
-				weight = Blend(gap / 0.6);
+			if (gap < GRAY_RadioPath.CLEAR_F1)
+				weight = Blend(gap / GRAY_RadioPath.CLEAR_F1);
 		}
-		if (span < 10)
-			weight *= Blend((span - 2) * 0.125);
+		if (span < ANGLE_FULL_M)
+			weight *= Blend((span - ANGLE_START_M) / (ANGLE_FULL_M - ANGLE_START_M));
 		float sine = rise / span;
 		float transverse = 1 - sine * sine;
+		if ((txCut || rxCut) && path.MHz > 0)
+		{
+			float run = vector.DistanceXZ(path.Source, path.Listener);
+			float txBand, rxBand;
+			if (txCut)
+				txBand = txCut.Band(path.MHz);
+			if (rxCut)
+				rxBand = rxCut.Band(path.MHz);
+			transverse = DirectField(txCut, rxCut, txBand, rxBand, run, rise, span);
+		}
 		return -10 * weight * Math.Log10(SCATTER_POWER + DIRECT_POWER * transverse * transverse);
 	}
 
@@ -334,7 +420,7 @@ class GRAY_Antenna
 		float baseLoss = WHIP_LOSS + band;
 		// The raised mount already reduces the low-channel advantage.
 		if (rack || id == GRAY_EAntenna.VEHICLE_WHIP)
-			baseLoss = WHIP_LOSS + 0.5 * band;
+			baseLoss = WHIP_LOSS + RACK_BAND_SHARE * band;
 		return Math.Min(MAX_LOSS, baseLoss + Shortfall(cm));
 	}
 }

@@ -50,6 +50,8 @@ class GRAY_RadioBounce
 	protected float m_fHeightA, m_fHeightB;
 	protected int m_iWaterA, m_iWaterB;
 	protected bool m_bFlatA, m_bFlatB;
+	protected GRAY_VerticalCut m_CutA, m_CutB;
+	protected float m_fBandA, m_fBandB;
 	protected float m_fSea;
 	protected vector m_vLow;
 	protected vector m_vHigh;
@@ -82,7 +84,8 @@ class GRAY_RadioBounce
 			heightA = Math.Max(heightA, GRAY_RadioPath.SWELL);
 		if (waterB)
 			heightB = Math.Max(heightB, GRAY_RadioPath.SWELL);
-		bool changed = mhz != m_fMHz || flatA != m_bFlatA || flatB != m_bFlatB || waterA != m_iWaterA || waterB != m_iWaterB;
+		bool changed = mhz != m_fMHz || flatA != m_bFlatA || flatB != m_bFlatB || waterA != m_iWaterA || waterB != m_iWaterB
+			|| link.TxCut != m_CutA || link.RxCut != m_CutB;
 		// A height shift of lambda/32 can move the ground image's phase
 		// by pi/8 at most. Keep smaller motion within the current search.
 		float slack = m_fWave / 32;
@@ -98,6 +101,12 @@ class GRAY_RadioBounce
 			m_iWaterB = waterB;
 			m_bFlatA = flatA;
 			m_bFlatB = flatB;
+			m_CutA = link.TxCut;
+			m_CutB = link.RxCut;
+			if (m_CutA)
+				m_fBandA = m_CutA.Band(mhz);
+			if (m_CutB)
+				m_fBandB = m_CutB.Band(mhz);
 			m_fHeightA = heightA;
 			m_fHeightB = heightB;
 			nearby = true;
@@ -209,15 +218,26 @@ class GRAY_RadioBounce
 	// Ground image at one end of a mountain path. Power, relative
 	// to a single ray. Use the terminal's actual height above the
 	// local surface and the same Fresnel coefficient as aircraft lobes.
-	static float Launch(float sine, float wave, float height, int water, bool horizontal)
+	static float Launch(float sine, float wave, float height, int water, bool horizontal, GRAY_VerticalCut cut = null, float band = 0)
 	{
 		float real, imaginary;
 		GRAY_RadioRealism.Mirror(sine, wave, water, real, imaginary, horizontal);
 		float phase = 2 * Math.PI2 * height * sine / wave;
 		float c = Math.Cos(phase);
 		float s = Math.Sin(phase);
-		float x = 1 + real * c + imaginary * s;
+		float inPhase = real * c + imaginary * s;
 		float y = imaginary * c - real * s;
+		if (cut && !horizontal)
+		{
+			// The slope is above the terminal. The ground image leaves
+			// below it. Apply each signed field before summing waves.
+			float run = Math.Sqrt(Math.Max(0, 1 - sine * sine));
+			float main = cut.At(band, run, sine);
+			float reflected = cut.At(band, run, -sine);
+			float combined = main + reflected * inPhase;
+			return combined * combined + reflected * reflected * y * y;
+		}
+		float x = 1 + inPhase;
 		float power = x * x + y * y;
 		// A vertical whip has cos^2(elevation) power in this leg.
 		// A horizontal whip has no recorded azimuth. Use broadside
@@ -301,8 +321,8 @@ class GRAY_RadioBounce
 				sineA = -by / far;
 				sineB = -ay / near;
 			}
-			float one = Launch(sineA, m_fWave, m_fHeightA, m_iWaterA, m_bFlatA);
-			float two = Launch(sineB, m_fWave, m_fHeightB, m_iWaterB, m_bFlatB);
+			float one = Launch(sineA, m_fWave, m_fHeightA, m_iWaterA, m_bFlatA, m_CutA, m_fBandA);
+			float two = Launch(sineB, m_fWave, m_fHeightB, m_iWaterB, m_bFlatB, m_CutB, m_fBandB);
 			float area = r * RING * Math.PI2 / BEARINGS * size;
 			float power = give * area * lit * seenBy * one * two / (near * near * far * far);
 #ifdef ENABLE_DIAG
@@ -498,7 +518,7 @@ class GRAY_RadioRealism
 				if (!Ground && (everything || link.Path.IsClear()))
 					Ground = new GRAY_GroundRay();
 				if (Ground)
-					Ground.Solve(link.Path, m_bTxFlat, m_bRxFlat);
+					Ground.Solve(link.Path, m_bTxFlat, m_bRxFlat, link.TxCut, link.RxCut);
 #ifdef ENABLE_DIAG
 				FittedAt = link.Surveyed;
 #endif
@@ -720,7 +740,7 @@ class GRAY_RadioRealism
 				s_aWave.Insert(dice.RandFloatXY(50, 600));
 			}
 		}
-		float k = Math.PI2 * mhz / 299.792458;
+		float k = Math.PI2 * mhz / GRAY_RadioPath.LIGHT;
 		float strong = Math.Pow(10, steady * 0.1);
 		float main = Math.Sqrt(strong / (strong + 1));
 		float weak = Math.Sqrt(1 / ((strong + 1) * 2 * PAIRS));
@@ -773,19 +793,19 @@ class GRAY_RadioRealism
 	// Fresnel reflection by land, sea or fresh water. Vertical by default.
 	static void Mirror(float sine, float wave, int water, out float real, out float imaginary, bool horizontal = false)
 	{
-		float permittivity = 15;
-		float conductivity = 0.005;
+		float permittivity = GRAY_RadioPath.SOIL_EPS;
+		float conductivity = GRAY_RadioPath.SOIL_SIGMA;
 		if (water == 1)
 		{
-			permittivity = 70;
-			conductivity = 5;
+			permittivity = GRAY_RadioPath.SEA_EPS;
+			conductivity = GRAY_RadioPath.SEA_SIGMA;
 		}
 		else if (water == 2)
 		{
-			permittivity = 80;
-			conductivity = 0.01;
+			permittivity = GRAY_RadioPath.LAKE_EPS;
+			conductivity = GRAY_RadioPath.LAKE_SIGMA;
 		}
-		float loss = 60 * wave * conductivity;
+		float loss = GRAY_RadioPath.LOSS_FACTOR * wave * conductivity;
 		float a = permittivity - 1 + sine * sine;
 		float size = Math.Sqrt(a * a + loss * loss);
 		float rootReal = Math.Sqrt((size + a) * 0.5);

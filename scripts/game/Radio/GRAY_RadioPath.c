@@ -30,6 +30,7 @@ class GRAY_RadioPath
 	int Secondary;
 	float Clearance;
 	float FresnelRatio;
+	float MHz;
 	float Wavelength;
 	float Free;
 	float Single;
@@ -74,6 +75,28 @@ class GRAY_RadioPath
 	// Site models only. The original Hybrid stays flat.
 	static bool Curved = true;
 	static const float EARTH = 6371000;
+	// Metres per microsecond. Divide by the carrier in MHz for metres.
+	static const float LIGHT = 299.792458;
+	// Bulk materials for ground wave, Fresnel reflection and the floor in
+	// building loss. Relative permittivity and conductivity in S/m. Nominal
+	// environments, not local measurements. See ANTENNA-PATTERNS.md.
+	static const float SOIL_EPS = 15;
+	static const float SOIL_SIGMA = 0.005;
+	// Local wet-ground approximation at full saturation. The dry and
+	// saturated endpoints are shared by all devices, in the same units.
+	static const float WET_EPS = 20;
+	static const float WET_SIGMA = 0.01;
+	static const float SEA_EPS = 70;
+	static const float SEA_SIGMA = 5;
+	static const float LAKE_EPS = 80;
+	static const float LAKE_SIGMA = 0.01;
+	// Free-space impedance / 2π, rounded in the propagation approximation.
+	// The imaginary permittivity magnitude is this times wavelength times σ.
+	static const float LOSS_FACTOR = 60;
+	// P.526 single knife-edge approximation J(v). Separate from the
+	// 60% first-zone clearance used for the full free-space response.
+	static const float KNIFE_CLEAR = -0.78;
+	static const float CLEAR_F1 = 0.6;
 	// Earth's bulge above a straight line is this times i * (n - i).
 	float Bulge;
 	protected float m_fBend = -1;
@@ -530,6 +553,8 @@ class GRAY_RadioPath
 		float hill, hillLeft, hillRight;
 		// Nearest miss below the direct ray, as height squared over i * (n - i).
 		float miss = float.MAX;
+		float previous = -TxClear;
+		float half = Segments * 0.5;
 		for (int i = 1; i < Segments; i++)
 		{
 			float ground = Ground[i];
@@ -569,13 +594,24 @@ class GRAY_RadioPath
 				else if (score > second)
 					second = score;
 			}
-			else if (top <= 0 && height * height < miss * i * (Segments - i))
+			else if (top <= 0)
 			{
-				miss = height * height / (i * (Segments - i));
-				Crest = i;
+				float shape = i * (Segments - i);
+				if (height * height < miss * shape)
+				{
+					miss = height * height / shape;
+					Crest = i;
+					Closest = i;
+				}
+				// For a cell ending at i, compare gap² with miss*x*(n-x).
+				// Both endpoint differences are now nonnegative. The
+				// quadratic can dip below zero only if its cross term
+				// is negative. Check just those cells in the existing pass.
+				if (previous * height < miss * (shape + i - half))
+					miss = ClearCell(i - 1, miss);
+				previous = height;
 			}
 		}
-		Closest = Crest;
 		float n = Segments;
 		v1 = 2 * v1 + first + last;
 		v2 = 6 * v2 + first + last * (3 * n - 1);
@@ -583,6 +619,7 @@ class GRAY_RadioPath
 		float end = (v2 - v1 * n) / (n * n);
 		if (top > 0)
 		{
+			Closest = Crest;
 			float x = right * n / (left + right);
 			m_fSiteBull = x * left * Math.Sqrt(2.0 / (Step * x * (1 - x / n)));
 			m_fMainEdge = Math.Sqrt(2 * n * best / Step);
@@ -591,15 +628,9 @@ class GRAY_RadioPath
 		}
 		else
 		{
-			// The most asymmetric link can put the minimum inside the
-			// unsampled first or last interval. Also refine both sides of
-			// the measured minimum. No extra terrain reads or profile scan.
-			miss = ClearCell(0, miss);
-			miss = ClearCell(Segments - 1, miss);
-			if (Crest > 1)
-				miss = ClearCell(Crest - 1, miss);
-			if (Crest < Segments - 1)
-				miss = ClearCell(Crest, miss);
+			// The loop stops at the last interior vertex.
+			if (-previous * RxClear < miss * half)
+				miss = ClearCell(Segments - 1, miss);
 			m_fSiteBull = -Math.Sqrt(2 * n * miss / Step);
 			m_fMainEdge = m_fSiteBull;
 		}
@@ -628,7 +659,7 @@ class GRAY_RadioPath
 	// Site model only. True when no ground reaches near enough to the direct ray to cost anything.
 	bool IsClear()
 	{
-		return UseSite && Step * Segments >= 2 && m_fSiteBull <= -0.78 * Math.Sqrt(Wavelength);
+		return UseSite && Step * Segments >= 2 && m_fSiteBull <= KNIFE_CLEAR * Math.Sqrt(Wavelength);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -955,7 +986,7 @@ class GRAY_RadioPath
 		// The multi-edge branch already accounts for local cancellation.
 		if (Ridges && weight < 1 && (txClear > tx || rxClear > rx))
 		{
-			float ground = SurfaceHeight(mhz, 15, 0.005);
+			float ground = SurfaceHeight(mhz, SOIL_EPS, SOIL_SIGMA);
 			ground *= ground;
 			float scale = 2 * Math.PI2 * span / Wavelength;
 			if (!m_iTxWater && tx >= 0.1)
@@ -1022,8 +1053,8 @@ class GRAY_RadioPath
 	// and conductivity. See RADIO-PROPAGATION.md#water.
 	static float SurfaceHeight(float mhz, float permittivity, float conductivity)
 	{
-		float wave = 299.792458 / mhz;
-		float loss = 60 * wave * conductivity;
+		float wave = LIGHT / mhz;
+		float loss = LOSS_FACTOR * wave * conductivity;
 		float size = Math.Sqrt(permittivity * permittivity + loss * loss);
 		return wave / Math.PI2 * size / Math.Sqrt(size - 1);
 	}
@@ -1034,10 +1065,10 @@ class GRAY_RadioPath
 		if (sea + lake <= 0)
 			return 0;
 		float square = height * height;
-		float land = SurfaceHeight(mhz, 15, 0.005);
+		float land = SurfaceHeight(mhz, SOIL_EPS, SOIL_SIGMA);
 		float base = square + land * land;
-		float salt = SurfaceHeight(mhz, 70, 5);
-		float fresh = SurfaceHeight(mhz, 80, 0.01);
+		float salt = SurfaceHeight(mhz, SEA_EPS, SEA_SIGMA);
+		float fresh = SurfaceHeight(mhz, LAKE_EPS, LAKE_SIGMA);
 		return 10 * sea * Math.Log10((square + salt * salt) / base) + 10 * lake * Math.Log10((square + fresh * fresh) / base);
 	}
 
@@ -1049,8 +1080,8 @@ class GRAY_RadioPath
 	{
 		if (!UseSite || soaked <= 0 || Step * Segments < 2)
 			return 0;
-		float dry = SurfaceHeight(mhz, 15, 0.005);
-		float moist = SurfaceHeight(mhz, 15 + 5 * soaked, 0.005 + 0.005 * soaked);
+		float dry = SurfaceHeight(mhz, SOIL_EPS, SOIL_SIGMA);
+		float moist = SurfaceHeight(mhz, Math.Lerp(SOIL_EPS, WET_EPS, soaked), Math.Lerp(SOIL_SIGMA, WET_SIGMA, soaked));
 		float gain;
 		float tx = TxSite;
 		float rx = RxSite;
@@ -1305,7 +1336,7 @@ class GRAY_RadioPath
 	//------------------------------------------------------------------------------------------------
 	protected float KnifeLoss(float v)
 	{
-		if (v <= -0.78)
+		if (v <= KNIFE_CLEAR)
 			return 0;
 
 		float x = v - 0.1;
@@ -1331,7 +1362,8 @@ class GRAY_RadioPath
 	//------------------------------------------------------------------------------------------------
 	void Tune(float mhz)
 	{
-		Wavelength = 299.792458 / mhz;
+		MHz = mhz;
+		Wavelength = LIGHT / mhz;
 		Free = 20.0 * Math.Log10(4.0 * Math.PI * Math.Max(1, Distance) / Wavelength);
 		if (UseSite && !Detailed)
 		{
@@ -1382,7 +1414,7 @@ class GRAY_RadioPath
 		Mechanism = "Clear";
 		if (Clearance < 0)
 			Mechanism = "Ridge";
-		else if (FresnelRatio < 0.6)
+		else if (FresnelRatio < CLEAR_F1)
 			Mechanism = "Fresnel intrusion";
 		if (Secondary)
 			Mechanism = "Two ridges";

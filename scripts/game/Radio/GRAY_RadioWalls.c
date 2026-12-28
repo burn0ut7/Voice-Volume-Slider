@@ -135,7 +135,7 @@ class GRAY_RadioWalls
 		if (name.Contains("brick") || name.Contains("stone") || name.Contains("ceramic"))
 			soak = Slab(mhz, 3.91, 0.0238, 0.16, 0.3);
 		else if (name.Contains("soil") || name.Contains("dirt") || name.Contains("grass"))
-			soak = Slab(mhz, 15, 0.005, 0, 1);
+			soak = Slab(mhz, GRAY_RadioPath.SOIL_EPS, GRAY_RadioPath.SOIL_SIGMA, 0, 1);
 		else if (name.Contains("wood"))
 			soak = Slab(mhz, 1.99, 0.0047, 1.0718, 0.1);
 		return 0;
@@ -145,11 +145,12 @@ class GRAY_RadioWalls
 	// Share of a wave that average ground soaks up, from its reflection straight down.
 	static float Soil(float mhz)
 	{
-		// Square root of the complex permittivity 15 - i 0.005 S/m.
-		float lossy = 17975.1 * 0.005 / mhz;
-		float size = Math.Sqrt(225 + lossy * lossy);
-		float re = Math.Sqrt((size + 15) * 0.5);
-		float im = Math.Sqrt((size - 15) * 0.5);
+		// Relative complex permittivity at normal incidence. Here the
+		// conversion is 1/(2π ε0 × 10^6) for MHz, with σ in S/m.
+		float lossy = 17975.1 * GRAY_RadioPath.SOIL_SIGMA / mhz;
+		float size = Math.Sqrt(GRAY_RadioPath.SOIL_EPS * GRAY_RadioPath.SOIL_EPS + lossy * lossy);
+		float re = Math.Sqrt((size + GRAY_RadioPath.SOIL_EPS) * 0.5);
+		float im = Math.Sqrt((size - GRAY_RadioPath.SOIL_EPS) * 0.5);
 		return 1 - ((re - 1) * (re - 1) + im * im) / ((re + 1) * (re + 1) + im * im);
 	}
 
@@ -164,7 +165,7 @@ class GRAY_RadioWalls
 	// A square grid of steel bars much finer than the wave. Bar spacing and width in metres.
 	protected static float Mesh(float mhz, float gap, float bar)
 	{
-		float open = 2 * gap * mhz / 299.792458 * Math.Log(gap / (Math.PI * bar));
+		float open = 2 * gap * mhz / GRAY_RadioPath.LIGHT * Math.Log(gap / (Math.PI * bar));
 		return 10 * Math.Log10(1 + 1 / (open * open));
 	}
 }

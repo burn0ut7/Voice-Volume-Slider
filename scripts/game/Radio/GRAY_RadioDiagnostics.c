@@ -1059,7 +1059,7 @@ class GRAY_RadioDiagnostics
 		{
 			first = m_Path.Crest;
 			second = 0;
-			if (!first || (mode == 0 && m_Path.SiteRatio() >= 0.6))
+			if (!first || (mode == 0 && m_Path.SiteRatio() >= GRAY_RadioPath.CLEAR_F1))
 				return;
 		}
 		else if (mode == 0 && m_Path.Single <= 0)

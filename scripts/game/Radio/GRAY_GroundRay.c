@@ -27,6 +27,9 @@ class GRAY_GroundRay
 	static const float FLOOR_DB = -25;
 	int Reason = BLOCKED;
 	bool Horizontal;
+	protected GRAY_VerticalCut m_TxCut;
+	protected GRAY_VerticalCut m_RxCut;
+	protected float m_fTxBand, m_fRxBand;
 	bool Fitted;
 	bool Projected;
 	vector Source, Listener;
@@ -174,7 +177,17 @@ class GRAY_GroundRay
 		if (!Horizontal)
 		{
 			float main = span * span / (Direct * Direct);
-			float reflected = vector.DistanceXZ(Source, Hit) * vector.DistanceXZ(Listener, Hit) / (LegA * LegB);
+			float outRun = vector.DistanceXZ(Source, Hit);
+			float inRun = vector.DistanceXZ(Listener, Hit);
+			float reflected;
+			if (m_TxCut || m_RxCut)
+			{
+				main = GRAY_Antenna.DirectField(m_TxCut, m_RxCut, m_fTxBand, m_fRxBand, span, Listener[1] - Source[1], Direct);
+				reflected = GRAY_Antenna.Field(m_TxCut, m_fTxBand, outRun, Hit[1] - Source[1], LegA);
+				reflected *= GRAY_Antenna.Field(m_RxCut, m_fRxBand, inRun, Hit[1] - Listener[1], LegB);
+			}
+			else
+				reflected = outRun * inRun / (LegA * LegB);
 			float scale = Math.Sqrt(GRAY_Antenna.DIRECT_POWER / (GRAY_Antenna.SCATTER_POWER + GRAY_Antenna.DIRECT_POWER * main * main));
 			Incident = main * scale;
 			keep *= Math.Min(1, reflected) * scale;
@@ -220,8 +233,10 @@ class GRAY_GroundRay
 	//------------------------------------------------------------------------------------------------
 	// Solve the geometry on the existing profile and reject either leg
 	// if an intervening ridge reaches above the fitted rough surface.
-	void Solve(GRAY_RadioPath path, bool txFlat, bool rxFlat)
+	void Solve(GRAY_RadioPath path, bool txFlat, bool rxFlat, GRAY_VerticalCut txCut = null, GRAY_VerticalCut rxCut = null)
 	{
+		m_TxCut = txCut;
+		m_RxCut = rxCut;
 		Source = path.Source;
 		Listener = path.Listener;
 		Horizontal = txFlat;
@@ -288,6 +303,10 @@ class GRAY_GroundRay
 		Water = path.SurfaceAt(along / m_fDistance);
 		m_fWidth = path.Step * 0.5;
 		m_fReach = Math.Max(FULL, (Last - First) * 0.5);
+		if (txCut)
+			m_fTxBand = txCut.Band(path.MHz);
+		if (rxCut)
+			m_fRxBand = rxCut.Band(path.MHz);
 		Fitted = true;
 		Combine(path, along);
 		Confirmed = Value;
@@ -342,6 +361,10 @@ class GRAY_GroundRay
 		Last = ray.Last;
 		Roughness = ray.Roughness;
 		Horizontal = ray.Horizontal;
+		m_TxCut = ray.m_TxCut;
+		m_RxCut = ray.m_RxCut;
+		m_fTxBand = ray.m_fTxBand;
+		m_fRxBand = ray.m_fRxBand;
 		Water = ray.Water;
 		m_fWidth = ray.m_fWidth;
 		m_fDistance = ray.m_fDistance;

@@ -320,8 +320,8 @@ class GRAY_RadioHardware
 	// Within 1 dB of the exact ground wave. See RADIO-EXPERIMENTS.md#ground-wave.
 	static float GroundWave(float mhz, float distance, float tx, float rx)
 	{
-		float wave = 299.792458 / mhz;
-		float ground = GRAY_RadioPath.SurfaceHeight(mhz, 15, 0.005);
+		float wave = GRAY_RadioPath.LIGHT / mhz;
+		float ground = GRAY_RadioPath.SurfaceHeight(mhz, GRAY_RadioPath.SOIL_EPS, GRAY_RadioPath.SOIL_SIGMA);
 		ground *= ground;
 		float part = Math.Max(1, distance) * wave / (4 * Math.PI);
 		return PAIR_LOSS + 10 * Math.Log10(1 + part * part / ((tx * tx + ground) * (rx * rx + ground)));

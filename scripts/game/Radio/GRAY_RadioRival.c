@@ -12,13 +12,14 @@ class GRAY_RivalPath
 	protected float m_fUntil;
 	protected float m_fPower;
 	protected float m_fPattern;
+	protected GRAY_VerticalCut m_RxCut;
 	protected float m_fReflection;
 	protected bool m_bReflect;
 
 	//------------------------------------------------------------------------------------------------
-	bool Matches(vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0)
+	bool Matches(vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0, GRAY_VerticalCut rxCut = null)
 	{
-		return now < m_fUntil && m_iFreq == freq && m_iSet == model && m_iFit == fit && m_iCover == cover && m_bRack == rack
+		return now < m_fUntil && m_RxCut == rxCut && m_iFreq == freq && m_iSet == model && m_iFit == fit && m_iCover == cover && m_bRack == rack
 			&& m_fTx == tx && m_fRx == rx
 			&& vector.DistanceSq(a, m_vFrom) == 0 && vector.DistanceSq(b, m_vTo) == 0
 			&& m_iTerrain == GRAY_FieldLink.Model && m_iRubble == GRAY_RadioRubble.Version
@@ -40,9 +41,9 @@ class GRAY_RivalPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0, bool receiverFlat = false)
+	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0, bool receiverFlat = false, GRAY_VerticalCut rxCut = null)
 	{
-		if (Matches(a, b, tx, rx, freq, model, cover, now, rack, fit))
+		if (Matches(a, b, tx, rx, freq, model, cover, now, rack, fit, rxCut))
 			return Power(receiverFlat);
 
 		if (!s_Link)
@@ -54,7 +55,9 @@ class GRAY_RivalPath
 		s_Link.TxRack = rack;
 		s_Link.TxFit = fit;
 		// A different listener may have used this scratch path a metre away.
-		s_Link.Evaluate(world, a, b, tx, rx, GRAY_RadioCover.OUTSIDE, false, cover, true);
+		// Keep the reference RX gain for the client's local adjustment.
+		// Only the signed angular response needs the server path geometry.
+		s_Link.Evaluate(world, a, b, tx, rx, GRAY_RadioCover.OUTSIDE, false, cover, true, rxCut);
 		m_fUntil = 0;
 		if (!s_Link.Ready)
 			return s_Link.ReceivedDbm;
@@ -68,12 +71,13 @@ class GRAY_RivalPath
 		{
 			if (!s_Ray)
 				s_Ray = new GRAY_GroundRay();
-			s_Ray.Solve(s_Link.Path, fit < 0, fit < 0);
+			s_Ray.Solve(s_Link.Path, fit < 0, fit < 0, s_Link.TxCut, s_Link.RxCut);
 			m_fReflection = s_Ray.Value;
 		}
 		// A provisional path still needs the current transmitter axis and
 		// frequency. Only a finished path gets a positive cache lifetime.
 		m_iFit = fit;
+		m_RxCut = rxCut;
 		m_iFreq = freq;
 		if (s_Link.Path.PendingCover())
 			return Power(receiverFlat);
@@ -257,8 +261,9 @@ class GRAY_RivalReport
 		GRAY_RivalPath path = Sender.GRAY_RivalPathFor(pc.GRAY_PathListener(radio));
 		vector position;
 		bool flat;
-		float ear = pc.GRAY_RivalHeight(radio, listener, position, flat);
-		if (path.Matches(Position, position, Height, ear, KHz, Model, Cover, Stamp, Rack, Fit))
+		GRAY_VerticalCut rxCut;
+		float ear = pc.GRAY_RivalHeight(radio, listener, position, flat, rxCut, index);
+		if (path.Matches(Position, position, Height, ear, KHz, Model, Cover, Stamp, Rack, Fit, rxCut))
 		{
 			if (GRAY_RadioWindow.Active)
 				GRAY_RadioWindow.Active.Cached++;
@@ -279,6 +284,7 @@ class GRAY_RivalReport
 		task.Position = position;
 		task.Height = ear;
 		task.ReceiverFlat = flat;
+		task.ReceiverCut = rxCut;
 		GRAY_RivalQueue.Get(listener.GetWorld()).Submit(task);
 	}
 }

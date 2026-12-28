@@ -5,7 +5,7 @@ class GRAY_LinkReport
 {
 	static const float ALONE = 200;
 	// Speed of light in metres per microsecond.
-	static const float LIGHT = 299.792458;
+	static const float LIGHT = GRAY_RadioPath.LIGHT;
 	// A fresh sample of this frequency is required after a pause, teleport or retune.
 	bool Ready;
 	bool MotionValid;
