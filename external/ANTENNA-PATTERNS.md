@@ -1,10 +1,57 @@
 # Antenna gain, aircraft attitude and Longley–Rice
 
-28 December 2026 · Investigation against Slider `d132910` · Offline experiments only
+28 December 2026 · [Current Workbench validation](RADIO-EXPERIMENTS.md#installed-antennas-and-clearance) · Original comparison at `d132910` below
 
-**Keep the present terrain solver and upright aircraft mounts for now. Verify the antenna gain assigned to each stock aircraft first.** At 46 MHz the whip and blade assigned to the two airframes differ by 7.46 dB at one end. A 30° tilt changes the modeled link by only 1.16 dB near the horizon. In a steep pass it can either help or hurt. A penalty based on the bank angle alone can give the wrong result.
+**One reciprocal path model serves every installation.** A prefab chooses the radio, feed position and antenna. Hardware supplies transmitter power, two net gains and the available directional data. Propagation computes what reaches the receiver. Electronics and channel occupancy decide what can be heard. The engine's delivery radius remains a separate ceiling. This follows ACRE2's separation of [antenna data](https://acre2.idi-systems.com/wiki/frameworks/adding-new-antenna) from [signal calculation](https://acre2.idi-systems.com/wiki/frameworks/custom-signal-processing). There is no table of range by radio, altitude or map in the propagation solver.
 
-See [current equipment](RADIO-HARDWARE.md), [moving ground returns](RADIO-EXPERIMENTS.md#moving-ground-reflection) and the [ACRE2 feature comparison](ACRE2-COMPARISON.md). No new hardware, traffic, client setting or receiver rule was introduced by this study.
+## Model contract
+
+| Owner | Inputs and output | What belongs elsewhere |
+| --- | --- | --- |
+| [Mount](../scripts/game/Radio/GRAY_VehicleComms.c) | Body or hull transform, local feed in cm and point velocity → world point and motion hint | A vehicle's public speaker stays at its acoustic source. |
+| [Radio and antenna](../scripts/game/Radio/GRAY_Antenna.c) | Set power in mW, matching unit, fitted antenna, channel in MHz → reference dBi per end and optional [vertical pattern](../scripts/game/Radio/GRAY_VerticalCut.c) | A net gain already includes the mount and feed. A generic length estimate is a fallback. |
+| [Terrain](../scripts/game/Radio/GRAY_RadioPath.c) | Endpoints, carrier, sampled relief and surface → spreading, ground loss, diffraction, clutter and signed clearance | One calculation for all devices. A ridge does not know which radio made the call. |
+| [Directional field](../scripts/game/Radio/GRAY_GroundRay.c) | Rays, surface, signed angles and normalized field → pair correction and coherent change in dB | A reflection is another path from the same transmitter. A different transmitter competes through [receiver power](../scripts/game/Radio/GRAY_RadioRival.c). |
+| [Receiver](../scripts/game/Radio/GRAY_RadioField.c) | Received dBm, external noise, own sensitivity, squelch, competing power and duplex → speech quality and capture | The audio chain cannot grant reception or change the propagation model. |
+
+The dry power budget in dB is `10 log10(P_mW) + G_t + G_r − L_free − L_ground − L_terrain − L_cover − L_pair`. `PAIR_LOSS` is an old reference already included in the ground result. `GRAY_FieldLink.Evaluate` removes it exactly once when installing the actual terminal gains. `L_pair` covers either direct elevation or the crossed-axis mismatch. The ground return reuses the same normalization and adds only its relative change. The receiver gain also applies to external noise. A directional null on the desired path does not suppress diffuse noise.
+
+### Where the numbers come from
+
+- **Physics and conventions.** Wavelength is `299.792458 / f_MHz` in metres. Geometry determines spreading, first-zone radius and phase. [ITU-R P.526](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I%21%21PDF-E.pdf#page=22) gives the single-edge approximation. Its `v = −0.78` boundary is about 0.552 first-zone radii. [Smooth-Earth clearance](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.526-16-202511-I%21%21PDF-E.pdf#page=18) uses the published 0.552 factor directly. The 0.60 full-clearance convention is the separate threshold for full angular response.
+- **Nominal environments.** Ground wave and reflection use the same relative permittivity and conductivity in S/m. Dry soil 15 / 0.005, sea 70 / 5, fresh water 80 / 0.01. Fully wet soil 20 / 0.01 is an endpoint of the weather approximation. The complex loss factor is approximately free-space impedance divided by 2π. These are representative material classes, subject to [frequency, moisture and salinity](https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.527-6-202109-I%21%21PDF-E.pdf#page=9).
+- **Hardware evidence.** Record the reference, band, orientation and whether a value is net gain, gain relative to another antenna or angular shape. Use an assembly curve or a scalar dBi rating in place of the length model. Carrying an antenna of a similar length alone does not establish its absolute gain.
+- **Explicit gameplay approximations.** The existing generic whip uses a 46 MHz reference, 5.8 dB reference loss, a cubic shortfall below a quarter wave and a softened frequency slope. The 2–10 m angle taper and 12 dB direct-to-diffuse split limit extreme close-range and axial effects. These are shared assumptions. Neither the field measurements below nor a preferred distance have been used to set new gain offsets. The inherited [canopy and rooftop heights](RADIO-EXPERIMENTS.md#canopy-height) also approximate what the density map cannot report. Their Everon survey may transfer poorly to taller cities or different forests. The same rules apply on every map.
+
+### Stock installation audit
+
+Coordinates are local **right, up, forward** in whole centimetres from the vehicle origin. Both horizontal fields zero preserve the upright height-only fallback. A surveyed point rotates with the hull. Point velocity includes `ω × r` about the mass centre. Remote reports retain the original wire format. The antenna axis stays vertical for pattern calculations. The point is a feed proxy and can differ from the electrical phase centre.
+
+| Equipped variants in the stock check | Count | Feed in cm | Evidence | Nominal gain per end at 46 MHz |
+| --- | ---: | --- | --- | ---: |
+| M998 | 3 | −101, 109, −257 | Visible assembly bounds | −6.12 dBi |
+| BRDM-2 | 2 | 105, 153, 99 | `v_antenna1` | 0 dBi |
+| BTR-70 | 2 | 67, 212, −112 | `v_antenna_01` | 0 dBi |
+| LAV-25 | 1 | −18, 252, −172 | Midpoint of the two turret whips at rest, fixed to hull | −5.80 dBi |
+| M923A1 command | 1 | −102, 396, 45 | `v_antenna_com` | −5.80 dBi |
+| Ural command | 2 | −114, 332, 88 | `v_antenna_01`, first whip shared by the two fitted sets | 0 dBi |
+| UH-1H | 2 | 1, 354, −861 | `v_reel_antene_01` | −7.14 dBi |
+| M1025, M997, M151A2 | 6 | Upright 260 | Unresolved | −5.80 dBi |
+| UAZ | 7 | Upright 260 | Unresolved | −5.80 dBi |
+| Mi-8 | 2 | Upright 260 | Unresolved | −14.60 dBi |
+
+Stock portables at the same channel gave PRC-68 −16.62 dBi, PRC-77 −13.39 dBi and R-148, R-107M and RF-10 long whip −6.88 dBi each. These are reproducible in-game gains. The RF-10 shape uses relative measurements. Rack 4 m is a 0 dBi reference. The other fitted gains include representative curves and generic whip estimates. A matched numerical readback establishes the calculation and correct prefab assignment. It cannot establish the absolute gain of the historical vehicle.
+
+### Applying a published pattern
+
+Only the existing **3.2 m centre-fed rack** selects the new signed elevation data. The [AS-1729 brochure](https://www.radiomanual.info/schemi/Surplus_Accessories/AS-1729_antenna_broch.pdf#page=1) supports the antenna family. The [Comrod VHF3088VM/CEF plots, p. 3](https://www.comrod.com/wp-content/uploads/VHF3088VM-CEF.pdf#page=3) supply representative 30, 60 and 88 MHz curves for a similar vehicle dipole. They do not certify a specific in-game installation. No Comrod device has been added. All other upright antennas retain the inexpensive short-dipole model.
+
+1. Average the two azimuth sides of each vertical plot **in power**, retaining above and below separately. Normalize to horizontal, bound at unity and take the square root for field amplitude. This keeps the gain ceiling safe for early rejection. Preserve actual extra lobes above horizon gain only after raising the ceiling and reviewing the server bound.
+2. Store one static table per antenna family. Each row has 33 samples at equal steps of `u = rise / (run + abs(rise))`, from straight down through horizontal to straight up. `Create` rejects incomplete rows, non-increasing frequencies, out-of-range fields or non-unit centres. Missing data use the analytic path. Resolve the frequency interval on a fit or retune, hold the endpoints and interpolate **amplitude** in angle and frequency. Motion costs at most four cell reads per evaluated end.
+3. For a straight path use `A_tx(+e) × A_rx(−e)`. With `s = 1 / (1 + 10^(12/10))`, the normalized direct power is `s + (1−s) × (A_tx × A_rx)²` before the near-field and clearance tapers. For the reflected path each end looks toward the bounce point. Combine complex fields before returning to power. For the fallback, `A(e) = cos(e)`. Flat whips and crossed pairs retain the existing polarization rules. Invalidate fitted returns on pattern changes and key the interfering-path cache by receiving pattern as well as the transmitting fit. This keeps a change of receiver from inheriting another installation's directional response.
+4. To add credible evidence, supply the new family curve in `GRAY_Antenna` and choose it by installed antenna code. Leave terrain, radios and voice unchanged. Recheck broadside gain, reversal, frequency interpolation, asymmetric lobes, fresh and cached rivals, direct and reflected legs, invalid inputs and moving-link cost.
+
+See [validation](RADIO-EXPERIMENTS.md#installed-antennas-and-clearance), [equipment](RADIO-HARDWARE.md) and the [ACRE2 comparison](ACRE2-COMPARISON.md). The following offline comparisons describe the earlier build. No new RF option, client privilege, background timer or network field was added.
 
 ## What a pilot should hear
 
@@ -38,7 +85,7 @@ Slider already applies a [short-dipole approximation](../scripts/game/Radio/GRAY
 
 **Angular shape test.** Replay 34,632 earlier scripted Workbench poses with the same horizon gain. Compare the [short dipole](https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electro-Optics/Book%3A_Electromagnetics_II_%28Ellingson%29/09%3A_Radiation/9.04%3A_Radiation_from_a_Hertzian_Dipole) with the normalized [half-wave shape](https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electro-Optics/Book%3A_Electromagnetics_II_%28Ellingson%29/09%3A_Radiation/9.07%3A_Far-Field_Radiation_from_a_Half-Wave_Dipole) of an [ideal quarter-wave monopole above a ground plane](https://www.antenna-theory.com/antennas/monopole.php). Changing one end moved the direct term by at most 0.85 dB. The airborne 95th percentile was 0.17 dB. Even changing both ends moved no sample across its recorded opening threshold. These correlated poses test sensitivity to shape only. They cannot rule out airframe shadowing or marginal cases.
 
-For this smooth reference, ten field-amplitude samples at 10° spacing from the horizon to overhead kept the two-end error below 0.10 dB over 9,001 angles. A small interpolated table is practical if we find real data. That spacing can miss narrow measured lobes. Verify the residual before choosing a grid.
+For this smooth reference, ten field-amplitude samples at 10° spacing from the horizon to overhead kept the two-end error below 0.10 dB over 9,001 angles. The later vehicle pattern uses signed elevation. Checking the residual on the published cuts matters because uniform angular spacing can miss narrow lobes.
 
 ## Aircraft tilt experiment
 
@@ -78,9 +125,9 @@ On the [Virginia measurements](https://its.ntia.gov/publications/download/91-282
 
 **Method and cost.** All five published NTIA examples matched within 0.005 dB. Profiles used nominal 10 m spacing with at most 128 intervals. The dense column allows 4,096. ITM uses point-to-point TLS 50/50/50, variability mode 12, climate 5, refractivity 301, relative permittivity 15 and conductivity 0.005 S/m. On the near-50 MHz group, median native CPU cost was 0.86 µs for a translation of the dry terrain solver and 3.49 µs for ITM, rising to 10.65 µs with dense profiles. Fifteen shuffled batches per option used 40 passes each and already-sampled heights. Both ran as local compiled code. This excludes Enforce overhead, terrain sampling and reflection tracking. Use [the Workbench test](RADIO-EXPERIMENTS.md#moving-ground-reflection) for in-engine cost.
 
-## Next decision
+## What remains open
 
-1. **Audit the airframes.** Match both ends at 46 MHz and 10 W, force identical antenna response in a private control, then vary just the installed profile. Compare outgoing and return links. Check feed position, equipment loss, directional term, ground return, opening margin, capture lead and delivery gaps separately.
-2. **Only add a pattern supported by evidence.** Prefer measured installed cuts. Start with elevation. Require azimuth data before adding hull shadows. Normalize once, use the correct incoming and departing directions on each leg, apply equally to rivals and verify overhead, reciprocal paths, blocked links and cached updates. Leave diffuse noise and the existing cross-polarization floor separate.
-3. **Test attitude only if it explains a repeatable problem.** Compare level and opposite turns on a weak link against a strong control and a close competitor. Include a remote aircraft outside body replication. A change tied to a packet interval is a failure. Require identical decisions across listeners with equivalent inputs. No extra world searches, user-selectable RF advantage or always-running timer.
-4. **Investigate elevated ground paths independently.** Look for held-out, vertically polarized, open high sites in the game band. Test the low-antenna ground term there before replacing a model or introducing a mode switch that can jump as a pilot climbs.
+- **Installation evidence.** Prioritize the unresolved Mi-8 and M1025 mounts, the UH-1H feed and the blade/whip gain difference. Require a documented in-band installed curve, its reference plane and its orientation before replacing a proxy. Check a real turret transform before changing the hull-fixed LAV midpoint. Leave crew acoustics independent of the aerial.
+- **Attitude.** Move the point with the hull. Leave RF tilt, heading and shadow off until measured azimuth and polarization data justify them. Test level flight and opposite turns on a weak link, a strong control and a close competitor. Include a remote aircraft and separate delivery gaps from changes in received power.
+- **Elevated paths.** Keep the analytical [clearance correction](RADIO-EXPERIMENTS.md#installed-antennas-and-clearance). Seek independent vertical-polarization profiles at game frequencies with documented heights, ERP and ground. Test the same equations on low and elevated links. Keep the NTIA point-to-point calculation available for comparison. No in-game ITM dependency or altitude-triggered switch.
+- **Acceptance.** A benchmark may expose a missing mechanism. It cannot supply a different rule for each data set. State the proposed mechanism, units, limits and symmetries first. Check it on untouched paths, include failures, and reject a change that needs a second correction to explain why it does not transfer.

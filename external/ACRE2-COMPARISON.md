@@ -143,6 +143,8 @@ Slider already combines a direct wave and an elevated ground return, and simulat
 
 The first [terrain and phase investigation](TERRAIN-REFLECTIONS.md) follows row 04. It compares the current path with a corrected ground return, additional surfaces and moving links near squelch. The comparison table still describes the pinned gameplay version. Other questions to revisit are directional antenna patterns (17), split frequencies and squelch tones (24–26), vehicle monitoring and sharing (52–55), speech through cover and AI hearing (59–60), and portable battery behavior (28). These are research questions, with no implied requirement to add equipment or alter stock controls.
 
+**28 December follow-up to rows 17 and 50.** [Installed antennas](ANTENNA-PATTERNS.md) adds hull-relative feed positions and point velocities on 13 of 28 equipped vehicle variants, plus a frequency-dependent signed vertical pattern for the 3.2 m rack. The direct path, ground return and competing carriers share this response. [ACRE2 antenna data][a-ant] still support more general patterns. Heading-dependent hull shadow and tilted-axis response remain open here. The pinned table above is unchanged.
+
 [a-ace]: https://github.com/IDI-Systems/acre2/tree/v2.14.0.1064/addons
 [a-ai]: https://github.com/IDI-Systems/acre2/blob/v2.14.0.1064/addons/sys_core/fnc_setRevealToAI.sqf
 [a-ant]: https://acre2.idi-systems.com/wiki/frameworks/adding-new-antenna
