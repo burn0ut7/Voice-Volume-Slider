@@ -2,6 +2,29 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### Installed gains and the live power budget
+
+**28 December 2026 · SliderDistance · Workbench solo.** The question was whether two radios with the same radiated power, directivity and geometry produce the same dry received level. The [model contract](ANTENNA-PATTERNS.md#model-contract) assigns antenna gain to the hardware and surface loss to the path. The old reference pair had contributed equal and opposite terms. Revision `89d24e3` removes both from the live calculation. The [distance readout and V16 convention](RADIO-PROPAGATION.md#distance) remain compatible. Tests checked the internal terms and readout. They did not write a V16 capture.
+
+**Power accounting.** Run 432 fixed links at four sites, 100 / 550 / 1,800 m spacing, transmitter heights 0.7 / 1.5 / 2.6 / 5 / 80 / 600 m and frequencies 30 / 38 / 46 / 54 / 68 / 76 MHz. Receiver height was 1.5 m over the first two distances and 10 m at 1,800 m. Each build passed 5,184 checks. These covered 1 mW through 1,000,000 mW and −40 through +10 dBi as arithmetic controls. Tenfold power added 10 dB. A 10 dB transmit gain increase offset a tenfold power reduction. Opposite terminal gains cancelled. Swapping the electronics while holding the RF inputs fixed preserved the dry power, without new terrain reads. A synthetic reflected field also agreed with the separate scattering equation. The largest analytic error on the combined build was below 0.000016 dB. The readout omits small steps and differed from the unrounded total by up to 0.344 dB.
+
+**Regression.** Compare `1bc3039` with the isolated change. The recorded link, 585 mounted-path, 3,072 synthetic and 2,711 archive results differed by at most 0.0001 dB at export precision. Clearance decisions were unchanged. On the combined branch the 432-link export and stock inventory matched the isolated change byte for byte. All 20,420 geometry checks and 24 aircraft pairs passed again. Eight detached stock portables passed 128 dial and pattern checks. A temporary table on each test object exercised the same interference lookup after an antenna change, laying the whip flat and restoring the issued fit. No extra equipment or new portable pattern ships.
+
+**Combined receiver timing.** Repeat the [scheduled receiver test](#installed-antennas-and-clearance) on the combined branch. Exclude an earlier interrupted repeat where the test handset became unavailable. The complete run alternated the two arms four times per case, 48 runs of 640 steps each. Each entry is the median elapsed script time per 25 ms receiver update, in milliseconds. Compare the two columns within a row. Differences between Workbench sessions can include other machine load.
+
+| Active links and motion | Generic whip | Directional table |
+| --- | ---: | ---: |
+| 1 fast | 0.040 | 0.037 |
+| 8 fast | 0.166 | 0.180 |
+| 16 fast | 0.303 | 0.347 |
+| 48 fast | 0.696 | 0.738 |
+| 48 stationary | 0.259 | 0.261 |
+| 48 near ground, 4 m/s | 0.463 | 0.477 |
+
+No links went missing after warmup. The largest recorded step was 2 ms on a 1 ms clock. At most three surveys ran per step. The oldest survey reached 675 ms while positions continued to advance. These numbers exclude player traffic, audio decoding, the mixer and rendering.
+
+**Fresh reflection check.** In a separate 33,280-step replay, the scheduler protected the regular rotation on 488 expired priority requests. Seventy got a regular survey on that step. For the remaining 418, recompute only the reflection at the same predicted point. The strongest signal changed 23 times and eight of those comparisons had positive modeled clarity on at least one side. The largest new lead was under 0.312 dB, below the 2 dB hold. There were zero raw squelch reversals. One comparison crossed the buried-speech cutoff in the seven-link flypast with the generic whip. The maximum absolute clarity change was 0.034 on the 0–1 scale. This bounds the observed approximation in these cases. Audibility in real multiplayer traffic remains open.
+
 ### Installed antennas and clearance
 
 **28 December 2026 · SliderDistance · Workbench solo.** [Model, source data, mount coordinates and limitations](ANTENNA-PATTERNS.md#model-contract). The implementation uses geometry and installed antenna data. The altitude-dependent and archive-specific candidates below were excluded. The two Workbench runs used a shared development checkout first, then a separate copy of radio revision `1bc3039` without the parallel uncommitted phone and handheld edits. Tests stayed outside the addon.
