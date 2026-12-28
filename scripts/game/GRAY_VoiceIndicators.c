@@ -108,18 +108,22 @@ modded class SCR_VonDisplay
 {
 	protected Gray_VoiceSlider m_GRAYListenerMix;
 	protected float m_GRAYNextRowCheck;
-	protected int m_GRAYTransmitChannel = -1;
+	protected string m_GRAYTransmitName;
 
-	// Stock caches the transmitter and kHz. Two different memories can share both.
+	// A rename or preset change can leave both the transmitter and kHz unchanged.
 	override void OnCapture(BaseTransceiver transmitter)
 	{
-		int memory = -1;
+		string presetName;
 		GRAY_PresetRadioComponent presets = GRAY_PresetRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(transmitter));
 		if (presets)
-			memory = presets.LiveChannel(transmitter.GetFrequency());
-		if (memory != m_GRAYTransmitChannel)
 		{
-			m_GRAYTransmitChannel = memory;
+			int memory = presets.LiveChannel(transmitter.GetFrequency());
+			if (memory >= 0)
+				presetName = presets.ChannelName(memory);
+		}
+		if (presetName != m_GRAYTransmitName)
+		{
+			m_GRAYTransmitName = presetName;
 			if (m_OutTransmission)
 				m_OutTransmission.m_bForceUpdate = true;
 		}
@@ -205,9 +209,9 @@ modded class SCR_VonDisplay
 		}
 		if (!shown || data.m_bIsAdditional || !data.m_Widgets)
 			return shown;
-		if (!IsReceiving && data == m_OutTransmission && m_GRAYTransmitChannel >= 0 && data.m_Widgets.m_wFrequency)
+		if (!IsReceiving && data == m_OutTransmission && !m_GRAYTransmitName.IsEmpty() && data.m_Widgets.m_wFrequency)
 		{
-			data.m_Widgets.m_wFrequency.SetText("Channel " + (m_GRAYTransmitChannel + 1).ToString());
+			data.m_Widgets.m_wFrequency.SetText(m_GRAYTransmitName);
 			return shown;
 		}
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioTransceiver);
