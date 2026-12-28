@@ -1076,7 +1076,10 @@ class GRAY_RadioDiagnostics
 			if (first == m_Path.Segments)
 				return;
 		}
-		points[1] = m_Path.Point(first);
+		if (site && mode != 3)
+			points[1] = m_Path.ClosestPoint();
+		else
+			points[1] = m_Path.Point(first);
 		Marker(points[1], GRAY_RadioPlot.GOLD);
 		int count = 2;
 		if (second && second != first)

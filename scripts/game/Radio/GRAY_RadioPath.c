@@ -95,8 +95,10 @@ class GRAY_RadioPath
 	protected float m_fMainEdge;
 	protected float m_fTxEdge;
 	protected float m_fRxEdge;
-	// The actual terrain point closest to the first Fresnel zone, including curvature.
+	// Blocked paths use the sampled ridge for the side-edge search. On
+	// clear paths the tightest clearance may be between samples.
 	int Crest;
+	float Closest;
 	int SiteTxHorizon;
 	int SiteRxHorizon;
 	// Centre of the edge weights, in samples. Zero when the side paths are unused.
@@ -399,7 +401,9 @@ class GRAY_RadioPath
 	{
 		if (!UseSite || Crest <= 0)
 			return 0;
-		return Source[1] + (Listener[1] - Source[1]) / Segments * Crest - Level(Crest);
+		int i = Math.Min(Math.Floor(Closest), Segments - 1);
+		float surface = Math.Lerp(Level(i), Level(i + 1), Closest - i);
+		return Math.Lerp(Source[1], Listener[1], Closest / Segments) - surface;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -456,7 +460,7 @@ class GRAY_RadioPath
 	{
 		if (!UseSite || !Crest)
 			return EmptySite();
-		string values = string.Format(",%1,%2,%3,", SiteGap(), SiteRatio(), Crest * Step);
+		string values = string.Format(",%1,%2,%3,", SiteGap(), SiteRatio(), Closest * Step);
 		if (Split > 0)
 			values += (Split * Step).ToString();
 		values += string.Format(",%1,%2,", TxSite, RxSite);
@@ -467,6 +471,29 @@ class GRAY_RadioPath
 		return values + ",,";
 	}
 #endif
+
+	//------------------------------------------------------------------------------------------------
+	// On a straight terrain segment, extend the clearance line to the
+	// terminals. Its gap at path fraction t is a(1-t)+bt. Dividing by
+	// sqrt(t(1-t)), the minimum occurs at a/(a+b) and squares to 4ab.
+	// Keep it only inside this cell. The terrain samples include curvature.
+	protected float ClearCell(int start, float best)
+	{
+		float first = Level(start);
+		float slope = Level(start + 1) - first;
+		float a = Source[1] - first + start * slope;
+		float b = Listener[1] - first - (Segments - start) * slope;
+		if (a <= 0 || b <= 0)
+			return best;
+		float cell = Segments * a / (a + b);
+		if (cell <= start || cell >= start + 1)
+			return best;
+		float score = 4 * a * b / (Segments * Segments);
+		if (score >= best)
+			return best;
+		Closest = cell;
+		return score;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	// Fit the Site surface, horizons and strongest Fresnel obstruction in one pass.
@@ -483,6 +510,7 @@ class GRAY_RadioPath
 		RxClear = rx - last;
 		m_fSiteBull = 0;
 		Crest = 0;
+		Closest = 0;
 		SiteTxHorizon = Segments;
 		SiteRxHorizon = 0;
 		Split = 0;
@@ -547,6 +575,7 @@ class GRAY_RadioPath
 				Crest = i;
 			}
 		}
+		Closest = Crest;
 		float n = Segments;
 		v1 = 2 * v1 + first + last;
 		v2 = 6 * v2 + first + last * (3 * n - 1);
@@ -562,6 +591,15 @@ class GRAY_RadioPath
 		}
 		else
 		{
+			// The most asymmetric link can put the minimum inside the
+			// unsampled first or last interval. Also refine both sides of
+			// the measured minimum. No extra terrain reads or profile scan.
+			miss = ClearCell(0, miss);
+			miss = ClearCell(Segments - 1, miss);
+			if (Crest > 1)
+				miss = ClearCell(Crest - 1, miss);
+			if (Crest < Segments - 1)
+				miss = ClearCell(Crest, miss);
 			m_fSiteBull = -Math.Sqrt(2 * n * miss / Step);
 			m_fMainEdge = m_fSiteBull;
 		}
@@ -927,9 +965,13 @@ class GRAY_RadioPath
 		}
 		TxSite = txClear;
 		RxSite = rxClear;
-		float t = Math.Clamp(txClear / (txClear + rxClear), 1.0 / Segments, 1 - 1.0 / Segments);
-		float height = txClear * (1 - t) + rxClear * t;
-		float edge = Math.Sqrt(2.0 / (Wavelength * span * t * (1 - t)));
+		// The smooth reference is continuous. With t = tx / (tx + rx),
+		// t(1-t) and the gap at t are symmetric even on steep links.
+		float sum = txClear + rxClear;
+		float product = txClear * rxClear / sum;
+		float shape = product / sum;
+		float height = 2 * product;
+		float edge = Math.Sqrt(2.0 / (Wavelength * span * shape));
 		SmoothKnife = BullingtonLoss(-height * edge);
 		// Height does not cure a short whip, so its loss stays on any site.
 		float near = GRAY_RadioHardware.PAIR_LOSS;
@@ -939,9 +981,9 @@ class GRAY_RadioPath
 		{
 			// Smooth Earth's extra loss for low antennas, P.526 eq. 14 and 17b. It fades out as
 			// the path clears the ground, eq. 21.
-			height -= span * span * t * (1 - t) / (2 * m_fBend * EARTH);
+			height -= span * span * shape / (2 * m_fBend * EARTH);
 			float curve = 5.65 * Math.Pow(2.188 * Math.Pow(mhz, 0.33333) * Math.Pow(m_fBend * EARTH * 0.001, -0.66667) * span * 0.001, 1.425);
-			curve *= Math.Clamp(1 - height / (0.552 * Math.Sqrt(t * (1 - t) * span * Wavelength)), 0, 1);
+			curve *= Math.Clamp(1 - height / (0.552 * Math.Sqrt(shape * span * Wavelength)), 0, 1);
 			// The terrain edges already hold the bulge's share of it.
 			float bent = BullingtonLoss(-height * edge);
 			SiteGround = Math.Max(SiteGround + curve - bent + SmoothKnife, Math.Min(SiteGround, near));
@@ -1098,6 +1140,16 @@ class GRAY_RadioPath
 		point[1] = Ground[index];
 		return point;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	// Position the debug marker at the same interpolated point as the path.
+#ifdef ENABLE_DIAG
+	vector ClosestPoint()
+	{
+		int i = Math.Min(Math.Floor(Closest), Segments - 1);
+		return vector.Lerp(Point(i), Point(i + 1), Closest - i);
+	}
+#endif
 
 	//------------------------------------------------------------------------------------------------
 	// TX and RX are absolute antenna elevations. Horizons use the steepest

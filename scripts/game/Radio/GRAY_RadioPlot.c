@@ -1121,7 +1121,7 @@ class GRAY_RadioPlot
 		Text(66, 237, "Fresnel zone", BLUE, 14);
 		if (site && path.Crest)
 		{
-			Flag(ground, path.Crest, GOLD);
+			Flag(ground, path.Closest, GOLD);
 			Text(168, 237, "Crest", GOLD, 14);
 			if (path.Split > 0 && path.SplitShare > 0)
 			{
@@ -1148,10 +1148,13 @@ class GRAY_RadioPlot
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Flag(LineDrawCommand ground, int index, int color)
+	protected void Flag(LineDrawCommand ground, float index, int color)
 	{
-		float x = ground.m_Vertices[index * 2];
-		float y = ground.m_Vertices[index * 2 + 1];
+		int cell = Math.Min(Math.Floor(index), ground.m_Vertices.Count() / 2 - 2);
+		float offset = index - cell;
+		int i = 2 * cell;
+		float x = Math.Lerp(ground.m_Vertices[i], ground.m_Vertices[i + 2], offset);
+		float y = Math.Lerp(ground.m_Vertices[i + 1], ground.m_Vertices[i + 3], offset);
 		Box(x - 1, y, 2, 230 - y, color);
 		Box(x - 4, y - 4, 8, 8, color);
 	}
@@ -1201,7 +1204,7 @@ class GRAY_RadioPlot
 				if (path.Split > 0)
 					split = Math.Round(path.Split * path.Step).ToString() + " m";
 				Text(18, 398, "Crest from TX", MUTED);
-				Text(144, 398, Math.Round(path.Crest * path.Step).ToString() + " m");
+				Text(144, 398, Math.Round(path.Closest * path.Step).ToString() + " m");
 				Text(285, 398, "Mean split", MUTED);
 				Text(415, 398, split);
 				Text(18, 422, "Fit TX / RX", MUTED);
