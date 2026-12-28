@@ -186,6 +186,34 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 		// The case hides an empty connector in a straight-on view. Never offer a hit on the grille.
 		vector turn = m_Panel.Rotation();
 		m_Antenna.Enabled = (installed && turn[1] >= -12) || (turn[1] >= 21 && Math.AbsFloat(turn[0]) < 52);
+		// Switch from the sides of the dials to their caps as the top comes into view.
+		if (m_Panel.View() == 2)
+		{
+			m_Volume.View = 2;
+			m_Volume.Center = "0.02208 0.2163 0.00365";
+			m_Volume.Down = "0 0 0.0066";
+			m_Volume.Radius = 1;
+			m_Selector.View = 2;
+			m_Selector.Center = "-0.00016 0.2158 0.00003";
+			m_Selector.Down = "0 0 0.00805";
+			m_Selector.Radius = 1;
+			m_Antenna.Center = "0.01528 0.210 -0.00822";
+			if (installed)
+				m_Antenna.Center = "0.01528 0.231 -0.00822";
+			m_Antenna.Right = "-0.0059 0 0";
+			m_Antenna.Down = "0 0 0.0059";
+			m_Antenna.Radius = 1;
+			return;
+		}
+		m_Volume.View = 0;
+		m_Volume.Center = "0.02208 0.211 0.01025";
+		m_Volume.Down = "0 -0.0053 0";
+		m_Volume.Radius = 0.65;
+		m_Selector.View = 0;
+		m_Selector.Center = "-0.00016 0.2101 0.00808";
+		m_Selector.Down = "0 -0.0057 0";
+		m_Selector.Radius = 0.72;
+		m_Antenna.Radius = 0.28;
 		float yaw = turn[0] * Math.DEG2RAD;
 		m_Antenna.Right = Vector(-0.0059 * Math.Cos(yaw), 0, -0.0059 * Math.Sin(yaw));
 		if (installed)
@@ -222,6 +250,7 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 	//------------------------------------------------------------------------------------------------
 	override protected void BuildPanel(GRAY_RadioPanel panel)
 	{
+		panel.SetDeck(68);
 		GRAY_PanelControl mode = Key(panel, GRAY_E148Key.MODE, "0.0161 0.11772 0.01955", "i_key_mode");
 		Key(panel, GRAY_E148Key.GROUP, "0 0.11772 0.01955", "i_key_group");
 		GRAY_PanelControl back = Key(panel, GRAY_E148Key.ESC, "-0.0161 0.11772 0.01955", "i_key_escape");
@@ -229,6 +258,8 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 		GRAY_PanelControl up = Key(panel, GRAY_E148Key.UP, "0 0.10945 0.01955", "i_key_up");
 		Key(panel, GRAY_E148Key.ENTER, "-0.0161 0.10945 0.01955", "i_key_enter");
 		GRAY_PanelControl alt = panel.Add(GRAY_E148Key.ALT, GRAY_EPanelPart.KEY, "0.0176 0.09998 0.01955", "-0.00445 0 0", "0 -0.00445 0", 1, 0, "i_key_alt", 0.00078);
+		up.Opposite = down;
+		down.Opposite = up;
 		up.Repeat = true;
 		down.Repeat = true;
 		panel.Navigation(mode, back, alt);
@@ -247,19 +278,19 @@ class GRAY_PRC148Component : GRAY_PresetRadioComponent
 	//------------------------------------------------------------------------------------------------
 	override vector SecondaryView()
 	{
-		if (!HasAntenna())
-			return "0 41 0";
 		return "-56 0 0";
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override int PanelView(vector turn)
 	{
+		if (turn[1] >= 40 && Math.AbsFloat(turn[0]) <= 58)
+			return 2;
 		if (turn[0] < -38 && turn[0] > -130)
 			return 1;
 		if (Math.AbsFloat(turn[0]) <= 58)
 			return 0;
-		return 2;
+		return 3;
 	}
 
 	//------------------------------------------------------------------------------------------------

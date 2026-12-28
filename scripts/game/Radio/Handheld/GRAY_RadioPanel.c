@@ -16,7 +16,7 @@ class GRAY_RadioPanel
 		"MouseLeft",
 		"MouseRight",
 		"MouseMiddle",
-		"MouseWheel"
+		"GRAY_PanelWheel"
 	};
 
 	protected ref array<ref GRAY_PanelControl> m_aParts = {};
@@ -47,9 +47,11 @@ class GRAY_RadioPanel
 	protected int m_iHalf = 1;
 	protected float m_fDeck;
 	protected vector m_TargetTurn;
+	protected vector m_EasedTurn;
 	protected vector m_Turn;
 	protected vector m_StartTurn;
 	protected vector m_Drag;
+	protected float m_fGestureTime;
 	protected bool m_bTurning;
 
 
@@ -87,12 +89,14 @@ class GRAY_RadioPanel
 				Release(true);
 				m_StartTurn = m_TargetTurn;
 				m_Drag = vector.Zero;
+				m_fGestureTime = 0;
 			}
+			m_fGestureTime += dt;
 			m_Drag += delta;
 			m_TargetTurn[0] = Math.Clamp(m_StartTurn[0] - m_Drag[0], -180, 180);
 			m_TargetTurn[1] = Math.Clamp(m_StartTurn[1] + m_Drag[1], -36, Math.Max(52, m_fDeck));
 		}
-		else if (m_bTurning && m_Drag.LengthSq() < 4)
+		else if (m_bTurning && m_fGestureTime <= 0.3 && m_Drag.LengthSq() < 25)
 		{
 			if (m_fDeck > 0 && vector.DistanceSq(m_StartTurn, m_Device.SecondaryView()) < 4)
 				m_TargetTurn = Vector(0, m_fDeck, 0);
@@ -102,10 +106,13 @@ class GRAY_RadioPanel
 				m_TargetTurn = m_Device.SecondaryView();
 		}
 		m_bTurning = held;
-		float halfLife = 0.063;
+		// Ease into preset turns as well as out of them. Keep direct drag responsive.
+		float response = 1 - Math.Pow(0.5, dt / 0.035);
 		if (held)
-			halfLife = 0.035;
-		m_Turn = vector.Lerp(m_Turn, m_TargetTurn, 1 - Math.Pow(0.5, dt / halfLife));
+			m_EasedTurn = m_TargetTurn;
+		else
+			m_EasedTurn = vector.Lerp(m_EasedTurn, m_TargetTurn, response);
+		m_Turn = vector.Lerp(m_Turn, m_EasedTurn, response);
 		if (vector.DistanceSq(m_Turn, m_TargetTurn) < 0.001)
 			m_Turn = m_TargetTurn;
 		m_iView = m_Device.PanelView(m_Turn);
@@ -205,6 +212,7 @@ class GRAY_RadioPanel
 		m_Canvas = null;
 		m_iView = 0;
 		m_Turn = vector.Zero;
+		m_EasedTurn = vector.Zero;
 		m_TargetTurn = vector.Zero;
 		m_bTurning = false;
 		m_Focus = null;
@@ -548,6 +556,28 @@ class GRAY_RadioPanel
 				Shortcut(keys.BackKey);
 		}
 
+		// A reverse click releases a held key, including PTT. A held dial can
+		// still be stepped without also advancing on the eventual left release.
+		if (m_Captured && (pressed & 2) && m_Captured.Kind != GRAY_EPanelPart.KNOB)
+		{
+			Release(true);
+			return;
+		}
+		if (m_Focus && m_Focus.Kind == GRAY_EPanelPart.KNOB && (wheel != 0 || (pressed & 2)) && (!m_Captured || m_Captured == m_Focus))
+		{
+			int step = -1;
+			if (wheel > 0 && !(pressed & 2))
+				step = 1;
+			if (m_Captured)
+			{
+				m_bStepped = true;
+				m_Anchor = m_Cursor - m_Captured.Pixel;
+				if (!(buttons & 1))
+					Release(true);
+			}
+			m_Focus.Target.PanelEvent(m_Focus.Id, GRAY_EPanelEvent.TURN, vector.Zero, step);
+			return;
+		}
 		if (pressed & 1)
 			Press();
 		else if (buttons & 1)
@@ -557,6 +587,12 @@ class GRAY_RadioPanel
 
 		if (!m_Focus || !m_Focus.Visible || !m_Focus.Enabled || m_Captured)
 			return;
+		if (m_Focus.Kind == GRAY_EPanelPart.KEY)
+		{
+			if (pressed & 2)
+				Shortcut(m_Focus.Opposite);
+			return;
+		}
 		int turn;
 		if (wheel > 0 || (pressed & 512))
 			turn = 1;
@@ -566,6 +602,8 @@ class GRAY_RadioPanel
 			return;
 		if (m_Focus.Kind == GRAY_EPanelPart.ROCKER)
 		{
+			if (pressed & 2)
+				turn = -m_Focus.Direction(m_Focus.Coordinates(m_Cursor));
 			vector uv = "0.5 0.5 0" + m_Focus.Axis * (0.25 * turn);
 			m_Focus.Press(true, turn);
 			m_Focus.Target.PanelEvent(m_Focus.Id, GRAY_EPanelEvent.PRESS, uv, turn);
@@ -692,7 +730,7 @@ class GRAY_RadioPanel
 			Point(vector.Zero);
 		}
 		else
-			Process(buttons, vector.Zero, input.GetActionValue("MouseWheel"), dt, pad);
+			Process(buttons, vector.Zero, input.GetActionValue("GRAY_PanelWheel"), dt, pad);
 
 		m_Canvas.SetVisible(true);
 		Draw();

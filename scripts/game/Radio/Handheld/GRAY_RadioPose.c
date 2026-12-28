@@ -82,6 +82,8 @@ class GRAY_RadioPose
 	protected vector m_Turn;
 	protected float m_fRoll;
 	protected bool m_bAnchored;
+	protected bool m_bReturning;
+	protected float m_fSettle;
 	protected bool m_bRemote;
 	protected vector m_Bearing;
 	protected vector m_GripAngles;
@@ -123,6 +125,8 @@ class GRAY_RadioPose
 			m_Hand.Clear(m_Body, anim);
 		}
 		m_bAnchored = false;
+		m_bReturning = false;
+		m_fSettle = 0;
 		m_fBlend = 0;
 	}
 
@@ -177,40 +181,64 @@ class GRAY_RadioPose
 		{
 			m_Body.GetWorldTransform(model);
 			m_Body.GetWorld().GetCurrentCamera(camera);
+			// Subtract the origins before rotating to keep precision on large terrains.
+			camera[3] = camera[3] - model[3];
+			model[3] = vector.Zero;
 			Math3D.MatrixInvMultiply4(model, camera, view);
 		}
 
 		// Keep a body-space target while the head looks away. In third person use the character's
 		// eye position for the grip, never the external camera position.
 		vector head[4], eye[4];
-		if (anim.GetBoneMatrix(m_Head, head) && (m_bRemote || vector.DistanceSq(head[3], view[3]) > 0.09))
+		if (anim.GetBoneMatrix(m_Head, head))
 		{
 			Math3D.AnglesToMatrix("180 0 0", eye);
-			eye[3] = "0 0.028 -0.071";
-			Math3D.MatrixMultiply4(head, eye, view);
+			eye[3] = "0 0.03 -0.07";
+			vector localEye[4];
+			Math3D.MatrixMultiply4(head, eye, localEye);
+			if (m_bRemote || vector.DistanceSq(head[3], view[3]) > 0.09)
+				Math3D.MatrixCopy(localEye, view);
+			else
+			{
+				// Use the stock first-person head offset directly in model space. A round
+				// trip through world coordinates quantizes small idle movements.
+				float separation = vector.Distance(localEye[3], view[3]);
+				float blend = Math.Clamp((separation - 0.01) / 0.02, 0, 1);
+				view[3] = vector.Lerp(localEye[3], view[3], blend);
+			}
 		}
 
-		// Lock only the direction for this raise. Stance changes still move the grip with
-		// the player, while turning the head can bring any key under the sight.
-		if (m_bRemote && raised)
-		{
-			Math3D.AnglesToMatrix(m_Bearing, m_View);
-			view[0] = m_View[0];
-			view[1] = m_View[1];
-			view[2] = m_View[2];
-		}
-		else if (raised && !m_bAnchored)
+		// Allow the initial inspection animation to settle, then leave the sight free
+		// to move across the keys. Keep this reference until the arm is fully down.
+		if (!m_bAnchored)
 			Math3D.MatrixCopy(view, m_View);
-		else
+		if (m_bRemote && raised)
+			Math3D.AnglesToMatrix(m_Bearing, m_View);
+		else if (raised && m_fSettle < 0.10)
 		{
-			view[0] = m_View[0];
-			view[1] = m_View[1];
-			view[2] = m_View[2];
+			float follow = 1 - Math.Pow(0.5, dt / 0.028);
+			m_View[2] = vector.Lerp(m_View[2], view[2], follow).Normalized();
+			m_View[0] = (view[1] * m_View[2]).Normalized();
+			m_View[1] = m_View[2] * m_View[0];
+			m_fSettle += dt;
 		}
-		m_bAnchored = raised;
 
-		// Beyond the wrist's travel, roll the case in the fingers instead of twisting the arm.
-		if (raised)
+		// Dampen sub-centimetre head noise without trailing a crouch or a lean.
+		float distance = vector.Distance(view[3], m_View[3]);
+		float response = Math.Max(1 - Math.Pow(0.5, dt / 0.012), Math.Min(1, distance / 0.009));
+		m_View[3] = vector.Lerp(m_View[3], view[3], response);
+		Math3D.MatrixCopy(m_View, view);
+		m_bAnchored = true;
+
+		// A quick re-raise starts with the wrist still turned from the previous view.
+		if (!raised)
+			m_bReturning = true;
+		else if (m_bReturning)
+		{
+			m_Turn = vector.Lerp(m_Turn, turn, 1 - Math.Pow(0.5, dt / 0.042));
+			m_bReturning = vector.DistanceSq(m_Turn, turn) > 0.01;
+		}
+		else
 			m_Turn = turn;
 		float wrist = Math.Clamp(m_Turn[0], -58, 56);
 		float excess = m_Turn[0] - wrist;

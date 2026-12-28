@@ -29,8 +29,8 @@ For a future removable mount, resolve the player's station, the bay, the install
 ## Aiming and operating a panel
 
 - Hold the normal inspection action (**R** by default). The mouse and right stick retain native free look. Bring a control under the fixed center dot to see a faint outline. Left click, Return or Xbox A activates it. The [input bindings](../configs/System/chimeraInputCommon.conf) require no separate look or point action.
-- Use the keyboard arrows or D-pad to step focus between physical controls. The next free-look movement restores center aiming. With a knob focused, scroll or use Xbox A to step forward and X to step back. Both bumpers retain their native bindings. D-pad navigation visits both halves of a rocker.
-- Hold middle mouse, V or Xbox LT and move the mouse or right stick to turn and tilt the handset. The panel samples relative motion for this gesture, cancels any held control and hides the dot during rotation. On the PRC-152, a tap cycles front, side and top. The PRC-148 shows its side or, with the whip removed, its empty socket.
+- Use the keyboard arrows or D-pad to step focus between physical controls. The next free-look movement restores center aiming. Over a knob, left-click or scroll up to advance and right-click or scroll down to reverse. Xbox A advances and X reverses. Right-click releases a held key or operates the opposite arrow or rocker half. Both bumpers retain their native bindings. D-pad navigation visits both halves of a rocker.
+- Hold middle mouse, V or Xbox LT and move the mouse or right stick to turn and tilt the handset. The panel samples relative motion for this gesture, cancels any held control and hides the dot during rotation. On both radios, tap the same control while inspecting to cycle from front to side to top and back. The top view exposes the knob caps and antenna fitting.
 - The [PRC-148 panel](../scripts/game/Radio/Handheld/GRAY_PRC148Component.c) registers keys, knobs and an antenna fitting. Its LCD is **read-only**. The selected row and edit cursor come from the radio menu. The glass has no hover, click, scroll or drag target.
 
 ## Building a panel

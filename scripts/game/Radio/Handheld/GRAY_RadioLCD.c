@@ -78,6 +78,7 @@ class GRAY_RadioSurface
 class GRAY_RadioLCD : GRAY_RadioSurface
 {
 	protected string m_sLastFrame;
+	protected float m_fGlassWidth;
 	protected int m_iInk;
 	protected static const int INK[5] = {0xFF19211A, 0xFF0A120A, 0xFF020502, 0xFF010201, 0xFF000000};
 	protected static const int GLOW[5] = {0xFF324725, 0xFF527B37, 0xFF79AE4A, 0xFF91CE5A, 0xFFB2E97C};
@@ -287,7 +288,18 @@ class GRAY_RadioLCD : GRAY_RadioSurface
 	//------------------------------------------------------------------------------------------------
 	protected bool Start(string frame, bool lit, int brightness, int contrast)
 	{
-		if (m_sLastFrame == frame || !m_Glass)
+		if (!m_Glass)
+			return false;
+
+		// The material uses physical texels. FrameSlot sizes are workspace units.
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		float width = workspace.DPIUnscale(m_fWidth);
+		if (width != m_fGlassWidth)
+		{
+			m_fGlassWidth = width;
+			FrameSlot.SetSize(m_Glass, width, workspace.DPIUnscale(m_fHeight));
+		}
+		else if (m_sLastFrame == frame)
 			return false;
 		m_sLastFrame = frame;
 		m_Ink = null;

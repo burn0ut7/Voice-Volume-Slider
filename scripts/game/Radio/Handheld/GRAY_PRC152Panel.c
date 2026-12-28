@@ -29,6 +29,8 @@ class GRAY_PRC152RadioComponent : GRAY_PRC152Component
 		Key(panel, GRAY_E152Key.ZERO, "0.0174 0.0952 0.02101", "i_key_0");
 		GRAY_PanelControl left = Key(panel, GRAY_E152Key.LEFT, "0.0058 0.0952 0.02101", "i_key_left");
 		GRAY_PanelControl right = Key(panel, GRAY_E152Key.RIGHT, "-0.0058 0.0952 0.02101", "i_key_right");
+		left.Opposite = right;
+		right.Opposite = left;
 		left.Repeat = true;
 		right.Repeat = true;
 		panel.Navigation(enter, clear, light);

@@ -26,6 +26,7 @@ class GRAY_PanelControl
 	int View;
 	bool Enabled = true;
 	bool Repeat;
+	GRAY_PanelControl Opposite;
 	// Local screen direction of a rocker's positive half or a handle's stroke.
 	vector Axis = "0 -1 0";
 	protected vector m_Stroke;
