@@ -10,6 +10,16 @@ class GRAY_ASIPFace
 	static const float BREAKER_DEG = 15.47;
 	static const float LOCAL_DEG = 20.05;
 
+	static void Cap(IEntity owner, int key, bool down)
+	{
+		if (key < 0 || key > GRAY_EASIPKey.BATT)
+			return;
+		vector delta;
+		if (down)
+			delta[2] = 0.00105;
+		Joint(owner, "i_key_" + KEY[key], vector.Zero, delta);
+	}
+
 	static float DetentAngle(int fn)
 	{
 		return ANGLE[Math.ClampInt(fn, GRAY_EASIPFunction.STBY, GRAY_EASIPFunction.OFF)];
@@ -49,6 +59,7 @@ class GRAY_ASIPFace
 	protected bool m_bAttached;
 	protected bool m_bBent;
 	protected int m_iLastFunction = -1;
+	protected bool m_bLastLift;
 
 	void Build(GRAY_RadioPanel panel, bool rack, bool physical = false)
 	{
@@ -62,6 +73,7 @@ class GRAY_ASIPFace
 			vector at = Vector(0.01471 - 0.01144 * column, -0.00042 - 0.0076 * row, 0.01329);
 			GRAY_PanelControl part = panel.Add(id, GRAY_EPanelPart.KEY, at, "-0.00486 0 0", "0 -0.0029 0", 0.19, 0, "i_key_" + KEY[id], 0.00105);
 			part.Solid = GRAY_ASIPSkins.Key(Vector(at[0], at[1], 0.0113));
+			part.FollowJoint = physical;
 			if (id == GRAY_EASIPKey.MENU)
 				menu = part;
 			else if (id == GRAY_EASIPKey.FREQ)
@@ -74,6 +86,7 @@ class GRAY_ASIPFace
 		m_Selector.RiggedShape(GRAY_ASIPSkins.Selector("0.04128 -0.0192 0.002"), "180 0 0");
 		m_Selector.MechanicalStops = true;
 		m_Selector.FollowJoint = physical;
+		m_Selector.SpringLoaded = true;
 		if (!rack)
 		{
 			m_Socket = panel.Add(GRAY_EASIPKey.SOCKET, GRAY_EPanelPart.FITTING, "0.04601 0.01462 0.02125", "-0.008 0 0", "0 -0.008 0", 1);
@@ -86,10 +99,15 @@ class GRAY_ASIPFace
 		if (!console || !m_Selector)
 			return;
 		int fn = console.Function();
-		if (fn != m_iLastFunction && fn >= 0 && fn < 9)
+		bool lifted = (console.Controls() & GRAY_ASIPSet.LIFTED) != 0;
+		if (!m_Selector.FollowJoint && (fn != m_iLastFunction || lifted != m_bLastLift) && fn >= 0 && fn < 9)
 		{
-			m_Selector.SetAngle(DetentAngle(fn));
+			float depth;
+			if (lifted)
+				depth = 1;
+			m_Selector.SetStroke(Vector(0, 0, -GRAY_ASIPSet.PULL_METRES), depth, DetentAngle(fn));
 			m_iLastFunction = fn;
+			m_bLastLift = lifted;
 		}
 		if (!m_Socket)
 			return;
@@ -115,6 +133,10 @@ class GRAY_ASIPFace
 			return;
 		if (id == GRAY_EASIPKey.SELECTOR)
 		{
+			if (phase == GRAY_EPanelEvent.PULL)
+				console.Request(GRAY_EASIPKey.LIFT, 1);
+			else if (phase == GRAY_EPanelEvent.RELEASE)
+				console.Request(GRAY_EASIPKey.LIFT, 0);
 			if (phase != GRAY_EPanelEvent.TURN)
 				return;
 			// A drag can cross several real detents in one input frame.

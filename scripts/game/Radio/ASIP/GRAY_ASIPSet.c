@@ -38,7 +38,8 @@ enum GRAY_EASIPKey
 	LOCAL,
 	CHANNEL,
 	POWER,
-	DOCK
+	DOCK,
+	LIFT
 }
 
 enum GRAY_EASIPPage
@@ -77,6 +78,8 @@ class GRAY_ASIPSet
 	static const int MODE_SHIFT = 22;
 	static const int SECURITY_SHIFT = 24;
 	static const int STORE_EDGE = 1 << 26;
+	static const int LIFTED = 1 << 27;
+	static const float PULL_METRES = 0.0023;
 	static const int DISPLAY_MS = 7000;
 	static const int ERASE_MS = 5000;
 	static const int CUE = 7;
@@ -119,6 +122,7 @@ class GRAY_ASIPSet
 	protected bool m_bBreaker = true;
 	protected bool m_bRemote;
 	protected bool m_bBent;
+	protected bool m_bLifted;
 	protected float m_fEraseAt;
 	protected ref GRAY_ASIPFuel m_Fuel;
 
@@ -259,6 +263,8 @@ class GRAY_ASIPSet
 		flags |= (m_iMode << MODE_SHIFT) | (m_iSecurity << SECURITY_SHIFT);
 		if (m_bStore)
 			flags |= STORE_EDGE;
+		if (m_bLifted)
+			flags |= LIFTED;
 		return flags;
 	}
 
@@ -272,7 +278,7 @@ class GRAY_ASIPSet
 	static string ModeName(int control)
 	{
 		int mode = (control >> MODE_SHIFT) & 3;
-		return MODES[Math.Min(2, mode)];
+		return MODES[Math.ClampInt(mode, 0, 2)];
 	}
 
 	//------------------------------------------------------------------------------------------------

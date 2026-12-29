@@ -111,7 +111,8 @@ enum GRAY_EPanelEvent
 	DRAG,
 	RELEASE,
 	CANCEL,
-	TURN
+	TURN,
+	PULL
 }
 
 //! Local half-axes point right and down as seen by the operator, independent of model orientation.
@@ -159,6 +160,7 @@ class GRAY_PanelControl
 	// A world-mounted mechanism can own its own animation. Still read its
 	// current bone matrix for all solid hits, outlines and drag positions.
 	bool FollowJoint;
+	bool SpringLoaded;
 	protected bool m_bAnimated;
 	protected bool m_bPressed;
 

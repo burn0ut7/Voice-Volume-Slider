@@ -455,13 +455,14 @@ class GRAY_ASIPConsole : ScriptComponent
 		}
 		if (key == GRAY_EASIPKey.BEND && (!m_Stud || !m_Stud.Part() || m_Stud.Busy()))
 			return false;
-		if (key >= 0 && key <= GRAY_EASIPKey.BATT && step == 1)
-			return Machine().KeepDisplay(pc, key);
+		if (key >= 0 && key <= GRAY_EASIPKey.BATT && step)
+			return Machine().KeepDisplay(pc, key, step < 0);
 		return Machine().Operate(key, step, pc);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A short click costs one input. A held digit only refreshes the display timer.
+	//! One entry on the down edge. Hold and release refresh the same seven-second
+	//! window without repeating the digit, action, volume change or store.
 	void FaceKey(int key, GRAY_EPanelEvent phase)
 	{
 		if (phase == GRAY_EPanelEvent.PRESS)
@@ -469,14 +470,10 @@ class GRAY_ASIPConsole : ScriptComponent
 			EndHold();
 			m_iDown = key;
 			Request(key);
-			GetGame().GetCallqueue().CallLater(ContinueHold, 850, false);
+			GetGame().GetCallqueue().CallLater(ContinueHold, 130, false);
 		}
 		else if (key == m_iDown && (phase == GRAY_EPanelEvent.RELEASE || phase == GRAY_EPanelEvent.CANCEL))
-		{
-			if (m_bLongPress && phase == GRAY_EPanelEvent.RELEASE)
-				Request(key, 1);
 			EndHold();
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -493,7 +490,11 @@ class GRAY_ASIPConsole : ScriptComponent
 	void EndHold()
 	{
 		if (m_iDown >= 0 && GetGame())
+		{
 			GetGame().GetCallqueue().Remove(ContinueHold);
+			if (m_bLongPress && GetOwner() && !GetOwner().IsDeleted())
+				Request(m_iDown, -1);
+		}
 		m_bLongPress = false;
 		m_iDown = -1;
 	}
@@ -553,7 +554,7 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void RpcAsk_GRAYASIP(RplId id, int key, int step)
 	{
-		if (!Replication.IsServer() || key < 0 || key > GRAY_EASIPKey.DOCK || step < -1 || step > 1)
+		if (!Replication.IsServer() || key < 0 || key > GRAY_EASIPKey.LIFT || step < -1 || step > 1)
 			return;
 		// Allow a burst of twelve key edges and up to 24 presses per second.
 		float now = GRAY_ASIPMachine.Now();

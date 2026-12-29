@@ -46,7 +46,8 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 		m_Console = console;
 		m_Face = new GRAY_ASIPFace();
 		m_Face.Build(this, adapter != null, fixed);
-		m_iStroke = console.Stroke();
+		if (!(console.Stroke() & GRAY_ASIPMachine.HELD))
+			m_iStroke = console.Stroke();
 		SetGripViews(vector.Zero, -45, 45, -34, 0);
 		if (adapter)
 		{
@@ -88,15 +89,20 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 		if (pulse != m_iStroke)
 		{
 			m_iStroke = pulse;
-			if (pulse && (pulse >> 12) != SCR_PlayerController.GetLocalPlayerId())
-			{
+			if (!pulse || (pulse >> 12) == SCR_PlayerController.GetLocalPlayerId())
 				ReleasePeerKey();
-				m_iPeerKey = pulse & 15;
-				ShowKey(m_iPeerKey, true);
-				m_fPeerLift = 0.12;
+			else
+			{
+				if (m_iPeerKey != (pulse & 15))
+				{
+					ReleasePeerKey();
+					m_iPeerKey = pulse & 15;
+					ShowKey(m_iPeerKey, true);
+				}
+				m_fPeerLift = 0.18;
 			}
 		}
-		if (m_iPeerKey >= 0)
+		if (m_iPeerKey >= 0 && !(pulse & GRAY_ASIPMachine.HELD))
 		{
 			m_fPeerLift -= dt;
 			if (m_fPeerLift <= 0)

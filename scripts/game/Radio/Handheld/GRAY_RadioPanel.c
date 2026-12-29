@@ -33,6 +33,7 @@ class GRAY_RadioPanel
 	protected ref PolygonDrawCommand m_Dot;
 	protected GRAY_PanelControl m_Focus;
 	protected GRAY_PanelControl m_Captured;
+	protected bool m_bPulled;
 	protected GRAY_PanelControl m_First;
 	protected vector m_CaseMin;
 	protected vector m_CaseMax;
@@ -531,6 +532,9 @@ class GRAY_RadioPanel
 		m_Anchor = m_Cursor - m_Captured.Pixel;
 		m_bStepped = false;
 		m_fRepeat = 0.42;
+		m_bPulled = false;
+		if (m_Captured.SpringLoaded)
+			m_fRepeat = 0.23;
 		m_LastTouch = m_Captured.Coordinates(m_Cursor);
 		m_Captured.Press(true, m_Captured.Direction(m_LastTouch));
 		if (m_Captured.Kind != GRAY_EPanelPart.KNOB)
@@ -549,6 +553,12 @@ class GRAY_RadioPanel
 			return;
 		if (part.Kind == GRAY_EPanelPart.KNOB)
 		{
+			if (m_bPulled)
+			{
+				m_bPulled = false;
+				part.Target.PanelEvent(part.Id, GRAY_EPanelEvent.RELEASE, vector.Zero, 0);
+				return;
+			}
 			if (!cancel && part.Visible && part.Enabled && !m_bStepped && part == m_Focus)
 				part.Target.PanelEvent(part.Id, GRAY_EPanelEvent.TURN, vector.Zero, 1);
 			return;
@@ -570,6 +580,16 @@ class GRAY_RadioPanel
 
 		if (m_Captured.Kind == GRAY_EPanelPart.KNOB)
 		{
+			if (m_Captured.SpringLoaded)
+			{
+				m_fRepeat -= dt;
+				if (m_fRepeat <= 0)
+				{
+					m_fRepeat = 1.35;
+					m_bPulled = true;
+					m_Captured.Target.PanelEvent(m_Captured.Id, GRAY_EPanelEvent.PULL, vector.Zero, 0);
+				}
+			}
 			vector drag = (m_Cursor - m_Captured.Pixel) - m_Anchor;
 			int steps = (drag[0] - drag[1]) / (18 * m_fScale);
 			if (steps)

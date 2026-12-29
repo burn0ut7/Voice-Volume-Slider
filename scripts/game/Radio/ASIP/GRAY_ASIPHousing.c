@@ -7,13 +7,17 @@ class GRAY_ASIPHousingClass : GRAY_ASIPConsoleClass
 //! It provides no radio audio, transmission route or new inventory item.
 class GRAY_ASIPHousing : GRAY_ASIPConsole
 {
-	static const int HARDWARE = 15 | (1 << 18) | (1 << 19);
+	static const int HARDWARE = 15 | (1 << 18) | (1 << 19) | GRAY_ASIPSet.LIFTED;
 
 	protected int m_iKnobs = -1;
 	protected vector m_Joints;
 	protected vector m_Goal;
+	protected float m_fLift;
+	protected float m_fPull;
 	protected GRAY_RackUnit m_Unit;
 	protected bool m_bReadout;
+	protected int m_iPressed = -1;
+	protected int m_iEcho;
 
 	[RplProp()]
 	protected int m_iRack;
@@ -47,7 +51,10 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 	override void OnDelete(IEntity owner)
 	{
 		if (GetGame())
+		{
 			GetGame().GetCallqueue().Remove(Attach);
+			GetGame().GetCallqueue().Remove(Raise);
+		}
 		super.OnDelete(owner);
 	}
 
@@ -72,6 +79,7 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		m_iPage = 0;
 		m_iClockShift = 0;
 		m_iStroke = 0;
+		Echo(false);
 	}
 
 	void ReceivePage(int page, string label, int shift, int stroke)
@@ -82,6 +90,7 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		m_sDisplay = label;
 		m_iClockShift = shift;
 		m_iStroke = stroke;
+		Echo(m_bReadout);
 		m_bReadout = true;
 		RefreshGlass();
 	}
@@ -98,6 +107,7 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 	override protected void PublishReadout()
 	{
 		super.PublishReadout();
+		Echo(true);
 		RplId id = GRAY_SpeakerReceiver.DeviceId(GetOwner());
 		if (id == RplId.Invalid() || !Replication.IsServer())
 			return;
@@ -112,6 +122,38 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		}
 	}
 
+	// Mirrors have one physical cap per digit. A newcomer sees a held key
+	// immediately, without replaying the last tap on a previously idle set.
+	protected void Echo(bool taps)
+	{
+		if (System.IsConsoleApp() || m_iEcho == m_iStroke)
+			return;
+		m_iEcho = m_iStroke;
+		GetGame().GetCallqueue().Remove(Raise);
+		int key = -1;
+		bool held = (m_iStroke & GRAY_ASIPMachine.HELD) != 0;
+		if (m_iStroke && (taps || held))
+			key = m_iStroke & 15;
+		if (key != m_iPressed)
+		{
+			GRAY_ASIPFace.Cap(GetOwner(), m_iPressed, false);
+			m_iPressed = key;
+			GRAY_ASIPFace.Cap(GetOwner(), key, true);
+			GetOwner().Update();
+		}
+		if (key >= 0 && !held)
+			GetGame().GetCallqueue().CallLater(Raise, 180);
+	}
+
+	protected void Raise()
+	{
+		if (m_iPressed < 0 || !GetOwner() || GetOwner().IsDeleted())
+			return;
+		GRAY_ASIPFace.Cap(GetOwner(), m_iPressed, false);
+		m_iPressed = -1;
+		GetOwner().Update();
+	}
+
 	override protected void Changed()
 	{
 		super.Changed();
@@ -123,8 +165,12 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		bool first = m_iKnobs < 0;
 		m_iKnobs = next;
 		m_Goal = Vector(GRAY_ASIPFace.DetentAngle(next & 15), GRAY_ASIPFace.Breaker(next), GRAY_ASIPFace.Remote(next));
+		m_fPull = 0;
+		if (next & GRAY_ASIPSet.LIFTED)
+			m_fPull = 1;
 		if (first)
 		{
+			m_fLift = m_fPull;
 			m_Joints = m_Goal;
 			Pose();
 		}
@@ -143,8 +189,9 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 			else
 				m_Joints[i] = m_Joints[i] + Math.Clamp(remaining, -travel, travel);
 		}
+		m_fLift += Math.Clamp(m_fPull - m_fLift, -timeSlice * 7, timeSlice * 7);
 		Pose();
-		if (m_Joints == m_Goal)
+		if (m_Joints == m_Goal && m_fLift == m_fPull)
 			ClearEventMask(owner, EntityEvent.FRAME);
 	}
 
@@ -261,7 +308,7 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 
 	override bool Command(SCR_PlayerController pc, int key, int step)
 	{
-		if (key > GRAY_EASIPKey.SELECTOR && key != GRAY_EASIPKey.BREAKER && key != GRAY_EASIPKey.LOCAL)
+		if (key > GRAY_EASIPKey.SELECTOR && key != GRAY_EASIPKey.BREAKER && key != GRAY_EASIPKey.LOCAL && key != GRAY_EASIPKey.LIFT)
 			return false;
 		return super.Command(pc, key, step);
 	}
@@ -272,7 +319,7 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		if (m_iKnobs < 0 || System.IsConsoleApp() || !body || body.IsDeleted())
 			return;
 
-		GRAY_ASIPFace.Joint(body, "i_selector", Vector(0, 0, m_Joints[0]));
+		GRAY_ASIPFace.Joint(body, "i_selector", Vector(0, 0, m_Joints[0]), Vector(0, 0, -m_fLift * GRAY_ASIPSet.PULL_METRES));
 		body.Update();
 		IEntity tray = Adapter();
 		if (!tray)

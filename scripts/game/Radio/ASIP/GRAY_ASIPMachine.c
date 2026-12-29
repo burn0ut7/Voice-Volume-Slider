@@ -9,6 +9,10 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 	protected SCR_PlayerController m_KeyOperator;
 	protected int m_iLastKey = -1;
 	protected int m_iStroke;
+	protected int m_iSequence;
+	static const int HELD = 1 << 11;
+	protected SCR_PlayerController m_Puller;
+	protected float m_fLiftUntil;
 
 	int Stroke()
 	{
@@ -37,7 +41,9 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 
 	void Mount(GRAY_RackUnit unit, bool pa)
 	{
-		m_KeyOperator = null;
+		ResetKey();
+		m_iStroke = 0;
+		SeatSelector();
 		Transmission(Now(), 0);
 		m_Rack = unit;
 		Install(unit != null, pa, Now());
@@ -74,6 +80,10 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 		float now = Now();
 		Account(now);
 		Expire(now);
+		if (m_bLifted && (now >= m_fLiftUntil || !m_Puller))
+			SeatSelector();
+		if (!m_fExpiry || !Energized())
+			ResetKey();
 		Commit();
 	}
 
@@ -87,23 +97,72 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 		if (m_Rack)
 			m_Rack.ASIPChanged(this);
 
-		if (Expiry() && (m_Manpack || m_Rack))
+		float due = Expiry();
+		if (m_bLifted && (!due || m_fLiftUntil < due))
+			due = m_fLiftUntil;
+		if (due && (m_Manpack || m_Rack))
 		{
 			m_bPending = true;
-			GetGame().GetCallqueue().CallLater(Finish, Math.Max(1, Math.Ceil(Expiry() - Now())));
+			GetGame().GetCallqueue().CallLater(Finish, Math.Max(1, Math.Ceil(due - Now())));
 		}
+	}
+
+	protected void SeatSelector()
+	{
+		m_bLifted = false;
+		m_Puller = null;
+		m_fLiftUntil = 0;
+	}
+
+	// TM 11-5820-890-10-8, figure 5-1. The boxed positions have a spring
+	// stop in both directions. Only the operator pulling the cap can cross.
+	protected bool Guarded(int fn)
+	{
+		return fn == GRAY_EASIPFunction.STBY || fn == GRAY_EASIPFunction.Z || fn == GRAY_EASIPFunction.OFF;
+	}
+
+	protected bool Lift(SCR_PlayerController pc, int step, float now)
+	{
+		if (!pc || step < 0 || (m_Puller && pc != m_Puller && now < m_fLiftUntil))
+			return false;
+		if (step == 0)
+		{
+			if (pc != m_Puller)
+				return false;
+			SeatSelector();
+		}
+		else
+		{
+			m_Puller = pc;
+			m_bLifted = true;
+			m_fLiftUntil = now + 2600;
+		}
+		Commit();
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Only the latest key and the operator who pressed it may extend a live display.
 	//! A lost release or disconnected player automatically times out. Never defer erase.
-	bool KeepDisplay(SCR_PlayerController pc, int key)
+	protected void ResetKey()
+	{
+		m_KeyOperator = null;
+		m_iLastKey = -1;
+		if (m_iStroke & HELD)
+			m_iStroke = 0;
+	}
+
+	bool KeepDisplay(SCR_PlayerController pc, int key, bool release)
 	{
 		float now = Now();
 		if (!pc || pc != m_KeyOperator || key != m_iLastKey || !Energized() || m_fEraseAt || !m_fExpiry || now >= m_fExpiry)
 			return false;
 		if (Function() == GRAY_EASIPFunction.TST || Function() == GRAY_EASIPFunction.Z)
 			return false;
+		if (release)
+			ResetKey();
+		else
+			m_iStroke |= HELD;
 		m_fExpiry = now + DISPLAY_MS;
 		Commit();
 		return true;
@@ -113,18 +172,31 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 	bool Operate(int key, int step, SCR_PlayerController pc = null)
 	{
 		float now = Now();
+		if (key == GRAY_EASIPKey.LIFT)
+			return Lift(pc, step, now);
+		if (key == GRAY_EASIPKey.SELECTOR && pc)
+		{
+			if (m_bLifted && now < m_fLiftUntil)
+			{
+				if (pc != m_Puller)
+					return false;
+			}
+			else if (Guarded(m_iFunction) || Guarded(m_iFunction + step))
+				return false;
+		}
 		Account(now);
 		if (!Press(key, step, now))
 			return false;
 
-		m_KeyOperator = pc;
-		m_iLastKey = key;
+		ResetKey();
 		if (pc && key >= 0 && key <= GRAY_EASIPKey.BATT)
 		{
+			m_KeyOperator = pc;
+			m_iLastKey = key;
 			// Cosmetic echo only. The high bits identify the sender to avoid
 			// moving their cap twice. A repeated digit still has a new edge.
-			int sequence = ((m_iStroke >> 4) + 1) & 255;
-			m_iStroke = ((pc.GetPlayerId() & 0x7ffff) << 12) | (sequence << 4) | key;
+			m_iSequence = m_iSequence % 127 + 1;
+			m_iStroke = ((pc.GetPlayerId() & 0x7ffff) << 12) | (m_iSequence << 4) | key;
 		}
 		Commit();
 		return true;
@@ -142,7 +214,7 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 
 	void Tune(int khz)
 	{
-		m_KeyOperator = null;
+		ResetKey();
 		float now = Now();
 		Account(now);
 		NativeTune(khz, now);
@@ -151,7 +223,8 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 
 	void Switch(bool on)
 	{
-		m_KeyOperator = null;
+		ResetKey();
+		SeatSelector();
 		float now = Now();
 		Account(now);
 		NativePower(on, now);
