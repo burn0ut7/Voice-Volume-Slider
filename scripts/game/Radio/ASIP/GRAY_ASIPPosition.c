@@ -1,4 +1,17 @@
-//! Only allow models whose dash and transmission tunnel have been checked.
+//! Physical fit is independent of radio ownership, vehicle power and RF kit.
+modded class GRAY_VehicleComms
+{
+	[Attribute("", UIWidgets.ResourceNamePicker, "Installed ASIP panel prefab. Empty uses the checked HMMWV fit or local inspection only. Does not issue a radio.", "et", category: "ASIP installation")]
+	ResourceName GRAY_ASIPAssembly;
+
+	[Attribute("0 0 0", UIWidgets.Coords, "Custom receiver origin in vehicle-local metres", category: "ASIP installation")]
+	vector GRAY_ASIPOrigin;
+
+	[Attribute("180 0 0", UIWidgets.Coords, "Custom receiver yaw, pitch and roll in degrees", category: "ASIP installation")]
+	vector GRAY_ASIPAngles;
+}
+
+//! Default fit only for models whose dash and transmission tunnel have been checked.
 //! TB 11-5820-890-20-27 figures 5-1 and 5-4 locate the support. These are
 //! model-local metres for the game seats, not survey data for a real HMMWV.
 class GRAY_ASIPPosition
@@ -21,8 +34,23 @@ class GRAY_ASIPPosition
 		return false;
 	}
 
-	static void Local(out vector adapter[4])
+	protected static GRAY_VehicleComms Custom(IEntity vehicle)
 	{
+		GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(vehicle.FindComponent(GRAY_VehicleComms));
+		if (fit && !fit.GRAY_ASIPAssembly.IsEmpty())
+			return fit;
+		return null;
+	}
+
+	static void Local(IEntity vehicle, out vector adapter[4])
+	{
+		GRAY_VehicleComms fit = Custom(vehicle);
+		if (fit)
+		{
+			Math3D.AnglesToMatrix(fit.GRAY_ASIPAngles, adapter);
+			adapter[3] = fit.GRAY_ASIPOrigin;
+			return;
+		}
 		Math3D.AnglesToMatrix("180 0 0", adapter);
 		adapter[3] = "0.060 1.267 0.289";
 	}
@@ -31,7 +59,7 @@ class GRAY_ASIPPosition
 	{
 		vector base[4], adapter[4];
 		vehicle.GetWorldTransform(base);
-		Local(adapter);
+		Local(vehicle, adapter);
 		Math3D.MatrixMultiply4(base, adapter, transform);
 	}
 
@@ -49,7 +77,7 @@ class GRAY_ASIPPosition
 		// Do not derive a permanent local offset from the world matrix of
 		// a suspension that is still interpolating on a joining client.
 		vector transform[4];
-		Local(transform);
+		Local(vehicle, transform);
 		mount.SetLocalTransform(transform);
 		mount.Update();
 		return true;
@@ -57,9 +85,16 @@ class GRAY_ASIPPosition
 
 	static IEntity Attach(IEntity vehicle)
 	{
-		if (!Replication.IsServer() || !Humr(vehicle))
+		if (!Replication.IsServer() || !vehicle || vehicle.IsDeleted())
 			return null;
-		Resource res = Resource.Load("{FF75DAA9B5BB8627}prefabs/ASIP_Humr.et");
+		ResourceName path = "{FF75DAA9B5BB8627}prefabs/ASIP_Humr.et";
+		GRAY_VehicleComms fit = Custom(vehicle);
+		if (fit)
+			path = fit.GRAY_ASIPAssembly;
+		else if (!Humr(vehicle))
+			return null;
+
+		Resource res = Resource.Load(path);
 		if (!res || !res.IsValid())
 			return null;
 
