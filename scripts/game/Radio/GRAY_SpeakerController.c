@@ -109,7 +109,13 @@ modded class SCR_PlayerController
 		else if (level < 0)
 			return;
 		int result;
-		if (adjust)
+		if (panel && endpoint.RackUnit() && endpoint.RackUnit().HasLS())
+		{
+			if (index != 0)
+				return;
+			result = endpoint.RackUnit().AdjustLS(endpoint, adjust, level);
+		}
+		else if (adjust)
 		{
 			if (mode.GRAY_SetSpeakerLevel(body, dial, level))
 			{

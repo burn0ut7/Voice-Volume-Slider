@@ -143,6 +143,7 @@ class GRAY_VehicleStation
 	protected int m_iInstallation;
 	protected int m_iRackAntenna;
 	GRAY_VehicleComms Amplifier;
+	GRAY_VehicleComms Loudspeaker;
 	bool Automatic;
 	bool Intercom;
 	int IntercomSet;
@@ -222,6 +223,8 @@ class GRAY_VehicleStation
 		CrewBox = settings.CrewBox;
 		if (settings.MasterControl && CrewBox == GRAY_ECrewModel.C2298)
 			Amplifier = settings;
+		if (settings.LS671 && settings.Rack)
+			Loudspeaker = settings;
 		CommanderSeat = settings.CommanderSeat;
 		AdditionalCrewSeats = settings.AdditionalCrewSeats;
 		PassengerIntercom = settings.PassengerIntercom;

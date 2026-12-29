@@ -63,16 +63,23 @@ modded class SCR_PlayerController
 		if (!Replication.IsServer() || !user.IsValid() || !box.IsValid() || control == GRAY_ECrewControl.JACK)
 			return;
 		IEntity body = GetControlledEntity();
-		if (user != GRAY_SpeakerReceiver.DeviceId(body) || !m_GRAYHeadset || box != GRAY_SpeakerReceiver.DeviceId(m_GRAYHeadset.GetOwner()))
+		if (!body || user != GRAY_SpeakerReceiver.DeviceId(body))
+			return;
+		if (control >= GRAY_ELSControl.POWER)
+		{
+			SCR_PlayerController operatorPC = SCR_PlayerController.Cast(this);
+			if (GRAY_AdmitCrewKnob())
+				operatorPC.GRAY_OperateLS(body, box, control, value);
+			return;
+		}
+		if (!m_GRAYHeadset || box != GRAY_SpeakerReceiver.DeviceId(m_GRAYHeadset.GetOwner()))
 			return;
 
 		GRAY_VehicleEndpoint panel = GRAY_CurrentBox(body, control, value);
 		if (!panel)
 			return;
 		bool release = control == GRAY_ECrewControl.MODE && value == GRAY_EIntercomMode.VOX && m_GRAYStation.Priority() == panel;
-		if (!m_GRAYKnobBudget)
-			m_GRAYKnobBudget = new GRAY_RelayBudget();
-		if (!release && !m_GRAYKnobBudget.Admit(GetGame().GetWorld().GetWorldTime(), 1, false, 40, 40))
+		if (!release && !GRAY_AdmitCrewKnob())
 			return;
 
 		if (control >= GRAY_ECrewControl.POWER)
@@ -100,6 +107,14 @@ modded class SCR_PlayerController
 		panel.SetCrewSettings(settings);
 		m_GRAYStation.Remember(m_GRAYSeat, settings);
 		GRAY_CheckStation();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool GRAY_AdmitCrewKnob()
+	{
+		if (!m_GRAYKnobBudget)
+			m_GRAYKnobBudget = new GRAY_RelayBudget();
+		return m_GRAYKnobBudget.Admit(GetGame().GetWorld().GetWorldTime(), 1, false, 40, 40);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -223,7 +238,9 @@ modded class SCR_PlayerController
 			return;
 		int master = GRAY_CrewBox.NORMAL;
 		int paths;
-		if (bus && !phone && !patch && !GRAY_CrewBox.IsR124(model))
+		if (phone && !offset && m_GRAYStation.Loudspeaker && m_GRAYStation.Loudspeaker.LSHandset && GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+			master = m_GRAYStation.Loudspeaker.LSLevel(false);
+		else if (bus && !phone && !patch && !GRAY_CrewBox.IsR124(model))
 			master = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME);
 		if (radio.IsPowered() && (bus || patch || phone))
 		{

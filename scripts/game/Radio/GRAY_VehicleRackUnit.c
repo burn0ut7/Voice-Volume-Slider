@@ -6,6 +6,8 @@ class GRAY_RackUnit
 	protected int m_iSlot;
 	protected int m_iPowerMW;
 	protected int m_iSpeakerLevel = 10;
+	protected GRAY_VehicleComms m_LS;
+	protected float m_fLSRetry;
 	protected bool m_bKnobOn = true;
 	protected bool m_bSyncing;
 	protected ref array<GRAY_VehicleEndpoint> m_Terminals = {};
@@ -18,6 +20,8 @@ class GRAY_RackUnit
 	{
 		m_Station = station;
 		m_iSlot = slot;
+		if (!slot)
+			m_LS = station.Loudspeaker;
 		RackPTT = new GRAY_RackPTT(slot);
 	}
 
@@ -30,7 +34,13 @@ class GRAY_RackUnit
 	//------------------------------------------------------------------------------------------------
 	bool Live()
 	{
-		return m_bKnobOn && m_Station && m_Station.AllowsRack() && m_Station.HasSupply() && m_Station.SupplySwitch() == GRAY_EIntercomPower.NORMAL;
+		return m_Station && m_Station.AllowsRack() && Powered(m_Station.HasSupply());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Powered(bool supplied)
+	{
+		return supplied && m_bKnobOn && (!m_LS || m_LS.LSOn()) && m_Station.SupplySwitch() == GRAY_EIntercomPower.NORMAL;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -191,7 +201,7 @@ class GRAY_RackUnit
 		int index = from.DialIndex(dial);
 		if (index < 0 || index >= m_Tuned.Count() || m_Tuned[index] == after)
 			return;
-		if (m_bKnobOn && from.Controls(this))
+		if (Live() && from.Controls(this))
 			m_Tuned[index] = after;
 		Publish();
 	}
@@ -201,8 +211,12 @@ class GRAY_RackUnit
 	// permanent radio switch stays in its last position across the outage.
 	void Maintain(GRAY_VehicleEndpoint terminal, bool supplied, float now)
 	{
-		if (terminal.Device().IsPowered() != (m_bKnobOn && supplied && m_Station.SupplySwitch() == GRAY_EIntercomPower.NORMAL))
+		bool on = Powered(supplied);
+		if (terminal.Device().IsPowered() != on)
 			Publish();
+		// One restart attempt per vehicle, even in a full passenger compartment.
+		if (on && m_LS && !m_Speaker && m_LS.LSLevel(true) && now >= m_fLSRetry)
+			DriveLS(terminal, now);
 		RackPTT.Expire(now);
 	}
 
@@ -251,12 +265,73 @@ class GRAY_RackUnit
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The LS-671 is connected to the first receiver. Both its physical R1
+	// and the existing radio menu must use the same bounded output.
+	bool HasLS()
+	{
+		return m_LS != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RefreshLS(GRAY_VehicleEndpoint terminal)
+	{
+		if (!m_LS || !terminal || !terminal.Controls(this))
+			return;
+		if (terminal.Device().IsPowered() != Live())
+			Publish();
+		DriveLS(terminal, GetGame().GetWorld().GetWorldTime());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int DriveLS(GRAY_VehicleEndpoint terminal, float now)
+	{
+		m_fLSRetry = now + 1000;
+		if (!terminal.Device().IsPowered() || !terminal.Crew() || !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))
+			return -1;
+		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
+		if (!mode)
+			return -1;
+		IEntity body = terminal.Crew().GetControlledEntity();
+		BaseTransceiver dial = terminal.Device().GetTransceiver(0);
+		int level = m_LS.LSLevel(true);
+		if (!level && !m_Speaker)
+			return 0;
+		if (!level || !m_Speaker)
+			return mode.GRAY_ToggleSpeaker(body, dial, level);
+		if (m_Speaker.Level == PanelLevel() || mode.GRAY_SetSpeakerLevel(body, dial, PanelLevel()))
+			return 1;
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int AdjustLS(GRAY_VehicleEndpoint terminal, bool adjust, int level)
+	{
+		if (!m_LS || !terminal || !terminal.Controls(this) || !terminal.Crew()
+			|| !GRAY_LS671.Available(terminal.Crew().GetControlledEntity()) || !Live())
+			return -1;
+		if (!adjust)
+		{
+			level = m_iSpeakerLevel;
+			if (m_LS.LSLevel(true))
+				level = 0;
+		}
+		int before = m_LS.LSLevel(true);
+		m_LS.LSSet(GRAY_ELSControl.VOLUME, level, true);
+		int result = DriveLS(terminal, GetGame().GetWorld().GetWorldTime());
+		if (result < 0)
+			m_LS.LSSet(GRAY_ELSControl.VOLUME, before, true);
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Changing the monitored channel or operator leaves the physical knob
 	// where the previous crew set it, independent of headset preferences.
 	int PanelLevel()
 	{
 		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
 			return 10;
+		if (m_LS)
+			return m_LS.LSLevel(true);
 		return m_iSpeakerLevel;
 	}
 
@@ -282,7 +357,7 @@ class GRAY_RackUnit
 	//------------------------------------------------------------------------------------------------
 	protected void ShowPanel(GRAY_VehicleEndpoint terminal)
 	{
-		if (m_Speaker)
+		if (m_Speaker && terminal.Device() && terminal.Device().IsPowered())
 			terminal.SetPanel(m_iSlot, m_Speaker.Channel, m_Speaker.Level, m_iPowerMW);
 		else
 			terminal.SetPanel(m_iSlot, -1, 0, m_iPowerMW);

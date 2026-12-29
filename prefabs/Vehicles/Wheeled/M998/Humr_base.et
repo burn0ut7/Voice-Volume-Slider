@@ -3,6 +3,8 @@ Vehicle {
  components {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    Intercom 0
+   LS671 1
+   CommanderSeat "Passenger_r01"
    AdditionalCrewSeats {
     "Passenger_r01"
    }
