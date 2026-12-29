@@ -73,6 +73,8 @@ Mission scripts can observe the server's authorized state transitions without po
 
 A keyed output proves reception at the site. It does **not** prove any particular listener received the call. Require an explicit response for an objective that depends on two-way contact. Keep alarms and scripted messages on a separate mission-authorized transport. Do not manufacture a player, bypass speaking permissions or count an outgoing probe as incoming speech.
 
+For scripted reports, the [VoN component](https://community.bistudio.com/wikidata/external-data/arma-reforger/ArmaReforgerScriptAPIPublic/interfaceVoNComponent.html) exposes `SoundEventPriority`. The stock AI communication handler passes an event name, signal values and priority. A Ghidra check of the registered function confirmed the event-based path. It does not take recorded player samples. Keep that mechanism separate from the [live voice stream](https://community.bistudio.com/wiki/Arma_Reforger%3AAudio%3A_Voice_over_Network). In the control test a carrier acquisition and release produced exactly one event each. A reverse call on a one-way site produced no additional acquisition.
+
 ### Using the relay in a mission
 
 | Idea | What to use | What to check |
