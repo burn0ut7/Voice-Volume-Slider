@@ -155,6 +155,8 @@ The ordinary whip calculation uses the [Comrod VHF30512DB-HG](https://www.comrod
 
 Wet whips and FM capture below an even match are estimates. Terrain, trees and towns are described separately.
 
+**Moved prefabs.** Stock radios are recognized by resource ID first, then by path. Packs such as GC Units move them to other folders under the same ID. In a 23-radio check with GC Units, eleven sets went from the 1 W proxy to a stock model, five of them (PRC-119 and R-168 variants, PRC-351) through a PRC-77 parent. Sets without a stock parent, such as the PRC-152A, R-187 and PRC-349, still use the proxy until they have an equipment kit.
+
 #### Changing hardware
 
 Open the voice wheel and highlight a powered radio. `-` steps transmitter power where supported. On a carried radio `=` cycles the compatible antennas. Rebind **Cycle transmitter power** and **Cycle radio antenna** under Voice Volume Slider. The small HUD shows the server's answer. A fixed control reports its current value. All dials on that physical radio share the setting. Select another set to change it independently. Swaps simulate the supplied kit, with no inventory items, model changes or battery drain.

@@ -47,8 +47,31 @@ class GRAY_RadioHardware
 	// Three bits in GRAY_HardwareHint. Do not add a ninth ID without changing the wire format.
 	static const int COUNT = 8;
 
-	static int Match(string path)
+	// Faction and conversion packs move stock prefabs to other
+	// folders. The resource ID stays the same, so check it before the path.
+	static int Match(ResourceName prefab)
 	{
+		if (prefab.Length() > 18)
+		{
+			string id = prefab.Substring(1, 16);
+			switch (id)
+			{
+				case "73950FBA2D7DB5C5":
+					return PRC68;
+				case "9B6B61BB3FE3DFB0":
+					return PRC77;
+				case "E1A5D4B878AA8980":
+				case "540C08AD5F21A5FA":
+					return R148;
+				case "54C68E438DD34265":
+				case "4181B1C8B5E56392":
+					return R107M;
+				case "73EFD7591F4134D3":
+				case "B15E9D81210CFC1C":
+					return RF10;
+			}
+		}
+		string path = prefab.GetPath();
 		path.ToLower();
 		switch (path)
 		{
@@ -81,13 +104,13 @@ class GRAY_RadioHardware
 		EntityPrefabData data = dial.GetRadio().GetOwner().GetPrefabData();
 		if (!data)
 			return UNKNOWN;
-		int model = Match(data.GetPrefabName().GetPath());
+		int model = Match(data.GetPrefabName());
 		BaseContainer source = data.GetPrefab();
 		while (!model && source)
 		{
 			source = source.GetAncestor();
 			if (source)
-				model = Match(source.GetResourceName().GetPath());
+				model = Match(source.GetResourceName());
 		}
 		return model;
 	}
