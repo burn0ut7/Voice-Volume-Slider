@@ -202,7 +202,7 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 				return;
 		}
 		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(receiver);
-		if (terminal && (!terminal.Routes(receiver) || !terminal.Master()))
+		if (terminal && !terminal.ListeningMaster(receiver))
 			return;
 
 		SCR_PlayerController pc = SCR_PlayerController.Cast(pm.GetPlayerController(id));
@@ -718,7 +718,7 @@ modded class SCR_VoNComponent
 			else if (!bridge)
 			{
 				GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(receiver);
-				if (terminal && (!terminal.Routes(receiver) || !terminal.Master() || terminal.ListenLine(frequency) != frequency))
+				if (terminal && (!terminal.ListeningMaster(receiver) || terminal.ListenLine(frequency) != frequency))
 					return;
 			}
 		}

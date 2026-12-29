@@ -31,9 +31,7 @@ class GRAY_TransceiverMix
 			level = Level;
 		if (!Endpoint)
 			return level;
-		if (!Endpoint.Routes(Dial))
-			return 0;
-		float gain = level * Endpoint.Master() * 0.1;
+		float gain = level * Endpoint.ListeningMaster(Dial) * 0.1;
 		// AM-1780 speech accent reduces monitored radio audio only. The
 		// manual specifies the action, the 12 dB reduction is our mix setting.
 		if (crewActive && Endpoint.Accent())

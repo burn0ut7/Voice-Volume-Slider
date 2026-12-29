@@ -210,7 +210,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 			return null;
 		BaseTransceiver line = radio.GetTransceiver(channel);
 		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(line);
-		if (!line || line.IsMuted() || !terminal || !terminal.Connected(channel) || !terminal.Master()
+		if (!line || line.IsMuted() || !terminal || !terminal.Connected(channel) || !terminal.Master(channel)
 			|| terminal.ListenLine(line.GetFrequency()) != frequency)
 			return null;
 		return line;

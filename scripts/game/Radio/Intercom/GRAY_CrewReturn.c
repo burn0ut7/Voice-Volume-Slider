@@ -47,7 +47,7 @@ modded class SCR_PlayerController
 			GRAY_EndReturn(path);
 			feed = null;
 		}
-		if (!device.IsPowered() || !terminal.Master() || dial.IsMuted())
+		if (!device.IsPowered() || !terminal.Master(index) || dial.IsMuted())
 		{
 			if (feed && feed.Receiver && feed.Receiver.IsPowered())
 				feed.Receiver.SetPower(false);

@@ -153,7 +153,7 @@ class GRAY_Incoming
 			if (rx && now < item.Until && item.KHz == rx.GetFrequency())
 			{
 				live = true;
-				if ((!item.Terminal || (item.Terminal.Routes(rx) && item.Terminal.Master())) && (!policy || !policy.BlocksDial(rx)))
+				if ((!item.Terminal || item.Terminal.ListeningMaster(rx)) && (!policy || !policy.BlocksDial(rx)))
 				{
 					blocked = false;
 					if (!field || !field.Collision)

@@ -282,7 +282,7 @@ class GRAY_RadioSpeaker
 			// An unplugged passenger can still point at the rack controls.
 			// Only a private listening path can suppress the cabin speaker.
 			GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(dial);
-			if (!terminal || terminal.Connected(i))
+			if (!terminal || (terminal.Connected(i) && terminal.Master(i)))
 				return true;
 		}
 		return false;

@@ -150,7 +150,10 @@ modded class SCR_PlayerController
 		bool handset = m_iGRAYHand == GRAY_ECabinPhone.INTERCOM;
 		bool patched = m_GRAYHeadset && mic.GRAY_PluggedInto(m_GRAYHeadset);
 		bool live = supplied && m_GRAYHeadset && m_GRAYHeadset.IsPowered();
-		bool bus = live && patched && !m_GRAYOutside;
+		// An H-250 on the C-2298's INT socket hears the same monitor and
+		// volume controls. A dedicated hull telephone has no radio return.
+		bool localPhone = handset && !m_GRAYOutside && m_GRAYStation.CrewBox == GRAY_ECrewModel.C2298;
+		bool bus = live && (patched || localPhone) && !m_GRAYOutside;
 		bool onWire = live && (patched || handset);
 		bool recall = m_GRAYStation.CircularCall();
 
@@ -161,10 +164,12 @@ modded class SCR_PlayerController
 			GRAY_VehicleEndpoint panel = GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0));
 			if (panel)
 			{
-				if (patched && !m_GRAYOutside)
+				if ((patched || localPhone) && !m_GRAYOutside)
 				{
 					settings = panel.CrewSettings();
 					model = m_GRAYStation.ModelForSeat(m_GRAYSeat);
+					if (localPhone && !patched)
+						settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.JACK, 1);
 					// R-123 selects the external set instead of the crew line.
 					// Full depression of a chest switch temporarily recalls everyone.
 					if (!handset && !recall && GRAY_CrewBox.IsR124(model) && GRAY_CrewBox.Working(model, settings))
@@ -220,10 +225,10 @@ modded class SCR_PlayerController
 				if (radio && radio.IsPowered())
 					priority = radio.GetTransceiver(0).GetFrequency();
 			}
-			else if (handset || (!listenOnly && GRAY_CrewBox.Wire(model, settings, commander)))
+			else if ((handset || !listenOnly) && GRAY_CrewBox.Wire(model, settings, commander))
 				paths |= 1 << 8;
 		}
-		if (handset)
+		if (handset && model != GRAY_ECrewModel.C2298)
 			settings = GRAY_CrewBox.Defaults(GRAY_ECrewModel.GENERIC);
 		panel.SetCrewRoute(paths, m_GRAYStation.WireLevel(settings), priority);
 	}
@@ -238,10 +243,18 @@ modded class SCR_PlayerController
 			return;
 		int master = GRAY_CrewBox.NORMAL;
 		int paths;
-		if (phone && !offset && m_GRAYStation.Loudspeaker && m_GRAYStation.Loudspeaker.LSHandset && GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
-			master = m_GRAYStation.Loudspeaker.LSLevel(false);
-		else if (bus && !phone && !patch && !GRAY_CrewBox.IsR124(model))
+		if (bus && !patch && !GRAY_CrewBox.IsR124(model))
 			master = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME);
+		// An LS-671 or a handset on the RT itself keys A, regardless of
+		// what the operator is monitoring on a separate crew headset.
+		bool single = phone && m_GRAYStation.Loudspeaker;
+		int primary = -1;
+		if (single && !offset)
+		{
+			primary = GRAY_CrewBox.NORMAL;
+			if (m_GRAYStation.Loudspeaker.LSHandset && GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+				primary = m_GRAYStation.Loudspeaker.LSLevel(false);
+		}
 		if (radio.IsPowered() && (bus || patch || phone))
 		{
 			bool canKey = m_GRAYStation.RadioKey(m_GRAYSeat);
@@ -249,13 +262,14 @@ modded class SCR_PlayerController
 			for (int i = 0; i < count; i++)
 			{
 				int line = offset + i + 1;
-				if (patch || phone || GRAY_CrewBox.Radio(model, settings, line, false))
+				bool receiver = phone && (!single || line == 1);
+				if (receiver || patch || (bus && GRAY_CrewBox.Radio(model, settings, line, false)))
 					paths |= 1 << i;
-				if (canKey && (phone || (!listenOnly && (patch || GRAY_CrewBox.Radio(model, settings, line, true)))))
+				if (canKey && (receiver || (!listenOnly && (patch || (bus && GRAY_CrewBox.Radio(model, settings, line, true))))))
 					paths |= 1 << (8 + i);
 			}
 		}
-		terminal.SetCrewRoute(paths, master, 0, bus && !phone && !patch && m_GRAYStation.Accent());
+		terminal.SetCrewRoute(paths, master, 0, bus && !phone && !patch && m_GRAYStation.Accent(), primary);
 		if (m_GRAYMonitorTx && m_GRAYMonitorTx.GetRadio() == radio && !terminal.Routes(m_GRAYMonitorTx, true))
 			GRAY_ReleaseRackKey(radio);
 	}

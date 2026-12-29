@@ -101,6 +101,7 @@ modded class GRAY_VehicleEndpoint
 
 	// Bits 0..7 are the connected receive dials, 8..15 are transmit dials.
 	// Bits 16..20 hold the gain and bit 21 enables intercom speech accent.
+	// Bits 22..26 carry an independent primary handset volume plus one.
 	[RplProp(onRplName: "CrewChanged")]
 	protected int m_iCrewRoute;
 
@@ -138,9 +139,9 @@ modded class GRAY_VehicleEndpoint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void SetCrewRoute(int paths, int master, int priority = 0, bool accent = false)
+	void SetCrewRoute(int paths, int master, int priority = 0, bool accent = false, int primary = -1)
 	{
-		int route = paths | (master << 16);
+		int route = paths | (master << 16) | ((primary + 1) << 22);
 		if (accent)
 			route |= 1 << 21;
 		if (!Replication.IsServer() || (m_iCrewRoute == route && m_iPriorityLine == priority))
@@ -160,9 +161,21 @@ modded class GRAY_VehicleEndpoint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	int Master()
+	int Master(int index = 0)
 	{
+		int primary = (m_iCrewRoute >> 22) & 31;
+		if (!index && primary)
+			return primary - 1;
 		return (m_iCrewRoute >> 16) & 31;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int ListeningMaster(BaseTransceiver dial)
+	{
+		int index = DialIndex(dial);
+		if (!Connected(index))
+			return 0;
+		return Master(index);
 	}
 
 	//------------------------------------------------------------------------------------------------
