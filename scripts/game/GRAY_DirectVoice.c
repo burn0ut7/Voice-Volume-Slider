@@ -22,6 +22,7 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	protected int m_iClear;
 	protected static const int GLASS = 1;
 	protected static const int SOFT = 2;
+	protected static const int ARMOR = 3;
 	protected int m_iPanel;
 	protected bool m_bOverhead;
 	protected bool m_bRoofPort;
@@ -110,7 +111,7 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 		string name = material.GetName();
 		name.ToLower();
 		if (name.Contains("armor") || name.Contains("armour"))
-			return 0;
+			return ARMOR;
 
 		if (name.Contains("fabric") || name.Contains("canvas") || name.Contains("plastic") || name.Contains("cloth"))
 			return SOFT;
@@ -268,10 +269,16 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 		m_iPanel = 0;
 		vector right = m_Vehicle.GetTransformAxis(0);
 		vector front = m_Vehicle.GetTransformAxis(2);
-		int soft;
+		int soft, armor;
 		m_bOverhead = Air(m_vHead, m_vHead + m_Vehicle.GetTransformAxis(1) * 5);
-		if (!m_bOverhead && Panel(m_Ray.SurfaceProps) == SOFT)
-			soft = 2;
+		if (!m_bOverhead)
+		{
+			int roof = Panel(m_Ray.SurfaceProps);
+			if (roof == SOFT)
+				soft = 2;
+			else if (roof == ARMOR)
+				armor = 2;
+		}
 
 		for (int i = 0; i < 8; i++)
 		{
@@ -290,12 +297,16 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 				soft++;
 			else if (panel == GLASS)
 				m_iPanel = GLASS;
+			else if (panel == ARMOR)
+				armor++;
 		}
 
-		// Ordinary side panes can be narrow. Armored glass was rejected
-		// above. Keep requiring a roof or two hits for soft seat fabrics.
+		// One ordinary pane is a path even on an armored truck. Require
+		// the roof or two side hits for fabric or a sealed armored shell.
 		if (soft >= 2)
 			m_iPanel = SOFT;
+		else if (!m_iPanel && armor >= 2)
+			m_iPanel = ARMOR;
 
 		SurveyPorts();
 		if (m_vOpening.LengthSq() > 0.01)
@@ -303,15 +314,16 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A panel or a bend around a corner costs both clarity and reach.
-	//! Ease the last quarter so standing on the edge does not chop words.
+	//! Fade to a murmur past the useful talking distance. Let the voice
+	//! profile set the final cutoff instead of adding another hard edge.
 	protected static float Through(float gain, float metres, float reach)
 	{
-		if (gain <= 0 || metres >= reach)
-			return 0;
+		if (metres <= 0.75 * reach)
+			return gain;
 
-		float left = Math.Min(1, 4 * (reach - metres) / reach);
-		return gain * left * left * (3 - 2 * left);
+		float past = 4 * metres / reach - 3;
+		float loss = 1 + past * past;
+		return gain / (loss * loss);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -322,16 +334,19 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 		if (m_bRoofPort || m_iPanel == SOFT)
 			return Through(0.30, metres, 3 + radius * 0.15);
 
-		if (m_iPanel != GLASS)
+		if (m_iPanel == ARMOR)
 			return 0;
 
-		float effort = Math.Clamp((radius - 40) / 60, 0, 1);
-		float glass = Through(0.20 + 0.08 * effort, metres, 3 + radius * 0.10);
-		return glass / Math.Max(1, metres / 2.5);
+		// An unidentified surface is weak evidence of soundproofing.
+		float gain = 0.08;
+		if (m_iPanel == GLASS)
+			gain = 0.20 + 0.08 * Math.Clamp((radius - 40) / 60, 0, 1);
+
+		return Through(gain, metres, 3 + radius * 0.10) / Math.Max(1, metres / 2.5);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected float Across(vector other, float metres, float radius, float now, inout bool muffled)
+	protected float Across(vector other, float metres, float radius, float now, inout bool muffled, inout bool throughPanel)
 	{
 		Survey(now);
 		// Require an exit as well as a clear line. A single long trace
@@ -340,7 +355,9 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 		{
 			muffled = true;
 			float gain = Indirect(metres, radius);
-			if (m_aLowDoors && !m_aLowDoors.IsEmpty() && metres < radius * 0.16)
+			// A solid panel strips the consonants. A real opening bypasses
+			// this layer, but cannot clear a panel crossed at the other end.
+			if (m_aLowDoors && !m_aLowDoors.IsEmpty())
 			{
 				// Use the distance via the opening, so an order at the
 				// door carries better than one across the opposite plate.
@@ -351,6 +368,9 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 					gain = Math.Max(gain, Through(0.18, path, radius * 0.16) / Math.Max(1, path * 0.5));
 				}
 			}
+			else if (gain > 0 && !m_bRoofPort && m_iPanel != SOFT)
+				throughPanel = true;
+
 			return gain;
 		}
 
@@ -436,9 +456,10 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float To(notnull GRAY_DirectVoice listener, float radius, float now, out bool muffled)
+	float To(notnull GRAY_DirectVoice listener, float radius, float now, out bool muffled, out bool throughPanel = false)
 	{
 		muffled = false;
+		throughPanel = false;
 		vector delta = listener.m_vHead - m_vHead;
 		float metres = delta.Length();
 		float gain = 1;
@@ -458,6 +479,7 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 			if (m_Seat.GetCompartmentSection() != listener.m_Seat.GetCompartmentSection() && !Air(m_vHead, listener.m_vHead))
 			{
 				muffled = true;
+				throughPanel = true;
 				gain *= Through(0.125, metres, radius * 0.18);
 			}
 			return gain * m_fMotor;
@@ -466,9 +488,9 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 		// Test the shared listener first. A closed cab can rule out a
 		// whole line of distant vehicles with just one seat survey.
 		if (target)
-			gain *= listener.m_fMotor * listener.Across(m_vHead, metres, radius, now, muffled);
+			gain *= listener.m_fMotor * listener.Across(m_vHead, metres, radius, now, muffled, throughPanel);
 		if (gain > 0 && source)
-			gain *= m_fMotor * Across(listener.m_vHead, metres, radius, now, muffled);
+			gain *= m_fMotor * Across(listener.m_vHead, metres, radius, now, muffled, throughPanel);
 
 		return gain;
 	}

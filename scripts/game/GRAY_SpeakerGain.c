@@ -6,6 +6,7 @@ class GRAY_SpeakerGain
 	IEntity Body;
 	float Gain;
 	bool Muffled;
+	bool ThroughPanel;
 	protected ref GRAY_DirectVoice m_Direct;
 	int Percent = 100;
 	bool Unknown;
@@ -55,6 +56,7 @@ class GRAY_SpeakerGain
 			stats.Bodies++;
 		Gain = Speaker.GRAY_Gain(origin, Body.GetOrigin());
 		Muffled = false;
+		ThroughPanel = false;
 		if (!listener || Gain <= 0 || Percent <= 0)
 			return;
 
@@ -66,7 +68,7 @@ class GRAY_SpeakerGain
 			m_Direct = new GRAY_DirectVoice();
 
 		m_Direct.Sample(talker);
-		Gain *= m_Direct.To(listener, Speaker.GetVoice().GetDistance(), now, Muffled);
+		Gain *= m_Direct.To(listener, Speaker.GetVoice().GetDistance(), now, Muffled, ThroughPanel);
 		if (stats)
 		{
 			stats.Evaluated++;
@@ -109,10 +111,10 @@ class GRAY_SpeakerGain
 		return GainIndex(gain) > 0;
 	}
 
-	static float Encode(float gain, bool unknown, bool vehicle, int percent = 100, bool blocked = false, bool muffled = false)
+	static float Encode(float gain, bool unknown, bool vehicle, int percent = 100, bool blocked = false, bool muffled = false, bool throughPanel = false)
 	{
 		// Integer slots and a binary scale keep every percentage exact in float32.
-		return EncodeSlot(GainIndex(gain) + RadioOffset(blocked), unknown, vehicle, percent, 0, muffled);
+		return EncodeSlot(GainIndex(gain) + RadioOffset(blocked), unknown, vehicle, percent, 0, muffled, throughPanel);
 	}
 
 	// The marker's low bits are shared with direct speech. Keep the
@@ -139,12 +141,16 @@ class GRAY_SpeakerGain
 		return 20 * ear + Math.Min(level, 20);
 	}
 
-	protected static float EncodeSlot(int index, bool unknown, bool vehicle, int percent, int headset = 0, bool muffled = false)
+	protected static float EncodeSlot(int index, bool unknown, bool vehicle, int percent, int headset = 0, bool muffled = false, bool throughPanel = false)
 	{
-		// One binary half-step is exact even at the vehicle end of the marker.
-		// GRAY_PlayerLevel.sig sends only this bit to the direct low-pass.
-		float level = 256 + Math.ClampInt(percent, 0, 500);
-		if (muffled && percent > 0)
+		// In half steps, 9..508 carry a closed panel. GRAY_PlayerLevel
+		// restores the percentage and drives both direct filters. The
+		// radio and headset tables accept the full range in each slot.
+		int volume = Math.ClampInt(percent, 0, 500);
+		float level = 256 + volume;
+		if (throughPanel && volume > 0)
+			level = 4 + volume * 0.5;
+		else if (muffled && volume > 0)
 			level -= 0.5;
 
 		// Mirror the 64-slot bank, keeping the ear code and player level
@@ -204,9 +210,9 @@ class GRAY_SpeakerGain
 		{
 			int level = RadioPercent(Percent, Gain, RadioScale);
 			if (RadioBlocked || Headset < 0)
-				m_Marker = EncodeSlot(m_GainSlot + RADIO_CLOSED, Unknown, value > 0.5, level, 0, Muffled);
+				m_Marker = EncodeSlot(m_GainSlot + RADIO_CLOSED, Unknown, value > 0.5, level, 0, Muffled, ThroughPanel);
 			else
-				m_Marker = EncodeSlot(m_GainSlot, Unknown, value > 0.5, level, Headset, Muffled);
+				m_Marker = EncodeSlot(m_GainSlot, Unknown, value > 0.5, level, Headset, Muffled, ThroughPanel);
 		}
 
 		if (value != m_Marker)

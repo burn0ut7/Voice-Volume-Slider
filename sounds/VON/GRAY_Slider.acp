@@ -9,7 +9,7 @@ AudioClass {
     1
    }
    outputsport {
-    4 11
+    4 11 20
    }
    inputvalues {
     0
@@ -271,6 +271,35 @@ AudioClass {
     biquadType LowPass
     fc 1350
     Q 0.707
+   }
+  }
+  FilterClass "282647" {
+   id 282647
+   name "Closed glass and partitions"
+   version 5
+   tl -976 -272
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "106509:20" {
+       id 106509
+       port 20
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType LowPass
+    fc 650
+    Q 0.8
    }
   }
   FilterClass "267286" {
@@ -1176,11 +1205,20 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "282647:65" {
+       id 282647
+       port 65
+      }
+     }
+    }
    }
    pi {
-    2 0
+    6 0
    }
-   ports 1
+   ports 2
   }
   FilterChainClass "270359" {
    id 270359

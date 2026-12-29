@@ -3,7 +3,7 @@ AudioSignalResClass {
   IOPItemInputClass {
    id 1
    name "IsInPlayerVehicle"
-   tl -317.143 -972.857
+   tl -1712 -736
    children {
     5
    }
@@ -12,7 +12,7 @@ AudioSignalResClass {
   IOPInputValueClass {
    id 2
    name "Marker scale"
-   tl -640 -560
+   tl -1712 -544
    children {
     5
    }
@@ -21,7 +21,7 @@ AudioSignalResClass {
   IOPInputValueClass {
    id 3
    name "Slot size"
-   tl -640 -400
+   tl -1440 -416
    children {
     6
    }
@@ -45,12 +45,21 @@ AudioSignalResClass {
    }
    value 0.5
   }
+  IOPInputValueClass {
+   id 14
+   name "Offset to muffled half step"
+   tl -1072 -128
+   children {
+    16
+   }
+   value 495
+  }
  }
  Ops {
   IOPItemOpMulClass {
    id 5
    name "Read marker"
-   tl -440 -640
+   tl -1440 -672
    children {
     6
    }
@@ -68,9 +77,9 @@ AudioSignalResClass {
   IOPItemOpModuloClass {
    id 6
    name "Listener setting"
-   tl -240 -640
+   tl -1184 -608
    children {
-    10 9
+    15 16 18
    }
    inputs {
     ConnectionClass connection {
@@ -84,6 +93,82 @@ AudioSignalResClass {
    }
    Divisor 2048
   }
+  IOPItemOpConvertorClass {
+   id 15
+   name "Through panel"
+   tl -896 -304
+   children {
+    17 20
+   }
+   inputs {
+    ConnectionClass "6:0" {
+     id 6
+     port 0
+    }
+   }
+   Default 0
+   Intervals {
+    IOPItemOpConvertorRange "0" {
+     min 8.5
+     max 508.5
+     "out" 1
+    }
+   }
+  }
+  IOPItemOpSumClass {
+   id 16
+   name "Half steps to restore"
+   tl -896 -128
+   children {
+    17
+   }
+   inputs {
+    ConnectionClass "6:0" {
+     id 6
+     port 0
+    }
+    ConnectionClass "14:0" {
+     id 14
+     port 0
+    }
+   }
+  }
+  IOPItemOpMulClass {
+   id 17
+   name "Apply only to solid panels"
+   tl -672 -224
+   children {
+    18
+   }
+   inputs {
+    ConnectionClass "15:0" {
+     id 15
+     port 0
+    }
+    ConnectionClass "16:0" {
+     id 16
+     port 0
+    }
+   }
+  }
+  IOPItemOpSumClass {
+   id 18
+   name "Original listener setting"
+   tl -384 -608
+   children {
+    10 9
+   }
+   inputs {
+    ConnectionClass "6:0" {
+     id 6
+     port 0
+    }
+    ConnectionClass "17:0" {
+     id 17
+     port 0
+    }
+   }
+  }
   IOPItemOpMulClass {
    id 10
    name "Percentage"
@@ -92,8 +177,8 @@ AudioSignalResClass {
     8
    }
    inputs {
-    ConnectionClass "6:0" {
-     id 6
+    ConnectionClass "18:0" {
+     id 18
      port 0
     }
     ConnectionClass "13:0" {
@@ -124,8 +209,8 @@ AudioSignalResClass {
     11
    }
    inputs {
-    ConnectionClass "6:0" {
-     id 6
+    ConnectionClass "18:0" {
+     id 18
      port 0
     }
     ConnectionClass "12:1" {
@@ -2670,6 +2755,12 @@ AudioSignalResClass {
    name "Muffled"
    tl 576 -496
    input 9
+  }
+  IOPItemOutputClass {
+   id 20
+   name "Through panel"
+   tl 576 -272
+   input 15
   }
  }
 }
