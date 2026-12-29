@@ -43,6 +43,9 @@ class GRAY_SpareAntenna
 [BaseContainerProps()]
 class GRAY_RadioKit
 {
+	[Attribute("", UIWidgets.Object, "Optional wearable audio connection. The RF socket stays separate.")]
+	ref GRAY_AudioSocket Audio;
+
 	[Attribute("0", UIWidgets.ComboBox, "Receiver electronics. Auto follows the base radio.", "", ParamEnumArray.FromEnum(GRAY_ERadioModel))]
 	int Model;
 
@@ -351,6 +354,8 @@ class GRAY_RadioKit
 				return GRAY_ERadioOutput.PANEL_SPEAKER;
 			return speaker.Output();
 		}
+		if (GRAY_AudioLead.LocalFit(dial.GetRadio()))
+			return GRAY_ERadioOutput.HEADSET;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
 		GRAY_RadioKit kit = LocalKit(item, endpoint);
 		if (endpoint && !kit)

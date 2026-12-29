@@ -873,6 +873,34 @@ The server showed no measurable cost. The client landed near 2.9 or 3.6 ms with 
 
 Not covered: internet latency, real voice, more than five connections or a second PC.
 
+### Wearable audio connections
+
+29 December 2026. [Controls, equipment and authoring](RADIO-CONNECTIONS.md). Ran in an isolated Slider project with a separate test addon. The harness invokes the production wheel, panel targets, station actions, controller requests and equipment callbacks. There are no test hooks in the release addon.
+
+**Performance** — Partial. An initial in-engine comparison used the same equipped MPU5, solver, pose, visibility and camera with the previous procedural renderer and the two skinned tubes. Five batches per case, median wall time from the script timer, rounded to the nearest millisecond. The harness forces every active call, including the calls normally skipped at rest.
+
+| Forced work per batch | Procedural mesh | Native skinned mesh |
+| --- | ---: | ---: |
+| 490 lower lead steps, stowed | 90 ms | 30 ms |
+| 490 lower lead steps, raised | 95 ms | 43 ms |
+| 430 upper lead redraws | 27 ms | 3 ms |
+
+The independent visual comparison preferred 45 rings to 27 for the tight turns at the radio. The final choice uses the 45-ring patch and a separate 13-ring collar. The comparison predates the additional sleeve and webbing supports. These script timings omit deferred rendering, skinning and GPU cost. They do not predict frame rate in a crowded vehicle. On a nearby remote stowed set the lower lead was posed once and stayed idle. The server constructed no wearable. At a separation of about 30 m the remote set and desk views disappeared, while the connection stayed valid.
+
+A repeat with the finished arm and vest fit measured 40 ms stowed and 46 ms raised per 490 forced steps. The steady stowed check took 11 ms per 8,500 calls with zero added steps. The five-batch seated check used an intercom, a driver in 6B2 and Lifchik and the other outlets inactive. Median cost was 7 ms per 1,800 stationary checks, 13 ms per 420 forced redraws and 48 ms per 370 forced active steps.
+
+With steering inputs of 0, +48%, +95%, −45%, −96% and 0, each stopped pose went to sleep. Checked the 45 rendered samples and the connecting segments against the upper arm and forearm joint lines. The closest approach on the steering side was about 81 mm. The passenger's folded arm needed an outside route and the driver's raised arm needed an underside route. These are proxy clearances. A visual review covered both seat mounts, the inside and outside of the sleeve and a listen-only splice on the MG and ALICE webbing. A close view can still show an abrupt entry into a strap.
+
+A local crowd test used 32 spawned characters with real PRC-148s in their inventory, all connected through the same production equip and visibility code. At 28 m all 32 connections remained valid and no views existed. At 13 m on approach, eight characters were in the 12–14 m band and none had a view. Moving into the group created 32 views. Across the next 7.38 seconds the lower lead step counter stayed at 32 total with zero post-frame calls. Head movement still produced collar updates. Turning away held the upper redraw count at 1,947 over 3.19 seconds, including 200 range checks. On departure the eight characters in the band retained their views, then all views were gone by 19 m. Disconnecting everyone stopped all 32 watchers. With the camera back in the group, the cumulative check count held at 5,256 for 3.93 seconds. This exercised local presentation on one machine. The network trial used two clients.
+
+**Realism and operation** — Partial. Clicked the empty sockets and seated plugs of the PRC-148, PRC-152, PRC-343, MPU5 and FR50 with the actual handheld panel's hit test. Compared raised and stowed equipment, first and third person, and the desk, command truck and seated intercom. Verified four head pitches against the rendered CT-3 outlet with less than 0.8 mm of drift. Checked the R-148 earphone and captive switch, the H-161, integrated DH-132A and both TSh-4 variants. Checked stock and raised vest pouches, a switch to the Lifchik, and dropping the vest containing a connected radio. A disconnected button inhibited transmission on the selected set, and reconnecting it allowed keying. The handset and headset respected the same rack reservation.
+
+A dedicated server and two clients exercised 21 steps. Both wearers selected their own portable. The observer saw a pocket shell while inventory was private, then the actual raised radio. Changing headset, going listen-only, returning to the pocket, occupying and freeing the desk, leaving relevance range, entering the same vehicle, switching from intercom to portable, exiting, losing the radio and disconnecting cleared or retained the intended lead. Requests targeting someone else's set or carrying old selection state left the current connection unchanged.
+
+On the final cold load, all 427 field checks across the 63 server and client snapshots passed. The checks read connection type, visual presence, watcher lifetime, jack ownership, the hand and pocket models and the intercom and rack terminals. No cable or attachment errors appeared in the startup logs. The local multiplayer test world still logged missing AI world and unconfigured Bohemia backend messages.
+
+The checks exercise state and routing decisions. They do not establish perceived speech quality. Repeat with live talkers, a physical controller, more seat animations, mixed third-party clothing and a crowded client before grading either dimension complete.
+
 ### Installed hardware and crew circuits
 
 **Current scope.** The [equipment guide](RADIO-HARDWARE.md) lists the five stock portables and the installations used by Reforger vehicles. The tests below include experimental handhelds, packs and alternative vehicle antennas evaluated during development. Those extra presets were removed in 8b305aa. The measurements are retained for comparison.

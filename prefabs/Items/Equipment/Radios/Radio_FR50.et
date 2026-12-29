@@ -67,6 +67,11 @@ GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
    m_vKeypad 0 -0.048 0.184
    m_fPivot 0.075
    m_GRAYRadioKit GRAY_RadioKit "{ACF50100FDFE0012}" {
+    Audio GRAY_AudioSocket "{ACF50100FDFE08B8}" {
+     Plug "{9687735D7BD4A5F5}Assets/Items/Equipment/Radios/CommsWear/Boot_12.xob"
+     Offset -0.0281 0.077 0.0035
+     Direction -1 0 0
+    }
     Model FM_12_5_KHZ
     Speech ANALOG_FM
     Output RADIO

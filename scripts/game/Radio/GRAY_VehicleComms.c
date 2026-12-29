@@ -909,20 +909,83 @@ modded class SCR_PlayerController
 		return GRAY_FieldLink.Height(listener);
 	}
 
-	void GRAY_ConnectOutside(GRAY_VehicleStation station, UserActionContext point, bool rack)
+	//------------------------------------------------------------------------------------------------
+	//! Both the direct world action and the radio wheel change the same socket.
+	protected void GRAY_MovePlug(SCR_VoNComponent mic, BaseRadioComponent radio, int fit)
+	{
+		bool intercom = mic.GRAY_PluggedInto(m_GRAYHeadset);
+		bool rack = mic.GRAY_PluggedInto(m_GRAYRack) || mic.GRAY_PluggedInto(m_GRAYAuxRack);
+		if (m_GRAYMonitorTx && mic.GRAY_PluggedInto(m_GRAYMonitorTx.GetRadio()) && (fit & GRAY_AudioLead.LISTEN_ONLY))
+			GRAY_ReportRelease();
+		mic.GRAY_SetAudioLead(radio, fit);
+		if (!m_GRAYStation)
+			return;
+
+		// A person outside who unplugs also leaves that station. Moving between
+		// two sets on the same installation keeps the existing tether and winding.
+		if (m_GRAYOutside)
+		{
+			if (intercom && radio != m_GRAYHeadset)
+			{
+				m_GRAYExternalIC = null;
+				m_GRAYExternalICLead = null;
+			}
+			if (rack && (!radio || (radio != m_GRAYRack && radio != m_GRAYAuxRack)))
+			{
+				m_GRAYExternalRack = null;
+				m_GRAYExternalRackLead = null;
+			}
+		}
+		GRAY_CheckStation();
+		GRAY_RefreshPlug(m_GRAYRack);
+		GRAY_RefreshPlug(m_GRAYAuxRack);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_RefreshPlug(BaseRadioComponent radio)
+	{
+		if (!radio)
+			return;
+		GRAY_VehicleEndpoint port = GRAY_VehicleEndpoint.From(radio.GetTransceiver(0));
+		if (port && port.RackUnit() && port.RackUnit().RackPTT)
+			port.RackUnit().RackPTT.Refresh(GetGame().GetWorld().GetWorldTime());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_ConnectOutside(GRAY_VehicleStation station, UserActionContext point, bool rack, bool handsFree = false)
 	{
 		IEntity body = GetControlledEntity();
-		if (!Replication.IsServer() || !body || !station || !point || GRAY_SpectatorVoice.Active(body) || CompartmentAccessComponent.GetVehicleIn(body))
+		if (!Replication.IsServer() || !station || !point || !GRAY_RadioSpeaker.Alive(body) || CompartmentAccessComponent.GetVehicleIn(body))
+			return;
+		ChimeraCharacter user = ChimeraCharacter.Cast(body);
+		if (user.GetCharacterController().GetLifeState() != ECharacterLifeState.ALIVE)
 			return;
 		if ((rack && !station.AllowsExternalRack()) || (!rack && !station.AllowsExternalIntercom()))
 			return;
 		if (vector.Distance(body.GetOrigin(), point.GetOrigin()) > station.CableLength)
 			return;
-		GRAY_HandsetRack pickup;
-		if (rack && (m_GRAYStation != station || !m_GRAYExternalRack))
-			pickup = GRAY_HandsetRack.Cast(station.GetOwner().FindComponent(GRAY_HandsetRack));
-		if (pickup && (!pickup.CanShare(body) || !GRAY_HandsetRack.CanTake(body)))
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
+		if (!mic)
 			return;
+		GRAY_HandsetRack pickup;
+		int carried = mic.GRAY_Headgear();
+		if (!carried)
+			carried = GRAY_EHeadset.FIELD;
+		bool already = m_GRAYStation == station && m_GRAYExternalRack;
+		if (rack && !already)
+		{
+			pickup = GRAY_HandsetRack.Cast(station.GetOwner().FindComponent(GRAY_HandsetRack));
+			if (!station.Unit().RackPTT.CanPlug(this, !handsFree))
+				return;
+			if (pickup && (!pickup.CanShare(body) || (!handsFree && !GRAY_HandsetRack.CanTake(body))))
+				return;
+		}
+		if (handsFree && rack && already && !mic.GRAY_PluggedInto(m_GRAYRack))
+		{
+			if (m_GRAYRack && station.Unit().RackPTT.CanPlug(this))
+				GRAY_MovePlug(mic, m_GRAYRack, carried);
+			return;
+		}
 		if (m_GRAYStation != station)
 			GRAY_LeaveStation(body);
 		m_GRAYStation = station;
@@ -949,6 +1012,12 @@ modded class SCR_PlayerController
 		GetGame().GetCallqueue().Remove(GRAY_CheckStation);
 		GetGame().GetCallqueue().CallLater(GRAY_CheckStation, 250, true);
 		GRAY_CheckStation();
+
+		if (handsFree && rack && m_GRAYExternalRack == point && m_GRAYRack)
+		{
+			GRAY_MovePlug(mic, m_GRAYRack, carried);
+			return;
+		}
 
 		// Only an accepted pickup of a physical desk handset puts a long gun
 		// away. Keep seated PTT, intercom, returns and other items untouched.
@@ -980,6 +1049,9 @@ modded class SCR_PlayerController
 		SCR_CompartmentAccessComponent access;
 		if (from)
 		{
+			SCR_VoNComponent former = GRAY_AudioLead.Wearer(from);
+			if (former)
+				former.GRAY_DetachAudio();
 			access = SCR_CompartmentAccessComponent.Cast(from.FindComponent(SCR_CompartmentAccessComponent));
 			if (access)
 			{
@@ -1110,7 +1182,7 @@ modded class SCR_PlayerController
 	// Recheck position on a control change between cable maintenance ticks.
 	bool GRAY_OnRackCable(IEntity body)
 	{
-		return m_GRAYOutside && m_GRAYStation && m_GRAYExternalRack
+		return body && m_GRAYOutside && m_GRAYStation && m_GRAYExternalRack
 			&& vector.Distance(body.GetOrigin(), m_GRAYExternalRack.GetOrigin()) <= m_GRAYStation.CableLength;
 	}
 
@@ -1137,6 +1209,7 @@ modded class SCR_PlayerController
 	{
 		if (!radio)
 			return;
+		GRAY_DetachTerminal(radio);
 		GRAY_ReleaseRackKey(radio);
 		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(radio.GetTransceiver(0));
 		if (terminal)
@@ -1185,7 +1258,8 @@ modded class SCR_PlayerController
 	// Its receive-only return has neither a gadget nor a menu entry.
 	protected void GRAY_UpdateWire(IEntity body)
 	{
-		if (!m_GRAYHeadset)
+		SCR_VoNComponent voice = GRAY_AudioLead.Wearer(body);
+		if (!m_GRAYHeadset || !voice || !voice.GRAY_PluggedInto(m_GRAYHeadset))
 		{
 			if (m_GRAYWireReturn || m_GRAYWireId != RplId.Invalid())
 				GRAY_StopWire();
@@ -1269,6 +1343,16 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void GRAY_DetachTerminal(BaseRadioComponent radio)
+	{
+		if (!radio || !radio.GetOwner())
+			return;
+		SCR_VoNComponent voice = GRAY_AudioLead.Wearer(radio.GetOwner().GetParent());
+		if (voice && voice.GRAY_PluggedInto(radio))
+			voice.GRAY_DetachAudio();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void GRAY_LeaveStation(IEntity body)
 	{
 		GetGame().GetCallqueue().Remove(GRAY_JoinStation);
@@ -1284,6 +1368,7 @@ modded class SCR_PlayerController
 			}
 		}
 		GRAY_StopWire();
+		GRAY_DetachTerminal(m_GRAYHeadset);
 		GRAY_Revoke(m_GRAYHeadset);
 		GRAY_DropRack(m_GRAYRack);
 		GRAY_DropRack(m_GRAYAuxRack);
@@ -1317,7 +1402,9 @@ modded class SCR_PlayerController
 		if (rack)
 		{
 			tether = m_GRAYExternalRackLead;
-			end = GRAY_LeadGrip.CableExit(wearer);
+			SCR_VoNComponent voice = GRAY_AudioLead.Wearer(body);
+			if (!voice || (!voice.GRAY_PluggedInto(m_GRAYRack) && !voice.GRAY_PluggedInto(m_GRAYAuxRack)))
+				end = GRAY_LeadGrip.CableExit(wearer);
 		}
 		if (!tether)
 		{
@@ -1387,20 +1474,24 @@ modded class SCR_PlayerController
 		if (m_GRAYHeadset && (!headset || !GRAY_VehicleEndpoint.Maintain(m_GRAYHeadset, body, supplied)))
 		{
 			GRAY_StopWire();
+			GRAY_DetachTerminal(m_GRAYHeadset);
 			GRAY_Revoke(m_GRAYHeadset);
 			m_GRAYHeadset = null;
 		}
+		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
 		if (supplied && headset && !m_GRAYHeadset && now >= m_GRAYRetry[0])
 		{
 			GRAY_StopWire();
 			m_GRAYHeadset = GRAY_IssueRadio(body, station.IntercomRadio, station.IntercomKey(), station.CrewFrequency(), station.IntercomRange, false);
+			// New crew start plugged in. Leave an explicit disconnect alone on later checks.
+			if (mic && m_GRAYHeadset && (m_GRAYOutside || !mic.GRAY_Headgear()))
+				mic.GRAY_SetAudioLead(m_GRAYHeadset, GRAY_EHeadset.CREW);
 		}
-		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
 		if (mic)
 		{
 			if (m_GRAYOutside)
 				mic.GRAY_SetExternal(station, rack);
-			mic.GRAY_SetIntercom(m_GRAYHeadset && m_GRAYHeadset.IsPowered());
+			mic.GRAY_SetIntercom(m_GRAYHeadset && m_GRAYHeadset.IsPowered() && mic.GRAY_PluggedInto(m_GRAYHeadset));
 		}
 		GRAY_UpdateWire(body);
 

@@ -2,7 +2,8 @@ enum GRAY_EHandsetPose
 {
 	HIDDEN,
 	HOOK,
-	HELD
+	HELD,
+	HEADSET
 }
 
 enum GRAY_ELead
@@ -17,6 +18,38 @@ enum GRAY_ELead
 [BaseContainerProps()]
 class GRAY_LeadOutlet
 {
+	static const ResourceName U229 = "{6CE32104C4844AD6}Assets/Items/Equipment/Radios/RT1523/Plug_U229.xob";
+
+	//------------------------------------------------------------------------------------------------
+	//! Only the visual object is shared. A display part has no inventory, actions, physics or replication.
+	static IEntity Visual(IEntity parent, VObject mesh, TNodeId bone = -1)
+	{
+		if (!parent || !mesh)
+			return null;
+		IEntity part = GetGame().SpawnEntity(GenericEntity, parent.GetWorld());
+		if (!part)
+			return null;
+		part.SetObject(mesh, "");
+		part.ClearFlags(EntityFlags.TRACEABLE);
+		part.SetFlags(EntityFlags.VISIBLE);
+		parent.AddChild(part, bone, EAddChildFlags.AUTO_TRANSFORM);
+		if (part.GetParent() == parent)
+			return part;
+		delete part;
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static IEntity Part(IEntity parent, ResourceName model, TNodeId bone = -1)
+	{
+		if (model.IsEmpty())
+			return null;
+		Resource resource = Resource.Load(model);
+		if (!resource || !resource.IsValid())
+			return null;
+		return Visual(parent, resource.GetResource().ToMeshObject(), bone);
+	}
+
 	[Attribute("0", UIWidgets.ComboBox, "Cable service", "", ParamEnumArray.FromEnum(GRAY_ELead))]
 	int Service;
 
@@ -143,7 +176,7 @@ class GRAY_LeadOutlet
 		{
 			// Seat cushions are often absent from the chassis collision layer.
 			// Probe the detailed model once, at bind time, from the inboard side.
-			vector point = base + Vector(0.207 * side, 0.39, -0.352);
+			vector point = base + Vector(0.184 * side, 0.39, -0.316);
 			vector outward = Vector(side, 0, 0);
 			TraceSphere seatEdge = new TraceSphere();
 			seatEdge.Flags = TraceFlags.ENTS;
@@ -157,9 +190,9 @@ class GRAY_LeadOutlet
 				vector frame[4];
 				mount.GetWorldTransform(frame);
 				vector normal = seatEdge.TraceNorm.InvMultiply3(frame);
-				if (vector.Dot(normal, outward) > 0.65)
+				if (vector.Dot(normal, outward) > 0.84)
 				{
-					point = mount.CoordToLocal(seatEdge.ContactPoint);
+					point = mount.CoordToLocal(seatEdge.ContactPoint) - normal * 0.004;
 					outward = normal;
 				}
 			}

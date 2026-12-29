@@ -5,6 +5,8 @@ class GRAY_HandheldRadioComponentClass : SCR_RadioComponentClass
 
 class GRAY_HandheldRadioComponent : SCR_RadioComponent
 {
+	GRAY_AudioTarget m_GRAYJackTarget;
+
 	protected ref GRAY_RadioSurface m_Display;
 	protected SCR_GadgetManagerComponent m_CancelOwner;
 	[Attribute("180 0 0", UIWidgets.Coords, "Orientation in the stock left-hand slot", category: "Grip")]
@@ -404,6 +406,8 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 		m_bViewing = viewing;
 		m_Panel = CreatePanel(new GRAY_HandheldTarget(GetOwner()));
 		BuildPanel(m_Panel);
+		if (!viewing)
+			GRAY_AudioTarget.Install(this, m_Panel);
 		m_Pose = new GRAY_RadioPose(charOwner);
 		m_Pose.Configure(m_vGripAngles, m_vGripOffset, m_vKeypad, m_fPivot);
 		m_Display = CreateDisplay();

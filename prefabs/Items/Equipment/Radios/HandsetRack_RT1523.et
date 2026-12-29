@@ -36,6 +36,16 @@ GenericEntity {
       Name "Grab handset"
      }
     }
+    GRAY_PlugHeadsetAction "{74E8ECD46CA30113}" {
+     "Sort Priority" 5
+     ParentContextList {
+      "handset"
+     }
+     m_bRack 1
+     UIInfo UIInfo "{74E8ECD46CA30114}" {
+      Name "#VVS-PlugHeadset"
+     }
+    }
    }
   }
  }

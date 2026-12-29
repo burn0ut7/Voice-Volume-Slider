@@ -1,0 +1,565 @@
+//! A bend between two bones only needs an updated end pose when it is visible.
+//! Render callbacks flag visibility. Change the geometry after animation, outside
+//! the render callback, with no physics tick on a resting wearable.
+class GRAY_CollarViewClass : GenericEntityClass
+{
+}
+
+class GRAY_CollarView : GenericEntity
+{
+	protected GRAY_WearView m_Wear;
+	protected bool m_bSeen;
+	protected bool m_bPosting;
+	protected float m_fAge;
+	float Interval = 0.068;
+
+	//------------------------------------------------------------------------------------------------
+	void Track(GRAY_WearView wear)
+	{
+		m_Wear = wear;
+		SetFlags(EntityFlags.ACTIVE);
+		SetEventMask(EntityEvent.VISIBLE);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void EOnVisible(IEntity owner, int frameNumber)
+	{
+		if (m_bSeen || !m_Wear)
+			return;
+		m_bSeen = true;
+		if (!m_bPosting)
+		{
+			m_bPosting = true;
+			m_fAge = Interval;
+			SetEventMask(EntityEvent.POSTFRAME);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void EOnPostFrame(IEntity owner, float timeSlice)
+	{
+		if (!m_bSeen || !m_Wear)
+		{
+			m_bPosting = false;
+			ClearEventMask(EntityEvent.POSTFRAME);
+			return;
+		}
+		m_bSeen = false;
+		m_fAge += timeSlice;
+		if (m_fAge < Interval || !m_Wear.PinEar(m_fAge))
+			return;
+		m_fAge = 0;
+	}
+}
+
+//! A single client-local presentation for a connected wearer. The body moves the
+//! stowed run through skeletal parenting. Only brief interactions request frames.
+class GRAY_WearViewClass : GenericEntityClass
+{
+}
+
+class GRAY_WearView : GenericEntity
+{
+	protected IEntity m_Body;
+	protected LoadoutSlotInfo m_HeadSlot;
+	protected BaseLoadoutManagerComponent m_Loadout;
+	protected float m_fPadding;
+	protected SCR_CharacterCameraHandlerComponent m_Camera;
+	protected IEntity m_Radio;
+	protected SCR_RadioComponent m_Gadget;
+	protected int m_iGear;
+	protected ref GRAY_WornRadio m_Set;
+	protected ref GRAY_WornHeadset m_Headset;
+	protected ref GRAY_WearTube m_Lower;
+	protected vector m_vLastSocket;
+	protected ref GRAY_WearSkin m_Upper;
+	protected GRAY_CollarView m_Collar;
+	protected ref GRAY_LeadPath m_Path;
+	protected vector m_vEar;
+	protected bool m_bActive;
+	protected float m_fSettle;
+	protected float m_fSample;
+	protected bool m_bHand;
+	protected bool m_bDirect;
+	protected bool m_bClose;
+	protected bool m_bPlaced;
+	protected bool m_bFirst;
+	protected bool m_bPressed;
+	protected bool m_bInsert;
+	protected bool m_bWithdraw;
+	protected bool m_bCaseOnly;
+	protected ResourceName m_sPrefab;
+
+	//------------------------------------------------------------------------------------------------
+	bool Bind(IEntity body, IEntity device, int fit, bool portable, ResourceName prefab, bool insert)
+	{
+		if (!body || !body.GetAnimation())
+			return false;
+		TNodeId spine = body.GetAnimation().GetBoneIndex("Spine5");
+		if (spine == -1)
+			return false;
+		m_Body = body;
+		m_Radio = device;
+		m_iGear = fit;
+		m_bInsert = insert;
+		m_bCaseOnly = portable && !device;
+		m_sPrefab = prefab;
+		body.AddChild(this, spine, EAddChildFlags.AUTO_TRANSFORM);
+		if (GetParent() != body)
+			return false;
+		vector frame[4];
+		Math3D.MatrixIdentity4(frame);
+		SetLocalTransform(frame);
+		ClearFlags(EntityFlags.TRACEABLE);
+
+		m_Headset = new GRAY_WornHeadset();
+		SCR_CharacterInventoryStorageComponent gear = SCR_CharacterInventoryStorageComponent.Cast(body.FindComponent(SCR_CharacterInventoryStorageComponent));
+		if (gear)
+			m_HeadSlot = gear.GetSlotFromArea(LoadoutHeadCoverArea);
+		if (m_HeadSlot)
+		{
+			m_HeadSlot.GetAttachedEntityInvoker().Insert(HeadChanged);
+			m_HeadSlot.GetDetachedEntityInvoker().Insert(HeadChanged);
+		}
+		if (body == SCR_PlayerController.GetLocalControlledEntity())
+		{
+			m_Camera = SCR_CharacterCameraHandlerComponent.Cast(body.FindComponent(SCR_CharacterCameraHandlerComponent));
+			if (m_Camera)
+				m_Camera.GetThirdPersonSwitchInvoker().Insert(Perspective);
+		}
+		m_Loadout = BaseLoadoutManagerComponent.Cast(body.FindComponent(BaseLoadoutManagerComponent));
+		if (m_Loadout)
+			m_Loadout.m_OnLoadoutChangedInvoker.Insert(ClothesChanged);
+		m_fPadding = GRAY_WornHeadset.Padding(body);
+		m_Headset.Bind(body, this, fit, m_HeadSlot, prefab);
+		m_Collar = GRAY_CollarView.Cast(GetGame().SpawnEntity(GRAY_CollarView, GetWorld()));
+		if (!m_Collar)
+			return false;
+		AddChild(m_Collar, -1, EAddChildFlags.AUTO_TRANSFORM);
+		m_Collar.SetLocalTransform(frame);
+		m_Upper = new GRAY_WearSkin();
+		if (!m_Upper.Bind(m_Collar))
+			return false;
+		m_Collar.Track(this);
+
+		if (portable)
+		{
+			if (device)
+			{
+				m_Gadget = SCR_RadioComponent.Cast(device.FindComponent(SCR_RadioComponent));
+				if (!m_Gadget)
+					return false;
+			}
+			m_Set = new GRAY_WornRadio();
+			m_Set.Bind(device, m_Gadget, prefab);
+			m_Path = new GRAY_LeadPath();
+			FitWebbing();
+			m_Lower = new GRAY_WearTube();
+			if (!m_Lower.Bind(this))
+				return false;
+			if (m_Gadget)
+			{
+				m_Gadget.GRAY_WornView = this;
+				SetControl(true);
+			}
+		}
+		SetFlags(EntityFlags.ACTIVE);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FitWebbing()
+	{
+		m_Set.Webbing = new GRAY_LeadWebbing();
+		m_Set.Webbing.Fit(m_Body, this, m_fPadding);
+		m_Path.Webbing = null;
+		if (m_Set.Webbing.Base > 0 || m_Set.Webbing.Front > 0)
+			m_Path.Webbing = m_Set.Webbing;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ClothesChanged(BaseLoadoutManagerComponent loadout)
+	{
+		GetGame().GetCallqueue().Remove(RefitClothes);
+		GetGame().GetCallqueue().Call(RefitClothes);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RefitClothes()
+	{
+		if (m_bWithdraw || !m_Body || !m_Headset)
+			return;
+		float padding = GRAY_WornHeadset.Padding(m_Body);
+		bool changed = Math.AbsFloat(m_fPadding - padding) > 0.001;
+		if (changed)
+		{
+			m_Headset.Shift(m_fPadding, padding);
+			m_fPadding = padding;
+			m_vEar = vector.Zero;
+		}
+		if (m_Set)
+		{
+			float level = m_Set.Webbing.Base;
+			FitWebbing();
+			if (changed || Math.AbsFloat(level - m_Set.Webbing.Base) > 0.005)
+			{
+				m_bPlaced = false;
+				m_bInsert = false;
+				m_Path.Reset();
+			}
+		}
+		Inspect(m_bClose);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void HeadChanged(IEntity item)
+	{
+		// A swap detaches the old cover before the slot points to the new one.
+		GetGame().GetCallqueue().Remove(Refit);
+		GetGame().GetCallqueue().Call(Refit);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Refit()
+	{
+		if (!m_bWithdraw && m_Body && m_Headset && m_Headset.FitHead(m_Body, m_HeadSlot))
+		{
+			m_vEar = vector.Zero;
+			Inspect(m_bClose);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SetControl(bool fitted)
+	{
+		GRAY_HandheldRadioComponent handheld = GRAY_HandheldRadioComponent.Cast(m_Gadget);
+		if (handheld && handheld.m_GRAYJackTarget)
+			handheld.m_GRAYJackTarget.Fitted(fitted);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Key(bool down)
+	{
+		if (m_bPressed == down || (m_iGear & GRAY_AudioLead.LISTEN_ONLY))
+			return;
+		m_bPressed = down;
+		m_Headset.Press(down);
+		if (m_bClose)
+			Wake();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The electrical change takes effect immediately. Finish the short mechanical
+	//! pull only on an intact set still worn by this player.
+	bool Withdraw()
+	{
+		if (m_bWithdraw)
+			return true;
+		if (!m_bClose || !m_Set || !m_Gadget || !m_Radio || m_Radio.IsDeleted())
+			return false;
+		if (!GRAY_RadioSpeaker.Alive(m_Body) || !GRAY_AudioLead.Carried(m_Body, m_Radio) || !m_Set.Pull())
+			return false;
+		m_bWithdraw = true;
+		SetControl(false);
+		Wake();
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Matches(IEntity item, int fit, bool portable, ResourceName prefab)
+	{
+		return !m_bWithdraw && m_Radio == item && m_iGear == fit && portable == (m_Lower != null)
+			&& m_bCaseOnly == (portable && !item) && m_sPrefab == prefab;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Character spine axes are +X right, +Z forward. Head joint axes face the other way.
+	protected void Receiver(out vector point, out vector exit)
+	{
+		m_Headset.Lower(point, exit);
+		if (m_bPressed)
+			exit += "0.003 0 0.003";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Perspective()
+	{
+		// Hide the ear cups before the camera reaches the head. The next normal
+		// distance check also covers free cameras and camera collision.
+		if (!m_Collar || !m_Headset || !m_Camera)
+			return;
+		if (m_Camera.IsInThirdPerson())
+			Collar(true);
+		else
+			FirstPerson(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FirstPerson(bool first)
+	{
+		m_Headset.Show(!first);
+		if (m_bFirst == first)
+			return;
+		m_bFirst = first;
+		if (first)
+			m_Collar.ClearFlags(EntityFlags.VISIBLE);
+		else
+			m_Collar.SetFlags(EntityFlags.VISIBLE);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool PinEar(float dt)
+	{
+		if (!m_Body || m_bFirst)
+			return false;
+		Collar(true);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Collar(bool third = false)
+	{
+		vector ear, direction, join, entry;
+		if (!m_Headset.Upper(m_Body, this, ear, direction, join, entry))
+			return false;
+		bool first;
+		if (!third && m_bClose)
+		{
+			vector eye[4];
+			GetWorld().GetCurrentCamera(eye);
+			first = vector.DistanceSq(eye[3], CoordToParent(ear)) < 0.0529;
+		}
+		if (!third || m_bFirst)
+			FirstPerson(first);
+		if (first)
+			return false;
+
+		float tolerance = 0.000016;
+		if (m_bClose)
+			tolerance = 0.00000064;
+		if (vector.DistanceSq(ear, m_vEar) < tolerance)
+			return false;
+		m_Upper.Drape(ear, ear + direction * 0.093, join + entry, join);
+		m_vEar = ear;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool TerminateAt(IEntity mount, out vector point, out vector exit, GRAY_LeadTorso torso, vector start)
+	{
+		vector local, direction;
+		Receiver(local, direction);
+		vector frame[4], base[4], pose[4];
+		GetWorldTransform(frame);
+		mount.GetWorldTransform(base);
+		Math3D.MatrixInvMultiply4(base, frame, pose);
+		if (torso)
+			torso.Fit(pose, start, m_fPadding, m_Body, this);
+		point = pose[3] + local.Multiply3(pose);
+		exit = direction.Multiply3(pose);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Animate(bool active)
+	{
+		if (active == m_bActive)
+			return;
+		m_bActive = active;
+		if (active)
+			SetEventMask(EntityEvent.POSTFRAME);
+		else
+			ClearEventMask(EntityEvent.POSTFRAME);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step(float dt)
+	{
+		if (!m_Path || (!m_bCaseOnly && !m_Radio))
+			return;
+		vector point, exit, start, tail;
+		Receiver(point, exit);
+		m_Set.Point(this, dt, start, tail);
+		m_vLastSocket = start;
+		m_Lower.Guide(m_Set.PanelSide, m_Set.SideJack, start, tail);
+		m_Lower.SwitchTurn(point, exit);
+		vector frame[4];
+		GetWorldTransform(frame);
+		float rest = 0.22;
+		if (m_bHand)
+		{
+			rest = 0.422;
+			if (m_Path.Cuff && !m_Path.Cuff.Fit(m_Body, this))
+				m_Path.Cuff = null;
+		}
+		if (m_Path.Advance(start, point, tail, exit, Vector(0, -9.81, 0).InvMultiply3(frame), rest, dt, 0.42))
+			m_Lower.Draw(m_Path);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Wake()
+	{
+		if (!m_Path)
+			return;
+		m_fSettle = 0.63;
+		m_fSample = 0;
+		m_Path.Wake();
+		Step(GRAY_LeadPath.STEP);
+		Animate(m_bClose);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool TrackingHand()
+	{
+		return m_bHand && m_bClose;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ChangedMode()
+	{
+		GetGame().GetCallqueue().Remove(FollowMode);
+		GetGame().GetCallqueue().Call(FollowMode);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FollowMode()
+	{
+		if (!m_bWithdraw && m_Body && m_Gadget && m_Gadget.GRAY_WornView == this)
+			Inspect(m_bClose);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Inspect(bool close)
+	{
+		bool nearChanged = close != m_bClose;
+		m_bClose = close;
+		if (nearChanged)
+		{
+			m_Collar.Interval = 0.068;
+			if (close)
+				m_Collar.Interval = 0;
+		}
+		// Seed a new or refitted collar once. Its visibility callback owns
+		// subsequent posing. Only a camera inside the head can hide the
+		// whole assembly, so keep a cheap proximity check for that case.
+		if (m_vEar == vector.Zero || m_bFirst || nearChanged)
+			Collar();
+		else if (close)
+		{
+			vector eye[4];
+			GetWorld().GetCurrentCamera(eye);
+			if (vector.DistanceSq(eye[3], GetOrigin()) < 0.49)
+				Collar();
+		}
+		if (m_Set && m_bCaseOnly && !m_bPlaced)
+		{
+			m_Set.Present(this, false, false);
+			m_bPlaced = true;
+			Step(GRAY_LeadPath.STEP);
+		}
+		if (!m_Set || !m_Gadget || !m_Radio)
+			return;
+		bool hand = m_Gadget.GetMode() == EGadgetMode.IN_HAND;
+		bool direct = hand || (m_Gadget.GetMode() == EGadgetMode.IN_SLOT && (m_Radio.GetFlags() & EntityFlags.VISIBLE));
+		if (hand != m_bHand || direct != m_bDirect || !m_bPlaced)
+		{
+			bool insert = !m_bPlaced && close && m_bInsert;
+			bool moving = m_bPlaced || direct || insert;
+			m_Set.Present(this, direct, insert);
+			if (hand && !m_bHand)
+				m_Path.Cuff = new GRAY_LeadCuff();
+			else if (!hand)
+				m_Path.Cuff = null;
+			m_bHand = hand;
+			m_bDirect = direct;
+			m_bPlaced = true;
+			m_Path.Reset();
+			if (close && moving)
+				Wake();
+			else
+				Step(GRAY_LeadPath.STEP);
+		}
+		else if (nearChanged && !close && m_bActive)
+		{
+			// Complete any pending insertion before going to the distant pose.
+			Animate(false);
+			Step(0.25);
+		}
+		else if (m_bDirect && !m_bActive)
+		{
+			vector start, tail;
+			m_Set.Point(this, 0, start, tail);
+			float moved = vector.DistanceSq(start, m_vLastSocket);
+			if (moved > 0.0003)
+				Wake();
+			else if (moved > 0.000009)
+				Step(0);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void EOnPostFrame(IEntity owner, float timeSlice)
+	{
+		if (!m_Body || !m_Radio || !m_Path || !m_bClose)
+		{
+			Animate(false);
+			return;
+		}
+		m_fSample += timeSlice;
+		if (m_fSample < GRAY_LeadPath.STEP)
+			return;
+		m_fSettle -= m_fSample;
+		Step(m_fSample);
+		m_fSample = 0;
+		if (m_fSettle <= 0 || m_Path.Sleeping())
+			Animate(false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Release()
+	{
+		Animate(false);
+		if (m_Loadout)
+			m_Loadout.m_OnLoadoutChangedInvoker.Remove(ClothesChanged);
+		GetGame().GetCallqueue().Remove(RefitClothes);
+		if (m_Camera)
+			m_Camera.GetThirdPersonSwitchInvoker().Remove(Perspective);
+		if (m_HeadSlot)
+		{
+			m_HeadSlot.GetAttachedEntityInvoker().Remove(HeadChanged);
+			m_HeadSlot.GetDetachedEntityInvoker().Remove(HeadChanged);
+		}
+		GetGame().GetCallqueue().Remove(Refit);
+		GetGame().GetCallqueue().Remove(FollowMode);
+		if (m_Gadget && m_Gadget.GRAY_WornView == this)
+		{
+			m_Gadget.GRAY_WornView = null;
+			SetControl(false);
+		}
+		if (m_Set)
+			m_Set.Release();
+		if (m_Headset)
+			m_Headset.Release();
+		if (m_Lower)
+			m_Lower.Release();
+		if (m_Upper)
+			m_Upper.Release();
+		if (m_Collar)
+			delete m_Collar;
+	}
+}
+
+//! The manager has no remote visibility callback for an existing gadget moving
+//! between slot and hand. Only an attached, currently visible lead observes it.
+modded class SCR_RadioComponent
+{
+	GRAY_WearView GRAY_WornView;
+
+	//------------------------------------------------------------------------------------------------
+	override void ModeSwitch(EGadgetMode mode, IEntity charOwner)
+	{
+		super.ModeSwitch(mode, charOwner);
+		if (GRAY_WornView)
+			GRAY_WornView.ChangedMode();
+	}
+}

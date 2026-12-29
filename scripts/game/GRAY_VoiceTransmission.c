@@ -107,7 +107,7 @@ modded class SCR_VONController
 				continue;
 			BaseTransceiver tx = candidate.GetTransceiver();
 			GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
-			if (endpoint && !endpoint.m_bRack && endpoint.Allowed(GetGame().GetPlayerController().GetControlledEntity()))
+			if (endpoint && !endpoint.m_bRack && !m_VONComp.GRAY_ButtonMissing(tx) && endpoint.Allowed(GetGame().GetPlayerController().GetControlledEntity()))
 				return tx;
 		}
 		return null;
@@ -225,6 +225,8 @@ modded class SCR_VONController
 			tx = candidate.GetTransceiver();
 		if (GRAY_SpeakerReceiver.From(tx))
 			return false;
+		if (m_VONComp && m_VONComp.GRAY_ButtonMissing(tx))
+			return false;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
 		if (endpoint)
 		{
@@ -336,7 +338,10 @@ modded class SCR_VONController
 			mix.GRAY_KeyChanged(this, tx);
 		// A silent but keyed transmitter still occupies the channel.
 		if (m_VONComp)
+		{
 			m_VONComp.GRAY_ControllerKey(this, tx);
+			m_VONComp.GRAY_KeyButton(m_bIsActive);
+		}
 		pc.RelayCapture(tx);
 	}
 

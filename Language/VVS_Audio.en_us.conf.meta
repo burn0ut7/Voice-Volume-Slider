@@ -1,0 +1,6 @@
+MetaFileClass {
+ Name "{A5952CE2F69B4BEB}Language/VVS_Audio.en_us.conf"
+ Configurations {
+  CONFResourceClass PC {}
+ }
+}

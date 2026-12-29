@@ -7,7 +7,6 @@ class GRAY_LeadViewClass : GenericEntityClass
 //! settled run on a moving vehicle without script transform or mesh updates.
 class GRAY_LeadView : GenericEntity
 {
-	protected static const ResourceName PLUG = "{6CE32104C4844AD6}Assets/Items/Equipment/Radios/RT1523/Plug_U229.xob";
 	protected static const ResourceName PHONE = "{3B1EA44027E34425}Assets/Items/Equipment/Radios/RT1523/Handset_H250.xob";
 
 	protected ref GRAY_LeadPath m_Path = new GRAY_LeadPath();
@@ -38,6 +37,7 @@ class GRAY_LeadView : GenericEntity
 	protected bool m_bVelocity;
 	protected bool m_bGround;
 	protected bool m_bRunning;
+	protected float m_fSeatSample;
 	protected bool m_bPlaced;
 	protected float m_fGrip;
 	protected float m_fReach;
@@ -51,6 +51,8 @@ class GRAY_LeadView : GenericEntity
 	protected float m_fReel;
 	protected float m_fBarrel;
 	protected bool m_bDesk;
+	protected bool m_bWired;
+	protected SCR_VoNComponent m_Wearer;
 	protected CharacterControllerComponent m_Controller;
 	protected GRAY_LeadView m_OtherRack;
 	protected ref GRAY_LeadGrip m_Arm;
@@ -64,19 +66,9 @@ class GRAY_LeadView : GenericEntity
 	//------------------------------------------------------------------------------------------------
 	protected IEntity Part(ResourceName model, IEntity parent = null)
 	{
-		Resource resource = Resource.Load(model);
-		if (!resource || !resource.IsValid())
-			return null;
-		IEntity part = GetGame().SpawnEntity(GenericEntity, GetWorld());
-		if (!part)
-			return null;
-		part.SetObject(resource.GetResource().ToMeshObject(), "");
-		part.ClearFlags(EntityFlags.TRACEABLE);
-		part.SetFlags(EntityFlags.VISIBLE);
 		if (!parent)
 			parent = this;
-		parent.AddChild(part, -1, EAddChildFlags.AUTO_TRANSFORM);
-		return part;
+		return GRAY_LeadOutlet.Part(parent, model);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -84,7 +76,15 @@ class GRAY_LeadView : GenericEntity
 	{
 		if (mount != m_Mount || seat != m_Seat || device != m_Device || terminal != m_Terminal)
 			return false;
+		if (terminal && m_bWired != (terminal.Handset() == GRAY_EHandsetPose.HEADSET))
+			return false;
 		return !terminal || m_sContext == terminal.Outlet();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Wired()
+	{
+		return m_bWired;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -97,6 +97,9 @@ class GRAY_LeadView : GenericEntity
 		m_Terminal = terminal;
 		m_iService = service;
 		m_bDesk = service == GRAY_ELead.RACK && mount.FindComponent(GRAY_HandsetRack) != null;
+		m_bWired = terminal && terminal.Handset() == GRAY_EHandsetPose.HEADSET;
+		if (m_bWired || service == GRAY_ELead.HEADSET)
+			m_Wearer = GRAY_AudioLead.Wearer(body);
 		if (terminal)
 			m_sContext = terminal.Outlet();
 
@@ -107,18 +110,24 @@ class GRAY_LeadView : GenericEntity
 		vector pin[4];
 		if (service != GRAY_ELead.FEED)
 		{
-			m_Plug = Part(PLUG);
+			m_Plug = Part(GRAY_LeadOutlet.U229);
 			if (!GRAY_LeadOutlet.Bone(m_Plug, "i_cable", pin))
 				return false;
 			m_vPlugTail = pin[3];
 		}
-		if (m_bDesk || (terminal && terminal.m_bRack))
+		if (!m_bWired && (m_bDesk || (terminal && terminal.m_bRack)))
 		{
 			m_Phone = Part(PHONE);
 			if (!GRAY_LeadOutlet.Bone(m_Phone, "i_cable", pin))
 				return false;
 			m_vPhoneTail = pin[3];
 			m_Skin = new GRAY_LeadCoil();
+		}
+		else if (m_Seat && m_Wearer)
+		{
+			GRAY_WearTube harness = new GRAY_WearTube();
+			harness.Seated = true;
+			m_Skin = harness;
 		}
 		else
 		{
@@ -218,6 +227,11 @@ class GRAY_LeadView : GenericEntity
 	//! Head bone axes in Reforger point left, up and back. Choose the ear facing the jack.
 	protected bool Earpiece(vector start, out vector end, out vector exit)
 	{
+		if (m_Seat && m_Wearer && !m_Path.Torso)
+			m_Path.Torso = new GRAY_LeadTorso();
+		if (m_Wearer && m_Wearer.GRAY_AudioExit(m_Mount, end, exit, m_Path.Torso, start))
+			return true;
+		m_Path.Torso = null;
 		vector head[4];
 		if (!GRAY_LeadOutlet.SocketOn(m_Body, "Head", m_Mount, head))
 			return false;
@@ -294,6 +308,8 @@ class GRAY_LeadView : GenericEntity
 		m_Body = body;
 		m_Controller = null;
 		m_Terminal = terminal;
+		if (m_bWired)
+			m_Wearer = GRAY_AudioLead.Wearer(body);
 		m_Path.Contacts.Ignore(body);
 		m_Contact = null;
 		m_Path.Wake();
@@ -642,6 +658,7 @@ class GRAY_LeadView : GenericEntity
 		if (m_bRunning == active)
 			return;
 		m_bRunning = active;
+		m_fSeatSample = 0;
 		if (active)
 			SetEventMask(EntityEvent.POSTFRAME);
 		else
@@ -682,6 +699,14 @@ class GRAY_LeadView : GenericEntity
 		{
 			Run(false);
 			return;
+		}
+		if (m_Seat && m_Wearer)
+		{
+			m_fSeatSample += timeSlice;
+			if (m_fSeatSample < GRAY_LeadPath.STEP)
+				return;
+			timeSlice = m_fSeatSample;
+			m_fSeatSample = 0;
 		}
 		Step(timeSlice);
 		if (!m_Arm && !m_Lowering && m_Path.Sleeping())

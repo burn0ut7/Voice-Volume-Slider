@@ -23,6 +23,14 @@ Vehicle {
      ActionTitle "Vehicle rack"
      m_bRack 1
     }
+    GRAY_PlugHeadsetAction "{74E8ECD46CA30115}" {
+     "Sort Priority" 5
+     ParentContextList {
+      "door_r01"
+     }
+     ActionTitle "#VVS-PlugHeadset"
+     m_bRack 1
+    }
    }
   }
  }

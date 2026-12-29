@@ -5,4 +5,27 @@ GameProject {
  Dependencies {
   "58D0FB3206B6F859"
  }
+ Configurations {
+  GameProjectConfig PC {
+   WidgetManagerSettings WidgetManagerSettings "{74E8ECD46CA30121}" {
+    StringTables {
+     StringTableDefinition "{74E8ECD46CA30122}" {
+      StringTableSource "{4538036EF6044E68}Language/VVS_Audio.st"
+      Languages {
+       LanguageDefinition "{74E8ECD46CA30123}" {
+        Code "en_us"
+        StringTableRuntime "{A5952CE2F69B4BEB}Language/VVS_Audio.en_us.conf"
+       }
+      }
+     }
+    }
+   }
+  }
+  GameProjectConfig XBOX_ONE {}
+  GameProjectConfig XBOX_SERIES {}
+  GameProjectConfig PS4 {}
+  GameProjectConfig PS5 {}
+  GameProjectConfig HEADLESS {}
+  GameProjectConfig Xbox {}
+ }
 }

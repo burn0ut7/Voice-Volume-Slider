@@ -43,6 +43,31 @@ class GRAY_RackPTT
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The listed crew already own their terminals. A plug changes the physical
+	//! jack, so another operator's plug or lifted receiver takes precedence.
+	protected bool Headset(SCR_PlayerController crew)
+	{
+		SCR_VoNComponent voice = GRAY_AudioLead.Wearer(crew.GetControlledEntity());
+		return voice && voice.GRAY_PluggedInto(crew.GRAY_RackAt(m_iSlot));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool CanPlug(SCR_PlayerController user, bool handset = false)
+	{
+		float now = GetGame().GetWorld().GetWorldTime();
+		foreach (SCR_PlayerController crew : m_Users)
+		{
+			if (!crew || crew == user)
+				continue;
+			if (Headset(crew))
+				return false;
+			if (!handset && (crew.GRAY_RackUntil(this, m_iSlot) > now || crew.GRAY_OnRackCable(crew.GetControlledEntity())))
+				return false;
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Refresh(float now)
 	{
 		m_NextExpiry = 0;
@@ -67,7 +92,18 @@ class GRAY_RackPTT
 		}
 		// Follow the existing transmitter claim. At rest one terminal displays the
 		// cradle, with an exterior operator taking the phone off its hook.
-		SCR_PlayerController presenter = first;
+		SCR_PlayerController patched;
+		foreach (SCR_PlayerController listener : m_Users)
+		{
+			if (Headset(listener))
+			{
+				patched = listener;
+				break;
+			}
+		}
+		SCR_PlayerController presenter = patched;
+		if (!presenter)
+			presenter = first;
 		if (!presenter && !m_Users.IsEmpty())
 		{
 			presenter = m_Users[0];
@@ -93,7 +129,9 @@ class GRAY_RackPTT
 			if (!endpoint)
 				continue;
 			int pose = GRAY_EHandsetPose.HIDDEN;
-			if (other == presenter)
+			if (other == patched)
+				pose = GRAY_EHandsetPose.HEADSET;
+			else if (other == presenter)
 			{
 				pose = GRAY_EHandsetPose.HOOK;
 				if (other == first || (!endpoint.Outlet().IsEmpty() && !m_iSlot))
@@ -108,6 +146,9 @@ class GRAY_RackPTT
 	// Existing ownership and expiry are enough. No second lease or timer.
 	static bool CanKey(SCR_PlayerController pc, BaseTransceiver dial, float now)
 	{
+		SCR_VoNComponent voice = GRAY_AudioLead.Wearer(pc.GetControlledEntity());
+		if (voice && voice.GRAY_ButtonMissing(dial))
+			return false;
 		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(dial);
 		if (!terminal)
 			return true;

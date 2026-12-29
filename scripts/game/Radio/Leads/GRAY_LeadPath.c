@@ -11,6 +11,9 @@ class GRAY_LeadPath
 	vector Nodes[COUNT];
 	ref GRAY_LeadContacts Contacts;
 	ref GRAY_LeadCover Cover;
+	ref GRAY_LeadCuff Cuff;
+	GRAY_LeadWebbing Webbing;
+	ref GRAY_LeadTorso Torso;
 	ref GRAY_LeadLedge Ledge;
 	protected ref GRAY_LeadWrap m_Wrap;
 	protected vector m_aBefore[COUNT];
@@ -185,6 +188,8 @@ class GRAY_LeadPath
 			vector p = a + d * t + (down * depth + side * (fold * (2 * t - 1))) * (4 * t * (1 - t));
 			if (m_bShoulder)
 				p += m_vBack * (depth * 3.2 * t * (1 - t));
+			if (Torso && i > 0 && i < LINKS)
+				p = Torso.Project(p);
 			if (m_bGround && i > 0 && i < LINKS)
 				p[1] = Math.Max(p[1], m_fFloor[i]);
 			Nodes[i] = p;
@@ -198,11 +203,20 @@ class GRAY_LeadPath
 	{
 		vector pull = gravity * (STEP * STEP * 0.25);
 		float spring = m_fTension * (0.012 + m_fTension * 0.064);
+		// A caught boot can otherwise leave a doubled loop when the player
+		// flips a radio in the hand. A little jacket memory draws the slack
+		// back into a U. Gravity and the contact constraints still act on it.
+		float retention = 0.96 - spring * 0.95;
+		if (Cuff)
+		{
+			spring = Math.Max(spring, 0.004);
+			retention -= 0.058;
+		}
 		vector chord = (Nodes[LINKS] - Nodes[0]) / LINKS;
 		for (int i = 1; i < LINKS; i++)
 		{
 			vector point = Nodes[i];
-			vector drift = (point - m_aBefore[i]) * (0.96 - spring * 0.95);
+			vector drift = (point - m_aBefore[i]) * retention;
 			Nodes[i] = point + drift + pull + (Nodes[0] + chord * (i * 1.0) - point) * spring;
 			m_aBefore[i] = point;
 		}
@@ -259,7 +273,7 @@ class GRAY_LeadPath
 						fixedPoint += m_vBack * Math.Max(0, Math.Sqrt(radiusSq) - back);
 				}
 			}
-			if (project || m_fClearance > 0 || Cover || Ledge)
+			if (project || m_fClearance > 0 || Cover || Ledge || Cuff || Webbing || Torso)
 			{
 				vector support = fixedPoint;
 				if (project)
@@ -270,6 +284,12 @@ class GRAY_LeadPath
 					support = Outside(support);
 				if (Cover)
 					support = Cover.Project(support);
+				if (Torso)
+					support = Torso.Project(support);
+				if (Webbing)
+					support = Webbing.Project(support);
+				if (Cuff)
+					support = Cuff.Project(support);
 				if (vector.DistanceSq(support, fixedPoint) > 0.000000001)
 				{
 					// Remove inward velocity, retain tangential sliding with mild friction.
@@ -318,7 +338,7 @@ class GRAY_LeadPath
 		vector b = end + exitB;
 		float shift = Math.Max(vector.DistanceSq(a, Nodes[0]), vector.DistanceSq(b, Nodes[LINKS]));
 		bool moved = shift > 0.000004 || vector.DistanceSq(start, Start) > 0.000004 || vector.DistanceSq(end, End) > 0.000004;
-		moved = moved || vector.DistanceSq(m_vForce, gravity) > 0.0625 || Math.AbsFloat(m_fRest - rest) > 0.002;
+		moved = moved || (Torso && Torso.Moved) || vector.DistanceSq(m_vForce, gravity) > 0.0625 || Math.AbsFloat(m_fRest - rest) > 0.002;
 		if (m_bAsleep && !moved)
 			return false;
 
@@ -334,7 +354,7 @@ class GRAY_LeadPath
 		Start = start;
 		End = end;
 		float length = Extension(vector.Distance(a, b) + prefix, rest, travel) - prefix;
-		if (!m_bValid || shift > 0.36 || dt > 0.24)
+		if (!m_bValid || shift > 0.36 || dt > 0.24 || (Cuff && shift > 0.0169))
 		{
 			Drape(a, b, length, gravity);
 			if (Contacts)
@@ -406,6 +426,8 @@ class GRAY_LeadPath
 	vector Sample(int index)
 	{
 		vector point = SampleFree(index);
+		if (Torso && index > 0 && index < LINKS * 2 + 2)
+			point = Torso.Project(point);
 		if (Contacts && Contacts.Active() && index > 0 && index < LINKS * 2 + 2 && (m_fTension > 0.2 || !(index & 1) || index == 1 || index == LINKS * 2 + 1))
 			point = Contacts.Project(point);
 		if (Ledge && index > 0 && index < LINKS * 2 + 2)

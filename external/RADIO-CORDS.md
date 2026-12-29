@@ -1,5 +1,7 @@
 # Radio cords
 
+See [Radio headsets and audio leads](RADIO-CONNECTIONS.md) for portable jacks, the G wheel, crew headsets, push-to-talk switches and listen-only operation.
+
 The receiver, the two connectors and the flexible part of a lead are client visuals. Existing vehicle endpoints and the ground antenna connection own the radio link. A dedicated server checks reach and records turns around a post. It never builds a spring or drives a character's arm.
 
 ## Using a handset

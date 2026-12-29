@@ -5,6 +5,30 @@ modded class SCR_VoNComponent
 	protected GRAY_LeadView m_aGRAYLeads[4];
 	protected bool m_bGRAYWatchingLeads;
 	protected IEntity m_GRAYLeadBody;
+	protected GRAY_WearView m_GRAYWear;
+
+	[RplProp(onRplName: "GRAY_LeadChanged")]
+	protected RplId m_GRAYAudioPort = RplId.Invalid();
+
+	[RplProp(onRplName: "GRAY_LeadChanged")]
+	protected int m_iGRAYHeadgear;
+
+	// Only the plugged handheld's exterior. Inventory replication can hide the
+	// actual gadget from observers while it is stowed.
+	[RplProp(onRplName: "GRAY_LeadChanged")]
+	protected ResourceName m_sGRAYHandheld;
+	protected RplId m_GRAYLastPlug = RplId.Invalid();
+	protected bool m_bGRAYSeatPlug;
+
+	protected SCR_GadgetManagerComponent m_GRAYPlugInventory;
+	protected SCR_RadioComponent m_GRAYPlugDevice;
+	protected SCR_CharacterControllerComponent m_GRAYPlugCharacter;
+
+	//------------------------------------------------------------------------------------------------
+	IEntity GRAY_Wearer()
+	{
+		return m_GRAYLeadBody;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void SCR_VoNComponent(IEntityComponentSource src, IEntity ent, IEntity parent)
@@ -15,6 +39,8 @@ modded class SCR_VoNComponent
 	//------------------------------------------------------------------------------------------------
 	override void OnDelete(IEntity owner)
 	{
+		GRAY_StopPlugEvents();
+		GRAY_RemoveWear();
 		GRAY_StopLeads();
 		super.OnDelete(owner);
 	}
@@ -24,7 +50,7 @@ modded class SCR_VoNComponent
 	{
 		if (System.IsConsoleApp() || !GetGame().InPlayMode())
 			return;
-		if (!GRAY_HasVehicleRadios() && m_GRAYMastId == RplId.Invalid())
+		if (!m_iGRAYHeadgear && !GRAY_HasVehicleRadios() && m_GRAYMastId == RplId.Invalid())
 		{
 			GRAY_StopLeads();
 			return;
@@ -48,7 +74,7 @@ modded class SCR_VoNComponent
 	//------------------------------------------------------------------------------------------------
 	bool GRAY_ShowsHandset(GRAY_VehicleEndpoint terminal)
 	{
-		return m_bGRAYWatchingLeads && terminal && terminal.Handset() == GRAY_EHandsetPose.HELD
+		return m_bGRAYWatchingLeads && terminal && (terminal.Handset() == GRAY_EHandsetPose.HELD || terminal.Handset() == GRAY_EHandsetPose.HEADSET)
 			&& GRAY_SpeakerReceiver.Resolve(m_GRAYRackNode) == terminal.GetOwner();
 	}
 
@@ -59,6 +85,7 @@ modded class SCR_VoNComponent
 			return;
 		m_bGRAYWatchingLeads = false;
 		GetGame().GetCallqueue().Remove(GRAY_WatchLeads);
+		GRAY_RemoveWear();
 		for (int i = 0; i < 4; i++)
 			GRAY_DropLead(i);
 	}
@@ -70,7 +97,8 @@ modded class SCR_VoNComponent
 		GRAY_VehicleEndpoint terminal;
 		if (device && service != GRAY_ELead.FEED)
 			terminal = GRAY_VehicleEndpoint.Cast(device.FindComponent(GRAY_VehicleEndpoint));
-		if (service != GRAY_ELead.FEED && (!terminal || (terminal.m_bRack && !terminal.Handset())))
+		if (service != GRAY_ELead.FEED && (!terminal || (terminal.m_bRack && !terminal.Handset())
+			|| (!terminal.m_bRack && id != m_GRAYAudioPort)))
 		{
 			GRAY_DropLead(service);
 			return;
@@ -118,7 +146,9 @@ modded class SCR_VoNComponent
 	protected void GRAY_WatchLeads()
 	{
 		IEntity body = m_GRAYLeadBody;
-		if (!body || (!GRAY_HasVehicleRadios() && m_GRAYMastId == RplId.Invalid()))
+		if (!m_iGRAYHeadgear)
+			GRAY_RemoveWear();
+		if (!body || (!m_iGRAYHeadgear && !GRAY_HasVehicleRadios() && m_GRAYMastId == RplId.Invalid()))
 		{
 			GRAY_StopLeads();
 			return;
@@ -126,20 +156,30 @@ modded class SCR_VoNComponent
 
 		vector eye[4];
 		body.GetWorld().GetCurrentCamera(eye);
-		vector near = body.GetOrigin();
+		vector origin = body.GetOrigin();
+		float distance = vector.DistanceSq(eye[3], origin);
+		bool visible = m_GRAYWear || m_aGRAYLeads[0] || m_aGRAYLeads[1] || m_aGRAYLeads[2];
+		bool inRange = distance < 144 || (visible && distance < 196);
 		IEntity mast = GRAY_MastEntity();
+		float feedDistance;
 		if (mast)
 		{
-			// A long coax run can be visible beside the mast while the operator is far away.
-			vector span = mast.GetOrigin() - near;
-			near += span * Math.Clamp(vector.Dot(eye[3] - near, span) / Math.Max(0.01, span.LengthSq()), 0, 1);
+			// The feed can pass the camera well beyond the wearer streaming radius.
+			vector span = mast.GetOrigin() - origin;
+			float along = Math.Clamp(vector.Dot(eye[3] - origin, span) / Math.Max(0.01, span.LengthSq()), 0, 1);
+			feedDistance = vector.DistanceSq(eye[3], origin + span * along);
+			if (feedDistance >= 196 || (feedDistance >= 144 && !m_aGRAYLeads[GRAY_ELead.FEED]))
+				mast = null;
 		}
-		float distance = vector.DistanceSq(eye[3], near);
-		bool visible = m_aGRAYLeads[0] || m_aGRAYLeads[1] || m_aGRAYLeads[2] || m_aGRAYLeads[3];
+		if ((inRange || mast) && !GRAY_RadioSpeaker.Alive(body))
+		{
+			inRange = false;
+			mast = null;
+		}
 		int interval = 480;
 		IEntity mount;
 		BaseCompartmentSlot seat;
-		if ((distance < 144 || (visible && distance < 196)) && GRAY_RadioSpeaker.Alive(body))
+		if (inRange)
 		{
 			if (GRAY_HasVehicleRadios())
 			{
@@ -157,26 +197,211 @@ modded class SCR_VoNComponent
 				}
 			}
 			bool close = distance < 25;
+			if (m_iGRAYHeadgear)
+				GRAY_CheckWear(close);
 			if (mount)
 			{
 				GRAY_CheckLead(GRAY_ELead.HEADSET, m_GRAYICNode, mount, seat, close);
 				GRAY_CheckLead(GRAY_ELead.RACK, m_GRAYRackNode, mount, seat, close);
 				GRAY_CheckLead(GRAY_ELead.SECOND, m_GRAYAuxNode, mount, seat, close);
 			}
-			if (mast)
-				GRAY_CheckLead(GRAY_ELead.FEED, m_GRAYFeedRadio, mast, null, close);
-			interval = 90;
+			if (mount || (m_GRAYWear && m_GRAYWear.TrackingHand()))
+				interval = 90;
 		}
 		else
-			mast = null;
+			GRAY_RemoveWear();
 
 		if (!mount)
 		{
 			for (int i = 0; i < GRAY_ELead.FEED; i++)
 				GRAY_DropLead(i);
 		}
-		if (!mast)
+		if (mast)
+		{
+			GRAY_CheckLead(GRAY_ELead.FEED, m_GRAYFeedRadio, mast, null, feedDistance < 25);
+			interval = 90;
+		}
+		else
 			GRAY_DropLead(GRAY_ELead.FEED);
 		GetGame().GetCallqueue().CallLater(GRAY_WatchLeads, interval);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RplId GRAY_AudioPort()
+	{
+		return m_GRAYAudioPort;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GRAY_Headgear()
+	{
+		return m_iGRAYHeadgear;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_PluggedInto(BaseRadioComponent radio)
+	{
+		return m_GRAYAudioPort != RplId.Invalid() && radio && GRAY_SpeakerReceiver.DeviceId(radio.GetOwner()) == m_GRAYAudioPort;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_KeyButton(bool active)
+	{
+		if (!m_GRAYWear)
+			return;
+		BaseTransceiver dial = GetTransmitRadio();
+		m_GRAYWear.Key(active && GetCommMethod() == ECommMethod.SQUAD_RADIO && dial && GRAY_PluggedInto(dial.GetRadio()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_ButtonMissing(BaseTransceiver dial)
+	{
+		return (m_iGRAYHeadgear & GRAY_AudioLead.LISTEN_ONLY) && dial && GRAY_PluggedInto(dial.GetRadio());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_LeadChanged()
+	{
+		if (System.IsConsoleApp() || !GetGame().InPlayMode())
+			return;
+		PlayerController pc = GetGame().GetPlayerController();
+		if (pc && pc.GetControlledEntity() == m_GRAYLeadBody)
+		{
+			if (m_GRAYLastPlug != m_GRAYAudioPort)
+			{
+				m_bGRAYSeatPlug = m_iGRAYHeadgear != 0;
+				m_GRAYLastPlug = m_GRAYAudioPort;
+			}
+			SCR_VONController control = SCR_VONController.Cast(pc.FindComponent(SCR_VONController));
+			if (control)
+				control.GRAY_CheckButton(this);
+		}
+		if (!m_iGRAYHeadgear && m_GRAYWear && pc && pc.GetControlledEntity() == m_GRAYLeadBody && m_GRAYWear.Withdraw())
+		{
+			GetGame().GetCallqueue().Remove(GRAY_WatchLeads);
+			GetGame().GetCallqueue().CallLater(GRAY_WatchLeads, 185);
+			return;
+		}
+		GRAY_LeadsChanged();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_StopPlugEvents()
+	{
+		if (m_GRAYPlugInventory)
+			m_GRAYPlugInventory.m_OnGadgetRemoved.Remove(GRAY_GadgetLeft);
+		if (m_GRAYPlugCharacter)
+			m_GRAYPlugCharacter.GetOnPlayerDeath().Remove(GRAY_DetachAudio);
+		GetGame().GetCallqueue().Remove(GRAY_CheckGadget);
+		m_GRAYPlugInventory = null;
+		m_GRAYPlugDevice = null;
+		m_GRAYPlugCharacter = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_GadgetLeft(SCR_GadgetComponent gadget)
+	{
+		if (!gadget || gadget != m_GRAYPlugDevice)
+			return;
+		// Stowing can remove and re-add the same gadget during one inventory transaction.
+		GetGame().GetCallqueue().Remove(GRAY_CheckGadget);
+		GetGame().GetCallqueue().Call(GRAY_CheckGadget);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_CheckGadget()
+	{
+		if (!Replication.IsServer() || !m_GRAYPlugInventory || !m_GRAYLeadBody)
+			return;
+		if (!m_GRAYPlugDevice || !GRAY_AudioLead.Carried(m_GRAYLeadBody, m_GRAYPlugDevice.GetOwner()))
+			GRAY_DetachAudio();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_DetachAudio()
+	{
+		GRAY_SetAudioLead(null, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Issue, disconnect and re-route all use this transition. No per-player inventory checks.
+	void GRAY_SetAudioLead(BaseRadioComponent radio, int fit)
+	{
+		if (!Replication.IsServer())
+			return;
+		RplId id = RplId.Invalid();
+		if (radio)
+			id = GRAY_SpeakerReceiver.DeviceId(radio.GetOwner());
+		if (id == RplId.Invalid())
+			fit = 0;
+		if (id == m_GRAYAudioPort && fit == m_iGRAYHeadgear)
+			return;
+
+		if (id != m_GRAYAudioPort)
+		{
+			GRAY_StopPlugEvents();
+			m_sGRAYHandheld = "";
+			if (fit)
+			{
+				IEntity body = m_GRAYLeadBody;
+				m_GRAYPlugCharacter = SCR_CharacterControllerComponent.Cast(body.FindComponent(SCR_CharacterControllerComponent));
+				if (m_GRAYPlugCharacter)
+					m_GRAYPlugCharacter.GetOnPlayerDeath().Insert(GRAY_DetachAudio);
+				m_GRAYPlugDevice = SCR_RadioComponent.Cast(radio.GetOwner().FindComponent(SCR_RadioComponent));
+				if (m_GRAYPlugDevice)
+				{
+					if (m_GRAYPlugDevice.GetType() == EGadgetType.RADIO && radio.GetOwner().GetPrefabData())
+						m_sGRAYHandheld = radio.GetOwner().GetPrefabData().GetPrefabName();
+					m_GRAYPlugInventory = SCR_GadgetManagerComponent.GetGadgetManager(body);
+					if (m_GRAYPlugInventory)
+						m_GRAYPlugInventory.m_OnGadgetRemoved.Insert(GRAY_GadgetLeft);
+				}
+			}
+		}
+		m_GRAYAudioPort = id;
+		m_iGRAYHeadgear = fit;
+		Replication.BumpMe();
+		GRAY_LeadChanged();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_RemoveWear()
+	{
+		if (!m_GRAYWear)
+			return;
+		m_GRAYWear.Release();
+		delete m_GRAYWear;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_CheckWear(bool close)
+	{
+		IEntity device = GRAY_SpeakerReceiver.Resolve(m_GRAYAudioPort);
+		bool portable = m_GRAYAudioPort != m_GRAYICNode && m_GRAYAudioPort != m_GRAYRackNode && m_GRAYAudioPort != m_GRAYAuxNode;
+		if (portable && !device && m_sGRAYHandheld.IsEmpty())
+		{
+			GRAY_RemoveWear();
+			return;
+		}
+		if (device && device.FindComponent(GRAY_VehicleEndpoint))
+			portable = false;
+
+		if (m_GRAYWear && !m_GRAYWear.Matches(device, m_iGRAYHeadgear, portable, m_sGRAYHandheld))
+			GRAY_RemoveWear();
+		if (!m_GRAYWear)
+		{
+			m_GRAYWear = GRAY_WearView.Cast(GetGame().SpawnEntity(GRAY_WearView, m_GRAYLeadBody.GetWorld()));
+			if (m_GRAYWear && !m_GRAYWear.Bind(m_GRAYLeadBody, device, m_iGRAYHeadgear, portable, m_sGRAYHandheld, m_bGRAYSeatPlug))
+				GRAY_RemoveWear();
+		}
+		m_bGRAYSeatPlug = false;
+		if (m_GRAYWear)
+			m_GRAYWear.Inspect(close);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_AudioExit(IEntity mount, out vector point, out vector exit, GRAY_LeadTorso torso, vector start)
+	{
+		return m_GRAYWear && m_GRAYWear.TerminateAt(mount, point, exit, torso, start);
 	}
 }

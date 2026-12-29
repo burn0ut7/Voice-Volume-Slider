@@ -67,7 +67,8 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 	//------------------------------------------------------------------------------------------------
 	void Use(IEntity body, SCR_VoNComponent voice, GRAY_VehicleEndpoint terminal)
 	{
-		if (terminal.Handset() != GRAY_EHandsetPose.HELD || (body == m_Holder && m_Terminal == terminal))
+		if ((terminal.Handset() != GRAY_EHandsetPose.HELD && terminal.Handset() != GRAY_EHandsetPose.HEADSET)
+			|| (body == m_Holder && m_Terminal == terminal))
 			return;
 		m_Holder = body;
 		m_Terminal = terminal;
@@ -81,6 +82,12 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool InUseByOther(IEntity body)
+	{
+		return InUse() && m_Holder != body;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! A neutral rack uses the first operator's network until all users leave.
 	//! Keep an incompatible pickup from replacing the caller's existing link.
 	bool CanShare(IEntity body)
@@ -89,9 +96,15 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 		if (!faction)
 			return false;
 		if (Replication.IsServer())
-			return Station().Unit().Available(faction.GetFactionRadioEncryptionKey());
+		{
+			PlayerManager players = GetGame().GetPlayerManager();
+			SCR_PlayerController user = SCR_PlayerController.Cast(players.GetPlayerController(players.GetPlayerIdFromControlledEntity(body)));
+			return Station().Unit().Available(faction.GetFactionRadioEncryptionKey()) && Station().Unit().RackPTT.CanPlug(user, true);
+		}
 		if (!InUse())
 			return true;
+		if (m_Terminal.Handset() == GRAY_EHandsetPose.HEADSET)
+			return m_Holder == body;
 		SCR_Faction holder = Station().RackFaction(m_Holder);
 		return !holder || holder.GetFactionRadioEncryptionKey() == faction.GetFactionRadioEncryptionKey();
 	}
@@ -117,10 +130,13 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 			m_Terminal = null;
 			m_Voice = null;
 		}
+		bool wired = m_Terminal && m_Terminal.Handset() == GRAY_EHandsetPose.HEADSET;
+		if (m_View && wired != m_View.Wired())
+			RemoveView();
 		if (!m_View)
 		{
 			m_View = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, mount.GetWorld()));
-			if (m_View && !m_View.Bind(GRAY_ELead.RACK, null, mount, null, null, null))
+			if (m_View && !m_View.Bind(GRAY_ELead.RACK, m_Holder, mount, null, null, m_Terminal))
 				RemoveView();
 		}
 		if (m_View)
