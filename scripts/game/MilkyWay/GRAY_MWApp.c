@@ -205,9 +205,7 @@ class GRAY_MWAppHost
 		m_iField = field;
 		TextTitle = title;
 		TextLimit = Math.ClampInt(limit, 1, 72);
-		m_sText = initial;
-		if (m_sText.Length() > TextLimit)
-			m_sText = m_sText.Substring(0, TextLimit);
+		m_sText = GRAY_MWText.Clip(initial, TextLimit);
 		m_bRequestText = true;
 		return true;
 	}

@@ -3,6 +3,8 @@
 class GRAY_MWPanel : GRAY_RadioPanel
 {
 	protected GRAY_MilkyWayScreen m_Display;
+	protected GRAY_MWSession m_OS;
+	protected bool m_bWaitKeys;
 	protected vector m_vMotion;
 	protected vector m_vContact;
 	protected vector m_vSight;
@@ -22,15 +24,27 @@ class GRAY_MWPanel : GRAY_RadioPanel
 	protected float m_fTravel;
 
 	//------------------------------------------------------------------------------------------------
-	void SetGlass(GRAY_MilkyWayScreen display)
+	void SetGlass(GRAY_MilkyWayScreen display, GRAY_MWSession session)
 	{
 		m_Display = display;
+		m_OS = session;
+		if (display)
+			display.BindKeyboard(session.m_Keyboard);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void Close()
 	{
+		if (m_OS)
+			m_OS.m_Keyboard.Close();
+		m_bWaitKeys = false;
 		super.Close();
+		// Reset both axes together. Keep the running app and its draft.
+		if (m_OS && (m_OS.m_Orientation.Roll != 0 || m_OS.m_Orientation.Moving()))
+		{
+			m_OS.m_Orientation = new GRAY_MWOrientation();
+			m_OS.Reflow();
+		}
 		m_vMotion = vector.Zero;
 		m_bNav = false;
 		m_vRollInput = vector.Zero;
@@ -63,7 +77,24 @@ class GRAY_MWPanel : GRAY_RadioPanel
 		{
 			m_bCtrlDown = false;
 			m_bHomePending = false;
+			m_bWaitKeys = false;
 			return buttons;
+		}
+
+		// Return, Backspace, V, arrows and Ctrl belong to the editor. Wait for
+		// release after confirmation so held keys cannot operate the next page.
+		bool typing = m_OS && m_OS.m_Keyboard.Active();
+		if (m_bWaitKeys || typing)
+		{
+			m_bCtrlDown = false;
+			m_bHomePending = false;
+			m_bWaitKeys = typing || (buttons & ~3) != 0 || input.GetActionTriggered("GRAY_PanelPress");
+			int mouse = buttons & 2;
+			if (input.GetActionTriggered("MouseLeft"))
+				mouse |= 1;
+			if (input.GetActionTriggered("MouseMiddle"))
+				mouse |= 1024;
+			return mouse;
 		}
 
 		bool ctrl = (buttons & 128) != 0;
@@ -129,12 +160,13 @@ class GRAY_MWPanel : GRAY_RadioPanel
 		if (!m_Canvas || !m_bReady || m_bTurning)
 			return;
 		bool mouse = input.IsUsingMouseAndKeyboard();
-		if (input.GetActionTriggered("MouseMiddle") || input.GetActionValue("GRAY_PanelFace") >= 0.5)
+		bool typing = mouse && (m_bWaitKeys || (m_OS && m_OS.m_Keyboard.Active()));
+		if (input.GetActionTriggered("MouseMiddle") || (!typing && input.GetActionValue("GRAY_PanelFace") >= 0.5))
 			return;
 		if (!OnGlass(m_Captured))
 		{
 			// Take the press frame too, before the engine applies the first look delta.
-			if (m_Captured || !OnGlass(m_Focus) || (!input.GetActionTriggered("MouseLeft") && !actions.GetActionTriggered("MouseLeft") && !input.GetActionTriggered("GRAY_PanelPress")))
+			if (m_Captured || !OnGlass(m_Focus) || (!input.GetActionTriggered("MouseLeft") && !actions.GetActionTriggered("MouseLeft") && (typing || !input.GetActionTriggered("GRAY_PanelPress"))))
 				return;
 		}
 
@@ -218,8 +250,27 @@ class GRAY_MWPanel : GRAY_RadioPanel
 		return orientation.Advance(dt, held);
 	}
 
-	// Give a roll the same mouse capture and hover suppression as a wrist
-	// turn, without triggering the middle-button preset on release.
+	// Follow the requested pose even if another tap arrives mid-animation.
+	// Order is upright, camera-left landscape, upright right edge, upright.
+	protected void NextGrip()
+	{
+		vector side = m_Device.SecondaryView();
+		if (m_OS.m_Orientation.TargetsLandscape())
+		{
+			m_OS.m_Orientation.SetLandscape(false);
+			m_TargetTurn = side;
+		}
+		else
+		{
+			bool atSide = vector.DistanceSq(m_StartTurn, side) < vector.DistanceSq(m_StartTurn, m_PrimaryTurn);
+			m_OS.m_Orientation.SetLandscape(!atSide);
+			m_TargetTurn = m_PrimaryTurn;
+		}
+		m_bSnapped = false;
+		m_bNav = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override protected void Rotate(bool held, vector delta, float dt)
 	{
 		if (m_bRolling)
@@ -227,6 +278,11 @@ class GRAY_MWPanel : GRAY_RadioPanel
 			super.Rotate(true, vector.Zero, dt);
 			m_bDragged = true;
 			return;
+		}
+		if (!held && m_bTurning && !m_bDragged && m_fGestureTime <= 0.23 && m_OS)
+		{
+			NextGrip();
+			m_bDragged = true; // Consume this tap before the two-face radio toggle.
 		}
 		super.Rotate(held, delta, dt);
 	}

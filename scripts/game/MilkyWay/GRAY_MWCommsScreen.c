@@ -374,15 +374,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 		string text = msg.Text;
 		while (!text.IsEmpty())
 		{
-			int end = Math.Min(36, text.Length());
-			while (end > 1 && Width(text.Substring(0, end)) * 37 > 580)
-				end--;
-			if (end < text.Length())
-			{
-				int space = text.Substring(0, end).LastIndexOf(" ");
-				if (space > 3)
-					end = space;
-			}
+			int end = LineEnd(text, 0, 580.0 / 37, 4);
 			msg.Lines.Insert(text.Substring(0, end));
 			if (end >= text.Length())
 				break;

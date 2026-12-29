@@ -11,10 +11,12 @@ Give a player [Phone_MilkyWay.et](../prefabs/Items/Equipment/Phones/Phone_MilkyW
 | Drag | Hold left click on the glass and move the mouse. The aiming dot stays fixed while the content moves. Right click during the drag cancels it. |
 | Scroll | Drag a list vertically, use the wheel or pull the scrollbar. Tap the lower chevron to advance or **Back to top** at the end. |
 | Roll the phone | Keep **R** held. Hold **Ctrl + middle mouse** and drag left toward landscape or right toward portrait. The turn stops at each end. Either Ctrl key works. Vertical movement is ignored. Release the mouse button to keep the angle. |
-| Turn the wrist | Hold middle mouse without Ctrl and move in either direction to tilt or turn. V and LT also work. Tap to expose the side keys or return to the front. |
+| Cycle views | Start upright. Tap middle mouse once for landscape with the camera on the left. Tap again to show the volume and power keys on the right edge. The next tap returns to upright. |
+| Turn the wrist | Hold middle mouse and drag in either direction. V and LT also work outside text entry. A drag leaves the phone at the chosen angle. |
+| Type | When the phone keypad opens, type on your keyboard or tap the glass. Enter confirms the field. Escape cancels it. Backspace edits the text. |
 | Show navigation | Tap the white handle at the bottom or swipe up from it. Back, Home, Recents and Rotate appear for 3.5 seconds. Tap the small down arrow in the middle to dismiss them early. |
 | Change orientation | Tap the blue Rotate icon to switch between portrait and landscape, or drag it horizontally for fine adjustment. |
-| Go back | Use the back arrow, Backspace or B. Tap the circle, Left Ctrl alone or X for Home. |
+| Go back | Use the back arrow or B. Tap the circle or X for Home. Outside text entry, Backspace goes back and Left Ctrl alone goes Home. |
 | Switch apps | Open navigation and tap the three bars. Tap a card to resume, swipe sideways or tap × to close. |
 | Lock or wake | Press the physical side key. A tap on the sleeping glass also wakes it. |
 | Adjust sound | Press either half of the volume rocker. The pop-up slider adjusts local touch feedback. |
@@ -27,7 +29,9 @@ The four built-in apps are ATAK, Compass, Notes and Settings. Swipe horizontally
 
 Home positions, edited quick replies and the chest mount preference live in `$profile:VoiceSliderMilkyWay.json` on the player's machine. A missing mod keeps its reserved slot when changing servers. See the [app extension guide](MILKY-WAY-APPS.md) to add an application from a separate addon.
 
-The keyboard edits callsigns and point names up to 14 characters and notes up to 72. Hold Backspace on the glass to clear an entry. **Notes** holds up to 24 entries. Notes stay local to the holder and the current item session. Stowing and re-equipping the same item retains this session. A new holder or a fresh game session starts over.
+The keypad takes keyboard focus automatically while the phone is raised and unlocked. You can switch between keys and the glass during an edit. Hold Backspace on the glass to clear an entry. In a grid field, press Enter to accept the proposed position or start typing digits to replace it. In ATAK chat, Enter updates the draft. Tap **Send** to transmit.
+
+The counter measures UTF-8 bytes. Callsigns and point names allow 14, notes allow 72 and ATAK messages allow 120. Some letters take more than one byte. **Notes** holds up to 24 entries. Notes stay local to the holder and the current item session. Stowing and re-equipping the same item retains this session. A new holder or a fresh game session starts over.
 
 ## Orientation and hands-free use
 
@@ -37,7 +41,7 @@ The navigation handle stays on the bottom edge in both orientations. In landscap
 
 Compass, the self arrow and track-up read the orientation of the handset or chest display. Turning your wrist left or right changes the heading. Rolling the screen or looking away leaves the heading alone. Compass still works with Location off. Coordinates, speed and route guidance require Location.
 
-Leave the phone unlocked, stow it and look down in first person. The chest display opens in landscape. **Settings → Chest mount** also offers **Freelook** for the game's free-look action and **Off** to keep it stowed. Compass or a supported add-on can show a read-only view. Otherwise an active ATAK session supplies the map, heading, network and counts. The tray stays folded without a supported view. Aiming down sights clears the display. Equip the phone again to pick up where you left off, including the angle you used in your hand.
+Leave the phone unlocked, stow it and look down in first person. The chest display opens in landscape. **Settings → Chest mount** also offers **Freelook** for the game's free-look action and **Off** to keep it stowed. Compass or a supported add-on can show a read-only view. Otherwise an active ATAK session supplies the map, heading, network and counts. The tray stays folded without a supported view. Aiming down sights clears the display. Raising the handset again starts in portrait and preserves the current app and draft.
 
 See [MPU5 and chest mount](MILKY-WAY-RADIO.md) for equipment, radio programming, link checks and limitations.
 

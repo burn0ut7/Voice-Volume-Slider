@@ -111,7 +111,7 @@ Try the sample by adding **Field** to the dock. Rename the source, rotate while 
 - `AppButton` and `AppZone(id, x, y, width, height)` send `OnAction(id)`. Pass a final `true` to `AppZone` for raw gestures. Implement `OnTouch(int control, GRAY_EPanelEvent phase, vector position, int wheel)`. Handle PRESS, DRAG, RELEASE, CANCEL and TURN. Store the initial position and value at press, use displacement while held, and restore the original value on cancellation. Drag coordinates can extend outside the glass.
 - Portrait apps may keep using `AppList(top, end)` with `AppRow` and `EndAppList`. For a list beside a feed or controls, use `AppListIn` as shown above.
 - Return true from `OnBack()` to handle an internal page. The default returns to Home. `OpenApp(id)` queues a foreground change. Built-in destinations are `slider.atak`, `slider.compass`, `slider.notes` and `slider.settings`. Use `slider.home` for the launcher.
-- `EditText(field, title, initial, limit)` requests up to 72 characters. Only one launch or text request may be pending. Handle the result in `OnText` after resume. Check `saved` before committing changes.
+- `EditText(field, title, initial, limit)` requests a single line of up to 72 UTF-8 bytes. The handset handles physical keyboard focus, the touch keypad and field limits. Enter confirms and Escape cancels. Only one launch or text request may be pending. Handle the result in `OnText` after resume. Check `saved` before committing changes.
 
 ## Native layouts and camera feeds
 

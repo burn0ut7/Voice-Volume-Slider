@@ -118,7 +118,7 @@ class GRAY_MilkyWayComponent : GRAY_HandheldRadioComponent
 			m_Session = new GRAY_MWSession();
 			m_User = m_CharacterOwner;
 		}
-		GRAY_MWPanel.Cast(m_Panel).SetGlass(GRAY_MilkyWayScreen.Cast(m_Display));
+		GRAY_MWPanel.Cast(m_Panel).SetGlass(GRAY_MilkyWayScreen.Cast(m_Display), m_Session);
 		ApplyRoll(m_Session.m_Orientation.Roll);
 		m_Session.Resume(m_User, GetOwner());
 		GRAY_MilkyWayScreen.Cast(m_Display).Show(m_Session);
@@ -211,7 +211,7 @@ class GRAY_MilkyWayComponent : GRAY_HandheldRadioComponent
 			return;
 		InputManager input = GetGame().GetInputManager();
 		bool guide;
-		if (inspecting && m_bGuideBound && input)
+		if (inspecting && m_bGuideBound && input && !m_Session.m_Keyboard.Active())
 		{
 			input.ActivateAction("GRAY_PanelGuide");
 			guide = input.GetActionValue("GRAY_PanelGuide") > 0.5;
@@ -230,10 +230,14 @@ class GRAY_MilkyWayComponent : GRAY_HandheldRadioComponent
 			return;
 
 		GRAY_MilkyWayScreen screen = GRAY_MilkyWayScreen.Cast(m_Display);
+		if (phase == GRAY_EPanelEvent.RELEASE || id != GLASS)
+			m_Session.m_Keyboard.Read(m_Session);
 		if (id == GLASS)
 			m_Session.Input(screen, phase, m_Session.m_Orientation.View.Screen(uv), delta);
 		else if (phase == GRAY_EPanelEvent.PRESS)
 			m_Session.Key(id);
+		if (phase == GRAY_EPanelEvent.RELEASE || id != GLASS)
+			m_Session.m_Keyboard.Sync(m_Session);
 		screen.Show(m_Session);
 	}
 

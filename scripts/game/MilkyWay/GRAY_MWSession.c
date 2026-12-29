@@ -8,6 +8,7 @@ class GRAY_MWSession
 	ref GRAY_MWOrientation m_Orientation = new GRAY_MWOrientation();
 	ref GRAY_MWAppHost m_Apps;
 	ref GRAY_MWComms m_Tak;
+	ref GRAY_MWKeyboard m_Keyboard = new GRAY_MWKeyboard();
 	protected bool m_bRaised;
 	ref GRAY_MWScroll m_Scroll = new GRAY_MWScroll();
 	ref GRAY_MWMap m_Map = new GRAY_MWMap();
@@ -15,6 +16,7 @@ class GRAY_MWSession
 	ref array<int> m_aRecent = {};
 	int m_eApp;
 	GRAY_EMWEdit m_eEdit;
+	protected bool m_bGridSeed;
 	int m_ePrevious;
 	string m_sTime;
 	string m_sDate;
@@ -176,6 +178,7 @@ class GRAY_MWSession
 	//------------------------------------------------------------------------------------------------
 	void Pause()
 	{
+		m_Keyboard.Close();
 		CancelTouch();
 		m_bRaised = false;
 		m_Apps.Pause();
@@ -221,6 +224,7 @@ class GRAY_MWSession
 			m_bRedraw = true;
 		SyncApp();
 		m_Apps.Update(dt, m_Pressed != null);
+		m_Keyboard.Update(this);
 		if (!m_bScreen)
 			return;
 
@@ -337,6 +341,7 @@ class GRAY_MWSession
 	//------------------------------------------------------------------------------------------------
 	void Launch(int app)
 	{
+		m_Keyboard.Close();
 		m_fNavigation = 0;
 		if (app >= GRAY_EMWApp.ADDON && !m_Catalog.Info(app))
 			app = GRAY_EMWApp.HOME;
@@ -380,9 +385,65 @@ class GRAY_MWSession
 	//------------------------------------------------------------------------------------------------
 	protected void StopEditing()
 	{
+		m_Keyboard.Close();
 		if (m_eEdit == GRAY_EMWEdit.APP)
 			m_Apps.Reply(false);
 		m_eEdit = GRAY_EMWEdit.NONE;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool CanType()
+	{
+		return m_bRaised && m_bScreen && !m_bLocked && !m_bShade && m_eEdit != GRAY_EMWEdit.NONE
+			&& m_Apps.Body && m_Apps.Body == SCR_PlayerController.GetLocalControlledEntity();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StartGrid(vector point)
+	{
+		m_eEdit = GRAY_EMWEdit.GRID;
+		m_sDraft = GRAY_MWMap.Grid(point);
+		m_bGridSeed = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void TypeText(string text)
+	{
+		if (!CanType())
+			return;
+
+		m_fIdle = 0;
+		bool grid = m_eEdit == GRAY_EMWEdit.GRID;
+		// Enter accepts the suggested position. Starting a new coordinate
+		// replaces it, while Backspace or a mid-field edit keeps the rest.
+		bool replace = grid && m_bGridSeed && text.Length() > m_sDraft.Length() && text.StartsWith(m_sDraft);
+		if (replace)
+			text = text.Substring(m_sDraft.Length(), text.Length() - m_sDraft.Length());
+		string draft = GRAY_MWText.Filter(text, TextLimit(), grid);
+		if (replace && draft.Trim().IsEmpty())
+			return;
+		if (m_sDraft == draft)
+			return;
+		m_bGridSeed = false;
+		if (m_sToast == "Invalid map grid" || m_sToast == "Empty entry")
+			m_fToast = 0;
+		m_sDraft = draft;
+		m_bRedraw = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void FinishText(bool save)
+	{
+		if (!CanType())
+			return;
+		CancelTouch();
+		m_fIdle = 0;
+		m_fNavigation = 0;
+		m_bRedraw = true;
+		if (save)
+			SaveText();
+		else
+			StopEditing();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -663,17 +724,17 @@ class GRAY_MWSession
 				break;
 			case GRAY_EMWAction.TYPE:
 				if (m_sDraft.Length() < TextLimit() && value >= 0 && value < KEYS.Length())
-					m_sDraft += KEYS[value];
+					TypeText(m_sDraft + KEYS[value]);
 				break;
 			case GRAY_EMWAction.SPACE:
 				if (m_sDraft.Length() < TextLimit())
-					m_sDraft += " ";
+					TypeText(m_sDraft + " ");
 				break;
 			case GRAY_EMWAction.BACKSPACE:
 				if (m_fHold >= 0.55)
-					m_sDraft = "";
+					TypeText("");
 				else if (!m_sDraft.IsEmpty())
-					m_sDraft = m_sDraft.Substring(0, m_sDraft.Length() - 1);
+					TypeText(GRAY_MWText.Clip(m_sDraft, m_sDraft.Length() - 1));
 				break;
 			case GRAY_EMWAction.ABORT: StopEditing(); break;
 			case GRAY_EMWAction.SAVE: SaveText(); break;
@@ -697,8 +758,7 @@ class GRAY_MWSession
 				m_eEdit = GRAY_EMWEdit.PREFIX;
 				break;
 			case GRAY_EMWAction.GRID_ENTRY:
-				m_eEdit = GRAY_EMWEdit.GRID;
-				m_sDraft = GRAY_MWMap.Grid(m_Map.m_vCenter);
+				StartGrid(m_Map.m_vCenter);
 				break;
 			case GRAY_EMWAction.SAVE_VIEW:
 				if (m_Map.m_aViews.Count() >= 24)
@@ -749,8 +809,7 @@ class GRAY_MWSession
 				}
 				else if (held && (m_Map.m_eTool == GRAY_EMWTool.PIN || m_Map.m_eTool == GRAY_EMWTool.CASEVAC || m_Map.m_eTool == GRAY_EMWTool.QUICK_NAV))
 				{
-					m_eEdit = GRAY_EMWEdit.GRID;
-					m_sDraft = GRAY_MWMap.Grid(m_Map.Ground(pos));
+					StartGrid(m_Map.Ground(pos));
 				}
 				else if (value && m_Map.m_eTool == GRAY_EMWTool.PAN && !m_bDrag && m_fHold < 0.52)
 				{

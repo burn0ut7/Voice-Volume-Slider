@@ -174,17 +174,27 @@ class GRAY_MWOrientation
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool TargetsLandscape()
+	{
+		if (m_bMoving)
+			return m_fGoal >= 45;
+		return View.Landscape();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetLandscape(bool wide)
+	{
+		m_fGoal = 0;
+		if (wide)
+			m_fGoal = 90;
+		m_bMoving = m_fGoal != Roll;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Step()
 	{
-		// Rapid taps reverse an in-flight turn. A settled diagonal toggles
-		// from the visible layout, including inside the hysteresis band.
-		bool wide = View.Landscape();
-		if (m_bMoving)
-			wide = m_fGoal >= 45;
-		m_fGoal = 90;
-		if (wide)
-			m_fGoal = 0;
-		m_bMoving = true;
+		// A rapid tap reverses the goal even before the layout has changed.
+		SetLandscape(!TargetsLandscape());
 	}
 
 	//------------------------------------------------------------------------------------------------

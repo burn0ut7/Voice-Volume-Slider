@@ -37,6 +37,15 @@ class GRAY_MWCanvas : GRAY_MWGlass
 	protected float m_fListWidth;
 	protected bool m_bColumnList;
 	protected ref map<int, ref SharedItemRef> m_Icons = new map<int, ref SharedItemRef>();
+	protected ref array<ref GRAY_MWLine> m_aLines = {};
+	protected int m_iLines;
+	protected bool m_bWriting;
+
+	//------------------------------------------------------------------------------------------------
+	void BindKeyboard(GRAY_MWKeyboard keyboard)
+	{
+		keyboard.Attach(m_Glass);
+	}
 
 	// The glass is an emissive render target. Compensate for its steep response in
 	// the shadows before compositing vectors. Texture samples are already linear.
@@ -82,6 +91,8 @@ class GRAY_MWCanvas : GRAY_MWGlass
 		m_Feed = null;
 		m_Container = null;
 		m_Icons.Clear();
+		m_aLines.Clear();
+		m_iLines = 0;
 		super.Close(owner);
 		m_Wallpaper = null;
 		m_aAreas.Clear();
@@ -365,37 +376,114 @@ class GRAY_MWCanvas : GRAY_MWGlass
 	//------------------------------------------------------------------------------------------------
 	// Canvas text uses a top-left origin. Estimate the run in em units for centered
 	// captions and ellipsis, without instantiating a text widget for each map label.
+	protected float AdvanceWidth(string value, int i)
+	{
+		int code = value.ToAscii(i) & 0xFF;
+		if (code >= 0xE0)
+			return 1;
+		if (code >= 0xC0)
+			return 0.635;
+		if (code >= 0x80)
+			return 0;
+		string c = value[i];
+		if ("ijlI.,:!| '".Contains(c))
+			return 0.259;
+		if ("()tf-r/[]".Contains(c))
+			return 0.352;
+		if ("mwMW@%".Contains(c))
+			return 0.86;
+		if ("ABCDEFGHKNOPQRSTUVXYZ".Contains(c))
+			return 0.656;
+		return 0.547;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	float Width(string value, bool bold = false)
 	{
 		float w;
 		for (int i; i < value.Length(); i++)
-		{
-			string c = value[i];
-			if ("ijlI.,:!| '".Contains(c))
-				w += 0.259;
-			else if ("()tf-r/[]".Contains(c))
-				w += 0.352;
-			else if ("mwMW@%".Contains(c))
-				w += 0.86;
-			else if ("ABCDEFGHKNOPQRSTUVXYZ".Contains(c))
-				w += 0.656;
-			else
-				w += 0.547;
-		}
+			w += AdvanceWidth(value, i);
 		if (bold)
 			w *= 1.035;
 		return w;
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Prefer a word boundary when enough of the line has been used.
+	// Count the leading byte once so the line never splits a character.
+	protected int LineEnd(string text, int start, float width, int minBreak)
+	{
+		int space = start;
+		float used;
+		for (int i = start; i < text.Length(); i++)
+		{
+			used += AdvanceWidth(text, i);
+			if (used > width && i > start)
+			{
+				if (space - start >= minBreak)
+					return space;
+				return i;
+			}
+			if (text[i] == " ")
+				space = i + 1;
+		}
+		return text.Length();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	string Fit(string value, float size, float maxWidth, bool bold = false)
 	{
-		if (maxWidth <= 0 || Width(value, bold) * size <= maxWidth)
+		if (maxWidth <= 0 || size <= 0)
 			return value;
-		int length = value.Length();
-		while (length > 1 && (Width(value.Substring(0, length), bold) + 0.85) * size > maxWidth)
-			length--;
-		return value.Substring(0, length) + "...";
+		if (bold)
+			size *= 1.035;
+		float w;
+		int cut;
+		for (int i; i < value.Length(); i++)
+		{
+			w += AdvanceWidth(value, i);
+			if (w * size > maxWidth)
+				return value.Substring(0, cut) + "...";
+			if ((w + 0.85) * size <= maxWidth)
+				cut = i + 1;
+		}
+		return value;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void Draw(CanvasWidgetCommand command)
+	{
+		if (m_iLines)
+			m_aLines[m_iLines - 1].Commands.Insert(command);
+		else
+			super.Draw(command);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool NativeLine(TextDrawCommand cmd)
+	{
+		WorkspaceWidget work = GetGame().GetWorkspace();
+		if (m_iLines == m_aLines.Count())
+		{
+			GRAY_MWLine line = new GRAY_MWLine();
+			if (!line.Open(work, m_Glass, m_Pixels.GetZOrder() + (m_iLines + 1) * 2))
+				return false;
+			m_aLines.Insert(line);
+		}
+		m_aLines[m_iLines].Show(work, cmd, m_View);
+		m_iLines++;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Reserve a layer above the native field for the rest of the UI.
+	protected bool DrawEditor(GRAY_MWKeyboard keyboard, int size)
+	{
+		if (!keyboard.Active() || !NativeLine(null))
+			return false;
+		int order = m_aLines[m_iLines - 1].Root.GetZOrder() - 1;
+		m_bWriting = true;
+		return keyboard.Layout(order, m_vOffset + Vector(63, 272, 0) * m_fScale, m_fScale, size);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -414,6 +502,8 @@ class GRAY_MWCanvas : GRAY_MWGlass
 		cmd.m_fSize = size * m_fScale;
 		cmd.m_Position = Vector(Math.Round(m_vOffset[0] + x * m_fScale), Math.Round(m_vOffset[1] + (y - size * 0.59) * m_fScale), 0);
 		cmd.m_sText = value;
+		if (GRAY_MWText.Multibyte(value) && NativeLine(cmd))
+			return;
 		Draw(cmd);
 	}
 
@@ -736,6 +826,7 @@ class GRAY_MWCanvas : GRAY_MWGlass
 			DetachSurface();
 		m_bVideo = false;
 		m_bNative = false;
+		m_bWriting = false;
 		m_Painter = app;
 	}
 
@@ -748,8 +839,19 @@ class GRAY_MWCanvas : GRAY_MWGlass
 		if (!m_bNative && m_Custom)
 			DropLayout();
 		m_Painter = null;
+		foreach (int i, GRAY_MWLine line : m_aLines)
+		{
+			if (i < m_iLines)
+				line.Above.SetDrawCommands(line.Commands);
+			else if (line.Root.IsVisible())
+			{
+				line.Root.SetVisible(false);
+				line.Commands.Clear();
+			}
+		}
+		m_iLines = 0;
 		super.EndFrame();
-		if ((m_bVideo || m_bNative) && m_Glass)
+		if ((m_bVideo || m_bNative || m_bWriting) && m_Glass)
 			m_Glass.SetEnabled(true);
 	}
 }

@@ -8,7 +8,7 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 		os.SyncApp();
 		if (!Bind(os.m_Orientation.View) && !os.m_bRedraw && !FeedChanged())
 		{
-			Pump(m_bVideo || m_bNative);
+			Pump(m_bVideo || m_bNative || m_bWriting);
 			return;
 		}
 		m_OS = os;
@@ -448,13 +448,14 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 			rows = 9;
 			step = 40;
 		}
-		for (int row; row < rows && start < text.Length(); row++)
+		if (!DrawEditor(m_OS.m_Keyboard, size))
 		{
-			int n = 1;
-			while (n < text.Length() - start && Width(text.Substring(start, n + 1)) * size < 589)
-				n++;
-			Label(text.Substring(start, n), 63, 295 + row * step, size);
-			start += n;
+			for (int row; row < rows && start < text.Length(); row++)
+			{
+				int end = LineEnd(text, start, 583.0 / size, 14);
+				Label(text.Substring(start, end - start), 63, 295 + row * step, size);
+				start = end;
+			}
 		}
 		Label(string.Format("%1 / %2", m_OS.m_sDraft.Length(), m_OS.TextLimit()), 671, 695, 31, DIM, false, 1);
 		if (m_OS.m_eEdit == GRAY_EMWEdit.NOTE && m_OS.m_iNote >= 0)
