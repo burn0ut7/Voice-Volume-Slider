@@ -258,9 +258,9 @@ class GRAY_RadioSpeaker
 	float EarDistanceSq(IEntity body, vector ear)
 	{
 		float d2 = vector.DistanceSq(ear, Position);
-		if (!Cabin || d2 >= RadiusSq)
+		if (d2 >= RadiusSq)
 			return d2;
-		float gain = Cabin.SpeakerGain(body, ear, Kind);
+		float gain = GRAY_VehicleComms.AirPath(Cabin, Position, body, ear, Kind);
 		if (gain <= 0)
 			return float.MAX;
 		return d2 / gain;

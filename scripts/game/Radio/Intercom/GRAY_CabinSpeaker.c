@@ -53,21 +53,58 @@ modded class GRAY_VehicleComms
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float SpeakerGain(IEntity listener, vector ear, int kind)
+	// Only a closed driving or passenger compartment shields the ear.
+	// A turned-out operator hears the open air. There are no ray casts here.
+	static GRAY_VehicleComms Enclosure(IEntity actor)
 	{
-		IEntity vehicle = GetOwner();
-		GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(this);
-		if (!vehicle || (kind == GRAY_SpeakerReceiver.RACK && fit.LS671 && !fit.LSOn()))
+		ChimeraCharacter body = ChimeraCharacter.Cast(actor);
+		if (!body || !body.IsInVehicle())
+			return null;
+		CompartmentAccessComponent access = body.GetCompartmentAccessComponent();
+		if (!access)
+			return null;
+		BaseCompartmentSlot seat = access.GetCompartment();
+		if (!seat || seat.GetOccupant() != body || seat.IsOccupantTurnedOut())
+			return null;
+		IEntity vehicle = seat.GetVehicle();
+		if (!vehicle)
+			return null;
+		return GRAY_VehicleComms.Cast(vehicle.FindComponent(GRAY_VehicleComms));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A public voice can cross two hulls. The server's selection and
+	// the client's stereo mix must agree on every crossed boundary.
+	static float AirPath(GRAY_VehicleComms source, vector speaker, IEntity listener, vector ear, int kind)
+	{
+		if (source && kind == GRAY_SpeakerReceiver.RACK && source.LS671 && !source.LSOn())
 			return 0;
-		if (SpeakerCabin == GRAY_ECabinShell.OPEN || CompartmentAccessComponent.GetVehicleIn(listener) == vehicle)
+		GRAY_VehicleComms room = Enclosure(listener);
+		if (room == source)
 			return 1;
+		float gain = 1;
+		if (source)
+			gain = source.AcrossHull(ear);
+		if (room && gain > 0)
+			gain *= room.AcrossHull(speaker);
+		return gain;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float AcrossHull(vector outside)
+	{
+		if (SpeakerCabin == GRAY_ECabinShell.OPEN)
+			return 1;
+		IEntity vehicle = GetOwner();
+		if (!vehicle)
+			return 0;
 		SampleOpenings(vehicle, vehicle.GetWorld().GetWorldTime());
 		if (m_bOpenCab)
 			return 1;
 		bool armored = SpeakerCabin == GRAY_ECabinShell.ARMORED;
 		if (!m_Openings.IsEmpty())
 		{
-			vector local = vehicle.CoordToLocal(ear);
+			vector local = vehicle.CoordToLocal(outside);
 			foreach (vector opening : m_Openings)
 			{
 				if (opening[1] > 1.25)

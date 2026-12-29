@@ -406,6 +406,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		}
 		if (!ChimeraCharacter.Cast(anchor) || GRAY_SpectatorVoice.Active(anchor))
 			return false;
+		cabin = GRAY_VehicleComms.Enclosure(anchor);
 		position = anchor.GetOrigin() + Vector(0, GRAY_FieldLink.Height(anchor) * 0.8, 0);
 		if (item)
 		{
@@ -490,9 +491,7 @@ class GRAY_SpeakerReceiver : ScriptComponent
 			listener.GetWorldTransform(mat);
 		int volume = (m_iProfile >> 8) & 31;
 		vector ear = Ear(listener);
-		float transmission = 1;
-		if (cabin)
-			transmission = cabin.SpeakerGain(listener, ear, Kind());
+		float transmission = GRAY_VehicleComms.AirPath(cabin, position, listener, ear, Kind());
 		if (transmission > 0)
 		{
 			Project(position - ear, mat[0], mat[2], Radius(Kind(), volume) * Math.Sqrt(transmission), leftGain, rightGain, volume);
