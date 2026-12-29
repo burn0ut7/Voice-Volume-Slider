@@ -315,21 +315,19 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Reach and effort come from the selected speaking level. Behind
-	//! ordinary glass a yell carries a few more metres than conversation.
+	//! Keep conversation usable right beside a window. Leave the close
+	//! range to the voice profile, then fade the sound through the glass.
 	protected float Indirect(float metres, float radius)
 	{
-		float gain;
-		if (m_iPanel == SOFT)
-			gain = Through(0.125, metres, radius * 0.175);
-		else if (m_iPanel == GLASS)
-		{
-			float effort = Math.Clamp((radius - 20) / 80, 0, 1);
-			gain = Through(0.014 + 0.054 * effort, metres, radius * 0.085) / Math.Max(1, metres * 0.5);
-		}
-		if (m_bRoofPort)
-			gain = Math.Max(gain, Through(0.14, metres, radius * 0.18));
-		return gain;
+		if (m_bRoofPort || m_iPanel == SOFT)
+			return Through(0.30, metres, 3 + radius * 0.15);
+
+		if (m_iPanel != GLASS)
+			return 0;
+
+		float effort = Math.Clamp((radius - 40) / 60, 0, 1);
+		float glass = Through(0.20 + 0.08 * effort, metres, 3 + radius * 0.10);
+		return glass / Math.Max(1, metres / 2.5);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -383,14 +381,15 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 				// around the corner, but still sounds like a cabin.
 				muffled = true;
 				float opening = 0.28 + 0.08 * paths + 0.24 * width;
-				return Through(opening, metres, 0.75 * radius);
+				return Through(opening, metres, Math.Max(4, 0.75 * radius));
 			}
 		}
 
-		// A single open door favors its side of the hull. A soft panel
-		// on the opposite side must never get quieter as that door opens.
+		// Let the first gap help even beside a window post. Keep a nearby
+		// opening at least as useful as the remaining panels.
 		muffled = true;
-		float corner = Through((0.14 + 0.31 * width) * bend, metres, radius * (0.18 + 0.32 * width) * bend);
+		float reach = Math.Max(4, radius * (0.18 + 0.32 * width) * bend);
+		float corner = Through((0.14 + 0.31 * Math.Sqrt(width)) * bend, metres, reach);
 		return Math.Max(corner, Indirect(metres, radius));
 	}
 

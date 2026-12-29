@@ -243,7 +243,7 @@ Visible incoming rows are rechecked every 75 ms during speech and fade-out. The 
 
 ## Direct speech
 
-On the [direct voice prototype](DIRECT-VOICE.md) these profiles set the maximum reach. At a Humvee window a nearby yell gets through more strongly than Normal. A missing pane, open gun ring or open door can improve the muffled path. A closed BTR can still silence a shout at arm's length. A crew headset carries its own call independently.
+On the [direct voice prototype](DIRECT-VOICE.md) these profiles set the maximum reach. At a Humvee window, start at Normal. The nearby driver should hear you through the glass. Yell carries farther. Shot-out glass, an open gun ring or an open door can improve the muffled path. A closed BTR can still block a shout at arm’s length. Headsets and radio use independent routes. In houses, Reforger’s room filter softens speech without an extra Slider gate.
 
 | Mode | Cutoff | Full level through | Close mixer power |
 | --- | ---: | ---: | ---: |
@@ -265,7 +265,7 @@ The listener samples every 75 ms. Beyond the full-level radius, Quiet through Ye
 
 Whisper alone estimates the gap between characters by subtracting a fixed 0.5 m from the distance between their origins. It keeps its close level through 1.15 m between origins, then fades smoothly to silence at 1.50 m. This approximates body depth without tracking head poses. The 1 m HUD label describes the estimated gap. A positive m_fBodyAllowance opts a profile into this single fade instead of the distance exponent and end taper.
 
-The marker has 26 direct levels with extra resolution at low volumes. Each of the two gain stages uses the square root of the encoded value, so the total amplitude multiplier equals that value. Keep the signal, script and graph together. A single stage measured zero at 35 m on Normal and 75 m on Yell. Rounding can still silence the final fraction before the cutoff.
+The marker has 26 direct levels with extra resolution at low volumes. Each of the two gain stages uses the square root of the encoded value. These are mixer settings. Perceived volume and final output also depend on Reforger’s filters, the listener’s controls and the playback device. Keep the signal, script and graph together. A single stage measured zero at 35 m on Normal and 75 m on Yell. Rounding can still silence the final fraction before the cutoff.
 
 Workbench measured peak amplitude relative to Normal at 1 m with a stock speech sample and simulated distances. All seven modes measured zero at their cutoffs. These checks isolate the audio stages. They cannot establish perceived loudness or network delivery.
 
