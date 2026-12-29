@@ -10,10 +10,12 @@ Vehicle {
   ActionsManagerComponent "{C97BE5489221AE18}" {
    additionalActions {
     GRAY_CabinHandsetAction "{6C68C9E248D15FC4}" {
+     "Sort Priority" 24
      ParentContextList {
       "gray_rack_phone" "door_l01_int" "door_r01_int" "door_l02_int" "door_r02_int"
      }
      m_bCabin 1
+     VisibilityRange 2.1
      UIInfo UIInfo "{AC3024E65C3A81C4}" {
       Name "#VVS-TakeCrewPhone"
      }

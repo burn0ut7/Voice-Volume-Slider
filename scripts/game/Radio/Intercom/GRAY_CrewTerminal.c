@@ -5,6 +5,40 @@ modded class GRAY_VehicleStation
 	protected ref map<BaseCompartmentSlot, int> m_mBoxes;
 	protected GRAY_VehicleEndpoint m_Priority;
 	protected float m_fPriorityEnd;
+	protected int m_iCommonLevel = GRAY_CrewBox.NORMAL;
+
+
+	// BTR-70 technical description (1988), section 14.2.1. The A-1 at
+	// the commander is the amplifier for this installation. The driver's
+	// A-4 has no radio selector. Other seats use auxiliary sockets.
+	int ModelForSeat(BaseCompartmentSlot seat)
+	{
+		if (CrewBox != GRAY_ECrewModel.R124_A1)
+			return CrewBox;
+		if (!seat)
+			return GRAY_ECrewModel.GENERIC;
+		if (IsCommander(seat))
+			return GRAY_ECrewModel.R124_A1;
+		if (seat.GetType() == ECompartmentType.PILOT)
+			return GRAY_ECrewModel.R124_A4;
+		if (seat.GetType() == ECompartmentType.TURRET)
+			return GRAY_ECrewModel.R124_A2;
+		return GRAY_ECrewModel.GENERIC;
+	}
+
+
+	bool CircularCall()
+	{
+		return GRAY_CrewBox.IsR124(CrewBox) && Priority() != null;
+	}
+
+
+	int WireLevel(int settings)
+	{
+		if (GRAY_CrewBox.IsR124(CrewBox))
+			return m_iCommonLevel;
+		return GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	int Settings(BaseCompartmentSlot seat)
@@ -12,7 +46,7 @@ modded class GRAY_VehicleStation
 		int settings;
 		if (seat && m_mBoxes && m_mBoxes.Find(seat, settings))
 			return settings;
-		return GRAY_CrewBox.Defaults(CrewBox);
+		return GRAY_CrewBox.Defaults(ModelForSeat(seat));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -25,6 +59,8 @@ modded class GRAY_VehicleStation
 		settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.JACK, 0);
 		if (GRAY_CrewBox.Value(settings, GRAY_ECrewControl.MODE) == GRAY_EIntercomMode.OVERRIDE)
 			settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.MODE, GRAY_EIntercomMode.VOX);
+		if (ModelForSeat(seat) == GRAY_ECrewModel.R124_A1)
+			m_iCommonLevel = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME);
 		m_mBoxes.Set(seat, settings);
 	}
 

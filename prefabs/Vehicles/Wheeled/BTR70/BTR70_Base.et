@@ -4,6 +4,8 @@ Vehicle {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    Intercom 1
    IntercomSet 1
+   CrewBox 3
+   CommanderSeat "CommanderTurret"
    RackRadio "{6B65BB97780AC112}Prefabs/Radio_VoiceEastSet.et"
    RackInstallation 3
    RackMountCm 212
@@ -15,6 +17,7 @@ Vehicle {
   ActionsManagerComponent "{C97BE5489221AE18}" {
    additionalActions {
     GRAY_CabinHandsetAction "{6C68C9E248D15FC2}" {
+     "Sort Priority" 24
      ParentContextList {
       "door_l01" "door_r01"
      }
@@ -23,6 +26,7 @@ Vehicle {
      }
     }
     GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
+     "Sort Priority" 24
      ParentContextList {
       "door_l01_int" "door_r01_int" "hatch_l01_int" "hatch_r01_int" "hatch_02_int" "hatch_03_int" "turret_01"
      }
@@ -33,6 +37,7 @@ Vehicle {
      }
     }
     GRAY_CabinHandsetAction "{6C68C9E248D15FC4}" {
+     "Sort Priority" 24
      ParentContextList {
       "door_l01_int" "door_r01_int" "hatch_l01_int" "hatch_r01_int" "hatch_02_int" "hatch_03_int" "turret_01"
      }

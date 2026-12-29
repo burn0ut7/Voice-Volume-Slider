@@ -14,6 +14,7 @@ Vehicle {
   ActionsManagerComponent "{C97BE5489221AE18}" {
    additionalActions {
     GRAY_CabinHandsetAction "{6C68C9E248D15FC2}" {
+     "Sort Priority" 24
      ParentContextList {
       "door_l01" "door_r01" "door_l02" "door_r02" "door_rear"
      }
@@ -23,6 +24,7 @@ Vehicle {
      }
     }
     GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
+     "Sort Priority" 24
      ParentContextList {
       "door_l01_int" "door_r01_int" "door_l02_int" "door_r02_int"
      }

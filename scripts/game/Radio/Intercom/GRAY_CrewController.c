@@ -38,7 +38,7 @@ modded class SCR_PlayerController
 			if (!m_GRAYStation.Amplifier || !m_GRAYStation.IsCommander(m_GRAYSeat) || !GRAY_CrewBox.ValidSwitch(control, value))
 				return null;
 		}
-		else if (!GRAY_CrewBox.Valid(m_GRAYStation.CrewBox, control, value))
+		else if (!GRAY_CrewBox.Valid(m_GRAYStation.ModelForSeat(m_GRAYSeat), control, value))
 			return null;
 		GRAY_VehicleEndpoint panel = GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0));
 		if (!panel || !panel.Attached(body))
@@ -86,7 +86,9 @@ modded class SCR_PlayerController
 		{
 			if (value == GRAY_EIntercomMode.OVERRIDE)
 			{
-				if (!mic || !mic.GRAY_OnIntercom() || !mic.GRAY_PluggedInto(m_GRAYHeadset) || !m_GRAYStation.HasSupply()
+				// An R-124 subscriber can summon the crew even while selected to the R-123.
+				bool eastern = GRAY_CrewBox.IsR124(m_GRAYStation.ModelForSeat(m_GRAYSeat));
+				if (!mic || (!eastern && !mic.GRAY_OnIntercom()) || !mic.GRAY_PluggedInto(m_GRAYHeadset) || !m_GRAYStation.HasSupply() || !m_GRAYHeadset.IsPowered()
 					|| mic.GRAY_ButtonMissing(m_GRAYHeadset.GetTransceiver(0)) || !m_GRAYStation.OverrideWire(panel))
 					return;
 			}
@@ -132,8 +134,10 @@ modded class SCR_PlayerController
 	{
 		bool handset = m_iGRAYHand == GRAY_ECabinPhone.INTERCOM;
 		bool patched = m_GRAYHeadset && mic.GRAY_PluggedInto(m_GRAYHeadset);
-		bool onWire = supplied && m_GRAYHeadset && m_GRAYHeadset.IsPowered() && (patched || handset);
-		mic.GRAY_SetIntercom(onWire);
+		bool live = supplied && m_GRAYHeadset && m_GRAYHeadset.IsPowered();
+		bool bus = live && patched && !m_GRAYOutside;
+		bool onWire = live && (patched || handset);
+		bool recall = m_GRAYStation.CircularCall();
 
 		int model;
 		int settings = GRAY_CrewBox.Defaults(0);
@@ -145,17 +149,27 @@ modded class SCR_PlayerController
 				if (patched && !m_GRAYOutside)
 				{
 					settings = panel.CrewSettings();
-					model = m_GRAYStation.CrewBox;
+					model = m_GRAYStation.ModelForSeat(m_GRAYSeat);
+					// R-123 selects the external set instead of the crew line.
+					// Full depression of a chest switch temporarily recalls everyone.
+					if (!handset && !recall && GRAY_CrewBox.IsR124(model) && GRAY_CrewBox.Working(model, settings))
+						onWire = false;
 				}
 				GRAY_WireRoute(panel, onWire, handset, model, settings, mic.GRAY_ButtonMissing(m_GRAYHeadset.GetTransceiver(0)));
 			}
 		}
 
+		mic.GRAY_SetIntercom(onWire);
 		bool rackPatch = supplied && mic.GRAY_PluggedInto(m_GRAYRack);
 		bool desk = m_GRAYOutside && m_GRAYExternalRack && !Vehicle.Cast(m_GRAYStation.GetOwner());
 		bool rackPhone = supplied && (m_iGRAYHand == GRAY_ECabinPhone.RACK || (desk && !rackPatch));
 		// Command-truck handsets and their common jack reach both independent sets.
-		bool bus = onWire && patched && !m_GRAYOutside;
+		if (recall)
+		{
+			bus = false;
+			rackPatch = false;
+			rackPhone = false;
+		}
 		bool common = supplied && !m_GRAYHeadset && !m_GRAYStation.SecondRackRadio.IsEmpty() && (rackPatch || mic.GRAY_PluggedInto(m_GRAYAuxRack));
 		bool listenOnly = (mic.GRAY_Headgear() & GRAY_AudioLead.LISTEN_ONLY) != 0;
 		GRAY_RackRoute(m_GRAYRack, 0, bus, common || rackPatch, rackPhone, listenOnly, model, settings);
@@ -191,10 +205,12 @@ modded class SCR_PlayerController
 				if (radio && radio.IsPowered())
 					priority = radio.GetTransceiver(0).GetFrequency();
 			}
-			else if (!listenOnly && GRAY_CrewBox.Wire(model, settings, commander))
+			else if (handset || (!listenOnly && GRAY_CrewBox.Wire(model, settings, commander)))
 				paths |= 1 << 8;
 		}
-		panel.SetCrewRoute(paths, GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME), priority);
+		if (handset)
+			settings = GRAY_CrewBox.Defaults(GRAY_ECrewModel.GENERIC);
+		panel.SetCrewRoute(paths, m_GRAYStation.WireLevel(settings), priority);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -207,7 +223,7 @@ modded class SCR_PlayerController
 			return;
 		int master = GRAY_CrewBox.NORMAL;
 		int paths;
-		if (bus && !phone && !patch)
+		if (bus && !phone && !patch && !GRAY_CrewBox.IsR124(model))
 			master = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME);
 		if (radio.IsPowered() && (bus || patch || phone))
 		{

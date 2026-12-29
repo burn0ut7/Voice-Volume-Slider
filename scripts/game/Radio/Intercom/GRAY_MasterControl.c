@@ -56,12 +56,6 @@ modded class GRAY_VehicleComms
 modded class GRAY_VehicleStation
 {
 	//------------------------------------------------------------------------------------------------
-	bool IsCommander(BaseCompartmentSlot seat)
-	{
-		return seat && !CommanderSeat.IsEmpty() && (seat.GetCompartmentName(true) == CommanderSeat || seat.GetCompartmentName() == CommanderSeat);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	int SupplySwitch()
 	{
 		if (!Amplifier)
@@ -74,6 +68,8 @@ modded class GRAY_VehicleStation
 	//------------------------------------------------------------------------------------------------
 	bool RadioKey(BaseCompartmentSlot seat)
 	{
+		if (CircularCall())
+			return false;
 		if (!Amplifier)
 			return true;
 		if (SupplySwitch() != GRAY_EIntercomPower.NORMAL)

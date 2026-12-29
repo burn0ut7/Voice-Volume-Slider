@@ -110,9 +110,28 @@ class GRAY_CrewBox
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool IsR124(int model)
+	{
+		return model == GRAY_ECrewModel.R124_A1 || model == GRAY_ECrewModel.R124_A2 || model == GRAY_ECrewModel.R124_A4;
+	}
+
+
 	static bool Valid(int model, int control, int value)
 	{
-		if (value < 0 || (model != GRAY_ECrewModel.C2298 && model != GRAY_ECrewModel.FFCS))
+		if (value < 0)
+			return false;
+		if (IsR124(model))
+		{
+			switch (control)
+			{
+				case GRAY_ECrewControl.WORK: return model != GRAY_ECrewModel.R124_A4 && value <= 1;
+				case GRAY_ECrewControl.VOLUME: return model == GRAY_ECrewModel.R124_A1 && value <= MAX_VOLUME;
+				case GRAY_ECrewControl.MODE: return value == GRAY_EIntercomMode.VOX || value == GRAY_EIntercomMode.OVERRIDE;
+				case GRAY_ECrewControl.JACK: return value == 0;
+			}
+			return false;
+		}
+		if (model != GRAY_ECrewModel.C2298 && model != GRAY_ECrewModel.FFCS)
 			return false;
 		switch (control)
 		{
@@ -131,7 +150,7 @@ class GRAY_CrewBox
 	//! FFCS WORK grants TX. The independent MONITOR selector only adds audio.
 	static int Working(int model, int settings)
 	{
-		if (model == GRAY_ECrewModel.FFCS)
+		if (model == GRAY_ECrewModel.FFCS || model == GRAY_ECrewModel.R124_A1 || model == GRAY_ECrewModel.R124_A2)
 			return Value(settings, GRAY_ECrewControl.WORK);
 		if (model == GRAY_ECrewModel.C2298)
 		{
@@ -165,6 +184,9 @@ class GRAY_CrewBox
 	//------------------------------------------------------------------------------------------------
 	static bool Wire(int model, int settings, bool commander)
 	{
+		// In PTT, the single key follows WORK. VOX and LIVE have a separate intercom path.
+		if (model == GRAY_ECrewModel.FFCS && Value(settings, GRAY_ECrewControl.MODE) == GRAY_EIntercomMode.PTT)
+			return !Working(model, settings);
 		// C on the SINCGARS crew box leaves ordinary crew listening to INT.
 		return model != GRAY_ECrewModel.C2298 || commander || Value(settings, GRAY_ECrewControl.MONITOR) != 4;
 	}
@@ -188,7 +210,10 @@ class GRAY_CrewBox
 		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
 		if (!station || !station.AllowsIntercom() || (cargo && !station.PassengerIntercom))
 			return GRAY_ECrewModel.GENERIC;
-		return station.CrewBox;
+		if (station.CrewBox != GRAY_ECrewModel.R124_A1)
+			return station.CrewBox;
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
+		return station.ModelForSeat(access.GetCompartment());
 	}
 
 	//------------------------------------------------------------------------------------------------

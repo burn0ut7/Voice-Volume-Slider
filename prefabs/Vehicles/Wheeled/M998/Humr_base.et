@@ -32,15 +32,18 @@ Vehicle {
   ActionsManagerComponent "{C97BE5489221AE18}" {
    ActionContexts {
     UserActionContext "{81C602902C734199}" {
+     UIInfo SCR_ActionContextUIInfo "{81C602902C73419B}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
      ContextName "gray_rack_phone"
      Position PointInfo "{81C602902C73419A}" {
       Offset 0.087 1.346 0.273
      }
-     Radius 2.1
+     Radius 0.115
     }
    }
    additionalActions {
     GRAY_CabinHandsetAction "{6C68C9E248D15FC2}" {
+     "Sort Priority" 24
      ParentContextList {
       "door_l01" "door_r01" "door_l02" "door_r02"
      }
@@ -50,11 +53,13 @@ Vehicle {
      }
     }
     GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
+     "Sort Priority" 23
      ParentContextList {
       "gray_rack_phone" "door_l01_int" "door_r01_int" "door_l02_int" "door_r02_int"
      }
      m_bRack 1
      m_bCabin 1
+     VisibilityRange 2.1
      UIInfo UIInfo "{AC3024E65C3A81C3}" {
       Name "#VVS-TakeRackPhone"
      }

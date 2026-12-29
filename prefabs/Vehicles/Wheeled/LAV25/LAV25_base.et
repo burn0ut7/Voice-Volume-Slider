@@ -20,6 +20,7 @@ Vehicle {
   ActionsManagerComponent "{C97BE5489221AE18}" {
    additionalActions {
     GRAY_CabinHandsetAction "{6C68C9E248D15FC2}" {
+     "Sort Priority" 24
      ParentContextList {
       "door_side_left" "door_back_left" "door_back_right"
      }
@@ -28,6 +29,7 @@ Vehicle {
      }
     }
     GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
+     "Sort Priority" 24
      ParentContextList {
       "hatch_driver_int" "door_side_left_int" "door_back_left_int" "door_back_right_int" "turret_01"
      }
@@ -38,6 +40,7 @@ Vehicle {
      }
     }
     GRAY_CabinHandsetAction "{6C68C9E248D15FC4}" {
+     "Sort Priority" 24
      ParentContextList {
       "hatch_driver_int" "door_side_left_int" "door_back_left_int" "door_back_right_int" "turret_01"
      }

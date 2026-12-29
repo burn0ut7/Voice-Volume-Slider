@@ -367,6 +367,12 @@ modded class SCR_VONController
 		int selector = work;
 		if (m_iGRAYModel == GRAY_ECrewModel.C2298)
 			selector = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.MONITOR);
+		if (m_iGRAYModel == GRAY_ECrewModel.FFCS && GRAY_CrewBox.Value(settings, GRAY_ECrewControl.MODE) == GRAY_EIntercomMode.PTT)
+			selector |= 8;
+		// Moving to PTT puts the headset switch on WORK. Releasing PTT mode
+		// alone should not pull a personal set out of an operator's hand.
+		if (m_iGRAYModel == GRAY_ECrewModel.FFCS && m_iGRAYSelector == (work | 8) && selector == work)
+			m_iGRAYSelector = selector;
 		if (m_iGRAYSelector == selector)
 		{
 			m_fGRAYSelectorRetry = 0;

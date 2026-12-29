@@ -114,6 +114,15 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("3", UIWidgets.Slider, "Maximum distance from the connection point in metres", "1 10 0.5")]
 	float CableLength;
 
+	[Attribute("", UIWidgets.Auto, "Handset routes through open doors, keyed by fixed action context")]
+	ref array<ref GRAY_CabinRoute> HandsetGuides;
+
+	[Attribute("0 0 0", UIWidgets.Coords, "Installed handset plug cable exit in vehicle metres")]
+	vector HandsetTail;
+
+	[Attribute("4.5", UIWidgets.EditBox, "Total flexible handset cord, including the guided run inside the cabin")]
+	float HandsetLength;
+
 	[Attribute("", UIWidgets.Auto, "Cabin outlets by exact compartment name. Empty seat name matches any seat. Local +Z points out of the jack.")]
 	ref array<ref GRAY_LeadOutlet> Outlets;
 }
@@ -506,6 +515,12 @@ class GRAY_VehicleStation
 
 	// Use prefab names, not localized labels or seat order. Both endpoint
 	// issuance and transmit authorization resolve the same current seat.
+	bool IsCommander(BaseCompartmentSlot seat)
+	{
+		return seat && !CommanderSeat.IsEmpty() && (seat.GetCompartmentName(true) == CommanderSeat || seat.GetCompartmentName() == CommanderSeat);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool IsCrew(notnull BaseCompartmentSlot seat)
 	{
 		if (seat.GetType() != ECompartmentType.CARGO)

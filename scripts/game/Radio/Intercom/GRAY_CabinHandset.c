@@ -126,7 +126,7 @@ modded class SCR_PlayerController
 	void GRAY_UseCabinPhone(GRAY_VehicleStation station, bool rack)
 	{
 		IEntity body = GetControlledEntity();
-		if (!Replication.IsServer() || !body || !station || station != m_GRAYStation || !GRAY_SeatedAtRack() || !station.HasSupply()
+		if (!Replication.IsServer() || !body || !station || station != m_GRAYStation || !GRAY_SeatedAtRack()
 			|| GRAY_SpectatorVoice.Active(body))
 			return;
 		ChimeraCharacter character = ChimeraCharacter.Cast(body);
@@ -134,10 +134,6 @@ modded class SCR_PlayerController
 			return;
 		bool cargo;
 		if (GRAY_VehicleStation.Find(body, cargo) != station)
-			return;
-		if (rack && (!m_GRAYRack || !station.SeatRack(body, cargo)))
-			return;
-		if (!rack && (!m_GRAYHeadset || !station.AllowsIntercom() || (cargo && !station.PassengerIntercom)))
 			return;
 
 		if (m_iGRAYHand)
@@ -148,8 +144,11 @@ modded class SCR_PlayerController
 		}
 		else
 		{
-			SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
-			if (!mic || (!rack && mic.GRAY_PluggedInto(m_GRAYHeadset)) || !GRAY_BorrowPhone(body, station, rack))
+			if (!station.HasSupply() || (rack && (!m_GRAYRack || !station.SeatRack(body, cargo))))
+				return;
+			if (!rack && (!m_GRAYHeadset || !station.AllowsIntercom() || (cargo && !station.PassengerIntercom)))
+				return;
+			if (!GRAY_AudioLead.Wearer(body) || !GRAY_BorrowPhone(body, station, rack))
 				return;
 		}
 		GRAY_RefreshPlug(m_GRAYRack);
@@ -188,7 +187,7 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 	//------------------------------------------------------------------------------------------------
 	override bool CanBeShownScript(IEntity user)
 	{
-		if (!user || !m_Station || !m_Equipment || !m_Station.HasSupply() || GRAY_SpectatorVoice.Active(user))
+		if (!user || !m_Station || !m_Equipment || GRAY_SpectatorVoice.Active(user))
 			return false;
 		bool returning = m_Equipment.Holding(user, m_bRack);
 		if (m_Equipment.Holding(user, !m_bRack))
@@ -200,12 +199,16 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 		bool cargo;
 		if (GRAY_VehicleStation.Find(user, cargo) != m_Station)
 			return false;
+		if (returning)
+			return true;
+		if (!m_Station.HasSupply())
+			return false;
 		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(user);
 		if (!mic || !mic.GRAY_ResolveVehicleRadio(m_bRack, user))
 			return false;
 		if (m_bRack)
 			return m_Station.SeatRack(user, cargo);
-		return (returning || !mic.GRAY_OnIntercom()) && m_Station.AllowsIntercom() && (!cargo || m_Station.PassengerIntercom);
+		return m_Station.AllowsIntercom() && (!cargo || m_Station.PassengerIntercom);
 	}
 
 	//------------------------------------------------------------------------------------------------
