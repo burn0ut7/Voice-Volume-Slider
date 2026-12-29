@@ -207,12 +207,12 @@ class GRAY_MWCanvas : GRAY_MWGlass
 	//------------------------------------------------------------------------------------------------
 	// On a wide display the primary controls stay put while a list scrolls
 	// alongside. In portrait they remain above and below the same rows.
-	protected void Column(int side = 0, float top = 68, float bottom = 744, float start = 72, float end = 704)
+	protected void Column(int side = 0, float top = 68, float bottom = 744, float start = 44, float end = 680)
 	{
 		if (!m_View.Landscape())
 			return;
-		float x = 60 + 698 * side;
-		FitPanel(top, bottom, x, x + 678, start, end);
+		float x = m_View.Left() + 758 * side;
+		FitPanel(top, bottom, x, x + 720, start, Math.Min(end, m_View.Bottom()));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -520,7 +520,7 @@ class GRAY_MWCanvas : GRAY_MWGlass
 		float right = Math.Min(AppRight(), x + w);
 		float bottom = Math.Min(AppBottom(), y + h);
 		x = Math.Max(AppLeft(), x);
-		y = Math.Max(68, y);
+		y = Math.Max(AppTop(), y);
 		if (right - x < 8 || bottom - y < 8)
 			return;
 		if (gestures)
@@ -540,7 +540,7 @@ class GRAY_MWCanvas : GRAY_MWGlass
 	//------------------------------------------------------------------------------------------------
 	float AppListIn(GRAY_MWRect rect, float end)
 	{
-		if (!m_Painter || m_bList || m_View.Mounted() || !rect || rect.X < AppLeft() || rect.X + rect.W > AppRight() || rect.Y < 68 || rect.Y + rect.H > AppBottom() || rect.H < 240 || rect.W < 340)
+		if (!m_Painter || m_bList || m_View.Mounted() || !rect || rect.X < AppLeft() || rect.X + rect.W > AppRight() || rect.Y < AppTop() || rect.Y + rect.H > AppBottom() || rect.H < 240 || rect.W < 340)
 			return 0;
 		m_bAppList = true;
 		return BeginList(GRAY_EMWList.APP, rect.Y, end, rect.Y + rect.H, rect.X, rect.W);
@@ -576,6 +576,14 @@ class GRAY_MWCanvas : GRAY_MWGlass
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected int AppTop()
+	{
+		if (m_bLegacy)
+			return 68;
+		return m_View.Top();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected int AppRight()
 	{
 		if (m_bLegacy)
@@ -602,7 +610,7 @@ class GRAY_MWCanvas : GRAY_MWGlass
 	//------------------------------------------------------------------------------------------------
 	protected bool SurfaceFits(float x, float y, float w, float h)
 	{
-		return m_Painter && !m_bNative && !m_bVideo && x >= AppLeft() && y >= m_View.Top() && w >= 8 && h >= 8 && x + w <= AppRight() + 0.01 && y + h <= AppBottom() + 0.01;
+		return m_Painter && !m_bNative && !m_bVideo && x >= AppLeft() && y >= AppTop() && w >= 8 && h >= 8 && x + w <= AppRight() + 0.01 && y + h <= AppBottom() + 0.01;
 	}
 
 	//------------------------------------------------------------------------------------------------

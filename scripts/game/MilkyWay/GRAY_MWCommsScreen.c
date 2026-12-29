@@ -1,61 +1,109 @@
-//! Portrait contact list and GeoChat controls. The OS still owns shade, keyboard,
+//! Contact list and GeoChat map panes. The OS still owns shade, keyboard,
 //! navigation and focus. Commands use stable peer keys and server message IDs.
 class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 {
+	//------------------------------------------------------------------------------------------------
+	protected void FilterBox(int id, float x, float y, string label, bool checked, float width)
+	{
+		Box(x + 9, y - 17, 34, 34, RULE, 2);
+		Box(x + 12, y - 14, 28, 28, HEADER);
+		if (checked)
+			Stroke({x + 13, y - 1, x + 24, y + 9, x + 47, y - 16}, 5, BLUE);
+		Label(label, x + 55, y, 27, WHITE, false, 0, width - 58);
+		TakZone(id, x, y - 40, width, 80);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	protected void Contacts()
 	{
 		array<GRAY_MWContact> contacts = {};
 		m_Talk.Contacts(contacts, false);
 		bool filtering = m_Talk.Stars || m_Talk.UnreadOnly || m_Talk.OnMap || !m_Talk.Filter.IsEmpty();
-		float top = 349;
-		int prefix = 380;
+		float prefix = 233;
 		if (filtering)
 			prefix = 0;
-		float shift = BeginList(GRAY_EMWList.CONTACTS, top, top + prefix + 27 + contacts.Count() * 134, 1318);
+		if (m_Talk.Stars)
+			prefix = 102;
+		float y = Rows(GRAY_EMWList.CONTACTS, m_fHead, prefix + contacts.Count() * 134, 82);
 		if (!filtering)
 		{
-			Channel("All Chat Rooms", GRAY_MWTak.ALL, 418 - shift);
-			if (InList(543 - shift))
-				Row(GRAY_EMWAction.TAK, "Teams & roles", 543 - shift, GRAY_EMWTakCommand.ROOMS);
-			if (InList(668 - shift))
-				Row(GRAY_EMWAction.TAK, "Groups", 668 - shift, GRAY_EMWTakCommand.GROUPS);
+			Channel("All Chat Rooms", GRAY_MWTak.ALL, y + 64);
+			if (InList(y + 179, 53))
+			{
+				PeopleIcon(72, y + 179, SAND);
+				Label("Groups", 138, y + 179, 37);
+				TakZone(GRAY_EMWTakCommand.GROUPS, 0, y + 127, 668, 105);
+				Box(23, y + 231, 654, 2, 0xFF303030);
+			}
+		}
+		if (m_Talk.Stars && InList(y + 51, 51))
+		{
+			for (int action; action < 2; action++)
+			{
+				float sx = 530 + 109 * action;
+				int tintIcon = 0xFF60EB76;
+				int pick = GRAY_EMWTakCommand.ADD_FAVORITES;
+				if (action)
+				{
+					tintIcon = RED;
+					pick = GRAY_EMWTakCommand.REMOVE_FAVORITES;
+				}
+				Dot(sx, y + 37, 13, WHITE);
+				Box(sx - 22, y + 51, 44, 26, WHITE, 10);
+				Bar(sx - 40, y + 60, sx - 8, y + 60, 7, tintIcon);
+				if (!action)
+					Bar(sx - 24, y + 44, sx - 24, y + 76, 7, tintIcon);
+				TakZone(pick, sx - 60, y, 105, 102);
+			}
+		}
+		if (filtering && contacts.IsEmpty())
+		{
+			string empty = "No matching contacts";
+			if (m_Talk.Stars)
+				empty = "No favorites in this view";
+			Center(empty, 360, y + prefix + 67, 32, DIM);
 		}
 		foreach (int i, GRAY_MWContact peer : contacts)
-			Person(peer, top + prefix + 79 + 134 * i - shift, false);
-		if (contacts.IsEmpty())
+			Person(peer, y + prefix + 67 + 134 * i, false);
+		EndRows();
+		string title = "Contacts";
+		if (!m_Talk.Filter.IsEmpty())
+			title = m_Talk.Filter;
+		if (m_Talk.Stars)
+			Heading("Favorites", 380, true);
+		else
+			Heading(title, 231);
+		float mid = m_fHead * 0.5;
+		if (!m_Talk.Stars)
 		{
-			string empty = "No other contacts";
-			if (filtering)
-				empty = "No matching contacts";
-			else if (!m_Talk.Self)
-				empty = m_Talk.Status;
-			float messageY = 897;
-			if (m_View.Landscape())
-				messageY = top + prefix + 70;
-			Center(empty, 360, messageY, 40, DIM);
-			TakButton(GRAY_EMWTakCommand.PROFILE, "My profile", 188, messageY + 91, 344);
+			Stroke({253, mid - 19, 291, mid - 19, 291, mid + 19, 253, mid + 19}, 3, SAND, true);
+			Stroke({259, mid - 1, 269, mid + 9, 288, mid - 13}, 4, SAND);
+			TakZone(GRAY_EMWTakCommand.MULTI, 232, 0, 81, m_fHead);
+			array<float> star = {};
+			for (int arm; arm < 10; arm++)
+			{
+				float a = arm * 36 * Math.DEG2RAD;
+				float radius = 26;
+				if ((arm & 1) != 0)
+					radius = 12;
+				star.Insert(356 + radius * Math.Sin(a));
+				star.Insert(mid - radius * Math.Cos(a));
+			}
+			Stroke(star, 4, SAND, true);
+			TakZone(GRAY_EMWTakCommand.STARRED, 315, 0, 86, m_fHead);
 		}
-		EndList();
-		Box(0, 210, 720, 139, INK);
-		Top("Contacts");
-		Box(530, 115, 43, 43, BLUE, 7);
-		Stroke({539, 136, 548, 145, 565, 126}, 5, INK);
-		TakZone(GRAY_EMWTakCommand.MULTI, 500, 80, 100, 115);
-		TakButton(GRAY_EMWTakCommand.CHATS, "Chat", 22, 232, 131);
-		Badge(151, 236, m_Talk.Unread);
-		TakButton(GRAY_EMWTakCommand.STARRED, "Stars", 168, 232, 134, m_Talk.Stars);
 		array<string> sorts = {"A-Z", "Status", "Unread", "Range"};
-		TakButton(GRAY_EMWTakCommand.SORT, sorts[m_Talk.Sort], 319, 232, 162);
-		string find = m_Talk.Filter;
-		if (find.IsEmpty())
-			find = "Search";
-		TakButton(GRAY_EMWTakCommand.SEARCH, find, 498, 232, 199, !m_Talk.Filter.IsEmpty());
-		Column(0, 1318, 1458, 522, 680);
-		Box(0, 1318, 720, 140, PANEL);
-		TakButton(GRAY_EMWTakCommand.UNREAD, "Unread", 23, 1343, 200, m_Talk.UnreadOnly);
-		TakButton(GRAY_EMWTakCommand.VIEWPORT, "On map", 245, 1343, 205, m_Talk.OnMap);
-		TakButton(GRAY_EMWTakCommand.SHOW_HIDDEN, "Hidden", 469, 1343, 225, m_Talk.ShowHidden);
+		Center(sorts[m_Talk.Sort], 457, mid, 29, SAND, true, 110);
+		TakZone(GRAY_EMWTakCommand.SORT, 402, 0, 112, m_fHead);
+		Dot(556, mid - 4, 16, SAND, 4);
+		Bar(569, mid + 9, 581, mid + 21, 6, SAND);
+		TakZone(GRAY_EMWTakCommand.SEARCH, 516, 0, 96, m_fHead);
+		Box(0, m_fPaneEnd - 82, 720, 82, HEADER);
+		FilterBox(GRAY_EMWTakCommand.UNREAD, 7, m_fPaneEnd - 41, "Unread Only", m_Talk.UnreadOnly, 239);
+		FilterBox(GRAY_EMWTakCommand.VIEWPORT, 246, m_fPaneEnd - 41, "Show All", !m_Talk.OnMap, 203);
+		FilterBox(GRAY_EMWTakCommand.SHOW_HIDDEN, 450, m_fPaneEnd - 41, "Hidden", m_Talk.ShowHidden, 174);
+		ChatIcon(669, m_fPaneEnd - 41, WHITE);
+		TakZone(GRAY_EMWTakCommand.CHATS, 627, m_fPaneEnd - 81, 93, 81);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -63,10 +111,10 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 	{
 		array<GRAY_MWMessage> summaries = {};
 		m_Talk.Recents(summaries);
-		float shift = BeginList(GRAY_EMWList.CHATS, 349, 372 + summaries.Count() * 166);
+		float start = Rows(GRAY_EMWList.CHATS, m_fHead + 91, summaries.Count() * 166);
 		foreach (int i, GRAY_MWMessage last : summaries)
 		{
-			float y = 436 + i * 166 - shift;
+			float y = start + 83 + i * 166;
 			if (!InList(y, 83))
 				continue;
 			if (last.RoomId <= 0)
@@ -86,21 +134,16 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 			Box(134, y + 81, 512, 2, LINE);
 			Zone(GRAY_EMWAction.TALK, 10, y - 79, 655, 159, last.RoomId);
 		}
-		EndList();
-		Box(0, 210, 720, 139, INK);
-		Top("Messages");
+		EndRows();
+		Heading("Messages", 571, true);
 		string query = m_Talk.Filter;
 		if (query.IsEmpty())
 			query = "Search";
-		TakButton(GRAY_EMWTakCommand.SEARCH, query, 29, 233, 361, !m_Talk.Filter.IsEmpty());
-		TakButton(GRAY_EMWTakCommand.CONTACTS, "+  Contacts", 411, 233, 280);
+		Box(0, m_fHead, 720, 92, DARK);
+		Cell(GRAY_EMWAction.TAK, query, 0, m_fHead, 365, GRAY_EMWTakCommand.SEARCH, !m_Talk.Filter.IsEmpty());
+		Cell(GRAY_EMWAction.TAK, "+  Contacts", 365, m_fHead, 355, GRAY_EMWTakCommand.CONTACTS);
 		if (summaries.IsEmpty())
-		{
-			Column(1, 422, 1092);
-			ChatIcon(360, 618, DIM);
-			Center("No messages", 360, 715, 44, DIM);
-			TakButton(GRAY_EMWTakCommand.CONTACTS, "New message", 162, 803, 396, true);
-		}
+			Center("No messages", 360, m_fPaneEnd * 0.6, 34, DIM);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -142,7 +185,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 		if (peer.Located(now))
 		{
 			Center(GRAY_MWMap.Grid(peer.Position), 360, 685, 46, CYAN, true);
-			string motion = GRAY_MWMap.Degrees(peer.Heading) + "    " + peer.Speed.ToString() + " km/h";
+			string motion = m_OS.m_Home.Layout.Direction(peer.Heading, true) + "    " + m_OS.m_Home.Layout.Speed(peer.Speed);
 			if (m_OS.m_Map.m_bLocated)
 				motion = GRAY_MWMap.Distance(vector.DistanceXZ(peer.Position, m_OS.m_Map.m_vFix)) + "    " + motion;
 			Center(motion, 360, 759, 35, WHITE);
@@ -186,23 +229,21 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Groups()
 	{
-		float shift = BeginList(GRAY_EMWList.GROUPS, 210, 235 + m_Talk.Groups.Count() * 142, 1300);
+		float start = Rows(GRAY_EMWList.GROUPS, m_fHead + 92, m_Talk.Groups.Count() * 142);
 		int row;
 		foreach (int room, GRAY_MWTakGroup group : m_Talk.Groups)
 		{
 			string title = group.Name;
 			if (group.Parent)
 				title = "  /  " + title;
-			Channel(title, room, 300 + row * 142 - shift, group.Owner == m_Talk.Self);
+			Channel(title, room, start + 71 + row * 142, group.Owner == m_Talk.Self);
 			row++;
 		}
-		if (!row)
-			Center("No groups", 360, 652, 45, DIM);
-		EndList();
-		Top("Groups");
-		Column(0, 1300, 1458, 459, 636);
-		Box(0, 1300, 720, 158, INK);
-		TakButton(GRAY_EMWTakCommand.CREATE, "+   New group", 143, 1335, 434, true);
+		EndRows();
+		Heading("Groups", 580, true);
+		Box(0, m_fHead, 720, 92, DARK);
+		Cell(GRAY_EMWAction.TAK, "Teams & roles", 0, m_fHead, 360, GRAY_EMWTakCommand.ROOMS);
+		Cell(GRAY_EMWAction.TAK, "+  New Group", 360, m_fHead, 360, GRAY_EMWTakCommand.CREATE);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -280,7 +321,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 		Column(0, 68, 916);
 		Top("Map item");
 		GRAY_MWMessage msg = m_Talk.Package;
-		if (!msg || msg.Data.Count() < 3)
+		if (!m_Talk.ValidPackage(msg))
 		{
 			Center("Unavailable", 360, 635, 41, DIM);
 			return;
@@ -379,20 +420,24 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 			x = 642;
 			tint = BLUE;
 			label = msg.Time + "  Me";
-			if (msg.RoomId > 0)
+			if (msg.RoomId > 0 && InList(y, 18))
 				Tick(x - Width(label, true) * 31 - 30, y, msg.Status);
 			else if (msg.Recipients == 0)
 				label = "Local   " + label;
 		}
-		Label(label, x, y, 31, tint, true, align, 582);
+		if (InList(y, 18))
+			Label(label, x, y, 31, tint, true, align, 582);
 		foreach (string line : msg.Lines)
 		{
 			y += 47;
-			Label(line, x, y, 37, WHITE, false, align, 597);
+			if (InList(y, 24))
+				Label(line, x, y, 37, WHITE, false, align, 597);
 		}
 		if (!msg.Data.IsEmpty())
 		{
 			y += 39;
+			if (!InList(y + 43, 44))
+				return;
 			Box(40, y, 607, 87, BAR, 17);
 			if (msg.Data[0] == 5)
 				ToolIcon(4, 89, y + 43);
@@ -408,7 +453,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 	protected void Conversation()
 	{
 		int room = m_Talk.RoomId;
-		float end = 266;
+		float end = 47;
 		array<float> offsets = {};
 		array<GRAY_MWMessage> rows = {};
 		foreach (GRAY_MWMessage msg : m_Talk.History)
@@ -422,71 +467,67 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 			if (!msg.Data.IsEmpty())
 				end += 119;
 		}
-		float bottom = 1190;
+		float reserve = 168;
 		if (m_Talk.Share != -1)
-			bottom -= 100;
-		float shift = BeginList(GRAY_EMWList.MESSAGES, 210, end - 27, bottom);
+			reserve += 84;
+		float start = Rows(GRAY_EMWList.MESSAGES, m_fHead, end - 19, reserve);
 		foreach (int i, GRAY_MWMessage row : rows)
 		{
-			float y = offsets[i] - shift;
-			if (y > m_OS.m_Scroll.m_fBottom + 25 || y + 180 + 47 * row.Lines.Count() < 210)
+			float y = start + offsets[i];
+			if (y > m_OS.m_Scroll.m_fBottom + 25 || y + 180 + 47 * row.Lines.Count() < m_fHead)
 				continue;
 			Message(row, y);
 		}
-		if (rows.IsEmpty())
+		EndRows();
+		Heading(m_Talk.Title(room), 485, true);
+		if (room > 0)
 		{
-			string label = "No messages";
-			if (!m_Talk.Self)
-				label = m_Talk.Status;
-			Center(label, 360, 625, 40, DIM);
+			Crosshair(554, m_fHead * 0.5, 29, SAND);
+			TakZone(GRAY_EMWTakCommand.PAN, 505, 0, 104, m_fHead);
 		}
-		EndList();
-		Top(m_Talk.Title(room), room > 0);
-		Column(0, bottom, 1458, 260, 680);
-		Box(0, bottom, 720, 1458 - bottom, PANEL);
+		float bottom = m_fPaneEnd - reserve;
+		Box(0, bottom, 720, reserve, DARK);
 		if (m_Talk.Share != -1)
 		{
-			Label(m_Talk.Filename(), 39, bottom + 55, 38, BLUE, true, 0, 485);
-			TakButton(GRAY_EMWTakCommand.ATTACH, "Remove", 492, bottom + 12, 205);
+			Label(m_Talk.Filename(), 28, bottom + 42, 34, BLUE, true, 0, 453);
+			Cell(GRAY_EMWAction.TAK, "Remove", 491, bottom, 227, GRAY_EMWTakCommand.ATTACH);
+			bottom += 84;
 		}
-		Box(19, 1206, 417, 97, BAR, 19);
 		string draft = m_Talk.Drafts.Get(room);
 		if (draft.IsEmpty())
-			Label("Message", 41, 1254, 38, DIM);
+			Label("Message", 17, bottom + 41, 33, DIM);
 		else
-			Label(draft, 41, 1254, 37, WHITE, false, 0, 370);
-		TakZone(GRAY_EMWTakCommand.WRITE, 10, 1197, 432, 113);
-		int tint = WHITE;
-		if (m_Talk.Share != -1)
-			tint = CYAN;
-		Stroke({475, 1255, 505, 1225, 518, 1228, 523, 1243, 488, 1280, 471, 1281, 463, 1266, 465, 1250, 504, 1213}, 6, tint);
-		TakZone(GRAY_EMWTakCommand.ATTACH, 445, 1197, 102, 113);
-		string send = "Send";
+			Label(draft, 17, bottom + 41, 33, WHITE, false, 0, 453);
+		Box(16, bottom + 73, 465, 3, CYAN);
+		TakZone(GRAY_EMWTakCommand.WRITE, 0, bottom, 488, 83);
+		float cy = bottom + 40;
+		Stroke({521, cy + 8, 545, cy - 17, 555, cy - 14, 557, cy - 4, 529, cy + 23, 514, cy + 21, 509, cy + 9, 511, cy - 3, 540, cy - 30}, 5, SAND);
+		TakZone(GRAY_EMWTakCommand.ATTACH, 489, bottom, 92, 83);
+		string send = "SEND";
 		if (m_Talk.Waiting)
 			send = "...";
-		TakButton(GRAY_EMWTakCommand.SEND, send, 552, 1210, 151, true);
-		for (int k; k < 5; k++)
+		Cell(GRAY_EMWAction.TAK, send, 583, bottom, 137, GRAY_EMWTakCommand.SEND);
+		for (int k; k < 4; k++)
 		{
-			float left = 13 + k * 139;
-			Box(left, 1329, 130, 100, 0xFF253442, 16);
-			if (k == 4)
-			{
-				Center(m_Talk.BankName(), left+65, 1371, 28, CYAN, true, 123);
-				for (int p; p < 8; p++)
-				{
-					int dot = DIM;
-					if (p == m_Talk.Bank)
-						dot = CYAN;
-					Dot(left + 20 + 13 * p, 1407, 4, dot);
-				}
-				TakZone(GRAY_EMWTakCommand.BANK, left, 1322, 133, 114);
-			}
-			else
-			{
-				Center(m_Talk.LabelAt(k), left+65, 1378, 31, WHITE, true, 121);
-				Zone(GRAY_EMWAction.PRESET, left, 1322, 133, 114, k);
-			}
+			int tint = WHITE;
+			if (m_OS.m_Home.Layout.Quick.Phrase(m_Talk.ReplySlot(k)).IsEmpty())
+				tint = RULE;
+			Box(k * 144 + 2, bottom + 87, 140, 78, 0xFF232323, 5);
+			Center(m_Talk.LabelAt(k), k * 144 + 72, bottom + 126, 26, tint, true, 128);
+			Zone(GRAY_EMWAction.PRESET, k * 144, bottom + 85, 144, 83, k);
 		}
+		Box(578, bottom + 87, 140, 78, 0xFF282828, 5);
+		Center(m_Talk.BankName(), 648, bottom + 111, 28, SAND, true, 130);
+		for (int bank; bank < 8; bank++)
+		{
+			int dot = RULE;
+			if (bank == m_Talk.Bank)
+				dot = WHITE;
+			int column = bank % 4;
+			int rowIndex = bank / 4;
+			Box(621 + column * 15, bottom + 132 + rowIndex * 14, 10, 10, dot, 2);
+		}
+		TakZone(GRAY_EMWTakCommand.BANK, 576, bottom + 85, 144, 83);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -496,20 +537,14 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 		Column();
 		switch (m_Talk.View)
 		{
-			case GRAY_EMWTakView.CONTACTS: Contacts(); break;
-			case GRAY_EMWTakView.CHATS: ChatHistory(); break;
 			case GRAY_EMWTakView.ROOMS: Rooms(); break;
-			case GRAY_EMWTakView.GROUPS: Groups(); break;
 			case GRAY_EMWTakView.MEMBERS: GroupForm(); break;
 			case GRAY_EMWTakView.GROUP_DELETE: Confirm(false); break;
 			case GRAY_EMWTakView.CONTACT: ContactDetails(); break;
-			case GRAY_EMWTakView.CHAT: Conversation(); break;
 			case GRAY_EMWTakView.ATTACH: Attachments(); break;
 			case GRAY_EMWTakView.PACKAGE: PackageDetails(); break;
 			case GRAY_EMWTakView.PROFILE: Profile(); break;
 			case GRAY_EMWTakView.REPLACE_ROUTE: Confirm(true); break;
-			case GRAY_EMWTakView.MULTI: MultiSelect(); break;
-			case GRAY_EMWTakView.NEARBY: Nearby(); break;
 			case GRAY_EMWTakView.WAVE: RadioControls(); break;
 			case GRAY_EMWTakView.BFT: BlueForce(); break;
 			case GRAY_EMWTakView.ALERTS: AlertPage(); break;

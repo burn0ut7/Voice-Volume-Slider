@@ -4,6 +4,7 @@ class GRAY_MWPoint
 	vector m_vPosition;
 	int m_iKind;
 	bool m_bReceived;
+	bool m_bMedical;
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_MWPoint(string name, vector pos, int kind)
@@ -14,12 +15,20 @@ class GRAY_MWPoint
 	}
 }
 
+class GRAY_MWBookmark
+{
+	vector Center;
+	int Zoom;
+	float Metres;
+	string Name;
+}
+
 //! Coordinates use world metres. Never changes the player's main MapEntity view or markers.
 class GRAY_MWMap
 {
 	static const int CAPACITY = 48;
 	static const int MAX_LEGS = 32;
-	static const vector ORIGIN = "360 785 0";
+	static const vector ORIGIN = "360 780 0";
 	static const int MOUNT_WIDTH = 1040;
 	protected vector m_vOrigin = ORIGIN;
 	int m_iWidth = 720;
@@ -35,17 +44,60 @@ class GRAY_MWMap
 
 	ref array<ref GRAY_MWPoint> m_aPoints = {};
 	ref array<vector> m_aRoute = {};
+	ref GRAY_MWRoute m_Route = new GRAY_MWRoute();
+	ref array<int> m_aDraftChecks = {};
+	bool m_bEditingRoute;
 	bool m_bReceivedRoute;
 	ref array<vector> m_aDraft = {};
 	ref array<vector> m_aMeasure = {};
+	// Range palette order follows the four icons in the handset toolbar.
+	static const int R_CIRCLE = 0;
+	static const int R_DYNAMIC = 1;
+	static const int R_LINE = 2;
+	static const int R_BULL = 3;
+	int m_iRangeMode = R_LINE;
+	int m_iMeasureMode = R_LINE;
 	protected int m_iLayers = 0xFD; // Everything except the coordinate grid.
 	GRAY_EMWTool m_eTool;
 	GRAY_EMWSheet m_eSheet;
 	ref GRAY_MWPoint m_Selected;
 	GRAY_MWPoint m_Destination;
+	ref GRAY_MWPoint m_Quick;
 	int m_iLeg = -1;
 	int m_iNumber;
 	int m_iKind;
+	ref GRAY_MWGraphics m_Graphics = new GRAY_MWGraphics();
+	int m_iDrawing;
+	protected GRAY_EMWSheet m_eShapeParent;
+	bool m_bRouteDraw;
+	int m_iClearLocks;
+	int m_iClearGroups;
+	bool m_bPointer;
+	bool m_bPinned;
+	vector m_vPointer;
+	string m_sPrefix;
+	bool m_bToolList;
+	bool m_bEditTools;
+	int m_iFirstSlot = -1;
+	ref array<int> m_aToolOrder = {};
+	protected ref array<int> m_aPreviousOrder = {};
+	int m_iPreferencePage;
+	GRAY_EMWChoice m_eChoice;
+	int m_iViewEdit = -1;
+	string m_sPreferenceFilter;
+	int m_iMapTab;
+	int m_iFolder = -1;
+	int m_iHiddenKinds;
+	ref array<ref GRAY_MWBookmark> m_aViews = {};
+	ref GRAY_MWPoint m_RedX;
+	bool m_bRedActive;
+	bool m_bRedLock;
+	GRAY_MWPoint m_Target;
+	float m_fRight = 720;
+	float m_fBottom = 1520;
+	float m_fPaneTop;
+	float m_fPaneWidth;
+	float m_fPaneHeight;
 	int m_iZoom = 3;
 	float m_fMetres = 2;
 	vector m_vCenter;
@@ -181,10 +233,32 @@ class GRAY_MWMap
 	void Zoom(int step, vector pivot)
 	{
 		vector anchor = m_vCenter + Offset(pivot - Origin());
-		m_iZoom = Math.ClampInt(m_iZoom + step, 0, 6);
+		m_iZoom = Math.ClampInt(m_iZoom + step, 0, 9);
 		m_fMetres = 16.0 / Math.Pow(2, m_iZoom);
+		if (m_iZoom == 0 && step < 0)
+		{
+			FitTerrain();
+			return;
+		}
 		if (!m_bFollow)
 			Pan(anchor, pivot - Origin());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void FitTerrain()
+	{
+		SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();
+		if (!mapEntity)
+			return;
+		vector size = mapEntity.Size();
+		if (size[0] <= 0 || size[2] <= 0)
+			return;
+		// Reserve room around the island for the tool strip and scale.
+		m_bFollow = false;
+		m_vCenter = mapEntity.Offset() + size * 0.5;
+		m_iZoom = 0;
+		m_fMetres = Math.Max(8, Math.Max(size[0], size[2]) / 459);
+		m_bTrackUp = false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -192,20 +266,52 @@ class GRAY_MWMap
 	{
 		m_iWidth = view.Width();
 		m_iHeight = view.Height();
-		m_vOrigin = ORIGIN;
+		m_vOrigin = Vector(view.Right() * 0.5, (view.Top() + view.Bottom()) * 0.5, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Ring()
+	{
+		return m_eSheet == GRAY_EMWSheet.RADIAL || m_eSheet == GRAY_EMWSheet.SELF_RING;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Layout(GRAY_MWViewport view, GRAY_EMWTakView panel)
+	{
+		Resize(view);
+		m_fRight = view.Right();
+		m_fBottom = view.Bottom();
+		m_fPaneTop = view.Top() + 84;
+		m_fPaneWidth = 0;
+		m_fPaneHeight = 0;
+		if (panel == GRAY_EMWTakView.MAP && (m_eSheet == GRAY_EMWSheet.NONE || Ring()))
+			return;
+
 		if (view.Landscape())
 		{
-			m_iWidth = view.Right();
-			m_vOrigin = "732 380 0";
+			float fraction = 0.5;
+			if (panel == GRAY_EMWTakView.CONTACTS || panel == GRAY_EMWTakView.MULTI)
+				fraction = 0.4;
+			else if (m_eSheet == GRAY_EMWSheet.TOOLS || m_eSheet == GRAY_EMWSheet.PINS || m_eSheet == GRAY_EMWSheet.HISTORY)
+				fraction = 1.0 / 3;
+			else if (m_eSheet == GRAY_EMWSheet.DETAIL || m_eSheet == GRAY_EMWSheet.ROUTE_CARD || m_eSheet == GRAY_EMWSheet.ROUTES || m_eSheet == GRAY_EMWSheet.ROUTE_TYPE)
+				fraction = 0.375;
+			m_fPaneWidth = Math.Round(view.Right() * fraction);
+			m_fRight -= m_fPaneWidth;
 		}
+		else
+		{
+			m_fPaneTop = Math.Round((view.Bottom() + view.Top()) * 0.5);
+			m_fBottom = m_fPaneTop;
+			m_fPaneWidth = view.Right();
+		}
+		m_fPaneHeight = view.Bottom() - m_fPaneTop;
+		m_vOrigin = Vector((m_fRight + view.Left()) * 0.5, (m_fBottom + view.Top()) * 0.5, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	vector Origin()
 	{
-		// Keep the focal point visible beside an open tool sheet.
-		if (m_iWidth > MOUNT_WIDTH && m_eSheet != GRAY_EMWSheet.NONE && m_eSheet != GRAY_EMWSheet.RADIAL)
-			return "390 488 0";
 		return m_vOrigin;
 	}
 
@@ -263,6 +369,10 @@ class GRAY_MWMap
 		m_bLocated = gps && body;
 		if (!m_bLocated)
 		{
+			if (m_eSheet == GRAY_EMWSheet.SELF_RING)
+				Cancel();
+			foreach (GRAY_MWDrawing hidden : m_Graphics.Items)
+				hidden.HasFix = false;
 			m_bFollow = false;
 			m_bTrackUp = false;
 			if (!m_bInitialized)
@@ -274,6 +384,11 @@ class GRAY_MWMap
 			return;
 		}
 		m_vFix = body.GetOrigin();
+		foreach (GRAY_MWDrawing shape : m_Graphics.Items)
+		{
+			if (shape.Watch)
+				shape.Sample(m_vFix, true);
+		}
 		Physics motion = body.GetPhysics();
 		if (motion)
 			m_fSpeed = motion.GetVelocity().Length() * 3.6;
@@ -299,9 +414,10 @@ class GRAY_MWMap
 			m_sNotice = "Location off";
 			return;
 		}
+		if (!m_iZoom)
+			Zoom(3, Origin());
 		m_bFollow = true;
 		m_vCenter = m_vFix;
-		m_eSheet = GRAY_EMWSheet.NONE;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -309,12 +425,44 @@ class GRAY_MWMap
 	{
 		if (m_eSheet != GRAY_EMWSheet.NONE)
 		{
-			if (m_eSheet == GRAY_EMWSheet.REMOVE)
+			if (m_eSheet == GRAY_EMWSheet.PREFERENCES && m_eChoice)
+				m_eChoice = GRAY_EMWChoice.NONE;
+			else if (m_eSheet == GRAY_EMWSheet.PREFERENCES && m_iPreferencePage == 6)
+				m_iPreferencePage = 4;
+			else if (m_eSheet == GRAY_EMWSheet.REMOVE_VIEW)
+				m_eSheet = GRAY_EMWSheet.LAYERS;
+			else if (m_eSheet == GRAY_EMWSheet.PREFERENCES && m_iPreferencePage)
+				m_iPreferencePage = 0;
+			else if (m_eSheet == GRAY_EMWSheet.PREFERENCES && !m_sPreferenceFilter.IsEmpty())
+				m_sPreferenceFilter = "";
+			else if (m_eSheet == GRAY_EMWSheet.REMOVE)
 				m_eSheet = m_eDeleteParent;
+			else if (m_eSheet == GRAY_EMWSheet.SHAPE_CARD)
+				m_eSheet = m_eShapeParent;
+			else if (m_eSheet == GRAY_EMWSheet.SHAPE_REMOVE)
+				m_eSheet = GRAY_EMWSheet.SHAPE_CARD;
+			else if (m_eSheet == GRAY_EMWSheet.DELETE_SELECTION)
+				m_eSheet = GRAY_EMWSheet.SELECTION;
+			else if (m_eSheet == GRAY_EMWSheet.ROUTE_CARD || m_eSheet == GRAY_EMWSheet.ROUTE_TYPE)
+				m_eSheet = GRAY_EMWSheet.ROUTES;
+			else if (m_eSheet == GRAY_EMWSheet.ROUTE_REMOVE)
+				m_eSheet = GRAY_EMWSheet.ROUTE_CARD;
+			else if (m_eSheet == GRAY_EMWSheet.ERASE_MAP)
+				m_eSheet = GRAY_EMWSheet.OBJECTS;
+			else if (m_eSheet == GRAY_EMWSheet.PACK_ITEMS)
+				m_eSheet = GRAY_EMWSheet.PACKAGES;
+			else if (m_eSheet == GRAY_EMWSheet.HISTORY)
+				m_eSheet = GRAY_EMWSheet.PINS;
+			else if (m_eSheet == GRAY_EMWSheet.FOLDERS)
+				m_eSheet = GRAY_EMWSheet.OBJECTS;
+			else if (m_eSheet == GRAY_EMWSheet.MARKERS)
+				m_eSheet = GRAY_EMWSheet.FOLDERS;
+			else if (m_eSheet == GRAY_EMWSheet.SYMBOL)
+				m_eSheet = GRAY_EMWSheet.RADIAL;
 			else if (m_eSheet == GRAY_EMWSheet.DETAIL)
 				m_eSheet = m_eDetailParent;
 			else
-				m_eSheet = GRAY_EMWSheet.NONE;
+				Cancel();
 			return true;
 		}
 		if (m_eTool != GRAY_EMWTool.PAN)
@@ -333,6 +481,19 @@ class GRAY_MWMap
 	//------------------------------------------------------------------------------------------------
 	void Cancel()
 	{
+		if (m_eTool == GRAY_EMWTool.RED_X && m_bRedActive)
+			m_bRedLock = true;
+		if (m_eTool == GRAY_EMWTool.POINTER && !m_bPinned)
+			m_bPointer = false;
+		m_eChoice = GRAY_EMWChoice.NONE;
+		m_bRouteDraw = false;
+		m_Graphics.Selection.Clear();
+		m_aDraftChecks.Clear();
+		m_bEditingRoute = false;
+		if (m_bEditTools)
+			m_aToolOrder.Copy(m_aPreviousOrder);
+		m_bEditTools = false;
+		m_iFirstSlot = -1;
 		m_eTool = GRAY_EMWTool.PAN;
 		m_eSheet = GRAY_EMWSheet.NONE;
 		m_aDraft.Clear();
@@ -347,70 +508,337 @@ class GRAY_MWMap
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void ResetRoute(bool received = false)
+	{
+		m_iLeg = -1;
+		m_Route = new GRAY_MWRoute();
+		m_aRoute.Clear();
+		m_bReceivedRoute = received;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SaveRoute()
+	{
+		if (m_aDraft.Count() < 2)
+			return;
+		if (!m_bEditingRoute)
+			ResetRoute();
+		m_iLeg = -1;
+		m_aRoute.Copy(m_aDraft);
+		m_Route.Checks.Copy(m_aDraftChecks);
+		Enable(L_ROUTE);
+		Cancel();
+		m_eSheet = GRAY_EMWSheet.ROUTE_CARD;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ClearOverlays()
+	{
+		if (m_eSheet != GRAY_EMWSheet.CLEAR_CONTENT || m_iClearLocks != 3 || !m_iClearGroups)
+			return;
+		Cancel();
+		if (m_iClearGroups & 1)
+		{
+			m_Target = null;
+			m_Selected = null;
+			m_Destination = null;
+			m_Quick = null;
+			m_bRedActive = false;
+			m_bRedLock = false;
+			m_RedX = null;
+			m_bPointer = false;
+			m_bPinned = false;
+			m_aPoints.Clear();
+		}
+		if (m_iClearGroups & 2)
+			ResetRoute();
+		if (m_iClearGroups & 4)
+			m_aMeasure.Clear();
+		if (m_iClearGroups & 8)
+			m_Graphics.Items.Clear();
+		if (m_iClearGroups & 16)
+			m_aViews.Clear();
+		m_iClearLocks = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// A faction change revokes the previous network's imported overlays.
 	// Locally authored map points and routes stay with their author.
 	void ClearShared()
 	{
+		m_Target = null;
+		if (m_eSheet == GRAY_EMWSheet.HOUND || m_eSheet == GRAY_EMWSheet.SELECTION || m_eSheet == GRAY_EMWSheet.DELETE_SELECTION)
+			Cancel();
 		if (m_bReceivedRoute)
 		{
-			m_iLeg = -1;
-			m_aRoute.Clear();
-			m_bReceivedRoute = false;
+			if (m_bEditingRoute || m_eSheet == GRAY_EMWSheet.ROUTE_CARD || m_eSheet == GRAY_EMWSheet.ROUTE_REMOVE)
+				Cancel();
+			ResetRoute();
 		}
 		for (int i = m_aPoints.Count() - 1; i >= 0; i--)
 		{
 			GRAY_MWPoint point = m_aPoints[i];
 			if (!point.m_bReceived)
 				continue;
-			if (point == m_Destination)
-				m_Destination = null;
 			if (point == m_Selected)
-			{
-				m_Selected = null;
 				Cancel();
-			}
-			m_aPoints.RemoveOrdered(i);
+			RemovePoint(point);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Mark(vector position, int kind)
+	void RemovePoint(GRAY_MWPoint point)
 	{
+		if (!point)
+			return;
+		if (point == m_Destination)
+			m_Destination = null;
+		if (point == m_Selected)
+			m_Selected = null;
+		if (point == m_Target)
+			m_Target = null;
+		m_aPoints.RemoveItemOrdered(point);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Mark(vector position, int kind, string code = "")
+	{
+		if (kind < 0 || kind > 4 || !InBounds(position))
+		{
+			m_sNotice = "Invalid map point";
+			return;
+		}
 		if (m_aPoints.Count() >= CAPACITY)
 		{
 			m_sNotice = "Point limit reached";
 			return;
 		}
 		m_iNumber++;
-		string code = "P";
-		if (kind == 4)
-			code = "X";
-		m_Selected = new GRAY_MWPoint(code + m_iNumber.ToString(2), position, kind);
+		array<string> codes = {"F", "N", "H", "U", "X"};
+		if (code.IsEmpty())
+			code = m_sPrefix;
+		if (code.IsEmpty())
+			code = codes[kind];
+		m_Selected = new GRAY_MWPoint(code + "." + m_iNumber.ToString(2), position, kind);
+		m_iHiddenKinds &= ~(1 << kind);
 		m_aPoints.Insert(m_Selected);
 		Enable(L_POINTS);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Touch(vector pixels, bool held)
+	bool KindVisible(int kind)
+	{
+		return (m_iHiddenKinds & (1 << kind)) == 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool InBounds(vector pos)
+	{
+		SCR_MapEntity carto = SCR_MapEntity.GetMapInstance();
+		if (!carto)
+			return true;
+		vector low = carto.Offset();
+		vector high = low + carto.Size();
+		return pos[0] >= low[0] && pos[0] <= high[0] && pos[2] >= low[2] && pos[2] <= high[2];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Focus(vector pos, bool closeUp = false)
+	{
+		m_bFollow = false;
+		m_vCenter = pos;
+		if (closeUp)
+			Zoom(9 - m_iZoom, Origin());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RedControl(bool held)
+	{
+		bool placing = m_eTool == GRAY_EMWTool.RED_X;
+		Cancel();
+		if (held)
+		{
+			if (m_bRedActive || placing)
+			{
+				if (m_Destination == m_RedX)
+					m_Destination = null;
+				m_bRedActive = false;
+				m_bRedLock = false;
+				return;
+			}
+			if (!m_RedX)
+				return;
+			m_bRedActive = true;
+		}
+		else if (placing)
+			return;
+
+		m_bRedLock = false;
+		Tool(GRAY_EMWTool.RED_X);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool EnterGrid(string entry)
+	{
+		entry.Replace(" ", "");
+		if (entry.Length() != 10)
+			return false;
+		for (int i; i < entry.Length(); i++)
+		{
+			if (!"0123456789".Contains(entry[i]))
+				return false;
+		}
+		vector pos = Vector(entry.Substring(0, 5).ToInt(), 0, entry.Substring(5, 5).ToInt());
+		if (!InBounds(pos))
+			return false;
+		Focus(pos);
+		if (m_eTool == GRAY_EMWTool.PIN || m_eTool == GRAY_EMWTool.CASEVAC || m_eTool == GRAY_EMWTool.QUICK_NAV)
+			Touch(Origin(), false);
+		else
+			Cancel();
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void CompleteShape()
+	{
+		if (m_aDraft.Count() < 2 || (m_iDrawing == 2 && m_aDraft.Count() < 3))
+			return;
+		if (m_Graphics.Add(m_iDrawing, m_aDraft))
+			Cancel();
+		else
+		{
+			m_sNotice = "Expand the drawing";
+			if (m_iDrawing < 2)
+				m_aDraft.RemoveOrdered(1);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void FinishLasso()
+	{
+		if (m_eTool != GRAY_EMWTool.LASSO || m_aDraft.Count() < 3)
+			return;
+		m_Graphics.Enclose(this);
+		m_eTool = GRAY_EMWTool.PAN;
+		m_eSheet = GRAY_EMWSheet.SELECTION;
+		m_aDraft.Clear();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Sketching()
+	{
+		return m_eTool == GRAY_EMWTool.LASSO || (m_eTool == GRAY_EMWTool.DRAW && m_iDrawing == 3) || (m_eTool == GRAY_EMWTool.ROUTE && m_bRouteDraw);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void TracePoint(vector pixel)
+	{
+		if (m_aDraft.Count() >= 96 || (m_eTool == GRAY_EMWTool.ROUTE && m_aDraft.Count() >= MAX_LEGS))
+			return;
+		vector pos = Ground(pixel);
+		if (!InBounds(pos))
+			return;
+		float spacing = 14;
+		if (m_eTool == GRAY_EMWTool.ROUTE)
+			spacing = 36;
+		if (m_aDraft.IsEmpty() || vector.DistanceXZ(m_aDraft[m_aDraft.Count() - 1], pos) >= spacing * m_fMetres)
+			m_aDraft.Insert(pos);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Measure(vector pos)
+	{
+		if (m_aDraft.IsEmpty())
+		{
+			m_aDraft.Insert(pos);
+			return;
+		}
+		float length = vector.DistanceXZ(m_aDraft[0], pos);
+		if (length < 0.05 || (m_iRangeMode == R_BULL && length < 10))
+		{
+			m_sNotice = "Choose a farther point";
+			return;
+		}
+		m_aDraft.Insert(pos);
+		if (m_iRangeMode == R_CIRCLE)
+		{
+			if (!m_Graphics.Add(0, m_aDraft))
+				m_sNotice = "Drawing limit reached";
+			else
+				m_Graphics.Current.Name = "R&B " + m_Graphics.Current.Name;
+		}
+		else
+		{
+			m_iMeasureMode = m_iRangeMode;
+			m_aMeasure.Copy(m_aDraft);
+			Enable(L_RANGE);
+		}
+		Cancel();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Touch(vector pixels, bool held, int holdAction = 0)
 	{
 		vector pos = Ground(pixels);
-		if (m_eTool != GRAY_EMWTool.PAN)
+		if (m_eTool != GRAY_EMWTool.PAN && !InBounds(pos))
 		{
-			SCR_MapEntity carto = SCR_MapEntity.GetMapInstance();
-			if (carto)
-			{
-				vector low = carto.Offset();
-				vector high = low + carto.Size();
-				if (pos[0] < low[0] || pos[0] > high[0] || pos[2] < low[2] || pos[2] > high[2])
-				{
-					m_sNotice = "Outside map";
-					return;
-				}
-			}
+			m_sNotice = "Outside map";
+			return;
 		}
 		switch (m_eTool)
 		{
+			case GRAY_EMWTool.QUICK_NAV:
+				if (!m_bLocated)
+				{
+					m_sNotice = "Location off";
+					return;
+				}
+				m_Quick = new GRAY_MWPoint("Quick Nav", pos, 4);
+				m_Destination = m_Quick;
+				m_iLeg = -1;
+				Cancel();
+				return;
+			case GRAY_EMWTool.CASEVAC:
+				if (m_aPoints.Count() >= CAPACITY)
+				{
+					m_sNotice = "Point limit reached";
+					return;
+				}
+				Mark(pos, 0, "CASEVAC");
+				m_Selected.m_bMedical = true;
+				Cancel();
+				Focus(pos);
+				m_eDetailParent = GRAY_EMWSheet.NONE;
+				m_eSheet = GRAY_EMWSheet.DETAIL;
+				return;
+			case GRAY_EMWTool.POINTER:
+				m_vPointer = pos;
+				m_bPointer = true;
+				m_bPinned = true;
+				Cancel();
+				return;
+			case GRAY_EMWTool.ELEVATION:
+				Focus(pos);
+				return;
+			case GRAY_EMWTool.MOVE_DRAWING:
+				if (m_Graphics.Move(pos, this))
+					Cancel();
+				else
+					m_sNotice = "Outside map";
+				return;
+			case GRAY_EMWTool.LASSO:
+				TracePoint(pixels);
+				return;
+			case GRAY_EMWTool.DRAW:
+				if (m_aDraft.Count() < 96)
+					m_aDraft.Insert(pos);
+				if (m_iDrawing < 2 && m_aDraft.Count() == 2)
+					CompleteShape();
+				return;
 			case GRAY_EMWTool.RANGE:
+				Measure(pos);
+				return;
 			case GRAY_EMWTool.ROUTE:
 			{
 				if (m_aDraft.Count() >= MAX_LEGS)
@@ -418,13 +846,9 @@ class GRAY_MWMap
 					m_sNotice = "Route limit reached";
 					return;
 				}
+				if (held && !m_aDraft.IsEmpty())
+					m_aDraftChecks.Insert(m_aDraft.Count());
 				m_aDraft.Insert(pos);
-				if (m_eTool == GRAY_EMWTool.RANGE && m_aDraft.Count() == 2)
-				{
-					m_aMeasure.Copy(m_aDraft);
-					Enable(L_RANGE);
-					Cancel();
-				}
 				return;
 			}
 			case GRAY_EMWTool.MOVE:
@@ -434,16 +858,38 @@ class GRAY_MWMap
 				Cancel();
 				return;
 			}
+			case GRAY_EMWTool.RED_X:
+				if (!m_RedX)
+					m_RedX = new GRAY_MWPoint("Red X", pos, 4);
+				m_RedX.m_vPosition = pos;
+				m_bRedActive = true;
+				return;
 			case GRAY_EMWTool.PIN:
 			{
 				Mark(pos, m_iKind);
-				Cancel();
 				return;
 			}
 		}
 
-		if (held)
-			m_bToolbar = !m_bToolbar;
+		if (held && !m_fPaneWidth && m_eSheet == GRAY_EMWSheet.NONE)
+		{
+			if (!holdAction || !m_bToolbar)
+				m_bToolbar = !m_bToolbar;
+			else if (holdAction == 1)
+				Mark(pos, m_iKind);
+			else if (holdAction == 2 && InBounds(pos))
+			{
+				Tool(GRAY_EMWTool.RED_X);
+				Touch(pixels, false);
+				Cancel();
+			}
+		}
+		else if (!held && m_eSheet == GRAY_EMWSheet.NONE && !m_fPaneWidth && m_Graphics.Pick(pos, 20 * m_fMetres))
+		{
+			m_eShapeParent = GRAY_EMWSheet.NONE;
+			m_eSheet = GRAY_EMWSheet.SHAPE_CARD;
+			Focus(m_Graphics.Current.Center());
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -452,11 +898,14 @@ class GRAY_MWMap
 	{
 		if (index < 0 && m_bLocated)
 		{
-			m_eSheet = GRAY_EMWSheet.SELF;
+			Cancel();
+			Recenter();
+			m_eSheet = GRAY_EMWSheet.SELF_RING;
 			return;
 		}
 		if (!Visible(L_POINTS) || !m_aPoints.IsIndexValid(index - 1))
 			return;
+		Cancel();
 		m_Selected = m_aPoints[index - 1];
 		m_bFollow = false;
 		m_vCenter = m_Selected.m_vPosition;
@@ -464,48 +913,369 @@ class GRAY_MWMap
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Choose(GRAY_EMWAction action, int value)
+	void SaveView(string name)
 	{
-		// Keep exposed tools live above a sheet. Re-selecting the active tab closes it.
-		if ((action == GRAY_EMWAction.TOOLS && m_eSheet == GRAY_EMWSheet.TOOLS)
-			|| (action == GRAY_EMWAction.PIN && m_eSheet == GRAY_EMWSheet.PINS)
-			|| (action == GRAY_EMWAction.LAYERS && m_eSheet == GRAY_EMWSheet.LAYERS)
-			|| (action == GRAY_EMWAction.OBJECTS && m_eSheet == GRAY_EMWSheet.OBJECTS))
+		if (m_aViews.IsIndexValid(m_iViewEdit))
 		{
-			m_eSheet = GRAY_EMWSheet.NONE;
+			m_aViews[m_iViewEdit].Name = name;
 			return;
 		}
+		if (m_aViews.Count() >= 24)
+			return;
+		GRAY_MWBookmark saved = new GRAY_MWBookmark();
+		saved.Name = name;
+		saved.Center = m_vCenter;
+		saved.Zoom = m_iZoom;
+		saved.Metres = m_fMetres;
+		m_aViews.InsertAt(saved, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ShowPane(GRAY_EMWSheet sheet)
+	{
+		bool close = m_eSheet == sheet;
+		Cancel();
+		m_bToolbar = true;
+		if (!close)
+			m_eSheet = sheet;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Choose(GRAY_EMWAction action, int value, bool held = false)
+	{
 		switch (action)
 		{
 			case GRAY_EMWAction.CANCEL: Cancel(); break;
-			case GRAY_EMWAction.TOOLS: m_eSheet = GRAY_EMWSheet.TOOLS; break;
-			case GRAY_EMWAction.LAYERS: m_eSheet = GRAY_EMWSheet.LAYERS; break;
-			case GRAY_EMWAction.OBJECTS:
-				m_eSheet = GRAY_EMWSheet.OBJECTS;
+			case GRAY_EMWAction.TOOLS:
+				if (!m_bToolbar && !held)
+					m_bToolbar = true;
+				else
+					ShowPane(GRAY_EMWSheet.TOOLS);
 				break;
-			case GRAY_EMWAction.SELF: m_eSheet = GRAY_EMWSheet.SELF; break;
+			case GRAY_EMWAction.LAYERS: ShowPane(GRAY_EMWSheet.LAYERS); break;
+			case GRAY_EMWAction.OBJECTS: ShowPane(GRAY_EMWSheet.OBJECTS); break;
+			case GRAY_EMWAction.PREFERENCES:
+				if (m_eSheet != GRAY_EMWSheet.PREFERENCES)
+					m_sPreferenceFilter = "";
+				Cancel();
+				m_eSheet = GRAY_EMWSheet.PREFERENCES;
+				m_iPreferencePage = value;
+				break;
+			case GRAY_EMWAction.EDIT_TOOLS:
+				m_bEditTools = !m_bEditTools;
+				if (m_bEditTools)
+					m_aPreviousOrder.Copy(m_aToolOrder);
+				m_iFirstSlot = -1;
+				break;
+			case GRAY_EMWAction.TOOL_SLOT:
+				if (!m_bEditTools || !m_aToolOrder.IsIndexValid(value))
+					break;
+				if (!m_aToolOrder.IsIndexValid(m_iFirstSlot))
+					m_iFirstSlot = value;
+				else
+				{
+					int from = m_aToolOrder[m_iFirstSlot];
+					m_aToolOrder[m_iFirstSlot] = m_aToolOrder[value];
+					m_aToolOrder[value] = from;
+					m_iFirstSlot = -1;
+				}
+				break;
+			case GRAY_EMWAction.TOOLBARS:
+				ShowPane(GRAY_EMWSheet.TOOLBARS);
+				if (value)
+					m_aToolOrder.Clear();
+				break;
+			case GRAY_EMWAction.GRID_LIST: m_bToolList = !m_bToolList; break;
+			case GRAY_EMWAction.BASEMAP:
+				if (value)
+					m_iLayers &= ~(1 << L_RASTER);
+				else
+					Enable(L_RASTER);
+				break;
+			case GRAY_EMWAction.MAP_TAB: m_iMapTab = value; break;
+			case GRAY_EMWAction.BRIGHTNESS: ShowPane(GRAY_EMWSheet.BRIGHTNESS); break;
+			case GRAY_EMWAction.EXIT_TAK: ShowPane(GRAY_EMWSheet.EXIT); break;
+			case GRAY_EMWAction.HISTORY:
+				m_eTool = GRAY_EMWTool.PAN;
+				m_eSheet = GRAY_EMWSheet.HISTORY;
+				break;
+			case GRAY_EMWAction.OPEN_KIND:
+				m_iFolder = value;
+				m_eSheet = GRAY_EMWSheet.FOLDERS;
+				if (value >= 0)
+					m_eSheet = GRAY_EMWSheet.MARKERS;
+				break;
+			case GRAY_EMWAction.TOGGLE_KIND:
+				m_iHiddenKinds = m_iHiddenKinds ^ (1 << value);
+				Enable(L_POINTS);
+				break;
+			case GRAY_EMWAction.SYMBOL: m_eSheet = GRAY_EMWSheet.SYMBOL; break;
+			case GRAY_EMWAction.CHANGE_KIND:
+				if (m_Selected)
+				{
+					m_Selected.m_iKind = value;
+					m_iHiddenKinds &= ~(1 << value);
+				}
+				m_eSheet = GRAY_EMWSheet.RADIAL;
+				break;
+			case GRAY_EMWAction.MEASURE_POINT:
+				if (m_Selected && m_bLocated)
+				{
+					m_aMeasure.Clear();
+					m_iMeasureMode = R_LINE;
+					m_aMeasure.Insert(m_vFix);
+					m_aMeasure.Insert(m_Selected.m_vPosition);
+					Enable(L_RANGE);
+					Cancel();
+				}
+				break;
+			case GRAY_EMWAction.CENTER_POINT:
+				if (m_Selected)
+					Focus(m_Selected.m_vPosition, held);
+				break;
+			case GRAY_EMWAction.REMOVE_VIEW:
+				if (m_aViews.IsIndexValid(value))
+				{
+					m_iViewEdit = value;
+					m_eSheet = GRAY_EMWSheet.REMOVE_VIEW;
+				}
+				break;
+			case GRAY_EMWAction.DELETE_VIEW:
+				if (m_eSheet == GRAY_EMWSheet.REMOVE_VIEW && m_aViews.IsIndexValid(m_iViewEdit))
+					m_aViews.RemoveOrdered(m_iViewEdit);
+				Back();
+				break;
+			case GRAY_EMWAction.BOOKMARK:
+				if (m_aViews.IsIndexValid(value))
+				{
+					Focus(m_aViews[value].Center);
+					m_iZoom = m_aViews[value].Zoom;
+					m_fMetres = m_aViews[value].Metres;
+				}
+				break;
+			case GRAY_EMWAction.ROUTE_DRAW: m_bRouteDraw = !m_bRouteDraw; break;
+			case GRAY_EMWAction.DRAWINGS: ShowPane(GRAY_EMWSheet.DRAWINGS); break;
+			case GRAY_EMWAction.DRAW_TYPE:
+				if (m_Graphics.Items.Count() >= GRAY_MWGraphics.LIMIT)
+				{
+					m_sNotice = "Drawing limit reached";
+					break;
+				}
+				m_iDrawing = value;
+				Tool(GRAY_EMWTool.DRAW);
+				break;
+			case GRAY_EMWAction.DRAW_ITEM:
+				if (m_Graphics.Items.IsIndexValid(value))
+				{
+					m_Graphics.Current = m_Graphics.Items[value];
+					m_eShapeParent = m_eSheet;
+					m_eSheet = GRAY_EMWSheet.SHAPE_CARD;
+					Focus(m_Graphics.Current.Center(), held);
+				}
+				break;
+			case GRAY_EMWAction.DRAW_HIDE_ALL: m_Graphics.Visible = !m_Graphics.Visible; break;
+			case GRAY_EMWAction.SHAPE_LABEL:
+				if (m_Graphics.Current)
+					m_Graphics.Current.Label = !m_Graphics.Current.Label;
+				break;
+			case GRAY_EMWAction.SHAPE_VISIBLE:
+				if (m_Graphics.Items.IsIndexValid(value))
+				{
+					GRAY_MWDrawing shape = m_Graphics.Items[value];
+					shape.Visible = !shape.Visible;
+					m_Graphics.Visible = true;
+				}
+				break;
+			case GRAY_EMWAction.GEOFENCE: ShowPane(GRAY_EMWSheet.FENCES); break;
+			case GRAY_EMWAction.FENCE_MODE:
+				if (m_Graphics.Current && m_Graphics.Current.Kind != 3)
+				{
+					m_Graphics.Current.Watch = (m_Graphics.Current.Watch + 1) % 4;
+					m_Graphics.Current.HasFix = false;
+					m_Graphics.Current.Sample(m_vFix, m_bLocated);
+				}
+				break;
+			case GRAY_EMWAction.DRAW_MOVE:
+				if (m_Graphics.Current)
+					Tool(GRAY_EMWTool.MOVE_DRAWING);
+				break;
+			case GRAY_EMWAction.CLEAR_SHAPE:
+				if (m_eSheet == GRAY_EMWSheet.SHAPE_REMOVE && m_Graphics.Current)
+				{
+					m_Graphics.Items.RemoveItemOrdered(m_Graphics.Current);
+					m_eSheet = GRAY_EMWSheet.DRAWINGS;
+				}
+				else if (m_Graphics.Current)
+					m_eSheet = GRAY_EMWSheet.SHAPE_REMOVE;
+				break;
+			case GRAY_EMWAction.LASSO: Tool(GRAY_EMWTool.LASSO); break;
+			case GRAY_EMWAction.LASSO_DONE: FinishLasso(); break;
+			case GRAY_EMWAction.LASSO_SELECT:
+				if (m_Graphics.Selection.IsIndexValid(value))
+				{
+					GRAY_MWSelection row = m_Graphics.Selection[value];
+					row.Checked = !row.Checked;
+				}
+				break;
+			case GRAY_EMWAction.LASSO_FOCUS:
+				if (m_Graphics.Selection.IsIndexValid(value))
+					Focus(m_Graphics.Selection[value].Position, held);
+				break;
+			case GRAY_EMWAction.LASSO_ALL:
+				bool all = m_Graphics.CheckedCount() == m_Graphics.Selection.Count();
+				foreach (GRAY_MWSelection entry : m_Graphics.Selection)
+					entry.Checked = !all;
+				break;
+			case GRAY_EMWAction.LASSO_DELETE:
+				if (m_eSheet == GRAY_EMWSheet.DELETE_SELECTION)
+				{
+					m_Graphics.DeleteChecked(this);
+					Cancel();
+				}
+				else if (m_Graphics.CheckedCount() > 0)
+					m_eSheet = GRAY_EMWSheet.DELETE_SELECTION;
+				break;
+			case GRAY_EMWAction.POINTER:
+				if (held)
+				{
+					m_bPointer = false;
+					Cancel();
+					break;
+				}
+				if (m_eTool == GRAY_EMWTool.POINTER)
+				{
+					m_bPinned = true;
+					m_vPointer = m_vCenter;
+					Cancel();
+					break;
+				}
+				m_bPinned = false;
+				m_bPointer = true;
+				Tool(GRAY_EMWTool.POINTER);
+				break;
+			case GRAY_EMWAction.ELEVATION: Tool(GRAY_EMWTool.ELEVATION); break;
+			case GRAY_EMWAction.HOUND:
+				if (m_Destination || m_iLeg >= 0)
+				{
+					m_Destination = null;
+					m_iLeg = -1;
+					break;
+				}
+				m_Target = null;
+				ShowPane(GRAY_EMWSheet.HOUND);
+				break;
+			case GRAY_EMWAction.DESTINATION:
+				if (value < 0 && m_bRedActive)
+					m_Target = m_RedX;
+				else if (m_aPoints.IsIndexValid(value))
+					m_Target = m_aPoints[value];
+				break;
+			case GRAY_EMWAction.TRACK:
+				if (m_Target && m_bLocated && ((m_Target == m_RedX && m_bRedActive) || m_aPoints.Contains(m_Target)))
+				{
+					m_Destination = m_Target;
+					m_iLeg = -1;
+					Cancel();
+					Recenter();
+				}
+				break;
+			case GRAY_EMWAction.SELF: ShowPane(GRAY_EMWSheet.SELF); break;
 			case GRAY_EMWAction.DETAILS:
 				m_eDetailParent = m_eSheet;
 				m_eSheet = GRAY_EMWSheet.DETAIL;
 				break;
 			case GRAY_EMWAction.COMPASS:
-				if (m_bLocated)
+				if (held)
+					ShowPane(GRAY_EMWSheet.ORIENTATION);
+				else if (m_bLocated)
 					m_bTrackUp = !m_bTrackUp;
 				else
 					m_sNotice = "Location off";
 				break;
 			case GRAY_EMWAction.CENTER: Recenter(); break;
 			case GRAY_EMWAction.ZOOM: Zoom(value, Origin()); break;
-			case GRAY_EMWAction.RANGE: Tool(GRAY_EMWTool.RANGE); break;
+			case GRAY_EMWAction.RANGE_MODE:
+				if (value >= R_CIRCLE && value <= R_BULL)
+				{
+					m_iRangeMode = value;
+					m_aDraft.Clear();
+				}
+				break;
+			case GRAY_EMWAction.RANGE:
+				Tool(GRAY_EMWTool.RANGE);
+				m_iRangeMode = R_LINE;
+				if (value && m_bLocated)
+					m_aDraft.Insert(m_vFix);
+				break;
+			case GRAY_EMWAction.QUICK_NAV: Tool(GRAY_EMWTool.QUICK_NAV); break;
+			case GRAY_EMWAction.CASEVAC: Tool(GRAY_EMWTool.CASEVAC); break;
+			case GRAY_EMWAction.PACKAGES: ShowPane(GRAY_EMWSheet.PACKAGES); break;
+			case GRAY_EMWAction.PACK_ITEMS: ShowPane(GRAY_EMWSheet.PACK_ITEMS); break;
+			case GRAY_EMWAction.CLEAR_CONTENT:
+				m_iClearLocks = 0;
+				if (m_eSheet == GRAY_EMWSheet.ERASE_MAP)
+					m_eSheet = GRAY_EMWSheet.CLEAR_CONTENT;
+				else
+				{
+					m_iClearGroups = 15;
+					ShowPane(GRAY_EMWSheet.CLEAR_CONTENT);
+				}
+				break;
+			case GRAY_EMWAction.CLEAR_LOCK: m_iClearLocks = m_iClearLocks ^ value; break;
+			case GRAY_EMWAction.CLEAR_GROUP:
+				m_iClearGroups = m_iClearGroups ^ value;
+				m_iClearLocks = 0;
+				break;
+			case GRAY_EMWAction.CLEAR_PICK:
+				m_iClearGroups = 0;
+				m_iClearLocks = 0;
+				m_eSheet = GRAY_EMWSheet.ERASE_MAP;
+				break;
+			case GRAY_EMWAction.ERASE_MAP: ClearOverlays(); break;
+			case GRAY_EMWAction.ROUTES: ShowPane(GRAY_EMWSheet.ROUTES); break;
+			case GRAY_EMWAction.ROUTE_TYPE: ShowPane(GRAY_EMWSheet.ROUTE_TYPE); break;
 			case GRAY_EMWAction.ROUTE: Tool(GRAY_EMWTool.ROUTE); break;
-			case GRAY_EMWAction.PIN: m_eSheet = GRAY_EMWSheet.PINS; break;
+			case GRAY_EMWAction.ROUTE_POINT:
+				if (!m_aRoute.IsIndexValid(value))
+					break;
+				if (m_eSheet != GRAY_EMWSheet.ROUTE_CARD)
+					ShowPane(GRAY_EMWSheet.ROUTE_CARD);
+				Enable(L_ROUTE);
+				Focus(m_aRoute[value], held);
+				break;
+			case GRAY_EMWAction.ROUTE_EDIT:
+				Tool(GRAY_EMWTool.ROUTE);
+				m_bEditingRoute = true;
+				m_aDraft.Copy(m_aRoute);
+				m_aDraftChecks.Copy(m_Route.Checks);
+				break;
+			case GRAY_EMWAction.ROUTE_COLOR: m_Route.Shade = (m_Route.Shade + 1) % 4; break;
+			case GRAY_EMWAction.ROUTE_WIDTH: m_Route.Weight = (m_Route.Weight + 1) % 3; break;
+			case GRAY_EMWAction.ROUTE_REVERSE:
+				m_iLeg = -1;
+				m_Route.Flip(m_aRoute);
+				break;
+			case GRAY_EMWAction.ROUTE_REMOVE:
+				if (m_eSheet == GRAY_EMWSheet.ROUTE_REMOVE)
+				{
+					ResetRoute();
+					m_eSheet = GRAY_EMWSheet.ROUTES;
+				}
+				else
+					m_eSheet = GRAY_EMWSheet.ROUTE_REMOVE;
+				break;
+			case GRAY_EMWAction.PIN:
+				ShowPane(GRAY_EMWSheet.PINS);
+				if (!m_aPoints.IsEmpty())
+					m_Selected = m_aPoints[m_aPoints.Count() - 1];
+				break;
 			case GRAY_EMWAction.KIND:
 				m_iKind = value;
 				Tool(GRAY_EMWTool.PIN);
+				m_eSheet = GRAY_EMWSheet.PINS;
 				break;
 			case GRAY_EMWAction.QUICK:
-				Cancel();
-				Mark(Ground(Origin()), 4);
+				RedControl(held);
 				break;
 			case GRAY_EMWAction.MOVE: Tool(GRAY_EMWTool.MOVE); break;
 			case GRAY_EMWAction.REMOVE:
@@ -513,10 +1283,7 @@ class GRAY_MWMap
 				m_eSheet = GRAY_EMWSheet.REMOVE;
 				break;
 			case GRAY_EMWAction.CONFIRM:
-				if (m_Selected == m_Destination)
-					m_Destination = null;
-				m_aPoints.RemoveItemOrdered(m_Selected);
-				m_Selected = null;
+				RemovePoint(m_Selected);
 				Cancel();
 				break;
 			case GRAY_EMWAction.LAYER:
@@ -529,35 +1296,34 @@ class GRAY_MWMap
 			case GRAY_EMWAction.SELECT:
 				if (!m_aPoints.IsIndexValid(value))
 					break;
-				m_eDetailParent = m_eSheet;
 				m_Selected = m_aPoints[value];
 				Enable(L_POINTS);
-				m_bFollow = false;
-				m_vCenter = m_Selected.m_vPosition;
-				m_eSheet = GRAY_EMWSheet.DETAIL;
+				m_iHiddenKinds &= ~(1 << m_Selected.m_iKind);
+				Focus(m_Selected.m_vPosition, held);
+				if (m_eSheet != GRAY_EMWSheet.HISTORY)
+					m_eSheet = GRAY_EMWSheet.RADIAL;
 				break;
 			case GRAY_EMWAction.UNDO:
 				if (!m_aDraft.IsEmpty())
+				{
+					m_aDraftChecks.RemoveItemOrdered(m_aDraft.Count() - 1);
 					m_aDraft.RemoveOrdered(m_aDraft.Count() - 1);
+				}
 				break;
 			case GRAY_EMWAction.FINISH:
-				if (m_aDraft.Count() < 2)
+				if (m_eTool == GRAY_EMWTool.DRAW)
+				{
+					CompleteShape();
 					break;
-				m_iLeg = -1;
-				m_bReceivedRoute = false;
-				m_aRoute.Copy(m_aDraft);
-				Enable(L_ROUTE);
-				Cancel();
+				}
+				if (m_eTool == GRAY_EMWTool.ROUTE)
+					SaveRoute();
 				break;
 			case GRAY_EMWAction.CLEAR:
 				if (value == L_RANGE)
 					m_aMeasure.Clear();
 				else if (value == L_ROUTE)
-				{
-					m_iLeg = -1;
-					m_bReceivedRoute = false;
-					m_aRoute.Clear();
-				}
+					ResetRoute();
 				break;
 			case GRAY_EMWAction.NAVIGATE:
 			case GRAY_EMWAction.TARGET:
@@ -578,6 +1344,7 @@ class GRAY_MWMap
 					m_iLeg = 0;
 					Enable(L_ROUTE);
 				}
+				Cancel();
 				Recenter();
 				break;
 			case GRAY_EMWAction.STOP:
@@ -608,7 +1375,18 @@ class GRAY_MWMap
 		m_iLeg = source.m_iLeg;
 		m_Destination = source.m_Destination;
 		m_aRoute = source.m_aRoute;
+		m_Route = source.m_Route;
+		m_Quick = source.m_Quick;
+		m_iHiddenKinds = source.m_iHiddenKinds;
+		m_RedX = source.m_RedX;
+		m_bRedActive = source.m_bRedActive;
+		m_bRedLock = source.m_bRedLock;
+		m_Graphics = source.m_Graphics;
+		m_bPointer = source.m_bPointer && source.m_bPinned;
+		m_bPinned = m_bPointer;
+		m_vPointer = source.m_vPointer;
 		m_aPoints = source.m_aPoints;
 		m_aMeasure = source.m_aMeasure;
+		m_iMeasureMode = source.m_iMeasureMode;
 	}
 }

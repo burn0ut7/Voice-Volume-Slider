@@ -206,7 +206,7 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 	{
 		GRAY_MWHome home = m_OS.m_Home;
 		Wallpaper();
-		Zone(GRAY_EMWAction.DESKTOP, 0, 68, m_View.Right(), m_View.Bottom() - 68);
+		Zone(GRAY_EMWAction.DESKTOP, 0, m_View.Top(), m_View.Right(), m_View.Bottom() - m_View.Top());
 		bool empty = home.Layout.Pages() == 1;
 		for (int i; i < GRAY_MWLayout.PAGE && empty; i++)
 			empty = !home.Layout.At(GRAY_MWLayout.DOCK + i);
@@ -222,7 +222,7 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 		if (home.Offset < 0 && home.Page < home.Layout.Pages() - 1)
 			Grid(home.Page + 1, home.Offset + 720);
 		if (home.Wide)
-			Place(466, -431);
+			Place(466, -446);
 		PageBar(home);
 		Place();
 		for (int j; j < GRAY_MWLayout.DOCK; j++)
@@ -234,7 +234,7 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 			float y = Math.Clamp(home.Finger[1] - 20, 146, 1310);
 			if (home.Wide)
 			{
-				x = Math.Clamp(home.Finger[0], 90, 1360);
+				x = Math.Clamp(home.Finger[0], 90, 1470);
 				y = Math.Clamp(home.Finger[1] - 20, 139, 583);
 			}
 			Dot(x, y, 68, WHITE);
@@ -250,7 +250,7 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 			Box(0, 0, 720, 1560, 0xA0060C13);
 		if (home.Moving)
 		{
-			Box(0, 68, 720, 1390, 0x62060C13);
+			Box(0, m_View.Top(), 720, m_View.Bottom() - m_View.Top(), 0x62060C13);
 			Center("Move app", 360, 162, 50, WHITE, true);
 			if (home.Page > 0)
 				Stroke({34, 581, 12, 602, 34, 623}, 6, BLUE);
@@ -279,15 +279,15 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 	protected void WideHome(GRAY_MWHome home, bool empty)
 	{
 		Box(0, 0, 1560, 720, 0x8D030B10);
-		Box(1224, 78, 194, 626, 0xA408101A, 50);
+		Box(1301, 57, 194, 610, 0xA408101A, 50);
 		if (home.Moving)
 		{
-			Box(0, 68, 1440, 652, 0x45060C13);
+			Box(0, m_View.Top(), m_View.Width(), m_View.Bottom() - m_View.Top(), 0x45060C13);
 			Center("Move app", 261, 333, 50, WHITE, true);
 			if (home.Page > 0)
 				Stroke({69, 339, 48, 360, 69, 381}, 6, BLUE);
 			if (home.Page < home.Layout.Pages())
-				Stroke({1421, 339, 1442, 360, 1421, 381}, 6, BLUE);
+				Stroke({1491, 339, 1512, 360, 1491, 381}, 6, BLUE);
 			return;
 		}
 

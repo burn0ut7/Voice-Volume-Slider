@@ -1,8 +1,9 @@
 //! Only player edits are saved. An empty pair keeps the current default.
 class GRAY_MWQuickReplies
 {
-	protected ref array<string> m_Labels = {"OK", "YES", "NO", "WAIT", "HERE", "READY", "ETA", "LATE", "SEEN", "COPY", "MORE", "HOLD", "ON", "OFF", "TEST", "CHECK", "ONE", "TWO", "THREE", "FOUR", "DAY", "NIGHT", "NOW", "LATER", "MAP", "POINT", "ROUTE", "GRID", "CLEAR", "BUSY", "BACK", "DONE"};
-	protected ref array<string> m_Phrases = {"OK", "YES", "NO", "PLEASE WAIT", "I AM HERE", "READY", "WHAT IS YOUR ETA", "RUNNING LATE", "SEEN", "COPY", "SEND MORE INFO", "STAND BY", "ONLINE", "OFFLINE", "TEST MESSAGE", "RADIO CHECK", "ONE", "TWO", "THREE", "FOUR", "DAY", "NIGHT", "NOW", "LATER", "CHECK THE MAP", "POINT RECEIVED", "ROUTE RECEIVED", "SEND GRID", "CLEAR", "BUSY", "BACK", "DONE"};
+	// Keep the original saved slots for JM and RECON even when the chooser cycles in CIV order.
+	protected ref array<string> m_Labels = {"RGR", "@LCC", "@VDO", "@Brch", "DZ", "HLZ", "nPos", "Sec", "ATK", "FWD", "CLR", "Amm", "SEC", "BCK", "Enem", "Fall", "DIP", "R Stack", "L Brakes", "F Flight", "D Wind", "C Wind", "Final", "3", "Obj", "Enem", "@IRP", "@EERP", "@ORP", "@RRP", "@NSRP", "@FSRP"};
+	protected ref array<string> m_Phrases = {"Roger", "at LCC", "at VDO", "at breach", "dropzone", "helo landing zone", "in position", "all secure", "Attack!", "Move Forward", "Area Clear", "Low on Ammo", "Objective secure", "Need backup!", "Enemy sighted", "Fall back", "Move to DIP", "Reverse Stack", "Lead jumper in brakes", "Lead jumper full flight", "Down wind", "Cross wind", "Final", "", "Objective sighted", "Enemy sighted", "at initial rally point", "at end route rally point", "at objective rally point", "at reentry rally point", "at near side rally point", "at far side rally point"};
 	protected ref array<string> m_Custom = {};
 
 	//------------------------------------------------------------------------------------------------
@@ -30,7 +31,7 @@ class GRAY_MWQuickReplies
 			return;
 		for (int i; i < pairs.Count(); i += 2)
 		{
-			if (!GRAY_MWTak.ValidText(pairs[i], 6) || !GRAY_MWTak.ValidText(pairs[i + 1], GRAY_MWTak.MAX_TEXT))
+			if (!GRAY_MWTak.ValidText(pairs[i], 8) || !GRAY_MWTak.ValidText(pairs[i + 1], GRAY_MWTak.MAX_TEXT))
 				return;
 		}
 		m_Custom = pairs;
@@ -62,9 +63,64 @@ enum GRAY_EMWMount
 	AUTO, FREELOOK, OFF
 }
 
+enum GRAY_EMWChoice
+{
+	NONE, ALTITUDE, SPEED, HEADING, BEARING, HOLD
+}
+
 class GRAY_MWLayout
 {
 	int Mount;
+	bool ToolList;
+	bool MetricAltitude;
+	int SpeedUnits;
+	bool Cardinal;
+	bool Mils;
+	int HoldAction;
+	bool CenterReticle;
+	bool HideScale;
+	bool HideZoom;
+	ref array<int> ToolOrder = {};
+
+	//------------------------------------------------------------------------------------------------
+	string Altitude(float metres, bool datum = true)
+	{
+		string suffix;
+		if (datum)
+			suffix = " MSL";
+		if (MetricAltitude)
+			return Math.Round(metres).ToString() + " m" + suffix;
+		return Math.Round(metres * 3.28084).ToString() + " ft" + suffix;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string Speed(float kmh)
+	{
+		switch (SpeedUnits)
+		{
+			case 1: return Math.Round(kmh).ToString() + " km/h";
+			case 2: return Math.Round(kmh / 1.852).ToString() + " kts";
+			case 3: return Math.Round(kmh / 3.6).ToString() + " m/s";
+		}
+		return Math.Round(kmh * 0.621371).ToString() + " MPH";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string Direction(float angle, bool heading = false)
+	{
+		if (heading && Cardinal)
+		{
+			array<string> points = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+			int sector = Math.Round(angle / 45);
+			return points[(sector + 8) % 8];
+		}
+		if (Mils)
+		{
+			int mils = Math.Round(angle * 6400 / 360);
+			return ((mils + 6400) % 6400).ToString(4) + " mil";
+		}
+		return GRAY_MWMap.Degrees(angle);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	string MountName()
@@ -153,6 +209,21 @@ class GRAY_MWLayout
 			return false;
 
 		Quick.Read(file);
+		file.ReadValue("atakList", ToolList);
+		file.ReadValue("atakMetricAltitude", MetricAltitude);
+		file.ReadValue("atakCardinal", Cardinal);
+		file.ReadValue("atakMils", Mils);
+		file.ReadValue("atakCenter", CenterReticle);
+		int units, action;
+		if (file.ReadValue("atakSpeed", units) && units >= 0 && units <= 3)
+			SpeedUnits = units;
+		if (file.ReadValue("atakHold", action) && action >= 0 && action <= 3)
+			HoldAction = action;
+		file.ReadValue("atakHideScale", HideScale);
+		file.ReadValue("atakHideZoom", HideZoom);
+		array<int> order = {};
+		if (file.ReadValue("atakTools", order) && order.Count() <= 64)
+			ToolOrder = order;
 		int mount;
 		if (file.ReadValue("chestMount", mount) && mount >= GRAY_EMWMount.AUTO && mount <= GRAY_EMWMount.OFF)
 			Mount = mount;
@@ -180,6 +251,16 @@ class GRAY_MWLayout
 		file.WriteValue("version", 1);
 		file.WriteValue("slots", m_aSlots);
 		Quick.Write(file);
+		file.WriteValue("atakList", ToolList);
+		file.WriteValue("atakMetricAltitude", MetricAltitude);
+		file.WriteValue("atakSpeed", SpeedUnits);
+		file.WriteValue("atakCardinal", Cardinal);
+		file.WriteValue("atakMils", Mils);
+		file.WriteValue("atakHold", HoldAction);
+		file.WriteValue("atakCenter", CenterReticle);
+		file.WriteValue("atakHideScale", HideScale);
+		file.WriteValue("atakHideZoom", HideZoom);
+		file.WriteValue("atakTools", ToolOrder);
 		file.WriteValue("chestMount", Mount);
 		if (file.SaveToFile(ProfilePath()))
 			return true;
@@ -277,7 +358,7 @@ class GRAY_MWHome
 		if (landscape)
 		{
 			if (slot < GRAY_MWLayout.DOCK)
-				return Vector(1321, 127 + col * 158, 0);
+				return Vector(1398, 114 + col * 150, 0);
 			int line = ((slot - GRAY_MWLayout.DOCK) % GRAY_MWLayout.PAGE) / 4;
 			return Vector(556 + col * 180, 159 + line * 188, 0);
 		}
@@ -296,11 +377,11 @@ class GRAY_MWHome
 	{
 		if (Wide)
 		{
-			if (pos[1] < 68 || pos[1] >= 704)
+			if (pos[1] < 40 || pos[1] >= 680)
 				return -1;
-			if (pos[0] >= 1214 && pos[0] < 1440)
-				return Math.ClampInt(Math.Floor((pos[1] - 68) / 158), 0, 3);
-			if (pos[0] < 466 || pos[0] >= 1186 || pos[1] >= 636)
+			if (pos[0] >= 1289 && pos[0] < 1505)
+				return Math.ClampInt(Math.Floor((pos[1] - 57) / 150), 0, 3);
+			if (pos[0] < 466 || pos[0] >= 1186 || pos[1] < 68 || pos[1] >= 632)
 				return -1;
 			int column = Math.Floor((pos[0] - 466) / 180);
 			int line = Math.Floor((pos[1] - 68) / 188);
@@ -355,7 +436,7 @@ class GRAY_MWHome
 		{
 			if (Finger[0] <= 90)
 				side = -1;
-			else if (Finger[0] >= 1440)
+			else if (Finger[0] >= 1505)
 				side = 1;
 		}
 		else if (Finger[1] >= 240 && Finger[1] <= 1020)

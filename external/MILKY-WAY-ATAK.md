@@ -4,21 +4,44 @@ Open **ATAK** on an equipped [Milky Way](MILKY-WAY.md). The map, contacts, GeoCh
 
 For the measured Android layout and full Tools inventory, see the [ATAK-CIV reference survey](MILKY-WAY-ATAK-SURVEY.md).
 
-## Get oriented
+## Map controls
 
-- Tap the north indicator to switch between north-up and track-up. The arrow follows the handset or deployed chest display. Turning your head alone does not steer it. Coordinates come from the character. The sensor compensates for screen roll and holds its last stable heading if the reference axis points nearly straight up or down. Dragging the map holds the bearing until release.
-- While inspecting, hold Ctrl and middle mouse and drag sideways to rotate the phone. In landscape the map tools stay across the top. Opening a tool sheet keeps the map focus in view beside it. Dragging on the map keeps panning even when the pointer crosses the rotate icon.
-- Tap the crosshair to follow your position. Tap the arrow or bottom-right readout for your location, callsign and profile. Coordinates use game world metres.
-- Open the menu at top left for the full tool list. Scroll, drag the thumb, or tap the chevron to reach the bottom. The toolbar also has direct shortcuts for measurements, quick marks, points, routes, layers and the overlay list.
-- The route editor accepts 2 to 32 points. A single saved route can be followed one leg at a time. A waypoint advances within 12 metres. This is straight-line guidance and does not calculate a road route.
+Start on the current Reforger terrain. At minimum zoom the handset fits the playable map on screen. In landscape the compass, location lock and zoom buttons sit above the camera in the upper left. Tap the crosshair to follow your position and return from the overview. Zoom with **+**, **−**, the wheel or a double tap. Panning stops follow. Dragging the exposed map keeps moving the map even if the pointer ends over the drawer. A drag that starts in a scrollable list stays with that list.
+
+The map follows the orientation of the handset or deployed chest display. Looking around alone does not steer the compass. Tap the compass to switch between North Up and Track Up, or hold it to choose a mode. Screen roll is compensated and the last stable bearing is held near vertical. While inspecting, hold Ctrl and middle mouse and drag left to turn the phone to camera-left landscape. Drag right to return to upright portrait. Tap or swipe up from the white handle along the bottom for Back, Home, Recents and Rotate. The keys replace the handle for 3.5 seconds. Tap the down arrow to hide them sooner. Wide screens keep the tool pane on the right. Portrait uses the lower half of the display.
+
+The lower right readout shows your callsign, game grid, altitude, heading, speed and follow state. Tap the readout to open your position. The player arrow opens a separate wheel with callsign, profile, orientation, position, tracks, sharing, Quick Nav and range from the current fix. Tap its center for position details. The five-digit east and north values are local terrain metres. The phone does not invent an MGRS zone or a GPS uncertainty for a game world.
+
+| Top control, left to right | In-game action |
+|---|---|
+| Contacts | Open All Chat Rooms, Groups and the contact filters. |
+| Overlay Manager | Show or hide markers, routes, measurements, team positions and drawing objects. Open Markers for separate affiliation folders. |
+| Maps | Choose the terrain imagery or elevation relief. Mobile controls grid, place names and roads. Favs stores up to 24 named views for the session. Tap a row to recall the location and scale. Use the pencil to rename it or the bin to request deletion. |
+| Point Dropper | Choose an affiliation and tap repeatedly. Hold on the map to enter a grid. Use the clock for Recently Added Points. |
+| Red X | Tap to arm, then place or reposition one temporary X. Tap the toolbar X to lock or unlock it. Hold to clear it or recover the last position. |
+| Bloodhound | Pick a point or an active Red X and confirm. The map displays a green line, distance and bearing. Tap the hound again to stop. |
+| Tools | Scroll the grid or switch to a list. Tap the pencil, select two tools to swap, then tap the checkmark to save. Close an unfinished edit to discard it. The gear opens Toolbars and can restore the default order. |
+
+Tap a marker for the radial menu. Hold a marker and tap a new position to move it. Overlapping targets open **Select Item**. The row opens that item. Its focus control zooms to the fix and keeps the list open. By default, holding blank map space hides the controls. The menu button brings them back. Hold a blank part of the map while using the Point Dropper or Quick Nav for grid entry.
+
+## Planning and map tools
+
+- **Routes** stores one local route of 2 to 32 vertices. Choose **+ → Manual Entry**. Tap for a vertex, hold to mark a checkpoint or enable Draw and drag. Undo removes the last vertex. End saves the line and opens the route card. Tap the title, style controls, remarks or a leg to edit or inspect it. GO follows the route in straight lines and advances within 12 metres of each point. Reversing a route stops any active leg.
+- **Quick Nav** guides you to a temporary location. **GoTo** centers the map on a local grid. **Elevation** samples the terrain under the reticle.
+- **Range Tools** opens four icons. From left to right they create a circle, a line with draggable endpoints, a fixed line or a bullseye. Tap twice for the origin and edge or destination. The active icon has a gold underline. A circle joins Drawing Tools. A new line or bullseye replaces the current measurement. The bullseye uses three rings and a 10 m minimum radius in the game.
+- **Drawing Tools** stores up to 16 circles, rectangles, closed shapes or freehand lines. Tap a circle center, a shape edge or a row to inspect, move, rename or hide the drawing. Closed shapes can monitor the phone holder’s own fix for entry, exit or both. **Geofence** lists active boundaries. The handset reports the last event and count inside the app.
+- **Lasso Select** uses a closed drag to select visible local points, drawing anchors, route vertices or range endpoints. Review the checkboxes before deleting. A single selected point or route can be attached to a chat. Live contacts stay outside the selection.
+- **CASEVAC** places a friendly medical marker. It makes no request. **Data Packages** shows the map attachments in game conversations and can prepare a point or route for a recipient. The player chooses when to send.
+- **Clear Content** applies only to local map objects. Select Items narrows the scope. Lock both switches and press Clear to confirm. Chat history, live players and the terrain remain available.
+- **Settings** opens ATAK preferences for device identity, network participation, tools, display and control options. Display Preferences includes the scale, zoom keys, center reticle and unit selectors. The initial readout uses feet above mean sea level, MPH and degrees. Control Preferences offers four blank-map hold actions. It can toggle the toolbar, drop a point, place a locked Red X or do nothing. The profile remembers these choices and the tile order and presentation. **Quit** asks before closing the app and ending its active session.
 
 ## Blue Force Tracking
 
-Tap the blue rectangle with a cross near the top right or choose **Tools → Blue Force Tracker** for positions, distance, bearing and age. The **Show on map** switch only changes the local layer. Tap a row to open the contact. The radio mast opens [Radio Controls](MILKY-WAY-RADIO.md). Find it on the left in portrait and on the top bar in landscape.
+Choose **Tools → Blue Force Tracker** or tap the Blue Force Tracker row in **Overlay Manager** for positions, distance, bearing and age. Its visibility switch only affects your local map. Tap a contact for details. **Tools → [Radio Controls](MILKY-WAY-RADIO.md)** opens the in-game Wave Relay integration.
 
-Open the people icon to see contacts. The green connection dot indicates a live session. Each participant must open ATAK at least once with a usable device. **My profile** controls callsign, team colour, role, network participation, location and the tracking layer. Team and role are presentation and chat filters. They cannot grant access to another faction.
+Open the people icon to see contacts. Each participant must open ATAK at least once with a usable device. **My profile** controls callsign, team colour, role, network participation, location and the tracking layer. Team and role are presentation and chat filters. They cannot grant access to another faction.
 
-The map identifies friendly users by callsign, colour and direction. Tap a marker for distance, bearing, speed, position age, chat, tracking and contact controls. Choose from a list if several objects overlap. Contacts supports search, sorting, favourites, hidden contacts and bulk actions.
+The map identifies friendly users by callsign, colour and direction. Tap a marker for distance, bearing, speed, position age, chat, tracking and contact controls. Choose from a list if several objects overlap. In Contacts the star opens Favorites. Use the green plus or red minus to select players to add or remove, then confirm. Back returns to the full list. The checkbox on Contacts opens bulk selection for favorites, hiding or showing contacts. Search and the bottom filters also apply to the selection list.
 
 | Choice | Effect |
 | --- | --- |
@@ -31,11 +54,11 @@ The game server checks the controlled character, life state, faction and item ow
 
 ## GeoChat
 
-Use the speech bubble to resume conversations. Use **Contacts** to start one. The chat icon on a row opens the thread directly. Tap a contact's name for details. Open **All Chat Rooms** for the faction room, the game squad, your selected team, available role and custom groups. A squad requires actual game group membership. Group owners can edit membership, add one level of subgroups and delete their own groups.
+Choose **Tools → Chat** to resume a conversation or open **Contacts** to start one. **All Chat Rooms** opens the faction conversation. **Groups → Teams & roles** leads to your game squad, selected team and role. Squad chat requires actual game group membership. Group owners can edit membership, add one level of subgroups and delete their own groups.
 
 - Tap the composer, use the touch keyboard and confirm. Tap **Send** to post. A failed direct send leaves the draft available. A server echo records acceptance. Direct-message delivery and read receipts come from the recipient. A group recipient count is not a read receipt.
-- Tap a quick message to send it. The bank selector cycles through eight sets of four buttons. Hold a button to change its short label and phrase. These edits persist with your home layout.
-- Use the attachment button to include a location, saved point or route. On the receiving phone, tap the message attachment to inspect it. Pan to it or add it to the map. Replacing a saved route asks for confirmation.
+- Tap a quick reply to put its text in the composer. Send is a separate action. The bank button cycles through eight sets of four slots. The final JM2 slot starts empty. Hold any slot to edit the short label and phrase. Custom replies stay in the same named banks after an update.
+- The paperclip beside Send is a game shortcut for attaching a location, saved point or route. On the receiving phone, tap the message attachment to inspect it. Pan to it or add it to the map. Replacing a saved route asks for confirmation.
 - Tap an incoming banner to open that conversation or swipe it up to dismiss. Search the chat summaries for a conversation. Unread counts remain until the conversation is opened.
 
 ## Alerts
@@ -48,10 +71,16 @@ The phone keeps up to 240 messages of 120 characters each, 48 points and 12 trai
 
 The launcher layout, custom quick replies and chest mount preference follow the player across servers. Chat, contacts, trail history, map objects and local notes are session data. No real TAK server, device administration, credentials, APK or external messaging service is involved.
 
+## Scope of the adaptation
+
+The drawer has 20 counterparts to the 29 Android entries, plus Blue Force Tracker, My Profile, Point Dropper, Maps and Overlay Manager shortcuts. Several counterparts intentionally cover a subset. Radio Controls opens the game radio. Digital Pointer and drawings stay local. Data Packages uses session attachments. Route GO and the 12 m advance threshold implement game guidance. The emulator showed the GO button without demonstrating that advancement rule.
+
+First Person, Gallery, Import, Link EUD, Plugins, Quick Pic, Resection, Rubber Sheet and Video remain deferred. The handheld uses the current terrain and omits Android account provisioning, the developer watermark and tutorial pop-ups.
+
 ## Evidence and items to revisit
 
 The [ATAK 5.3 Software User Manual](https://static1.squarespace.com/static/5404b7d2e4b0feb6e5d9636b/t/6756e0a435922f074199ba09/1733746857539/ATAK%205.3%20Software%20User%20Manual.pdf) illustrates the map and tools on pages 5, 9, 12, 16–21 and 25–26, communications on pages 35–38, and additional field tools on pages 51 and 60. The [Army Nett Warrior overview](https://cpeground.army.mil/Equipment/Equipment-Portfolio/PM-SWAR-Portfolio/Nett-Warrior/) and the [Army Communicator field account](https://www.lineofdeparture.army.mil/Journals/Army-Communicator/Archive/Spring-2025/ITN-Equipment-in-the-LSB/) inform the carried device, position reports and chat. The panels adapt those functions to a moving in-world screen in either orientation.
 
-- Verify the exact ATAK-MIL build, plugins, unit roles, symbols, message banks and alert timing against an authorized example before claiming a one-to-one match. The presets and timing here are game choices.
+- Verify the exact ATAK-MIL build, plugins, unit roles, symbols, message banks and alert timing against an authorized example before claiming a one-to-one match. The initial quick replies come from the observed CIV app. Timing and delivery are game rules.
 - Actual unit permissions, offline delivery through TAK Server, external data formats and cross-network forwarding are outside the game session. The host uses actual player inventory, factions and groups for game access.
-- Check gamepad ergonomics, high population, packet loss and a sustained player session separately. Two local clients cover the core data flows. They cannot establish real-world network capacity.
+- Check gamepad ergonomics, high population, packet loss and a sustained player session separately. One Workbench player and six synthetic position reports exercised selection, adding and removing favorites, hidden contacts, session replacement and stale fixes. A two-point route advanced on reaching the first point and ended at the second. Multiplayer delivery, reconnects between real clients and receipt of shared objects still need a multi-client pass.

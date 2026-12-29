@@ -64,7 +64,7 @@ class GRAY_MilkyWayComponent : GRAY_HandheldRadioComponent
 		if (data.IsEmpty() || data.Length() > 4)
 			return false;
 		int angle = data.ToInt();
-		return angle >= -180 && angle <= 180 && angle.ToString() == data;
+		return angle >= 0 && angle <= 90 && angle.ToString() == data;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -171,12 +171,10 @@ class GRAY_MilkyWayComponent : GRAY_HandheldRadioComponent
 		Math3D.AnglesToMatrix(m_vGripAngles, base);
 		float s = Math.Sin(degrees * Math.DEG2RAD);
 		float c = Math.Cos(degrees * Math.DEG2RAD);
-		float wide = Math.AbsFloat(s);
+		float wide = s;
 		// Intersect the edge at thumb height as the corners pass through
 		// the grip. Preserve a small overlap at the rounded corners.
 		float lip = 0.017;
-		if (c * s < 0)
-			lip = -lip;
 		float alongWidth = (0.034 + wide * lip) / Math.Max(0.01, Math.AbsFloat(c));
 		float alongHeight = (0.070 - Math.AbsFloat(c) * lip) / Math.Max(0.01, wide);
 		float shift = Math.Min(alongWidth, alongHeight) - 0.034;
@@ -199,11 +197,11 @@ class GRAY_MilkyWayComponent : GRAY_HandheldRadioComponent
 				ApplyRoll(m_Session.m_Orientation.Roll);
 			return;
 		}
-		float delta = GRAY_MWOrientation.Signed(m_fRemoteRoll - m_fAppliedRoll);
+		float delta = m_fRemoteRoll - m_fAppliedRoll;
 		if (Math.AbsFloat(delta) < 0.25)
 			ApplyRoll(m_fRemoteRoll);
 		else
-			ApplyRoll(GRAY_MWOrientation.Signed(m_fAppliedRoll + delta * (1 - Math.Pow(0.5, dt / 0.04))));
+			ApplyRoll(m_fAppliedRoll + delta * (1 - Math.Pow(0.5, dt / 0.04)));
 	}
 
 	//------------------------------------------------------------------------------------------------

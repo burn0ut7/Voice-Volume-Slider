@@ -76,11 +76,11 @@ Extend `GRAY_MWAdaptiveApp` and implement `DrawPanes` once. The first pane sits 
 
 | Display | Size in logical units | Safe bounds, left/top to right/bottom |
 | --- | --- | --- |
-| Handheld portrait | 720 × 1560 | (0, 68) to (720, 1458) |
-| Handheld landscape | 1560 × 720 | (62, 68) to (1440, 704) |
+| Handheld portrait | 720 × 1560 | (0, 40) to (720, 1520) |
+| Handheld landscape | 1560 × 720 | (62, 40) to (1560, 680) |
 | Chest display | 1560 × 720 | (62, 28) to (1498, 704) |
 
-- `ui.View().Quarter()` returns 0 through 3. Both 1 and 3 report `Landscape()`. Drawing and touch already use the same upright coordinate system. Leave screen rotation to Slider.
+- `ui.View().Quarter()` returns 0 in portrait and 1 in camera-left landscape. The system keys share the bottom 40 units with the gesture handle. Opening them leaves the content area and touch transform unchanged. Drawing and touch already use the same upright coordinate system. Leave screen rotation to Slider.
 - `OnViewportChanged(view)` runs before the first foreground draw and when a later draw uses a different quarter. Keep selection, drafts and camera ownership in the app. Recompute rectangles as you draw. Rotation alone does not restart the app.
 - Use `rect.Split(across, index, fraction, gap)` for two subregions. Set `across` to true for columns, false for rows, and use 0 and 1 as indices. `rect.Fit(16.0 / 9.0)` centres a video rectangle at its original aspect ratio. Use its `X`, `Y`, `W` and `H` for both the feed and its touch zone.
 - Existing `GRAY_MWApp` providers keep their portrait units in a fitted panel when the handset turns. To adopt the full width, derive from `GRAY_MWAdaptiveApp` or override `SupportsLandscape()` and return true after adapting the layout.
@@ -100,7 +100,7 @@ ui.EndAppList();
 
 Return true from `SupportsGlance()` and draw a summary in `OnGlance(ui)`. Stowing pauses the open app. The carrier can draw from that paused instance without launching it, resuming it or sending it input. Use cached values safe to show while paused. Close live feeds in `OnPause`. The chest display has its own landscape viewport and preserves the hand angle. Locked phones keep the carrier closed.
 
-Try the sample by adding **Field** to the dock. Rename the source, rotate while the keyboard is open, save, then stow the phone and look down. The carrier should show your caption. Raise the phone to edit again. Test both landscape directions and a diagonal grip before publishing.
+Try the sample by adding **Field** to the dock. Rename the source, rotate while the keyboard is open, save, then stow the phone and look down. The carrier should show your caption. Raise the phone to edit again. Test both changes of orientation, a diagonal grip and the navigation handle before publishing.
 
 ## Lifecycle and input
 

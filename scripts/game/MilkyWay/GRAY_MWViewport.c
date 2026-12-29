@@ -7,7 +7,7 @@ class GRAY_MWViewport
 
 	void GRAY_MWViewport(int quarter = 0, bool mounted = false)
 	{
-		m_iQuarter = quarter;
+		m_iQuarter = quarter & 1;
 		m_bMounted = mounted;
 	}
 
@@ -20,7 +20,7 @@ class GRAY_MWViewport
 	//------------------------------------------------------------------------------------------------
 	bool Landscape()
 	{
-		return (m_iQuarter & 1) != 0;
+		return m_iQuarter == 1;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -58,9 +58,7 @@ class GRAY_MWViewport
 	{
 		if (m_bMounted)
 			return 1498;
-		if (Landscape())
-			return 1440;
-		return 720;
+		return Width();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -68,15 +66,15 @@ class GRAY_MWViewport
 	{
 		if (m_bMounted)
 			return 28;
-		return 68;
+		return 40;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	int Bottom()
 	{
-		if (Landscape())
+		if (m_bMounted)
 			return 704;
-		return 1458;
+		return Height() - 40;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -100,24 +98,16 @@ class GRAY_MWViewport
 	// Do not clamp relative drags to the glass.
 	vector Screen(vector uv)
 	{
-		switch (m_iQuarter)
-		{
-			case 1: return Vector(uv[1] * 1560, (1 - uv[0]) * 720, 0);
-			case 2: return Vector((1 - uv[0]) * 720, (1 - uv[1]) * 1560, 0);
-			case 3: return Vector((1 - uv[1]) * 1560, uv[0] * 720, 0);
-		}
+		if (Landscape())
+			return Vector(uv[1] * 1560, (1 - uv[0]) * 720, 0);
 		return Vector(uv[0] * 720, uv[1] * 1560, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	vector Glass(vector p)
 	{
-		switch (m_iQuarter)
-		{
-			case 1: return Vector(1 - p[1] / 720, p[0] / 1560, 0);
-			case 2: return Vector(1 - p[0] / 720, 1 - p[1] / 1560, 0);
-			case 3: return Vector(p[1] / 720, 1 - p[0] / 1560, 0);
-		}
+		if (Landscape())
+			return Vector(1 - p[1] / 720, p[0] / 1560, 0);
 		return Vector(p[0] / 720, p[1] / 1560, 0);
 	}
 }
@@ -168,8 +158,8 @@ class GRAY_MWRect
 	}
 }
 
-//! The stored angle is independent of the animation and the display's
-//! quarter turn. Five degrees of hysteresis avoid flapping at a diagonal.
+//! The camera stays overhead or on the left. Keep the physical prop,
+//! the drawing transform and the inverse touch transform on the same arc.
 class GRAY_MWOrientation
 {
 	ref GRAY_MWViewport View = new GRAY_MWViewport();
@@ -186,19 +176,21 @@ class GRAY_MWOrientation
 	//------------------------------------------------------------------------------------------------
 	void Step()
 	{
-		// A tap advances the visible layout even inside the diagonal
-		// dead band, where the nearest axis can already be the next one.
-		if (!m_bMoving)
-			m_fGoal = Roll + Signed((View.Quarter() + 1) * 90 - Roll);
-		else
-			m_fGoal = (Math.Round(m_fGoal / 90) + 1) * 90;
+		// Rapid taps reverse an in-flight turn. A settled diagonal toggles
+		// from the visible layout, including inside the hysteresis band.
+		bool wide = View.Landscape();
+		if (m_bMoving)
+			wide = m_fGoal >= 45;
+		m_fGoal = 90;
+		if (wide)
+			m_fGoal = 0;
 		m_bMoving = true;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void Drag(float degrees)
 	{
-		m_fGoal += degrees;
+		m_fGoal = Math.Clamp(m_fGoal + degrees, 0, 90);
 		m_bMoving = true;
 	}
 
@@ -225,21 +217,16 @@ class GRAY_MWOrientation
 		float halfLife = 0.033;
 		if (held)
 			halfLife = 0.012;
-		// Wrap both angles together. Taking the shortest arc to a wrapped
-		// target would reverse a fast drag with over half a turn in flight.
 		float next = m_fGoal - (m_fGoal - Roll) * Math.Pow(0.5, dt / halfLife);
 		if (Math.AbsFloat(m_fGoal - next) < 0.12)
 		{
 			next = m_fGoal;
 			m_bMoving = false;
 		}
-		Roll = Signed(next);
-		m_fGoal += Roll - next;
-		if (Math.AbsFloat(Signed(Roll - 90 * View.Quarter())) <= 50)
+		Roll = Math.Clamp(next, 0, 90);
+		if (Math.AbsFloat(Roll - 90 * View.Quarter()) <= 50)
 			return false;
-		int nearest = Math.Round(Roll / 90);
-		int quarter = (nearest + 4) % 4;
-		View = new GRAY_MWViewport(quarter);
+		View = new GRAY_MWViewport(1 - View.Quarter());
 		return true;
 	}
 }

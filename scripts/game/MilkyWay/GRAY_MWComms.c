@@ -20,14 +20,21 @@ class GRAY_MWComms : GRAY_MWTeamTools
 	//------------------------------------------------------------------------------------------------
 	string BankName()
 	{
-		array<string> banks = {"DFLT1", "DFLT2", "ASLT1", "ASLT2", "JM1", "JM2", "RECON1", "RECON2"};
+		array<string> banks = {"DFLT1", "DFLT2", "ASLT1", "ASLT2", "RECON1", "RECON2", "JM1", "JM2"};
 		return banks[Bank];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int ReplySlot(int key)
+	{
+		array<int> slots = {0, 1, 2, 3, 6, 7, 4, 5};
+		return slots[Bank] * 4 + key;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	string LabelAt(int key)
 	{
-		return OS.m_Home.Layout.Quick.Label(Bank * 4 + key);
+		return OS.m_Home.Layout.Quick.Label(ReplySlot(key));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -136,12 +143,15 @@ class GRAY_MWComms : GRAY_MWTeamTools
 				continue;
 			if (!selection)
 			{
-				if ((!ShowHidden && contact.Hidden) || (Stars && !contact.Star) || (UnreadOnly && !CountUnread(key)) || !Matches(contact.Name))
+				bool adding = View == GRAY_EMWTakView.MULTI && FavoriteMode == 1;
+				if (adding && contact.Star)
+					continue;
+				if ((!ShowHidden && contact.Hidden) || (!adding && Stars && !contact.Star) || (UnreadOnly && !CountUnread(key)) || !Matches(contact.Name))
 					continue;
 				if (OnMap)
 				{
 					vector p = OS.m_Map.Project(contact.Position);
-					if (!contact.Located(now) || p[0] < 0 || p[0] > 720 || p[1] < 168 || p[1] >= 1458)
+					if (!contact.Located(now) || p[0] < 0 || p[0] >= OS.m_Map.m_fRight || p[1] < OS.m_Orientation.View.Top() || p[1] >= OS.m_Map.m_fBottom)
 						continue;
 				}
 			}
@@ -190,7 +200,7 @@ class GRAY_MWComms : GRAY_MWTeamTools
 		if (m_Edit == GRAY_EMWTakEdit.RADIO)
 			return 14;
 		if (m_Edit == GRAY_EMWTakEdit.LABEL)
-			return 6;
+			return 8;
 		if (m_Edit == GRAY_EMWTakEdit.GROUP)
 			return 22;
 		if (m_Edit == GRAY_EMWTakEdit.SEARCH)
@@ -315,7 +325,7 @@ class GRAY_MWComms : GRAY_MWTeamTools
 	string Filename()
 	{
 		if (Share == -2)
-			return "Route";
+			return OS.m_Map.m_Route.Name;
 		if (Share == -3)
 			return OS.m_sName;
 		if (OS.m_Map.m_aPoints.IsIndexValid(Share))
@@ -380,10 +390,37 @@ class GRAY_MWComms : GRAY_MWTeamTools
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool ValidPackage(GRAY_MWMessage msg)
+	{
+		if (!msg || !msg.Data || msg.Data.Count() < 3)
+			return false;
+		int kind = msg.Data[0];
+		if (kind < 0 || kind > 5)
+			return false;
+		int count = msg.Data.Count();
+		if (kind == 5)
+		{
+			if (count < 5 || count > GRAY_MWMap.MAX_LEGS * 2 + 1 || count % 2 == 0)
+				return false;
+		}
+		else if (count != 3)
+			return false;
+		for (int i = 1; i < count; i += 2)
+		{
+			if (!OS.m_Map.InBounds(Vector(msg.Data[i], 0, msg.Data[i + 1])))
+				return false;
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Import(bool replace)
 	{
-		if (!Package || Package.Data.Count() < 3)
+		if (!ValidPackage(Package))
+		{
+			OS.Notify("Invalid map item");
 			return;
+		}
 		GRAY_MWMap chart = OS.m_Map;
 		vector pos = PositionAt(1);
 		if (Package.Data[0] == 5)
@@ -393,9 +430,8 @@ class GRAY_MWComms : GRAY_MWTeamTools
 				Open(GRAY_EMWTakView.REPLACE_ROUTE);
 				return;
 			}
-			chart.m_bReceivedRoute = !Package.Mine;
-			chart.m_aRoute.Clear();
-			chart.m_iLeg = -1;
+			chart.ResetRoute(!Package.Mine);
+			chart.m_Route.Name = Package.Title;
 			for (int i = 1; i < Package.Data.Count() - 1; i += 2)
 				chart.m_aRoute.Insert(PositionAt(i));
 			chart.Enable(GRAY_MWMap.L_ROUTE);
@@ -464,11 +500,17 @@ class GRAY_MWComms : GRAY_MWTeamTools
 			ChoosePackage(value);
 		else if (action == GRAY_EMWAction.PRESET)
 		{
-			m_iQuick = Bank * 4 + value;
+			if (value < 0 || value > 3)
+				return;
+			m_iQuick = ReplySlot(value);
 			if (hold >= 0.52)
 				Edit(GRAY_EMWTakEdit.LABEL, "Quick label", OS.m_Home.Layout.Quick.Label(m_iQuick));
 			else
-				Drafts.Set(RoomId, OS.m_Home.Layout.Quick.Phrase(m_iQuick));
+			{
+				string phrase = OS.m_Home.Layout.Quick.Phrase(m_iQuick);
+				if (!phrase.IsEmpty())
+					Drafts.Set(RoomId, phrase);
+			}
 		}
 		else if (action == GRAY_EMWAction.WAVE)
 			Wave.Press(value);
@@ -491,7 +533,23 @@ class GRAY_MWComms : GRAY_MWTeamTools
 			case GRAY_EMWTakCommand.ROOMS: Open(GRAY_EMWTakView.ROOMS); break;
 			case GRAY_EMWTakCommand.GROUPS: Open(GRAY_EMWTakView.GROUPS); break;
 			case GRAY_EMWTakCommand.SORT: Sort++; Sort = Sort % 4; break;
-			case GRAY_EMWTakCommand.STARRED: Stars = !Stars; break;
+			case GRAY_EMWTakCommand.STARRED:
+				Stars = !Stars;
+				OS.m_Scroll.Restore(GRAY_EMWList.CONTACTS, 0);
+				break;
+			case GRAY_EMWTakCommand.SELECT_PEERS:
+				if (View != GRAY_EMWTakView.MULTI)
+					break;
+				if (Members.IsEmpty())
+				{
+					array<GRAY_MWContact> visible = {};
+					Contacts(visible, false);
+					foreach (GRAY_MWContact selectedPeer : visible)
+						Members.Insert(selectedPeer.Key);
+				}
+				else
+					Members.Clear();
+				break;
 			case GRAY_EMWTakCommand.UNREAD: UnreadOnly = !UnreadOnly; break;
 			case GRAY_EMWTakCommand.VIEWPORT: OnMap = !OnMap; break;
 			case GRAY_EMWTakCommand.SHOW_HIDDEN: ShowHidden = !ShowHidden; break;
@@ -532,7 +590,10 @@ class GRAY_MWComms : GRAY_MWTeamTools
 			case GRAY_EMWTakCommand.MY_POSITION: ChoosePackage(-3); break;
 			case GRAY_EMWTakCommand.ADD_POINT: Import(false); break;
 			case GRAY_EMWTakCommand.REPLACE: Import(true); break;
-			case GRAY_EMWTakCommand.LOCATE: Pan(PositionAt(1)); break;
+			case GRAY_EMWTakCommand.LOCATE:
+				if (ValidPackage(Package))
+					Pan(PositionAt(1));
+				break;
 			case GRAY_EMWTakCommand.CREATE: EditGroup(0); break;
 			case GRAY_EMWTakCommand.SAVE_GROUP: SubmitGroup(false); break;
 			case GRAY_EMWTakCommand.DELETE_GROUP: Open(GRAY_EMWTakView.GROUP_DELETE); break;

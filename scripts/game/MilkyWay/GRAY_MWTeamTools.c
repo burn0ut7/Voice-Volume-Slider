@@ -5,7 +5,7 @@ enum GRAY_EMWTakCommand
 	ADD_POINT, REPLACE, LOCATE, CREATE, EDIT_GROUP, SAVE_GROUP, DELETE_GROUP, CONFIRM_DELETE,
 	NAME_GROUP, PARENT, BACK, EXIT, NOTIFICATION, LATEST, SCROLL_END, SHARE_POINT, SHARE_ROUTE,
 	MULTI, STAR_ALL, HIDE_ALL, SHOW_ALL, ALERTS, ALERT_KIND, ARM, BROADCAST, TRAILS, SELF_TRAIL, PEER_TRAIL,
-	SHOW_TRAIL, END_TRAIL, FIND_TRAIL, DELETE_TRAIL, ERASE_TRAIL, ROUTE_TRAIL, RADIO, BFT, SHOW_BFT
+	SHOW_TRAIL, END_TRAIL, FIND_TRAIL, DELETE_TRAIL, ERASE_TRAIL, ROUTE_TRAIL, RADIO, BFT, SHOW_BFT, ADD_FAVORITES, REMOVE_FAVORITES, UNSTAR_ALL, SELECT_PEERS
 }
 
 //! ATAK navigation and local track/alert controls.
@@ -14,10 +14,21 @@ class GRAY_MWTeamTools : GRAY_MWInbox
 	ref array<int> Members = {};
 	protected ref array<int> m_Stack = {};
 	ref array<int> Nearby = {};
+	int FavoriteMode;
+
+	//------------------------------------------------------------------------------------------------
+	bool UsesMap()
+	{
+		return View == GRAY_EMWTakView.MAP || View == GRAY_EMWTakView.CONTACTS || View == GRAY_EMWTakView.MULTI || View == GRAY_EMWTakView.CHATS || View == GRAY_EMWTakView.CHAT || View == GRAY_EMWTakView.GROUPS || View == GRAY_EMWTakView.NEARBY;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void Map()
 	{
+		if (View == GRAY_EMWTakView.MULTI)
+			Members.Clear();
+		FavoriteMode = 0;
+		Stars = false;
 		View = GRAY_EMWTakView.MAP;
 		m_Stack.Clear();
 		Filter = "";
@@ -31,7 +42,7 @@ class GRAY_MWTeamTools : GRAY_MWInbox
 		if (View == view)
 			return;
 		if (View == GRAY_EMWTakView.MAP)
-			OS.m_Map.m_eSheet = GRAY_EMWSheet.NONE;
+			OS.m_Map.Cancel();
 		if (m_Stack.Count() > 15)
 			m_Stack.RemoveOrdered(1);
 		m_Stack.Insert(View);
@@ -44,6 +55,17 @@ class GRAY_MWTeamTools : GRAY_MWInbox
 	{
 		if (View == GRAY_EMWTakView.MAP)
 			return false;
+		if (View == GRAY_EMWTakView.CONTACTS && Stars)
+		{
+			Stars = false;
+			OS.m_Scroll.Restore(GRAY_EMWList.CONTACTS, 0);
+			return true;
+		}
+		if (View == GRAY_EMWTakView.MULTI)
+		{
+			FavoriteMode = 0;
+			Members.Clear();
+		}
 		if (View == GRAY_EMWTakView.WAVE && Wave.Back())
 			return true;
 		if (View == GRAY_EMWTakView.CHAT)
@@ -118,8 +140,9 @@ class GRAY_MWTeamTools : GRAY_MWInbox
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void BeginMulti()
+	void BeginMulti(int mode = 0)
 	{
+		FavoriteMode = mode;
 		Members.Clear();
 		OS.m_Scroll.Restore(GRAY_EMWList.MULTI, 0);
 		Open(GRAY_EMWTakView.MULTI);
@@ -138,8 +161,8 @@ class GRAY_MWTeamTools : GRAY_MWInbox
 			GRAY_MWContact member = Peers.Get(id);
 			if (!member)
 				continue;
-			if (op == GRAY_EMWTakCommand.STAR_ALL)
-				member.Star = true;
+			if (op == GRAY_EMWTakCommand.STAR_ALL || op == GRAY_EMWTakCommand.UNSTAR_ALL)
+				member.Star = op == GRAY_EMWTakCommand.STAR_ALL;
 			else
 				member.Hidden = op == GRAY_EMWTakCommand.HIDE_ALL;
 		}
@@ -224,8 +247,7 @@ class GRAY_MWTeamTools : GRAY_MWInbox
 					Open(GRAY_EMWTakView.USE_TRAIL);
 					break;
 				}
-				OS.m_Map.m_iLeg = -1;
-				OS.m_Map.m_bReceivedRoute = path.Owner != 0;
+				OS.m_Map.ResetRoute(path.Owner != 0);
 				path.Route(OS.m_Map.m_aRoute);
 				OS.m_Map.Enable(GRAY_MWMap.L_ROUTE);
 				Pan(path.Points[0]);
@@ -239,7 +261,10 @@ class GRAY_MWTeamTools : GRAY_MWInbox
 	{
 		switch (command)
 		{
+			case GRAY_EMWTakCommand.ADD_FAVORITES: BeginMulti(1); break;
+			case GRAY_EMWTakCommand.REMOVE_FAVORITES: BeginMulti(-1); break;
 			case GRAY_EMWTakCommand.MULTI: BeginMulti(); break;
+			case GRAY_EMWTakCommand.UNSTAR_ALL:
 			case GRAY_EMWTakCommand.STAR_ALL:
 			case GRAY_EMWTakCommand.HIDE_ALL:
 			case GRAY_EMWTakCommand.SHOW_ALL: ApplyMulti(command); break;

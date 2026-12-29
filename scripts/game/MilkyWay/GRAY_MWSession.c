@@ -36,6 +36,7 @@ class GRAY_MWSession
 	int m_iBrightness = 9;
 	int m_iTimeout = 60;
 	int m_iNote = -1;
+	float m_fNavigation;
 	float m_fVolume;
 	float m_fToast;
 	float m_fSwipe;
@@ -46,8 +47,10 @@ class GRAY_MWSession
 	protected float m_fDouble;
 	protected vector m_vFirst;
 	protected vector m_vLastTap;
+	protected vector m_vRangeStart;
 	protected vector m_vPan;
 	protected vector m_vLastPan;
+	protected int m_iDraftStart;
 	protected bool m_bDrag;
 	protected bool m_bHorizontal;
 	protected int m_iOriginal;
@@ -59,6 +62,7 @@ class GRAY_MWSession
 	{
 		m_Catalog = GRAY_MWAppCatalog.Get();
 		m_Home = new GRAY_MWHome();
+		m_Map.m_bToolList = m_Home.Layout.ToolList;
 		m_Apps = new GRAY_MWAppHost(this);
 		m_Tak = new GRAY_MWComms(this);
 		PlayerController controller = GetGame().GetPlayerController();
@@ -157,6 +161,7 @@ class GRAY_MWSession
 	{
 		CancelTouch();
 		m_fDouble = 0;
+		m_fNavigation = 0;
 		m_Map.Resize(m_Orientation.View);
 		m_Home.Wide = m_Orientation.View.Landscape();
 		m_bRedraw = true;
@@ -175,6 +180,7 @@ class GRAY_MWSession
 		m_bRaised = false;
 		m_Apps.Pause();
 		m_bGuide = false;
+		m_fNavigation = 0;
 		m_fVolume = 0;
 		m_fToast = 0;
 		m_fDouble = 0;
@@ -227,6 +233,13 @@ class GRAY_MWSession
 			Power();
 			return;
 		}
+		// Never withdraw a key while the finger that pressed it is still down.
+		if (m_fNavigation > 0 && !m_Pressed)
+		{
+			m_fNavigation = Math.Max(0, m_fNavigation - dt);
+			if (!m_fNavigation)
+				m_bRedraw = true;
+		}
 		if (m_fVolume > 0)
 		{
 			m_fVolume -= dt;
@@ -250,7 +263,7 @@ class GRAY_MWSession
 		m_fSample -= dt;
 		if (m_bLocked || m_bShade || m_eEdit || (m_eApp != GRAY_EMWApp.TAK && m_eApp != GRAY_EMWApp.COMPASS))
 			return;
-		bool visible = m_eApp == GRAY_EMWApp.COMPASS || m_Tak.View == GRAY_EMWTakView.MAP;
+		bool visible = m_eApp == GRAY_EMWApp.COMPASS || m_Tak.UsesMap();
 		if (visible && (raised || m_fSample <= 0) && !(m_Pressed && m_Pressed.m_eAction == GRAY_EMWAction.MAP))
 		{
 			float step = dt;
@@ -324,6 +337,7 @@ class GRAY_MWSession
 	//------------------------------------------------------------------------------------------------
 	void Launch(int app)
 	{
+		m_fNavigation = 0;
 		if (app >= GRAY_EMWApp.ADDON && !m_Catalog.Info(app))
 			app = GRAY_EMWApp.HOME;
 		if (m_eEdit == GRAY_EMWEdit.APP)
@@ -348,6 +362,7 @@ class GRAY_MWSession
 	//------------------------------------------------------------------------------------------------
 	protected void Back()
 	{
+		m_fNavigation = 0;
 		if (m_bShade)
 			m_bShade = false;
 		else if (m_eEdit)
@@ -377,7 +392,9 @@ class GRAY_MWSession
 			return m_Tak.Limit();
 		if (m_eEdit == GRAY_EMWEdit.APP)
 			return m_Apps.TextLimit;
-		if (m_eEdit == GRAY_EMWEdit.NOTE)
+		if (m_eEdit == GRAY_EMWEdit.PREFIX)
+			return 8;
+		if (m_eEdit == GRAY_EMWEdit.NOTE || m_eEdit == GRAY_EMWEdit.ROUTE_REMARKS)
 			return 72;
 		return 14;
 	}
@@ -386,19 +403,56 @@ class GRAY_MWSession
 	protected void SaveText()
 	{
 		m_sDraft.TrimInPlace();
+		if (m_eEdit == GRAY_EMWEdit.PREF_SEARCH)
+		{
+			m_Map.m_iPreferencePage = 0;
+			m_Map.m_sPreferenceFilter = m_sDraft;
+			m_Map.m_sPreferenceFilter.ToUpper();
+			m_Scroll.Restore(GRAY_EMWList.PREFERENCES, 0);
+			m_eEdit = GRAY_EMWEdit.NONE;
+			return;
+		}
+		if (m_eEdit == GRAY_EMWEdit.GRID)
+		{
+			if (!m_Map.EnterGrid(m_sDraft))
+			{
+				Notify("Invalid map grid");
+				return;
+			}
+			m_eEdit = GRAY_EMWEdit.NONE;
+			return;
+		}
+		if (m_eEdit == GRAY_EMWEdit.PREFIX)
+		{
+			m_Map.m_sPrefix = m_sDraft;
+			m_eEdit = GRAY_EMWEdit.NONE;
+			return;
+		}
 		if (m_eEdit == GRAY_EMWEdit.TAK)
 		{
 			m_eEdit = GRAY_EMWEdit.NONE;
 			m_Tak.Commit(m_sDraft);
 			return;
 		}
-		if (m_sDraft.IsEmpty() && m_eEdit != GRAY_EMWEdit.APP)
+		if (m_sDraft.IsEmpty() && m_eEdit != GRAY_EMWEdit.APP && m_eEdit != GRAY_EMWEdit.ROUTE_REMARKS)
 		{
 			Notify("Empty entry");
 			return;
 		}
 		if (m_eEdit == GRAY_EMWEdit.APP)
 			m_Apps.Reply(true);
+		else if (m_eEdit == GRAY_EMWEdit.BOOKMARK)
+		{
+			m_Map.SaveView(m_sDraft);
+			if (m_Map.m_iViewEdit < 0)
+				m_Scroll.Restore(GRAY_EMWList.FAVORITES, 0);
+		}
+		else if (m_eEdit == GRAY_EMWEdit.DRAW_NAME && m_Map.m_Graphics.Current)
+			m_Map.m_Graphics.Current.Name = m_sDraft;
+		else if (m_eEdit == GRAY_EMWEdit.ROUTE_NAME && !m_Map.m_aRoute.IsEmpty())
+			m_Map.m_Route.Name = m_sDraft;
+		else if (m_eEdit == GRAY_EMWEdit.ROUTE_REMARKS && !m_Map.m_aRoute.IsEmpty())
+			m_Map.m_Route.Remarks = m_sDraft;
 		else if (m_eEdit == GRAY_EMWEdit.CALLSIGN)
 			m_sName = m_sDraft;
 		else if (m_eEdit == GRAY_EMWEdit.POINT && m_Map.m_Selected)
@@ -414,8 +468,78 @@ class GRAY_MWSession
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void FocusItem(int id)
+	{
+		if (id == -1 && m_Map.m_bLocated)
+			m_Map.Focus(m_Map.m_vFix, true);
+		else if (id > 0 && m_Map.m_aPoints.IsIndexValid(id - 1))
+			m_Map.Focus(m_Map.m_aPoints[id - 1].m_vPosition, true);
+		else if (id < -1)
+		{
+			GRAY_MWContact peer = m_Tak.Peers.Get(-id - 1);
+			if (peer && peer.Located(GRAY_MWTak.Now()))
+				m_Map.Focus(peer.Position, true);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void MapSetting(GRAY_EMWAction action, int value)
+	{
+		GRAY_MWLayout profile = m_Home.Layout;
+		switch (action)
+		{
+			case GRAY_EMWAction.SET_CHOICE:
+				if (value < 0 || value > 3 || m_Map.m_eSheet != GRAY_EMWSheet.PREFERENCES)
+					return;
+				switch (m_Map.m_eChoice)
+				{
+					case GRAY_EMWChoice.ALTITUDE: profile.MetricAltitude = value == 1; break;
+					case GRAY_EMWChoice.SPEED: profile.SpeedUnits = value; break;
+					case GRAY_EMWChoice.HEADING: profile.Cardinal = value == 1; break;
+					case GRAY_EMWChoice.BEARING: profile.Mils = value == 1; break;
+					case GRAY_EMWChoice.HOLD: profile.HoldAction = value; break;
+					default: return;
+				}
+				m_Map.m_eChoice = GRAY_EMWChoice.NONE;
+				break;
+			case GRAY_EMWAction.MAP_RETICLE: profile.CenterReticle = !profile.CenterReticle; break;
+			case GRAY_EMWAction.MAP_SCALE: profile.HideScale = !profile.HideScale; break;
+			case GRAY_EMWAction.ZOOM_KEYS: profile.HideZoom = !profile.HideZoom; break;
+			case GRAY_EMWAction.GRID_LIST:
+				m_Map.Choose(action, value);
+				profile.ToolList = m_Map.m_bToolList;
+				break;
+			case GRAY_EMWAction.EDIT_TOOLS:
+				m_Map.Choose(action, value);
+				if (m_Map.m_bEditTools)
+					return;
+				profile.ToolOrder.Copy(m_Map.m_aToolOrder);
+				break;
+			case GRAY_EMWAction.TOOLBARS:
+				m_Map.Choose(action, value);
+				if (!value)
+					return;
+				profile.ToolOrder.Clear();
+				break;
+		}
+		if (!profile.Save())
+			Notify("Map preferences not saved");
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Activate(GRAY_EMWAction action, int value, vector pos)
 	{
+		bool held = m_fHold >= 0.52;
+		if (m_eApp == GRAY_EMWApp.TAK && !m_eEdit)
+		{
+			if (action == GRAY_EMWAction.TAK && value == GRAY_EMWTakCommand.CONTACTS && m_Tak.View == GRAY_EMWTakView.CONTACTS)
+			{
+				m_Tak.Map();
+				return;
+			}
+			if (action == GRAY_EMWAction.TOOLS || action == GRAY_EMWAction.PIN || action == GRAY_EMWAction.OBJECTS || action == GRAY_EMWAction.LAYERS || action == GRAY_EMWAction.HOUND || action == GRAY_EMWAction.QUICK || action == GRAY_EMWAction.SELF || (action == GRAY_EMWAction.COMPASS && held))
+				m_Tak.Map();
+		}
 		if (action >= GRAY_EMWAction.TAK)
 		{
 			m_Tak.Activate(action, value, m_fHold);
@@ -462,7 +586,7 @@ class GRAY_MWSession
 				m_Tak.Logbook.Stop();
 					m_Tak.Map();
 				}
-				if (m_aRecent.IsEmpty())
+				if (m_eApp == value || m_aRecent.IsEmpty())
 					Launch(GRAY_EMWApp.HOME);
 				break;
 			case GRAY_EMWAction.SHADE: m_bShade = !m_bShade; break;
@@ -553,14 +677,92 @@ class GRAY_MWSession
 				break;
 			case GRAY_EMWAction.ABORT: StopEditing(); break;
 			case GRAY_EMWAction.SAVE: SaveText(); break;
+			case GRAY_EMWAction.DRAW_NAME:
+				if (m_Map.m_Graphics.Current)
+				{
+					m_sDraft = m_Map.m_Graphics.Current.Name;
+					m_eEdit = GRAY_EMWEdit.DRAW_NAME;
+				}
+				break;
+			case GRAY_EMWAction.ROUTE_NAME:
+				m_sDraft = m_Map.m_Route.Name;
+				m_eEdit = GRAY_EMWEdit.ROUTE_NAME;
+				break;
+			case GRAY_EMWAction.ROUTE_REMARKS:
+				m_sDraft = m_Map.m_Route.Remarks;
+				m_eEdit = GRAY_EMWEdit.ROUTE_REMARKS;
+				break;
+			case GRAY_EMWAction.PREFIX:
+				m_sDraft = m_Map.m_sPrefix;
+				m_eEdit = GRAY_EMWEdit.PREFIX;
+				break;
+			case GRAY_EMWAction.GRID_ENTRY:
+				m_eEdit = GRAY_EMWEdit.GRID;
+				m_sDraft = GRAY_MWMap.Grid(m_Map.m_vCenter);
+				break;
+			case GRAY_EMWAction.SAVE_VIEW:
+				if (m_Map.m_aViews.Count() >= 24)
+					break;
+				m_Map.m_iViewEdit = -1;
+				m_sDraft = "";
+				m_eEdit = GRAY_EMWEdit.BOOKMARK;
+				break;
+			case GRAY_EMWAction.EDIT_VIEW:
+				if (!m_Map.m_aViews.IsIndexValid(value))
+					break;
+				m_Map.m_iViewEdit = value;
+				m_sDraft = m_Map.m_aViews[value].Name;
+				m_eEdit = GRAY_EMWEdit.BOOKMARK;
+				break;
+			case GRAY_EMWAction.PREF_SEARCH:
+				m_sDraft = m_Map.m_sPreferenceFilter;
+				m_eEdit = GRAY_EMWEdit.PREF_SEARCH;
+				break;
+			case GRAY_EMWAction.PREFERENCES:
+				m_Scroll.Restore(GRAY_EMWList.PREFERENCES, 0);
+				m_Map.Choose(action, value);
+				break;
+			case GRAY_EMWAction.MAP_CHOICE:
+				m_Map.m_eChoice = value;
+				break;
+			case GRAY_EMWAction.SET_CHOICE:
+			case GRAY_EMWAction.MAP_RETICLE:
+			case GRAY_EMWAction.MAP_SCALE:
+			case GRAY_EMWAction.ZOOM_KEYS:
+			case GRAY_EMWAction.EDIT_TOOLS:
+			case GRAY_EMWAction.GRID_LIST:
+			case GRAY_EMWAction.TOOLBARS:
+				MapSetting(action, value);
+				break;
+			case GRAY_EMWAction.FOCUS: FocusItem(value); break;
+			case GRAY_EMWAction.FIX_MODE:
+				m_Map.m_bTrackUp = m_Map.m_bLocated && value == 1;
+				m_Map.Cancel();
+				break;
 			case GRAY_EMWAction.MAP:
-				if (value && m_Map.m_eTool == GRAY_EMWTool.PAN && !m_bDrag && m_fHold < 0.52)
+				if (value > 0 && held && m_Map.m_eTool == GRAY_EMWTool.PAN && m_Map.m_aPoints.IsIndexValid(value - 1))
+				{
+					m_Tak.Map();
+					m_Map.m_Selected = m_Map.m_aPoints[value - 1];
+					m_Map.Tool(GRAY_EMWTool.MOVE);
+					m_fDouble = 0;
+				}
+				else if (held && (m_Map.m_eTool == GRAY_EMWTool.PIN || m_Map.m_eTool == GRAY_EMWTool.CASEVAC || m_Map.m_eTool == GRAY_EMWTool.QUICK_NAV))
+				{
+					m_eEdit = GRAY_EMWEdit.GRID;
+					m_sDraft = GRAY_MWMap.Grid(m_Map.Ground(pos));
+				}
+				else if (value && m_Map.m_eTool == GRAY_EMWTool.PAN && !m_bDrag && m_fHold < 0.52)
 				{
 					m_fDouble = 0;
 					if (m_Tak.Nearby.Count() > 1)
 						m_Tak.Open(GRAY_EMWTakView.NEARBY);
 					else
+					{
+						if (value >= -1)
+							m_Tak.Map();
 						m_Tak.Pick(value);
+					}
 				}
 				else if (m_fDouble > 0 && vector.Distance(pos, m_vLastTap) < 55 && m_Map.m_eTool == GRAY_EMWTool.PAN && m_fHold < 0.45)
 				{
@@ -570,7 +772,7 @@ class GRAY_MWSession
 				else
 				{
 					bool ordinary = m_Map.m_eTool == GRAY_EMWTool.PAN && m_fHold < 0.52;
-					m_Map.Touch(pos, m_fHold >= 0.52);
+					m_Map.Touch(pos, held, m_Home.Layout.HoldAction);
 					if (ordinary && m_Map.m_eSheet == GRAY_EMWSheet.NONE)
 					{
 						m_vLastTap = pos;
@@ -580,7 +782,7 @@ class GRAY_MWSession
 				break;
 			default:
 				if (m_eApp == GRAY_EMWApp.TAK)
-					m_Map.Choose(action, value);
+					m_Map.Choose(action, value, held);
 				break;
 		}
 	}
@@ -625,10 +827,14 @@ class GRAY_MWSession
 				m_Home.End(true);
 			if (m_Pressed.m_bRow || m_Pressed.m_eAction == GRAY_EMWAction.SCROLL)
 				m_Scroll.Cancel();
+			if (m_Pressed.m_eAction == GRAY_EMWAction.RANGE_END && m_Map.m_aMeasure.IsIndexValid(m_Pressed.m_iValue))
+				m_Map.m_aMeasure[m_Pressed.m_iValue] = m_vRangeStart;
 			RestoreLevel();
 		}
 		if (m_Pressed && m_bDrag && m_Pressed.m_eAction == GRAY_EMWAction.MAP)
 		{
+			if (m_Map.Sketching() && m_iDraftStart < m_Map.m_aDraft.Count())
+				m_Map.m_aDraft.Resize(m_iDraftStart);
 			m_Map.m_vCenter = m_vPan;
 			m_Map.m_bFollow = m_bFollow;
 		}
@@ -711,14 +917,14 @@ class GRAY_MWSession
 				m_Home.Go(m_Home.Page - delta);
 				m_bRedraw = true;
 			}
-			else if (m_Scroll.m_eList && m_Scroll.m_fLimit && !m_bShade && !m_Pressed && m_Orientation.View.InApp(pos))
-			{
-				m_Scroll.Set(m_Scroll.m_fOffset - delta * 132);
-				m_bRedraw = true;
-			}
 			else if (hit && hit.m_eAction == GRAY_EMWAction.MAP)
 			{
 				m_Map.Zoom(delta, pos);
+				m_bRedraw = true;
+			}
+			else if (m_Scroll.m_eList && m_Scroll.m_fLimit && !m_bShade && !m_Pressed && m_Orientation.View.InApp(pos))
+			{
+				m_Scroll.Set(m_Scroll.m_fOffset - delta * 132);
 				m_bRedraw = true;
 			}
 			return;
@@ -726,6 +932,11 @@ class GRAY_MWSession
 		if (phase == GRAY_EPanelEvent.PRESS)
 		{
 			CancelTouch();
+			if (m_fNavigation > 0 && pos[1] < m_Orientation.View.Bottom())
+			{
+				m_fNavigation = 0;
+				m_bRedraw = true;
+			}
 			if (!hit)
 				return;
 			m_fToast = 0;
@@ -734,6 +945,9 @@ class GRAY_MWSession
 			m_fHold = 0;
 			m_vPan = m_Map.m_vCenter;
 			m_vLastPan = vector.Zero;
+			m_iDraftStart = m_Map.m_aDraft.Count();
+			if (hit.m_eAction == GRAY_EMWAction.RANGE_END && m_Map.m_aMeasure.IsIndexValid(hit.m_iValue))
+				m_vRangeStart = m_Map.m_aMeasure[hit.m_iValue];
 			m_bFollow = m_Map.m_bFollow;
 			m_bHorizontal = false;
 			if (hit.m_eAction == GRAY_EMWAction.APP_TOUCH && m_Apps.Current)
@@ -755,7 +969,7 @@ class GRAY_MWSession
 
 		vector motion = pos - m_vFirst;
 		GRAY_EMWAction action = m_Pressed.m_eAction;
-		if (motion.LengthSq() > 1225 || (action == GRAY_EMWAction.MAP && motion.LengthSq() > 25))
+		if (motion.LengthSq() > 1225 || ((action == GRAY_EMWAction.MAP || action == GRAY_EMWAction.RANGE_END) && motion.LengthSq() > 25))
 			m_bDrag = true;
 		int value = m_Pressed.m_iValue;
 		if (action == GRAY_EMWAction.APP_TOUCH)
@@ -822,9 +1036,22 @@ class GRAY_MWSession
 		{
 			if (action == GRAY_EMWAction.MAP)
 			{
-				m_Map.Pan(m_Map.m_vCenter, motion - m_vLastPan);
+				if (m_Map.Sketching())
+				{
+					if (m_vLastPan == vector.Zero)
+						m_Map.TracePoint(m_vFirst);
+					m_Map.TracePoint(pos);
+				}
+				else
+					m_Map.Pan(m_Map.m_vCenter, motion - m_vLastPan);
 				m_vLastPan = motion;
 				m_fDouble = 0;
+			}
+			else if (action == GRAY_EMWAction.RANGE_END && m_Map.m_aMeasure.Count() == 2 && m_Map.m_aMeasure.IsIndexValid(value))
+			{
+				vector location = m_Map.Ground(pos);
+				if (m_Map.InBounds(location) && vector.DistanceXZ(location, m_Map.m_aMeasure[1 - value]) > 0.05)
+					m_Map.m_aMeasure[value] = location;
 			}
 			else if (action == GRAY_EMWAction.UNLOCK)
 				m_fSwipe = Math.Clamp(-motion[1], 0, 350);
@@ -834,14 +1061,29 @@ class GRAY_MWSession
 			return;
 
 		bool same = hit && hit.m_eAction == action && hit.m_iValue == value && m_Pressed.Contains(pos);
-		bool tap = same && (!m_bDrag || (action != GRAY_EMWAction.MAP && motion.LengthSq() < 8100));
+		bool tap = same && (!m_bDrag || (!m_Pressed.m_bRow && action != GRAY_EMWAction.MAP && motion.LengthSq() < 8100));
 		// A brief release just across a boundary belongs to the key pressed.
 		if (!tap && !m_bDrag && action != GRAY_EMWAction.MAP && motion.LengthSq() < 324)
 			tap = true;
 		m_Pressed = null;
 		m_bRedraw = true;
 		m_fSwipe = 0;
-		if (slider)
+		if (action == GRAY_EMWAction.NAV_BAR)
+		{
+			// A pan crossing this strip stays with the app that captured it.
+			if (motion[1] < -38 && -motion[1] > Math.AbsFloat(motion[0]))
+				m_fNavigation = 3.5;
+			else if (tap && !m_bDrag && m_fNavigation <= 0)
+				m_fNavigation = 3.5;
+			else
+				m_fNavigation = 0;
+			m_bDrag = false;
+			return;
+		}
+		m_fNavigation = 0;
+		if (action == GRAY_EMWAction.MAP && m_bDrag && m_Map.m_eTool == GRAY_EMWTool.LASSO)
+			m_Map.FinishLasso();
+		else if (slider)
 			Feedback();
 		else if (action == GRAY_EMWAction.TAK && value == GRAY_EMWTakCommand.NOTIFICATION && motion[1] < -90 && !m_bShade)
 			m_Tak.Banner = 0;

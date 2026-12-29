@@ -4,7 +4,7 @@ This is the reference survey for the [in-game phone](MILKY-WAY-ATAK.md). A menu 
 
 ## Capture setup
 
-The reference is [ATAK-CIV 5.5.1.8](https://github.com/TAK-Product-Center/atak-civ/releases/tag/5.5.1.8), revision 7f381e4d, Android 14, 420 dpi, 2160 × 1080 landscape or 1080 × 2160 portrait. Four visible Android Virtual Devices isolated the map and toolbar, two groups of Tools, and settings. The SDK viewport captures and Android view trees live outside the addon. The 34 action definitions in the distribution do not correspond one for one to the 29 default drawer entries. Several actions live on the toolbar.
+The reference is [ATAK-CIV 5.5.1.8](https://github.com/TAK-Product-Center/atak-civ/releases/tag/5.5.1.8), revision 7f381e4d, Android 14, 420 dpi, 2160 × 1080 landscape or 1080 × 2160 portrait. Four visible Android Virtual Devices isolated the map and toolbar, two groups of Tools, and settings. The SDK viewport captures and Android view trees live outside the addon. The offline survey includes 583 frames with 10,187 recorded view entries across frames. A repeated view is counted each time it appears. The 34 action definitions in the distribution do not correspond one for one to the 29 default drawer entries. Several actions live on the toolbar.
 
 ## Map proportions
 
@@ -75,7 +75,25 @@ On Android 14, emulator 5560, the follow-up exercised all seven upper-right cont
 | Tools → CASEVAC | Entered point placement. Holding empty map space opened MGRS, DD, DM, DMS, UTM and ADDR tabs. Cancelled before placement or submission. |
 | Tools → Import | After scrolling, tapping Import showed Local SD, Gallery, KML Link, HTTP URL and Choose App. Cancelled without selecting a source. |
 
-The catalog now records tap outcomes for 27 of 29 default Tools entries. **Digital Pointer** and **Quick Pic** still need direct verification. This count covers entry behavior only. Nested actions, long presses and portrait behavior need separate checks.
+All **29 default Tools entries** have an observed first action in the Android reference. Digital Pointer supported a movable crosshair and a fixed location. A Quick Pic tap resumed Android’s camera capture activity. The test stopped there without viewing the camera, taking a photo or granting permissions. The count measures entry behavior. Deeper menus, long presses and portrait behavior have separate evidence.
+
+## Follow-up observations
+
+| Area | What the emulator showed |
+|---|---|
+| GeoChat | RGR staged “Roger” without sending it. Cycling DFLT1, DFLT2, ASLT1, ASLT2, RECON1, RECON2, JM1 and JM2 exposed 31 phrases and a dim last slot. Its tap left the composer unchanged. |
+| Manual route | Taps added vertices. A hold added a checkpoint. End opened a details panel with the start, VDO, total distance, leg lengths and remarks. Automatic planning was disabled on the lab device. The GO tap did not establish a visible change in the captured route, so advancement and arrival thresholds remain unverified. |
+| Maps and drawings | Favs took a name and restored the saved center and zoom. Selecting the saved circle exposed its name, position, elevation and area. The boundary dialog offered Entry, monitoring and tracking controls. The test backed out before applying a fence. |
+| Range and Quick Nav | Two locations defined a range and bearing line. Circle took a center and an edge. The Dynamic line offered endpoint movement. The Bullseye test rejected a very small radius. No minimum distance was established. Quick Nav placed a single destination with range and bearing. Back preserved the destination. |
+| Selection | A lasso drag opened Select Items. Item checkboxes led to choices for export, deletion or sending. The test canceled before applying any action. |
+| Clear Content | A warning contained two independent locks, a map and imagery option and Select Items. Back from item selection showed Overlay Manager. Neither lock was set. |
+| Data Packages | The empty view had new package, changes, multiselect, search and filter actions. No external source, export or deletion was used. |
+| CASEVAC and GoTo | CASEVAC enabled placement. Holding the map opened the coordinate form. GoTo also offered a point symbol. The game uses the terrain’s own grid. |
+| Map controls | Plus and minus changed the scale by roughly a factor of two. Holding the compass exposed 3D. A highlighted button alone did not establish the resulting projection. Holding empty map space hid the controls. The player arrow opened a radial menu. Tapping the cyan readout alone did not give a clear response. |
+| Unit display | Feet, MSL, MPH, numeric heading and degrees were selected. Speed also offered km/h, knots and m/s. Bearing offered mils and heading offered cardinal directions. |
+| Touch preferences | The selected long press action was Toggle the Toolbar. The alternatives were Drop a Point, Place RedX and Do Nothing. The lab dialog was canceled. |
+
+The [phone guide](MILKY-WAY-ATAK.md) describes the features available in Reforger. This survey describes the Android reference only.
 
 ## Verification boundaries
 

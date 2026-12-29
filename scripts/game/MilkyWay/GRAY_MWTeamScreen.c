@@ -1,5 +1,5 @@
 //! Contact picking, track history and team alerts on the ATAK display.
-class GRAY_MWTeamScreen : GRAY_MWChart
+class GRAY_MWTeamScreen : GRAY_MWDrawer
 {
 	protected GRAY_MWComms m_Talk;
 
@@ -99,62 +99,42 @@ class GRAY_MWTeamScreen : GRAY_MWChart
 	{
 		array<GRAY_MWContact> list = {};
 		m_Talk.Contacts(list, false);
-		float top = 329;
-		float shift = BeginList(GRAY_EMWList.MULTI, top, top + 25 + list.Count() * 134, 1310);
+		float top = Rows(GRAY_EMWList.MULTI, m_fHead + 82, list.Count() * 134, 95);
 		foreach (int i, GRAY_MWContact peer : list)
-			Person(peer, top + 77 + 134 * i - shift, true);
+			Person(peer, top + 67 + 134 * i, true);
 		if (list.IsEmpty())
-			Center("No matching contacts", 360, 708, 40, DIM);
-		EndList();
-		Box(0, 210, 720, 119, INK);
-		Top("Select contacts");
-		Label("SELECTED    " + m_Talk.Members.Count(), 44, 271, 33, CYAN, true);
-		Column(0, 1310, 1458, 500, 678);
-		Box(0, 1310, 720, 148, PANEL);
-		TakButton(GRAY_EMWTakCommand.STAR_ALL, "Favorite", 24, 1337, 228, true);
-		TakButton(GRAY_EMWTakCommand.HIDE_ALL, "Hide", 269, 1337, 197);
-		TakButton(GRAY_EMWTakCommand.SHOW_ALL, "Show", 482, 1337, 213);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void Nearby()
-	{
-		float shift = BeginList(GRAY_EMWList.NEARBY, 210, 246 + 142 * m_Talk.Nearby.Count());
-		foreach (int i, int id : m_Talk.Nearby)
+			Center("No matching contacts", 360, top + 89, 34, DIM);
+		EndRows();
+		string heading = "Select Contacts";
+		if (m_Talk.FavoriteMode > 0)
+			heading = "Add Favorites";
+		if (m_Talk.FavoriteMode < 0)
+			heading = "Remove Favorites";
+		Heading(heading, 603, true);
+		Box(0, m_fHead, 720, 82, HEADER);
+		Label("Selected   " + m_Talk.Members.Count(), 28, m_fHead + 41, 33, WHITE);
+		string all = "Select All";
+		if (!m_Talk.Members.IsEmpty())
+			all = "Deselect All";
+		if (!list.IsEmpty())
+			Cell(GRAY_EMWAction.TAK, all, 442, m_fHead, 278, GRAY_EMWTakCommand.SELECT_PEERS);
+		float bottom = m_fPaneEnd - 94;
+		Box(0, bottom, 720, 94, HEADER);
+		if (m_Talk.FavoriteMode)
 		{
-			float y = 304 + i * 142 - shift;
-			if (!InList(y))
-				continue;
-			string title = m_OS.m_sName;
-			string detail = "Self marker";
-			if (id == -1)
-				Arrow(74, y, 0, 33, BLUE);
-			else if (id < -1)
+			Cell(GRAY_EMWAction.BACK, "Cancel", 5, bottom + 5, 350);
+			if (!m_Talk.Members.IsEmpty())
 			{
-				GRAY_MWContact peer = m_Talk.Peers.Get(-id - 1);
-				if (!peer)
-					continue;
-				title = peer.Name;
-				detail = GRAY_MWTak.TeamName(peer.Style & 15) + " team";
-				Dot(74, y, 28, peer.Tint(GRAY_MWTak.Now()));
+				if (m_Talk.FavoriteMode > 0)
+					Cell(GRAY_EMWAction.TAK, "Add", 360, bottom + 5, 355, GRAY_EMWTakCommand.STAR_ALL);
+				else
+					Cell(GRAY_EMWAction.TAK, "Remove", 360, bottom + 5, 355, GRAY_EMWTakCommand.UNSTAR_ALL);
 			}
-			else
-			{
-				if (!m_OS.m_Map.m_aPoints.IsIndexValid(id - 1))
-					continue;
-				GRAY_MWPoint mark = m_OS.m_Map.m_aPoints[id - 1];
-				title = mark.m_sName;
-				detail = "Map point";
-				PointIcon(74, y, mark.m_iKind, 28);
-			}
-			Label(title, 143, y - 22, 41, WHITE, true, 0, 461);
-			Label(detail, 143, y + 29, 32, DIM);
-			Stroke({616, y - 15, 631, y, 616, y + 15}, 5, DIM);
-			Box(137, y + 69, 508, 2, LINE);
-			Zone(GRAY_EMWAction.NEARBY, 12, y - 67, 660, 134, id);
+			return;
 		}
-		EndList();
-		Top("Map items");
+		Cell(GRAY_EMWAction.TAK, "Favorite", 4, bottom + 5, 254, GRAY_EMWTakCommand.STAR_ALL);
+		Cell(GRAY_EMWAction.TAK, "Hide", 261, bottom + 5, 219, GRAY_EMWTakCommand.HIDE_ALL);
+		Cell(GRAY_EMWAction.TAK, "Show", 483, bottom + 5, 232, GRAY_EMWTakCommand.SHOW_ALL);
 	}
 
 	//------------------------------------------------------------------------------------------------

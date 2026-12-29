@@ -268,24 +268,27 @@ class GRAY_MWAtlas
 			return !guiding || y > 196 || x < 320;
 		}
 
-		if (y < 208)
+		// Data, scale and navigation sit on the exposed map, even with a drawer.
+		if (x + 116 > chart.m_fRight || y + 28 > chart.m_fBottom)
+			return false;
+		if (x < 201 && y < view.Top() + 458)
 			return false;
 		if (chart.m_eSheet == GRAY_EMWSheet.RADIAL)
-			return vector.Distance(p, chart.Origin()) >= 385;
-		if (view.Landscape())
+			return vector.Distance(p, chart.Origin()) >= 339;
+		if (chart.m_bToolbar)
 		{
-			if (chart.m_eSheet != GRAY_EMWSheet.NONE)
-				return y > 356 && x > 184 && x < 620;
-			if (chart.m_eTool == GRAY_EMWTool.ROUTE && chart.m_aDraft.Count() >= 2 && y > 555)
-				return x < 232 || x > 1208;
-			if (x < 276 || x > 1210 || (x > 890 && y > 506) || (x < 416 && y > 570))
+			if (y < view.Top() + 111 && x > view.Right() - 771)
 				return false;
-			return !guiding || y > 338 || x < 325 || x > 1137;
+			if (x > chart.m_fRight - 413 && y > chart.m_fBottom - 176)
+				return false;
+			if (x < view.Left() + 486 && y > chart.m_fBottom - 68)
+				return false;
+			if (guiding && x < view.Left() + 480 && y > chart.m_fBottom - 177)
+				return false;
 		}
-
-		if (y > 1254 || (x < 248 && y < 815) || (x > 475 && y < 706))
+		if (!chart.m_fPaneWidth && (chart.m_eTool != GRAY_EMWTool.PAN || chart.m_bRedActive) && y < view.Top() + 197 && x > view.Right() - 630)
 			return false;
-		return !guiding || y > 338;
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -345,7 +348,10 @@ class GRAY_MWAtlas
 		chart.m_bRaster = m_Image != null;
 		// Stock map textures end at the authored world boundary. Continue the
 		// water outside their footprint without repeating the edge texels.
-		canvas.Box(0, 0, chart.m_iWidth, chart.m_iHeight, 0xFF73B9B3);
+		int water = 0xFF73B9B3;
+		if (m_Image && chart.Visible(GRAY_MWMap.L_RASTER))
+			water = 0xFF61B9B5;
+		canvas.Box(0, 0, chart.m_iWidth, chart.m_iHeight, water);
 		if (m_Image && chart.Visible(GRAY_MWMap.L_RASTER))
 			Satellite(canvas, chart);
 		else

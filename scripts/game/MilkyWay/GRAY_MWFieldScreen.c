@@ -1,320 +1,368 @@
-class GRAY_MWFieldScreen : GRAY_MWCommsScreen
+class GRAY_MWFieldScreen : GRAY_MWPreferences
 {
-	//------------------------------------------------------------------------------------------------
-	protected void SheetBase(float y)
-	{
-		if (m_View.Landscape())
-		{
-			Box(0, 0, 1440, 720, 0x7C030910);
-			m_aAreas.Clear();
-			Zone(GRAY_EMWAction.BACK, 0, 0, 1560, 720);
-			Box(748, 64, 692, 656, INK);
-			Zone(GRAY_EMWAction.NONE, 748, 64, 692, 656);
-			Toolbar(m_OS.m_Map);
-			Column(0, y, y + 159, 182, 330);
-			return;
-		}
-		Box(0, 0, 720, 1560, 0x5A030910);
-		m_aAreas.Clear();
-		Zone(GRAY_EMWAction.BACK, 0, 0, 720, 1560);
-		Toolbar(m_OS.m_Map);
-		Box(0, y, 720, 1560 - y, 0xFF121B24, 33);
-		Zone(GRAY_EMWAction.NONE, 0, y, 720, 1560 - y);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void SheetHeading(string title, float y)
-	{
-		Box(0, y, 720, 159, 0xFF121B24, 33);
-		Box(273, y + 18, 174, 7, LINE, 4);
-		Label(title, 43, y + 91, 47, WHITE, true, 0, 505);
-		Bar(614, y + 72, 650, y + 108, 5, DIM);
-		Bar(650, y + 72, 614, y + 108, 5, DIM);
-		Zone(GRAY_EMWAction.BACK, 566, y + 32, 139, 116);
-		Box(44, y + 157, 632, 2, LINE);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void Sheet(string title, float y)
-	{
-		SheetBase(y);
-		SheetHeading(title, y);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void Tools()
-	{
-		SheetBase(230);
-		array<string> names = {"Point dropper", "Quick mark", "Range & bearing", "Routes", "Map layers", "Overlay manager", "Self marker", "Center on self", "Compass", "Notes", "Contacts", "Messages", "My profile", "Track history", "Alert", "Blue Force Tracker", "Radio Controls"};
-		float shift = BeginList(GRAY_EMWList.TOOLS, 389, 427 + 140 * names.Count());
-		array<int> action = {GRAY_EMWAction.PIN, GRAY_EMWAction.QUICK, GRAY_EMWAction.RANGE, GRAY_EMWAction.ROUTE, GRAY_EMWAction.LAYERS, GRAY_EMWAction.OBJECTS, GRAY_EMWAction.SELF, GRAY_EMWAction.CENTER, GRAY_EMWAction.LAUNCH, GRAY_EMWAction.LAUNCH, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK};
-		array<int> indices = {3, 2, 1, 4, 5, 6};
-		foreach (int i, string title : names)
-		{
-			float y = 477 + 140 * i - shift;
-			if (!InList(y))
-				continue;
-			int value;
-			if (i < 6)
-				ToolIcon(indices[i], 81, y);
-			else if (i == 6)
-				Arrow(81, y, 0, 30, CYAN);
-			else if (i == 7)
-				Crosshair(81, y, 35, WHITE);
-			else if (i == 8)
-			{
-				value = GRAY_EMWApp.COMPASS;
-				Dot(81, y, 28, WHITE, 4);
-				Arrow(81, y, 23, 19, RED);
-			}
-			else if (i == 10)
-			{
-				PeopleIcon(82, y, WHITE);
-				value = GRAY_EMWTakCommand.CONTACTS;
-			}
-			else if (i == 11)
-			{
-				ChatIcon(82, y, WHITE);
-				value = GRAY_EMWTakCommand.CHATS;
-			}
-			else if (i == 12)
-			{
-				Dot(82, y, 28, GRAY_MWTak.TeamTint(m_OS.m_Tak.Team));
-				value = GRAY_EMWTakCommand.PROFILE;
-			}
-			else if (i == 13)
-			{
-				TrackIcon(82, y, WHITE);
-				value = GRAY_EMWTakCommand.TRAILS;
-			}
-			else if (i == 15)
-			{
-				FriendIcon(82, y, BLUE);
-				value = GRAY_EMWTakCommand.BFT;
-			}
-			else if (i == 16)
-			{
-				Mast(82, y, WHITE);
-				value = GRAY_EMWTakCommand.RADIO;
-			}
-			else if (i == 14)
-			{
-				AlertIcon(82, y, RED);
-				value = GRAY_EMWTakCommand.ALERTS;
-			}
-			else
-			{
-				value = GRAY_EMWApp.NOTES;
-				Box(59, y - 28, 44, 56, WHITE, 5);
-				for (int l; l < 3; l++)
-					Box(67, y - 16 + 12 * l, 28, 4, INK);
-			}
-			Label(title, 158, y, 40);
-			Stroke({625, y - 14, 641, y, 625, y + 14}, 4, DIM);
-			Box(153, y + 67, 511, 2, LINE);
-			Zone(action[i], 0, y - 70, 720, 140, value);
-		}
-		EndList();
-		SheetHeading("Tools", 230);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void Types()
-	{
-		Sheet("Point dropper", 592);
-		Column(1, 764, 1416);
-		array<string> names = {"Friendly", "Neutral", "Hostile", "Unknown"};
-		foreach (int i, string title : names)
-		{
-			float y = 842 + i * 157;
-			PointIcon(110, y, i, 34);
-			Label(title, 200, y, 43);
-			Box(194, y + 76, 462, 2, LINE);
-			Zone(GRAY_EMWAction.KIND, 20, y - 74, 680, 148, i);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void Layers(GRAY_MWMap chart)
-	{
-		SheetBase(403);
-		float shift = BeginList(GRAY_EMWList.LAYERS, 562, 1730);
-		array<string> names = {"Satellite imagery", "Grid", "Place names", "Roads", "Points", "Route", "Range & bearing", "Blue Force Tracking"};
-		foreach (int i, string title : names)
-		{
-			float y = 641 + 143 * i - shift;
-			if (!InList(y))
-				continue;
-			if (i == GRAY_MWMap.L_RASTER && !chart.m_bRaster)
-			{
-				Label("Terrain relief", 46, y, 40);
-				Label("Local", 656, y, 34, DIM, false, 1);
-			}
-			else
-				Row(GRAY_EMWAction.LAYER, title, y, i, "", chart.Visible(i));
-		}
-		EndList();
-		SheetHeading("Map layers", 403);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void List(GRAY_MWMap chart)
-	{
-		SheetBase(171);
-		float shift = BeginList(GRAY_EMWList.POINTS, 330, 745 + chart.m_aPoints.Count() * 126) - 55;
-		if (InList(352 - shift))
-		{
-			if (chart.m_aRoute.IsEmpty())
-				Row(GRAY_EMWAction.ROUTE, "New route", 352 - shift);
-			else
-			{
-				Button(GRAY_EMWAction.TARGET, "Navigate", 35, 308 - shift, 218);
-				TakButton(GRAY_EMWTakCommand.SHARE_ROUTE, "Send", 269, 308 - shift, 183);
-				Button(GRAY_EMWAction.CLEAR, "Clear", 474, 308 - shift, 192, GRAY_MWMap.L_ROUTE, false, RED);
-			}
-		}
-		if (InList(479 - shift))
-		{
-			if (chart.m_aMeasure.IsEmpty())
-				Row(GRAY_EMWAction.RANGE, "Range & bearing", 479 - shift);
-			else
-			{
-				Label("Range   " + GRAY_MWMap.Distance(GRAY_MWMap.Length(chart.m_aMeasure)), 46, 479 - shift, 34);
-				Button(GRAY_EMWAction.CLEAR, "Clear", 474, 435 - shift, 192, GRAY_MWMap.L_RANGE, false, RED);
-			}
-		}
-		if (InList(604 - shift))
-			Label("POINTS    " + chart.m_aPoints.Count(), 46, 604 - shift, 32, DIM, true);
-		if (chart.m_aPoints.IsEmpty())
-			Button(GRAY_EMWAction.PIN, "Drop point", 187, 794, 346, 0, true);
-
-		foreach (int i, GRAY_MWPoint point : chart.m_aPoints)
-		{
-			float y = 720 + 126 * i - shift;
-			if (!InList(y))
-				continue;
-			PointIcon(80, y, point.m_iKind, 24);
-			Label(point.m_sName, 142, y - 20, 38, WHITE, true, 0, 450);
-			Label(GRAY_MWMap.Grid(point.m_vPosition), 142, y + 26, 32, DIM);
-			Stroke({632, y - 13, 645, y, 632, y + 13}, 4, DIM);
-			Box(142, y + 61, 521, 2, LINE);
-			Zone(GRAY_EMWAction.SELECT, 0, y - 63, 720, 126, i);
-		}
-		EndList();
-		SheetHeading("Overlay manager", 171);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected void Radial(GRAY_MWMap chart)
 	{
+		bool own = chart.m_eSheet == GRAY_EMWSheet.SELF_RING;
+		if (m_View.Mounted() || (!own && !chart.m_Selected))
+			return;
 		m_aAreas.Clear();
 		Zone(GRAY_EMWAction.BACK, 0, 0, m_View.Width(), m_View.Height());
+		vector center = chart.Origin();
+		float scale = 0.95;
 		if (m_View.Landscape())
+			scale = 0.78;
+		Place(center[0], center[1], scale);
+		for (int arc; arc < 64; arc++)
 		{
-			vector pos = chart.Origin();
-			Place(pos[0] - 306, pos[1] - 667.25, 0.85);
+			float a = arc * 5.625 * Math.DEG2RAD;
+			float b = (arc + 1) * 5.625 * Math.DEG2RAD;
+			float u = Math.Sin(a);
+			float v = Math.Cos(a);
+			float p = Math.Sin(b);
+			float q = Math.Cos(b);
+			Fill({u * 105, -v * 105, u * 223, -v * 223, p * 223, -q * 223, p * 105, -q * 105}, 0xEB100E0C);
 		}
+		array<int> actions = {GRAY_EMWAction.RENAME, GRAY_EMWAction.SYMBOL, GRAY_EMWAction.NAVIGATE, GRAY_EMWAction.DETAILS, GRAY_EMWAction.REMOVE, GRAY_EMWAction.TAK, GRAY_EMWAction.MOVE, GRAY_EMWAction.MEASURE_POINT};
+		if (own)
+		{
+			actions[0] = GRAY_EMWAction.CALLSIGN;
+			actions[1] = GRAY_EMWAction.TAK;
+			actions[2] = GRAY_EMWAction.FIX_MODE;
+			actions[3] = GRAY_EMWAction.SELF;
+			actions[4] = GRAY_EMWAction.TAK;
+			actions[6] = GRAY_EMWAction.QUICK_NAV;
+			actions[7] = GRAY_EMWAction.RANGE;
+		}
+		foreach (int i, int action : actions)
+		{
+			float angle = i * 45 * Math.DEG2RAD;
+			float x = Math.Sin(angle) * 163;
+			float y = -Math.Cos(angle) * 163;
+			int value;
+			switch (i)
+			{
+				case 0: Pencil(x, y); break;
+				case 1:
+					GearIcon(x, y);
+					if (own)
+						value = GRAY_EMWTakCommand.PROFILE;
+					break;
+				case 2:
+					if (own && !chart.m_bTrackUp)
+						value = 1;
+					Dot(x, y, 30, SAND, 3);
+					Arrow(x, y, 30, 24, SAND);
+					break;
+				case 3:
+					ToolIcon(6, x, y, SAND);
+					break;
+				case 4:
+					if (own)
+					{
+						TrackIcon(x, y, SAND);
+						value = GRAY_EMWTakCommand.TRAILS;
+					}
+					else
+						Bin(x, y);
+					break;
+				case 5:
+					Stroke({x - 29, y - 3, x + 26, y - 23, x + 8, y + 27, x - 2, y + 4}, 4, SAND, true);
+					Bar(x - 2, y + 4, x + 26, y - 23, 4, SAND);
+					value = GRAY_EMWTakCommand.SHARE_POINT;
+					if (own)
+						value = GRAY_EMWTakCommand.MY_POSITION;
+					break;
+				case 6:
+					if (own)
+					{
+						Crosshair(x, y, 29, SAND);
+						break;
+					}
+					for (int j; j < 4; j++)
+					{
+						float dx = Math.Sin(j * 90 * Math.DEG2RAD);
+						float dy = Math.Cos(j * 90 * Math.DEG2RAD);
+						Bar(x, y, x + dx * 25, y + dy * 25, 4, SAND);
+						Stroke({x + dx * 14 - dy * 10, y + dy * 14 + dx * 10, x + dx * 25, y + dy * 25, x + dx * 14 + dy * 10, y + dy * 14 - dx * 10}, 4, SAND);
+					}
+					break;
+				case 7:
+					if (own)
+						value = 1;
+					Bar(x - 21, y + 21, x + 21, y - 21, 4, SAND);
+					Dot(x - 21, y + 21, 7, SAND);
+					Dot(x + 21, y - 21, 7, SAND);
+					break;
+			}
+			Zone(action, x - 46, y - 46, 92, 92, value);
+			m_aAreas[m_aAreas.Count() - 1].m_iSector = i;
+		}
+		string title = m_OS.m_sName;
+		vector pos = chart.m_vFix;
+		if (own)
+			Zone(GRAY_EMWAction.SELF, -103, -103, 206, 206, -1);
 		else
-			Toolbar(m_OS.m_Map);
-		Dot(360, 785, 260, 0xFC071019);
-		Dot(360, 785, 252, 0xBCF8FAFB, 3);
-		Dot(360, 785, 105, 0xFF111B23);
-		Dot(360, 785, 106, DIM, 3);
-		for (int i; i < 4; i++)
 		{
-			float a = (45 + i * 90) * Math.DEG2RAD;
-			float u = Math.Cos(a);
-			float v = Math.Sin(a);
-			Bar(360 + u * 107, 785 + v * 107, 360 + u * 252, 785 + v * 252, 3, DIM);
+			title = chart.m_Selected.m_sName;
+			pos = chart.m_Selected.m_vPosition;
+			PointIcon(0, 0, chart.m_Selected.m_iKind, 26);
+			Box(-96, -76, 192, 35, 0xDC000000, 4);
+			Center(title, 0, -59, 28, WHITE, false, 178);
+			Zone(GRAY_EMWAction.DETAILS, -103, -103, 206, 206, -1);
 		}
-		PointIcon(360, 783, chart.m_Selected.m_iKind, 29);
-		Center("Details", 360, 609, 36, WHITE, true);
-		Center("Move", 182, 785, 35, WHITE, true);
-		Center("Go to", 537, 785, 35, CYAN, true);
-		Center("Delete", 360, 953, 35, RED, true);
-		int start = m_aAreas.Count();
-		Zone(GRAY_EMWAction.DETAILS, 266, 561, 188, 96);
-		Zone(GRAY_EMWAction.MOVE, 112, 732, 140, 106);
-		Zone(GRAY_EMWAction.NAVIGATE, 467, 732, 140, 106);
-		Zone(GRAY_EMWAction.REMOVE, 266, 905, 188, 96);
-		for (int index = start; index < m_aAreas.Count(); index++)
-			m_aAreas[index].m_bSector = true;
-		Box(134, 417, 452, 86, 0xF10D171F, 23);
-		Center(chart.m_Selected.m_sName, 360, 460, 40, WHITE, true, 423);
-		Zone(GRAY_EMWAction.DETAILS, 134, 417, 452, 86);
-		Zone(GRAY_EMWAction.DETAILS, 257, 682, 206, 206, -1);
+		Place();
+		float left = chart.m_fRight - 287;
+		Box(left, 163, 282, 110, 0xCA000000, 9);
+		Label(title, left + 10, 183, 27, WHITE, true, 0, 264);
+		Label(GRAY_MWMap.Grid(pos), left + 10, 219, 26);
+		Label(m_OS.m_Home.Layout.Altitude(pos[1]), left + 10, 252, 26);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Detail(GRAY_MWMap chart)
 	{
 		GRAY_MWPoint point = chart.m_Selected;
-		Sheet(point.m_sName, 554);
-		Column(0, 718, 1025, 334, 642);
-		if (m_View.Landscape())
-			Box(0, 718, 720, 307, PANEL, 22);
-		PointIcon(92, 823, point.m_iKind, 29);
-		Label(GRAY_MWMap.Grid(point.m_vPosition), 162, 797, 42, CYAN, true);
-		Label(Math.Round(point.m_vPosition[1]).ToString() + " m  MSL", 162, 852, 35, DIM);
+		vector pos = point.m_vPosition;
+		float y = Rows(GRAY_EMWList.DETAIL, 211, 527, 97);
+		Label("From You", 12, y + 18, 25, ACTIVE);
+		Box(0, y + 39, 720, 144, HEADER);
 		if (chart.m_bLocated)
 		{
-			string range = GRAY_MWMap.Distance(vector.DistanceXZ(chart.m_vFix, point.m_vPosition));
-			Label(range + "   " + GRAY_MWMap.Degrees(GRAY_MWMap.Bearing(chart.m_vFix, point.m_vPosition)), 162, 918, 38, WHITE);
+			float range = vector.DistanceXZ(chart.m_vFix, pos);
+			float bearing = GRAY_MWMap.Bearing(chart.m_vFix, pos);
+			Label("R", 23, y + 74, 25, ACTIVE);
+			Center(GRAY_MWMap.Distance(range), 170, y + 74, 30, WHITE, false, 198);
+			Center(Math.Round(range * 3.28084).ToString() + " ft", 369, y + 74, 30, WHITE, false, 191);
+			Center((range / 1852).ToString(0, 2) + " NM", 573, y + 74, 30, WHITE, false, 193);
+			Box(0, y + 108, 720, 2, RULE);
+			Label("B", 23, y + 144, 25, ACTIVE);
+			Center(m_OS.m_Home.Layout.Direction(bearing), 219, y + 144, 32);
+			Center(Math.Round(bearing * 6400 / 360).ToString() + " mils", 501, y + 144, 32);
 		}
-
-		Column(1, 865, 1519);
-		Row(GRAY_EMWAction.RENAME, "Rename", 1040);
-		Row(GRAY_EMWAction.MOVE, "Move", 1164);
-		Button(GRAY_EMWAction.REMOVE, "Delete", 33, 1307, 201, 0, false, RED);
-		TakButton(GRAY_EMWTakCommand.SHARE_POINT, "Send", 251, 1307, 190);
-		Button(GRAY_EMWAction.NAVIGATE, "Go to", 459, 1307, 221, 0, true);
+		else
+			Center("Location off", 360, y + 108, 32, DIM);
+		Label("Type", 12, y + 210, 26, ACTIVE);
+		string kind = "Ground";
+		if (point.m_bMedical)
+			kind = "CASEVAC";
+		Cell(GRAY_EMWAction.SYMBOL, Affiliation(point.m_iKind) + "  /  " + kind, 6, y + 231, 660);
+		Cell(GRAY_EMWAction.MOVE, "Move", 6, y + 326, 322);
+		Cell(GRAY_EMWAction.REMOVE, "Delete", 341, y + 326, 324);
+		string source = "Local";
+		if (point.m_bReceived)
+			source = "Received";
+		Label("Source", 12, y + 443, 26, ACTIVE);
+		Label(source, 17, y + 485, 34);
+		EndRows();
+		Box(0, 0, 720, 211, DARK);
+		PointIcon(48, 46, point.m_iKind, 33);
+		Label(point.m_sName, 106, 47, 38, WHITE, false, 0, 479);
+		Zone(GRAY_EMWAction.RENAME, 0, 0, 598, 88);
+		Bar(648, 27, 686, 65, 4, SAND);
+		Bar(648, 65, 686, 27, 4, SAND);
+		Zone(GRAY_EMWAction.CANCEL, 610, 0, 110, 88);
+		Label("Coordinate", 12, 103, 25, ACTIVE);
+		Box(8, 124, 592, 80, HEADER);
+		Label(GRAY_MWMap.Grid(pos), 19, 145, 32, WHITE, true);
+		Label(m_OS.m_Home.Layout.Altitude(pos[1]), 19, 182, 30, WHITE, true);
+		Crosshair(659, 164, 33, WHITE);
+		Zone(GRAY_EMWAction.CENTER_POINT, 4, 121, 712, 87);
+		Cell(GRAY_EMWAction.TAK, "Send", 0, m_fPaneEnd - 91, 240, GRAY_EMWTakCommand.SHARE_POINT);
+		Cell(GRAY_EMWAction.RENAME, "Rename", 240, m_fPaneEnd - 91, 240);
+		Cell(GRAY_EMWAction.NAVIGATE, "Go To", 480, m_fPaneEnd - 91, 240);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void SelfPanel(GRAY_MWMap chart)
+	protected void ClearContent(GRAY_MWMap chart)
 	{
-		Sheet("Self marker", 471);
-		Column(1, 646, 1051, 106, 487);
-		Row(GRAY_EMWAction.TAK, "My profile", 715, GRAY_EMWTakCommand.PROFILE, m_OS.m_Tak.Status);
-		Row(GRAY_EMWAction.CALLSIGN, "Callsign", 849, 0, m_OS.m_sName);
-		Row(GRAY_EMWAction.GPS, "Location", 978, 0, "", m_OS.m_bGPS);
-		if (!chart.m_bLocated)
+		array<string> labels = {"Markers", "Routes", "Range & Bearing", "Drawing Objects", "Saved views"};
+		float y = m_fHead;
+		if (chart.m_eSheet == GRAY_EMWSheet.ERASE_MAP)
+		{
+			Heading("Delete Items", 601, true);
+			foreach (int i, string name : labels)
+			{
+				int flag = 1 << i;
+				Cell(GRAY_EMWAction.CLEAR_GROUP, name, 13, y + 2, 694, flag, (chart.m_iClearGroups & flag) != 0, 70);
+				y += 71;
+			}
+			if (chart.m_iClearGroups)
+				Cell(GRAY_EMWAction.CLEAR_CONTENT, "Review selection", 13, m_fPaneEnd - 90, 694);
 			return;
-		Column(0, 1058, 1296, 366, 590);
-		if (m_View.Landscape())
-			Box(0, 1058, 720, 238, PANEL, 22);
-		Center(GRAY_MWMap.Grid(chart.m_vFix), 360, 1131, 52, CYAN, true);
-		Center(Math.Round(chart.m_vFix[1]).ToString() + " m  MSL     " + GRAY_MWMap.Degrees(chart.m_fHeading), 360, 1210, 39, DIM);
-		Column(1, 1294, 1412, 534, 664);
-		Button(GRAY_EMWAction.CENTER, "Center on self", 148, 1307, 424, 0, true);
+		}
+		Heading("Clear Content");
+		Label("Erase local map items", 24, y + 43, 36, RED, true);
+		string selected;
+		foreach (int k, string item : labels)
+		{
+			if (!(chart.m_iClearGroups & (1 << k)))
+				continue;
+			if (!selected.IsEmpty())
+				selected += " / ";
+			selected += item;
+		}
+		Label(selected, 24, y + 96, 27, WHITE, false, 0, 669);
+		Box(16, y + 136, 684, 2, RULE);
+		Label("Lock both switches to enable Clear", 24, y + 173, 31, SAND);
+		for (int j; j < 2; j++)
+		{
+			int toggle = 1 << j;
+			float top = y + 213 + j * 73;
+			Box(22, top, 268, 62, HEADER);
+			float left = 22;
+			string status = "OFF";
+			int bg = 0xFF414141;
+			if (chart.m_iClearLocks & toggle)
+			{
+				bg = 0xFF8B352E;
+				left += 134;
+				status = "ON";
+			}
+			Box(left, top, 134, 62, bg);
+			Center(status, left + 67, top + 31, 29);
+			Zone(GRAY_EMWAction.CLEAR_LOCK, 9, top - 4, 305, 70, toggle);
+		}
+		Cell(GRAY_EMWAction.CANCEL, "Cancel", 5, m_fPaneEnd - 90, 228);
+		Cell(GRAY_EMWAction.CLEAR_PICK, "Select Items", 234, m_fPaneEnd - 90, 278);
+		if (chart.m_iClearLocks == 3 && chart.m_iClearGroups)
+			Cell(GRAY_EMWAction.ERASE_MAP, "Clear", 512, m_fPaneEnd - 90, 205);
+		else
+			Center("Clear", 611, m_fPaneEnd - 49, 32, RULE);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Options(GRAY_MWMap chart)
+	{
+		float y = m_fHead + 23;
+		switch (chart.m_eSheet)
+		{
+			case GRAY_EMWSheet.ROUTE_TYPE:
+				Heading("Select Route Type", 603, true);
+				Center("New route", 360, y + 75, 40);
+				if (!chart.m_aRoute.IsEmpty())
+					Center("End replaces the saved route", 360, y + 156, 30, ACTIVE);
+				Cell(GRAY_EMWAction.ROUTE, "Manual Entry", 35, y + 216, 650);
+				Cell(GRAY_EMWAction.BACK, "Cancel", 35, y + 316, 650);
+				break;
+			case GRAY_EMWSheet.REMOVE_VIEW:
+				Heading("Delete favorite?");
+				if (chart.m_aViews.IsIndexValid(chart.m_iViewEdit))
+					Center(chart.m_aViews[chart.m_iViewEdit].Name, 360, y + 82, 41, WHITE, true, 618);
+				Cell(GRAY_EMWAction.BACK, "Cancel", 20, y + 198, 323);
+				Cell(GRAY_EMWAction.DELETE_VIEW, "Delete", 369, y + 198, 323);
+				break;
+			case GRAY_EMWSheet.ROUTE_REMOVE:
+				Heading("Delete route?");
+				Center(chart.m_Route.Name, 360, y + 82, 41, WHITE, true, 618);
+				Cell(GRAY_EMWAction.BACK, "Cancel", 20, y + 198, 323);
+				Cell(GRAY_EMWAction.ROUTE_REMOVE, "Delete", 369, y + 198, 323);
+				break;
+			case GRAY_EMWSheet.SELF:
+				Heading(m_OS.m_sName);
+				Cell(GRAY_EMWAction.TAK, "My profile", 15, y, 335, GRAY_EMWTakCommand.PROFILE);
+				Cell(GRAY_EMWAction.CALLSIGN, "Callsign", 365, y, 335);
+				Cell(GRAY_EMWAction.GPS, "Location", 15, y + 92, 335, 0, m_OS.m_bGPS);
+				Cell(GRAY_EMWAction.CENTER, "Center on self", 365, y + 92, 335);
+				if (chart.m_bLocated)
+				{
+					Center(GRAY_MWMap.Grid(chart.m_vFix), 360, y + 265, 46, CYAN);
+					Center(m_OS.m_Home.Layout.Altitude(chart.m_vFix[1]) + "     " + m_OS.m_Home.Layout.Direction(chart.m_fHeading, true), 360, y + 328, 34);
+				}
+				break;
+			case GRAY_EMWSheet.REMOVE:
+				Heading("Delete point?");
+				Center(chart.m_Selected.m_sName, 360, y + 82, 42, WHITE, true, 626);
+				Cell(GRAY_EMWAction.BACK, "Cancel", 20, y + 198, 323);
+				Cell(GRAY_EMWAction.CONFIRM, "Delete", 369, y + 198, 323);
+				break;
+			case GRAY_EMWSheet.EXIT:
+				Heading("Quit ATAK?");
+				Cell(GRAY_EMWAction.CANCEL, "No", 15, y + 115, 340);
+				Cell(GRAY_EMWAction.DISMISS, "Yes", 365, y + 115, 340, GRAY_EMWApp.TAK);
+				break;
+			case GRAY_EMWSheet.ORIENTATION:
+				Heading("Map orientation");
+				Cell(GRAY_EMWAction.FIX_MODE, "North Up", 20, y, 680, 0, !chart.m_bTrackUp);
+				if (chart.m_bLocated)
+					Cell(GRAY_EMWAction.FIX_MODE, "Track Up", 20, y + 96, 680, 1, chart.m_bTrackUp);
+				break;
+			case GRAY_EMWSheet.TOOLBARS:
+				Heading("Toolbars");
+				Cell(GRAY_EMWAction.TOOLBARS, "Restore tool order", 20, y, 680, 1);
+				Cell(GRAY_EMWAction.TOOLS, "Tools", 20, y + 97, 680);
+				break;
+			case GRAY_EMWSheet.BRIGHTNESS:
+				Heading("Brightness");
+				float level = m_OS.m_iBrightness * 0.1;
+				Center((m_OS.m_iBrightness * 10).ToString() + "%", 360, y + 58, 45);
+				Box(65, y + 143, 590, 12, RULE);
+				Box(65, y + 143, 590 * level, 12, CYAN);
+				Dot(65 + 590 * level, y + 149, 24, WHITE);
+				Zone(GRAY_EMWAction.LIGHT, 41, y + 91, 638, 116);
+				Cell(GRAY_EMWAction.NIGHT, "Night mode", 137, y + 245, 446, 0, m_OS.m_bNight);
+				break;
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Field()
 	{
-		if (m_OS.m_Tak.View != GRAY_EMWTakView.MAP)
+		m_Talk = m_OS.m_Tak;
+		if (!m_Talk.UsesMap())
 		{
 			Communications();
 			return;
 		}
-		Chart();
 		GRAY_MWMap chart = m_OS.m_Map;
-		switch (chart.m_eSheet)
+		if (chart.m_eSheet == GRAY_EMWSheet.PREFERENCES)
 		{
-			case GRAY_EMWSheet.TOOLS: Tools(); break;
-			case GRAY_EMWSheet.PINS: Types(); break;
-			case GRAY_EMWSheet.LAYERS: Layers(chart); break;
-			case GRAY_EMWSheet.OBJECTS: List(chart); break;
-			case GRAY_EMWSheet.RADIAL: Radial(chart); break;
-			case GRAY_EMWSheet.DETAIL: Detail(chart); break;
-			case GRAY_EMWSheet.SELF: SelfPanel(chart); break;
-			case GRAY_EMWSheet.REMOVE:
-				Sheet("Delete point?", 917);
-				Column(1, 930, 1511);
-				Center(chart.m_Selected.m_sName, 360, 1160, 46, WHITE, true, 620);
-				Button(GRAY_EMWAction.BACK, "Cancel", 39, 1290, 291);
-				Button(GRAY_EMWAction.CONFIRM, "Delete", 380, 1290, 291, 0, false, RED);
-				break;
+			Preferences(chart);
+			return;
 		}
+		Chart();
+		if (chart.Ring())
+			Radial(chart);
+		if (chart.m_fPaneWidth)
+		{
+			Pane(chart);
+			switch (m_Talk.View)
+			{
+				case GRAY_EMWTakView.CONTACTS: Contacts(); break;
+				case GRAY_EMWTakView.MULTI: MultiSelect(); break;
+				case GRAY_EMWTakView.CHATS: ChatHistory(); break;
+				case GRAY_EMWTakView.GROUPS: Groups(); break;
+				case GRAY_EMWTakView.CHAT: Conversation(); break;
+				case GRAY_EMWTakView.NEARBY: Items(chart, true); break;
+				default:
+					switch (chart.m_eSheet)
+					{
+						case GRAY_EMWSheet.TOOLS: Tools(chart); break;
+						case GRAY_EMWSheet.PINS:
+						case GRAY_EMWSheet.SYMBOL: Types(chart); break;
+						case GRAY_EMWSheet.LAYERS: Maps(chart); break;
+						case GRAY_EMWSheet.OBJECTS:
+						case GRAY_EMWSheet.FOLDERS: Overlays(chart); break;
+						case GRAY_EMWSheet.MARKERS:
+						case GRAY_EMWSheet.HISTORY: Items(chart, false); break;
+						case GRAY_EMWSheet.DETAIL: Detail(chart); break;
+						case GRAY_EMWSheet.HOUND: Hound(chart); break;
+						case GRAY_EMWSheet.FENCES:
+					case GRAY_EMWSheet.DRAWINGS: DrawingTools(chart); break;
+					case GRAY_EMWSheet.SHAPE_REMOVE:
+					case GRAY_EMWSheet.SHAPE_CARD: DrawingCard(chart); break;
+					case GRAY_EMWSheet.DELETE_SELECTION:
+					case GRAY_EMWSheet.SELECTION: LassoItems(chart); break;
+					case GRAY_EMWSheet.ROUTE_CARD: RouteCard(chart); break;
+					case GRAY_EMWSheet.ROUTES: RouteList(chart); break;
+					case GRAY_EMWSheet.PACKAGES:
+					case GRAY_EMWSheet.PACK_ITEMS: Packages(chart); break;
+					case GRAY_EMWSheet.CLEAR_CONTENT:
+					case GRAY_EMWSheet.ERASE_MAP: ClearContent(chart); break;
+						default: Options(chart);
+					}
+			}
+			Place();
+		}
+		Toolbar(chart);
 	}
 }

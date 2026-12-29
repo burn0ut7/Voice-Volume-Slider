@@ -1,6 +1,6 @@
 enum GRAY_EMWList
 {
-	NONE, SETTINGS, TOOLS, LAYERS, POINTS, NOTES, DRAWER, RECENT, APP, CONTACTS, CHATS, ROOMS, GROUPS, MEMBERS, MESSAGES, ATTACH, MULTI, TRAILS, ALERTS, NEARBY, RADIOS, BFT, COUNT
+	NONE, SETTINGS, TOOLS, LAYERS, POINTS, NOTES, DRAWER, RECENT, APP, CONTACTS, CHATS, ROOMS, GROUPS, MEMBERS, MESSAGES, ATTACH, MULTI, TRAILS, ALERTS, NEARBY, RADIOS, BFT, GRID_TOOLS, HISTORY, HOUND, MARKERS, FAVORITES, DETAIL, PACKAGES, PACK_ITEMS, ROUTE_CARD, SHAPES, FENCES, SELECTION, PREFERENCES, COUNT
 }
 
 //! One active viewport. Save each list's position when opening an item or another app.
@@ -18,7 +18,7 @@ class GRAY_MWScroll
 	protected bool m_bRail;
 
 	//------------------------------------------------------------------------------------------------
-	void Begin(GRAY_EMWList page, float top, float bottom, float end)
+	void Begin(GRAY_EMWList page, float top, float bottom, float end, float footer = 92)
 	{
 		m_eList = page;
 		m_fTop = top;
@@ -26,7 +26,7 @@ class GRAY_MWScroll
 		m_fLimit = 0;
 		if (end > bottom)
 		{
-			m_fBottom -= 92;
+			m_fBottom -= footer;
 			m_fLimit = end - m_fBottom;
 		}
 		float height = m_fBottom - top;

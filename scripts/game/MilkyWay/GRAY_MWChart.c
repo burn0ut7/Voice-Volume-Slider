@@ -4,180 +4,150 @@ class GRAY_MWChart : GRAY_MWCanvas
 	protected ref GRAY_MWAtlas m_Atlas;
 
 	//------------------------------------------------------------------------------------------------
-	protected void ToolIcon(int index, float x, float y)
+	protected static const int SAND = 0xFFE6DFC9;
+	protected static const int ACTIVE = 0xFFFFE064;
+	protected static const int HEADER = 0xFF171717;
+	protected static const int DARK = 0xFF050505;
+	protected static const int RULE = 0xFF676767;
+
+	//------------------------------------------------------------------------------------------------
+	protected void ToolIcon(int index, float x, float y, int tint = WHITE)
 	{
 		switch (index)
 		{
 			case 0:
 				for (int k = -1; k <= 1; k++)
-					Box(x - 24, y + 16 * k - 3, 48, 6, WHITE, 3);
+					Box(x - 23, y + 15 * k - 3, 46, 6, tint, 3);
 				break;
 			case 1:
-				Dot(x, y, 26, WHITE, 4);
-				Bar(x, y, x + 17, y - 17, 5, WHITE);
-				Bar(x - 23, y, x, y, 4, WHITE);
-				Bar(x, y, x, y + 22, 4, WHITE);
-				Dot(x, y, 6, WHITE);
+				Dot(x, y, 26, tint, 4);
+				Bar(x, y, x + 17, y - 17, 4, tint);
+				Bar(x - 23, y, x, y, 4, tint);
+				Bar(x, y, x, y + 22, 4, tint);
+				Dot(x, y, 6, tint);
 				break;
 			case 2:
-				Bar(x - 21, y - 21, x + 21, y + 21, 14, WHITE);
-				Bar(x + 21, y - 21, x - 21, y + 21, 14, WHITE);
-				Bar(x - 21, y - 21, x + 21, y + 21, 6, BAR);
-				Bar(x + 21, y - 21, x - 21, y + 21, 6, BAR);
+				Stroke({x - 29, y - 17, x - 17, y - 29, x, y - 12, x + 17, y - 29, x + 29, y - 17, x + 12, y, x + 29, y + 17, x + 17, y + 29, x, y + 12, x - 17, y + 29, x - 29, y + 17, x - 12, y}, 4, tint, true);
 				break;
 			case 3:
-				Dot(x - 6, y - 10, 19, WHITE, 5);
-				Dot(x - 6, y - 10, 6, WHITE);
-				Stroke({x - 23, y - 2, x - 6, y + 27, x + 11, y - 2}, 5, WHITE);
-				Bar(x + 19, y + 4, x + 19, y + 29, 5, WHITE);
-				Bar(x + 7, y + 16, x + 31, y + 16, 5, WHITE);
+				Dot(x - 6, y - 10, 19, tint, 4);
+				Dot(x - 6, y - 10, 6, tint, 4);
+				Stroke({x - 23, y - 2, x - 6, y + 27, x + 1, y + 16}, 4, tint);
+				Bar(x + 17, y + 4, x + 17, y + 29, 4, tint);
+				Bar(x + 5, y + 16, x + 29, y + 16, 4, tint);
 				break;
 			case 4:
-				Stroke({x - 26, y + 16, x - 8, y - 18, x + 10, y + 7, x + 27, y - 19}, 5, WHITE);
-				Dot(x - 26, y + 16, 8, WHITE);
-				Dot(x - 8, y - 18, 8, WHITE);
-				Dot(x + 10, y + 7, 8, WHITE);
-				Dot(x + 27, y - 19, 8, WHITE);
+				TrackIcon(x, y, tint);
 				break;
 			case 5:
-				Stroke({x - 28, y - 14, x, y - 30, x + 28, y - 14, x, y + 2}, 4, WHITE, true);
-				Stroke({x - 28, y - 1, x, y + 15, x + 28, y - 1}, 4, WHITE);
-				Stroke({x - 28, y + 12, x, y + 28, x + 28, y + 12}, 4, WHITE);
+				Stroke({x - 28, y - 14, x, y - 30, x + 28, y - 14, x, y + 2}, 4, tint, true);
+				Stroke({x - 28, y - 1, x, y + 15, x + 28, y - 1}, 4, tint);
+				Stroke({x - 28, y + 12, x, y + 28, x + 28, y + 12}, 4, tint);
 				break;
 			case 6:
 				for (int row = -1; row <= 1; row++)
 				{
-					Dot(x - 22, y + 18 * row, 5, WHITE);
-					Bar(x - 8, y + 18 * row, x + 26, y + 18 * row, 5, WHITE);
+					Dot(x - 22, y + 16 * row, 4, tint);
+					Bar(x - 8, y + 16 * row, x + 26, y + 16 * row, 5, tint);
 				}
 				break;
+			case 7:
+				Stroke({x - 29, y - 20, x - 10, y - 28, x + 10, y - 20, x + 29, y - 28, x + 29, y + 20, x + 10, y + 28, x - 10, y + 20, x - 29, y + 28}, 4, tint, true);
+				Bar(x - 10, y - 28, x - 10, y + 20, 4, tint);
+				Bar(x + 10, y - 20, x + 10, y + 28, 4, tint);
+				break;
+			case 8:
+				Dot(x, y, 29, tint, 4);
+				Stroke({x - 23, y - 5, x - 10, y - 5, x - 5, y - 15, x + 9, y - 15, x + 19, y - 4, x + 23, y + 6, x + 14, y + 4}, 3.5, tint);
+				Stroke({x - 23, y - 5, x - 18, y + 6, x - 6, y + 8, x - 3, y + 14}, 4, tint);
+				Stroke({x + 7, y - 6, x + 3, y + 17, x + 14, y + 19, x + 11, y - 6}, 3, tint, true);
+				Dot(x - 3, y - 8, 2.5, tint);
+				break;
+			case 9: PeopleIcon(x, y, tint); break;
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void LockGlyph(float x, float y, int tint)
+	{
+		Dot(x, y - 8, 7, tint, 3);
+		Box(x - 11, y - 3, 22, 19, tint, 3);
+		Box(x - 7, y + 1, 14, 11, DARK);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Toolbar(GRAY_MWMap chart)
 	{
+		Place();
+		float y = m_View.Top() + 42;
+		float right = m_View.Right();
+		array<int> icons = {9, 5, 7, 3, 2, 8, 0};
+		array<int> actions = {GRAY_EMWAction.TAK, GRAY_EMWAction.OBJECTS, GRAY_EMWAction.LAYERS, GRAY_EMWAction.PIN, GRAY_EMWAction.QUICK, GRAY_EMWAction.HOUND, GRAY_EMWAction.TOOLS};
+		foreach (int i, int icon : icons)
+		{
+			if (!chart.m_bToolbar && i < 6)
+				continue;
+			float x = right - 42 - (6 - i) * 91;
+			int tint = WHITE;
+			if (i == 6)
+				tint = SAND;
+			if ((i == 4 && (chart.m_bRedActive || chart.m_eTool == GRAY_EMWTool.RED_X)) || (i == 5 && (chart.m_Destination || chart.m_iLeg >= 0)))
+				tint = ACTIVE;
+			ToolIcon(icon, x + 1, y + 3, 0xDF000000);
+			ToolIcon(icon, x, y, tint);
+			if (i == 4 && chart.m_bRedLock)
+			{
+				Dot(x + 19, y + 19, 18, DARK);
+				LockGlyph(x + 19, y + 19, ACTIVE);
+			}
+			if (i == 0 && m_OS.m_Tak.Unread)
+				Badge(x + 22, y + 16, m_OS.m_Tak.Unread);
+			Zone(actions[i], x - 42, y - 42, 84, 84);
+		}
 		if (!chart.m_bToolbar)
 			return;
-		bool full = m_View.Landscape() && chart.m_eSheet == GRAY_EMWSheet.NONE;
-		float width = 720;
-		if (full)
-			width = m_View.Right();
-		else if (m_View.Landscape())
-			width = 748;
-		Box(0, 64, width, 103, 0xE5091118);
-		array<int> icons = {GRAY_EMWAction.TOOLS, GRAY_EMWAction.RANGE, GRAY_EMWAction.QUICK, GRAY_EMWAction.PIN, GRAY_EMWAction.ROUTE, GRAY_EMWAction.LAYERS, GRAY_EMWAction.OBJECTS};
-		foreach (int i, int action : icons)
+		// Only the middle of the left edge is occluded by the lens. Fit the
+		// whole rail above it, including the zoom buttons' capture zones.
+		float left = 43;
+		if (m_View.Landscape())
 		{
-			float x = 52 + 102.6 * i;
-			float hit = 102;
-			if (m_View.Landscape())
-			{
-				hit = 98;
-				x = 108 + hit * i;
-			}
-			if ((i == 0 && chart.m_eSheet == GRAY_EMWSheet.TOOLS) || (i == 3 && chart.m_eSheet == GRAY_EMWSheet.PINS)
-				|| (i == 5 && chart.m_eSheet == GRAY_EMWSheet.LAYERS) || (i == 6 && chart.m_eSheet == GRAY_EMWSheet.OBJECTS))
-				Box(x - 34, 156, 68, 6, CYAN, 3);
-			ToolIcon(i, x, 115);
-			Zone(action, x - hit * 0.5, 68, hit, 99);
+			Place(0, m_View.Top(), 0.86);
+			left = 45;
+			y = 42;
 		}
-
-		if (chart.m_eSheet != GRAY_EMWSheet.NONE)
-			return;
-		if (full)
-			Place(60, 0);
-		Box(14, 188, 104, 113, 0xBD071216, 36);
-		Center("N", 66, 210, 24, WHITE, true);
-		Dot(66, 254, 33, DIM, 3);
-		Arrow(66, 254, -chart.Rotation(), 28, 0xFFFF4F4D);
-		Zone(GRAY_EMWAction.COMPASS, 0, 173, 130, 134);
-		int tint = WHITE;
-		if (chart.m_bFollow && chart.m_bLocated)
-			tint = CYAN;
-		Box(14, 315, 104, 101, 0xBD071216, 36);
-		Crosshair(66, 365, 37, tint);
-		Zone(GRAY_EMWAction.CENTER, 0, 308, 130, 116);
-		if (full)
-			Place(1296, -189);
-		Box(16, 447, 100, 213, 0xBD071216, 48);
-		Bar(42, 501, 90, 501, 6, WHITE);
-		Bar(66, 477, 66, 525, 6, WHITE);
-		Bar(30, 553, 101, 553, 2, DIM);
-		Bar(42, 606, 90, 606, 6, WHITE);
-		Zone(GRAY_EMWAction.ZOOM, 0, 432, 130, 121, 1);
-		Zone(GRAY_EMWAction.ZOOM, 0, 553, 130, 121, -1);
-
-		if (!full)
+		Dot(left, y + 3, 33, 0x9C000000);
+		Dot(left, y, 28, WHITE, 3);
+		Arrow(left, y, -chart.Rotation(), 23, 0xFFF22232);
+		Zone(GRAY_EMWAction.COMPASS, left - 42, y - 42, 84, 84);
+		y += 84;
+		int fixColor = WHITE;
+		if (chart.m_bFollow)
+			fixColor = ACTIVE;
+		Crosshair(left + 1, y + 3, 33, DARK);
+		Crosshair(left, y, 33, fixColor);
+		if (chart.m_bFollow)
+			LockGlyph(left, y, ACTIVE);
+		Zone(GRAY_EMWAction.CENTER, left - 42, y - 42, 84, 84);
+		y += 122;
+		if (!m_OS.m_Home.Layout.HideZoom)
 		{
-			Box(602, 315, 104, 233, 0xD0091118, 35);
-			Bar(622, 430, 685, 430, 2, LINE);
-		}
-		else
-		{
-			Place();
-			Bar(847, 83, 847, 147, 3, LINE);
-			Place(902 - 654, 115 - 371);
-		}
-		PeopleIcon(654, 371, WHITE);
-
-		int tintNet = GOLD;
-		if (m_OS.m_Tak.Self)
-			tintNet = 0xFF6FE09A;
-		else if (!m_OS.m_Tak.Enabled)
-			tintNet = DIM;
-		Dot(687, 404, 11, tintNet);
-		Badge(683, 329, m_OS.m_Tak.Unread);
-		MapKey(371, 310, 120, GRAY_EMWTakCommand.CONTACTS);
-		if (full)
-			Place(1016 - 654, 115 - 490);
-		ChatIcon(654, 490, WHITE);
-		MapKey(490, 430, 124, GRAY_EMWTakCommand.CHATS);
-		if (full)
-			Place(1130 - 66, 115 - 739);
-		else
-			Box(14, 686, 104, 105, 0xD0091118, 35);
-		int radioTint = WHITE;
-		if (m_OS.m_Tak.Wave.Network)
-		{
-			radioTint = GOLD;
-			if (m_OS.m_Tak.Wave.Live() && m_OS.m_Tak.Self)
-				radioTint = 0xFF6FE09A;
-		}
-		Mast(66, 739, radioTint);
-		if (full)
-		{
-			Zone(GRAY_EMWAction.TAK, 12, 692, 108, 99, GRAY_EMWTakCommand.RADIO);
-			Place(1244 - 654, 115 - 242);
-		}
-		else
-		{
-			Zone(GRAY_EMWAction.TAK, 0, 681, 130, 119, GRAY_EMWTakCommand.RADIO);
-			Box(602, 188, 104, 109, 0xD0091118, 35);
-		}
-		FriendIcon(654, 242, BLUE);
-		MapKey(242, 178, 126, GRAY_EMWTakCommand.BFT);
-		int alerts = m_OS.m_Tak.Alerts();
-		if (alerts)
-		{
-			if (full)
-				Place(1358 - 654, 115 - 625);
-			else
-				Box(602, 570, 104, 107, 0xE01D0B0C, 32);
-			AlertIcon(654, 625, RED);
-			Badge(686, 581, alerts);
-			MapKey(625, 561, 126, GRAY_EMWTakCommand.ALERTS);
+			Box(left - 30, y - 67, 60, 143, 0xA5000000, 30);
+			Box(left - 26, y - 67, 52, 134, WHITE, 26);
+			Box(left - 22, y - 63, 44, 126, 0xFF232323, 22);
+			Bar(left - 12, y - 34, left + 12, y - 34, 5, WHITE);
+			Bar(left, y - 46, left, y - 22, 5, WHITE);
+			Bar(left - 12, y + 34, left + 12, y + 34, 5, WHITE);
+			Zone(GRAY_EMWAction.ZOOM, left - 42, y - 77, 84, 77, 1);
+			Zone(GRAY_EMWAction.ZOOM, left - 42, y, 84, 77, -1);
 		}
 		Place();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void MapKey(float centerY, float top, float height, int command)
-	{
-		if (m_View.Landscape())
-			Zone(GRAY_EMWAction.TAK, 600, centerY - 47, 108, 99, command);
-		else
-			Zone(GRAY_EMWAction.TAK, 590, top, 130, height, command);
+		if (m_OS.m_Tak.Alerts())
+		{
+			float alertY = m_View.Top() + 390;
+			Dot(44, alertY, 38, DARK);
+			AlertIcon(44, alertY, RED);
+			Zone(GRAY_EMWAction.TAK, 2, alertY - 42, 84, 84, GRAY_EMWTakCommand.ALERTS);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -236,9 +206,11 @@ class GRAY_MWChart : GRAY_MWCanvas
 				Stroke({x, y - r, x + r, y, x, y + r, x - r, y}, 4, INK, true);
 				break;
 			case 3:
-				Dot(x, y, r, GOLD);
-				Dot(x, y, r, INK, 4);
-				Center("?", x, y, 32, INK, true);
+				for (int arm; arm < 4; arm++)
+				{
+					float angle = arm * 90 * Math.DEG2RAD;
+					Dot(x + Math.Sin(angle) * r * 0.48, y + Math.Cos(angle) * r * 0.48, r * 0.56, 0xFFFFFF80);
+				}
 				break;
 			default:
 				Bar(x - r, y - r, x + r, y + r, 13, INK);
@@ -250,7 +222,7 @@ class GRAY_MWChart : GRAY_MWCanvas
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Path(GRAY_MWMap chart, array<vector> path, int color)
+	protected void Path(GRAY_MWMap chart, array<vector> path, int color, float weight = 7)
 	{
 		if (path.IsEmpty())
 			return;
@@ -264,8 +236,8 @@ class GRAY_MWChart : GRAY_MWCanvas
 		}
 		if (vertices.Count() >= 4)
 		{
-			Stroke(vertices, 12, 0xD10C1925);
-			Stroke(vertices, 7, color);
+			Stroke(vertices, weight + 5, 0xD10C1925);
+			Stroke(vertices, weight, color);
 		}
 		for (int i; i < vertices.Count(); i += 2)
 		{
@@ -278,11 +250,170 @@ class GRAY_MWChart : GRAY_MWCanvas
 	protected void MapContact(float x, float y, float halfWidth, float up, int index)
 	{
 		float left = Math.Max(0, x - halfWidth);
-		float top = Math.Max(68, y - up);
+		float top = Math.Max(m_View.Top(), y - up);
 		float right = Math.Min(m_View.Right(), x + halfWidth);
 		float end = Math.Min(m_View.Bottom(), y + 44);
 		if (right - left > 16 && end - top > 16)
 			Zone(GRAY_EMWAction.MAP, left, top, right - left, end - top, index);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Drawing(GRAY_MWMap chart, array<vector> vertices, int kind, bool labels)
+	{
+		if (vertices.IsEmpty())
+			return;
+		vector p = chart.Project(vertices[0]);
+		int tint = 0xFFFFDF61;
+		if (vertices.Count() == 1)
+		{
+			Dot(p[0], p[1], 10, tint);
+			return;
+		}
+		vector end = vertices[vertices.Count() - 1];
+		vector q = chart.Project(end);
+		float length = GRAY_MWMap.Length(vertices);
+		if (kind == 0)
+		{
+			float radius = length / chart.m_fMetres;
+			if (radius < 2)
+				return;
+			// Skip rings outside the visible radius after a large zoom.
+			if (radius < vector.Distance(p, chart.Origin()) + 1750)
+			{
+				Dot(p[0], p[1], radius, 0x2741C8FF);
+				Dot(p[0], p[1], radius, 0xFF368AFF, 5);
+				Dot(p[0], p[1], 6, WHITE);
+			}
+		}
+		else if (kind == 1)
+		{
+			vector u = chart.Project(Vector(vertices[0][0], 0, end[2]));
+			vector v = chart.Project(Vector(end[0], 0, vertices[0][2]));
+			array<float> corners = {p[0], p[1], u[0], u[1], q[0], q[1], v[0], v[1]};
+			Fill(corners, 0x32FFDC61);
+			Stroke(corners, 4, tint, true, 1);
+			length = (Math.AbsFloat(end[0] - vertices[0][0]) + Math.AbsFloat(end[2] - vertices[0][2])) * 2;
+		}
+		else
+		{
+			array<float> outline = {};
+			foreach (vector node : vertices)
+			{
+				vector point = chart.Project(node);
+				outline.Insert(point[0]);
+				outline.Insert(point[1]);
+			}
+			Stroke(outline, 5, tint, kind == 2, 1);
+			if (kind == 2)
+				length += vector.DistanceXZ(end, vertices[0]);
+		}
+		if (labels)
+		{
+			Box(q[0] - 79, q[1] - 41, 158, 36, 0xD0000000, 5);
+			Center(GRAY_MWMap.Distance(length), q[0], q[1] - 23, 26, WHITE, false, 144);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RouteLabels(GRAY_MWMap chart, array<vector> points, array<int> checks)
+	{
+		vector last = "-1000 -1000 0";
+		foreach (int i, vector position : points)
+		{
+			if (i && i != points.Count() - 1 && !checks.Contains(i))
+				continue;
+			vector at = chart.Project(position);
+			if (at[0] < -50 || at[0] > chart.m_iWidth + 50 || at[1] < 25 || at[1] > chart.m_iHeight + 25)
+				continue;
+			if (i && checks.Contains(i))
+			{
+				Dot(at[0], at[1], 18, INK, 5);
+				Dot(at[0], at[1], 13, GOLD);
+			}
+			if (Math.AbsFloat(last[0] - at[0]) < 119 && Math.AbsFloat(last[1] - at[1]) < 38)
+				continue;
+			string label = chart.m_Route.Label(i, points.Count());
+			if (i && i != points.Count() - 1)
+				label = "CP " + (i + 1).ToString(2);
+			if (!i && chart.m_eTool == GRAY_EMWTool.ROUTE && !chart.m_bEditingRoute)
+				label = "Route 1 SP";
+			float w = Math.Min(216, Width(label) * 26 + 14);
+			// Give a colocated point priority above the route vertex. Keep
+			// both names readable if the point is also the current selection.
+			float ty = at[1] - 38;
+			if (chart.Visible(GRAY_MWMap.L_POINTS))
+			{
+				foreach (GRAY_MWPoint marker : chart.m_aPoints)
+				{
+					if (!chart.KindVisible(marker.m_iKind))
+						continue;
+					vector pixel = chart.Project(marker.m_vPosition);
+					if (Math.AbsFloat(pixel[0] - at[0]) > w * 0.5 + 80 || Math.AbsFloat(pixel[1] - at[1]) > 82)
+						continue;
+					ty = at[1] + 42;
+					break;
+				}
+			}
+			if (chart.Ring() && vector.Distance(at, chart.Origin()) < 230)
+				continue;
+			Box(at[0] - w / 2, ty - 17, w, 34, 0xD9050505, 4);
+			Center(label, at[0], ty, 25, WHITE, false, w - 8);
+			last = at;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RangeObjects(GRAY_MWMap chart)
+	{
+		vector a = chart.m_aMeasure[0];
+		vector b = chart.m_aMeasure[1];
+		float length = vector.DistanceXZ(a, b);
+		int tint = 0xFFFF5047;
+		if (chart.m_iMeasureMode == GRAY_MWMap.R_BULL)
+		{
+			vector origin = chart.Project(a);
+			float radius = length / chart.m_fMetres;
+			for (int ring = 1; ring <= 3; ring++)
+			{
+				float r = radius * ring / 3;
+				if (r < vector.Distance(origin, chart.Origin()) + 1750)
+					Dot(origin[0], origin[1], r, 0xDF204BA0, 4);
+			}
+			for (int i; i < 8; i++)
+			{
+				float angle = (45 * i - chart.Rotation()) * Math.DEG2RAD;
+				float x = origin[0] + Math.Sin(angle) * radius;
+				float y = origin[1] - Math.Cos(angle) * radius;
+				Bar(origin[0], origin[1], x, y, 3, 0xCA204BA0);
+				if (radius > 116 && x > 42 && x < chart.m_fRight - 42 && y > 93 && y < chart.m_fBottom - 22)
+				{
+					Box(x - 43, y - 16, 86, 32, 0xDE112753, 4);
+					Center(m_OS.m_Home.Layout.Direction(i * 45), x, y, 21, WHITE, false, 81);
+				}
+			}
+		}
+		Path(chart, chart.m_aMeasure, tint, 5);
+		if (chart.m_iMeasureMode == GRAY_MWMap.R_DYNAMIC)
+		{
+			foreach (int index, vector location : chart.m_aMeasure)
+			{
+				vector handle = chart.Project(location);
+				Dot(handle[0], handle[1], 17, WHITE, 5);
+				Dot(handle[0], handle[1], 13, tint, 4);
+				if (chart.m_eTool == GRAY_EMWTool.PAN && handle[0] >= 0 && handle[0] <= chart.m_fRight && handle[1] > m_View.Top() && handle[1] < chart.m_fBottom)
+					Zone(GRAY_EMWAction.RANGE_END, handle[0] - 36, handle[1] - 36, 72, 72, index);
+			}
+		}
+		vector mid = chart.Project((a + b) * 0.5);
+		float labelY = mid[1] - 59;
+		vector self = chart.Project(chart.m_vFix);
+		if (chart.m_bLocated && Math.AbsFloat(self[0] - mid[0]) < 190 && Math.AbsFloat(self[1] - labelY) < 83)
+			labelY = mid[1] + 74;
+		if (!chart.Ring())
+		{
+			Box(mid[0] - 149, labelY - 27, 298, 55, 0xEB071317, 11);
+			Center(GRAY_MWMap.Distance(length) + "  " + m_OS.m_Home.Layout.Direction(GRAY_MWMap.Bearing(a, b)), mid[0], labelY, 32, WHITE, true, 280);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -304,40 +435,76 @@ class GRAY_MWChart : GRAY_MWCanvas
 			if (vertices.Count() >= 4)
 				Stroke(vertices, 6, trace.Tint, false, 1);
 		}
-		if (chart.Visible(GRAY_MWMap.L_ROUTE))
-			Path(chart, chart.m_aRoute, 0xFFFF9539);
-		if (chart.Visible(GRAY_MWMap.L_RANGE) && chart.m_aMeasure.Count() == 2)
+		if (chart.Visible(GRAY_MWMap.L_ROUTE) && !chart.m_bEditingRoute && !chart.m_aRoute.IsEmpty())
 		{
-			Path(chart, chart.m_aMeasure, GOLD);
-			vector a = chart.m_aMeasure[0];
-			vector b = chart.m_aMeasure[1];
-			vector mid = chart.Project((a + b) * 0.5);
-			float labelY = mid[1] - 59;
-			vector self = chart.Project(chart.m_vFix);
-			if (chart.m_bLocated && Math.AbsFloat(self[0] - mid[0]) < 190 && Math.AbsFloat(self[1] - labelY) < 83)
-				labelY = mid[1] + 74;
-			if (chart.m_eSheet != GRAY_EMWSheet.RADIAL)
+			Path(chart, chart.m_aRoute, chart.m_Route.Tint(), 5 + 3 * chart.m_Route.Weight);
+			RouteLabels(chart, chart.m_aRoute, chart.m_Route.Checks);
+		}
+		if (chart.Visible(GRAY_MWMap.L_RANGE) && chart.m_aMeasure.Count() == 2)
+			RangeObjects(chart);
+		if (chart.m_Graphics.Visible)
+		{
+			foreach (GRAY_MWDrawing drawing : chart.m_Graphics.Items)
 			{
-				Box(mid[0] - 149, labelY - 27, 298, 55, 0xEB071317, 11);
-				Center(GRAY_MWMap.Distance(vector.DistanceXZ(a, b)) + "  " + GRAY_MWMap.Degrees(GRAY_MWMap.Bearing(a, b)), mid[0], labelY, 32, GOLD, true, 280);
+				if (drawing.Visible)
+					Drawing(chart, drawing.Nodes, drawing.Kind, drawing.Label);
 			}
 		}
-		Path(chart, chart.m_aDraft, WHITE);
+		if (chart.m_eTool == GRAY_EMWTool.DRAW)
+			Drawing(chart, chart.m_aDraft, chart.m_iDrawing, true);
+		else if (chart.m_eTool == GRAY_EMWTool.LASSO)
+			Drawing(chart, chart.m_aDraft, 2, false);
+		else
+			Path(chart, chart.m_aDraft, WHITE);
+		if (chart.m_eTool == GRAY_EMWTool.ROUTE)
+			RouteLabels(chart, chart.m_aDraft, chart.m_aDraftChecks);
+		if (chart.m_bPointer)
+		{
+			vector dp = chart.Origin();
+			if (chart.m_bPinned)
+				dp = chart.Project(chart.m_vPointer);
+			Crosshair(dp[0], dp[1], 43, 0xFFEEFF47);
+			Dot(dp[0], dp[1], 6, RED);
+		}
 		if (chart.Visible(GRAY_MWMap.L_POINTS))
 		{
+			array<vector> pointLabels = {};
 			foreach (int index, GRAY_MWPoint point : chart.m_aPoints)
 			{
-				if (chart.m_eSheet == GRAY_EMWSheet.RADIAL && point == chart.m_Selected)
+				if (!chart.KindVisible(point.m_iKind) || (chart.m_eSheet == GRAY_EMWSheet.RADIAL && point == chart.m_Selected))
 					continue;
 				vector p = chart.Project(point.m_vPosition);
 				if (p[0] < -45 || p[0] > chart.m_iWidth + 45 || p[1] < 0 || p[1] > chart.m_iHeight)
 					continue;
-				float w = Math.Min(246, Width(point.m_sName) * 34 + 24);
-				Box(p[0] - w / 2, p[1] - 82, w, 46, 0xE408111B, 9);
-				Center(point.m_sName, p[0], p[1] - 59, 32, WHITE, true, w - 14);
-				PointIcon(p[0], p[1], point.m_iKind, 24);
+				float w = Math.Min(220, Width(point.m_sName) * 26 + 14);
+				bool showName = true;
+				foreach (vector prev : pointLabels)
+				{
+					if (Math.AbsFloat(p[1] - prev[1]) < 36 && Math.AbsFloat(p[0] - prev[0]) < (w + prev[2]) * 0.5)
+					{
+						showName = false;
+						break;
+					}
+				}
+				if (showName)
+				{
+					pointLabels.Insert(Vector(p[0], p[1], w));
+					Box(p[0] - w / 2, p[1] - 59, w, 32, 0xCB030303, 5);
+					Center(point.m_sName, p[0], p[1] - 43, 25, WHITE, false, w - 8);
+				}
+				PointIcon(p[0], p[1], point.m_iKind, 20);
+				if (point.m_bMedical)
+				{
+					Bar(p[0] - 9, p[1], p[0] + 9, p[1], 6, INK);
+					Bar(p[0], p[1] - 9, p[0], p[1] + 9, 6, INK);
+				}
 				if (chart.m_eTool == GRAY_EMWTool.PAN)
-					MapContact(p[0], p[1], Math.Max(44, w * 0.5), 86, index + 1);
+				{
+					if (showName)
+						MapContact(p[0], p[1], Math.Max(40, w * 0.5), 62, index + 1);
+					else
+						MapContact(p[0], p[1], 40, 40, index + 1);
+				}
 			}
 		}
 		if (chart.Visible(GRAY_MWMap.L_TRACKS))
@@ -354,44 +521,71 @@ class GRAY_MWChart : GRAY_MWCanvas
 			if (chart.m_eTool == GRAY_EMWTool.PAN)
 				MapContact(own[0], own[1], 41, 39, -1);
 		}
-		if (!chart.m_bFollow && chart.m_eSheet == GRAY_EMWSheet.NONE)
+		if (chart.m_bRedActive && chart.m_RedX)
+		{
+			vector mark = chart.Project(chart.m_RedX.m_vPosition);
+			Bar(mark[0] - 19, mark[1] - 19, mark[0] + 19, mark[1] + 19, 8, 0xFFFF2121);
+			Bar(mark[0] - 19, mark[1] + 19, mark[0] + 19, mark[1] - 19, 8, 0xFFFF2121);
+		}
+		if (m_OS.m_Home.Layout.CenterReticle && chart.m_eSheet == GRAY_EMWSheet.NONE && chart.m_eTool == GRAY_EMWTool.PAN)
 		{
 			vector aim = chart.Origin();
 			Crosshair(aim[0], aim[1], 22, 0xDBFFFFFF);
+			float cx = aim[0];
+			float cy = chart.m_fBottom - 173;
+			Box(cx - 112, cy - 21, 224, 42, 0xBF000000, 8);
+			Center(GRAY_MWMap.Grid(chart.m_vCenter), cx, cy, 28, WHITE);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Data(GRAY_MWMap chart)
 	{
-		float meters = chart.m_fMetres * 140;
-		float unit = Math.Pow(10, Math.Floor(Math.Log10(meters)));
-		float step = unit;
-		if (meters >= unit * 5)
-			step = unit * 5;
-		else if (meters >= unit * 2)
-			step = unit * 2;
-		float base = 43 + step / chart.m_fMetres;
+		float bottom = chart.m_fBottom - 8;
+		float left = m_View.Left() + 16;
+		float span = 260;
 		if (m_View.Landscape())
-			Place(48, -744);
-		Box(22, 1342, 218, 98, 0xC5091418, 12);
-		Stroke({43, 1362, 43, 1380, base, 1380, base, 1362}, 4, WHITE);
-		Label(GRAY_MWMap.Distance(step), 43, 1408, 31, WHITE, true);
-		if (m_View.Landscape())
-			Place(704, -752);
-		Box(318, 1284, 402, 174, 0xF4091219, 10);
-		Label(m_OS.m_sName, 341, 1316, 37, CYAN, true, 0, 345);
+			span = Math.Min(360, chart.m_fRight - left - 320);
+		float y = bottom - 17;
+		if (!m_OS.m_Home.Layout.HideScale)
+		{
+			Stroke({left, y - 16, left, y, left + span, y, left + span, y + 15}, 7, 0xD4000000);
+			Stroke({left, y - 16, left, y, left + span, y, left + span, y + 15}, 3, WHITE);
+			Box(left + span * 0.5 - 56, y - 18, 112, 36, 0xE0000000, 17);
+			Center(GRAY_MWMap.Distance(span * chart.m_fMetres), left + span * 0.5, y, 24, WHITE, false, 101);
+		}
+
+		float x = chart.m_fRight - 293;
+		int color = 0xFF13FFFF;
+		Box(x, bottom - 136, 286, 136, 0xBD000000, 14);
+		Label("Callsign: " + m_OS.m_sName, x + 10, bottom - 116, 27, color, false, 0, 269);
 		if (chart.m_bLocated)
 		{
-			Label(GRAY_MWMap.Grid(chart.m_vFix), 341, 1371, 37, CYAN, true);
-			Label(Math.Round(chart.m_vFix[1]).ToString() + " m", 335, 1420, 30, CYAN, false, 0, 110);
-			Label(Math.Round(chart.m_fSpeed).ToString() + " km/h", 450, 1420, 30, CYAN, false, 0, 120);
-			Label(GRAY_MWMap.Degrees(chart.m_fHeading), 697, 1420, 28, CYAN, true, 1, 116);
+			Label(GRAY_MWMap.Grid(chart.m_vFix), x + 10, bottom - 84, 29, color);
+			GRAY_MWLayout layout = m_OS.m_Home.Layout;
+			string altitude = layout.Altitude(chart.m_vFix[1]);
+			string speed = layout.Speed(chart.m_fSpeed);
+			Label(altitude, x + 10, bottom - 52, 26, color, false, 0, 153);
+			Label(layout.Direction(chart.m_fHeading, true), x + 275, bottom - 52, 26, color, false, 1, 115);
+			Label(speed, x + 10, bottom - 20, 26, color);
+			string mode = "GPS";
+			if (!chart.m_bFollow)
+				mode = "PAN";
+			Label(mode, x + 275, bottom - 20, 26, color, false, 1);
 		}
 		else
-			Label("Location off", 341, 1387, 38, DIM);
-		Zone(GRAY_EMWAction.SELF, 318, 1284, 402, 174);
-		Place();
+			Label("Location off", x + 10, bottom - 70, 28, DIM);
+		Zone(GRAY_EMWAction.SELF, x, bottom - 136, 286, 136);
+
+		if (chart.m_bRedActive && chart.m_RedX && !chart.m_fPaneWidth && (chart.m_eTool == GRAY_EMWTool.RED_X || chart.m_eTool == GRAY_EMWTool.PAN) && !chart.m_bPointer && chart.m_eSheet == GRAY_EMWSheet.NONE)
+		{
+			vector pos = chart.m_RedX.m_vPosition;
+			float top = m_View.Top() + 89;
+			Box(x, top, 286, 83, 0xCA000000, 9);
+			Label(GRAY_MWMap.Grid(pos), x + 10, top + 23, 28, WHITE);
+			if (chart.m_bLocated)
+				Label(m_OS.m_Home.Layout.Direction(GRAY_MWMap.Bearing(chart.m_vFix, pos)) + "    " + GRAY_MWMap.Distance(vector.DistanceXZ(chart.m_vFix, pos)), x + 10, top + 60, 26, WHITE, false, 0, 266);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -414,50 +608,157 @@ class GRAY_MWChart : GRAY_MWCanvas
 		float course = GRAY_MWMap.Bearing(chart.m_vFix, end);
 		vector a = chart.Project(chart.m_vFix);
 		vector b = chart.Project(end);
-		Stroke({a[0], a[1], b[0], b[1]}, 7, CYAN, false, 1);
-		if (m_View.Landscape())
-			Place(305, 0);
-		Box(150, 184, 552, 125, 0xEA0B161E, 16);
-		Arrow(204, 246, course - chart.Rotation(), 34, CYAN);
-		Label(label, 255, 217, 36, WHITE, true, 0, 317);
-		Label(GRAY_MWMap.Distance(vector.DistanceXZ(chart.m_vFix, end)) + "   " + GRAY_MWMap.Degrees(course), 255, 271, 34, CYAN, true, 0, 340);
-		Bar(619, 226, 659, 266, 5, WHITE);
-		Bar(659, 226, 619, 266, 5, WHITE);
-		Zone(GRAY_EMWAction.STOP, 581, 184, 127, 125);
-		Place();
+		int green = 0xFF68FF67;
+		Stroke({a[0], a[1], b[0], b[1]}, 5, green, false, 1);
+		if (chart.m_Destination && chart.m_Destination == chart.m_Quick)
+		{
+			Dot(b[0], b[1], 21, INK);
+			Dot(b[0], b[1], 17, green);
+			Dot(b[0], b[1], 8, INK);
+		}
+		float y = chart.m_fBottom - 93;
+		float x = m_View.Left() + 12;
+		Box(x, y - 45, 344, 89, 0xC9000000, 11);
+		Label(label, x + 12, y - 20, 28, WHITE, true, 0, 270);
+		Label(GRAY_MWMap.Distance(vector.DistanceXZ(chart.m_vFix, end)) + "   " + m_OS.m_Home.Layout.Direction(course), x + 12, y + 20, 26, green, false, 0, 270);
+		Bar(x + 290, y - 13, x + 316, y + 13, 4, WHITE);
+		Bar(x + 316, y - 13, x + 290, y + 13, 4, WHITE);
+		Zone(GRAY_EMWAction.STOP, x + 268, y - 45, 76, 89);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void DraftKey(int action, string label, float x, float y, float w, bool active = false)
+	{
+		int bg = 0xF11B1B1B;
+		if (active)
+			bg = 0xFF798336;
+		Box(x + 3, y + 2, w - 6, 75, bg, 6);
+		Center(label, x + w * 0.5, y + 40, 28, WHITE, true, w - 16);
+		Zone(action, x, y, w, 80);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RangePalette(GRAY_MWMap chart, float right, float y)
+	{
+		float left = right - 454;
+		Box(left, y, 448, 88, 0xED101010, 6);
+		Box(right - 9, y, 4, 88, SAND);
+		ToolIcon(2, left + 43, y + 44, SAND);
+		Zone(GRAY_EMWAction.CANCEL, left, y, 88, 88);
+		for (int i; i < 4; i++)
+		{
+			float x = left + 132 + i * 89;
+			float cy = y + 44;
+			int tint = WHITE;
+			if (chart.m_iRangeMode == i)
+			{
+				tint = ACTIVE;
+				Box(x - 40, y + 82, 80, 4, tint);
+			}
+			if (i == GRAY_MWMap.R_CIRCLE)
+			{
+				Dot(x, cy, 26, tint, 3);
+				Dot(x, cy, 13, tint, 3);
+				Dot(x, cy, 3, tint);
+			}
+			else if (i == GRAY_MWMap.R_BULL)
+			{
+				for (int j; j < 4; j++)
+				{
+					float theta = j * 45 * Math.DEG2RAD;
+					float u = Math.Cos(theta) * 28;
+					float v = Math.Sin(theta) * 28;
+					Bar(x - u, cy - v, x + u, cy + v, 5, tint);
+				}
+			}
+			else
+			{
+				Dot(x - 21, cy - 21, 7, tint, 3);
+				Dot(x + 21, cy + 21, 7, tint, 3);
+				if (i == GRAY_MWMap.R_LINE)
+					Bar(x - 16, cy - 16, x + 16, cy + 16, 4, tint);
+				else
+				{
+					for (int k = -15; k < 16; k += 9)
+						Bar(x + k, cy + k, x + k + 4, cy + k + 4, 4, tint);
+				}
+			}
+			Zone(GRAY_EMWAction.RANGE_MODE, x - 44, y, 88, 88, i);
+		}
+		if (!chart.m_aDraft.IsEmpty())
+			DraftKey(GRAY_EMWAction.UNDO, "Undo", left - 116, y + 4, 114);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Draft(GRAY_MWMap chart)
 	{
-		Box(0, 65, m_View.Right(), 125, 0xF709141D);
-		if (m_View.Landscape())
-			Place(28, 0);
-		string title = "Move point";
-		if (chart.m_eTool == GRAY_EMWTool.PIN)
-			title = "Drop point";
+		float right = m_View.Right();
+		float y = m_View.Top() + 92;
+		if (chart.m_eTool == GRAY_EMWTool.POINTER || (chart.m_bPointer && chart.m_bPinned && chart.m_eTool == GRAY_EMWTool.PAN))
+		{
+			DraftKey(GRAY_EMWAction.POINTER, "DP", right - 108, y, 100, chart.m_bPinned);
+			return;
+		}
+		if (chart.m_eTool == GRAY_EMWTool.PAN || chart.m_eTool == GRAY_EMWTool.PIN || chart.m_eTool == GRAY_EMWTool.RED_X)
+			return;
 		if (chart.m_eTool == GRAY_EMWTool.RANGE)
 		{
-			title = "Start point";
-			if (!chart.m_aDraft.IsEmpty())
-				title = "End point";
+			RangePalette(chart, right, y);
+			return;
 		}
-		if (chart.m_eTool == GRAY_EMWTool.ROUTE)
-			title = string.Format("Route   %1", chart.m_aDraft.Count());
-		Label(title, 35, 127, 40, WHITE, true, 0, 352);
-		if (m_View.Landscape())
-			Place(707, 0);
-		if (!chart.m_aDraft.IsEmpty())
-			Button(GRAY_EMWAction.UNDO, "Undo", 374, 83, 141);
-		Button(GRAY_EMWAction.CANCEL, "Cancel", 530, 83, 172);
-		if (chart.m_eTool == GRAY_EMWTool.ROUTE && chart.m_aDraft.Count() >= 2)
+		DraftKey(GRAY_EMWAction.CANCEL, "Cancel", right - 126, y, 122);
+		if (chart.m_eTool == GRAY_EMWTool.QUICK_NAV || chart.m_eTool == GRAY_EMWTool.CASEVAC)
 		{
-			if (m_View.Landscape())
-				Place(360, -738);
-			Box(0, 1320, 720, 138, PANEL);
-			Label(GRAY_MWMap.Distance(GRAY_MWMap.Length(chart.m_aDraft)), 50, 1389, 39, GOLD);
-			Button(GRAY_EMWAction.FINISH, "Save route", 365, 1345, 319, 0, true);
+			string mode = "Quick Nav";
+			if (chart.m_eTool == GRAY_EMWTool.CASEVAC)
+				mode = "CASEVAC";
+			DraftKey(GRAY_EMWAction.GRID_ENTRY, "Grid", right - 246, y, 118);
+			Box(right - 465, y + 2, 216, 75, 0xD0000000, 5);
+			Center(mode, right - 357, y + 40, 29, WHITE);
+			return;
 		}
+		if (chart.m_eTool == GRAY_EMWTool.LASSO)
+		{
+			if (chart.m_aDraft.Count() >= 3)
+				DraftKey(GRAY_EMWAction.LASSO_DONE, "End", right - 247, y, 116);
+			Box(right - 460, y + 2, 210, 75, 0xD0000000, 5);
+			Center("Lasso Select", right - 355, y + 40, 28, WHITE);
+			return;
+		}
+		if (chart.m_eTool == GRAY_EMWTool.MOVE || chart.m_eTool == GRAY_EMWTool.MOVE_DRAWING)
+		{
+			string action = "Move point";
+			vector at;
+			if (chart.m_eTool == GRAY_EMWTool.MOVE_DRAWING && chart.m_Graphics.Current)
+			{
+				action = "Move drawing";
+				at = chart.m_Graphics.Current.Center();
+			}
+			else if (chart.m_Selected)
+				at = chart.m_Selected.m_vPosition;
+			else
+				return;
+			vector pixel = chart.Project(at);
+			Crosshair(pixel[0], pixel[1], 52, RED);
+			Box(right - 356, y + 2, 229, 75, 0xD0000000, 5);
+			Center(action, right - 241, y + 40, 29, WHITE);
+			return;
+		}
+		if (chart.m_eTool == GRAY_EMWTool.ELEVATION)
+		{
+			vector origin = chart.Origin();
+			vector terrain = chart.Ground(origin);
+			Crosshair(origin[0], origin[1], 40, ACTIVE);
+			Box(right - 505, y + 2, 375, 75, 0xD0000000, 5);
+			Center(GRAY_MWMap.Grid(terrain) + "  " + m_OS.m_Home.Layout.Altitude(terrain[1]), right - 317, y + 40, 27, WHITE, false, 361);
+			return;
+		}
+		if (!chart.m_aDraft.IsEmpty())
+			DraftKey(GRAY_EMWAction.UNDO, "Undo", right - 242, y, 114);
+		if (chart.m_eTool == GRAY_EMWTool.ROUTE)
+			DraftKey(GRAY_EMWAction.ROUTE_DRAW, "Draw", right - 358, y, 114, chart.m_bRouteDraw);
+		if (chart.m_aDraft.Count() >= 2 && (chart.m_eTool == GRAY_EMWTool.ROUTE || chart.m_iDrawing != 2 || chart.m_aDraft.Count() >= 3))
+			DraftKey(GRAY_EMWAction.FINISH, "End", right - 470, y, 110);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -466,18 +767,15 @@ class GRAY_MWChart : GRAY_MWCanvas
 		GRAY_MWMap chart = m_OS.m_Map;
 		if (!m_Atlas)
 			m_Atlas = new GRAY_MWAtlas();
+		chart.Layout(m_View, m_OS.m_Tak.View);
 		m_Atlas.Paint(this, chart);
-		Zone(GRAY_EMWAction.MAP, 0, 68, m_View.Right(), m_View.Bottom() - 68);
+		Zone(GRAY_EMWAction.MAP, 0, m_View.Top(), chart.m_fRight, chart.m_fBottom - m_View.Top());
 		Objects(chart);
-		if (chart.m_eTool == GRAY_EMWTool.PAN && chart.m_eSheet == GRAY_EMWSheet.NONE)
-			Guidance(chart);
-		if (chart.m_eSheet != GRAY_EMWSheet.NONE)
-			return;
-		if (chart.m_eTool != GRAY_EMWTool.PAN)
+		if (!chart.m_fPaneWidth && !chart.Ring())
 			Draft(chart);
-		else
+		if (chart.m_bToolbar)
 		{
-			Toolbar(chart);
+			Guidance(chart);
 			Data(chart);
 		}
 	}
