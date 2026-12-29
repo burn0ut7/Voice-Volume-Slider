@@ -11,6 +11,9 @@ class GRAY_MountedSet
 	protected int m_iService;
 	IEntity Radio;
 	bool TwinJack;
+	protected IEntity m_Speaker;
+	protected bool m_bJ2;
+	ref GRAY_LS671Panel SpeakerPanel;
 
 	//------------------------------------------------------------------------------------------------
 	static GRAY_MountedSet Acquire(IEntity mount, GRAY_LeadOutlet definition, int service)
@@ -76,13 +79,45 @@ class GRAY_MountedSet
 			Place();
 		}
 		TwinJack = definition && definition.Receiver == "{AA10DBBF257CD5BE}Assets/Items/Equipment/Radios/RT1523/Radio_RT1523.xob";
+		if (service == GRAY_ELead.RACK && TwinJack)
+		{
+			GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
+			if (fit && fit.LS671)
+			{
+				m_bJ2 = fit.LSHandset;
+				m_Speaker = GRAY_LeadOutlet.Part(Radio, GRAY_LS671Panel.MODEL);
+				if (m_Speaker)
+				{
+					vector origin[4];
+					Math3D.MatrixIdentity4(origin);
+					m_Speaker.SetLocalTransform(origin);
+					SpeakerPanel = GRAY_LS671Panel.Install(m_Speaker, fit);
+				}
+			}
+		}
 		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool HandsetSocket(out vector pose[4])
+	// All three views use the same physical jack. The seated cord needs the
+	// mating plane on its part, the parked and outside cords use mount space.
+	IEntity HandsetReceiver()
 	{
-		return Radio && GRAY_LeadOutlet.SocketOn(Radio, "i_audio", m_Mount, pose);
+		if (m_bJ2)
+			return m_Speaker;
+		return Radio;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool HandsetSocket(out vector pose[4], bool local = false)
+	{
+		string joint = "i_audio";
+		if (m_bJ2)
+			joint = "i_headset";
+		IEntity unit = HandsetReceiver();
+		if (local)
+			return GRAY_LeadOutlet.Bone(unit, joint, pose);
+		return GRAY_LeadOutlet.SocketOn(unit, joint, m_Mount, pose);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -106,6 +141,11 @@ class GRAY_MountedSet
 		if (m_iUsers > 0)
 			return;
 		s_Active.RemoveItem(this);
+		if (SpeakerPanel)
+			SpeakerPanel.Detach();
+		SpeakerPanel = null;
+		if (m_Speaker)
+			delete m_Speaker;
 		if (m_bLocal && Radio)
 			SCR_EntityHelper.DeleteEntityAndChildren(Radio);
 		Radio = null;

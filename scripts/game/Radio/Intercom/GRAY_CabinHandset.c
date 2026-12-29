@@ -2,11 +2,91 @@
 //! remain available while another operator has lifted the receiver.
 modded class GRAY_VehicleComms
 {
-	[RplProp()]
+	[RplProp(onRplName: "RackPhoneChanged")]
 	protected RplId m_RackBorrower = RplId.Invalid();
 	[RplProp()]
 	protected RplId m_CrewBorrower = RplId.Invalid();
 
+	protected ref GRAY_ParkedHandset m_Parked;
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnPostInit(IEntity owner)
+	{
+		super.OnPostInit(owner);
+		if (GetGame().InPlayMode() && !System.IsConsoleApp() && Rack && Vehicle.Cast(owner) && GRAY_HullPhone.Managed(owner, true))
+			GetGame().GetCallqueue().CallLater(CheckCradle, 120);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void DropCradle()
+	{
+		if (!m_Parked)
+			return;
+		m_Parked.Release();
+		m_Parked = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CheckCradle()
+	{
+		IEntity mount = GetOwner();
+		if (!mount || mount.IsDeleted())
+			return;
+		vector camera[4];
+		mount.GetWorld().GetCurrentCamera(camera);
+		float distance = vector.DistanceSq(camera[3], mount.GetOrigin());
+		int interval = 350;
+		if (distance >= 324 || (!m_Parked && distance > 225) || !GRAY_Features.Enabled(GRAY_Features.VEHICLE_RACKS))
+		{
+			DropCradle();
+			interval = 850;
+			if (distance > 6400)
+				interval = 1700;
+		}
+		else if (!m_Parked)
+		{
+			m_Parked = new GRAY_ParkedHandset();
+			if (!m_Parked.Fit(mount, m_RackBorrower.IsValid()))
+				DropCradle();
+		}
+		else
+			m_Parked.CheckPower();
+		GetGame().GetCallqueue().CallLater(CheckCradle, interval);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RestRackPhone()
+	{
+		IEntity mount = GetOwner();
+		if (!m_Parked || m_RackBorrower.IsValid() || !mount || mount.IsDeleted())
+			return;
+		// A streamed-out housing must be eligible for the next distance check.
+		if (!m_Parked.Fit(mount, false))
+			DropCradle();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RackPhoneChanged()
+	{
+		if (!m_Parked)
+			return;
+		GetGame().GetCallqueue().Remove(RestRackPhone);
+		if (m_RackBorrower.IsValid())
+			m_Parked.Lift();
+		else
+			GetGame().GetCallqueue().CallLater(RestRackPhone, 460);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnDelete(IEntity owner)
+	{
+		GetGame().GetCallqueue().Remove(CheckCradle);
+		GetGame().GetCallqueue().Remove(RestRackPhone);
+		DropCradle();
+		super.OnDelete(owner);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool Holding(IEntity body, bool rack)
 	{
 		RplId id = GRAY_SpeakerReceiver.DeviceId(body);
@@ -44,7 +124,10 @@ modded class GRAY_VehicleComms
 		if (!id.IsValid())
 			return false;
 		if (rack)
+		{
 			m_RackBorrower = id;
+			RackPhoneChanged();
+		}
 		else
 			m_CrewBorrower = id;
 		Replication.BumpMe();
@@ -57,7 +140,10 @@ modded class GRAY_VehicleComms
 		if (!Replication.IsServer() || !wearer.IsValid())
 			return;
 		if (rack && m_RackBorrower == wearer)
+		{
 			m_RackBorrower = RplId.Invalid();
+			RackPhoneChanged();
+		}
 		else if (!rack && m_CrewBorrower == wearer)
 			m_CrewBorrower = RplId.Invalid();
 		else

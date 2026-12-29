@@ -6,6 +6,7 @@ Vehicle {
    SpeakerPosition 0.028 1.032 0.245
    Intercom 0
    LS671 1
+   LSHandset 1
    RackHandset 1
    CommanderSeat "Passenger_r01"
    AdditionalCrewSeats {
@@ -26,12 +27,12 @@ Vehicle {
       "{612BE4A12E361624}Assets/Items/Equipment/Radios/RT1523/Shelf_ASIP_Humr.xob"
      }
      Cradle PointInfo "{EA2D7D21C39B5F94}" {
-      Offset 0.087 1.346 0.273
-      Angles 0 180 90
+      Offset 0.146 1.02233 0.18206
+      Angles 0 180 0
      }
     }
    }
-   HandsetTail 0.108391 1.24586 0.208149
+   HandsetTail -0.014 0.98 0.17905
    HandsetDoors {
     GRAY_CabinRoute "{90549AE5C0000100}" {
      Context "gray_pass_l01"
@@ -100,7 +101,7 @@ Vehicle {
      }
      ContextName "gray_rack_phone"
      Position PointInfo "{81C602902C73419A}" {
-      Offset 0.087 1.346 0.273
+      Offset 0.146 1.02233 0.18206
      }
      Radius 0.115
     }

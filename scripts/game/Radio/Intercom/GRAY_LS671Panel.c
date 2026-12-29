@@ -1,0 +1,185 @@
+//! LS-671/VRC on the primary shelf. One set of controls and one handset
+//! socket per installation, shared even when nobody occupies a seat.
+class GRAY_LS671Target : GRAY_InstalledTarget
+{
+	GRAY_LS671Panel Face;
+
+	//------------------------------------------------------------------------------------------------
+	override void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
+	{
+		if (phase == GRAY_EPanelEvent.TURN && delta && Face)
+			Face.Operate(id, delta);
+	}
+}
+
+class GRAY_LS671Panel : GRAY_FixedPanel
+{
+	static const ResourceName MODEL = "{B806F60FC7C85D89}Assets/Items/Equipment/Radios/Intercom/Speaker_LS671.xob";
+
+	protected GRAY_VehicleComms m_Kit;
+	protected GRAY_PanelControl m_Power;
+	protected GRAY_PanelControl m_Level;
+	protected TNodeId m_Lamp;
+	protected int m_iPower = -1;
+	protected int m_iLevel = -1;
+	protected int m_iPull = -1;
+	protected int m_iLamp = -1;
+	protected bool m_bMoving;
+	protected float m_fLast;
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_LS671Panel Install(IEntity speaker, GRAY_VehicleComms fit)
+	{
+		vector lever[4], knob[4];
+		if (!speaker || !fit || !GRAY_LeadOutlet.Bone(speaker, "i_ls_switch", lever) || !GRAY_LeadOutlet.Bone(speaker, "i_ls_volume", knob))
+			return null;
+
+		GRAY_LS671Target item = new GRAY_LS671Target(speaker);
+		GRAY_LS671Panel face = new GRAY_LS671Panel(item);
+		item.Station = fit.GetOwner();
+		item.Face = face;
+		face.m_Kit = fit;
+		face.m_Jack = item;
+		face.m_Lamp = speaker.GetAnimation().GetBoneIndex("i_ls_lamp");
+		face.m_Highlight.Quiet = true;
+		face.m_vCentre = (lever[3] + knob[3]) * 0.5;
+		face.m_vOut = knob[2];
+		face.m_fRadius = 0.105;
+		face.m_Power = face.Control(GRAY_ELSControl.POWER, "i_ls_switch", lever, 0.012, 0.017, "0 1 0");
+		face.m_Level = face.Control(GRAY_ELSControl.VOLUME, "i_ls_volume", knob, 0.015, 0.018, "0 0 -1");
+		face.Sync(true);
+		return face;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected GRAY_PanelControl Control(int id, string joint, vector pose[4], float radius, float length, vector axis)
+	{
+		GRAY_PanelControl part = Add(id, GRAY_EPanelPart.KNOB, pose[3] + pose[2] * (length * 0.5),
+			-pose[0] * radius, -pose[1] * radius, 1, -1, joint);
+		part.ConfigureMotion(vector.Zero, axis);
+		part.MechanicalStops = true;
+		part.Profile(pose[3], pose[2], {Vector(-0.003, radius, 0), Vector(length, radius, 0)});
+		return part;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Only a local front seat gets a pointer target. Observers see the same
+	// controls without a per-frame aim test or a second copy of the box.
+	void Seat(IEntity body, BaseRadioComponent endpoint)
+	{
+		if (!body || !endpoint || !GRAY_LS671.Available(body))
+			return;
+		m_Jack.Endpoint = endpoint;
+		m_Jack.Wearer = body;
+		if (!s_Nearby.Contains(this))
+			s_Nearby.Insert(this);
+		Sync();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Unseat(IEntity body)
+	{
+		if (body != m_Jack.Wearer)
+			return;
+		Remove();
+		m_Jack.Endpoint = null;
+		m_Jack.Wearer = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A click changes the lever or the knob's axial position. Wheel motion
+	// turns the selected amplifier without changing which one is selected.
+	override protected void Release(bool cancel)
+	{
+		if (!cancel && m_Captured && m_Captured == m_Focus && !m_bStepped && m_Captured.Visible && m_Captured.Enabled)
+		{
+			if (m_Captured == m_Level)
+				Operate(GRAY_ELSControl.PULL, 0);
+			else if (m_Captured == m_Power)
+				Operate(GRAY_ELSControl.POWER, 0);
+			cancel = true;
+		}
+		super.Release(cancel);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Operate(int control, int delta)
+	{
+		IEntity body = m_Jack.Wearer;
+		if (!body || body != SCR_PlayerController.GetLocalControlledEntity() || !m_Jack.Available(body))
+			return;
+		int previous = GRAY_LS671.Read(body, control);
+		if (previous < 0)
+			return;
+		int value = 1 - previous;
+		if (control == GRAY_ELSControl.VOLUME)
+			value = Math.ClampInt(previous + delta, 0, GRAY_CrewBox.MAX_VOLUME);
+		else if (delta)
+			value = delta > 0;
+		if (value != previous && GRAY_LS671.Change(body, control, value))
+			Sync();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Sync(bool snap = false)
+	{
+		IEntity owner = m_Jack.Owner;
+		if (!owner || !m_Kit)
+			return;
+		int power = m_Kit.LSOn();
+		int pull = m_Kit.LSPull();
+		int volume = m_Kit.LSLevel(pull != 0);
+		GRAY_VehicleStation station = GRAY_VehicleStation.Resolve(m_Jack.Station);
+		int lamp = power && station && station.HasSupply() && station.SupplySwitch() == GRAY_EIntercomPower.NORMAL;
+		if (m_iLamp != lamp && m_Lamp != -1 && owner.GetAnimation())
+		{
+			m_iLamp = lamp;
+			vector lens[4];
+			Math3D.MatrixIdentity4(lens);
+			lens[3] = Vector(0, 0, 0.00128 * lamp);
+			owner.GetAnimation().SetBoneMatrix(owner, m_Lamp, lens);
+		}
+		if (power == m_iPower && pull == m_iPull && volume == m_iLevel)
+			return;
+		m_iPower = power;
+		m_iPull = pull;
+		m_iLevel = volume;
+		m_Power.SetAngle(power * 50);
+		m_Level.SetStroke("0 0 0.0033", pull, 13.5 * (volume - 10), "0 0 0.0033");
+		if (snap)
+		{
+			m_Power.Animate(owner, 1);
+			m_Level.Animate(owner, 1);
+		}
+		else if (!m_bMoving)
+		{
+			m_fLast = owner.GetWorld().GetWorldTime();
+			m_bMoving = true;
+			GetGame().GetCallqueue().CallLater(Advance, 16, true);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Advance()
+	{
+		IEntity owner = m_Jack.Owner;
+		if (!owner || owner.IsDeleted() || (m_Power.StrokeComplete(0) && m_Level.StrokeComplete(m_iPull)))
+		{
+			GetGame().GetCallqueue().Remove(Advance);
+			m_bMoving = false;
+			return;
+		}
+		float now = owner.GetWorld().GetWorldTime();
+		float dt = (now - m_fLast) * 0.001;
+		m_fLast = now;
+		m_Power.Animate(owner, dt);
+		m_Level.Animate(owner, dt);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Detach()
+	{
+		GetGame().GetCallqueue().Remove(Advance);
+		Remove();
+	}
+}

@@ -150,8 +150,8 @@ modded class SCR_PlayerController
 		bool handset = m_iGRAYHand == GRAY_ECabinPhone.INTERCOM;
 		bool patched = m_GRAYHeadset && mic.GRAY_PluggedInto(m_GRAYHeadset);
 		bool live = supplied && m_GRAYHeadset && m_GRAYHeadset.IsPowered();
-		// An H-250 on the C-2298's INT socket hears the same monitor and
-		// volume controls. A dedicated hull telephone has no radio return.
+		// Both C-2298 sockets hear the same monitor. A dedicated hull
+		// telephone has no radio return.
 		bool localPhone = handset && !m_GRAYOutside && m_GRAYStation.CrewBox == GRAY_ECrewModel.C2298;
 		bool bus = live && (patched || localPhone) && !m_GRAYOutside;
 		bool onWire = live && (patched || handset);
@@ -168,8 +168,6 @@ modded class SCR_PlayerController
 				{
 					settings = panel.CrewSettings();
 					model = m_GRAYStation.ModelForSeat(m_GRAYSeat);
-					if (localPhone && !patched)
-						settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.JACK, 1);
 					// R-123 selects the external set instead of the crew line.
 					// Full depression of a chest switch temporarily recalls everyone.
 					if (!handset && !recall && GRAY_CrewBox.IsR124(model) && GRAY_CrewBox.Working(model, settings))
@@ -191,15 +189,24 @@ modded class SCR_PlayerController
 			rackPhone = false;
 		}
 		bool common = supplied && !m_GRAYHeadset && !m_GRAYStation.SecondRackRadio.IsEmpty() && (rackPatch || mic.GRAY_PluggedInto(m_GRAYAuxRack));
-		bool listenOnly = (mic.GRAY_Headgear() & GRAY_AudioLead.LISTEN_ONLY) != 0;
-		GRAY_RackRoute(m_GRAYRack, 0, bus, common || rackPatch, rackPhone, listenOnly, model, settings);
+		bool leadKey = (mic.GRAY_Headgear() & GRAY_AudioLead.LISTEN_ONLY) == 0;
+		bool workKey = patched && leadKey;
+		// The C-2298 handset occupies the socket opposite the headset. Only
+		// J802 RAD has the radio key contact. Use a temporary setting here
+		// so hanging up never moves the actual lead or changes the selector.
+		if (localPhone && GRAY_CrewBox.Value(settings, GRAY_ECrewControl.JACK) == 1)
+		{
+			settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.JACK, 0);
+			workKey = true;
+		}
+		GRAY_RackRoute(m_GRAYRack, 0, bus, common || rackPatch, rackPhone, leadKey, workKey, model, settings);
 		if (m_GRAYAuxRack)
 		{
 			int offset = 1;
 			if (m_GRAYRack)
 				offset = m_GRAYRack.TransceiversCount();
 			bool other = supplied && mic.GRAY_PluggedInto(m_GRAYAuxRack);
-			GRAY_RackRoute(m_GRAYAuxRack, offset, bus, common || other, rackPhone, listenOnly, model, settings);
+			GRAY_RackRoute(m_GRAYAuxRack, offset, bus, common || other, rackPhone, leadKey, workKey, model, settings);
 		}
 	}
 
@@ -234,7 +241,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void GRAY_RackRoute(BaseRadioComponent radio, int offset, bool bus, bool patch, bool phone, bool listenOnly, int model, int settings)
+	protected void GRAY_RackRoute(BaseRadioComponent radio, int offset, bool bus, bool patch, bool phone, bool leadKey, bool workKey, int model, int settings)
 	{
 		if (!radio)
 			return;
@@ -265,7 +272,7 @@ modded class SCR_PlayerController
 				bool receiver = phone && (!single || line == 1);
 				if (receiver || patch || (bus && GRAY_CrewBox.Radio(model, settings, line, false)))
 					paths |= 1 << i;
-				if (canKey && (receiver || (!listenOnly && (patch || (bus && GRAY_CrewBox.Radio(model, settings, line, true))))))
+				if (canKey && (receiver || (patch && leadKey) || (bus && workKey && GRAY_CrewBox.Radio(model, settings, line, true))))
 					paths |= 1 << (8 + i);
 			}
 		}

@@ -958,7 +958,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A physical socket takes precedence over a borrowed receiver on the same line.
+	//! A single socket changes hands. A second socket accepts an independent lead.
 	protected void GRAY_MovePlug(SCR_VoNComponent mic, BaseRadioComponent radio, int fit)
 	{
 		bool intercom = mic.GRAY_PluggedInto(m_GRAYHeadset);
@@ -966,9 +966,17 @@ modded class SCR_PlayerController
 		if (m_GRAYMonitorTx && mic.GRAY_PluggedInto(m_GRAYMonitorTx.GetRadio()) && (fit & GRAY_AudioLead.LISTEN_ONLY))
 			GRAY_ReportRelease();
 		SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
-		if (radio && m_iGRAYHand && ((radio == m_GRAYHeadset) != wearer.GRAY_HasRackHandset()) &&
-			(radio == m_GRAYHeadset || radio == m_GRAYRack || radio == m_GRAYAuxRack))
-			wearer.GRAY_ReturnPhone();
+		if (radio && m_iGRAYHand && m_GRAYStation)
+		{
+			bool onRack = wearer.GRAY_HasRackHandset();
+			if (onRack && (radio == m_GRAYRack || radio == m_GRAYAuxRack))
+			{
+				if (m_GRAYOutside || !GRAY_HullPhone.Managed(m_GRAYStation.GetOwner(), true))
+					wearer.GRAY_ReturnPhone();
+			}
+			else if (!onRack && radio == m_GRAYHeadset && (m_GRAYOutside || m_GRAYStation.CrewBox != GRAY_ECrewModel.C2298))
+				wearer.GRAY_ReturnPhone();
+		}
 		mic.GRAY_SetAudioLead(radio, fit);
 		if (!radio && mic.GRAY_Kit)
 			mic.GRAY_Kit.RecheckKit();
@@ -1443,7 +1451,10 @@ modded class SCR_PlayerController
 		}
 		if (!tether)
 		{
-			tether = new GRAY_LeadTether(m_GRAYStation.GetOwner(), body);
+			tether = new GRAY_LeadTether(mount, body);
+			// Seed the first sweep at the handoff. Later contacts come from physics.
+			if (route)
+				tether.Pickup(point.GetOrigin());
 			if (rack)
 				m_GRAYExternalRackLead = tether;
 			else

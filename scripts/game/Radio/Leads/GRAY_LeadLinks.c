@@ -249,8 +249,15 @@ modded class SCR_VoNComponent
 		// display a parked phone. The borrowed handset still follows the hand.
 		bool onHook = pose && cabin.Definition && cabin.Definition.Cradle && GRAY_HullPhone.RackFitted(mount)
 			&& (service == GRAY_ELead.SECOND || !GRAY_HullPhone.Managed(mount, true));
-		bool handset = (held || onHook) && (cabin.Separate() || !wired);
-		GRAY_CheckRun(service, mount, seat, device, terminal, close, cabin, handset);
+		if (!cabin.Separate())
+		{
+			// A single outlet serves either the lead or the H-250. Withdraw
+			// the wearable first and restore it on return if still selected.
+			GRAY_CheckRun(service, mount, seat, device, terminal, close, cabin, held || wired || onHook, wired && !held);
+			cabin.Present(m_aGRAYLeads[service]);
+			return;
+		}
+		GRAY_CheckRun(service, mount, seat, device, terminal, close, cabin, held || onHook);
 		GRAY_CheckRun(service, mount, seat, device, terminal, close, cabin, wired, true, true);
 		cabin.Present(m_aGRAYPatches[service]);
 	}

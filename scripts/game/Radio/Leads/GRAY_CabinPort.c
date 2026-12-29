@@ -45,7 +45,9 @@ class GRAY_CabinPort
 	//------------------------------------------------------------------------------------------------
 	IEntity Receiver(bool wired)
 	{
-		if (m_Case && (!wired || !m_bRemote))
+		if (m_Case && !wired)
+			return m_Case.HandsetReceiver();
+		if (m_Case && !m_bRemote)
 			return m_Case.Radio;
 		return m_Equipment;
 	}
@@ -139,9 +141,8 @@ class GRAY_CabinPort
 			m_Case = GRAY_MountedSet.Acquire(m_Mount, Definition, m_iService);
 		if (m_Case)
 		{
-			if (!GRAY_LeadOutlet.Bone(m_Case.Radio, "i_audio", m_aPhone))
+			if (!GRAY_LeadOutlet.Bone(m_Case.Radio, "i_audio", m_aFace) || !m_Case.HandsetSocket(m_aPhone, true))
 				return false;
-			Math3D.MatrixCopy(m_aPhone, m_aFace);
 			if (m_Case.TwinJack)
 				GRAY_HandsetRack.UpperJack(m_Case.Radio, m_aFace);
 			// A rear passenger cannot click through the seat or rest a
@@ -222,6 +223,8 @@ class GRAY_CabinPort
 			if (!radio)
 				return false;
 			m_Panel = GRAY_FixedPanel.Socket(Receiver(true), mount, m_aFace, "", radio, body, Plug(true), GRAY_EPlugAction.LEAD, m_bLocal);
+			if (m_bLocal && m_Case && m_Case.SpeakerPanel)
+				m_Case.SpeakerPanel.Seat(body, radio);
 			if (m_iModel)
 			{
 				m_Panel.Crew(m_iModel);
@@ -302,7 +305,7 @@ class GRAY_CabinPort
 		if (m_Panel)
 		{
 			m_Panel.Fitted(view);
-			if (m_bLocal && m_iService == GRAY_ELead.HEADSET)
+			if (m_bLocal && (m_iService == GRAY_ELead.HEADSET || !Separate()))
 				m_Panel.Handset(m_Terminal.Handset() == GRAY_EHandsetPose.HELD, m_bOther);
 		}
 	}
@@ -319,7 +322,11 @@ class GRAY_CabinPort
 		if (m_Fascia)
 			delete m_Fascia;
 		if (m_Case)
+		{
+			if (m_bLocal && m_Case.SpeakerPanel)
+				m_Case.SpeakerPanel.Unseat(m_Body);
 			m_Case.Release();
+		}
 		m_Case = null;
 		if (m_Equipment)
 			delete m_Equipment;
