@@ -55,6 +55,28 @@ Read across each row. The final cell is empty.
 - **Settings** exposes Callsign and Device, Network, Tool, Display, Control, Legacy, Accounts, Support and About. The Support command Reset Hints re-enables dismissed tips. It is not a global opt-out. Individual tips have a suppression checkbox.
 - **Quit** presents a Yes or No dialog. No returns to the map. The test left the application running.
 
+## Landscape checks with three local markers
+
+On Android 14, emulator 5560, the follow-up exercised all seven upper-right controls. The displayed scales below are readings from the scale bar. They vary with the view. Imagery reported no local data for this area, so road detail and tile transitions remain unverified.
+
+| Interaction | Observed result |
+|---|---|
+| Center, then zoom from globe to 13 m | The position arrow stayed roughly the same size while the accuracy ring grew. Dragging after zooming back out to 115 m moved the points together with the map. |
+| Point Dropper | Select Friendly once and tap twice to place two points. Switching to Neutral and tapping adds a third. Last Point follows the newest point and exposes Send, edit and delete. |
+| Rename and history | Back dismisses the keyboard before closing Rename. OK updates the label and footer. The clock opens Recently Added Points, newest first. A row tap centers that point. |
+| Overlay Manager | The Markers eye hid and restored all three points together while preserving the player. Friendly and Neutral folders separated the points. Selecting the neutral row opened its radial menu. Closing the overlay restored the previous history pane. |
+| Maps | Mobile, Imagery and Favs remained available with points present. Empty Favs offered Add Current View. |
+| Tap versus hold | A marker tap opened its radial menu. Tapping empty space dismissed it. A stationary 740 ms hold on the marker exposed a move reticle. Tapping a new position kept the name and changed the grid and altitude. The tested duration is not a measured minimum. |
+| Marker information | The radial information control opened an 810 px pane (37.5% of the screen). The coordinate header and lower actions stayed fixed when scrolling to author and remarks. |
+| Overlap resolution | At a 2.37 km scale, tapping the stack opened Select Item in half the display with the three points and the player. The row focus icon zoomed to 4 m and preserved the list. The row body opened the radial menu. Give these separate touch targets. |
+| Red X | Tap to arm. Two map taps repositioned a single X from 127 m to 82 m. A toolbar tap locked it against further placement and another unlocked it. Holding while active cleared it. Holding while inactive restored the last position. The earlier toolbar-collapse observation did not reproduce as a Red X command. |
+| Contacts | Groups exposed add and remove controls. All Chat Rooms opened a conversation and changed the pane from 40% to 50% of the screen. Test the entire row even when its text view lacks a clickable flag. |
+| Bloodhound | Selecting the named neutral point enabled OK. The green tracking line, range and bearing persisted after collapsing the pane and zooming. Tapping Bloodhound again stopped tracking. |
+| Tools → CASEVAC | Entered point placement. Holding empty map space opened MGRS, DD, DM, DMS, UTM and ADDR tabs. Cancelled before placement or submission. |
+| Tools → Import | After scrolling, tapping Import showed Local SD, Gallery, KML Link, HTTP URL and Choose App. Cancelled without selecting a source. |
+
+The catalog now records tap outcomes for 27 of 29 default Tools entries. **Digital Pointer** and **Quick Pic** still need direct verification. This count covers entry behavior only. Nested actions, long presses and portrait behavior need separate checks.
+
 ## Verification boundaries
 
 The positions above are Android view bounds. Map graphics can be rendered without native views. A matching button name alone does not verify its behavior. Inspect short taps and stationary holds separately, suppress the release tap after a drag, and compare both orientations on the real in-game surface. The survey avoids live alert transmission, external accounts, device pairing, imports, content deletion and accepting destructive confirmations. Real service interoperability remains outside this simulation.
