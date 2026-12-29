@@ -162,7 +162,7 @@ modded class SCR_VONController
 			return;
 		if (panel.m_bRack)
 			GRAY_RackTaken(tx.GetRadio(), null);
-		else
+		else if (!GRAY_KeepProximity(m_VONComp))
 			GRAY_ReleaseSpeech();
 	}
 
@@ -194,9 +194,33 @@ modded class SCR_VONController
 		super.ActionVONProximity(value, reason);
 	}
 
-	protected bool GRAY_DirectStillHeld()
+	// An uninterrupted physical T press already owns capture. If its wire
+	// drops, shed that transmitter without stopping the person's mouth.
+	// Never start a mic, promote proximity onto a new lead or keep a latch.
+	bool GRAY_KeepProximity(SCR_VoNComponent mic)
 	{
-		return m_GRAYDirectHeld && m_InputManager && m_InputManager.IsActionActive(ACTION_DIRECT);
+		if (!mic || mic != m_VONComp || !m_bIsActive || m_eVONType != EVONTransmitType.DIRECT
+			|| m_bIsToggledDirect || m_GRAYRadioHeld || m_GRAYShortcut || m_sActiveHoldAction != ACTION_DIRECT
+			|| m_bIsDisabled || m_bIsPauseDisabled || mic.GRAY_IsSpectator() || GRAY_SpeechBlocked() || !GRAY_DirectPressed())
+			return false;
+		if (mic.GetCommMethod() == ECommMethod.SQUAD_RADIO)
+		{
+			GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(mic.GetTransmitRadio());
+			if (!terminal || terminal.m_bRack || !m_DirectSpeechEntry)
+				return false;
+			super.SetActiveTransmit(m_DirectSpeechEntry);
+		}
+		if (mic.GetCommMethod() != ECommMethod.DIRECT || mic.GetTransmitRadio())
+			return false;
+		m_GRAYDirectHeld = mic.GRAY_OnIntercom();
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool GRAY_DirectPressed()
+	{
+		// IsActionActive only tells us whether the input context can receive T.
+		return m_InputManager && m_InputManager.GetActionTriggered(ACTION_DIRECT);
 	}
 
 	override protected void ActionVONBroadcast(float value, EActionTrigger reason = EActionTrigger.UP)
@@ -226,7 +250,7 @@ modded class SCR_VONController
 			return;
 		m_GRAYRadioHeld = false;
 		DeactivateVON();
-		if (GRAY_DirectStillHeld() && !m_bIsToggledDirect
+		if (m_GRAYDirectHeld && GRAY_DirectPressed() && !m_bIsToggledDirect
 			&& !m_bIsDisabled && !m_bIsPauseDisabled)
 			super.ActionVONProximity(1, EActionTrigger.DOWN);
 	}
@@ -243,7 +267,7 @@ modded class SCR_VONController
 			GRAY_StopForRouteChange();
 			return;
 		}
-		if (m_GRAYRadioHeld && m_GRAYDirectHeld && !m_InputManager.IsActionActive(ACTION_DIRECT))
+		if (m_GRAYRadioHeld && m_GRAYDirectHeld && !GRAY_DirectPressed())
 			m_GRAYDirectHeld = false;
 	}
 

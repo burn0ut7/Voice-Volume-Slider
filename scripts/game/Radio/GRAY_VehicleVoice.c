@@ -42,7 +42,7 @@ modded class SCR_VoNComponent
 		return m_GRAYRackOutside;
 	}
 
-	[RplProp(onRplName: "GRAY_RouteChanged")]
+	[RplProp(onRplName: "GRAY_CrewLeadChanged")]
 	protected bool m_GRAYIntercom;
 
 	void GRAY_SetIntercom(bool connected)
@@ -50,10 +50,16 @@ modded class SCR_VoNComponent
 		if (!Replication.IsServer() || m_GRAYIntercom == connected)
 			return;
 		m_GRAYIntercom = connected;
-		GRAY_RouteChanged();
+		GRAY_CrewLeadChanged();
 		Replication.BumpMe();
 	}
 
+	protected void GRAY_CrewLeadChanged()
+	{
+		GRAY_RefreshBinding(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool GRAY_OnIntercom()
 	{
 		return m_GRAYIntercom;

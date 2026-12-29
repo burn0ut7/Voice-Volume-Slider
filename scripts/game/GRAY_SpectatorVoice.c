@@ -147,6 +147,13 @@ modded class SCR_VoNComponent
 
 	protected void GRAY_RouteChanged()
 	{
+		// Spectator transitions always reset both ordinary and latched speech.
+		GRAY_RefreshBinding(false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_RefreshBinding(bool crew)
+	{
 		PlayerController pc = GetGame().GetPlayerController();
 		if (!pc)
 			return;
@@ -156,7 +163,7 @@ modded class SCR_VoNComponent
 		if (!pc.GetControlledEntity() || pc.GetControlledEntity().FindComponent(SCR_VoNComponent) != this)
 			return;
 		SCR_VONController control = SCR_VONController.Cast(pc.FindComponent(SCR_VONController));
-		if (control)
+		if (control && (!crew || !control.GRAY_KeepProximity(this)))
 			control.GRAY_StopForRouteChange();
 	}
 }
