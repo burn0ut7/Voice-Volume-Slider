@@ -311,6 +311,8 @@ class GRAY_SpeakerNetwork
 			panel = endpoint.RackUnit();
 			if (!panel || !endpoint.Controls(panel) || !endpoint.Allowed(body))
 				return -1;
+			if (panel.ASIPMachine())
+				return panel.ToggleLS(dial);
 		}
 		int occupied;
 		for (int i = m_aSources.Count() - 1; i >= 0; i--)
@@ -336,6 +338,11 @@ class GRAY_SpeakerNetwork
 		source.OperatorId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(body);
 		if (!source.Open(dial))
 			return -1;
+		return Register(mode, source, occupied);
+	}
+
+	protected int Register(SCR_BaseGameMode mode, GRAY_RadioSpeaker source, int occupied)
+	{
 		// Reuse 16 negative keys instead of filling each transmitter's cache
 		// with obsolete paths after repeated toggles. Matches checks both ends.
 		int slot;
@@ -730,6 +737,15 @@ class GRAY_SpeakerNetwork
 modded class SCR_BaseGameMode
 {
 	protected ref GRAY_SpeakerNetwork m_GRAYSpeakers;
+
+	void GRAY_Loudspeaker(GRAY_RackUnit unit, bool active)
+	{
+		if (!Replication.IsServer() || !unit || !unit.ASIPMachine() || this != SCR_BaseGameMode.GRAY_FeatureOwner())
+			return;
+		if (!m_GRAYSpeakers)
+			m_GRAYSpeakers = new GRAY_SpeakerNetwork();
+		m_GRAYSpeakers.SetLS(this, unit, active);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_SpeakerKeyDown(SCR_PlayerController pc, float now)

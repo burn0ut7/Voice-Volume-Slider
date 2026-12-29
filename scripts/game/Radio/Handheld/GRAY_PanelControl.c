@@ -161,6 +161,8 @@ class GRAY_PanelControl
 	// current bone matrix for all solid hits, outlines and drag positions.
 	bool FollowJoint;
 	bool SpringLoaded;
+	// Click a two-position shaft to push/pull. A drag or wheel still turns it.
+	bool PushPull;
 	protected bool m_bAnimated;
 	protected bool m_bPressed;
 

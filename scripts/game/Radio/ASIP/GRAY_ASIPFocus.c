@@ -1,5 +1,5 @@
 //! Short local camera move to the actual face. The mount remains parented to
-//! the vehicle. Use head rotation about a fixed eye in the cab.
+//! the vehicle. Look freely at the panel, lowering the eye below the shelf.
 class GRAY_ASIPFocus
 {
 	protected CameraManager m_Manager;
@@ -170,12 +170,32 @@ class GRAY_ASIPFocus
 		// toward the keypad must work even after a very fast flick.
 		float yaw = m_Angles[0] + movement[0];
 		float pitch = m_Angles[1] - movement[1];
-		m_Angles[0] = Math.Clamp(yaw, -23, 23);
-		m_Angles[1] = Math.Clamp(pitch, -32, 15);
+		// Allow aiming below the MX front plate and across to the cradle.
+		m_Angles[0] = Math.Clamp(yaw, -43, 43);
+		m_Angles[1] = Math.Clamp(pitch, -66, 19);
 		if (yaw != m_Angles[0])
 			m_Motion[0] = 0;
 		if (pitch != m_Angles[1])
 			m_Motion[1] = 0;
+	}
+
+	// The original RX and MX stay at a fixed eye. Below the MX, follow the
+	// gaze down the lower panel so the grille does not hide its controls.
+	// Preserve the point under the reticle on the plane of the switch tips.
+	protected void ClosePose(vector angles, out vector close[4])
+	{
+		Math3D.AnglesToMatrix("180 0 0" + angles, close);
+		close[3] = EYE;
+		float down = -angles[1] - 23;
+		if (down <= 0)
+			return;
+		vector forward = close[2];
+		vector target = EYE + forward * ((0.056 - EYE[2]) / forward[2]);
+		vector eye = EYE;
+		eye[1] = eye[1] - 0.0051 * down * down / (down + 5);
+		close[2] = (target - eye).Normalized();
+		close[1] = close[2] * close[0];
+		close[3] = eye;
 	}
 
 	// Keep the part under the player's gaze on the same side of the sight.
@@ -193,13 +213,13 @@ class GRAY_ASIPFocus
 		vector up = vector.Lerp(m_Start[1], close[1], w);
 		pose[0] = (up * pose[2]).Normalized();
 		pose[1] = pose[2] * pose[0];
+		pose[3] = pose[3] + (close[3] - EYE) * w;
 	}
 
 	void Camera(IEntity player, inout ScriptedCameraItemResult result)
 	{
 		vector close[4], pose[4];
-		Math3D.AnglesToMatrix("180 0 0" + m_Angles, close);
-		close[3] = EYE;
+		ClosePose(m_Angles, close);
 
 		float w = m_fBlend * m_fBlend * (3 - 2 * m_fBlend);
 		float fov = Math.Lerp(m_fFov, LEAN_FOV, w);

@@ -37,5 +37,16 @@ GenericEntity {
     }
    }
   }
+  GenericEntity {
+   ID "A51512275000001D"
+   components {
+    MeshObject "{A51512275000001E}" {
+     Object "{D5E41CC6EED7B596}Assets/Items/Equipment/Radios/RT1523/Audio_LS671.xob"
+     InheritVisibility 1
+    }
+    Hierarchy "{A51512275000001F}" {
+    }
+   }
+  }
  }
 }

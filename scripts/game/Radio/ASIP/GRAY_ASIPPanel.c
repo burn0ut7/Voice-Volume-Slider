@@ -1,9 +1,61 @@
 class GRAY_ASIPTarget : GRAY_PanelTarget
 {
 	GRAY_ASIPConsole Console;
+	protected SCR_VONController m_VON;
+	protected BaseTransceiver m_PTT;
+
+	void EndPTT()
+	{
+		if (m_VON && m_PTT)
+			m_VON.GRAY_PanelPTT(m_PTT, false);
+		m_PTT = null;
+		m_VON = null;
+	}
+
+	// The physical microphone belongs to the existing crew VON entry. An
+	// observer at the door cannot create a new radio route by pressing it.
+	protected void Handset(GRAY_EPanelEvent phase)
+	{
+		if (phase == GRAY_EPanelEvent.RELEASE || phase == GRAY_EPanelEvent.CANCEL)
+		{
+			EndPTT();
+			return;
+		}
+		if (phase != GRAY_EPanelEvent.PRESS || m_PTT || !Console || !Console.Terminal())
+			return;
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (!pc || !Console.Terminal().Attached(pc.GetControlledEntity()))
+			return;
+		BaseTransceiver dial = Console.Dial();
+		if (!dial || !dial.GetRadio() || !dial.GetRadio().IsPowered())
+			return;
+		m_VON = SCR_VONController.Cast(pc.FindComponent(SCR_VONController));
+		if (m_VON)
+		{
+			m_PTT = dial;
+			m_VON.GRAY_PanelPTT(dial, true);
+		}
+	}
 
 	override void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
 	{
+		if (id == GRAY_EASIPKey.HANDSET_PTT)
+		{
+			Handset(phase);
+			return;
+		}
+		if (id == GRAY_EASIPKey.LS_VOLUME && Console)
+		{
+			if (phase == GRAY_EPanelEvent.PRESS)
+				Console.Request(id);
+			else if (phase == GRAY_EPanelEvent.TURN)
+			{
+				int direction = Math.ClampInt(delta, -1, 1);
+				for (int i; i < Math.Min(4, Math.AbsInt(delta)); ++i)
+					Console.Request(id, direction);
+			}
+			return;
+		}
 		if (id == GRAY_EASIPKey.SOCKET)
 		{
 			if (!Console || Console.Turning())
@@ -33,6 +85,8 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 	protected ref GRAY_ASIPFace m_Face;
 	protected GRAY_ASIPConsole m_Console;
 	protected GRAY_PanelControl m_Breaker, m_Remote;
+	protected ref GRAY_ASIPTarget m_Audio;
+	protected ref GRAY_ASIPLSMotion m_LocalMotion;
 	protected int m_iStroke;
 	protected int m_iPeerKey = -1;
 	protected float m_fPeerLift;
@@ -40,7 +94,7 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 	protected float m_fSettle;
 	protected bool m_bFixed;
 
-	void Bind(GRAY_ASIPConsole console, IEntity adapter, bool fixed = false)
+	void Bind(GRAY_ASIPConsole console, IEntity adapter, bool fixed = false, IEntity audio = null)
 	{
 		m_bFixed = fixed;
 		m_Console = console;
@@ -63,6 +117,31 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 			m_Remote.FollowJoint = fixed;
 			UseTarget();
 		}
+		if (audio)
+			BindAudio(audio);
+	}
+
+	protected void BindAudio(IEntity audio)
+	{
+		m_Audio = new GRAY_ASIPTarget(audio);
+		m_Audio.Console = m_Console;
+		if (!m_bFixed)
+			m_LocalMotion = new GRAY_ASIPLSMotion();
+		UseTarget(m_Audio);
+		GRAY_PanelControl toggle = Add(GRAY_EASIPKey.LS_POWER, GRAY_EPanelPart.KEY, "0.0705 -0.188 0.0548", "-0.0022 0 0", "0 -0.0022 0", 1, 0, "i_ls_switch");
+		toggle.RiggedShape(GRAY_ASIPSkins.LSwitch("0.0705 -0.188 0.04555"), "-90 0 0");
+		toggle.FollowJoint = true;
+		GRAY_PanelControl volume = Add(GRAY_EASIPKey.LS_VOLUME, GRAY_EPanelPart.KNOB, "-0.01035 -0.287 0.055", "-0.00888 0 0", "0 -0.00888 0", 1, 0, "i_ls_volume");
+		volume.RiggedShape(GRAY_ASIPSkins.LVolume("-0.01035 -0.287 0.04379"), "180 0 0");
+		volume.FollowJoint = true;
+		volume.PushPull = true;
+		if (m_Console.Terminal() && m_Console.Dial())
+		{
+			GRAY_PanelControl mic = Add(GRAY_EASIPKey.HANDSET_PTT, GRAY_EPanelPart.KEY, "-0.0627 -0.2486 0.0981", "-0.005 0 0", "0 -0.009 0", 0.3, 0, "i_ptt", 0.00135);
+			mic.RiggedShape(GRAY_ASIPSkins.HandsetPTT("-0.0646921 -0.249433 0.0964862"), "-90 0 0");
+			mic.ConfigureMotion("-0.574 -0.320 0.754", vector.Zero);
+		}
+		UseTarget();
 	}
 
 	void ResumeLook()
@@ -85,6 +164,11 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 		if (!m_Console)
 			return;
 		m_Face.Update(m_Console, aerial);
+		if (m_LocalMotion && (m_LocalMotion.Changed(m_Console.Circuit()) || m_LocalMotion.Moving()))
+		{
+			m_LocalMotion.Advance(dt);
+			m_LocalMotion.Apply(m_Audio.Owner);
+		}
 		int pulse = m_Console.Stroke();
 		if (pulse != m_iStroke)
 		{
@@ -150,6 +234,8 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 	void Finish()
 	{
 		Close();
+		if (m_Audio)
+			m_Audio.EndPTT();
 		ResetMotion();
 	}
 }

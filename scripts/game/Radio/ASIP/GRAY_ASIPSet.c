@@ -39,7 +39,10 @@ enum GRAY_EASIPKey
 	CHANNEL,
 	POWER,
 	DOCK,
-	LIFT
+	LIFT,
+	LS_POWER,
+	LS_VOLUME,
+	HANDSET_PTT
 }
 
 enum GRAY_EASIPPage
@@ -121,6 +124,7 @@ class GRAY_ASIPSet
 	protected bool m_bAmplifier;
 	protected bool m_bBreaker = true;
 	protected bool m_bRemote;
+	protected bool m_bSpeakerOn;
 	protected bool m_bBent;
 	protected bool m_bLifted;
 	protected float m_fEraseAt;
@@ -217,11 +221,12 @@ class GRAY_ASIPSet
 	void Install(bool rack, bool amplifier, float now)
 	{
 		Expire(now);
-		bool restored = !m_bBreaker;
+		bool restored = !Feed();
 		m_bMounted = rack;
 		m_bAmplifier = rack && amplifier;
 		m_bBreaker = true;
 		m_bRemote = false;
+		m_bSpeakerOn = false;
 		if (!m_bAmplifier && m_iOutput == 3)
 			m_iOutput = 2;
 		Blank();
@@ -233,9 +238,21 @@ class GRAY_ASIPSet
 		}
 	}
 
+	// The SARM LCL/RMT switch selects the source of switched power. It is
+	// independent of the receiver's REM position and its RCU connector.
+	bool Feed()
+	{
+		return m_bBreaker && (!m_bRemote || m_bSpeakerOn);
+	}
+
+	bool SpeakerOn()
+	{
+		return m_bMounted && m_bSpeakerOn;
+	}
+
 	bool Energized()
 	{
-		return m_bBreaker && m_iFunction > GRAY_EASIPFunction.STBY && m_iFunction < GRAY_EASIPFunction.OFF;
+		return Feed() && m_iFunction > GRAY_EASIPFunction.STBY && m_iFunction < GRAY_EASIPFunction.OFF;
 	}
 
 	bool InService()
@@ -315,7 +332,7 @@ class GRAY_ASIPSet
 	{
 		if (!Energized())
 			return "";
-		if (m_bRemote || m_iFunction == GRAY_EASIPFunction.REM)
+		if (m_iFunction == GRAY_EASIPFunction.REM)
 			return "NO RCU";
 		if (m_iFunction == GRAY_EASIPFunction.RXMT)
 			return "NO CBL";
@@ -342,7 +359,7 @@ class GRAY_ASIPSet
 	{
 		if (!Energized())
 			Blank();
-		else if (!m_bRemote && m_iFunction == GRAY_EASIPFunction.TST)
+		else if (m_iFunction == GRAY_EASIPFunction.TST)
 			Notice("888888");
 		else
 			Notice(RestingLabel());
@@ -405,7 +422,7 @@ class GRAY_ASIPSet
 	protected void SelectorTimer(float now)
 	{
 		m_fEraseAt = 0;
-		if (m_iFunction == GRAY_EASIPFunction.OFF || (m_iFunction == GRAY_EASIPFunction.Z && m_bBreaker))
+		if (m_iFunction == GRAY_EASIPFunction.OFF || (m_iFunction == GRAY_EASIPFunction.Z && Feed()))
 			m_fEraseAt = now + ERASE_MS;
 	}
 
@@ -415,8 +432,6 @@ class GRAY_ASIPSet
 		m_fEraseAt = 0;
 		if (on)
 		{
-			m_bBreaker = true;
-			m_bRemote = false;
 			m_iFunction = GRAY_EASIPFunction.SQ_ON;
 		}
 		else
@@ -427,7 +442,7 @@ class GRAY_ASIPSet
 
 	bool NativeTune(int khz, float now)
 	{
-		if (!Energized() || m_bRemote || m_iMode || m_iSecurity || m_iRole || m_iData || (m_iFunction != GRAY_EASIPFunction.LD && !InService()))
+		if (!Energized() || m_iMode || m_iSecurity || m_iRole || m_iData || (m_iFunction != GRAY_EASIPFunction.LD && !InService()))
 			return false;
 		if (khz < MIN_KHZ || khz > MAX_KHZ)
 			return false;
@@ -713,7 +728,7 @@ class GRAY_ASIPSet
 	// The wheel and faceplate both act on the same switch and the same VFO.
 	bool Press(int key, int step, float now)
 	{
-		if (key < 0 || key > GRAY_EASIPKey.POWER || step < -1 || step > 1)
+		if (key < 0 || (key > GRAY_EASIPKey.POWER && key != GRAY_EASIPKey.LS_POWER) || step < -1 || step > 1)
 			return false;
 		Expire(now);
 		if (key == GRAY_EASIPKey.BEND)
@@ -723,18 +738,21 @@ class GRAY_ASIPSet
 			m_bBent = !m_bBent;
 			return true;
 		}
-		if (key == GRAY_EASIPKey.BREAKER || key == GRAY_EASIPKey.LOCAL)
+		if (key == GRAY_EASIPKey.BREAKER || key == GRAY_EASIPKey.LOCAL || key == GRAY_EASIPKey.LS_POWER)
 		{
-			if (!m_bMounted)
+			if (!m_bMounted || step)
 				return false;
+			bool powered = Feed();
 			if (key == GRAY_EASIPKey.BREAKER)
-			{
 				m_bBreaker = !m_bBreaker;
-				if (m_iFunction == GRAY_EASIPFunction.Z)
-					SelectorTimer(now);
-			}
-			else
+			else if (key == GRAY_EASIPKey.LOCAL)
 				m_bRemote = !m_bRemote;
+			else
+				m_bSpeakerOn = !m_bSpeakerOn;
+			if (powered == Feed())
+				return true;
+			if (m_iFunction == GRAY_EASIPFunction.Z)
+				SelectorTimer(now);
 			Status();
 		}
 		else if (key == GRAY_EASIPKey.SELECTOR)
@@ -748,7 +766,7 @@ class GRAY_ASIPSet
 		}
 		else if (!Energized() || m_iFunction == GRAY_EASIPFunction.TST || m_iFunction == GRAY_EASIPFunction.Z)
 			return false;
-		else if (m_bRemote || m_iFunction == GRAY_EASIPFunction.REM || m_iFunction == GRAY_EASIPFunction.RXMT)
+		else if (m_iFunction == GRAY_EASIPFunction.REM || m_iFunction == GRAY_EASIPFunction.RXMT)
 			Status();
 		// External control locks the local panel. RCU and its CHG option
 		// remain accessible after timeout so the operator can recover.

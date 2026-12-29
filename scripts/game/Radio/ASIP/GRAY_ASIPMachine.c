@@ -13,6 +13,8 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 	static const int HELD = 1 << 11;
 	protected SCR_PlayerController m_Puller;
 	protected float m_fLiftUntil;
+	protected int m_iHandsetLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
+	protected bool m_bLSOut = true;
 
 	int Stroke()
 	{
@@ -46,6 +48,8 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 		SeatSelector();
 		Transmission(Now(), 0);
 		m_Rack = unit;
+		m_iHandsetLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
+		m_bLSOut = true;
 		Install(unit != null, pa, Now());
 		Commit();
 	}
@@ -53,6 +57,22 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 	GRAY_ASIPConsole Portable()
 	{
 		return m_Manpack;
+	}
+
+	int Circuit(bool supplied)
+	{
+		if (!m_Rack)
+			return 0;
+		int state = GRAY_ASIPSpeaker.PRESENT | (m_Rack.PanelLevel() << 4) | (m_iHandsetLevel << 9);
+		if (m_bLSOut)
+			state |= GRAY_ASIPSpeaker.OUT;
+		if (m_bSpeakerOn)
+		{
+			state |= GRAY_ASIPSpeaker.SWITCH;
+			if (supplied && m_bBreaker)
+				state |= GRAY_ASIPSpeaker.LAMP;
+		}
+		return state;
 	}
 
 	static float Now()
@@ -174,6 +194,21 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 		float now = Now();
 		if (key == GRAY_EASIPKey.LIFT)
 			return Lift(pc, step, now);
+		if (key == GRAY_EASIPKey.LS_VOLUME)
+		{
+			if (!m_Rack || step < -1 || step > 1 || !GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
+				return false;
+			if (!step)
+				m_bLSOut = !m_bLSOut;
+			else if (m_bLSOut)
+				m_Rack.StepLS(step);
+			else
+				m_iHandsetLevel = Math.ClampInt(m_iHandsetLevel + step, 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
+			Commit();
+			return true;
+		}
+		if (key == GRAY_EASIPKey.LS_POWER && (!m_Rack || (!m_bSpeakerOn && !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))))
+			return false;
 		if (key == GRAY_EASIPKey.SELECTOR && pc)
 		{
 			if (m_bLifted && now < m_fLiftUntil)
@@ -184,11 +219,13 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 			else if (Guarded(m_iFunction) || Guarded(m_iFunction + step))
 				return false;
 		}
+		bool oldFeed = Feed();
 		Account(now);
 		if (!Press(key, step, now))
 			return false;
 
-		ResetKey();
+		if (oldFeed != Feed() || (key != GRAY_EASIPKey.LS_POWER && key != GRAY_EASIPKey.LOCAL && key != GRAY_EASIPKey.BREAKER))
+			ResetKey();
 		if (pc && key >= 0 && key <= GRAY_EASIPKey.BATT)
 		{
 			m_KeyOperator = pc;

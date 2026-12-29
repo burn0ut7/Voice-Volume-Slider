@@ -5,6 +5,7 @@ class GRAY_TransceiverMix
 	BaseTransceiver Dial;
 	GRAY_SpeakerReceiver Speaker;
 	GRAY_VehicleEndpoint Endpoint;
+	GRAY_ASIPConsole RackConsole;
 	bool External;
 	bool SpeakerEnabled;
 	// Accumulated and consumed in one UpdateRadio pass. A single receiving
@@ -16,6 +17,19 @@ class GRAY_TransceiverMix
 	int Level = NORMAL_LEVEL;
 	GRAY_EarRouting Ear = GRAY_EarRouting.CENTER;
 	float Until;
+
+	// The LS-671 handset trim belongs to the shared box. Preserve the
+	// listener's dial setting and ear balance across power and seat changes.
+	int HeardLevel()
+	{
+		if (!RackConsole)
+			return Level;
+		int circuit = RackConsole.Circuit();
+		if (!(circuit & GRAY_ASIPSpeaker.PRESENT))
+			return Level;
+		int gain = GRAY_ASIPSpeaker.Handset(circuit);
+		return Math.ClampInt(Math.Round(Level * gain / 10.0), 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
+	}
 
 	bool Active(float now)
 	{
@@ -765,6 +779,8 @@ class Gray_VoiceSlider : ScriptComponent
 		created.External = created.Speaker != null;
 		if (!created.External)
 			created.Endpoint = GRAY_VehicleEndpoint.From(dial);
+		if (created.Endpoint && created.Endpoint.m_bRack)
+			created.RackConsole = GRAY_ASIPConsole.Find(created.Endpoint.GetOwner());
 		m_Dials.Insert(created);
 		return created;
 	}
@@ -1208,7 +1224,7 @@ class Gray_VoiceSlider : ScriptComponent
 					int dialLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
 					GRAY_EarRouting dialEar = GRAY_EarRouting.CENTER;
 					if (useLevel)
-						dialLevel = route.Level;
+						dialLevel = route.HeardLevel();
 					if (useEar)
 						dialEar = route.Ear;
 					headset = GRAY_SpeakerGain.HeadsetCode(dialLevel, dialEar);
@@ -1272,12 +1288,12 @@ class Gray_VoiceSlider : ScriptComponent
 				m_LastSharedDial = mix;
 			if (!haveActive)
 			{
-				level = mix.Level;
+				level = mix.HeardLevel();
 				ear = mix.Ear;
 			}
 			else
 			{
-				level = Math.Min(level, mix.Level);
+				level = Math.Min(level, mix.HeardLevel());
 				if (ear != mix.Ear)
 					ear = GRAY_EarRouting.CENTER;
 			}
@@ -1303,7 +1319,7 @@ class Gray_VoiceSlider : ScriptComponent
 				idle = m_LastSharedDial;
 			if (idle && idle.Dial && !idle.External && (!observing || idle.Frequency == idle.Dial.GetFrequency()))
 			{
-				level = idle.Level;
+				level = idle.HeardLevel();
 				ear = idle.Ear;
 			}
 		}

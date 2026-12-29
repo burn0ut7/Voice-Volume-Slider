@@ -560,7 +560,12 @@ class GRAY_RadioPanel
 				return;
 			}
 			if (!cancel && part.Visible && part.Enabled && !m_bStepped && part == m_Focus)
-				part.Target.PanelEvent(part.Id, GRAY_EPanelEvent.TURN, vector.Zero, 1);
+			{
+				if (part.PushPull)
+					part.Target.PanelEvent(part.Id, GRAY_EPanelEvent.PRESS, vector.Zero, 0);
+				else
+					part.Target.PanelEvent(part.Id, GRAY_EPanelEvent.TURN, vector.Zero, 1);
+			}
 			return;
 		}
 		if (cancel || !part.Visible || !part.Enabled)

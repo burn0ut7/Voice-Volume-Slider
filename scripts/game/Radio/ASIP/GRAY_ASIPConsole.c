@@ -13,6 +13,8 @@ class GRAY_ASIPConsole : ScriptComponent
 
 	[RplProp(onRplName: "Changed")]
 	protected int m_iControl;
+	[RplProp(onRplName: "Changed")]
+	protected int m_iCircuit;
 	[RplProp(condition: RplCondition.Custom, customConditionName: "StreamReadout")]
 	protected int m_iPage;
 	[RplProp(condition: RplCondition.Custom, customConditionName: "StreamReadout")]
@@ -74,6 +76,11 @@ class GRAY_ASIPConsole : ScriptComponent
 	int Controls()
 	{
 		return m_iControl;
+	}
+
+	int Circuit()
+	{
+		return m_iCircuit;
 	}
 
 	int Stroke()
@@ -272,6 +279,7 @@ class GRAY_ASIPConsole : ScriptComponent
 	void Show(GRAY_ASIPMachine machine, bool supplied)
 	{
 		int control = machine.Controls();
+		int circuit = machine.Circuit(supplied);
 		if (machine.Mounted() && machine.Portable())
 			control |= 1 << 20;
 		string readout;
@@ -285,11 +293,12 @@ class GRAY_ASIPConsole : ScriptComponent
 				readout = machine.Display();
 		}
 		int shift = machine.ClockShift();
-		if (m_iControl == control && m_sDisplay == readout && m_iPage == page && m_iClockShift == shift && m_iStroke == machine.Stroke())
+		if (m_iControl == control && m_iCircuit == circuit && m_sDisplay == readout && m_iPage == page && m_iClockShift == shift && m_iStroke == machine.Stroke())
 			return;
 
-		bool moved = m_iControl != control;
+		bool moved = m_iControl != control || m_iCircuit != circuit;
 		m_iControl = control;
+		m_iCircuit = circuit;
 		m_sDisplay = readout;
 		m_iPage = page;
 		m_iClockShift = shift;
@@ -554,7 +563,7 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void RpcAsk_GRAYASIP(RplId id, int key, int step)
 	{
-		if (!Replication.IsServer() || key < 0 || key > GRAY_EASIPKey.LIFT || step < -1 || step > 1)
+		if (!Replication.IsServer() || key < 0 || key > GRAY_EASIPKey.LS_VOLUME || step < -1 || step > 1)
 			return;
 		// Allow a burst of twelve key edges and up to 24 presses per second.
 		float now = GRAY_ASIPMachine.Now();

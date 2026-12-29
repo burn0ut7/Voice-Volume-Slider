@@ -32,6 +32,8 @@ modded class GRAY_RackUnit
 	// A change to vehicle supply can originate outside the radio.
 	override protected void Publish()
 	{
+		if (m_ASIP && (m_Speaker || m_ASIP.SpeakerOn()))
+			SyncLS();
 		super.Publish();
 		Mirror();
 	}
@@ -40,6 +42,14 @@ modded class GRAY_RackUnit
 	{
 		m_bPortable = true;
 		m_ASIP = rt;
+		// The installed set has a net even before the first driver takes a
+		// seat. An authorized exterior operator can monitor it from J5.
+		if (rt.Portable() && rt.Portable().Dial())
+		{
+			m_Network = rt.Portable().Dial().GetRadio().GetEncryptionKey();
+			m_Tuned.Clear();
+			m_Tuned.Insert(rt.Portable().Dial().GetFrequency());
+		}
 		rt.Mount(this, false);
 		Place();
 	}
@@ -67,7 +77,6 @@ modded class GRAY_RackUnit
 	void Unplug()
 	{
 		m_bKnobOn = false;
-		SetSpeaker(null);
 		Publish();
 		foreach (GRAY_VehicleEndpoint terminal : m_Terminals)
 		{
@@ -151,7 +160,7 @@ modded class GRAY_RackUnit
 		}
 		if (m_bSyncing || !from)
 			return;
-		if (from.Controls(this))
+		if (from.Controls(this) && m_ASIP.Feed())
 			m_ASIP.Switch(on);
 		else
 			m_ASIP.AfterNative();
@@ -177,5 +186,65 @@ modded class GRAY_RackUnit
 		if (!m_ASIP)
 			return super.StepPower(terminal, dial);
 		return Live() && terminal && terminal.Controls(this) && terminal.DialIndex(dial) == 0 && m_ASIP.Operate(GRAY_EASIPKey.POWER, 1);
+	}
+
+	// G already verified the station, powered native dial and current operator.
+	int ToggleLS(BaseTransceiver dial)
+	{
+		if (!m_ASIP || !dial || !dial.GetRadio() || !dial.GetRadio().IsPowered() || !Live()
+			|| !m_ASIP.Operate(GRAY_EASIPKey.LS_POWER, 0))
+			return -1;
+		if (!m_ASIP.SpeakerOn())
+			return 0;
+		if (m_Speaker)
+			return 1;
+		// Full public source budget. Do not report or leave a new live output.
+		m_ASIP.Operate(GRAY_EASIPKey.LS_POWER, 0);
+		return -1;
+	}
+
+	void StepLS(int delta)
+	{
+		m_iSpeakerLevel = Math.ClampInt(m_iSpeakerLevel + delta, 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
+		if (m_Speaker)
+			m_Speaker.SetOutput(m_iSpeakerLevel);
+	}
+
+	// Public G-wheel changes arrive through the same source and physical dial.
+	override void SetSpeaker(GRAY_RadioSpeaker source)
+	{
+		super.SetSpeaker(source);
+		if (!m_ASIP)
+			return;
+		foreach (GRAY_VehicleEndpoint terminal : m_Terminals)
+		{
+			if (!terminal)
+				continue;
+			GRAY_ASIPConsole c = GRAY_ASIPConsole.Find(terminal.GetOwner());
+			if (c)
+				c.Show(m_ASIP, m_Station && m_Station.HasSupply());
+		}
+		Mirror();
+	}
+
+	protected void SyncLS()
+	{
+		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
+		if (!mode || !Replication.IsServer())
+			return;
+		bool active = m_ASIP.SpeakerOn() && Live() && GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS);
+		if (active == (m_Speaker != null) && (!active || m_Speaker.Key == m_Network))
+			return;
+		mode.GRAY_Loudspeaker(this, active);
+	}
+
+	BaseTransceiver InstalledDial()
+	{
+		foreach (GRAY_VehicleEndpoint terminal : m_Terminals)
+		{
+			if (terminal && terminal.Device() && terminal.Device().TransceiversCount())
+				return terminal.Device().GetTransceiver(0);
+		}
+		return null;
 	}
 }

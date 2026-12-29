@@ -8,6 +8,7 @@ class GRAY_ASIPView : GenericEntity
 {
 	protected static const ResourceName RADIO = "{AA10DBBF257CD5BE}Assets/Items/Equipment/Radios/RT1523/Radio_RT1523.xob";
 	protected static const ResourceName MOUNT = "{B44D578FEF407DA4}Assets/Items/Equipment/Radios/RT1523/Mount_MX12275.xob";
+	protected static const ResourceName AUDIO = "{D5E41CC6EED7B596}Assets/Items/Equipment/Radios/RT1523/Audio_LS671.xob";
 
 	protected static GRAY_ASIPView s_Active;
 	protected ref GRAY_ASIPPanel m_Face;
@@ -20,6 +21,7 @@ class GRAY_ASIPView : GenericEntity
 	protected IEntity m_Frame;
 	protected IEntity m_Model;
 	protected IEntity m_Mount;
+	protected IEntity m_Audio;
 	protected IEntity m_Fitting;
 	protected IEntity m_Aerial;
 	protected vector m_Bearing[4];
@@ -124,6 +126,7 @@ class GRAY_ASIPView : GenericEntity
 		{
 			m_Model = m_Physical.GetOwner();
 			m_Mount = m_Physical.Adapter();
+			m_Audio = m_Physical.Accessory();
 			m_Lens = new GRAY_ASIPFocus();
 			if (!m_Lens.Open(m_Model, m_Operator == m_Frame))
 				return false;
@@ -132,7 +135,10 @@ class GRAY_ASIPView : GenericEntity
 		{
 			m_Model = Part(RADIO);
 			if (m_bRack)
+			{
 				m_Mount = Part(MOUNT);
+				m_Audio = Part(AUDIO);
+			}
 		}
 		if (!m_Model || (m_bRack && !m_Mount))
 			return false;
@@ -149,7 +155,7 @@ class GRAY_ASIPView : GenericEntity
 		GRAY_ASIPTarget target = new GRAY_ASIPTarget(m_Model);
 		target.Console = m_Console;
 		m_Face = new GRAY_ASIPPanel(target);
-		m_Face.Bind(m_Console, m_Mount, m_Lens != null);
+		m_Face.Bind(m_Console, m_Mount, m_Lens != null, m_Audio);
 
 		// Capture the direction once. A turning hull carries the set with it,
 		// but turning the head leaves the face still under the centre sight.
@@ -189,6 +195,11 @@ class GRAY_ASIPView : GenericEntity
 		{
 			m_Mount.SetWorldTransform(at);
 			m_Mount.Update();
+			if (m_Audio)
+			{
+				m_Audio.SetWorldTransform(at);
+				m_Audio.Update();
+			}
 		}
 		else
 			FitAntenna(first);
@@ -366,6 +377,8 @@ class GRAY_ASIPView : GenericEntity
 		}
 		else
 		{
+			if (m_Audio)
+				delete m_Audio;
 			if (m_Mount)
 				delete m_Mount;
 			if (m_Model)
@@ -374,6 +387,7 @@ class GRAY_ASIPView : GenericEntity
 		m_Physical = null;
 		m_Model = null;
 		m_Mount = null;
+		m_Audio = null;
 		m_Console = null;
 		m_Operator = null;
 		GetGame().GetCallqueue().Call(Dispose);

@@ -10,6 +10,8 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 	static const int HARDWARE = 15 | (1 << 18) | (1 << 19) | GRAY_ASIPSet.LIFTED;
 
 	protected int m_iKnobs = -1;
+	protected ref GRAY_ASIPLSMotion m_SpeakerMotion;
+	protected IEntity m_Accessory;
 	protected vector m_Joints;
 	protected vector m_Goal;
 	protected float m_fLift;
@@ -158,7 +160,11 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 	{
 		super.Changed();
 		int next = Controls() & HARDWARE;
-		if (m_iKnobs == next || System.IsConsoleApp())
+		if (System.IsConsoleApp())
+			return;
+		if (!m_SpeakerMotion)
+			m_SpeakerMotion = new GRAY_ASIPLSMotion();
+		if (!m_SpeakerMotion.Changed(Circuit()) && m_iKnobs == next)
 			return;
 		// One writer for the physical joints. Changing two or more detents in
 		// one frame only changes the destination. No interim snap to a stop.
@@ -190,8 +196,9 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 				m_Joints[i] = m_Joints[i] + Math.Clamp(remaining, -travel, travel);
 		}
 		m_fLift += Math.Clamp(m_fPull - m_fLift, -timeSlice * 7, timeSlice * 7);
+		m_SpeakerMotion.Advance(timeSlice);
 		Pose();
-		if (m_Joints == m_Goal && m_fLift == m_fPull)
+		if (m_Joints == m_Goal && m_fLift == m_fPull && !m_SpeakerMotion.Moving())
 			ClearEventMask(owner, EntityEvent.FRAME);
 	}
 
@@ -205,6 +212,21 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 	int Rack()
 	{
 		return m_iRack;
+	}
+
+	IEntity Accessory()
+	{
+		if (m_Accessory)
+			return m_Accessory;
+		for (IEntity part = GetOwner().GetChildren(); part; part = part.GetSibling())
+		{
+			if (part.GetAnimation() && part.GetAnimation().GetBoneIndex("i_ls_switch") != -1)
+			{
+				m_Accessory = part;
+				break;
+			}
+		}
+		return m_Accessory;
 	}
 
 	IEntity Adapter()
@@ -308,7 +330,7 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 
 	override bool Command(SCR_PlayerController pc, int key, int step)
 	{
-		if (key > GRAY_EASIPKey.SELECTOR && key != GRAY_EASIPKey.BREAKER && key != GRAY_EASIPKey.LOCAL && key != GRAY_EASIPKey.LIFT)
+		if (key > GRAY_EASIPKey.SELECTOR && key != GRAY_EASIPKey.BREAKER && key != GRAY_EASIPKey.LOCAL && key != GRAY_EASIPKey.LIFT && key != GRAY_EASIPKey.LS_POWER && key != GRAY_EASIPKey.LS_VOLUME)
 			return false;
 		return super.Command(pc, key, step);
 	}
@@ -327,5 +349,7 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		GRAY_ASIPFace.Joint(tray, "i_breaker", Vector(0, 0, m_Joints[1]));
 		GRAY_ASIPFace.Joint(tray, "i_remote", Vector(m_Joints[2], 0, 0));
 		tray.Update();
+		if (m_SpeakerMotion)
+			m_SpeakerMotion.Apply(Accessory());
 	}
 }
