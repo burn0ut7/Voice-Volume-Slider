@@ -1293,6 +1293,18 @@ In a separate burst, 128 newer readings replaced 128 pending jobs. Only the repl
 
 For five sets and the fallback profile, carried and mounted, 301 levels from −150 to −120 dBm gave 3,612 comparisons. Cached whip losses matched the original formula exactly. The shortcut using the maximum antenna gain rejected zero eligible cases. Gain admitted 963 additional cases on this evenly spaced grid. This count does not estimate traffic in a match. The cutoff remains a traffic policy and needs a listening check near squelch.
 
+### Terrain loop locals
+
+28 December 2026, Everon, dedicated server build. The terrain, cover and ridge loops read their arrays and counts from locals. The arithmetic and its order are unchanged. Old and new classes alternated in one process, ten rounds of 1,000 fresh paths each, 64 points.
+
+| Path | Before | After | Total time |
+| ---: | ---: | ---: | ---: |
+| 500 m | 49 µs | 44 µs | 8% less |
+| 2 km | 47 µs | 44 µs | 7% less |
+| 5 km | 56 µs | 56 µs | 5% less |
+
+Before and after are medians, on a 1 ms clock with other programs running. **Results.** 0 of 12,000 paths differed in any of 13 compared outputs. Separate runs gave the same 1,200 link budgets at 32, 46 and 68 MHz with 64 to 256 points. Two servers started together often fail to open their ports, so compare versions inside one process.
+
 ### Radio optimization follow-up
 
 25 December 2026, Workbench 1.9.0.42, SliderDistance on Everon and a local Peer Tool client. These checks include the hardware model in `da48242`. A temporary companion addon compared the old and new loops in the same process. The tests used a millisecond clock and stubbed final audio writes. They measure script work, excluding frame presentation, microphone audio and network load.

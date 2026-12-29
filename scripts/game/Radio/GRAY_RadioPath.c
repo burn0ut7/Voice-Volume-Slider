@@ -239,7 +239,9 @@ class GRAY_RadioPath
 		float sea = -float.MAX;
 		if (world.IsOcean())
 			sea = world.GetOceanBaseHeight();
-		for (int i = 0; i <= Segments; i++)
+		int count = Segments;
+		array<float> profile = Ground;
+		for (int i = 0; i <= count; i++)
 		{
 			// Same as Surface, written out because this runs for every point.
 			at[0] = x + dx * i;
@@ -253,7 +255,7 @@ class GRAY_RadioPath
 			}
 			else if (ChimeraWorldUtils.TryGetWaterSurfaceSimple(world, at))
 				at[1] = Surface(world, at[0], at[2], water);
-			Ground[i] = at[1];
+			profile[i] = at[1];
 			if (i == 0)
 			{
 				m_iTxWater = water;
@@ -368,16 +370,21 @@ class GRAY_RadioPath
 		float dx = (m_vEnd[0] - m_vStart[0]) / m_iCover;
 		float dz = (m_vEnd[2] - m_vStart[2]) / m_iCover;
 		float sea, forest, city, meadow;
-		for (int i = 0; i <= m_iCover; i++)
+		int count = m_iCover;
+		float x = m_vStart[0];
+		float z = m_vStart[2];
+		array<float> forests = m_aForest;
+		array<float> cities = m_aCity;
+		for (int i = 0; i <= count; i++)
 		{
-			at[0] = m_vStart[0] + dx * i;
-			at[2] = m_vStart[2] + dz * i;
+			at[0] = x + dx * i;
+			at[2] = z + dz * i;
 			if (sound)
 				sound.GetMapValuesAtPos(at, sea, forest, city, meadow);
 			if (groves)
 				groves.Read(at[0], at[2], forest, city);
-			m_aForest[i] = forest;
-			m_aCity[i] = city;
+			forests[i] = forest;
+			cities[i] = city;
 			// Open country leaves nothing for Obstruct to add up.
 			if (forest > 0 || city > 0)
 				HasCover = true;
@@ -554,21 +561,32 @@ class GRAY_RadioPath
 		// Nearest miss below the direct ray, as height squared over i * (n - i).
 		float miss = float.MAX;
 		float previous = -TxClear;
-		float half = Segments * 0.5;
-		for (int i = 1; i < Segments; i++)
+		// Locals because member reads dominate this loop.
+		int count = Segments;
+		float bulge = Bulge;
+		array<float> profile = Ground;
+		float half = count * 0.5;
+		for (int i = 1; i < count; i++)
 		{
-			float ground = Ground[i];
+			int rest = count - i;
+			int product = i * rest;
+			float ground = profile[i];
 			v1 += ground;
 			v2 += ground * i;
 			float height = ground - tx - slope * i;
 			// The fitted surface stays free of the bulge, as in P.1812.
 			if (height > 0)
 			{
-				hill = Math.Max(hill, height);
-				hillLeft = Math.Max(hillLeft, height / i);
-				hillRight = Math.Max(hillRight, height / (Segments - i));
+				if (height > hill)
+					hill = height;
+				float rise = height / i;
+				if (rise > hillLeft)
+					hillLeft = rise;
+				rise = height / rest;
+				if (rise > hillRight)
+					hillRight = rise;
 			}
-			height += Bulge * (i * (Segments - i));
+			height += bulge * product;
 			if (height > 0)
 			{
 				if (height > top)
@@ -578,13 +596,13 @@ class GRAY_RadioPath
 					left = height / i;
 					SiteTxHorizon = i;
 				}
-				if (height > right * (Segments - i))
+				if (height > right * rest)
 				{
-					right = height / (Segments - i);
+					right = height / rest;
 					SiteRxHorizon = i;
 				}
 				// Rank by squared Fresnel obstruction in the same pass as the horizons.
-				float score = height * height / (i * (Segments - i));
+				float score = height * height / product;
 				if (score > best)
 				{
 					second = best;
@@ -596,7 +614,7 @@ class GRAY_RadioPath
 			}
 			else if (top <= 0)
 			{
-				float shape = i * (Segments - i);
+				float shape = product;
 				if (height * height < miss * shape)
 				{
 					miss = height * height / shape;
@@ -682,26 +700,30 @@ class GRAY_RadioPath
 		if (!HasCover)
 			return;
 		int count = m_iCover;
+		int segments = Segments;
+		array<float> forests = m_aForest;
+		array<float> cities = m_aCity;
+		array<float> profile = Ground;
 		float inverse = 1.0 / count;
-		float ratio = Segments * inverse;
+		float ratio = segments * inverse;
 		float curve = Bulge * ratio * ratio;
 		float width = Step * Segments / count;
 		float tx = Source[1];
 		float slope = (Listener[1] - tx) / count;
 		for (int i = 0; i <= count; i++)
 		{
-			float forest = m_aForest[i];
-			float city = m_aCity[i];
+			float forest = forests[i];
+			float city = cities[i];
 			if (forest <= 0 && city <= 0)
 				continue;
 			// Cover and terrain use different steps. Rounding half a step selected
 			// opposite slopes when the same path was traced in reverse.
-			int product = i * Segments;
+			int product = i * segments;
 			int left = product / count;
 			int partStep = product - left * count;
-			float surface = Ground[left];
+			float surface = profile[left];
 			if (partStep > 0)
-				surface += (Ground[left + 1] - surface) * partStep * inverse;
+				surface += (profile[left + 1] - surface) * partStep * inverse;
 			float above = tx - surface + (slope - curve * (count - i)) * i;
 			if (above >= 35)
 				continue;
@@ -719,16 +741,16 @@ class GRAY_RadioPath
 					city *= (15 - above) * 0.1;
 			}
 			float part = width;
-			if (i == 0 || i == m_iCover)
+			if (i == 0 || i == count)
 				part *= 0.5;
 			// The midpoint belongs equally to both ends, so the link stays reciprocal.
-			if (2 * i == m_iCover)
+			if (2 * i == count)
 			{
 				part *= 0.5;
 				m_fTxWoods += forest * part;
 				m_fTxTown += city * part;
 			}
-			if (2 * i < m_iCover)
+			if (2 * i < count)
 			{
 				m_fTxWoods += forest * part;
 				m_fTxTown += city * part;
@@ -765,10 +787,13 @@ class GRAY_RadioPath
 		float tx = Source[1];
 		float slope = (Listener[1] - tx) / Segments;
 		float cut = RIDGE_BAND * best;
-		for (int i = 1; i < Segments; i++)
+		int last = Segments;
+		float bulge = Bulge;
+		array<float> profile = Ground;
+		for (int i = 1; i < last; i++)
 		{
-			int product = i * (Segments - i);
-			float h = Ground[i] - tx - slope * i + Bulge * product;
+			int product = i * (last - i);
+			float h = profile[i] - tx - slope * i + bulge * product;
 			if (h <= 0)
 				continue;
 			float weight = h * h / product - cut;
@@ -847,9 +872,10 @@ class GRAY_RadioPath
 		float best = -float.MAX;
 		float bulge = Bulge;
 		int count = Segments;
+		array<float> profile = Ground;
 		for (int i = start; i < end; i++)
 		{
-			float height = Ground[i] + bulge * i * (count - i) - low - slope * (i - first);
+			float height = profile[i] + bulge * i * (count - i) - low - slope * (i - first);
 			if (height <= 0 && best >= 0)
 				continue;
 			float score = height * Math.AbsFloat(height) / ((i - first) * (last - i));
