@@ -1,3 +1,10 @@
+enum GRAY_EMastPort
+{
+	FREE,
+	A,
+	B
+}
+
 // A mast on the ground that one carried radio at a time can plug into. The radio then sends and
 // hears from the top of the mast. See RADIO-PROPAGATION.md#ground-antenna.
 [ComponentEditorProps(category: "Voice Slider", description: "Raised antenna for one carried radio")]
@@ -19,8 +26,51 @@ class GRAY_GroundAntenna : ScriptComponent
 	[Attribute("0", UIWidgets.ComboBox, "Radio feed required by this cable. Auto includes adapters for all removable antennas.", "", ParamEnumArray.FromEnum(GRAY_ERadioSocket))]
 	int Socket;
 
+	[Attribute("0", UIWidgets.ComboBox, "Cable end on a parent retransmission station. Free for standalone masts.", "", ParamEnumArray.FromEnum(GRAY_EMastPort))]
+	int Port;
+
+	[Attribute("0", UIWidgets.EditBox, "Lowest supported frequency in kHz. Zero leaves the lower band edge unspecified.")]
+	int LowKHz;
+
+	[Attribute("0", UIWidgets.EditBox, "Highest supported frequency in kHz. Zero leaves the upper band edge unspecified.")]
+	int HighKHz;
+
 	[RplProp()]
 	protected bool m_bTaken;
+	protected GRAY_Retransmitter m_Site;
+
+	bool Covers(int khz)
+	{
+		return khz > 0 && (!LowKHz || khz >= LowKHz) && (!HighKHz || khz <= HighKHz);
+	}
+
+	// Only an attached mast listens for damage. A pack-up or deletion
+	// also removes the connection without an idle site update loop.
+	void Cable(GRAY_Retransmitter site)
+	{
+		if (!Replication.IsServer() || m_Site == site)
+			return;
+		SCR_DamageManagerComponent damage = SCR_DamageManagerComponent.Cast(GetOwner().FindComponent(SCR_DamageManagerComponent));
+		if (damage && m_Site)
+			damage.GetOnDamageStateChanged().Remove(Damaged);
+		m_Site = site;
+		if (damage && site)
+			damage.GetOnDamageStateChanged().Insert(Damaged);
+		SetTaken(site != null);
+	}
+
+	protected void Damaged(EDamageState state)
+	{
+		if (state == EDamageState.DESTROYED && m_Site)
+			m_Site.LostAntenna(this);
+	}
+
+	override void OnDelete(IEntity owner)
+	{
+		if (m_Site && GetGame() && GetGame().GetWorld())
+			m_Site.LostAntenna(this);
+		super.OnDelete(owner);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	static GRAY_GroundAntenna Of(IEntity mast)
@@ -44,6 +94,14 @@ class GRAY_GroundAntenna : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A fixed installation consumes the actual run down the mast plus
+	// the cable from its foot to the set. No operator reach allowance.
+	bool ReachesStation(vector point)
+	{
+		float span = m_fCable - HeightCm() * 0.01;
+		return span >= 0 && vector.DistanceSq(point, GetOwner().GetOrigin()) <= span * span;
+	}
+
 	// Metres an operator can walk from the foot of the mast.
 	float Reach()
 	{
@@ -74,13 +132,32 @@ modded class SCR_RadioComponent
 	// Antenna code of the mast this radio is plugged into, or zero.
 	[RplProp()]
 	protected int m_iGRAYMast;
+	[RplProp()]
+	protected int m_iGRAYMastLow;
+	[RplProp()]
+	protected int m_iGRAYMastHigh;
+
+	bool GRAY_MastCovers(int khz)
+	{
+		return !m_iGRAYMast || ((!m_iGRAYMastLow || khz >= m_iGRAYMastLow) && (!m_iGRAYMastHigh || khz <= m_iGRAYMastHigh));
+	}
 
 	//------------------------------------------------------------------------------------------------
-	void GRAY_SetMast(int code)
+	void GRAY_SetMast(int code, GRAY_GroundAntenna antenna = null)
 	{
-		if (!Replication.IsServer() || m_iGRAYMast == code)
+		if (!Replication.IsServer())
+			return;
+		int low, high;
+		if (antenna)
+		{
+			low = antenna.LowKHz;
+			high = antenna.HighKHz;
+		}
+		if (m_iGRAYMast == code && m_iGRAYMastLow == low && m_iGRAYMastHigh == high)
 			return;
 		m_iGRAYMast = code;
+		m_iGRAYMastLow = low;
+		m_iGRAYMastHigh = high;
 		if (GRAY_ActiveSpeaker)
 			GRAY_ActiveSpeaker.ReadHardware();
 		Replication.BumpMe();
@@ -152,7 +229,7 @@ modded class SCR_VoNComponent
 	//------------------------------------------------------------------------------------------------
 	bool GRAY_PlugMast(IEntity body, GRAY_GroundAntenna mast)
 	{
-		if (!Replication.IsServer() || !body || !mast || mast.IsTaken())
+		if (!Replication.IsServer() || !body || !mast || mast.Port || mast.IsTaken() || GRAY_Retransmitter.Destroyed(mast.GetOwner()))
 			return false;
 		SCR_RadioComponent radio = GRAY_MastChoice(body, mast.Socket);
 		RplComponent node = RplComponent.Cast(mast.GetOwner().FindComponent(RplComponent));
@@ -169,13 +246,22 @@ modded class SCR_VoNComponent
 			return false;
 		}
 		mast.SetTaken(true);
-		radio.GRAY_SetMast(mast.Code());
+		radio.GRAY_SetMast(mast.Code(), mast);
 		Replication.BumpMe();
 		GetGame().GetCallqueue().CallLater(GRAY_CheckMast, 500, true);
 		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Only the person currently carrying the cable can hand it over.
+	bool GRAY_GiveMast(GRAY_GroundAntenna mast)
+	{
+		if (!Replication.IsServer() || !mast || mast != m_GRAYMastAntenna || !mast.IsTaken() || !GRAY_MastHolds())
+			return false;
+		GRAY_UnplugMast();
+		return true;
+	}
+
 	void GRAY_UnplugMast()
 	{
 		if (!Replication.IsServer() || m_GRAYMastId == RplId.Invalid())
@@ -206,8 +292,7 @@ modded class SCR_VoNComponent
 			holder = holder.GetParent();
 		if (!holder || CompartmentAccessComponent.GetVehicleIn(body))
 			return false;
-		SCR_DamageManagerComponent health = SCR_DamageManagerComponent.Cast(m_GRAYMastAntenna.GetOwner().FindComponent(SCR_DamageManagerComponent));
-		if (health && health.GetState() == EDamageState.DESTROYED)
+		if (GRAY_Retransmitter.Destroyed(m_GRAYMastAntenna.GetOwner()))
 			return false;
 		ChimeraCharacter character = ChimeraCharacter.Cast(body);
 		if (!character || !character.GetCharacterController() || character.GetCharacterController().GetLifeState() == ECharacterLifeState.DEAD)
@@ -261,7 +346,9 @@ class GRAY_GroundAntennaAction : ScriptedUserAction
 	override bool CanBeShownScript(IEntity user)
 	{
 		SCR_VoNComponent voice = Voice(user);
-		return voice && !voice.GRAY_ExternalStation() && GRAY_GroundAntenna.Of(GetOwner()) && !CompartmentAccessComponent.GetVehicleIn(user) && !GRAY_SpectatorVoice.Active(user);
+		GRAY_GroundAntenna mast = GRAY_GroundAntenna.Of(GetOwner());
+		return voice && mast && !mast.Port && !voice.GRAY_ExternalStation() && !CompartmentAccessComponent.GetVehicleIn(user)
+			&& !GRAY_SpectatorVoice.Active(user) && !GRAY_Retransmitter.Destroyed(GetOwner());
 	}
 
 	//------------------------------------------------------------------------------------------------

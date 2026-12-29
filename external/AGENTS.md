@@ -8,6 +8,7 @@ Use `$reforger` and direct Reforger MCP calls. No computer control. Slider depen
 
 - **Radio simulation** — Start with [Radio architecture](RADIO-ARCHITECTURE.md) for propagation, hardware and voice processing. Keep decisions, priorities and [test status](RADIO-ARCHITECTURE.md#test-status) there. Grade performance and realism separately. Link each pass or failure to its test and scope in [Radio experiments](RADIO-EXPERIMENTS.md). Reopen affected results when behavior changes.
 - **Game integration** — Use [Stock radio rollout](RADIO-ROLLOUT.md) for equipment coverage, access, performance checks and release gates. Keep the two private audit projects and all recordings outside Slider.
+- **External retransmission** — Use [Field stations](RADIO-RETRANSMISSION.md) for antenna cabling, the A/B controller, receiver ownership and mission events. Scripted radio messages cannot verify audible VoN.
 - **Resuming radio research** — If `../../RadioAcousticsLab/RESUME.md` exists locally, use it to find the current test owner, unfinished checks and private evidence.
 - **Voice routing and integration** — Read the relevant section of [Voice routing](VOICE-ROUTING.md) for listener controls, vehicle communications, Babel and spectator behavior. Historical experiments in both references can describe superseded behavior.
 

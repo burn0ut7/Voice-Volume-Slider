@@ -20,6 +20,12 @@ SCR_ChimeraCharacter {
         "GRAY_SPEAKER_RECEIVER"
        }
       }
+      SCR_EquipmentStorageSlot GRAY_RepeaterReceiverSlot {
+       Enabled 0
+       AllowedItemTypes {
+        "GRAY_SPEAKER_RECEIVER"
+       }
+      }
      }
     }
    }

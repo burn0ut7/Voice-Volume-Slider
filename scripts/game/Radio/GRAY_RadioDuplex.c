@@ -113,12 +113,14 @@ class GRAY_Incoming
 {
 	BaseTransceiver Dial;
 	int KHz;
+	bool Rejected;
+	ref GRAY_RepeatedSignal Repeated;
 	float Until;
 	ref GRAY_Incoming Next;
 	GRAY_FieldLink Link;
 
 	//------------------------------------------------------------------------------------------------
-	bool Packet(BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS)
+	bool Packet(BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS, bool rejected = false, GRAY_RepeatedSignal repeated = null)
 	{
 		GRAY_Incoming item = this;
 		while (item.Dial && item.Dial != dial && now < item.Until)
@@ -128,7 +130,9 @@ class GRAY_Incoming
 			item = item.Next;
 		}
 		int frequency = dial.GetFrequency();
-		bool changed = item.Dial != dial || item.KHz != frequency || now >= item.Until - grace + GRAY_RadioField.RELEASE_MS;
+		bool changed = item.Repeated != repeated || item.Rejected != rejected || item.Dial != dial || item.KHz != frequency || now >= item.Until - grace + GRAY_RadioField.RELEASE_MS;
+		item.Repeated = repeated;
+		item.Rejected = rejected;
 		item.Dial = dial;
 		item.KHz = frequency;
 		item.Until = now + grace;
@@ -150,7 +154,7 @@ class GRAY_Incoming
 			if (rx && now < item.Until && item.KHz == rx.GetFrequency())
 			{
 				live = true;
-				if (!policy || !policy.BlocksDial(rx))
+				if (!item.Rejected && (!item.Repeated || item.Repeated.Live) && (!policy || !policy.BlocksDial(rx)))
 				{
 					blocked = false;
 					if (!field || !field.Collision)

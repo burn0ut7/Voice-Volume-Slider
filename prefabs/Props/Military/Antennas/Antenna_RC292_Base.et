@@ -5,6 +5,8 @@ GenericEntity : "{0ED45E4A5AF6CD38}Prefabs/Props/Core/Antenna_Base.et" {
    m_iHeightCm 900
    m_fGainDbi -1.8
    m_fCable 20
+   LowKHz 20000
+   HighKHz 76000
   }
   ActionsManagerComponent "{6C68C9E248D16A02}" {
    ActionContexts {

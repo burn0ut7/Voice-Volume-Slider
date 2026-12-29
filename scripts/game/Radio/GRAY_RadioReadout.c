@@ -36,6 +36,8 @@ class GRAY_RadioReadout
 	protected float m_fQuality;
 	protected float m_fDbm;
 	protected string m_sWord;
+	protected string m_sInput;
+	protected string m_sRecovery;
 	protected int m_iColor;
 	// What helps and hurts the call. Each step in dB, and in quality where that is linear.
 	ref array<string> Causes = {};
@@ -117,6 +119,15 @@ class GRAY_RadioReadout
 			m_fDbm = heard.SignalDbm();
 			m_sWord = Word(m_fQuality, field.Response.Open, m_iColor);
 			m_Reception = heard.Reception;
+			m_sInput = string.Empty;
+			GRAY_RepeatedSignal input = heard.Repeated;
+			if (input)
+			{
+				m_sInput = string.Format("%1 MHz    %2 dBm    %3 dB gate", (input.InputKHz * 0.001).ToString(-1, 3), input.InputDbm.ToString(-1, 1), Signed(input.InputMargin, 1));
+				m_sRecovery = Math.Round(input.InputQuality() * 100).ToString() + "% before second hop";
+				if (input.InputLead < GRAY_LinkReport.ALONE)
+					m_sRecovery += "    C/I " + Signed(input.InputLead, 1) + " dB";
+			}
 			if (m_Reception.Foreign && !field.Response.Open && heard.Quality(field.Response.Digital) > 0)
 				m_sWord = "DROWNED OUT";
 			Explain(heard, m_fQuality, field.Response.Digital, field.Tracking);
@@ -283,8 +294,16 @@ class GRAY_RadioReadout
 				separation -= real.Fade;
 			steady = GRAY_FieldLink.Recover(carrier, row.TxModel, row.RxModel, separation, null, tracking, gate);
 		}
+		float withoutRelay = final;
+		if (row.Repeated)
+		{
+			withoutRelay = GRAY_FieldLink.Recover(dbm - row.Base, row.TxModel, row.RxModel, row.Reception.CarrierInterference, null, tracking, gate);
+			float firstHop = final - withoutRelay;
+			if (firstHop < -0.005)
+				Add("Noise already on input", 0, Signed(firstHop, 2));
+		}
 		if (flutter >= 0)
-			Marks[flutter] = Signed(final - steady, 2);
+			Marks[flutter] = Signed(withoutRelay - steady, 2);
 		float clash = steady - alone;
 		if (clash < -0.005)
 		{
@@ -406,6 +425,13 @@ class GRAY_RadioReadout
 		array<string> facts = {};
 		if (simulated && m_bMeasured && m_Reception)
 		{
+			if (!m_sInput.IsEmpty())
+			{
+				facts.Insert("Relay input");
+				facts.Insert(m_sInput);
+				facts.Insert("Recovered audio");
+				facts.Insert(m_sRecovery);
+			}
 			facts.Insert("Signal over noise");
 			facts.Insert(Math.Round(m_Reception.Margin).ToString() + " dB");
 			facts.Insert("Fading");

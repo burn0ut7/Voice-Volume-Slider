@@ -12,6 +12,8 @@ class GRAY_RadioWindow
 	int SpeakerTicks, SpeakerPeak, SpeakerStarts, SpeakerMs;
 	int SpeakerHardware, SpeakerRelays, SpeakerRivals;
 	int SpeakerSeeds, SpeakerChecks;
+	// SiteMs is included in DispatchMs. No identifiers or coordinates.
+	int SiteSteps, SiteLinks, SiteProbes, SiteReturns, SiteMs;
 	int DispatchMs, DrainMs, RelayMs, PeakMs, WorkFrames;
 	protected int m_iFrame = -1;
 	protected int m_iSpent;
@@ -139,11 +141,12 @@ class GRAY_RadioBenchmark
 		+ "vehicle_loss_full,fading_full,squelch_assist,ground_reflection,crowding,full_duplex,terrain_share,path_detail,"
 		+ "speaker_ticks,peak_listeners,speaker_starts,speaker_ms,speaker_hardware,speaker_relays,speaker_rivals,speaker_seeds,speaker_checks,"
 		+ "peak_dispatch_ms,peak_drain_ms,peak_relay_ms,peak_speaker_ms,client_reports_rejected,"
-		+ "hardware_cap,hardware_peak,hardware_paced,hardware_starts,hardware_start_limited";
+		+ "hardware_cap,hardware_peak,hardware_paced,hardware_starts,hardware_start_limited,"
+		+ "site_steps,site_links,site_probes,site_returns,site_ms";
 	// A server frame this long is a visible hitch.
 	static const int SLOW_MS = 50;
 	protected static const int CLIENTS = 128;
-	protected string m_sFile = "RadioServerV6.csv";
+	protected string m_sFile = "RadioServerV7.csv";
 	protected string m_sPolicy;
 	protected string m_sClients = "RadioClientsV4.csv";
 	protected ref array<string> m_aRows = {};
@@ -325,10 +328,11 @@ class GRAY_RadioBenchmark
 				m_Window.PeakSpeaker, m_Window.ClientRejected);
 			row += string.Format(",%1,%2,%3,%4,%5", GRAY_Features.ServerHardwareLimit, m_Window.HardwarePeak,
 				m_Window.HardwarePaced, m_Window.HardwareStarts, m_Window.HardwareStartLimited);
+			row += string.Format(",%1,%2,%3,%4,%5", m_Window.SiteSteps, m_Window.SiteLinks, m_Window.SiteProbes, m_Window.SiteReturns, m_Window.SiteMs);
 			if (!Append(m_sFile, HEADER, row))
 			{
 				Detach();
-				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV6.csv. Recording stopped for this mission.");
+				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV7.csv. Recording stopped for this mission.");
 				return;
 			}
 		}

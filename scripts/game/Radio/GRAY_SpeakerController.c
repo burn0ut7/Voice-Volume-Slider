@@ -182,7 +182,7 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	// Private speaker and crew return share the same ownership contract. They
 	// have separate slots and retry budgets so one can never evict the other.
-	protected bool GRAY_CreateListener(IEntity body, out BaseRadioComponent listening, out GRAY_SpeakerReceiver owner, inout float nextStart, BaseRadioComponent headset = null)
+	bool GRAY_CreateListener(IEntity body, out BaseRadioComponent listening, out GRAY_SpeakerReceiver owner, inout float nextStart, BaseRadioComponent headset = null, ResourceName receiverPrefab = GRAY_LISTENER)
 	{
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (now < nextStart)
@@ -190,7 +190,7 @@ modded class SCR_PlayerController
 		nextStart = now + 3000;
 		RplComponent controller = RplComponent.Cast(FindComponent(RplComponent));
 		RplIdentity identity = GetRplIdentity();
-		Resource resource = Resource.Load(GRAY_LISTENER);
+		Resource resource = Resource.Load(receiverPrefab);
 		if (!controller || !controller.GetNode() || !identity.IsValid() || GRAY_SpeakerReceiver.DeviceId(body) == RplId.Invalid() || !resource || !resource.IsValid())
 		{
 			GRAY_VoiceLog.Warn("speaker.resource", "Listener prefab or player identity unavailable.", GetPlayerId());
@@ -291,7 +291,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool GRAY_TuneListener(notnull BaseTransceiver dial, string key, int frequency)
+	bool GRAY_TuneListener(notnull BaseTransceiver dial, string key, int frequency)
 	{
 		BaseRadioComponent radio = dial.GetRadio();
 		if (radio.GetEncryptionKey() != key)
@@ -316,6 +316,8 @@ modded class SCR_PlayerController
 		GRAY_SpeakerSource = null;
 		if (!Replication.IsServer())
 			return;
+		if (m_GRAYReturnSite && m_GRAYOutputId == m_GRAYListenerId)
+			GRAY_EndReturn(m_GRAYReturnSite);
 		if (m_GRAYReceiver)
 			m_GRAYReceiver.EndInsert();
 		if (m_GRAYListening)

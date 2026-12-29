@@ -271,6 +271,8 @@ All channels of one set share this state. An upright and a horizontal whip lose 
 
 #### Ground antenna
 
+A [paired radio station](RADIO-RETRANSMISSION.md#place-a-station) can take either end of a standalone antenna cable from its operator. Station wiring requires one antenna per port. The stock RC-292 is limited to 20–76 MHz for this use. A passive mast cannot originate a call.
+
 The stock RC-292 accepts **Connect radio to antenna**. The powered compatible radio with the highest selected output sends and receives through the mast. The antenna key cannot swap the disconnected whip. Power changes remain available. One radio fits per mast. Walking past cable reach, boarding, death, dropping the set or destroying the mast disconnects it.
 
 | Setting on `GRAY_GroundAntenna` | RC-292 | Source |
@@ -322,7 +324,9 @@ See [delivery cost](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery).
 
 **Recording starts automatically every mission.** New host profiles use `"RadioBenchmarkSeconds": 10` in `$profile:VoiceSliderServer.json`. An omitted key also means 10 seconds. An existing explicit `0` or negative value disables the recorder and its sampler. Positive intervals are clamped to 5–300 seconds. Restart the mission after editing. No client setting, diagnostic overlay or debug executable is required. Logging never starts a test call or records speech.
 
-Collect the CSVs beside each process's `console.log`. The [server](../scripts/game/Radio/GRAY_RadioBenchmark.c) writes `RadioServerV6.csv` and `RadioClientsV4.csv` to both `$logs:` and `$profile:`. The profile is the cumulative archive. Use one copy per interval. Each [listener](../scripts/game/Radio/GRAY_ClientWindow.c) still sends 38 integers per interval. The host adds session, receipt time, player number, RTT and loss. No names, account IDs, positions, frequencies, audio or periodic console messages are recorded by the benchmark.
+Collect the CSVs beside each process's `console.log`. The [server](../scripts/game/Radio/GRAY_RadioBenchmark.c) writes `RadioServerV7.csv` and `RadioClientsV4.csv` to both `$logs:` and `$profile:`. The profile is the cumulative archive. Use one copy per interval. Each [listener](../scripts/game/Radio/GRAY_ClientWindow.c) still sends 38 integers per interval. The host adds session, receipt time, player number, RTT and loss. No names, account IDs, positions, frequencies, audio or periodic console messages are recorded by the benchmark.
+
+The [paired station](RADIO-RETRANSMISSION.md) adds five columns. `site_steps` counts active station passes, `site_links` counts input measurements, `site_probes` counts output discoveries and `site_returns` counts listener assignments. `site_ms` is part of `dispatch_ms`. Keep the existing `relay_ms` for replicated background sounds.
 
 The listener also writes `$logs:RadioLocalV1.csv` with the local end time in Unix seconds, the same 38 values and four local counters. `spectator_callbacks` counts identified spectator receive callbacks. `spectator_gaps` counts intervals of 250–900 ms between consecutive callbacks from the same speaker on the same dial and tuning. `peak_gap_ms` is the longest such interval and `gaps_past_mix` counts those reaching the previous mix expiry. These fields add no network traffic. A gap can include silence or a natural pause. Compare with continuous speech and listener audio before diagnosing packet loss. Account for clock offset and report delivery when matching local rows to the host.
 
@@ -335,7 +339,7 @@ The host buffers up to 128 listener reports per flush. A full buffer, an incorre
 To inspect the last six intervals in PowerShell, run this from the server profile directory after the first row appears. Read a copy if your spreadsheet locks files for editing.
 
 ```powershell
-Import-Csv -LiteralPath .\RadioServerV6.csv |
+Import-Csv -LiteralPath .\RadioServerV7.csv |
     Select-Object -Last 6 |
     Format-Table end_utc, players, fps, min_sample_fps, senders, peak_work_ms, worst_frame_ms, slow_radio_frames, waiting, expired, dropped
 ```
@@ -343,7 +347,7 @@ Import-Csv -LiteralPath .\RadioServerV6.csv |
 To rank the costs over the whole file:
 
 ```powershell
-$s = Import-Csv .\RadioServerV6.csv; $t = ($s | Measure-Object elapsed_ms -Sum).Sum / 1000
+$s = Import-Csv .\RadioServerV7.csv; $t = ($s | Measure-Object elapsed_ms -Sum).Sum / 1000
 'dispatch_ms','drain_ms','relay_ms','speaker_ms' | ForEach-Object { [pscustomobject]@{ Cost = $_; MsPerSecond = [math]::Round(($s | Measure-Object $_ -Sum).Sum / $t, 2) } } | Sort-Object MsPerSecond -Descending
 ```
 

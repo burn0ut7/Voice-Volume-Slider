@@ -68,6 +68,7 @@ GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
    m_fPivot 0.074
    m_GRAYRadioKit GRAY_RadioKit "{AC343100FDFE0012}" {
     Model FM_25_KHZ
+    Waveform DIGITAL
     Speech DIGITAL_VOICE
     Output HEADSET
     PowerMW 50

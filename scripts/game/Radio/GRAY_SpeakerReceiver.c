@@ -21,6 +21,8 @@ class GRAY_SpeakerStorageComponent : SCR_EquipmentStorageComponent
 
 	override bool CanStoreResource(ResourceName resourceName, int slotID)
 	{
+		if (resourceName == SCR_PlayerController.GRAY_SITE_LISTENER)
+			return slotID < 0 || slotID == GRAY_RepeaterReceiver.STORAGE_SLOT;
 		return resourceName == SCR_PlayerController.GRAY_LISTENER && slotID <= 1;
 	}
 

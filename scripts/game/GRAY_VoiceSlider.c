@@ -177,7 +177,7 @@ class Gray_VoiceSlider : ScriptComponent
 		return m_Duplex && m_Duplex.BlocksDial(dial);
 	}
 
-	protected bool TrackCaller(int sender, BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS)
+	protected bool TrackCaller(int sender, BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS, bool rejected = false, GRAY_RepeatedSignal repeated = null)
 	{
 		if (sender <= 0)
 			return true;
@@ -187,7 +187,17 @@ class Gray_VoiceSlider : ScriptComponent
 			call = new GRAY_Incoming();
 			m_Callers.Set(sender, call);
 		}
-		return call.Packet(dial, now, grace);
+		return call.Packet(dial, now, grace, rejected, repeated);
+	}
+
+	// An arriving, expired or competing stream on a private dial must
+	// not ride an open mix. Other valid dials and direct voice still win.
+	void GRAY_RejectReturn(int sender, BaseTransceiver dial)
+	{
+		if (!m_Duplex || !dial || !m_Callers)
+			return;
+		float now = GetGame().GetWorld().GetWorldTime();
+		MixPacket(now, TrackCaller(sender, dial, now, GRAY_RadioDuplex.MIX_MS, true));
 	}
 
 	// Every callback extends its own route. Repeated packets on an unchanged
@@ -205,7 +215,7 @@ class Gray_VoiceSlider : ScriptComponent
 
 	// Native delivery has already happened. Keep even a rejected packet in
 	// the brief route history so it cannot ride an unrelated open receiver.
-	void GRAY_RadioPacket(int sender, notnull BaseTransceiver dial, int frequency, float quality)
+	void GRAY_RadioPacket(int sender, notnull BaseTransceiver dial, int frequency, float quality, GRAY_RepeatedSignal repeated = null)
 	{
 		if (!m_Duplex || !dial.GetRadio())
 			return;
@@ -218,12 +228,12 @@ class Gray_VoiceSlider : ScriptComponent
 		if (!m_Duplex.Receive(dial))
 		{
 			float now = GetGame().GetWorld().GetWorldTime();
-			MixPacket(now, TrackCaller(sender, dial, now));
+			MixPacket(now, TrackCaller(sender, dial, now, GRAY_RadioDuplex.MIX_MS, false, repeated));
 		}
 		else
 		{
-			GRAY_ObserveRadio(sender, dial, frequency, quality);
-			ReceiveFrequency(dial, sender, dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
+			GRAY_ObserveRadio(sender, dial, frequency, quality, repeated);
+			ReceiveFrequency(dial, sender, dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY, repeated);
 		}
 		if (window)
 			window.Callback(started);
@@ -277,7 +287,7 @@ class Gray_VoiceSlider : ScriptComponent
 			source.Apply(false);
 	}
 
-	void GRAY_ObserveRadio(int sender, BaseTransceiver dial, int frequency, float quality)
+	void GRAY_ObserveRadio(int sender, BaseTransceiver dial, int frequency, float quality, GRAY_RepeatedSignal repeated = null)
 	{
 #ifdef ENABLE_DIAG
 		if (m_RadioDiagnostics)
@@ -303,7 +313,7 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		if (!m_Field)
 			m_Field = new GRAY_RadioField();
-		m_Field.Observe(sender, dial, frequency, quality, GetGame().GetWorld().GetWorldTime(), mix.Speaker);
+		m_Field.Observe(sender, dial, frequency, quality, GetGame().GetWorld().GetWorldTime(), mix.Speaker, repeated);
 	}
 
 	void GRAY_Hardware(int sender, BaseTransceiver dial, int freq, int equipment, vector position, vector speed, WorldTimestamp stamp, int fit = 0)
@@ -1009,7 +1019,7 @@ class Gray_VoiceSlider : ScriptComponent
 	}
 
 	// The receiver provides a frequency even without a replicated speaker.
-	void ReceiveFrequency(notnull BaseTransceiver dial, int sender = 0, bool spectator = false)
+	void ReceiveFrequency(notnull BaseTransceiver dial, int sender = 0, bool spectator = false, GRAY_RepeatedSignal repeated = null)
 	{
 		int frequency = dial.GetFrequency();
 		if (frequency <= 0 || GetOwner() != GetGame().GetPlayerController())
@@ -1044,7 +1054,7 @@ class Gray_VoiceSlider : ScriptComponent
 		m_SpeakerTailUntil = 0;
 		if (m_LastDial.External)
 			m_SpeakerTailUntil = m_LastDial.Until;
-		bool changed = TrackCaller(sender, dial, now, grace);
+		bool changed = TrackCaller(sender, dial, now, grace, false, repeated);
 		MixPacket(now, changed || changedDial || priorSpectator != m_UnmarkedSpectator);
 		// Validate cached engine gains at call start, never on every packet.
 		if (changedDial && !spectator && now >= m_NextRouteCheck)

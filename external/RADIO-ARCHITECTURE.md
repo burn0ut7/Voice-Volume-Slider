@@ -105,6 +105,14 @@ The propagation and hardware layers own signal strength, interference powers and
 | --- | --- | --- |
 | [External radio speakers](RADIO-EXPERIMENTS.md#external-radio-speakers) | **Open** — [Event replay](RADIO-EXPERIMENTS.md#speaker-performance-review) eliminated repeat list copies for stationary listeners. [Wider coverage](RADIO-EXPERIMENTS.md#speaker-volume-and-call-starts) can fill the 24 private receivers sooner. Check visibility during insertion and after power-up, entry spikes, live traffic, frames and first-word delay. | **Partial** — A player heard voice from the dropped set after the [ownership repair](RADIO-EXPERIMENTS.md#receiver-ownership-after-insertion). [Offline checks](RADIO-EXPERIMENTS.md#speaker-volume-and-call-starts) cover gain and processing. A three-player Workbench test kept a 47.4 MHz portable and its public level across pickup. Listen at 20 m on 200% and isolate same-channel speech, self-return, rack and intercom. |
 
+### 2D. Field retransmission
+
+[Field stations](RADIO-RETRANSMISSION.md) use two existing FM sets. Each radio owns a dial, antenna and model. The input receiver recovers the caller with its own squelch, capture and noise. The other set transmits that recovered signal. Its position and hardware determine the second path. Mission code can subscribe to acquisition, direction, loss and cable changes. An antenna by itself never changes frequency.
+
+| Feature | Performance | Realism |
+| --- | --- | --- |
+| [One-hop analog site](RADIO-EXPERIMENTS.md#field-retransmission) | **Open** — One cached input path per transmitter and station, one private return per listener, no site timer at idle. Measure multiple busy stations, fan-out, join spikes and first-word delay on a live server. | **Partial** — Receiver noise, installation checks, direction, competing inputs and terrain exercised. A good second leg cannot clean a poor first leg. Physical isolation uses planning rules. Check real speech under retuning, loss and contention before deployment. |
+
 ## Next checks in order
 
 1. **Isolate live audio.** Repeat matched speech through the live codec, varying only delivery radius. Use a third listener for simultaneous calls. Compare the [two-voice replay](RADIO-EXPERIMENTS.md#two-voices-on-one-frequency) with actual collisions, owner changes and same-set PTT under both duplex policies. Check [output](../sounds/VON/GRAY_Slider.acp) for residual stock gain or filtering.

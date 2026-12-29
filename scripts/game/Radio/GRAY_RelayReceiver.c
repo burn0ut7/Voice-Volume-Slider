@@ -22,13 +22,15 @@ class GRAY_RelayReceiver
 	// A keyed but silent mic has no VoN callback. Keep its geometry separate
 	// from active voices. Only actual playback can refresh the HUD. Sampling
 	// must never acquire capture or open the shared voice bus.
-	bool Tune(GRAY_RadioField field, int sender, BaseTransceiver dial, GRAY_SpeakerReceiver speaker, IEntity body, float now)
+	bool Tune(GRAY_RadioField field, int sender, BaseTransceiver dial, GRAY_SpeakerReceiver speaker, IEntity body, float now, GRAY_RepeatedSignal repeated = null)
 	{
 		// Voice restores the stock radio EQ whenever the field is disabled,
 		// including a spectator's listen-only dial. Keep this receiver isolated
 		// from the clean spectator chat and from the live voice controls.
 		if (!field)
 		{
+			if (repeated)
+				return false;
 			if (m_Link || !m_Local)
 			{
 				m_Link = null;
@@ -50,15 +52,16 @@ class GRAY_RelayReceiver
 			field.LostBy(sender, dial, frequency, now, share);
 			if (GRAY_RadioCapture.Suppressed(share))
 				return false;
-			if (live.Sender == sender || (field.Collision && share < 1))
+			if ((live.Sender == sender && live.Repeated == repeated) || (field.Collision && share < 1))
 				return Capture(field.Response, share);
 		}
 
-		if (!m_Link || m_Link.Sender != sender || m_Link.Dial != dial || m_Link.Speaker != speaker || m_Link.KHz != frequency)
+		if (!m_Link || m_Link.Sender != sender || m_Link.Dial != dial || m_Link.Speaker != speaker || m_Link.KHz != frequency || m_Link.Repeated != repeated)
 		{
 			m_Link = new GRAY_FieldLink();
 			m_Link.Sender = sender;
 			m_Link.BindReceiver(dial, speaker);
+			m_Link.Repeated = repeated;
 			m_Link.KHz = frequency;
 			m_Local = new GRAY_RadioResponse();
 			m_fTick = 0;
@@ -69,6 +72,8 @@ class GRAY_RelayReceiver
 			return false;
 		}
 		field.SampleReturn(m_Link, body, now);
+		if (repeated && !m_Link.Ready)
+			return false;
 
 		int chain = field.VoiceChain();
 		bool digital = m_Link.DigitalVoice(GRAY_RadioField.GameplayMode() == 2);
@@ -90,13 +95,14 @@ class GRAY_RelayReceiver
 			quality = m_Link.Quality(digital, GRAY_LinkReport.ALONE, m_Local.Circuit.Parts, m_Local.Open);
 		// Each event is finite. A first event may arrive long after key-down.
 		// Prime once so it does not freeze at the first 25 ms of the attack.
+		float lead = m_Link.AudibleLead(GRAY_LinkReport.ALONE);
 		int elapsed = Math.ClampInt(now - m_fTick, 0, 1000);
 		if (start)
 		{
-			m_Local.Tick(quality, 0);
+			m_Local.Tick(quality, 0, lead);
 			elapsed = GRAY_RadioResponse.STEP;
 		}
-		m_Local.Tick(quality, elapsed);
+		m_Local.Tick(quality, elapsed, lead);
 		m_fTick = now;
 		return Capture(m_Local, 1);
 	}

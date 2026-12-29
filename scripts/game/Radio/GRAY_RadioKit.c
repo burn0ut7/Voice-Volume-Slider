@@ -12,6 +12,17 @@ enum GRAY_ERadioModel
 	FM_12_5_KHZ
 }
 
+// The modulation on the air is independent of the player's choice of
+// analog or digital listening effects. Only fixed-channel voice FM can
+// be demodulated by the paired analog station.
+enum GRAY_ERadioWaveform
+{
+	FM_VOICE,
+	AM_VOICE,
+	DIGITAL,
+	HOPPING
+}
+
 // Local listening equipment only. This is independent of the transmitted
 // model ID and never occupies any of the packed power or antenna bits.
 enum GRAY_ERadioOutput
@@ -45,6 +56,9 @@ class GRAY_RadioKit
 {
 	[Attribute("0", UIWidgets.ComboBox, "Receiver electronics. Auto follows the base radio.", "", ParamEnumArray.FromEnum(GRAY_ERadioModel))]
 	int Model;
+
+	[Attribute("0", UIWidgets.ComboBox, "On-air waveform for a fixed-mode set. Only FM voice is compatible with an analog retransmission cable.", "", ParamEnumArray.FromEnum(GRAY_ERadioWaveform))]
+	int Waveform;
 
 	[Attribute("0", UIWidgets.ComboBox, "Local listening equipment. Does not route sound to nearby players.", "", ParamEnumArray.FromEnum(GRAY_ERadioOutput))]
 	int Output;
@@ -263,6 +277,25 @@ class GRAY_RadioKit
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Called only for a potential retransmission, never from the audio loop.
+	// Check this dial, since a multi-channel set need not share one waveform.
+	static bool FMChannel(BaseTransceiver dial, int khz)
+	{
+		if (!dial || !dial.GetRadio() || dial.GetFrequency() != khz || khz <= 0
+			|| khz < dial.GetMinFrequency() || khz > dial.GetMaxFrequency() || GRAY_VehicleEndpoint.IsChannel(khz))
+			return false;
+		IEntity item = dial.GetRadio().GetOwner();
+		if (!item)
+			return false;
+		SCR_RadioComponent gadget = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
+		if (gadget)
+			return gadget.GRAY_Waveform(dial) == GRAY_ERadioWaveform.FM_VOICE && gadget.GRAY_MastCovers(khz);
+		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
+		if (!endpoint || !endpoint.m_bRack)
+			return false;
+		return !endpoint.m_GRAYRackKit || endpoint.m_GRAYRackKit.Waveform == GRAY_ERadioWaveform.FM_VOICE;
+	}
+
 	// Resolve a caller once. For a loudspeaker use its physical radio, when
 	// replicated, without adding fields to the network equipment report.
 	static int SpeechMode(BaseTransceiver dial, GRAY_SpeakerReceiver speaker)
@@ -349,7 +382,7 @@ class GRAY_RadioKit
 		{
 			int fit = gadget.GRAY_Fit(dial, model);
 			int mast = gadget.GRAY_Mast();
-			if (!mast)
+			if (!mast || !gadget.GRAY_MastCovers(dial.GetFrequency()))
 				return fit;
 			// Plugged into a ground antenna. It is mounted outside like a vehicle rack.
 			rack = true;
@@ -411,6 +444,14 @@ modded class SCR_RadioComponent
 	protected int m_iGRAYModel;
 
 	//------------------------------------------------------------------------------------------------
+	// Multimode sets can override this for the currently selected preset.
+	int GRAY_Waveform(BaseTransceiver dial)
+	{
+		if (m_GRAYRadioKit)
+			return m_GRAYRadioKit.Waveform;
+		return GRAY_ERadioWaveform.FM_VOICE;
+	}
+
 	int GRAY_Fit(BaseTransceiver dial, out int model)
 	{
 		if (!m_iGRAYIssued)

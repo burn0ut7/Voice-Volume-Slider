@@ -76,6 +76,7 @@ class GRAY_FieldLink
 	GRAY_SpeakerReceiver Speaker;
 	// Weak, owned by this receiver's reports. Retunes and expiry still apply.
 	GRAY_HardwareHint Report;
+	ref GRAY_RepeatedSignal Repeated;
 	float Native;
 	// Relative speech amplitude for an authorized, co-channel caller.
 	float Share = 1;
@@ -179,7 +180,7 @@ class GRAY_FieldLink
 		return 1.5;
 	}
 
-	void Measure(IEntity txBody, IEntity rxBody, int cover, float now, GRAY_HardwareHint hint = null, bool verify = false)
+	void Measure(IEntity txBody, IEntity rxBody, int cover, float now, GRAY_HardwareHint hint = null, bool verify = false, GRAY_RetransmissionPort site = null)
 	{
 		Remote = false;
 		SampleAge = 0;
@@ -242,7 +243,13 @@ class GRAY_FieldLink
 			if (GRAY_RadioCover.Kind(originCover) == GRAY_RadioCover.ROOF || GRAY_GroundAntenna.Of(TxMount))
 				originCover = GRAY_RadioCover.OUTSIDE;
 		}
-		if (RxRack)
+		if (site)
+		{
+			receiver = site.Origin;
+			rx = site.Height;
+			cover = GRAY_RadioCover.OUTSIDE;
+		}
+		else if (RxRack)
 		{
 			int mountCm;
 			receiver = GRAY_VehicleStation.RackPosition(rxBody, mountCm, RxMount, RxFeed);
@@ -388,7 +395,7 @@ class GRAY_FieldLink
 	//------------------------------------------------------------------------------------------------
 	bool Blocked()
 	{
-		return PanelReceiver && PanelReceiver.ReceptionBlocked();
+		return (Repeated && !Repeated.Live) || (PanelReceiver && PanelReceiver.ReceptionBlocked());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -433,8 +440,13 @@ class GRAY_FieldLink
 		float level = ReceivedDbm + Real.Total;
 		// Digital voice uses the same RF link, with a steeper decode curve.
 		if (digital)
-			return Fade(level - Squelch(true));
-		return Recover(level - Base, TxModel, RxModel, lead, parts, tracking, OpenAt());
+		{
+			float decoded = Fade(level - Squelch(true));
+			if (Repeated)
+				return decoded * Repeated.InputQuality();
+			return decoded;
+		}
+		return Recover(level - Base, TxModel, RxModel, lead, parts, tracking, OpenAt(), Repeated);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -444,13 +456,24 @@ class GRAY_FieldLink
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static float Recover(float carrier, int txModel, int rxModel, float lead, GRAY_FMParts parts, bool tracking, float gate)
+	// Capture is solved independently on each frequency. A recovered beat
+	// on the uplink is still part of the modulating audio on a clean output.
+	float AudibleLead(float outputLead)
+	{
+		if (Repeated)
+			return Math.Min(outputLead, Repeated.InputLead);
+		return outputLead;
+	}
+
+	static float Recover(float carrier, int txModel, int rxModel, float lead, GRAY_FMParts parts, bool tracking, float gate, GRAY_RepeatedSignal repeated = null)
 	{
 		if (tracking)
 			gate -= GRAY_RadioHardware.SquelchBand(rxModel);
 		if (carrier < gate)
 			return 0;
 		float voice = GRAY_RadioHardware.Voice(carrier, txModel, rxModel, lead, parts);
+		if (repeated)
+			voice = repeated.Combine(voice, parts);
 		if (voice < GRAY_RadioHardware.BURIED)
 			return 0;
 		return Math.Clamp(voice / GRAY_RadioHardware.CLEAN, 0, 1);
@@ -903,7 +926,7 @@ class GRAY_RadioField
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Observe(int sender, BaseTransceiver dial, int freq, float quality, float now, GRAY_SpeakerReceiver speaker = null)
+	void Observe(int sender, BaseTransceiver dial, int freq, float quality, float now, GRAY_SpeakerReceiver speaker = null, GRAY_RepeatedSignal repeated = null)
 	{
 		if (m_Error || sender <= 0 || !dial || !dial.GetRadio() || freq <= 0)
 			return;
@@ -927,7 +950,7 @@ class GRAY_RadioField
 		{
 			GRAY_FieldLink current = m_mRecent.Get(sender);
 			if (current && current.Sender == sender && current.Dial == dial
-				&& current.KHz == freq && now - current.Last < ROUTE_MS)
+				&& current.KHz == freq && current.Repeated == repeated && now - current.Last < ROUTE_MS)
 			{
 				ContinueCall(current, quality, now);
 				return;
@@ -943,6 +966,13 @@ class GRAY_RadioField
 				entry = row;
 			else if (row.Sender == sender && row.Dial == dial && row.KHz == freq)
 			{
+				// A hardware change cannot inherit the old transmitter origin.
+				if (row.Repeated != repeated)
+				{
+					row.Last = now - ROUTE_MS;
+					entry = row;
+					continue;
+				}
 				active = row;
 				// A speaker may replace a later held row as well.
 				if (!speaker)
@@ -982,6 +1012,9 @@ class GRAY_RadioField
 		m_mRecent.Set(sender, entry);
 		entry.Sender = sender;
 		entry.Report = null;
+		entry.Repeated = repeated;
+		if (repeated)
+			repeated.Route = entry;
 		entry.KHz = freq;
 		entry.Native = Math.Clamp(quality, 0, 1);
 		entry.Ready = false;
@@ -995,6 +1028,10 @@ class GRAY_RadioField
 	//------------------------------------------------------------------------------------------------
 	protected GRAY_HardwareHint HintFor(GRAY_FieldLink row, float now)
 	{
+		// A retransmission uses the transmitting antenna at the site even when
+		// the original talker's character is replicated beside this player.
+		if (row.Repeated)
+			return row.Repeated;
 		// One report object per (sender, dial), updated in place by Hardware.
 		GRAY_HardwareHint found = row.Report;
 		if (!found || found.Sender != row.Sender || found.Dial != row.Dial)
@@ -1054,6 +1091,8 @@ class GRAY_RadioField
 	{
 		if (row == m_Verify)
 			m_Verify = null;
+		if (row.Repeated)
+			tx = null;
 		row.TxModel = GRAY_RadioHardware.UNKNOWN;
 		row.TxRack = false;
 		row.TxFit = 0;
@@ -1118,6 +1157,8 @@ class GRAY_RadioField
 	{
 		IEntity tx = GetGame().GetPlayerManager().GetPlayerControlledEntity(row.Sender);
 		GRAY_HardwareHint hardware = HintFor(row, now);
+		if (row.Repeated)
+			tx = null;
 		if (verify && (!body || (!tx && !hardware)))
 			return false;
 		if (!verify && now < row.Due)
@@ -1474,7 +1515,9 @@ class GRAY_RadioField
 	protected void Antennas(GRAY_FieldLink row, PlayerManager players, vector listener, float now, out vector tx, out vector rx)
 	{
 		tx = row.LastTx;
-		IEntity sender = players.GetPlayerControlledEntity(row.Sender);
+		IEntity sender;
+		if (!row.Repeated)
+			sender = players.GetPlayerControlledEntity(row.Sender);
 		if (sender && row.TxMount)
 			tx = GRAY_VehicleStation.RackOrigin(row.TxMount, row.TxFeed);
 		else if (sender)
@@ -2014,7 +2057,9 @@ class GRAY_RadioField
 		{
 			if (parts)
 				parts.Clear();
-			q = 1;
+			// An unresolved second leg cannot turn a relay into a clear bypass.
+			if (!best.Repeated)
+				q = 1;
 		}
 		if (digital && best.Ready && best.Reception.CarrierInterference < GRAY_LinkReport.ALONE)
 			q *= Drown(best.Reception.CarrierInterference);
@@ -2023,7 +2068,7 @@ class GRAY_RadioField
 		// The first equipment report may arrive after speech starts. Pick up
 		// the sender's model without restarting the gate or the receiver EQ.
 		Response.TxProfile = GRAY_RadioHardware.VoiceFamily(m_Timbre.TxModel);
-		Response.Tick(q, ms, best.Reception.Lead);
+		Response.Tick(q, ms, best.AudibleLead(best.Reception.Lead));
 		Tracking = !digital && Response.Chain == GRAY_RadioResponse.HARDWARE && best.Ready && Response.Open && (tracking || q > 0);
 		if (!best.Ready)
 			Response.Noise = 0;
