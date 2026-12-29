@@ -8,6 +8,16 @@ To open one connection, inspect the portable, rotate it until the plug is visibl
 
 Look at the upper audio jack on the desk RT-1523 and click it. The station takes over the lead. The plug lines up, presses into the socket and turns to lock. Click again to unlock and withdraw. The personal set reconnects when the station releases the lead. **Grab handset**, **Share handset** and **Return handset** are physical actions on the phone. Headset plugs have no action-list entry or dedicated key.
 
+## Mounted controls
+
+Look at a jack and use the same panel click as the radio controls. Choose the yellow INT or RAD socket on a C-2298, or J2 on the FFCS. A jack change withdraws the first plug before seating the next one. The server owns the active connection and transmit permissions. The control animation follows the accepted setting. The handset's own push-to-talk switch remains available when a personal switch is disconnected.
+
+- The [C-2298](https://radionerds.com/images/6/69/TM_11-5830-340-12.pdf#page=19) has a monitor selector and volume on the underside. The LAV commander also has a fitted AM-1780 control face for power, circuit breaker, intercom accent and radio transmit privileges.
+- The [FFCS](https://www.liberatedmanuals.com/TM-11-5830-263-10.pdf#page=35) has separate WORK, MONITOR, INTERCOM and VOLUME controls. Hold the override at VOX. Releasing it or looking away returns it to VOX. The equipped armed Humvee represents an upgraded installation.
+- Use the normal handset interaction to pick up or return a receiver. A door reach action belongs to the handset. It supplies no target for inserting a headset.
+
+[ACRE2's vehicle intercom guide](https://acre2.idi-systems.com/wiki/user/vehicle-intercom) offers a useful comparison for intercom seats, radio monitoring and external access. Slider uses the visible equipment in the seat and the existing radio interaction controls.
+
 ## Two nets on one headset
 
 A squad leader can have separate squad and platoon nets. Their assignment depends on the unit and its communication plan. The [Marine Corps platoon manual](https://www.marines.mil/Portals/1/Publications/MCRP%203-10A.3%20%28SECURED%29.pdf#page=55) describes optional squad nets. Two nets can use one [two-channel radio](https://www.army.mil/article/216962/fury_from_the_sky_helps_army_diversify_its_network) or two sets with a [dual push-to-talk unit](https://teaheadsets.com/product/u94-dual-comm-tactical-ptt/). Saving several presets in a single-channel radio does not add a second receiver.

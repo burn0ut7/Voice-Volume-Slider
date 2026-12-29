@@ -1,0 +1,197 @@
+//! Visible control positions follow the crew terminal. A control is mounted
+//! only once and the short interpolation runs only after a detent changes.
+class GRAY_CrewDials : GRAY_PanelTarget
+{
+	protected IEntity m_Body;
+	protected int m_iBox;
+	protected int m_iFirst;
+	protected GRAY_PanelControl m_aSwitches[4];
+	protected int m_aDetent[4];
+	protected bool m_bMoving;
+	protected float m_fLast;
+	protected bool m_bOverride;
+
+	//------------------------------------------------------------------------------------------------
+	protected void Dial(GRAY_RadioPanel panel, int id, string bone, float width, float height, vector axis = "0 0 -1")
+	{
+		vector pose[4];
+		if (!GRAY_LeadOutlet.Bone(Owner, bone, pose))
+			return;
+		vector center = pose[3] + pose[2] * (height * 0.55);
+		GRAY_PanelControl part = panel.Add(id, GRAY_EPanelPart.KNOB, center, -pose[0] * width, -pose[1] * width, 1, -1, bone);
+		// The authored markings advance clockwise as seen from +Z.
+		part.ConfigureMotion(vector.Zero, axis);
+		part.MechanicalStops = true;
+		part.Profile(pose[3], pose[2], {Vector(-0.003, width, 0), Vector(height, width, 0)});
+		m_aSwitches[id - m_iFirst] = part;
+		m_aDetent[id - m_iFirst] = -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Install(GRAY_RadioPanel panel, IEntity body, int model)
+	{
+		m_Body = body;
+		m_iBox = model;
+		panel.UseTarget(this);
+		if (model == GRAY_ECrewModel.C2298)
+		{
+			Dial(panel, GRAY_ECrewControl.MONITOR, "i_monitor", 0.018, 0.018);
+			Dial(panel, GRAY_ECrewControl.VOLUME, "i_volume", 0.010, 0.019);
+		}
+		else
+		{
+			Dial(panel, GRAY_ECrewControl.WORK, "i_work", 0.014, 0.013);
+			Dial(panel, GRAY_ECrewControl.MONITOR, "i_monitor", 0.014, 0.013);
+			Dial(panel, GRAY_ECrewControl.VOLUME, "i_volume", 0.014, 0.013);
+			Dial(panel, GRAY_ECrewControl.MODE, "i_intercom", 0.014, 0.013);
+		}
+		panel.UseTarget();
+		Read(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The master switches share the panel input and animation path but
+	//! use the vehicle state. The preset screwdriver slot cannot be turned.
+	void InstallMaster(GRAY_RadioPanel panel, IEntity body)
+	{
+		m_Body = body;
+		m_iFirst = GRAY_ECrewControl.POWER;
+		panel.UseTarget(this);
+		Dial(panel, GRAY_ECrewControl.POWER, "i_power", 0.018, 0.021);
+		Dial(panel, GRAY_ECrewControl.ACCENT, "i_accent", 0.015, 0.021);
+		Dial(panel, GRAY_ECrewControl.TRANSMIT, "i_transmit", 0.018, 0.021);
+		Dial(panel, GRAY_ECrewControl.BREAKER, "i_breaker", 0.011, 0.017, "0 1 0");
+		panel.UseTarget();
+		Read(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float Angle(int id, int value)
+	{
+		if (id == GRAY_ECrewControl.POWER || id == GRAY_ECrewControl.TRANSMIT)
+			return 90 - value * 45;
+		if (id == GRAY_ECrewControl.ACCENT)
+			return value * 40;
+		// Positive pitch rotates +Z toward +Y in AnglesToMatrix.
+		if (id == GRAY_ECrewControl.BREAKER)
+			return value * 60;
+		if (m_iBox == GRAY_ECrewModel.C2298)
+		{
+			if (id == GRAY_ECrewControl.VOLUME)
+				return 13.5 * (value - 10);
+			return 30 * (value - 2);
+		}
+		if (id == GRAY_ECrewControl.VOLUME)
+			return 15 * value - 90;
+		return 30 * value;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Read(bool snap = false)
+	{
+		if (!m_Body || !Owner)
+			return;
+		bool changed;
+		for (int i = 0; i < 4; i++)
+		{
+			GRAY_PanelControl control = m_aSwitches[i];
+			if (!control)
+				continue;
+			int value = GRAY_CrewBox.Read(m_Body, i + m_iFirst);
+			if (value < 0 || m_aDetent[i] == value)
+				continue;
+			m_aDetent[i] = value;
+			control.SetAngle(Angle(i + m_iFirst, value));
+			if (snap)
+				control.Animate(Owner, 1);
+			changed = true;
+		}
+		if (snap || !changed || m_bMoving)
+			return;
+		m_fLast = Owner.GetWorld().GetWorldTime();
+		m_bMoving = true;
+		GetGame().GetCallqueue().CallLater(Advance, 16, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Advance()
+	{
+		m_bMoving = false;
+		if (Owner && m_Body)
+		{
+			float now = Owner.GetWorld().GetWorldTime();
+			float dt = (now - m_fLast) * 0.001;
+			m_fLast = now;
+			for (int i = 0; i < 4; i++)
+			{
+				GRAY_PanelControl part = m_aSwitches[i];
+				if (!part || part.StrokeComplete(0))
+					continue;
+				part.Animate(Owner, dt);
+				m_bMoving = true;
+			}
+		}
+		if (!m_bMoving)
+			GetGame().GetCallqueue().Remove(Advance);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! O/R is spring loaded. Letting go, looking away or closing a panel
+	//! all return the switch. No microphone is opened by this presentation.
+	bool OverrideDown(GRAY_PanelControl knob)
+	{
+		if (!m_Body || !knob || m_iBox != GRAY_ECrewModel.FFCS || knob != m_aSwitches[GRAY_ECrewControl.MODE]
+			|| m_aDetent[GRAY_ECrewControl.MODE] != 2 || m_Body != SCR_PlayerController.GetLocalControlledEntity())
+			return false;
+		m_bOverride = GRAY_CrewBox.Change(m_Body, GRAY_ECrewControl.MODE, 3);
+		Read();
+		return m_bOverride;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void OverrideUp()
+	{
+		if (!m_bOverride)
+			return;
+		m_bOverride = false;
+		if (m_Body && m_Body == SCR_PlayerController.GetLocalControlledEntity())
+			GRAY_CrewBox.Change(m_Body, GRAY_ECrewControl.MODE, 2);
+		Read();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
+	{
+		if (phase != GRAY_EPanelEvent.TURN || !Owner || !m_Body || m_bOverride || !delta
+			|| m_Body != SCR_PlayerController.GetLocalControlledEntity() || id < m_iFirst || id >= m_iFirst + 4 || !m_aSwitches[id - m_iFirst])
+			return;
+		int maximum = 6;
+		if (id == GRAY_ECrewControl.MONITOR)
+		{
+			maximum = 7;
+			if (m_iBox == GRAY_ECrewModel.C2298)
+				maximum = 4;
+		}
+		else if (id == GRAY_ECrewControl.MODE || id == GRAY_ECrewControl.POWER || id == GRAY_ECrewControl.TRANSMIT)
+			maximum = 2;
+		else if (id == GRAY_ECrewControl.BREAKER || id == GRAY_ECrewControl.ACCENT)
+			maximum = 1;
+		else if (id == GRAY_ECrewControl.VOLUME)
+			maximum = 20;
+		int was = GRAY_CrewBox.Read(m_Body, id);
+		if (was < 0)
+			return;
+		int value = Math.ClampInt(was + delta, 0, maximum);
+		if (value != was && GRAY_CrewBox.Change(m_Body, id, value))
+			Read();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ReleaseDials()
+	{
+		OverrideUp();
+		GetGame().GetCallqueue().Remove(Advance);
+		m_bMoving = false;
+		m_Body = null;
+	}
+}

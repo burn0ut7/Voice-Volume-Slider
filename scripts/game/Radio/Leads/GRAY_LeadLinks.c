@@ -3,9 +3,12 @@
 modded class SCR_VoNComponent
 {
 	protected GRAY_LeadView m_aGRAYLeads[4];
+	protected GRAY_LeadView m_aGRAYPatches[3];
+	protected ref GRAY_CabinPort m_aGRAYPorts[3];
 	protected bool m_bGRAYWatchingLeads;
 	protected IEntity m_GRAYLeadBody;
 	protected GRAY_WearView m_GRAYWear;
+	protected GRAY_LeadView m_GRAYMountedPlug;
 	protected GRAY_WearView m_GRAYSecondWear;
 
 	[RplProp(onRplName: "GRAY_LeadChanged")]
@@ -93,9 +96,33 @@ modded class SCR_VoNComponent
 	//------------------------------------------------------------------------------------------------
 	protected void GRAY_DropLead(int service)
 	{
-		GRAY_LeadView view = m_aGRAYLeads[service];
+		GRAY_FreeRun(m_aGRAYLeads[service]);
+		if (service >= GRAY_ELead.FEED)
+			return;
+		GRAY_FreeRun(m_aGRAYPatches[service]);
+		if (m_aGRAYPorts[service])
+			m_aGRAYPorts[service].Release();
+		m_aGRAYPorts[service] = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_FreeRun(GRAY_LeadView view)
+	{
 		if (!view)
 			return;
+		if (view.LowerToHook())
+		{
+			// Drop ownership now. The returning visual lives for less than
+			// half a second, regardless of subsequent station changes.
+			for (int i = 0; i < 3; i++)
+			{
+				if (m_aGRAYLeads[i] == view)
+					m_aGRAYLeads[i] = null;
+				if (m_aGRAYPatches[i] == view)
+					m_aGRAYPatches[i] = null;
+			}
+			return;
+		}
 		view.Release();
 		delete view;
 	}
@@ -120,51 +147,158 @@ modded class SCR_VoNComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Audio switches on authority immediately. A nearby viewer sees one
+	//! physical patch at a time, even when the two stations update in
+	//! different orders. A deleted or unstreamed run never stalls a transfer.
+	void GRAY_MountedPlug(GRAY_LeadView view)
+	{
+		m_GRAYMountedPlug = view;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_PlugReady(GRAY_VehicleEndpoint terminal)
+	{
+		if (m_GRAYMountedPlug && m_GRAYMountedPlug.Leaving(m_GRAYLeadBody, terminal))
+			return false;
+		if (!terminal || m_GRAYLeadBody != SCR_PlayerController.GetLocalControlledEntity())
+			return true;
+		bool moving = m_GRAYWear && m_GRAYWear.WithdrawIfFree(this);
+		if (m_GRAYSecondWear && m_GRAYSecondWear.WithdrawIfFree(this))
+			moving = true;
+		return !moving;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void GRAY_CheckLead(int service, RplId id, IEntity mount, BaseCompartmentSlot seat, bool close)
 	{
 		IEntity device = GRAY_SpeakerReceiver.Resolve(id);
+		if (service == GRAY_ELead.FEED)
+		{
+			GRAY_CheckRun(service, mount, null, device, null, close, null, true);
+			return;
+		}
 		GRAY_VehicleEndpoint terminal;
-		if (device && service != GRAY_ELead.FEED)
+		if (device)
 			terminal = GRAY_VehicleEndpoint.Cast(device.FindComponent(GRAY_VehicleEndpoint));
-		if (service != GRAY_ELead.FEED && (!terminal || (terminal.m_bRack && !terminal.Handset())
-			|| (!terminal.m_bRack && id != m_GRAYAudioPort)))
+		if (!terminal)
 		{
 			GRAY_DropLead(service);
 			return;
 		}
-		if (service == GRAY_ELead.RACK && !seat)
+		int pose = terminal.Handset();
+		bool wired = id == m_GRAYAudioPort;
+		if (!seat)
 		{
-			GRAY_HandsetRack rack = GRAY_HandsetRack.Cast(mount.FindComponent(GRAY_HandsetRack));
-			if (rack)
-			{
+			if (m_aGRAYPorts[service] || (!pose && (terminal.m_bRack || !wired)))
 				GRAY_DropLead(service);
-				rack.Use(m_GRAYLeadBody, this, terminal);
+			if (terminal.m_bRack && !pose)
 				return;
+			if (!terminal.m_bRack && !wired && pose != GRAY_EHandsetPose.HELD)
+				return;
+			if (service == GRAY_ELead.RACK)
+			{
+				GRAY_HandsetRack rack = GRAY_HandsetRack.Cast(mount.FindComponent(GRAY_HandsetRack));
+				if (rack)
+				{
+					GRAY_DropLead(service);
+					rack.Use(m_GRAYLeadBody, this, terminal);
+					return;
+				}
 			}
+			GRAY_CheckRun(service, mount, null, device, terminal, close, null, true);
+			return;
 		}
 
-		GRAY_LeadView view = m_aGRAYLeads[service];
-		if (view && !view.Matches(mount, seat, device, terminal))
+		GRAY_CabinPort cabin = m_aGRAYPorts[service];
+		if (cabin && !cabin.Matches(mount, seat, terminal))
 		{
 			GRAY_DropLead(service);
+			cabin = null;
+		}
+		if (!cabin)
+		{
+			cabin = new GRAY_CabinPort();
+			if (!cabin.Bind(service, m_GRAYLeadBody, mount, seat, terminal, m_GRAYICNode != RplId.Invalid()))
+			{
+				cabin.Release();
+				return;
+			}
+			m_aGRAYPorts[service] = cabin;
+		}
+		if (wired && close && !GRAY_PlugReady(terminal))
+			wired = false;
+		cabin.Check();
+		bool held = pose == GRAY_EHandsetPose.HELD;
+		if (!terminal.m_bRack)
+		{
+			// The VIC-1 has two live sockets. A borrowed H-250 keeps its
+			// own lead while the operator continues listening on the other.
+			if (cabin.Separate())
+			{
+				GRAY_CheckRun(service, mount, seat, device, terminal, close, cabin, wired, true);
+				GRAY_CheckRun(service, mount, seat, device, terminal, close, cabin, held, false, true);
+			}
+			else
+				GRAY_CheckRun(service, mount, seat, device, terminal, close, cabin, wired || held, wired && !held);
+			cabin.Present(m_aGRAYLeads[service]);
+			return;
+		}
+		// The desk and vehicle RT-1523 both have two jacks. The lower one
+		// stays with the handset even when someone plugs into the upper one.
+		// A remote jack is not a second cradle. Only a real hook can
+		// display a parked phone. The borrowed handset still follows the hand.
+		bool onHook = pose && cabin.Definition && cabin.Definition.Cradle && GRAY_HullPhone.RackFitted(mount)
+			&& (service == GRAY_ELead.SECOND || !GRAY_HullPhone.Managed(mount, true));
+		bool handset = (held || onHook) && (cabin.Separate() || !wired);
+		GRAY_CheckRun(service, mount, seat, device, terminal, close, cabin, handset);
+		GRAY_CheckRun(service, mount, seat, device, terminal, close, cabin, wired, true, true);
+		cabin.Present(m_aGRAYPatches[service]);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_CheckRun(int service, IEntity mount, BaseCompartmentSlot seat, IEntity device, GRAY_VehicleEndpoint terminal,
+		bool close, GRAY_CabinPort cabin, bool show, bool wired = false, bool additional = false)
+	{
+		GRAY_LeadView view = m_aGRAYLeads[service];
+		if (additional)
+			view = m_aGRAYPatches[service];
+		if (view && !view.Matches(mount, seat, device, terminal))
+		{
+			GRAY_FreeRun(view);
 			view = null;
 		}
+		if (view && (!show || view.ChangingJack() || (cabin && view.Wired() != wired)))
+		{
+			if (close && cabin && view.Wired() && view.WithdrawPlug())
+				return;
+			GRAY_FreeRun(view);
+			view = null;
+		}
+		if (!show)
+			return;
 		if (!view)
 		{
 			view = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, m_GRAYLeadBody.GetWorld()));
 			if (!view)
 				return;
-			m_aGRAYLeads[service] = view;
-			if (!view.Bind(service, m_GRAYLeadBody, mount, seat, device, terminal))
+			if (!view.Bind(service, m_GRAYLeadBody, mount, seat, device, terminal, cabin, wired))
 			{
-				GRAY_DropLead(service);
+				GRAY_FreeRun(view);
 				return;
 			}
-			if (service == GRAY_ELead.RACK)
+			if (additional)
+				m_aGRAYPatches[service] = view;
+			else
+				m_aGRAYLeads[service] = view;
+			if (wired && close)
+				view.InsertPlug();
+			if (!additional && service == GRAY_ELead.RACK)
 				view.Pair(m_aGRAYLeads[GRAY_ELead.SECOND]);
-			else if (service == GRAY_ELead.SECOND)
+			else if (!additional && service == GRAY_ELead.SECOND)
 				view.Pair(m_aGRAYLeads[GRAY_ELead.RACK]);
 		}
+		else if (wired)
+			view.ResumePlug();
 		vector turn = m_vGRAYFeedTurn;
 		if (terminal)
 			turn = terminal.Turn();
@@ -234,7 +368,7 @@ modded class SCR_VoNComponent
 				GRAY_CheckLead(GRAY_ELead.RACK, m_GRAYRackNode, mount, seat, close);
 				GRAY_CheckLead(GRAY_ELead.SECOND, m_GRAYAuxNode, mount, seat, close);
 			}
-			if (mount || (m_GRAYWear && m_GRAYWear.TrackingHand()) || (m_GRAYSecondWear && m_GRAYSecondWear.TrackingHand()))
+			if (mount || m_bGRAYSeatPlug || (m_GRAYWear && m_GRAYWear.TrackingHand()) || (m_GRAYSecondWear && m_GRAYSecondWear.TrackingHand()))
 				interval = 90;
 		}
 		else
@@ -330,7 +464,7 @@ modded class SCR_VoNComponent
 		if (!m_GRAYWear)
 			return;
 		BaseTransceiver dial = GetTransmitRadio();
-		bool keyed = active && GetCommMethod() == ECommMethod.SQUAD_RADIO && dial && GRAY_PluggedInto(dial.GetRadio());
+		bool keyed = active && GetCommMethod() == ECommMethod.SQUAD_RADIO && dial && GRAY_PluggedInto(dial.GetRadio()) && !GRAY_HeldPhone(dial);
 		bool main = keyed && GRAY_Primary(dial.GetRadio());
 		m_GRAYWear.Key(main);
 		if (m_GRAYSecondWear)
@@ -338,9 +472,18 @@ modded class SCR_VoNComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A handset has its own key. A separate listen-only downlead cannot
+	//! take that key away, nor can someone else's handset confer one here.
+	bool GRAY_HeldPhone(BaseTransceiver dial)
+	{
+		GRAY_VehicleEndpoint phone = GRAY_VehicleEndpoint.From(dial);
+		return phone && phone.Handset() == GRAY_EHandsetPose.HELD && phone.Attached(m_GRAYLeadBody);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool GRAY_ButtonMissing(BaseTransceiver dial)
 	{
-		return (m_iGRAYHeadgear & GRAY_AudioLead.LISTEN_ONLY) && dial && GRAY_PluggedInto(dial.GetRadio());
+		return (m_iGRAYHeadgear & GRAY_AudioLead.LISTEN_ONLY) && dial && GRAY_PluggedInto(dial.GetRadio()) && !GRAY_HeldPhone(dial);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -488,12 +631,31 @@ modded class SCR_VoNComponent
 		if (device && device.FindComponent(GRAY_VehicleEndpoint))
 			portable = false;
 
+		if (portable && close && !GRAY_PlugReady(null))
+			return;
 		bool twin = portable && !m_aGRAYBranches.IsEmpty();
 		IEntity second;
+		ResourceName spare = m_sGRAYSpare;
 		if (twin)
+		{
 			second = GRAY_SpeakerReceiver.Resolve(m_aGRAYBranches[0]);
+			if (m_aGRAYBranches.Count() > 1)
+			{
+				SCR_GadgetManagerComponent manager = SCR_GadgetManagerComponent.GetGadgetManager(m_GRAYLeadBody);
+				if (manager)
+				{
+					IEntity active = manager.GetHeldGadget();
+					if (active && active != device && active != second && active.GetPrefabData()
+						&& m_aGRAYBranches.Contains(GRAY_SpeakerReceiver.DeviceId(active)))
+					{
+						second = active;
+						spare = active.GetPrefabData().GetPrefabName();
+					}
+				}
+			}
+		}
 		bool replace = m_GRAYWear && (m_GRAYWear.Dual != twin || !m_GRAYWear.Matches(device, m_iGRAYHeadgear, portable, m_sGRAYHandheld));
-		bool change = m_GRAYSecondWear && !m_GRAYSecondWear.Matches(second, m_iGRAYHeadgear, true, m_sGRAYSpare);
+		bool change = m_GRAYSecondWear && !m_GRAYSecondWear.Matches(second, m_iGRAYHeadgear, true, spare);
 		// Retire a removed jack before swapping a dual harness for a single one.
 		// The audio change is immediate. Only the nearby owner's geometry waits.
 		if ((replace || change) && close && m_GRAYLeadBody == SCR_PlayerController.GetLocalControlledEntity())
@@ -522,10 +684,10 @@ modded class SCR_VoNComponent
 		// One collar and one dual PTT, even when the player carries spare sets.
 		if (change)
 			GRAY_RemoveSecond();
-		if (!m_GRAYSecondWear && (second || !m_sGRAYSpare.IsEmpty()))
+		if (!m_GRAYSecondWear && (second || !spare.IsEmpty()))
 		{
 			m_GRAYSecondWear = GRAY_WearView.Cast(GetGame().SpawnEntity(GRAY_WearView, m_GRAYLeadBody.GetWorld()));
-			if (m_GRAYSecondWear && !m_GRAYSecondWear.Bind(m_GRAYLeadBody, second, m_iGRAYHeadgear, true, m_sGRAYSpare, false, true, m_GRAYWear.Headset()))
+			if (m_GRAYSecondWear && !m_GRAYSecondWear.Bind(m_GRAYLeadBody, second, m_iGRAYHeadgear, true, spare, false, true, m_GRAYWear.Headset()))
 				GRAY_RemoveSecond();
 		}
 		if (m_GRAYSecondWear)

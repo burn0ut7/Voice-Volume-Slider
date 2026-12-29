@@ -873,6 +873,43 @@ The server showed no measurable cost. The client landed near 2.9 or 3.6 ms with 
 
 Not covered: internet latency, real voice, more than five connections or a second PC.
 
+### Moving handset leads
+
+29 December 2026, Workbench 1.9.0.42. Recheck [the vehicle cord](RADIO-CORDS.md#using-a-humvee-receiver) when the attachment, solver or collision layers change. The fixture uses a real M1025, a seated character, a door opened from outside and the normal handset action. A separate fixture moves one tip along fixed trajectories in vehicle coordinates for reproducibility. The release contains neither fixture.
+
+**Cost of discovering a contact.** Three batches of 5,000 segments from the same RT-1523 towards the driver side in an occupied Humvee. The script timer includes the same endpoint calculation in each batch. Empty loop median was 1 ms.
+
+| Probe | Median per batch | Blocked paths |
+| --- | ---: | ---: |
+| Centre ray | 22 ms | 4,389 |
+| 10.5 mm sphere | 240 ms | 4,399 median |
+| Ray followed by a sphere on a miss | 33 ms | 4,535 |
+| Sphere followed by a ray on a miss | 254 ms | 4,535 |
+
+Both orders kept all contacts detected by either test in this fixture. A sweep could miss the window while the ray hit it. A ray could pass beside trim where the wire would scrape. The faster ordering benefits most during blocked searches. Every clear path still needs both. This is an isolated query test. Total script time also includes the contact solver, character pose and mesh updates.
+
+**Native joint trial.** A separate rig in free space used [dynamic capsules](https://community.bistudio.com/wikidata/external-data/arma-reforger/EnfusionScriptAPIPublic/interfacePhysics.html) and [physics joints](https://community.bistudio.com/wikidata/external-data/arma-reforger/EnfusionScriptAPIPublic/interfacePhysicsJoint.html) at 60 Hz. Both handles were held 2.22 m apart. Fourteen links and two endpoint bodies used 15 joints. The ball joints settled with about 44 cm of drop and a maximum 20 mm separation between link ends. With eight links the comparable values were 29 cm and 14 mm. The 14-link spring variant settled with about 63 cm of drop. The springs intentionally allow extension. These observations depend on the selected mass, size, damping and engine settings. They do not measure native solver cost. A flexible cord with two fixed sockets and no impulses on people benefited from a local constraint solve and collision queries.
+
+**Continuity.** A whole-line shortcut could move the wire through the rear window. Replayed the front opening, travel behind the closed rear door, a reversal, the outside of the open door and a low hand. A centreline-only test missed contact on the rendered spring. The repeat checks the skin guides at the winding radius plus the jacket, records rejected frames separately, and tracks which side of the pillar the cable crosses. The pillar measurement is a test assertion only. The runtime has no routing table.
+
+**Door geometry.** On the open M1025 driver door the moving box reached x = −1.963 m in vehicle space. The owner bounds ended at −1.735 m. World rays missed part of the outer panel. For moving boxes outside the owner bounds the solver also tests the ray in the box's own axes. It composes the direct body and shape transforms. The individual geometry world transform reported the closed pose in this fixture. The runtime reads the actual dimensions from physics. It has no door coordinates, preferred side or fixed intermediate contacts.
+
+**Matched probes.** Four equipped occupants, the same door, RT jack and two reversible walks, 234 updates per walk including 58 forced stationary samples. A separate untimed pass checked each of 58 intervals between mesh guides at its extended radius, with the jacket included. The timing covers the solver and guide preparation, without drawing, in three rotating batches per walk. All variants had the live moving box check. The numbers describe this build on one host.
+
+| World probe | Median around door | Median past rear window | Frames touching geometry out of 468 |
+| --- | ---: | ---: | ---: |
+| Centre ray | 98 ms | 73 ms | 398 |
+| Centre plus four offset rays | 195 ms | 131 ms | 398 |
+| Sphere at 15 mm | 187 ms | 127 ms | 0 |
+| Ray then 15 mm clearance | 188 ms | 150 ms | 0 |
+| Ray then 19 mm clearance | 242 ms | 157 ms | 0 |
+
+The centre ray also missed 13 centreline intersections in the rear walk. Four peripheral rays protected the centre but left the outer turns touching the vest. A ray is a useful early rejection in blocked searches. Checking width on surviving spans costs more when the line is already clear. The 15 mm variants above cleared the two driver walks. Additional hand heights and seats exposed occasional contact against arms and equipment, so the broader test includes all four doors.
+
+**Occupied vehicle replay.** With the 19 mm query radius and a 2 mm subdivision tolerance, the test moved a tip through five out-and-back trajectories from each of two connector poses at all four open doors, one door at a time. Four US characters occupied the seats. All 9,360 sampled poses crossed the intended opening. There were no rejected poses or detected intersections across 542,880 guide intervals. This run included the endpoints of a simulated speaker jack and the direct radio jack. The synthetic test deliberately exercised geometric reach beyond the normal breakaway. It did not exercise the server release, graphical frame time or every possible loadout.
+
+**Station checks.** The fitted LAV commander panel and intercom followed the turret through a 66 degree sweep. All nine LAV seats and the armed Humvee positions were checked separately. The C-2298 has independent RAD and INT jack actions. The FFCS momentary override returns to VOX. The amplifier recovers after power and breaker changes. A second private test verified all four Humvee door pickups and return on closing, with the single parked receiver and live receiver taking turns. Test speech and shared routing separately from the visual checks.
+
 ### Wearable audio connections
 
 29 December 2026. [Controls, equipment and authoring](RADIO-CONNECTIONS.md). Ran in an isolated Slider project with a separate test addon. The harness invokes the production wheel, panel targets, station actions, controller requests and equipment callbacks. There are no test hooks in the release addon.

@@ -10,6 +10,7 @@ class GRAY_LeadTorso
 	protected float m_fFront;
 	protected float m_fSide;
 	protected bool m_bElbow;
+	protected bool m_bOver;
 	protected vector m_vOutside;
 	bool Moved;
 
@@ -32,12 +33,17 @@ class GRAY_LeadTorso
 			bone = "LeftForeArm";
 			end = "LeftHand";
 		}
-		// A forward rack does not pass the driver's elbow.
+		// A low dashboard lead hangs below the driver's reach. A short
+		// overhead lead can fall directly onto a raised arm at the controls.
+		bool forward = socket[2] >= 0.09;
+		bool nearArm = !forward || (socket[1] > 0.045 && socket[2] < 0.52);
 		vector elbow[4], wrist[4];
-		bool found = socket[2] < 0.09 && GRAY_LeadOutlet.SocketOn(body, bone, mount, elbow)
+		bool found = nearArm && GRAY_LeadOutlet.SocketOn(body, bone, mount, elbow)
 			&& GRAY_LeadOutlet.SocketOn(body, end, mount, wrist);
-		Moved = found != m_bElbow;
+		bool over = found && forward && socket[1] > elbow[3][1] + 0.025;
+		Moved = found != m_bElbow || over != m_bOver;
 		m_bElbow = found;
+		m_bOver = over;
 		if (!found)
 			return;
 		// Keep the fitted arm until it moves a centimetre. Steering can wake
@@ -51,7 +57,9 @@ class GRAY_LeadTorso
 		m_fSpan = 1 / Math.Max(0.001, m_vSleeve.LengthSq() - m_vSleeve[1] * m_vSleeve[1]);
 		// A horizontal or lowered hand leaves no space between sleeve and
 		// seat. Route around the forearm on that side, with hysteresis.
-		if (m_vSleeve[1] < -0.045 || (m_vOutside != vector.Zero && m_vSleeve[1] < 0.01))
+		if (m_bOver)
+			m_vOutside = vector.Up;
+		else if (m_vSleeve[1] < -0.045 || (m_vOutside != vector.Zero && m_vSleeve[1] < 0.01))
 			m_vOutside = Vector(m_vSleeve[2], 0, -m_vSleeve[0]).Normalized() * m_fSide;
 		else
 			m_vOutside = vector.Zero;
@@ -98,8 +106,11 @@ class GRAY_LeadTorso
 					arm[2] = arm[2] * 0.55;
 			}
 			float away = vector.Dot(arm, axis);
-			float r2 = 0.104 * 0.104 - (arm - axis * away).LengthSq();
-			if (r2 > 0 && away > -0.16 && away < 0.104)
+			float radius = 0.104;
+			if (m_bOver)
+				radius = 0.091 - t * 0.026;
+			float r2 = radius * radius - (arm - axis * away).LengthSq();
+			if (r2 > 0 && away > -0.16 && away < radius)
 				p += axis * Math.Max(0, Math.Sqrt(r2) - away);
 		}
 		return p.Multiply4(m_aSpine);

@@ -251,8 +251,14 @@ class GRAY_WornRadio
 		if (insert && !m_bCaptive)
 			m_fTravel = 1;
 		vector entry[4];
-		GRAY_PlugMotion.Pose(m_aFace, m_fTravel, m_sPlug == GRAY_LeadOutlet.U229, entry);
+		GRAY_PlugMotion.Pose(m_aFace, m_fTravel, GRAY_LeadOutlet.Locking(m_sPlug), entry);
 		m_Plug.SetLocalTransform(entry);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Seated()
+	{
+		return m_Plug && m_fTravel <= 0.5;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -325,7 +331,7 @@ class GRAY_WornRadio
 		else
 			m_fTravel = Math.Max(0, m_fTravel - dt / GRAY_PlugMotion.INSERT);
 		vector plug[4];
-		float travel = GRAY_PlugMotion.Pose(m_aFace, m_fTravel, m_sPlug == GRAY_LeadOutlet.U229, plug);
+		float travel = GRAY_PlugMotion.Pose(m_aFace, m_fTravel, GRAY_LeadOutlet.Locking(m_sPlug), plug);
 		m_Plug.SetLocalTransform(plug);
 		start += face[2] * travel;
 	}

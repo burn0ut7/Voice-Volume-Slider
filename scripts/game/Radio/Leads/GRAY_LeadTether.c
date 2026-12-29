@@ -124,6 +124,7 @@ class GRAY_LeadTether
 	protected vector m_vReported;
 	protected bool m_bFixedRack;
 	protected ref GRAY_LeadLedge m_Ledge;
+	protected ref GRAY_LeadSpan m_Span;
 	float Length;
 
 	//------------------------------------------------------------------------------------------------
@@ -141,11 +142,20 @@ class GRAY_LeadTether
 		m_bVisual = visual;
 		m_bFixedRack = !visual && mount && mount.FindComponent(GRAY_HandsetRack) != null;
 		m_fBarrel = barrel;
+		if (!visual && !m_bFixedRack && barrel <= 0 && mount)
+			m_Span = new GRAY_LeadSpan(wearer);
 		m_Test = new TraceSphere();
 		m_Test.Flags = TraceFlags.ENTS;
 		m_Test.LayerMask = EPhysicsLayerDefs.Default;
 		m_Ignore = {mount, wearer};
 		m_Test.ExcludeArray = m_Ignore;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Pickup(vector worldPoint)
+	{
+		if (m_Span && m_Source)
+			m_Span.Pickup(m_Source.CoordToLocal(worldPoint));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -324,7 +334,8 @@ class GRAY_LeadTether
 
 	//------------------------------------------------------------------------------------------------
 	//! Subdivide a moving endpoint's sweep to catch a narrow post between
-	//! station checks. A stationary connection issues no traces.
+	//! station checks. Recheck moving obstructions on a slow cadence even
+	//! when the holder is standing still. Do not repeat the post search.
 	float Measure(BaseWorld world, vector start, vector end)
 	{
 		if (m_bFixedRack && m_Source && (!m_bSampled || (m_Ledge && m_Ledge.Changed(m_Source))))
@@ -347,7 +358,11 @@ class GRAY_LeadTether
 		if (m_bVisual)
 			tolerance = 0.000064;
 		if (m_bSampled && movement < tolerance)
+		{
+			if (m_Span && m_Source)
+				SupportedLength(start, end);
 			return Length;
+		}
 
 		// Sweep a conservative envelope of the space between adjacent rays.
 		// The hit is a candidate only. Exact tangency decides if it costs length.
@@ -376,6 +391,14 @@ class GRAY_LeadTether
 		m_bSampled = true;
 		m_vLastStart = start;
 		m_vLastEnd = end;
+		SupportedLength(start, end);
+		return Length;
+	}
+
+	//------------------------------------------------------------------------------------------------
+
+	protected void SupportedLength(vector start, vector end)
+	{
 		vector first = end;
 		if (m_Turn && m_Turn.Angle > 0)
 		{
@@ -384,8 +407,13 @@ class GRAY_LeadTether
 		}
 		else
 			Length = vector.Distance(start, end);
+		if (m_Span && m_Source)
+		{
+			m_Span.Update(m_Source, m_Source.CoordToLocal(start), m_Source.CoordToLocal(first));
+			if (m_Span.Contacts())
+				Length += Math.Max(0, m_Span.Length - vector.Distance(start, first));
+		}
 		if (m_Ledge && m_Source)
 			Length += m_Ledge.Route("0 0 0.042", m_Source.CoordToLocal(first) - m_Source.CoordToLocal(start));
-		return Length;
 	}
 }

@@ -10,6 +10,7 @@ class GRAY_LeadPath
 	vector End;
 	vector Nodes[COUNT];
 	ref GRAY_LeadContacts Contacts;
+	ref GRAY_LeadSpan Span;
 	ref GRAY_LeadCover Cover;
 	ref GRAY_LeadCuff Cuff;
 	GRAY_LeadWebbing Webbing;
@@ -104,6 +105,45 @@ class GRAY_LeadPath
 		m_bAsleep = false;
 		m_fQuiet = 0;
 		m_fStill = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The handset sits in a clip to the side of the controls. Ease the
+	//! coil back into its hanging loop on return and start the next lift
+	//! from that same shape with no stored velocity. Coordinates are in
+	//! the radio's frame, so an idle loop costs nothing on a moving vehicle.
+	void Park(vector socket[4], float grip)
+	{
+		vector side = -socket[0];
+		vector down = -socket[1];
+		vector a = Nodes[0];
+		vector b = Nodes[LINKS];
+		vector low = side * 0.062 + down * 0.080 + socket[2] * 0.047;
+		float weight = Math.Clamp(1 - grip / 0.34, 0, 1);
+		weight *= weight * (3 - 2 * weight);
+		for (int n = 1; n < LINKS; n++)
+		{
+			vector goal;
+			if (n <= 5)
+				goal = Bend(a, a + socket[2] * 0.034 + down * 0.054, low - side * 0.039, low, n / 5.0);
+			else
+				goal = Bend(low, low + side * 0.089, b + side * 0.060 + down * 0.042, b, (n - 5) / 7.0);
+			Nodes[n] = vector.Lerp(Nodes[n], goal, weight);
+			m_aBefore[n] = vector.Lerp(m_aBefore[n], goal, weight);
+		}
+		if (grip <= 0)
+		{
+			m_bAsleep = true;
+			m_fRemainder = 0;
+			m_fTension = 0;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected vector Bend(vector a, vector b, vector c, vector d, float t)
+	{
+		float u = 1 - t;
+		return a * (u * u * u) + b * (3 * u * u * t) + c * (3 * u * t * t) + d * (t * t * t);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -315,9 +355,22 @@ class GRAY_LeadPath
 	bool Advance(vector start, vector end, vector exitA, vector exitB, vector gravity, float rest, float dt, float travel = 1.33)
 	{
 		float prefix;
+		if (Span && Contacts && Contacts.Mount())
+		{
+			vector origin = Contacts.Origin;
+			vector first = end + exitB;
+			if (m_Wrap)
+				first = m_Wrap.TurnPoint(0);
+			if (Span.Update(Contacts.Mount(), origin + start + exitA, origin + first))
+				Wake();
+			if (!Span.Ready())
+				return false;
+			if (Span.Contacts())
+				prefix = Math.Max(0, Span.Length - vector.Distance(start + exitA, first));
+		}
 		if (m_Wrap)
 		{
-			prefix = m_Wrap.Prefix;
+			prefix += m_Wrap.Prefix;
 			// Keep paying for the desk rim on the way to the first tangent.
 			if (Ledge)
 				prefix += Ledge.Route(exitA, m_Wrap.TurnPoint(0));

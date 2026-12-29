@@ -22,6 +22,19 @@ class GRAY_CollarView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void FollowHead(bool enabled)
+	{
+		if (enabled)
+		{
+			SetEventMask(EntityEvent.VISIBLE);
+			return;
+		}
+		m_bPosting = false;
+		m_bSeen = false;
+		ClearEventMask(EntityEvent.VISIBLE | EntityEvent.POSTFRAME);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override protected void EOnVisible(IEntity owner, int frameNumber)
 	{
 		if (m_bSeen || !m_Wear)
@@ -87,6 +100,7 @@ class GRAY_WearView : GenericEntity
 	protected bool m_bPressed;
 	protected bool m_bInsert;
 	protected bool m_bWithdraw;
+	protected bool m_bFitted;
 	protected float m_fReleaseAt;
 	protected bool m_bCaseOnly;
 	protected bool m_bSecondary;
@@ -170,7 +184,6 @@ class GRAY_WearView : GenericEntity
 			if (m_Gadget)
 			{
 				m_Gadget.GRAY_WornView = this;
-				SetControl(true);
 			}
 		}
 		SetFlags(EntityFlags.ACTIVE);
@@ -247,8 +260,17 @@ class GRAY_WearView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool Seated()
+	{
+		return m_Set && m_Set.Seated();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void SetControl(bool fitted)
 	{
+		if (m_bFitted == fitted)
+			return;
+		m_bFitted = fitted;
 		GRAY_HandheldRadioComponent handheld = GRAY_HandheldRadioComponent.Cast(m_Gadget);
 		if (handheld && handheld.m_GRAYJackTarget)
 			handheld.m_GRAYJackTarget.Fitted(fitted);
@@ -260,9 +282,8 @@ class GRAY_WearView : GenericEntity
 		if (m_bPressed == down || (m_iGear & GRAY_AudioLead.LISTEN_ONLY))
 			return;
 		m_bPressed = down;
+		// The key travels inside the housing. Neither cable gland moves.
 		m_Headset.Press(down, m_bSecondary);
-		if (m_bClose)
-			Wake();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -278,7 +299,6 @@ class GRAY_WearView : GenericEntity
 			return false;
 		m_bWithdraw = true;
 		m_fReleaseAt = GetWorld().GetWorldTime() + 1000 * GRAY_PlugMotion.REMOVE + 100;
-		SetControl(false);
 		Wake();
 		return true;
 	}
@@ -301,8 +321,6 @@ class GRAY_WearView : GenericEntity
 	protected void Receiver(out vector point, out vector exit)
 	{
 		m_Headset.Lower(point, exit, m_bSecondary);
-		if (m_bPressed)
-			exit += "0.003 0 0.003";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -312,10 +330,8 @@ class GRAY_WearView : GenericEntity
 		// distance check also covers free cameras and camera collision.
 		if (!m_Collar || !m_Headset || !m_Camera)
 			return;
-		if (m_Camera.IsInThirdPerson())
-			Collar(true);
-		else
-			FirstPerson(true);
+		bool third = m_Camera.IsInThirdPerson();
+		Collar(third, !third);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -325,10 +341,8 @@ class GRAY_WearView : GenericEntity
 		if (m_bFirst == first)
 			return;
 		m_bFirst = first;
-		if (first)
-			m_Collar.ClearFlags(EntityFlags.VISIBLE);
-		else
-			m_Collar.SetFlags(EntityFlags.VISIBLE);
+		m_vEar = vector.Zero;
+		m_Collar.FollowHead(!first);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -341,13 +355,12 @@ class GRAY_WearView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool Collar(bool third = false)
+	protected bool Collar(bool third = false, bool first = false)
 	{
 		vector ear, direction, join, entry;
 		if (!m_Headset.Upper(m_Body, this, ear, direction, join, entry))
 			return false;
-		bool first;
-		if (!third && m_bClose)
+		if (!third && !first && m_bClose)
 		{
 			vector eye[4];
 			GetWorld().GetCurrentCamera(eye);
@@ -356,7 +369,14 @@ class GRAY_WearView : GenericEntity
 		if (!third || m_bFirst)
 			FirstPerson(first);
 		if (first)
+		{
+			if (m_vEar == vector.Zero)
+			{
+				m_Headset.Tuck(m_Upper);
+				m_vEar = ear;
+			}
 			return false;
+		}
 
 		float tolerance = 0.000016;
 		if (m_bClose)
@@ -404,6 +424,7 @@ class GRAY_WearView : GenericEntity
 		vector point, exit, start, tail;
 		Receiver(point, exit);
 		m_Set.Point(this, dt, start, tail);
+		SetControl(m_Set.Seated());
 		m_vLastSocket = start;
 		m_Lower.Guide(m_Set.PanelSide, m_Set.SideJack, start, tail);
 		m_Lower.SwitchTurn(point, exit);
@@ -588,5 +609,13 @@ modded class SCR_RadioComponent
 		super.ModeSwitch(mode, charOwner);
 		if (GRAY_WornView)
 			GRAY_WornView.ChangedMode();
+		else if (mode == EGadgetMode.IN_HAND && charOwner)
+		{
+			// A third receiver costs no additional worn rig. Let it take
+			// the second physical output while the user inspects it.
+			SCR_VoNComponent mic = GRAY_AudioLead.Wearer(charOwner);
+			if (mic && mic.GRAY_PluggedInto(GetRadioComponent()))
+				mic.GRAY_LeadsChanged();
+		}
 	}
 }

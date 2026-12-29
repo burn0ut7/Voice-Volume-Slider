@@ -8,6 +8,7 @@ class GRAY_AudioTarget : GRAY_PanelTarget
 	protected vector m_vOut;
 	protected bool m_bCollar;
 	protected bool m_bBoot;
+	protected bool m_bSix;
 
 	//------------------------------------------------------------------------------------------------
 	static void Install(GRAY_HandheldRadioComponent radio, GRAY_RadioPanel panel)
@@ -22,7 +23,7 @@ class GRAY_AudioTarget : GRAY_PanelTarget
 		target.m_Radio = radio;
 		target.Attach(panel, pose, jack.Plug);
 		radio.m_GRAYJackTarget = target;
-		target.Fitted(radio.GRAY_WornView != null);
+		target.Fitted(radio.GRAY_WornView && radio.GRAY_WornView.Seated());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -30,7 +31,8 @@ class GRAY_AudioTarget : GRAY_PanelTarget
 	{
 		m_vFace = pose[3];
 		m_vOut = pose[2];
-		m_bCollar = plug == GRAY_LeadOutlet.U229;
+		m_bCollar = GRAY_LeadOutlet.Locking(plug);
+		m_bSix = plug == GRAY_LeadOutlet.U329;
 		m_bBoot = !plug.IsEmpty() && !m_bCollar;
 		float radius = 0.006;
 		if (m_bCollar)
@@ -51,6 +53,11 @@ class GRAY_AudioTarget : GRAY_PanelTarget
 		if (plugged && m_bCollar)
 		{
 			m_Control.Center = m_vFace + m_vOut * 0.022;
+			if (m_bSix)
+			{
+				m_Control.Profile(m_vFace, m_vOut, {"-0.005 0.010 0", "0.022 0.0117 0", "0.047 0.008 0", "0.074 0.004 0"});
+				return;
+			}
 			m_Control.Profile(m_vFace, m_vOut, {"-0.005 0.010 0", "0.022 0.0117 0", "0.033 0.008 0", "0.055 0.004 0"});
 			return;
 		}

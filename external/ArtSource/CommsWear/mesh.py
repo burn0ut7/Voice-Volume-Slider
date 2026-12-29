@@ -53,6 +53,61 @@ def rect(w, h, r, k):
     return out
 
 
+# Only the two rigid moulded enclosures need planar face weighting.
+# Keep the fabric, cushions and conductor profiles on their original shading.
+PANEL_SWITCHES = ("PTT_U94", "PTT_R148")
+
+
+def finish_normals(me, planar):
+    """Set split normals before export. Keep the broad panels flat and carry
+    their tangent plane into bevels. Equal facets of a tube stay radial.
+    """
+    # set_sharp_from_angle resets the per-face flat flags. Read the smooth
+    # fans first and then use authored cap flags when computing their normals.
+    me.set_sharp_from_angle(angle=radians(51))
+    me.update()
+    count = len(me.loops)
+    vid = np.empty(count, dtype=np.int32)
+    xyz = np.empty((len(me.vertices), 3), dtype="f")
+    normal = np.empty((len(me.polygons), 3), dtype="f")
+    existing = np.empty((count, 3), dtype="f")
+    me.loops.foreach_get("vertex_index", vid)
+    me.vertices.foreach_get("co", xyz.ravel())
+    me.polygons.foreach_get("normal", normal.ravel())
+    me.corner_normals.foreach_get("vector", existing.ravel())
+    table = np.array([(p.loop_start, p.loop_total, p.area) for p in me.polygons], dtype="d")
+    sizes = table[:, 1].astype(np.int32)
+    face = np.repeat(np.arange(len(sizes)), sizes)
+    first = table[:, 0].astype(np.int32)[face]
+    cur = np.arange(count) - first
+    a = xyz[vid[first + (cur - 1) % sizes[face]]] - xyz[vid]
+    b = xyz[vid[first + (cur + 1) % sizes[face]]] - xyz[vid]
+    angles = np.arctan2(np.linalg.norm(np.cross(a, b), axis=1), (a * b).sum(axis=1))
+    # A vertex may touch several distinct smoothing fans. Never average over a crease.
+    key = np.column_stack((vid, np.rint(existing * 10000).astype(np.int32)))
+    groups, index = np.unique(key, axis=0, return_inverse=True)
+    index = index.ravel()
+    area = table[face, 2]
+    cap = np.asarray(planar, dtype=bool)[face]
+    support = np.zeros(len(groups), dtype="d")
+    np.maximum.at(support, index, area)
+    ratio = area / support[index]
+    # Suppress numerical drift between equally-sized facets on round parts.
+    ratio[ratio > 0.95] = 1
+    has_cap = np.zeros(len(groups), dtype=bool)
+    np.logical_or.at(has_cap, index, cap)
+    w = angles * np.where(has_cap[index], cap, ratio**2.6)
+    combined = np.zeros((len(groups), 3), dtype="d")
+    np.add.at(combined, index, w[:, None] * normal[face])
+    lens = np.linalg.norm(combined, axis=1)
+    assert np.all(lens > 1e-12)
+    out = (combined / lens[:, None])[index]
+    out[cap] = normal[face[cap]]
+    assert np.isfinite(out).all()
+    me.normals_split_custom_set(out.tolist())
+    me.update()
+
+
 class Parts:
     def __init__(self, lod):
         self.lod = lod
@@ -295,10 +350,12 @@ class Parts:
         assert not me.validate(verbose=True), name
         layer = me.uv_layers.new(name="Surface")
         layer.data.foreach_set("uv", np.asarray(self.texture, dtype="f").ravel())
-        me.polygons.foreach_set("use_smooth", np.asarray(self.flat, dtype=bool) == False)
-        me.set_sharp_from_angle(angle=radians(51))
-        # Flat caps stay flat, even on narrow edge rolls.
-        me.update()
+        if name.rsplit("_LOD", 1)[0] in PANEL_SWITCHES:
+            finish_normals(me, self.flat)
+        else:
+            me.polygons.foreach_set("use_smooth", np.logical_not(self.flat))
+            me.set_sharp_from_angle(angle=radians(51))
+            me.update()
         ob = bpy.data.objects.new(name, me)
         collection.objects.link(ob)
         me.materials.append(material)

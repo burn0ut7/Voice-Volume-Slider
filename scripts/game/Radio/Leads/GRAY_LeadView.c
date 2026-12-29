@@ -12,15 +12,16 @@ class GRAY_LeadView : GenericEntity
 	protected ref GRAY_LeadPath m_Path = new GRAY_LeadPath();
 	protected ref GRAY_LeadSkin m_Skin;
 	protected IEntity m_Body;
+	protected IEntity m_Host;
 	protected IEntity m_Mount;
 	protected IEntity m_Device;
 	protected BaseCompartmentSlot m_Seat;
 	protected GRAY_VehicleEndpoint m_Terminal;
 	protected GRAY_LeadOutlet m_Port;
-	protected IEntity m_Receiver;
+	protected GRAY_CabinPort m_Cabin;
+	protected ref GRAY_MountedSet m_Rack;
 	protected IEntity m_Housing;
-	protected vector m_aPanel[4];
-	protected vector m_aJack[4];
+	protected bool m_bAlternate;
 	protected IEntity m_Plug;
 	protected IEntity m_Phone;
 	protected string m_sContext;
@@ -39,10 +40,12 @@ class GRAY_LeadView : GenericEntity
 	protected bool m_bRunning;
 	protected float m_fSeatSample;
 	protected bool m_bPlaced;
+	protected bool m_bParked;
 	protected float m_fGrip;
 	protected float m_fReach;
 	protected vector m_vTurn;
 	protected ref GRAY_LeadTether m_Contact;
+	protected ref GRAY_LeadSpan m_Carry;
 	protected ref GRAY_LeadTurn m_Recoil;
 	protected ref GRAY_LeadTurn m_Return;
 	protected vector m_vFreeEnd;
@@ -52,6 +55,10 @@ class GRAY_LeadView : GenericEntity
 	protected float m_fBarrel;
 	protected bool m_bDesk;
 	protected bool m_bWired;
+	protected bool m_bHull;
+	protected bool m_bReturning;
+	protected GRAY_VehicleComms m_Hook;
+	protected vector m_aCradle[4];
 	protected float m_fWithdrawal;
 	protected bool m_bWithdrawing;
 	protected SCR_VoNComponent m_Wearer;
@@ -76,11 +83,31 @@ class GRAY_LeadView : GenericEntity
 	//------------------------------------------------------------------------------------------------
 	bool Matches(IEntity mount, BaseCompartmentSlot seat, IEntity device, GRAY_VehicleEndpoint terminal)
 	{
-		if (mount != m_Mount || seat != m_Seat || device != m_Device || terminal != m_Terminal)
+		if (!m_Mount || mount != m_Host || seat != m_Seat || device != m_Device || terminal != m_Terminal)
 			return false;
-		if (terminal && m_bWired != (terminal.Handset() == GRAY_EHandsetPose.HEADSET))
+		if (!m_Cabin && terminal && m_bWired != (terminal.Handset() == GRAY_EHandsetPose.HEADSET))
 			return false;
 		return !terminal || m_sContext == terminal.Outlet();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool ChangingJack()
+	{
+		return m_Cabin && m_bWired && m_bAlternate != m_Cabin.OtherJack();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A socket has a full-sized hit shape only while the plug is seated.
+	//! Keep the source and destination distinct until the pins actually clear.
+	bool Seated()
+	{
+		return m_bWired && m_Plug && m_fWithdrawal <= 0.5;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Alternate()
+	{
+		return m_bAlternate;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -90,40 +117,74 @@ class GRAY_LeadView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool Bind(int service, IEntity body, IEntity mount, BaseCompartmentSlot seat, IEntity device, GRAY_VehicleEndpoint terminal)
+	bool Bind(int service, IEntity body, IEntity mount, BaseCompartmentSlot seat, IEntity device, GRAY_VehicleEndpoint terminal, GRAY_CabinPort cabin = null, bool wired = false)
 	{
 		m_Body = body;
+		m_Host = mount;
 		m_Mount = mount;
 		m_Seat = seat;
 		m_Device = device;
 		m_Terminal = terminal;
 		m_iService = service;
 		m_bDesk = service == GRAY_ELead.RACK && mount.FindComponent(GRAY_HandsetRack) != null;
-		m_bWired = terminal && terminal.Handset() == GRAY_EHandsetPose.HEADSET;
-		if (m_bWired || service == GRAY_ELead.HEADSET)
+		m_Cabin = cabin;
+		if (cabin)
+		{
+			m_Mount = cabin.CableFrame(wired);
+			if (!m_Mount)
+				return false;
+			m_bWired = wired;
+			m_bAlternate = cabin.OtherJack();
+		}
+		else
+			m_bWired = terminal && terminal.Handset() == GRAY_EHandsetPose.HEADSET;
+		bool phone = !m_bWired && (m_bDesk || (terminal && (terminal.m_bRack || Raised())));
+		if (!phone && (m_bWired || service == GRAY_ELead.HEADSET))
 			m_Wearer = GRAY_AudioLead.Wearer(body);
 		if (terminal)
 			m_sContext = terminal.Outlet();
 
-		mount.AddChild(this, -1, EAddChildFlags.AUTO_TRANSFORM);
-		if (GetParent() != mount || !Locate())
+		m_Mount.AddChild(this, -1, EAddChildFlags.AUTO_TRANSFORM);
+		if (GetParent() != m_Mount || !Locate())
 			return false;
 
+		if (!Hardware(phone))
+			return false;
+		float radius = 0.006;
+		if (m_Phone)
+			radius = 0.014;
+		m_Path.Contacts = new GRAY_LeadContacts(m_Mount, body, vector.Zero, radius, m_Phone && !m_bDesk);
+		if (m_Phone && !m_bDesk)
+			m_Path.Span = new GRAY_LeadSpan(body);
+		if (m_bWired && m_Wearer)
+			m_Wearer.GRAY_MountedPlug(this);
+		SetFlags(EntityFlags.ACTIVE);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Hardware(bool phone)
+	{
 		vector pin[4];
-		if (service != GRAY_ELead.FEED)
+		if (m_iService != GRAY_ELead.FEED)
 		{
-			m_Plug = Part(GRAY_LeadOutlet.U229);
+			ResourceName plug = GRAY_LeadOutlet.U229;
+			if (m_Cabin)
+				plug = m_Cabin.Plug(m_bWired);
+			m_Plug = Part(plug);
 			if (!GRAY_LeadOutlet.Bone(m_Plug, "i_cable", pin))
 				return false;
 			m_vPlugTail = pin[3];
 		}
-		if (!m_bWired && (m_bDesk || (terminal && terminal.m_bRack)))
+		if (phone)
 		{
 			m_Phone = Part(PHONE);
 			if (!GRAY_LeadOutlet.Bone(m_Phone, "i_cable", pin))
 				return false;
 			m_vPhoneTail = pin[3];
-			m_Skin = new GRAY_LeadCoil();
+			GRAY_LeadCoil coil = new GRAY_LeadCoil();
+			coil.Extended = m_fReach > 2.5;
+			m_Skin = coil;
 		}
 		else if (m_Seat && m_Wearer)
 		{
@@ -134,19 +195,48 @@ class GRAY_LeadView : GenericEntity
 		else
 		{
 			GRAY_LeadTube tube = new GRAY_LeadTube();
-			if (service == GRAY_ELead.FEED)
+			if (m_iService == GRAY_ELead.FEED)
 				tube.Radius = 0.005;
 			else
 				tube.Radius = 0.0024;
 			m_Skin = tube;
 		}
-		if (!m_Skin.Bind(this))
+		return m_Skin.Bind(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Build a parked hook once. The owner controls visibility and lifetime.
+	//! A resting handset needs no frame event, trace, solver or body.
+	bool ParkAt(IEntity mount, vector socket[4], vector cradle[4])
+	{
+		if (!mount || m_Mount)
 			return false;
-		float radius = 0.006;
-		if (m_Phone)
-			radius = 0.014;
-		m_Path.Contacts = new GRAY_LeadContacts(mount, body, vector.Zero, radius);
-		SetFlags(EntityFlags.ACTIVE);
+		m_Host = mount;
+		m_Mount = mount;
+		m_iService = GRAY_ELead.RACK;
+		Math3D.MatrixCopy(socket, m_aSocket);
+		mount.AddChild(this, -1, EAddChildFlags.AUTO_TRANSFORM);
+		if (GetParent() != mount || !Hardware(true))
+			return false;
+
+		vector local[4];
+		m_vRoot = socket[3] + m_vPlugTail.Multiply3(socket);
+		Math3D.MatrixIdentity4(local);
+		local[3] = m_vRoot;
+		SetLocalTransform(local);
+		Math3D.MatrixCopy(socket, local);
+		local[3] = socket[3] - m_vRoot;
+		m_Plug.SetLocalTransform(local);
+		Math3D.MatrixCopy(cradle, local);
+		local[3] = cradle[3] - m_vRoot;
+		m_Phone.SetLocalTransform(local);
+		m_Path.End = local[3] + m_vPhoneTail.Multiply3(cradle);
+		m_Path.Nodes[0] = socket[2] * 0.042;
+		m_Path.Nodes[GRAY_LeadPath.LINKS] = m_Path.End - cradle[1] * 0.038;
+		m_Path.Park(socket, 0);
+		m_Skin.Draw(m_Path);
+		m_bParked = true;
+		m_bPlaced = true;
 		return true;
 	}
 
@@ -175,6 +265,30 @@ class GRAY_LeadView : GenericEntity
 			ActionsManagerComponent manager = ActionsManagerComponent.Cast(m_Mount.FindComponent(ActionsManagerComponent));
 			if (!manager || !manager.GetContext(m_sContext))
 				return false;
+			if (GRAY_CabinRoute.Find(m_Mount, m_sContext))
+			{
+				// The action grants access. Only the hardware determines the
+				// cable origin. Both endpoints stay in the same frame for life.
+				GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(m_Mount.FindComponent(GRAY_VehicleComms));
+				if (m_bWired || !fit || fit.CableLength <= 0)
+					return false;
+				m_fReach = fit.CableLength;
+				m_Carry = new GRAY_LeadSpan(m_Body);
+				m_Carry.Pickup(m_Mount.CoordToLocal(manager.GetContext(m_sContext).GetOrigin()));
+				m_Port = GRAY_LeadOutlet.Find(m_Mount, m_iService, null);
+				if (m_Port)
+					m_Port.Init(m_Mount);
+				m_Rack = GRAY_MountedSet.Acquire(m_Mount, m_Port, m_iService);
+				if (m_Rack)
+					return m_Rack.HandsetSocket(m_aSocket);
+				if (!m_Port || !m_Port.Receiver.IsEmpty())
+					return false;
+				m_Port.Socket.GetModelTransform(m_aSocket);
+				return true;
+			}
+			m_bHull = GRAY_HullPhone.Pose(m_Mount, m_sContext, m_aSocket, m_aCradle);
+			if (m_bHull)
+				return true;
 			vector point = m_Mount.CoordToLocal(manager.GetContext(m_sContext).GetOrigin());
 			vector outwards = "1 0 0";
 			if (point[0] < 0)
@@ -186,47 +300,12 @@ class GRAY_LeadView : GenericEntity
 			GRAY_LeadOutlet.Face(point, outwards, m_aSocket);
 			return true;
 		}
-		if (!m_Seat)
+		if (!m_Seat || !m_Cabin)
 			return false;
-		m_Port = GRAY_LeadOutlet.Find(m_Mount, m_iService, m_Seat);
-		if (m_Port && m_Port.Cradle)
-			m_Port.Cradle.Init(m_Mount);
-		// An equipped vehicle supplies its own audio jack. Never create a
-		// second radio over an installed set, or mistake our local shell for one.
-		if (m_iService == GRAY_ELead.RACK && (!m_Port || !m_Port.Receiver.IsEmpty()))
-		{
-			for (IEntity child = m_Mount.GetChildren(); child; child = child.GetSibling())
-			{
-				if (child != this && child != m_Body && GRAY_LeadOutlet.SocketOn(child, "i_audio", m_Mount, m_aSocket))
-				{
-					m_Receiver = child;
-					return true;
-				}
-			}
-		}
-		if (m_Port)
-		{
-			m_Port.Socket.Init(m_Mount);
-			if (m_Port.Receiver.IsEmpty())
-				return true;
-			m_Housing = Part(m_Port.Receiver);
-			if (!GRAY_LeadOutlet.Bone(m_Housing, "i_audio", m_aJack))
-				return false;
-			if (m_Port.Supports)
-			{
-				vector identity[4];
-				Math3D.MatrixIdentity4(identity);
-				foreach (ResourceName mesh : m_Port.Supports)
-				{
-					IEntity bracket = Part(mesh, m_Housing);
-					if (bracket)
-						bracket.SetLocalTransform(identity);
-				}
-			}
-			return true;
-		}
-		GRAY_LeadOutlet.SeatJack(m_Mount, m_Seat, m_iService, m_aSocket);
-		return true;
+		m_Port = m_Cabin.Definition;
+		m_Housing = m_Cabin.Receiver(m_bWired);
+		m_Cabin.Socket(m_bWired, m_aSocket, m_bAlternate, m_Host != m_Mount);
+		return m_Housing != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -315,8 +394,14 @@ class GRAY_LeadView : GenericEntity
 		m_Controller = null;
 		m_Terminal = terminal;
 		if (m_bWired)
+		{
 			m_Wearer = GRAY_AudioLead.Wearer(body);
+			if (m_Wearer)
+				m_Wearer.GRAY_MountedPlug(this);
+		}
 		m_Path.Contacts.Ignore(body);
+		if (m_Path.Span)
+			m_Path.Span.Ignore(body);
 		m_Contact = null;
 		m_Path.Wake();
 	}
@@ -399,11 +484,12 @@ class GRAY_LeadView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool Handset(float dt, vector start, out vector end, out vector exit)
+	protected bool Handset(float dt, vector start, out vector end, out vector exit, out vector phone[4], out bool held)
 	{
-		vector phone[4];
 		if (m_bDesk)
 			DeskPose(phone);
+		else if (m_bHull)
+			Math3D.MatrixCopy(m_aCradle, phone);
 		else if (m_Port && m_Port.Cradle)
 			m_Port.Cradle.GetModelTransform(phone);
 		else
@@ -414,7 +500,7 @@ class GRAY_LeadView : GenericEntity
 
 		// Desk changes commit in PassTo. A terminal can disappear a frame
 		// earlier, while the arm and the last turn still belong to its holder.
-		bool held = m_Body && (m_bDesk || Raised());
+		held = m_Body && (m_bDesk || Raised());
 		if (held && m_iService == GRAY_ELead.RACK && m_OtherRack && m_OtherRack.Raised())
 			held = false;
 		if (held)
@@ -442,7 +528,10 @@ class GRAY_LeadView : GenericEntity
 						m_Arm.Reach(m_Mount, phone);
 				}
 			}
-			m_fGrip = Math.Min(1, m_fGrip + dt / 0.334);
+			float duration = 0.334;
+			if (m_fReach > 2.5)
+				duration = 0.49;
+			m_fGrip = Math.Min(1, m_fGrip + dt / duration);
 		}
 		else
 		{
@@ -482,6 +571,21 @@ class GRAY_LeadView : GenericEntity
 			vector cradle[4];
 			Math3D.MatrixCopy(phone, cradle);
 			Blend(cradle, m_aHand, f, phone);
+			// Sweep the pickup against the same physical obstacles. On the
+			// way back, follow the existing cord instead of finding a new exit.
+			if (m_Carry && held)
+			{
+				vector cable = m_vPhoneTail - vector.Up * 0.038;
+				m_Carry.Update(m_Mount, cradle[3] + cable.Multiply3(cradle), m_aHand[3] + cable.Multiply3(m_aHand));
+				if (!m_Carry.Ready())
+					return false;
+				phone[3] = m_Carry.At(f) - cable.Multiply3(phone);
+			}
+			if (m_Carry && !held && m_Carry.Ready() && !m_Recoil)
+			{
+				vector at = m_Carry.At(f);
+				phone[3] = at + (cradle[3] - m_Carry.At(0)) * (1 - f) + (m_aHand[3] - m_Carry.At(1)) * f;
+			}
 			if (m_Recoil)
 				Retract(start, cradle, phone, f);
 		}
@@ -492,10 +596,21 @@ class GRAY_LeadView : GenericEntity
 			end = m_vFreeEnd;
 			exit *= Math.Clamp(1 - m_fReel * 5, 0, 1);
 		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Wait for the strand to accept the new endpoint before advancing
+	// the visible pickup. A rejected pose cannot skip the contact path.
+	protected void PlacePhone(vector start, vector phone[4], bool held)
+	{
+		if (held && m_fGrip >= 1)
+			m_Carry = null;
+
 		// Only animate through mount space for pickup, passing or return.
 		// Keep drawing the cable to the animated socket while the hand owns the phone.
 		if (held && m_Arm && m_fGrip >= 1 && m_fPass >= 1 && m_Arm.Attach(m_Phone))
-			return true;
+			return;
 		if (m_Phone.GetParent() != this)
 		{
 			IEntity parent = m_Phone.GetParent();
@@ -512,7 +627,6 @@ class GRAY_LeadView : GenericEntity
 			m_vPhoneUp = phone[1];
 			m_vPhoneFace = phone[2];
 		}
-		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -521,7 +635,7 @@ class GRAY_LeadView : GenericEntity
 		vector frame[4];
 		m_Mount.GetWorldTransform(frame);
 		vector gravity = "0 -9.81 0";
-		Physics chassis = m_Mount.GetPhysics();
+		Physics chassis = m_Host.GetPhysics();
 		if (!chassis || m_iService == GRAY_ELead.FEED)
 			return gravity.InvMultiply3(frame);
 		vector velocity = chassis.GetVelocity();
@@ -558,6 +672,12 @@ class GRAY_LeadView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool Leaving(IEntity body, GRAY_VehicleEndpoint next)
+	{
+		return body == m_Body && m_Mount && m_Terminal && next != m_Terminal && WithdrawPlug();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool WithdrawPlug()
 	{
 		if (!m_Body || !m_Plug || m_fWithdrawal >= 1)
@@ -579,15 +699,8 @@ class GRAY_LeadView : GenericEntity
 	//------------------------------------------------------------------------------------------------
 	protected void Step(float dt)
 	{
-		if (m_Receiver)
-			GRAY_LeadOutlet.SocketOn(m_Receiver, "i_audio", m_Mount, m_aSocket);
-		else if (m_Housing)
-		{
-			m_Port.Socket.GetModelTransform(m_aPanel);
-			Math3D.MatrixMultiply4(m_aPanel, m_aJack, m_aSocket);
-		}
-		else if (m_Port)
-			m_Port.Socket.GetModelTransform(m_aSocket);
+		if (m_Cabin && m_Host == m_Mount)
+			m_Cabin.Socket(m_bWired, m_aSocket, m_bAlternate);
 
 		bool moving = MovingPlug();
 		if (moving)
@@ -599,9 +712,19 @@ class GRAY_LeadView : GenericEntity
 			m_Path.Wake();
 		}
 		vector plug[4];
-		GRAY_PlugMotion.Pose(m_aSocket, m_fWithdrawal, true, plug);
+		// A down-facing station jack is above the console. The collar
+		// clears the pins on a shorter stroke before the lead bends away.
+		bool underside = m_Cabin && m_iService == GRAY_ELead.HEADSET && m_aSocket[2][1] < -0.75;
+		float stroke = 0.054;
+		if (underside)
+			stroke = 0.022;
+		GRAY_PlugMotion.Pose(m_aSocket, m_fWithdrawal, true, plug, stroke);
 		vector start = plug[3] + m_vPlugTail.Multiply3(plug);
 		vector end, exit;
+		vector phone[4];
+		bool held;
+		float beforeGrip = m_fGrip;
+		float beforePass = m_fPass;
 		float rest = 0.65;
 		float travel = 0.36;
 		if (m_iService == GRAY_ELead.FEED)
@@ -619,17 +742,31 @@ class GRAY_LeadView : GenericEntity
 					return;
 				m_vPhoneUp = vector.Zero;
 			}
-			if (!Handset(dt, start, end, exit))
+			if (!Handset(dt, start, end, exit, phone, held))
+			{
+				m_fGrip = beforeGrip;
+				m_fPass = beforePass;
 				return;
+			}
 			rest = 0.42;
 			travel = 1.33;
 		}
 		else if (!Earpiece(start, end, exit))
 			return;
 		else if (!m_sContext.IsEmpty())
+		{
 			rest = 1.45;
+			if (m_bDesk)
+				rest = 0.86;
+		}
 
-		if (m_Port && m_Port.Slack > 0)
+		if (m_Phone && m_fReach > 0)
+		{
+			// A longer spring has more turns, with both leads free to bend.
+			rest = Math.Min(0.65, m_fReach * 0.34);
+			travel = Math.Max(0.05, m_fReach - rest);
+		}
+		else if (m_Port && m_Port.Slack > 0)
 			rest = m_Port.Slack;
 		if (moving || !m_bPlaced || vector.DistanceSq(start, m_vRoot) > 0.000001 || vector.Dot(m_vDirection, m_aSocket[2]) < 0.99998)
 		{
@@ -648,27 +785,31 @@ class GRAY_LeadView : GenericEntity
 				local[3] = plug[3] - start;
 				m_Plug.SetLocalTransform(local);
 			}
-			if (m_Housing)
-			{
-				m_aPanel[3] = m_aPanel[3] - start;
-				m_Housing.SetLocalTransform(m_aPanel);
-				m_Path.Contacts.CaseAt(m_Housing, m_aPanel, true);
-			}
-			else if (m_bDesk || m_Receiver)
+			if (m_bDesk || m_Housing || (m_Rack && m_Rack.Radio))
 			{
 				Math3D.MatrixIdentity4(local);
 				IEntity radio = m_Mount;
-				if (m_Receiver)
+				if (m_Rack && m_Rack.Radio)
 				{
-					radio = m_Receiver;
-					m_Receiver.GetLocalTransform(local);
+					radio = m_Rack.Radio;
+					radio.GetLocalTransform(local);
+				}
+				else if (m_Housing)
+				{
+					radio = m_Housing;
+					if (radio != m_Mount)
+						m_Cabin.Relative(radio, local);
 				}
 				local[3] = local[3] - start;
-				m_Path.Contacts.CaseAt(radio, local, m_bDesk);
+				m_Path.Contacts.CaseAt(radio, local, m_bDesk || m_Phone != null);
 			}
 			m_bPlaced = true;
 		}
 		vector tail = m_aSocket[2] * 0.042;
+		if (underside)
+			tail = m_aSocket[2] * 0.018;
+		else if (m_Phone && m_fReach > 0)
+			tail = m_aSocket[2] * 0.018;
 		vector state;
 		bool exterior = m_bDesk || !m_sContext.IsEmpty() || m_iService == GRAY_ELead.FEED;
 		if (exterior && (!m_Phone || m_fGrip > 0.1) && m_Body)
@@ -703,7 +844,30 @@ class GRAY_LeadView : GenericEntity
 				m_bGround = true;
 			}
 		}
-		if (m_Path.Advance(vector.Zero, end - start, tail, exit, Force(dt), rest, dt, travel))
+		if (m_bParked && m_fGrip > 0)
+		{
+			m_bParked = false;
+			m_Path.Wake();
+		}
+		bool draw = m_Path.Advance(vector.Zero, end - start, tail, exit, Force(dt), rest, dt, travel);
+		if (m_Phone)
+		{
+			if (m_Path.Span && !m_Path.Span.Ready())
+			{
+				m_fGrip = beforeGrip;
+				m_fPass = beforePass;
+				return;
+			}
+			PlacePhone(start, phone, held);
+		}
+		bool hook = m_bHull || ((m_Cabin || m_Rack || m_bReturning) && m_Port && m_Port.Cradle);
+		if (m_Phone && hook && m_fGrip < 0.34 && !m_Recoil)
+		{
+			m_Path.Park(m_aSocket, m_fGrip);
+			m_bParked = m_fGrip <= 0;
+			draw = true;
+		}
+		if (draw)
 			m_Skin.Draw(m_Path);
 	}
 
@@ -723,6 +887,8 @@ class GRAY_LeadView : GenericEntity
 	//------------------------------------------------------------------------------------------------
 	void Check(bool close, vector turn)
 	{
+		if (m_bParked && !Raised() && !m_Arm && !m_Lowering)
+			return;
 		if (m_vTurn != turn)
 		{
 			m_vTurn = turn;
@@ -750,7 +916,20 @@ class GRAY_LeadView : GenericEntity
 	//------------------------------------------------------------------------------------------------
 	override protected void EOnPostFrame(IEntity owner, float timeSlice)
 	{
-		if (!m_Mount || (!m_bDesk && (!m_Body || (m_iService != GRAY_ELead.FEED && !m_Terminal))))
+		if (m_bReturning)
+		{
+			// A second user may lift the phone while the old arm lowers.
+			if (!m_Hook || !m_Mount || !m_Phone || m_Hook.Occupied(m_iService == GRAY_ELead.RACK))
+			{
+				Release();
+				return;
+			}
+			Step(timeSlice);
+			if (m_fGrip <= 0)
+				Run(false);
+			return;
+		}
+		if (!m_Host || !m_Mount || (!m_bDesk && (!m_Body || (m_iService != GRAY_ELead.FEED && !m_Terminal))))
 		{
 			Run(false);
 			return;
@@ -769,15 +948,59 @@ class GRAY_LeadView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Ownership and audio stop immediately. Finish just the visible return
+	//! on this client, keeping one case until the shared hook takes over.
+	bool LowerToHook()
+	{
+		if (!m_Phone || !m_bRunning || m_bDesk || !m_Body || !m_Host || !m_Mount || !m_Plug || m_fGrip <= 0)
+			return false;
+		bool rack = m_iService == GRAY_ELead.RACK;
+		if (!m_bHull && (!rack || !m_Port || !m_Port.Cradle || !GRAY_HullPhone.Managed(m_Host, true)))
+			return false;
+		GRAY_VehicleComms owner = GRAY_VehicleComms.Cast(m_Host.FindComponent(GRAY_VehicleComms));
+		// A connection can leave render range without hanging up.
+		if (!owner || owner.Occupied(rack))
+			return false;
+		m_Hook = owner;
+		if (m_Path.Span && m_fGrip == 1)
+		{
+			m_Carry = m_Path.Span;
+			m_Path.Span = new GRAY_LeadSpan(m_Body);
+		}
+		m_bReturning = true;
+		PassTo(null, null);
+		m_Cabin = null;
+		m_Housing = null;
+		Run(true);
+		GetGame().GetCallqueue().CallLater(FinishReturn, 445, false, this);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void FinishReturn(GRAY_LeadView view)
+	{
+		if (!view)
+			return;
+		view.Release();
+		delete view;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Release()
 	{
 		Run(false);
 		YieldGrip();
 		if (m_Lowering)
 			m_Lowering.Clear();
+		m_Lowering = null;
 		m_Path.ClearRoute();
-		if (m_Housing)
-			SCR_EntityHelper.DeleteEntityAndChildren(m_Housing);
+		if (m_Rack)
+		{
+			m_Rack.Release();
+			m_Rack = null;
+		}
+		m_Housing = null;
+		m_Cabin = null;
 		if (m_Phone)
 			delete m_Phone;
 		if (m_Plug)

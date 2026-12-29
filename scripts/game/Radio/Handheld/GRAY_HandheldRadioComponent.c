@@ -731,6 +731,7 @@ modded class SCR_CharacterControllerComponent
 		{
 			am.SetActionValue("CharacterFire", 0);
 			am.SetActionValue("CharacterFireStatic", 0);
+			am.SetActionValue("TurretFire", 0);
 			am.SetActionValue("CharacterThrowGrenade", 0);
 			m_bGRAYPanelLeft = am.GetActionTriggered("MouseLeft");
 		}
@@ -738,6 +739,8 @@ modded class SCR_CharacterControllerComponent
 		{
 			am.SetActionValue("CharacterWeaponADS", 0);
 			am.SetActionValue("CharacterWeaponADSHold", 0);
+			am.SetActionValue("TurretADS", 0);
+			am.SetActionValue("TurretADSHold", 0);
 			m_bGRAYPanelRight = am.GetActionTriggered("MouseRight");
 		}
 		if (inspecting)

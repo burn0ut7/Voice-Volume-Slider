@@ -6,6 +6,7 @@ class GRAY_InstalledTarget : GRAY_AudioTarget
 	BaseRadioComponent Endpoint;
 	string Context;
 	IEntity Wearer;
+	int Action;
 
 	//------------------------------------------------------------------------------------------------
 	bool Available(IEntity user)
@@ -18,6 +19,13 @@ class GRAY_InstalledTarget : GRAY_AudioTarget
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void Reserve(bool occupied)
+	{
+		if (m_Control)
+			m_Control.Enabled = !occupied;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
 	{
 		if (phase != GRAY_EPanelEvent.PRESS)
@@ -26,7 +34,7 @@ class GRAY_InstalledTarget : GRAY_AudioTarget
 		if (!pc || !Available(pc.GetControlledEntity()))
 			return;
 		if (Endpoint)
-			pc.GRAY_RequestPlug(Endpoint.GetTransceiver(0), GRAY_EPlugAction.LEAD);
+			pc.GRAY_RequestPlug(Endpoint.GetTransceiver(0), Action);
 		else
 			pc.GRAY_RequestOutlet(Station, Context);
 	}
@@ -42,34 +50,110 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	protected vector m_vCentre;
 	protected vector m_vOut;
 	protected float m_fRadius = 0.146;
+	protected GRAY_LeadView m_View;
 	protected bool m_bFitted;
+	protected bool m_bAlternate;
+	protected bool m_bOverriding;
+	protected GRAY_InstalledTarget m_Alternate;
+	protected ref GRAY_CrewDials m_Dials;
 	protected ref TraceParam m_Sight;
 
 	//------------------------------------------------------------------------------------------------
-	static GRAY_FixedPanel Socket(IEntity owner, IEntity station, vector pose[4], string context, BaseRadioComponent endpoint = null, IEntity wearer = null)
+	protected static GRAY_FixedPanel BasePlate(IEntity owner, IEntity station, BaseRadioComponent endpoint, IEntity wearer, bool local)
 	{
 		GRAY_InstalledTarget target = new GRAY_InstalledTarget(owner);
 		target.Station = station;
-		target.Context = context;
 		target.Endpoint = endpoint;
 		target.Wearer = wearer;
 		GRAY_FixedPanel panel = new GRAY_FixedPanel(target);
 		panel.m_Jack = target;
-		panel.m_vCentre = pose[3];
-		panel.m_vOut = pose[2];
-		target.Attach(panel, pose, GRAY_LeadOutlet.U229);
-		target.Fitted(false);
-		s_Nearby.Insert(panel);
+		panel.m_Highlight.Quiet = true;
+		if (local)
+			s_Nearby.Insert(panel);
 		return panel;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Fitted(bool status)
+	static GRAY_FixedPanel Socket(IEntity owner, IEntity station, vector pose[4], string context, BaseRadioComponent endpoint = null, IEntity wearer = null, ResourceName plug = GRAY_LeadOutlet.U229, int action = GRAY_EPlugAction.LEAD, bool local = true)
 	{
-		if (m_bFitted == status)
+		GRAY_FixedPanel panel = BasePlate(owner, station, endpoint, wearer, local);
+		GRAY_InstalledTarget target = panel.m_Jack;
+		target.Context = context;
+		target.Action = action;
+		panel.m_vCentre = pose[3];
+		panel.m_vOut = pose[2];
+		target.Attach(panel, pose, plug);
+		target.Fitted(false);
+		return panel;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_FixedPanel Master(IEntity owner, IEntity station, BaseRadioComponent endpoint, IEntity wearer, bool local)
+	{
+		GRAY_FixedPanel panel = BasePlate(owner, station, endpoint, wearer, local);
+		panel.m_vCentre = "0 0 0.024";
+		panel.m_vOut = "0 0 1";
+		panel.m_fRadius = 0.16;
+		panel.m_Dials = new GRAY_CrewDials(owner);
+		panel.m_Dials.InstallMaster(panel, wearer);
+		return panel;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Underside jacks share the case and the sight with its front controls.
+	void Crew(int model)
+	{
+		m_vCentre = "0 0 0.039";
+		m_vOut = "0 0 1";
+		m_fRadius = 0.18;
+		if (model == GRAY_ECrewModel.C2298)
+		{
+			vector face[4];
+			if (GRAY_LeadOutlet.Bone(m_Jack.Owner, "i_intercom", face))
+			{
+				GRAY_InstalledTarget alt = new GRAY_InstalledTarget(m_Jack.Owner);
+				alt.Station = m_Jack.Station;
+				alt.Wearer = m_Jack.Wearer;
+				alt.Endpoint = m_Jack.Endpoint;
+				alt.Action = GRAY_EPlugAction.INTERCOM;
+				alt.Attach(this, face, GRAY_LeadOutlet.U229);
+				alt.Fitted(false);
+				m_Alternate = alt;
+			}
+		}
+		m_Dials = new GRAY_CrewDials(m_Jack.Owner);
+		m_Dials.Install(this, m_Jack.Wearer, model);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Handset(bool held, bool alternate)
+	{
+		m_Jack.Reserve(held && (!m_Alternate || alternate));
+		if (m_Alternate)
+			m_Alternate.Reserve(held && !alternate);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Fitted(GRAY_LeadView view)
+	{
+		m_View = view;
+		if (m_Dials)
+			m_Dials.Read();
+		SyncJack();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SyncJack()
+	{
+		bool status = m_View && m_View.Seated();
+		bool alternate = status && m_View.Alternate();
+		if (m_bFitted == status && m_bAlternate == alternate)
 			return;
 		m_bFitted = status;
-		m_Jack.Fitted(status);
+		m_bAlternate = alternate;
+		m_Jack.Fitted(status && !alternate);
+		if (m_Alternate)
+			m_Alternate.Fitted(status && alternate);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -79,12 +163,50 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 			s_Active = null;
 		s_Nearby.RemoveItem(this);
 		Close();
+		if (m_Dials)
+			m_Dials.ReleaseDials();
+		m_Dials = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void Press()
+	{
+		if (m_Dials && m_Dials.OverrideDown(m_Focus))
+		{
+			m_bOverriding = true;
+			m_Captured = m_Focus;
+			return;
+		}
+		super.Press();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void Release(bool cancel)
+	{
+		if (m_bOverriding)
+		{
+			m_bOverriding = false;
+			if (m_Dials)
+				m_Dials.OverrideUp();
+			cancel = true;
+		}
+		super.Release(cancel);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	static bool Nearby()
 	{
 		return !s_Nearby.IsEmpty() || s_Active;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The native switch-seat label is anchored to the seat back. It can
+	//! cover a fitted control. Hide that one prompt only during a direct hit.
+	static bool CoversSeat(IEntity user, IEntity owner)
+	{
+		if (!s_Active || !s_Active.m_Focus || !owner || !user || s_Active.m_Jack.Wearer != user)
+			return false;
+		return (AtSocket(owner) || AtSocket(owner.GetRootParent())) && user == SCR_PlayerController.GetLocalControlledEntity();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -135,12 +257,13 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		workspace.GetScreenSize(m_fWidth, m_fHeight);
 		if (m_fWidth <= 0 || m_fHeight <= 0)
 			return best;
+		SyncJack();
 		m_Cursor = Vector(m_fWidth / 2, m_fHeight / 2, 0);
 		m_Projection.Begin(workspace, owner, m_fWidth, m_fHeight, dt, vector.Zero);
 		foreach (GRAY_PanelControl part : m_aParts)
 			part.Project(part.Target.Owner, m_Projection, 0, true, m_fWidth, m_fHeight);
 		GRAY_PanelControl focus = HitAt(m_Cursor);
-		if (!focus || !Clear(user, eye[3], focus.Target.Owner.CoordToParent(focus.Center)))
+		if (!focus || !focus.Enabled || !Clear(user, eye[3], focus.Target.Owner.CoordToParent(focus.Center)))
 			return best;
 		m_Focus = focus;
 		return depth;
@@ -163,6 +286,13 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 			buttons = 1;
 		if (am.GetActionTriggered("MouseRight"))
 			buttons |= 2;
+		// A mouse button already held when the sight enters this
+		// control must not count as a click on the socket.
+		if (!m_bReady)
+		{
+			m_iButtons = buttons;
+			m_bReady = true;
+		}
 		float wheel;
 		if (m_Focus.Kind == GRAY_EPanelPart.KNOB)
 			wheel = am.GetActionValue("MouseWheel");
@@ -196,5 +326,18 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 			s_Active.Close();
 		s_Active = choice;
 		return choice && choice.Interact(am, dt);
+	}
+}
+
+// The stock action has no per-seat prompt filter. Retain its checks and
+// keybind everywhere except the local user's currently targeted control.
+modded class SCR_SwitchSeatAction
+{
+	//------------------------------------------------------------------------------------------------
+	override bool CanBeShownScript(IEntity user)
+	{
+		if (GRAY_FixedPanel.CoversSeat(user, GetOwner()))
+			return false;
+		return super.CanBeShownScript(user);
 	}
 }

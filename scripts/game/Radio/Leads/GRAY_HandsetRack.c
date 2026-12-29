@@ -166,6 +166,8 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 				turn = phone.Turn();
 			m_View.Check(distance < 25, turn);
 		}
+		if (wired && distance < 4 && m_Voice && !m_Voice.GRAY_PlugReady(m_Terminal))
+			wired = false;
 		if (wired && !m_Patch)
 		{
 			m_Patch = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, mount.GetWorld()));
@@ -193,7 +195,7 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 		}
 		if (m_Panel)
 		{
-			m_Panel.Fitted(wired);
+			m_Panel.Fitted(m_Patch);
 			if (distance > 4)
 				RemovePanel();
 		}

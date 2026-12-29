@@ -1,6 +1,6 @@
 # Radio cords
 
-See [Radio headsets and audio leads](RADIO-CONNECTIONS.md) for portable jacks, the G wheel, crew headsets, push-to-talk switches and listen-only operation.
+See [Radio headsets and audio leads](RADIO-CONNECTIONS.md) for portable jacks, crew headsets, push-to-talk switches and listen-only operation.
 
 The receiver, the two connectors and the flexible part of a lead are client visuals. Existing vehicle endpoints and the ground antenna connection own the radio link. A dedicated server checks reach and records turns around a post. It never builds a spring or drives a character's arm.
 
@@ -12,6 +12,12 @@ Look at the RT-1523 and use **Grab handset** (default **F**). The operator stows
 
 The arm uses Slider's two-bone pose, with an elbow bias, a reach limit and finger curl. The contact target is the centre of the ear cap in head coordinates. During the lift the game attaches the receiver directly to the animated `LeftHand` bone with a fixed local transform. Once the arm has full weight, the cable reads the microphone socket from the wrist pose queued for rendering. Reading the previous animated wrist in `POSTFRAME` left a visible gap during the lift. At long interaction distances the phone travels part of the gap to the hand. The code never pulls the player forward. Picking another item lets the equipment animation take over. Automatic stowing belongs to the explicit desk action. A command truck with two sets gives the hand to the secondary set while it is keyed.
 
+### Using a Humvee receiver
+
+Open a fitted door and take the handset through the opening with the normal interaction. The handset comes off the rack. The door grants access, and closing it ends the loan. The whole 3.65 m flexible length starts at the connector. An open door has no extra jack or length allowance. Walk toward the hood or around the back to pull the spring along the door edge. Walk back to release the bend.
+
+The pickup position initializes the motion when a viewer first sees the handoff. The running simulation keeps only its previous clear sections and current contacts. A new, unobstructed line to the hand cannot discard all the existing bends at once. If a contact search cannot finish, the last clear shape remains while the next update retries.
+
 ## Placing equipment
 
 - Place [HandsetRack_RT1523.et](../prefabs/Items/Equipment/Radios/HandsetRack_RT1523.et) on a solid surface with the controls facing the operator. Keep the front jack clear of the edge and the surface clear of the radio housing. Its `handset` action point coincides with the audio jack.
@@ -21,19 +27,21 @@ The arm uses Slider's two-bone pose, with an elbow bias, a reach limit and finge
 
 ## Length and release
 
-The desk cord releases at **2.4 m**. The default exterior vehicle limit is **3 m**. A mast spends its configured height before the ground run, leaving **11 m** on the stock RC-292. A release disconnects the normal radio endpoint. A disconnected lead can be picked up or plugged in again.
+The desk cord releases at **2.4 m**. A fitted Humvee uses **3.65 m** including the run inside the cab. Other installations use their configured length or the **3 m** exterior default. A mast spends its configured height before the ground run, leaving **11 m** on the stock RC-292. A release disconnects the normal radio endpoint. A disconnected lead can be picked up or plugged in again.
 
 The server checks reach on the existing 250 ms station tick. For a handset it estimates the exit near the cheek from eye position and body orientation. It keeps the normal station range guard. The extra check measures the tangent in, signed arc on the post and tangent out, including height change and any desk detour. Walking back unwinds the same turns. No lead pushes a player or pulls a vehicle.
 
 A nearby client probes the moving span before drawing it and predicts the same turn between server samples. A compact turn hint lets a late observer recover complete turns. Bone transforms, contact points and individual spring turns stay local. A blocked line is a candidate for wrapping. It has to fit an upright round support and cross the tangent before it consumes winding length.
 
-The model tracks **one upright post or mast at a time**. It can combine that wrap with the desk edge. It does not model knots, friction between two cables, arbitrary chains of obstacles or a moving body's full collision mesh. The server and the rendered endpoint can disagree slightly while the operator changes stance or looks around.
+The model tracks **one wound post or mast at a time**. It can combine that wrap with the desk edge or local contact bends. [Vehicle cords](../scripts/game/Radio/Leads/GRAY_LeadSpan.c) can rest on up to ten contacts. Collisions depend on available physics shapes. Clothing and glass can have different shapes from their visible surfaces. There are no cable knots, friction between cables or forces pushing other players. The server and the rendered endpoint can disagree slightly while the operator changes stance or looks around.
 
 ## Motion, contact and stretch
 
 1. [The path](../scripts/game/Radio/Leads/GRAY_LeadPath.c) advances 12 links in the mount's coordinate system. Each 60 Hz tick runs two short position-based steps. Gravity, damping, bend constraints and endpoint travel allow slack to swing. If normalized extension is `s`, the tension weight is `1 - 1/(1 + 4s + 8s²)`. The taut part follows its pins between solver steps.
 2. [Contact probes](../scripts/game/Radio/Leads/GRAY_LeadContacts.c) cache up to three finite patches, plus the local radio case. [The ledge](../scripts/game/Radio/Leads/GRAY_LeadLedge.c) finds the support and apron below the case. A low hand makes the path slide around the upper and lower corners. The visible centreline between simulation points also gets clearance checks.
-3. [The H-250 spring](../scripts/game/Radio/Leads/GRAY_LeadCoil.c) measures the whole routed centreline, including the part behind a post. The two straight tails stop growing at 95 mm apiece. All 46 turns share the remaining distance. As pitch increases, the loop radius falls with `sqrt((2.24 / 46)² - pitch²) / (2π)`, clamped to a final curl of about 3.2 mm. The paired guides keep the wire jacket round as the turns open. The [mesh generator and rebuild instructions](ArtSource/RT1523/README.md) describe the five mesh levels and guide layout.
+3. [The H-250 spring](../scripts/game/Radio/Leads/GRAY_LeadCoil.c) measures the whole routed centreline, including the part behind a post. The two straight tails stop growing at 95 mm apiece. All 46 turns share the remaining distance. A long vehicle lead has 92 turns and up to 36 mm of additional clearance at the plug. Both models use 106 moving guides. As pitch increases, the loop radius falls with `sqrt((2.24 / 46)² - pitch²) / (2π)`, clamped to a final curl of about 3.2 mm. The paired guides keep the wire jacket round as the turns open. The [mesh generator and rebuild instructions](ArtSource/RT1523/README.md) describe the five mesh levels and guide layout.
+
+4. A ray checks the centre of a proposed vehicle span against the detailed collision layer, including windows. The solver also tests protruding moving collision boxes directly in their live physics pose when a world ray can miss the edge. A sphere checks the thickness if the ray clears. Tension projected along a support lets the cable slip. The renderer tests bowed sections and compensates where the chord between adjacent guides would cut inside a bend. A parked receiver needs a single pose and no ongoing solver.
 
 ## Performance
 

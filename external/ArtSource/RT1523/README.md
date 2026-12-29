@@ -8,11 +8,16 @@ Run from this directory with Blender 5.3.1. The script starts from an empty back
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python build_cord.py -- Reforger/Cord_H250.fbx
+blender --background --factory-startup --python-exit-code 1 --python build_cord.py -- --vehicle Reforger/Cord_H250_Long.fbx
 ```
 
 To reimport, put the FBX beside [Cord_H250.xob.meta](../../../Assets/Items/Equipment/Radios/RT1523/Cord_H250.xob.meta) in a development copy and rebuild for PC in Resource Manager. Preserve the GUID, skinning, all five LODs and the assignment of `Lead_Jacket` to [Lead_Jacket.emat](../../../Assets/Items/Equipment/Radios/RT1523/Data/Lead_Jacket.emat). Keep the compiled XOB and its metadata in the runtime folder. The FBX and intermediate TXO stay out of the runtime index.
 
 ## Rig contract
+
+[The vehicle spring](Reforger/Cord_H250_Long.fbx) uses the same rig and material. Preserve [its separate ID](../../../Assets/Items/Equipment/Radios/RT1523/Cord_H250_Long.xob.meta). The 46 bays each carry two turns on a 498 mm centre section. Both straight ends remain 95 mm. The vehicle triangle counts from LOD 0 through 4 are 20,832, 9,360, 4,544, 620 and 372. Both far meshes are straight tubes, so the ring detail disappears with distance.
+
+The corrected [U-229](Reforger/Plug_U229.fbx) retains its original resource ID and seat. The final LOD reaches the same 54.7 mm local +Z cable exit as the near meshes.
 
 The bind axis runs along Blender +Y, which imports along model +Z. All distances are metres. The middle 0.249 m has 46 turns, with 0.095 m at either end. The unscaled winding radius is 7.7 mm and the jacket radius is 2.21 mm. These are visual tuning values. The bore and pitch of an issued H-250 were not measured.
 

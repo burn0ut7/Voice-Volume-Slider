@@ -3,7 +3,8 @@ enum GRAY_EPlugAction
 {
 	LEAD,
 	SWITCH,
-	HEADSET
+	HEADSET,
+	INTERCOM
 }
 
 enum GRAY_EHeadset
@@ -90,7 +91,10 @@ modded class SCR_VONController
 		if (!dial || mic.GetCommMethod() != ECommMethod.SQUAD_RADIO)
 			return;
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
-		if (mic.GRAY_ButtonMissing(dial) || (endpoint && !endpoint.m_bRack && !mic.GRAY_PluggedInto(dial.GetRadio())))
-			DeactivateVON();
+		if (mic.GRAY_ButtonMissing(dial) || (endpoint && !endpoint.m_bRack && !mic.GRAY_PluggedInto(dial.GetRadio()) && !mic.GRAY_HeldPhone(dial)))
+		{
+			if (!GRAY_KeepProximity(mic))
+				DeactivateVON();
+		}
 	}
 }

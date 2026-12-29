@@ -1,3 +1,69 @@
+from contextlib import contextmanager, nullcontext
+
+
+@contextmanager
+def triangle_copy(objects):
+    """Triangulate a temporary copy and restore its split normals by loop ID.
+
+    The FBX exporter's automatic triangulation can change the tangent basis in
+    which Blender encodes a custom normal. Preserve the editable quads and
+    transfer the decoded vectors after the final topology change.
+    """
+    from bmesh import new, ops
+
+    swaps = []
+    try:
+        for obj in objects:
+            if obj.type != "MESH":
+                continue
+            original = obj.data
+            temp = original.copy()
+            swaps.append((obj, original, temp))
+            reference = np.empty((len(original.loops), 3), dtype="f")
+            original.corner_normals.foreach_get("vector", reference.ravel())
+            uvnum = temp.attributes.new("ExportLoop", "INT", "CORNER")
+            uvnum.data.foreach_set("value", np.arange(len(temp.loops), dtype=np.int32))
+            bm = new()
+            try:
+                bm.from_mesh(temp)
+                ops.triangulate(bm, faces=list(bm.faces), quad_method="BEAUTY", ngon_method="BEAUTY")
+                bm.to_mesh(temp)
+            finally:
+                bm.free()
+            src = temp.attributes["ExportLoop"]
+            indices = np.empty(len(temp.loops), dtype=np.int32)
+            src.data.foreach_get("value", indices)
+            temp.attributes.remove(src)
+            temp.update()
+            source_ids = np.empty(len(original.loops), dtype=np.int32)
+            new_ids = np.empty(len(temp.loops), dtype=np.int32)
+            original.loops.foreach_get("vertex_index", source_ids)
+            temp.loops.foreach_get("vertex_index", new_ids)
+            assert np.array_equal(source_ids[indices], new_ids), obj.name
+            normals = reference[indices]
+            if temp.attributes.get("custom_normal"):
+                temp.attributes.remove(temp.attributes["custom_normal"])
+            temp.normals_split_custom_set(normals.tolist())
+            temp.update()
+            after = np.empty_like(normals)
+            temp.corner_normals.foreach_get("vector", after.ravel())
+            residual = np.linalg.norm(after - normals, axis=1).max()
+            # Blender quantizes custom loop normals, especially near the pole.
+            # Bound the worst angular deviation on the final triangle basis.
+            assert residual < 2 * sin(radians(0.2) * 0.5), (obj.name, residual)
+            obj.data = temp
+            assert len(temp.vertices) == len(original.vertices)
+            assert len(temp.polygons) == len(original.loop_triangles)
+            assert len(temp.loops) == 3 * len(temp.polygons)
+        bpy.context.view_layer.update()
+        yield
+    finally:
+        for obj, original, temp in swaps:
+            obj.data = original
+            bpy.data.meshes.remove(temp)
+        bpy.context.view_layer.update()
+
+
 """One local-space rigid attachment per FBX. Each asset owns its five mesh levels."""
 
 
@@ -77,27 +143,29 @@ def export_model(name, sockets=None):
     bpy.context.view_layer.objects.active = group.objects[name + "_LOD0"]
     bpy.context.view_layer.update()
     file = OUT / (name + ".fbx")
-    bpy.ops.export_scene.fbx(
-        filepath=str(file),
-        check_existing=False,
-        use_selection=True,
-        apply_unit_scale=True,
-        global_scale=1,
-        axis_forward="-Z",
-        axis_up="Y",
-        use_mesh_modifiers=False,
-        mesh_smooth_type="FACE",
-        use_tspace=True,
-        use_triangles=True,
-        add_leaf_bones=False,
-        armature_nodetype="NULL",
-        primary_bone_axis="Y",
-        secondary_bone_axis="X",
-        bake_anim=False,
-        use_custom_props=False,
-        object_types={"MESH", "ARMATURE"},
-        path_mode="STRIP",
-    )
+    preserve = name in PANEL_SWITCHES
+    with triangle_copy(group.objects) if preserve else nullcontext():
+        bpy.ops.export_scene.fbx(
+            filepath=str(file),
+            check_existing=False,
+            use_selection=True,
+            apply_unit_scale=True,
+            global_scale=1,
+            axis_forward="-Z",
+            axis_up="Y",
+            use_mesh_modifiers=False,
+            mesh_smooth_type="FACE",
+            use_tspace=True,
+            use_triangles=not preserve,
+            add_leaf_bones=False,
+            armature_nodetype="NULL",
+            primary_bone_axis="Y",
+            secondary_bone_axis="X",
+            bake_anim=False,
+            use_custom_props=False,
+            object_types={"MESH", "ARMATURE"},
+            path_mode="STRIP",
+        )
     for ob in group.objects:
         ob.select_set(False)
         ob.hide_set(not ob.name.endswith("_LOD0"))

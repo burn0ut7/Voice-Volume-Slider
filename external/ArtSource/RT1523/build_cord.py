@@ -1,5 +1,5 @@
-"""Rebuild Cord_H250.fbx with Blender 5.3, running in a clean, background session.
-The last argument following -- is the destination FBX.
+"""Rebuild the short or vehicle H-250 cord with Blender 5.3, running in a clean, background session.
+Pass -- [--vehicle] followed by the destination FBX.
 """
 
 import os
@@ -17,10 +17,15 @@ if (
         "Use Blender in background mode with -- followed by the output .fbx path"
     )
 
-NAME = "Cord_H250"
-TURNS, TAIL = 46, 6
-LAST = 2 * TAIL + TURNS
-TIP, BODY = 0.095, 0.249
+# Keep the same rig and the same cost per pose for the extended length.
+# Each pair of guides interpolates two turns on the vehicle variant.
+VEHICLE = "--vehicle" in sys.argv[sys.argv.index("--") + 1 :]
+NAME = "Cord_H250_Long" if VEHICLE else "Cord_H250"
+REVOLUTIONS = 2 if VEHICLE else 1
+BAYS, TAIL = 46, 6
+TURNS = BAYS * REVOLUTIONS
+LAST = 2 * TAIL + BAYS
+TIP, BODY = 0.095, 0.249 * REVOLUTIONS
 MAJOR, MINOR = 0.0077, 0.00221
 SKEW = 0.76
 slope = BODY / (2 * pi * MAJOR * TURNS)
@@ -34,7 +39,7 @@ def distance(j):
         return j * TIP / TAIL
     if j > LAST - TAIL:
         return TIP + BODY + (j - LAST + TAIL) * TIP / TAIL
-    return TIP + (j - TAIL) * BODY / TURNS
+    return TIP + (j - TAIL) * BODY / BAYS
 
 
 def ease(t):
@@ -76,7 +81,7 @@ mat = bpy.data.materials.new("Lead_Jacket")
 def model(lod, samples, sides):
     name = NAME + "_LOD" + str(lod)
     vertices, weights, faces, texture = [], [], [], []
-    rows = TAIL * 2 + TURNS * samples
+    rows = TAIL * 2 + BAYS * samples
     # The rubber ferrule seats inside the microphone housing. Bind all its
     # rings to the final guide so animation interpolation never opens the seam.
     ferrule = [
@@ -87,8 +92,9 @@ def model(lod, samples, sides):
         (0.012, 0.0036),
     ]
     for i in range(rows + len(ferrule)):
-        u = (i - TAIL) / samples
-        j = TAIL + u
+        bay = (i - TAIL) / samples
+        j = TAIL + bay
+        u = bay * REVOLUTIONS
         if i < TAIL:
             j = i
             u = 0
@@ -180,7 +186,10 @@ def model(lod, samples, sides):
     print(name, len(vertices), len(faces) * 2, max(map(len, weights)))
 
 
-for level, info in enumerate([(20, 8), (12, 6), (7, 4), (1, 5), (1, 3)]):
+levels = [(20, 8), (12, 6), (7, 4), (1, 5), (1, 3)]
+if VEHICLE:
+    levels[:3] = [(32, 7), (20, 5), (12, 4)]
+for level, info in enumerate(levels):
     model(level, *info)
 bpy.ops.export_scene.fbx(
     filepath=os.path.abspath(sys.argv[-1]),

@@ -5,6 +5,7 @@ class GRAY_WornHeadset
 	protected static const ResourceName FIELD = "{32AD35CFD9131EAF}Assets/Items/Equipment/Radios/CommsWear/Headset_CT3.xob";
 	protected static const ResourceName CREW = "{55CFF30184A82269}Assets/Items/Equipment/Radios/CommsWear/Headset_H161.xob";
 	protected static const ResourceName BUTTON = "{A32F6A646609EEA9}Assets/Items/Equipment/Radios/CommsWear/PTT_U94.xob";
+	protected static const ResourceName DUAL = "{4DD20B2FD7F443E4}Assets/Items/Equipment/Radios/Intercom/PTT_Dual.xob";
 	protected static const ResourceName TIP = "{9EDCD5561CD85878}Assets/Items/Equipment/Radios/CommsWear/Plug_TP120.xob";
 	protected static const ResourceName R148_EAR = "{B6847F6FAD0990CB}Assets/Items/Equipment/Radios/CommsWear/Headset_R148.xob";
 	protected static const ResourceName R148_SWITCH = "{5B68A0D1DAC1D6A9}Assets/Items/Equipment/Radios/CommsWear/PTT_R148.xob";
@@ -73,8 +74,6 @@ class GRAY_WornHeadset
 			delete m_Cups;
 		m_vModelAxis = vector.Zero;
 		m_bShown = true;
-		if (m_Tip)
-			m_Tip.SetFlags(EntityFlags.VISIBLE);
 		if (Integrated(helmet))
 			return true;
 		vector local[4], pin[4];
@@ -142,7 +141,9 @@ class GRAY_WornHeadset
 		if (fit & GRAY_AudioLead.LISTEN_ONLY)
 			return;
 		ResourceName key = BUTTON;
-		if (m_bR148)
+		if (twin)
+			key = DUAL;
+		else if (m_bR148)
 			key = R148_SWITCH;
 		m_Button = GRAY_LeadOutlet.Part(mount, key);
 		if (!m_Button)
@@ -256,18 +257,20 @@ class GRAY_WornHeadset
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A short return under the shoulder strap keeps the PTT jack
+	//! visibly occupied without running the head cable through the camera.
+	void Tuck(GRAY_WearSkin collar)
+	{
+		vector end = "-0.109 0.275 0.061";
+		collar.Drape(end, end + "0 0.057 0.061", m_vUpper + m_vEntry * 0.74, m_vUpper);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Show(bool visible)
 	{
 		if (visible == m_bShown)
 			return;
 		m_bShown = visible;
-		if (m_Tip)
-		{
-			if (visible)
-				m_Tip.SetFlags(EntityFlags.VISIBLE);
-			else
-				m_Tip.ClearFlags(EntityFlags.VISIBLE);
-		}
 		if (!m_Cups)
 			return;
 		if (visible)

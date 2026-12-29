@@ -165,6 +165,7 @@ class GRAY_PanelControl
 	protected vector m_Base;
 	protected vector m_Axis;
 	protected vector m_Radial;
+	protected vector m_Binormal;
 	protected bool m_bShaft;
 	protected IEntity m_Whip;
 
@@ -204,6 +205,13 @@ class GRAY_PanelControl
 		m_Base = basePoint;
 		m_Axis = axis.Normalized();
 		m_Radial = Vector(m_Axis[1], -m_Axis[0], 0);
+		// Face-mounted connectors point along Z. A fixed Z tangent collapses
+		// their highlight to a line, even when the ray correctly hits the cap.
+		if (m_Radial.LengthSq() < 0.00001)
+			m_Radial = "1 0 0";
+		else
+			m_Radial.Normalize();
+		m_Binormal = m_Radial * m_Axis;
 		m_Rings = rings;
 		m_bShaft = shaft;
 	}
@@ -545,7 +553,7 @@ class GRAY_PanelControl
 			for (int i; i < 32; i++)
 			{
 				float angle = Math.PI2 * i / 32;
-				vector radial = m_Radial * Math.Cos(angle) + Vector(0, 0, Math.Sin(angle));
+				vector radial = m_Radial * Math.Cos(angle) + m_Binormal * Math.Sin(angle);
 				int a = j * 32 + i;
 				int b = j * 32 + Math.Mod(i + 1, 32);
 				vertices[a] = center + radial * (ring[1] + 0.00019);
@@ -606,6 +614,7 @@ class GRAY_PanelControl
 //! coordinates. The engine moves the mesh with the control, including between ticks.
 class GRAY_PanelHighlight
 {
+	bool Quiet;
 	protected static int s_iSerial;
 	protected ref Material m_Fill;
 	protected ref Material m_Rim;
@@ -664,7 +673,14 @@ class GRAY_PanelHighlight
 
 		Hide();
 		if (!m_Fill)
-			m_Fill = Paint("0.10");
+		{
+			// Station faces sit a few inches from the eye. Leave their
+			// lettering and the pointer visible under the sight.
+			if (Quiet)
+				m_Fill = Paint("0.032");
+			else
+				m_Fill = Paint("0.10");
+		}
 		if (!m_Rim)
 			m_Rim = Paint("0.63");
 		if (!m_Fill || !m_Rim)
@@ -679,7 +695,12 @@ class GRAY_PanelHighlight
 		if (part.HasProfile())
 		{
 			if (!m_Silhouette)
-				m_Silhouette = Paint("0.63", true);
+			{
+				if (Quiet)
+					m_Silhouette = Paint("0.20", true);
+				else
+					m_Silhouette = Paint("0.63", true);
+			}
 			if (m_Silhouette)
 				m_Mesh = part.Surface(m_Fill, m_Silhouette);
 		}

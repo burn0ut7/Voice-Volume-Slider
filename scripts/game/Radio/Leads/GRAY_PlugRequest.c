@@ -139,7 +139,7 @@ modded class SCR_PlayerController
 	//! Plugging a physical socket must also work with its power switch off.
 	protected int GRAY_ChangePlug(IEntity body, RplId id, int action, RplId previous, int expected)
 	{
-		if (!Replication.IsServer() || action < GRAY_EPlugAction.LEAD || action > GRAY_EPlugAction.HEADSET)
+		if (!Replication.IsServer() || action < GRAY_EPlugAction.LEAD || action > GRAY_EPlugAction.INTERCOM)
 			return -1;
 		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
 		if (!mic || !GRAY_RadioSpeaker.Alive(body) || body != GetControlledEntity())
@@ -175,15 +175,33 @@ modded class SCR_PlayerController
 				return -1;
 		}
 
+		bool otherSocket;
+		bool alt = action == GRAY_EPlugAction.INTERCOM;
+		if (terminal && !terminal.m_bRack && terminal.Handset() == GRAY_EHandsetPose.HELD && (alt || action == GRAY_EPlugAction.LEAD))
+		{
+			if (GRAY_CrewBox.Model(body) != GRAY_ECrewModel.C2298 || alt != (GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) == 1))
+				return -1;
+		}
+		if (alt && (!terminal || terminal.m_bRack || GRAY_CrewBox.Model(body) != GRAY_ECrewModel.C2298))
+			return -1;
+		if (terminal && !terminal.m_bRack && GRAY_CrewBox.Model(body) == GRAY_ECrewModel.C2298 && (alt || action == GRAY_EPlugAction.LEAD))
+		{
+			int jack;
+			if (alt)
+				jack = 1;
+			otherSocket = GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) != jack;
+			if (otherSocket && !GRAY_CrewBox.SetJack(body, jack))
+				return -1;
+		}
 		if (action == GRAY_EPlugAction.LEAD && id != previous && mic.GRAY_PluggedInto(radio) && mic.GRAY_Kit)
 		{
 			mic.GRAY_Kit.ManualPlug(device, 0);
 			return 0;
 		}
 		int fit = expected;
-		if (action == GRAY_EPlugAction.LEAD)
+		if (action == GRAY_EPlugAction.LEAD || alt)
 		{
-			if (id == previous)
+			if (id == previous && !otherSocket)
 			{
 				radio = null;
 				fit = 0;
@@ -207,6 +225,8 @@ modded class SCR_PlayerController
 		if (mic.GRAY_Kit && action != GRAY_EPlugAction.SWITCH)
 			mic.GRAY_Kit.ManualPlug(device, fit);
 		GRAY_MovePlug(mic, radio, fit);
+		if (!fit && terminal && mic.GRAY_Kit)
+			mic.GRAY_Kit.RecheckKit();
 		return mic.GRAY_Headgear();
 	}
 

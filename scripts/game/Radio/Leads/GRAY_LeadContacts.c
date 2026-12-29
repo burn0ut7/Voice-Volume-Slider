@@ -40,7 +40,11 @@ class GRAY_LeadSurface
 
 		vector lo, hi, basis[4];
 		physics.GetGeomDirectBounds(Collider, lo, hi);
-		physics.GetGeomWorldTransform(Collider, basis);
+		// A joint's visual bind can stay at rest while its collider moves.
+		vector body[4], shape[4];
+		physics.GetDirectWorldTransform(body);
+		physics.GetGeomDirectTransform(Collider, shape);
+		Math3D.MatrixMultiply4(body, shape, basis);
 		vector half = (hi - lo) * 0.5;
 		vector center = ((lo + hi) * 0.5).Multiply4(basis);
 		for (int i = 0; i < 3; i++)
@@ -218,7 +222,7 @@ class GRAY_LeadContacts
 	bool Close = true;
 
 	//------------------------------------------------------------------------------------------------
-	void GRAY_LeadContacts(IEntity mount, IEntity wearer, vector origin, float radius)
+	void GRAY_LeadContacts(IEntity mount, IEntity wearer, vector origin, float radius, bool detailed = false)
 	{
 		m_Mount = mount;
 		Origin = origin;
@@ -227,12 +231,21 @@ class GRAY_LeadContacts
 		m_Sweep.Radius = radius;
 		m_Sweep.Exclude = wearer;
 		m_Sweep.LayerMask = EPhysicsLayerDefs.Default;
+		if (detailed)
+			m_Sweep.TargetLayers = GRAY_LeadSpan.SOLIDS;
 		m_Sweep.Flags = TraceFlags.WORLD | TraceFlags.ENTS;
 		for (int i = 0; i < MAX_PATCHES; i++)
 			m_aFaces[i] = new GRAY_LeadSurface();
 	}
 
 	//------------------------------------------------------------------------------------------------
+	IEntity Mount()
+	{
+		return m_Mount;
+	}
+
+	//------------------------------------------------------------------------------------------------
+
 	bool Changed()
 	{
 		for (int i = 0; i < m_iCount; i++)

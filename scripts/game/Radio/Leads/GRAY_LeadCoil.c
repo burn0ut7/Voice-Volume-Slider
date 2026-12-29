@@ -4,11 +4,14 @@
 class GRAY_LeadCoil : GRAY_LeadSkin
 {
 	protected static const ResourceName COIL = "{FA18D3C3201245F6}Assets/Items/Equipment/Radios/RT1523/Cord_H250.xob";
-	protected static const int TURNS = 46;
+	protected static const ResourceName LONG_COIL = "{E878BE6ED4334624}Assets/Items/Equipment/Radios/RT1523/Cord_H250_Long.xob";
+	// The long vehicle spring has two turns per pair of guides. Its pose
+	// uses the same 106 animated joints as the shorter field cord.
+	protected static const int BAYS = 46;
+	bool Extended;
 	protected static const int TAIL = 6;
-	protected static const int END = TURNS + TAIL * 2;
-	protected static const int LIMIT = 208;
-	protected static const float LENGTH = 0.439;
+	protected static const int END = BAYS + TAIL * 2;
+	protected static const int LIMIT = 232;
 	protected static const float MAJOR = 0.0077;
 	protected static const float JACKET = 0.00221;
 	protected TNodeId m_aArcId[END + 1];
@@ -18,6 +21,8 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	protected vector m_aDir[LIMIT];
 	protected float m_aArc[LIMIT];
 	protected int m_iLast;
+	protected vector m_aClearance[END + 1];
+	protected bool m_bSupported;
 	protected float m_fRadius;
 	protected float m_fTail;
 	protected float m_fPitch;
@@ -25,7 +30,10 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	//------------------------------------------------------------------------------------------------
 	override bool Bind(IEntity model)
 	{
-		Resource res = Resource.Load(COIL);
+		ResourceName coil = COIL;
+		if (Extended)
+			coil = LONG_COIL;
+		Resource res = Resource.Load(coil);
 		if (!res || !res.IsValid())
 			return false;
 		if (!super.Bind(GetGame().SpawnEntity(GenericEntity, model.GetWorld())))
@@ -72,17 +80,86 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Clear a bowed span as it will actually be skinned. A valid straight
+	// section is also the safe limit if its free swing would touch a face.
+	protected void Bow(GRAY_LeadSpan span, vector origin, vector a, vector b, vector offset, int pieces)
+	{
+		// Subdivide a quadratic only while its midpoint error exceeds
+		// 2 mm. Nearly taut spans need very few checks.
+		float bend = offset.Length();
+		pieces = Math.Min(pieces, Math.Ceil(Math.Sqrt(bend / 0.002)));
+		if (pieces > 1)
+		{
+			int start = m_iLast;
+			for (int pass = 0; pass < 2; pass++)
+			{
+				int n;
+				for (n = 1; n <= pieces; n++)
+				{
+					float t = n * 1.0 / pieces;
+					vector p = vector.Lerp(a, b, t) + offset * (4 * t * (1 - t));
+					if (!span.Clear(origin + m_aLine[m_iLast], origin + p))
+						break;
+					Add(p);
+				}
+				if (n > pieces)
+					return;
+				m_iLast = start;
+				offset *= 0.36;
+			}
+		}
+		Add(b);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Carry the freely integrated sag and inertia across the shorter
+	// intervals between real contacts. Each interval is free to bow, but
+	// its ends land exactly at the current support when the cord is taut.
+	protected void Supported(GRAY_LeadPath path, bool wrapped)
+	{
+		GRAY_LeadSpan span = path.Span;
+		vector origin = path.Contacts.Origin;
+		vector sag;
+		if (!wrapped)
+		{
+			sag = path.Nodes[GRAY_LeadPath.LINKS / 2] - (path.Nodes[0] + path.Nodes[GRAY_LeadPath.LINKS]) * 0.5;
+			float limit = 0.105 * (1 - path.Tension()) + 0.005;
+			if (sag.LengthSq() > limit * limit)
+				sag = sag.Normalized() * limit;
+		}
+		int last = span.Contacts() + 1;
+		vector a = span.Point(0) - origin;
+		Add(a);
+		for (int j = 1; j <= last; j++)
+		{
+			vector b = span.Point(j) - origin;
+			float fraction = (span.Paid(j) - span.Paid(j - 1)) / Math.Max(0.001, span.Length);
+			int pieces = Math.Ceil(12 * fraction);
+			Bow(span, origin, a, b, sag * (fraction * fraction), pieces);
+			a = b;
+		}
+		if (!wrapped)
+			Add(path.End);
+	}
+
+	//------------------------------------------------------------------------------------------------
+
 	override protected void Prepare(GRAY_LeadPath path)
 	{
 		m_iLast = 0;
 		m_aLine[0] = vector.Zero;
 		GRAY_LeadWrap wrap = path.Winding();
+		// Keep the same span for the first free frame as for the last
+		// supported frame. The slack solver may still be inside a turn.
+		m_bSupported = path.Span && path.Span.Ready() && (path.Span.Contacts() || (Extended && !wrap && path.Tension() > 0.22));
 		if (path.Ledge && path.Ledge.Prefix > 0)
 		{
 			Add(path.Ledge.Tip);
 			Add(path.Ledge.Upper);
 			Add(path.Ledge.Lower);
 		}
+		else if (m_bSupported)
+			Supported(path, wrap != null);
 		else if (wrap)
 			Add(wrap.Exit());
 		if (wrap)
@@ -91,7 +168,10 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 			for (int n = 0; n <= intervals; n++)
 				Add(wrap.TurnPoint(n * 1.0 / intervals));
 		}
-		for (int i = 0; i < RINGS; i++)
+		int free = RINGS;
+		if (!wrap && m_bSupported)
+			free = 0;
+		for (int i = 0; i < free; i++)
 		{
 			vector nextPoint = path.Sample(i);
 			// Keep the last centimetre aligned with the receiver's ferrule.
@@ -117,17 +197,54 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Each pair of neighbouring skin guides draws a chord. At a kink,
+	// offset its ends by the amount the chord cuts inside the supported
+	// bend. The offset tends to zero as a guide passes the contact.
+	protected void GuideClearance(float lead, float spacing)
+	{
+		for (int i = TAIL; i <= END - TAIL; i++)
+			m_aClearance[i] = vector.Zero;
+		if (spacing < 0.004)
+			return;
+		for (int j = 1; j < m_iLast; j++)
+		{
+			float slot = (m_aArc[j] - lead) / spacing;
+			int lower = Math.Floor(slot);
+			if (lower < 0 || lower >= BAYS)
+				continue;
+			float t = slot - lower;
+			vector incoming = (m_aLine[j] - m_aLine[j - 1]).Normalized();
+			vector outgoing = (m_aLine[j + 1] - m_aLine[j]).Normalized();
+			vector offset = (incoming - outgoing) * (spacing * t * (1 - t));
+			if (offset.LengthSq() < 0.00000004)
+				continue;
+			int guide = TAIL + lower;
+			m_aClearance[guide] = m_aClearance[guide] + offset;
+			m_aClearance[guide + 1] = m_aClearance[guide + 1] + offset;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void Draw(GRAY_LeadPath path)
 	{
 		Prepare(path);
 		if (m_iLast < 1)
 			return;
 		float length = m_aArc[m_iLast];
-		m_fTail = Math.Min(0.095, Math.Max(length * 0.08, (length - 0.218) * 0.5));
-		m_fPitch = (length - m_fTail * 2) / TURNS;
+		float turns = BAYS;
+		if (Extended)
+			turns *= 2;
+		m_fTail = Math.Min(0.095, Math.Max(length * 0.08, (length - 0.00474 * turns) * 0.5));
+		float lead = m_fTail;
+		if (Extended)
+			lead += Math.Clamp(length - 0.64, 0, 0.036);
+		float spacing = (length - lead - m_fTail) / BAYS;
+		if (m_bSupported)
+			GuideClearance(lead, spacing);
+		m_fPitch = (length - lead - m_fTail) / turns;
 		// Wire per turn squared = pitch squared + circumference squared.
 		// Keep a small residual curl right up to the breakaway.
-		float arc = 2.24 / TURNS;
+		float arc = 2.24 / BAYS;
 		float loop = Math.Sqrt(Math.Max(0.000405, arc * arc - m_fPitch * m_fPitch));
 		m_fRadius = loop / Math.PI2;
 		float outer = (m_fRadius + JACKET) / (MAJOR + JACKET);
@@ -141,7 +258,8 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		// The engine culls against the static bind box. Put its long axis
 		// on the diagonal of the entire route, even when the wearer loops
 		// back towards the socket and the endpoint chord becomes short.
-		vector lo, hi;
+		vector lo = m_aLine[0];
+		vector hi = lo;
 		for (int j = 1; j <= m_iLast; j++)
 		{
 			vector q = m_aLine[j];
@@ -157,8 +275,8 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		hi += "0.016 0.016 0.016";
 		vector basis[4], bounds[4];
 		GRAY_LeadOutlet.Face(lo, hi - lo, basis);
-		float scale = Math.Max(1, vector.Distance(lo, hi) / LENGTH);
-		vector origin = (lo + hi - basis[2] * (LENGTH * scale)) * 0.5;
+		float scale = Math.Max(1, vector.Distance(lo, hi) / m_aBind[END]);
+		vector origin = (lo + hi - basis[2] * (m_aBind[END] * scale)) * 0.5;
 		for (int n = 0; n < 3; n++)
 			bounds[n] = basis[n] * scale;
 		bounds[3] = origin;
@@ -171,15 +289,17 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		int k = 1;
 		for (int i = 0; i <= END; i++)
 		{
-			float s = m_fTail + (i - TAIL) * m_fPitch;
+			float s = lead + (i - TAIL) * spacing;
 			if (i < TAIL)
-				s = i * (m_fTail / TAIL);
+				s = i * (lead / TAIL);
 			else if (i > END - TAIL)
 				s = length - (END - i) * (m_fTail / TAIL);
 			while (k < m_iLast && m_aArc[k] < s)
 				k++;
 			float f = (s - m_aArc[k - 1]) / (m_aArc[k] - m_aArc[k - 1]);
 			vector p = vector.Lerp(m_aLine[k - 1], m_aLine[k], f);
+			if (m_bSupported)
+				p += m_aClearance[i];
 			vector axis = vector.Lerp(m_aDir[k - 1], m_aDir[k], f).Normalized();
 			Frame(axis, right, up);
 			vector x = right.InvMultiply3(basis) / scale;

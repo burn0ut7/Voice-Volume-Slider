@@ -21,6 +21,14 @@ class GRAY_LeadOutlet
 	static const ResourceName U229 = "{6CE32104C4844AD6}Assets/Items/Equipment/Radios/RT1523/Plug_U229.xob";
 
 	//------------------------------------------------------------------------------------------------
+	static const ResourceName U329 = "{D01B9818001B494C}Assets/Items/Equipment/Radios/Intercom/Plug_U329.xob";
+
+	static bool Locking(ResourceName plug)
+	{
+		return plug == U229 || plug == U329;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Only the visual object is shared. A display part has no inventory, actions, physics or replication.
 	static IEntity Visual(IEntity parent, VObject mesh, TNodeId bone = -1)
 	{
@@ -70,6 +78,14 @@ class GRAY_LeadOutlet
 
 	[Attribute("0", UIWidgets.EditBox, "Loose length between the two strain reliefs, metres. Zero selects the cable default.")]
 	float Slack;
+
+	//------------------------------------------------------------------------------------------------
+	void Init(IEntity mount)
+	{
+		Socket.Init(mount);
+		if (Cradle)
+			Cradle.Init(mount);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	static GRAY_LeadOutlet Find(IEntity mount, int service, BaseCompartmentSlot seat)
