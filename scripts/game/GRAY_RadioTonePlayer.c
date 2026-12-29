@@ -19,7 +19,7 @@ class GRAY_RadioTonePlayer
 		if (settings.RadioTones != GRAY_RadioToneMode.SLIDER || settings.RadioPercent() == 0)
 			return false;
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(pc.FindComponent(Gray_VoiceSlider));
-		if (!slider || slider.RadioLevel(dial) == 0)
+		if (!slider || slider.GRAY_ListeningLevel(dial) == 0)
 			return false;
 		return slider.GRAY_PlayTransmissionTone(dial, begin) != AudioHandle.Invalid;
 	}

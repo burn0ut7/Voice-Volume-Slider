@@ -59,6 +59,10 @@ class GRAY_RackPTT
 		{
 			if (!crew || crew == user)
 				continue;
+			// A seat has its own drop. Only the field desk and exterior
+			// sockets compete for the same physical connection.
+			if (crew.GRAY_SeatedAtRack())
+				continue;
 			if (Headset(crew))
 				return false;
 			if (!handset && (crew.GRAY_RackUntil(this, m_iSlot) > now || crew.GRAY_OnRackCable(crew.GetControlledEntity())))
@@ -101,7 +105,18 @@ class GRAY_RackPTT
 				break;
 			}
 		}
-		SCR_PlayerController presenter = patched;
+		SCR_PlayerController phone;
+		foreach (SCR_PlayerController operatorPC : m_Users)
+		{
+			if (operatorPC && operatorPC.GRAY_HasRackHandset())
+			{
+				phone = operatorPC;
+				break;
+			}
+		}
+		SCR_PlayerController presenter = phone;
+		if (!presenter)
+			presenter = patched;
 		if (!presenter)
 			presenter = first;
 		if (!presenter && !m_Users.IsEmpty())
@@ -129,12 +144,14 @@ class GRAY_RackPTT
 			if (!endpoint)
 				continue;
 			int pose = GRAY_EHandsetPose.HIDDEN;
-			if (other == patched)
+			if (other == phone && !m_iSlot)
+				pose = GRAY_EHandsetPose.HELD;
+			else if (other == patched && other == presenter)
 				pose = GRAY_EHandsetPose.HEADSET;
 			else if (other == presenter)
 			{
 				pose = GRAY_EHandsetPose.HOOK;
-				if (other == first || (!endpoint.Outlet().IsEmpty() && !m_iSlot))
+				if (!other.GRAY_SeatedAtRack() && !m_iSlot && !endpoint.Outlet().IsEmpty())
 					pose = GRAY_EHandsetPose.HELD;
 			}
 			endpoint.PresentHandset(pose);
@@ -153,7 +170,7 @@ class GRAY_RackPTT
 		if (!terminal)
 			return true;
 		GRAY_RackUnit unit = terminal.RackUnit();
-		if (!terminal.m_bRack || terminal.Crew() != pc || !unit || !unit.RackPTT)
+		if (!terminal.m_bRack || terminal.Crew() != pc || !unit || !unit.RackPTT || !terminal.Routes(dial, true) || !terminal.Controls(unit))
 			return false;
 		return !unit.RackPTT.Keyed(now) || pc.GRAY_RackUntil(unit.RackPTT, terminal.Slot()) > now;
 	}

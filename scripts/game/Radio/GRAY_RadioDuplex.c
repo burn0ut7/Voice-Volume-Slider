@@ -116,6 +116,7 @@ class GRAY_Incoming
 	float Until;
 	ref GRAY_Incoming Next;
 	GRAY_FieldLink Link;
+	GRAY_VehicleEndpoint Terminal;
 
 	//------------------------------------------------------------------------------------------------
 	bool Packet(BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS)
@@ -129,6 +130,8 @@ class GRAY_Incoming
 		}
 		int frequency = dial.GetFrequency();
 		bool changed = item.Dial != dial || item.KHz != frequency || now >= item.Until - grace + GRAY_RadioField.RELEASE_MS;
+		if (changed)
+			item.Terminal = GRAY_VehicleEndpoint.From(dial);
 		item.Dial = dial;
 		item.KHz = frequency;
 		item.Until = now + grace;
@@ -150,7 +153,7 @@ class GRAY_Incoming
 			if (rx && now < item.Until && item.KHz == rx.GetFrequency())
 			{
 				live = true;
-				if (!policy || !policy.BlocksDial(rx))
+				if ((!item.Terminal || (item.Terminal.Routes(rx) && item.Terminal.Master())) && (!policy || !policy.BlocksDial(rx)))
 				{
 					blocked = false;
 					if (!field || !field.Collision)

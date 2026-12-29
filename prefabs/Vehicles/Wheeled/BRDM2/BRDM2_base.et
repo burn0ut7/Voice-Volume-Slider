@@ -12,6 +12,39 @@ Vehicle {
    RackMountCm 153
    RackRightCm 105
    RackForwardCm 99
+   ExternalIntercom 1
+   CableLength 2.5
+  }
+  ActionsManagerComponent "{C97BE5489221AE18}" {
+   additionalActions {
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC2}" {
+     ParentContextList {
+      "hatch_driver" "hatch_commander"
+     }
+     UIInfo UIInfo "{AC3024E65C3A81C2}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
+     ParentContextList {
+      "hatch_driver_int" "hatch_commander_int" "passenger" "turret_01"
+     }
+     m_bRack 1
+     m_bCabin 1
+     UIInfo UIInfo "{AC3024E65C3A81C3}" {
+      Name "#VVS-TakeRackPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC4}" {
+     ParentContextList {
+      "hatch_driver_int" "hatch_commander_int" "passenger" "turret_01"
+     }
+     m_bCabin 1
+     UIInfo UIInfo "{AC3024E65C3A81C4}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+   }
   }
  }
 }

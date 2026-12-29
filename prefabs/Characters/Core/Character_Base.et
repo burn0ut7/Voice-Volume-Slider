@@ -20,6 +20,30 @@ SCR_ChimeraCharacter {
         "GRAY_SPEAKER_RECEIVER"
        }
       }
+      GRAY_RackReturnSlot GRAY_RackPrimaryA {
+       Enabled 0
+       AllowedItemTypes {
+        "GRAY_SPEAKER_RECEIVER"
+       }
+      }
+      GRAY_RackReturnSlot GRAY_RackPrimaryB {
+       Enabled 0
+       AllowedItemTypes {
+        "GRAY_SPEAKER_RECEIVER"
+       }
+      }
+      GRAY_RackReturnSlot GRAY_RackAuxA {
+       Enabled 0
+       AllowedItemTypes {
+        "GRAY_SPEAKER_RECEIVER"
+       }
+      }
+      GRAY_RackReturnSlot GRAY_RackAuxB {
+       Enabled 0
+       AllowedItemTypes {
+        "GRAY_SPEAKER_RECEIVER"
+       }
+      }
      }
     }
    }

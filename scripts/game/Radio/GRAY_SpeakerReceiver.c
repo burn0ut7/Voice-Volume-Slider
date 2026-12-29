@@ -21,7 +21,9 @@ class GRAY_SpeakerStorageComponent : SCR_EquipmentStorageComponent
 
 	override bool CanStoreResource(ResourceName resourceName, int slotID)
 	{
-		return resourceName == SCR_PlayerController.GRAY_LISTENER && slotID <= 1;
+		if (resourceName != SCR_PlayerController.GRAY_LISTENER)
+			return false;
+		return slotID <= 1 || (slotID < GetSlotsCount() && GRAY_RackReturnSlot.Cast(GetSlot(slotID)));
 	}
 
 	override bool CanRemoveItem(IEntity item) { return false; }
@@ -111,6 +113,37 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Path zero is the wired circuit. Paths 1..4 belong to the two installed
+	//! sets. Look up the named slots so other private listeners can coexist.
+	void PrepareCrew(int path)
+	{
+		if (Replication.IsServer())
+			m_iProfile = HEADSET | (path << 2);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool FindCrewSlot()
+	{
+		int path = m_iProfile >> 2;
+		if (!path)
+			return true;
+		if (!m_Storage)
+			return false;
+		for (int i = 0; i < m_Storage.GetSlotsCount(); i++)
+		{
+			if (!GRAY_RackReturnSlot.Cast(m_Storage.GetSlot(i)))
+				continue;
+			path--;
+			if (path == 0)
+			{
+				m_iProfile |= i << 8;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Authority only. Let inventory establish the native voice route.
 	bool Equip(IEntity body, RplComponent node, RplComponent controller, BaseRadioComponent headset = null)
 	{
@@ -122,7 +155,8 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(body.FindComponent(InventoryStorageManagerComponent));
 		if (headset)
 		{
-			m_iProfile = HEADSET;
+			if (Kind() != HEADSET || !FindCrewSlot())
+				return false;
 			m_Item = DeviceId(headset.GetOwner());
 			if (m_Item == RplId.Invalid())
 				return false;
@@ -142,9 +176,12 @@ class GRAY_SpeakerReceiver : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	int Slot()
 	{
-		if (Kind() == HEADSET)
+		if (Kind() != HEADSET)
+			return 0;
+		int target = m_iProfile >> 8;
+		if (target < 1)
 			return 1;
-		return 0;
+		return target;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -155,13 +192,26 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		if (Kind() != HEADSET || !BelongsTo(body))
 			return null;
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
-		if (!mic || !mic.GRAY_OnIntercom() || mic.GRAY_IsSpectator())
+		if (!mic || mic.GRAY_IsSpectator())
 			return null;
-		BaseRadioComponent radio = mic.GRAY_ResolveVehicleRadio(false, body);
+		int path = (m_iProfile >> 2) & 63;
+		int slot, channel;
+		if (path)
+		{
+			slot = (path - 1) / 2;
+			channel = (path - 1) % 2;
+		}
+		else if (!mic.GRAY_OnIntercom())
+			return null;
+		BaseRadioComponent radio = mic.GRAY_ResolveVehicleRadio(path > 0, body, slot);
 		if (!radio || !radio.IsPowered() || DeviceId(radio.GetOwner()) != m_Item)
 			return null;
-		BaseTransceiver line = radio.GetTransceiver(0);
-		if (!line || line.IsMuted() || line.GetFrequency() != frequency)
+		if (channel >= radio.TransceiversCount())
+			return null;
+		BaseTransceiver line = radio.GetTransceiver(channel);
+		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(line);
+		if (!line || line.IsMuted() || !terminal || !terminal.Connected(channel) || !terminal.Master()
+			|| terminal.ListenLine(line.GetFrequency()) != frequency)
 			return null;
 		return line;
 	}

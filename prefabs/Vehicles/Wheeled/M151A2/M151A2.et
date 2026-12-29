@@ -8,6 +8,31 @@ Vehicle {
    }
    RackRadio "{6B65BB97780AC111}Prefabs/Radio_VoiceUSSet.et"
    RackInstallation 1
+   ExternalRack 1
+   CableLength 2.5
+  }
+  ActionsManagerComponent "{C97BE5489221AE18}" {
+   additionalActions {
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC2}" {
+     ParentContextList {
+      "door_l01" "door_r01"
+     }
+     m_bRack 1
+     UIInfo UIInfo "{AC3024E65C3A81C2}" {
+      Name "#VVS-TakeRackPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
+     ParentContextList {
+      "door_l01_int" "door_r01_int" "handbrake"
+     }
+     m_bRack 1
+     m_bCabin 1
+     UIInfo UIInfo "{AC3024E65C3A81C3}" {
+      Name "#VVS-TakeRackPhone"
+     }
+    }
+   }
   }
  }
 }

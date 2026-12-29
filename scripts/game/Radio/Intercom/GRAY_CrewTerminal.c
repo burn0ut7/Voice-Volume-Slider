@@ -1,0 +1,158 @@
+//! Settings persist with a real compartment. A jack, a key press and the
+//! spring-loaded override belong to the current operator, never the next one.
+modded class GRAY_VehicleStation
+{
+	protected ref map<BaseCompartmentSlot, int> m_mBoxes;
+	protected GRAY_VehicleEndpoint m_Priority;
+	protected float m_fPriorityEnd;
+
+	//------------------------------------------------------------------------------------------------
+	int Settings(BaseCompartmentSlot seat)
+	{
+		int settings;
+		if (seat && m_mBoxes && m_mBoxes.Find(seat, settings))
+			return settings;
+		return GRAY_CrewBox.Defaults(CrewBox);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Remember(BaseCompartmentSlot seat, int settings)
+	{
+		if (!seat || !Replication.IsServer())
+			return;
+		if (!m_mBoxes)
+			m_mBoxes = new map<BaseCompartmentSlot, int>();
+		settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.JACK, 0);
+		if (GRAY_CrewBox.Value(settings, GRAY_ECrewControl.MODE) == GRAY_EIntercomMode.OVERRIDE)
+			settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.MODE, GRAY_EIntercomMode.VOX);
+		m_mBoxes.Set(seat, settings);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool OverrideWire(GRAY_VehicleEndpoint panel)
+	{
+		if (!panel || !Replication.IsServer() || (Priority() && panel != m_Priority))
+			return false;
+		m_Priority = panel;
+		// A release missed during camera or input changes cannot lock the circuit.
+		m_fPriorityEnd = GetGame().GetWorld().GetWorldTime() + 15000;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void DropPriority(GRAY_VehicleEndpoint panel)
+	{
+		if (panel && panel == m_Priority)
+		{
+			m_Priority = null;
+			panel.ReleasePriority();
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_VehicleEndpoint Priority()
+	{
+		if (m_Priority && GetGame().GetWorld().GetWorldTime() >= m_fPriorityEnd)
+			DropPriority(m_Priority);
+		return m_Priority;
+	}
+}
+
+modded class GRAY_VehicleEndpoint
+{
+	[RplProp(onRplName: "CrewChanged")]
+	protected int m_iCrewSettings;
+
+	// Bits 0..7 are the connected receive dials, 8..15 are transmit dials.
+	// Bits 16..20 hold the master gain. Only the seat authority writes this.
+	[RplProp(onRplName: "CrewChanged")]
+	protected int m_iCrewRoute;
+
+	// An override changes only the private return. The occupant's dial never retunes.
+	[RplProp(onRplName: "CrewChanged")]
+	protected int m_iPriorityLine;
+
+	//------------------------------------------------------------------------------------------------
+	int CrewSettings()
+	{
+		return m_iCrewSettings;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetCrewSettings(int settings)
+	{
+		if (!Replication.IsServer() || m_bRack || m_iCrewSettings == settings)
+			return;
+		m_iCrewSettings = settings;
+		Replication.BumpMe();
+		CrewChanged();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ReleasePriority()
+	{
+		if (GRAY_CrewBox.Value(m_iCrewSettings, GRAY_ECrewControl.MODE) == GRAY_EIntercomMode.OVERRIDE)
+			SetCrewSettings(GRAY_CrewBox.Set(m_iCrewSettings, GRAY_ECrewControl.MODE, GRAY_EIntercomMode.VOX));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetCrewRoute(int paths, int master, int priority = 0)
+	{
+		int route = paths | (master << 16);
+		if (!Replication.IsServer() || (m_iCrewRoute == route && m_iPriorityLine == priority))
+			return;
+		m_iCrewRoute = route;
+		m_iPriorityLine = priority;
+		Replication.BumpMe();
+		CrewChanged();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int ListenLine(int original)
+	{
+		if (m_iPriorityLine)
+			return m_iPriorityLine;
+		return original;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Master()
+	{
+		return (m_iCrewRoute >> 16) & 31;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Connected(int index, bool transmit = false)
+	{
+		if (index < 0 || index >= 8)
+			return false;
+		if (transmit)
+			index += 8;
+		return (m_iCrewRoute & (1 << index)) != 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Routes(BaseTransceiver dial, bool transmit = false)
+	{
+		return Connected(DialIndex(dial), transmit);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Revoke a held key immediately if a knob, plug or another operator takes the path away.
+	protected void CrewChanged()
+	{
+		IEntity item = GetOwner();
+		if (!item || !item.GetParent())
+			return;
+		SCR_VoNComponent wearer = GRAY_AudioLead.Wearer(item.GetParent());
+		if (wearer && wearer.GRAY_NearbyDials)
+			wearer.GRAY_NearbyDials.RecheckCrew();
+
+		PlayerController pc = GetGame().GetPlayerController();
+		if (!pc || item.GetParent() != pc.GetControlledEntity())
+			return;
+		SCR_VONController control = SCR_VONController.Cast(pc.FindComponent(SCR_VONController));
+		if (control)
+			control.GRAY_StationChanged(this);
+	}
+}

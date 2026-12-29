@@ -107,19 +107,62 @@ modded class SCR_VONController
 				continue;
 			BaseTransceiver tx = candidate.GetTransceiver();
 			GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
-			if (endpoint && !endpoint.m_bRack && !m_VONComp.GRAY_ButtonMissing(tx) && endpoint.Allowed(GetGame().GetPlayerController().GetControlledEntity()))
+			if (endpoint && !endpoint.m_bRack && endpoint.Routes(tx, true) && !m_VONComp.GRAY_ButtonMissing(tx) && endpoint.Allowed(GetGame().GetPlayerController().GetControlledEntity()))
 				return tx;
 		}
 		return null;
 	}
 
-	// Intercom is momentary. Ignore the native double-tap latch only while
-	// connected and track which key actually owns capture across overlaps.
+	// A borrowed phone and single-switch boxes use momentary speech.
+	// LIVE allows the player's explicit native double tap. A selector never
+	// starts capture, including when a new occupant inherits a box set to LIVE.
+	protected int GRAY_TalkMode()
+	{
+		if (m_VONComp && m_VONComp.GRAY_OnIntercom())
+		{
+			IEntity body = GetGame().GetPlayerController().GetControlledEntity();
+			GRAY_VehicleEndpoint panel = GRAY_CrewBox.Panel(body);
+			if (panel && panel.Handset() != GRAY_EHandsetPose.HELD)
+				return GRAY_CrewBox.Value(panel.CrewSettings(), GRAY_ECrewControl.MODE);
+		}
+		return GRAY_EIntercomMode.VOX;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_StationChanged(GRAY_VehicleEndpoint panel)
+	{
+		if (!panel || !m_VONComp || (!m_bIsActive && !m_bIsToggledDirect))
+			return;
+		BaseTransceiver tx = m_VONComp.GetTransmitRadio();
+		bool ownKey = tx && GRAY_VehicleEndpoint.From(tx) == panel && m_VONComp.GetCommMethod() == ECommMethod.SQUAD_RADIO;
+		bool canHold = panel.Connected(0, true) && GRAY_TalkMode() == GRAY_EIntercomMode.LIVE;
+		if (!panel.m_bRack && m_bIsToggledDirect && m_VONComp.GRAY_OnIntercom() && !canHold)
+		{
+			m_bIsToggledDirect = false;
+			m_fToggleOffDelay = 0;
+			m_OnVONActiveToggled.Invoke(false, false);
+			if (m_eVONType == EVONTransmitType.DIRECT)
+			{
+				GRAY_ReleaseSpeech();
+				return;
+			}
+		}
+		if (!ownKey)
+			return;
+		if (panel.Routes(tx, true) && (panel.m_bRack || m_eVONType != EVONTransmitType.DIRECT || GRAY_TalkMode() != GRAY_EIntercomMode.PTT))
+			return;
+		if (panel.m_bRack)
+			GRAY_RackTaken(tx.GetRadio(), null);
+		else
+			GRAY_ReleaseSpeech();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override protected void ActionVONProximityToggle(float value, EActionTrigger reason = EActionTrigger.UP)
 	{
 		if (m_GRAYShortcut || GRAY_SpeechBlocked())
 			return;
-		if (!m_VONComp || !m_VONComp.GRAY_OnIntercom())
+		if (!m_VONComp || !m_VONComp.GRAY_OnIntercom() || (!m_GRAYRadioHeld && GRAY_TalkMode() == GRAY_EIntercomMode.LIVE && GRAY_IntercomTx()))
 			super.ActionVONProximityToggle(value, reason);
 	}
 
@@ -134,7 +177,7 @@ modded class SCR_VONController
 				return;
 			if (!m_GRAYDirectHeld)
 			{
-				if (m_eVONType == EVONTransmitType.DIRECT)
+				if (m_eVONType == EVONTransmitType.DIRECT && !m_bIsToggledDirect)
 					DeactivateVON();
 				return;
 			}
@@ -174,7 +217,7 @@ modded class SCR_VONController
 			return;
 		m_GRAYRadioHeld = false;
 		DeactivateVON();
-		if (GRAY_DirectStillHeld()
+		if (GRAY_DirectStillHeld() && !m_bIsToggledDirect
 			&& !m_bIsDisabled && !m_bIsPauseDisabled)
 			super.ActionVONProximity(1, EActionTrigger.DOWN);
 	}
@@ -231,7 +274,7 @@ modded class SCR_VONController
 		if (endpoint)
 		{
 			SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-			if (!pc || !endpoint.Allowed(pc.GetControlledEntity()))
+			if (!pc || !endpoint.Routes(tx, true) || !endpoint.Allowed(pc.GetControlledEntity()))
 				return false;
 			return !endpoint.m_bRack || pc.GRAY_KeyedRack(endpoint.Slot()) != tx.GetRadio();
 		}
@@ -451,7 +494,7 @@ modded class SCR_VONController
 			m_VONComp.SetTransmitRadio(m_GRAYShortcut.GetTransceiver());
 			return;
 		}
-		if (entry == m_DirectSpeechEntry && m_VONComp && m_VONComp.GRAY_OnIntercom())
+		if (entry == m_DirectSpeechEntry && m_VONComp && m_VONComp.GRAY_OnIntercom() && GRAY_TalkMode() != GRAY_EIntercomMode.PTT)
 		{
 			// Seat state and the usable headset can arrive on different frames.
 			// Never swallow proximity PTT or select a null radio during that gap.

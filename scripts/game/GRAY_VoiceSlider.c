@@ -19,7 +19,21 @@ class GRAY_TransceiverMix
 
 	bool Active(float now)
 	{
-		return Dial && Until > now && Frequency == Dial.GetFrequency();
+		return Dial && Until > now && Frequency == Dial.GetFrequency() && (!Endpoint || Endpoint.Routes(Dial));
+	}
+
+	// The crew master trims the private return after the per-dial level.
+	// A speaker's level remains a property of its physical amplifier.
+	int ListeningLevel(bool useLevel)
+	{
+		int level = NORMAL_LEVEL;
+		if (useLevel)
+			level = Level;
+		if (!Endpoint)
+			return level;
+		if (!Endpoint.Routes(Dial))
+			return 0;
+		return Math.ClampInt(Math.Round(level * Endpoint.Master() * 0.1), 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
 	}
 
 	// One small history per physical dial, only updated for spectator speech.
@@ -781,6 +795,11 @@ class Gray_VoiceSlider : ScriptComponent
 		return DialMix(dial).Level;
 	}
 
+	int GRAY_ListeningLevel(notnull BaseTransceiver dial)
+	{
+		return DialMix(dial).ListeningLevel(GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME));
+	}
+
 	// Only wired intercom follows local volume after switch-on.
 	// Portable and rack controls are stored on the equipment.
 	void GRAY_SpeakerState(notnull BaseTransceiver dial, bool enabled, int sent)
@@ -884,7 +903,7 @@ class Gray_VoiceSlider : ScriptComponent
 
 	protected float GRAY_FeedbackGain(BaseTransceiver dial)
 	{
-		return RadioLevel(dial) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01;
+		return GRAY_ListeningLevel(dial) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01;
 	}
 
 	AudioHandle GRAY_PlayTransmissionTone(BaseTransceiver dial, bool begin)
@@ -1205,10 +1224,8 @@ class Gray_VoiceSlider : ScriptComponent
 				if (source && !source.Spectator && !route.External && route.Active(now)
 					&& !(m_StandbySpeaker && m_StandbySpeaker.Speaker && m_StandbySpeaker.Speaker.Replaces(selected, route.Frequency)))
 				{
-					int dialLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
+					int dialLevel = route.ListeningLevel(useLevel);
 					GRAY_EarRouting dialEar = GRAY_EarRouting.CENTER;
-					if (useLevel)
-						dialLevel = route.Level;
 					if (useEar)
 						dialEar = route.Ear;
 					headset = GRAY_SpeakerGain.HeadsetCode(dialLevel, dialEar);
@@ -1272,12 +1289,12 @@ class Gray_VoiceSlider : ScriptComponent
 				m_LastSharedDial = mix;
 			if (!haveActive)
 			{
-				level = mix.Level;
+				level = mix.ListeningLevel(useLevel);
 				ear = mix.Ear;
 			}
 			else
 			{
-				level = Math.Min(level, mix.Level);
+				level = Math.Min(level, mix.ListeningLevel(useLevel));
 				if (ear != mix.Ear)
 					ear = GRAY_EarRouting.CENTER;
 			}
@@ -1303,7 +1320,7 @@ class Gray_VoiceSlider : ScriptComponent
 				idle = m_LastSharedDial;
 			if (idle && idle.Dial && !idle.External && (!observing || idle.Frequency == idle.Dial.GetFrequency()))
 			{
-				level = idle.Level;
+				level = idle.ListeningLevel(useLevel);
 				ear = idle.Ear;
 			}
 		}
@@ -1312,8 +1329,6 @@ class Gray_VoiceSlider : ScriptComponent
 		if (unresolved && !m_Duplex.Unresolved)
 			m_Duplex.Mixed++;
 		m_Duplex.Unresolved = unresolved;
-		if (!useLevel)
-			level = 10;
 		if (!useEar)
 			ear = GRAY_EarRouting.CENTER;
 		GRAY_ListenerSettings settings = GRAY_ListenerSettings.Get();

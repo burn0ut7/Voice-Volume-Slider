@@ -1,6 +1,11 @@
 StringTable {
  ItemClassName "CustomStringTableItem"
  Items {
+  CustomStringTableItem "{69EB63C08E074010}" { Id "VVS-TakeCrewPhone" Target_en_us "Grab intercom handset" }
+  CustomStringTableItem "{69EB63C08E074011}" { Id "VVS-TakeRackPhone" Target_en_us "Grab rack handset" }
+  CustomStringTableItem "{69EB63C08E074012}" { Id "VVS-ReturnPhone" Target_en_us "Return handset" }
+  CustomStringTableItem "{69EB63C08E074013}" { Id "VVS-PhoneBusy" Target_en_us "Handset in use" }
+  CustomStringTableItem "{69EB63C08E074014}" { Id "VVS-FreeHand" Target_en_us "Free your hands first" }
   CustomStringTableItem "{74E8ECD46CA31006}" { Id "VVS-FieldHeadset" Target_en_us "Field headset" }
   CustomStringTableItem "{74E8ECD46CA31007}" { Id "VVS-CrewHeadset" Target_en_us "Crew headset" }
   CustomStringTableItem "{74E8ECD46CA3100A}" { Id "VVS-AudioJack" Target_en_us "Audio jack" }

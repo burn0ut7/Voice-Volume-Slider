@@ -1,0 +1,208 @@
+//! Clients identify the specific issued station. A delayed click cannot turn
+//! a different box after respawn, a seat switch or another vehicle entry.
+modded class SCR_PlayerController
+{
+	protected ref GRAY_RelayBudget m_GRAYKnobBudget;
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_RequestCrewControl(IEntity body, GRAY_VehicleEndpoint panel, int control, int value)
+	{
+		if (!body || !panel || this != GetGame().GetPlayerController() || body != GetControlledEntity())
+			return false;
+		RplId user = GRAY_SpeakerReceiver.DeviceId(body);
+		RplId box = GRAY_SpeakerReceiver.DeviceId(panel.GetOwner());
+		if (!user.IsValid() || !box.IsValid())
+			return false;
+		if (Replication.IsServer())
+			RpcAsk_GRAYCrewControl(user, box, control, value);
+		else
+			Rpc(RpcAsk_GRAYCrewControl, user, box, control, value);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected GRAY_VehicleEndpoint GRAY_CurrentBox(IEntity body, int control, int value)
+	{
+		if (!Replication.IsServer() || !m_GRAYStation || !m_GRAYHeadset || !m_GRAYSeat || m_GRAYOutside || !body
+			|| GetControlledEntity() != body || m_GRAYSeat.GetOccupant() != body || !m_GRAYStation.AllowsIntercom()
+			|| m_GRAYStation.Wrecked() || GRAY_SpectatorVoice.Active(body))
+			return null;
+		ChimeraCharacter operatorBody = ChimeraCharacter.Cast(body);
+		if (!operatorBody || !operatorBody.GetCharacterController() || operatorBody.GetCharacterController().GetLifeState() != ECharacterLifeState.ALIVE)
+			return null;
+		bool cargo;
+		if (GRAY_VehicleStation.Find(body, cargo) != m_GRAYStation || (cargo && !m_GRAYStation.PassengerIntercom)
+			|| !GRAY_CrewBox.Valid(m_GRAYStation.CrewBox, control, value))
+			return null;
+		GRAY_VehicleEndpoint panel = GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0));
+		if (!panel || !panel.Attached(body))
+			return null;
+		return panel;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GRAY_CrewJack(IEntity body, int value)
+	{
+		GRAY_VehicleEndpoint panel = GRAY_CurrentBox(body, GRAY_ECrewControl.JACK, value);
+		if (!panel)
+			return false;
+		panel.SetCrewSettings(GRAY_CrewBox.Set(panel.CrewSettings(), GRAY_ECrewControl.JACK, value));
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_GRAYCrewControl(RplId user, RplId box, int control, int value)
+	{
+		if (!Replication.IsServer() || !user.IsValid() || !box.IsValid() || control == GRAY_ECrewControl.JACK)
+			return;
+		IEntity body = GetControlledEntity();
+		if (user != GRAY_SpeakerReceiver.DeviceId(body) || !m_GRAYHeadset || box != GRAY_SpeakerReceiver.DeviceId(m_GRAYHeadset.GetOwner()))
+			return;
+
+		GRAY_VehicleEndpoint panel = GRAY_CurrentBox(body, control, value);
+		if (!panel)
+			return;
+		bool release = control == GRAY_ECrewControl.MODE && value == GRAY_EIntercomMode.VOX && m_GRAYStation.Priority() == panel;
+		if (!m_GRAYKnobBudget)
+			m_GRAYKnobBudget = new GRAY_RelayBudget();
+		if (!release && !m_GRAYKnobBudget.Admit(GetGame().GetWorld().GetWorldTime(), 1, false, 40, 40))
+			return;
+
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
+		if (control == GRAY_ECrewControl.MODE)
+		{
+			if (value == GRAY_EIntercomMode.OVERRIDE)
+			{
+				if (!mic || !mic.GRAY_OnIntercom() || !mic.GRAY_PluggedInto(m_GRAYHeadset) || !m_GRAYStation.HasSupply()
+					|| mic.GRAY_ButtonMissing(m_GRAYHeadset.GetTransceiver(0)) || !m_GRAYStation.OverrideWire(panel))
+					return;
+			}
+			else
+				m_GRAYStation.DropPriority(panel);
+		}
+
+		int settings = GRAY_CrewBox.Set(panel.CrewSettings(), control, value);
+		panel.SetCrewSettings(settings);
+		m_GRAYStation.Remember(m_GRAYSeat, settings);
+		GRAY_CheckStation();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One patch on entry. Ordinary maintenance must never reconnect a removed lead.
+	protected void GRAY_AutoConnect(SCR_VoNComponent mic, bool cargo, bool intercom)
+	{
+		if (!m_bGRAYAutoConnect || !mic || cargo || m_GRAYOutside)
+			return;
+		BaseRadioComponent target = m_GRAYRack;
+		if (intercom)
+			target = m_GRAYHeadset;
+		if (!target)
+			return;
+		m_bGRAYAutoConnect = false;
+		int fit = mic.GRAY_Headgear();
+		if (!fit)
+			fit = GRAY_EHeadset.CREW;
+		mic.GRAY_SetAudioLead(target, fit);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The circuit is common to all seats. The selector, volume and jack are personal.
+	protected void GRAY_CrewRoutes(IEntity body, SCR_VoNComponent mic, bool supplied)
+	{
+		bool handset = m_iGRAYHand == GRAY_ECabinPhone.INTERCOM;
+		bool patched = m_GRAYHeadset && mic.GRAY_PluggedInto(m_GRAYHeadset);
+		bool onWire = supplied && m_GRAYHeadset && m_GRAYHeadset.IsPowered() && (patched || handset);
+		mic.GRAY_SetIntercom(onWire);
+
+		int model;
+		int settings = GRAY_CrewBox.Defaults(0);
+		if (m_GRAYHeadset)
+		{
+			GRAY_VehicleEndpoint panel = GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0));
+			if (panel)
+			{
+				if (patched && !m_GRAYOutside)
+				{
+					settings = panel.CrewSettings();
+					model = m_GRAYStation.CrewBox;
+				}
+				GRAY_WireRoute(panel, onWire, handset, model, settings, mic.GRAY_ButtonMissing(m_GRAYHeadset.GetTransceiver(0)));
+			}
+		}
+
+		bool rackPatch = supplied && mic.GRAY_PluggedInto(m_GRAYRack);
+		bool desk = m_GRAYOutside && m_GRAYExternalRack && !Vehicle.Cast(m_GRAYStation.GetOwner());
+		bool rackPhone = supplied && (m_iGRAYHand == GRAY_ECabinPhone.RACK || (desk && !rackPatch));
+		// Command-truck handsets and their common jack reach both independent sets.
+		bool bus = onWire && patched && !m_GRAYOutside;
+		bool common = supplied && !m_GRAYHeadset && !m_GRAYStation.SecondRackRadio.IsEmpty() && (rackPatch || mic.GRAY_PluggedInto(m_GRAYAuxRack));
+		bool listenOnly = (mic.GRAY_Headgear() & GRAY_AudioLead.LISTEN_ONLY) != 0;
+		GRAY_RackRoute(m_GRAYRack, 0, bus, common || rackPatch, rackPhone, listenOnly, model, settings);
+		if (m_GRAYAuxRack)
+		{
+			int offset = 1;
+			if (m_GRAYRack)
+				offset = m_GRAYRack.TransceiversCount();
+			bool other = supplied && mic.GRAY_PluggedInto(m_GRAYAuxRack);
+			GRAY_RackRoute(m_GRAYAuxRack, offset, bus, common || other, rackPhone, listenOnly, model, settings);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_WireRoute(GRAY_VehicleEndpoint panel, bool onWire, bool handset, int model, int settings, bool listenOnly)
+	{
+		int pose = GRAY_EHandsetPose.HIDDEN;
+		if (handset)
+			pose = GRAY_EHandsetPose.HELD;
+		panel.PresentHandset(pose);
+		if (!onWire)
+			m_GRAYStation.DropPriority(panel);
+		int paths;
+		int priority;
+		if (onWire)
+		{
+			paths = 1;
+			bool commander = m_GRAYSeat && m_GRAYSeat.GetCompartmentName() == m_GRAYStation.CommanderSeat;
+			GRAY_VehicleEndpoint source = m_GRAYStation.Priority();
+			if (source && source != panel)
+			{
+				BaseRadioComponent radio = BaseRadioComponent.Cast(source.GetOwner().FindComponent(BaseRadioComponent));
+				if (radio && radio.IsPowered())
+					priority = radio.GetTransceiver(0).GetFrequency();
+			}
+			else if (!listenOnly && GRAY_CrewBox.Wire(model, settings, commander))
+				paths |= 1 << 8;
+		}
+		panel.SetCrewRoute(paths, GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME), priority);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_RackRoute(BaseRadioComponent radio, int offset, bool bus, bool patch, bool phone, bool listenOnly, int model, int settings)
+	{
+		if (!radio)
+			return;
+		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(radio.GetTransceiver(0));
+		if (!terminal)
+			return;
+		int master = GRAY_CrewBox.NORMAL;
+		int paths;
+		if (bus && !phone && !patch)
+			master = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME);
+		if (radio.IsPowered() && (bus || patch || phone))
+		{
+			int count = Math.Min(radio.TransceiversCount(), 8);
+			for (int i = 0; i < count; i++)
+			{
+				int line = offset + i + 1;
+				if (patch || phone || GRAY_CrewBox.Radio(model, settings, line, false))
+					paths |= 1 << i;
+				if (phone || (!listenOnly && (patch || GRAY_CrewBox.Radio(model, settings, line, true))))
+					paths |= 1 << (8 + i);
+			}
+		}
+		terminal.SetCrewRoute(paths, master);
+		if (m_GRAYMonitorTx && m_GRAYMonitorTx.GetRadio() == radio && !terminal.Routes(m_GRAYMonitorTx, true))
+			GRAY_ReleaseRackKey(radio);
+	}
+}

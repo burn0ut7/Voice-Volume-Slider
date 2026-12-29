@@ -64,6 +64,10 @@ modded class Gray_VoiceSlider
 		if (GRAY_DialInhibited(receiver) || !radio || !radio.IsPowered() || receiver.IsMuted() || receiver.GetFrequency() != frequency)
 			return false;
 
+		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(receiver);
+		if (terminal && !GRAY_ListeningLevel(receiver))
+			return false;
+
 		// Overheard audio should not disclose the caller's name, faction or frequency.
 		if (GRAY_SpeakerReceiver.From(receiver))
 			return false;
@@ -86,7 +90,7 @@ modded class Gray_VoiceSlider
 		bool privateRoute = source && source.HasMarker() && !source.Spectator && radio.GetEncryptionKey() != GRAY_SpectatorVoice.KEY;
 		foreach (GRAY_TransceiverMix dial : m_Dials)
 		{
-			if (dial.Level > 0)
+			if (dial.ListeningLevel(true) > 0)
 				continue;
 			if (dial.Dial == receiver)
 				return false;

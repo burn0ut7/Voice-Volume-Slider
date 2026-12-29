@@ -192,6 +192,19 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 		if (id <= 0 || id == Sender || Delivered.Contains(id))
 			return;
 
+		// The inventory return and its control panel describe the same receiver.
+		// A disconnected passenger's panel must never consume a public delivery.
+		GRAY_SpeakerReceiver bridge = GRAY_SpeakerReceiver.From(receiver);
+		if (bridge && bridge.Kind() == GRAY_SpeakerReceiver.HEADSET)
+		{
+			receiver = bridge.Headset(root, freq);
+			if (!receiver)
+				return;
+		}
+		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(receiver);
+		if (terminal && (!terminal.Routes(receiver) || !terminal.Master()))
+			return;
+
 		SCR_PlayerController pc = SCR_PlayerController.Cast(pm.GetPlayerController(id));
 		if (!pc)
 			return;
@@ -419,7 +432,7 @@ modded class SCR_PlayerController
 
 		BaseTransceiver tx = radio.GetTransceiver(index);
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
-		if (endpoint && (!endpoint.m_bRack || !endpoint.Allowed(GetControlledEntity())))
+		if (endpoint && (!endpoint.m_bRack || !endpoint.Routes(tx, true) || !endpoint.Allowed(GetControlledEntity())))
 			return;
 		if (!tx || GRAY_SpeakerReceiver.From(tx))
 			return;
@@ -556,7 +569,7 @@ modded class SCR_PlayerController
 			return 1;
 		if (slider.GRAY_DialInhibited(channel))
 			return 0;
-		return slider.RadioLevel(channel) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01 * slider.PlayerPercent(sender) * 0.01;
+		return slider.GRAY_ListeningLevel(channel) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01 * slider.PlayerPercent(sender) * 0.01;
 	}
 
 	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
@@ -691,13 +704,21 @@ modded class SCR_VoNComponent
 		}
 		// Native VoN needs a storage slot to find the listener. Present the
 		// corresponding vehicle dial to both the native HUD and our mixer.
-		if (pc && receiver && !isSenderEditor && GRAY_VehicleEndpoint.IsChannel(frequency))
+		if (pc && receiver && !isSenderEditor)
 		{
 			GRAY_SpeakerReceiver bridge = GRAY_SpeakerReceiver.From(receiver);
 			if (bridge && bridge.Kind() == GRAY_SpeakerReceiver.HEADSET)
 			{
 				receiver = bridge.Headset(pc.GetControlledEntity(), frequency);
 				if (!receiver || playerId == pc.GetPlayerId())
+					return;
+				// An O/R call reaches all crew without moving their own circuit selector.
+				frequency = receiver.GetFrequency();
+			}
+			else if (!bridge)
+			{
+				GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(receiver);
+				if (terminal && (!terminal.Routes(receiver) || !terminal.Master() || terminal.ListenLine(frequency) != frequency))
 					return;
 			}
 		}

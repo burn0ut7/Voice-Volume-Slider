@@ -48,7 +48,13 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("", UIWidgets.Auto, "Exact compartment object names for cargo seats serving as crew, e.g. Passenger_r01 or Commander. Applies to both services.")]
 	ref array<string> AdditionalCrewSeats;
 
-	[Attribute("0", UIWidgets.CheckBox, "Allow cargo seats on intercom as well as crew")]
+	[Attribute("0", UIWidgets.ComboBox, "Physical crew station. Generic uses the installed headset socket.", "", ParamEnumArray.FromEnum(GRAY_ECrewModel))]
+	int CrewBox;
+
+	[Attribute("Commander", UIWidgets.EditBox, "Compartment name of the vehicle commander for the C-2298 C position")]
+	string CommanderSeat;
+
+	[Attribute("1", UIWidgets.CheckBox, "Let passengers plug into the intercom. Only crew connect automatically.")]
 	bool PassengerIntercom;
 
 	[Attribute("{832B3141D5C522A9}Prefabs/Radio_VoiceIntercom.et", UIWidgets.ResourcePickerThumbnail, "Intercom prefab with one transceiver and six channels", "et")]
@@ -63,7 +69,7 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("1", UIWidgets.CheckBox, "Issue access to the vehicle faction radio")]
 	bool Rack;
 
-	[Attribute("0", UIWidgets.CheckBox, "Allow cargo seats on the rack as well as crew")]
+	[Attribute("1", UIWidgets.CheckBox, "Let passengers borrow the rack handset or plug in. Only crew connect automatically.")]
 	bool PassengerRack;
 
 	[Attribute("0", UIWidgets.EditBox, "Initial rack frequency in kHz. Zero uses the faction frequency.")]
@@ -127,6 +133,8 @@ class GRAY_VehicleStation
 	bool Automatic;
 	bool Intercom;
 	int IntercomSet;
+	int CrewBox;
+	string CommanderSeat;
 	ref array<string> AdditionalCrewSeats;
 	bool PassengerIntercom;
 	ResourceName IntercomRadio;
@@ -198,6 +206,8 @@ class GRAY_VehicleStation
 		SetVehicle(owner);
 		Intercom = settings.Intercom;
 		IntercomSet = settings.IntercomSet;
+		CrewBox = settings.CrewBox;
+		CommanderSeat = settings.CommanderSeat;
 		AdditionalCrewSeats = settings.AdditionalCrewSeats;
 		PassengerIntercom = settings.PassengerIntercom;
 		IntercomRadio = settings.IntercomRadio;
@@ -224,6 +234,11 @@ class GRAY_VehicleStation
 	void ConfigureProfile(IEntity owner, string profile)
 	{
 		Automatic = true;
+		PassengerIntercom = true;
+		PassengerRack = true;
+		CommanderSeat = "Commander";
+		if (profile == "ARMOR_WEST" || profile == "JLTV")
+			CrewBox = GRAY_ECrewModel.FFCS;
 		SetVehicle(owner);
 		Intercom = profile != "LIGHT" && profile != "BOAT" && profile != "GRAD";
 		if (Intercom)
@@ -839,11 +854,9 @@ modded class SCR_PlayerController
 {
 	protected GRAY_VehicleStation m_GRAYStation;
 	protected BaseRadioComponent m_GRAYHeadset;
-	protected BaseRadioComponent m_GRAYWireReturn;
-	protected GRAY_SpeakerReceiver m_GRAYWireReceiver;
-	protected float m_fGRAYNextWire;
+	protected ref GRAY_CrewReturn m_aGRAYReturns[5];
 	[RplProp(condition: RplCondition.OwnerOnly)]
-	protected RplId m_GRAYWireId = RplId.Invalid();
+	protected ref array<RplId> m_aGRAYReturnIds = {};
 	protected BaseRadioComponent m_GRAYRack;
 	protected BaseRadioComponent m_GRAYAuxRack;
 	protected UserActionContext m_GRAYExternalIC;
@@ -851,6 +864,9 @@ modded class SCR_PlayerController
 	protected ref GRAY_LeadTether m_GRAYExternalICLead;
 	protected ref GRAY_LeadTether m_GRAYExternalRackLead;
 	protected bool m_GRAYOutside;
+	protected BaseCompartmentSlot m_GRAYSeat;
+	protected bool m_bGRAYAutoConnect;
+	protected int m_iGRAYHand;
 	// A missing headset or broken prefab must not delay a working radio.
 	// Index 0 is the intercom, 1 and 2 are the installed sets.
 	protected float m_GRAYRetry[3];
@@ -913,14 +929,20 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Both the direct world action and the radio wheel change the same socket.
+	//! A physical socket takes precedence over a borrowed receiver on the same line.
 	protected void GRAY_MovePlug(SCR_VoNComponent mic, BaseRadioComponent radio, int fit)
 	{
 		bool intercom = mic.GRAY_PluggedInto(m_GRAYHeadset);
 		bool rack = mic.GRAY_PluggedInto(m_GRAYRack) || mic.GRAY_PluggedInto(m_GRAYAuxRack);
 		if (m_GRAYMonitorTx && mic.GRAY_PluggedInto(m_GRAYMonitorTx.GetRadio()) && (fit & GRAY_AudioLead.LISTEN_ONLY))
 			GRAY_ReportRelease();
+		SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
+		if (radio && m_iGRAYHand && ((radio == m_GRAYHeadset) != wearer.GRAY_HasRackHandset()) &&
+			(radio == m_GRAYHeadset || radio == m_GRAYRack || radio == m_GRAYAuxRack))
+			wearer.GRAY_ReturnPhone();
 		mic.GRAY_SetAudioLead(radio, fit);
+		if (!radio && mic.GRAY_Kit)
+			mic.GRAY_Kit.RecheckKit();
 		if (!m_GRAYStation)
 			return;
 
@@ -965,7 +987,7 @@ modded class SCR_PlayerController
 			return;
 		if ((rack && !station.AllowsExternalRack()) || (!rack && !station.AllowsExternalIntercom()))
 			return;
-		if (vector.Distance(body.GetOrigin(), point.GetOrigin()) > station.CableLength)
+		if (GRAY_SpectatorVoice.Active(body) || vector.Distance(body.GetOrigin(), point.GetOrigin()) > Math.Min(2.5, station.CableLength))
 			return;
 		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
 		if (!mic)
@@ -975,6 +997,16 @@ modded class SCR_PlayerController
 		if (!carried)
 			carried = GRAY_EHeadset.FIELD;
 		bool already = m_GRAYStation == station && m_GRAYExternalRack;
+		bool installed = Vehicle.Cast(station.GetOwner()) != null;
+		bool taking = !handsFree && installed && (m_GRAYStation != station || (rack && !m_GRAYExternalRack) || (!rack && !m_GRAYExternalIC));
+		if (taking)
+		{
+			GRAY_VehicleComms hardware = GRAY_VehicleComms.Cast(station.GetOwner().FindComponent(GRAY_VehicleComms));
+			if (!hardware || hardware.Occupied(rack) || !GRAY_HandsetRack.CanTake(body))
+				return;
+			if (m_GRAYStation == station && m_iGRAYHand)
+				return;
+		}
 		if (rack && !already)
 		{
 			pickup = GRAY_HandsetRack.Cast(station.GetOwner().FindComponent(GRAY_HandsetRack));
@@ -991,6 +1023,11 @@ modded class SCR_PlayerController
 		}
 		if (m_GRAYStation != station)
 			GRAY_LeaveStation(body);
+		SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
+		if (taking && !wearer.GRAY_BorrowPhone(body, station, rack))
+			return;
+		if (!taking && m_iGRAYHand && wearer.GRAY_HasRackHandset() == rack)
+			wearer.GRAY_ReturnPhone();
 		m_GRAYStation = station;
 		m_GRAYOutside = true;
 		if (rack)
@@ -1022,9 +1059,20 @@ modded class SCR_PlayerController
 			return;
 		}
 
-		// Only an accepted pickup of a physical desk handset puts a long gun
-		// away. Keep seated PTT, intercom, returns and other items untouched.
-		if (pickup && m_GRAYExternalRack == point && m_GRAYRack)
+		if (handsFree && !rack && m_GRAYExternalIC == point && m_GRAYHeadset)
+		{
+			GRAY_MovePlug(mic, m_GRAYHeadset, carried);
+			return;
+		}
+
+		// Only a successful exterior pickup puts a long gun away.
+		bool connected = (rack && m_GRAYExternalRack == point && m_GRAYRack) || (!rack && m_GRAYExternalIC == point && m_GRAYHeadset);
+		if (taking && !connected)
+		{
+			GRAY_LeaveStation(body);
+			return;
+		}
+		if ((pickup || taking) && connected)
 		{
 			if (this == GetGame().GetPlayerController())
 				GRAY_HandsetRack.FreeHand(body);
@@ -1102,8 +1150,15 @@ modded class SCR_PlayerController
 		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
 		if (!station || (!station.AllowsIntercom() && !station.AllowsRack()) || GRAY_SpectatorVoice.Active(body))
 			return;
-		if (station != m_GRAYStation)
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
+		if (!access || !access.GetCompartment())
+			return;
+		if (station != m_GRAYStation || m_GRAYSeat != access.GetCompartment())
+		{
 			GRAY_LeaveStation(body);
+			m_GRAYSeat = access.GetCompartment();
+			m_bGRAYAutoConnect = !cargo;
+		}
 		m_GRAYStation = station;
 		GetGame().GetCallqueue().Remove(GRAY_CheckStation);
 		GetGame().GetCallqueue().CallLater(GRAY_CheckStation, 250, true);
@@ -1262,96 +1317,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Native VoN resolves a receiving player through the item's storage
-	// slot. The vehicle endpoint stays outside inventory and owns PTT.
-	// Its receive-only return has neither a gadget nor a menu entry.
-	protected void GRAY_UpdateWire(IEntity body)
-	{
-		SCR_VoNComponent voice = GRAY_AudioLead.Wearer(body);
-		if (!m_GRAYHeadset || !voice || !voice.GRAY_PluggedInto(m_GRAYHeadset))
-		{
-			if (m_GRAYWireReturn || m_GRAYWireId != RplId.Invalid())
-				GRAY_StopWire();
-			return;
-		}
-		if (!m_GRAYHeadset.IsPowered() || m_GRAYHeadset.GetTransceiver(0).IsMuted())
-		{
-			if (m_GRAYWireReturn && m_GRAYWireReturn.IsPowered())
-				m_GRAYWireReturn.SetPower(false);
-			return;
-		}
-
-		if (!m_GRAYWireReturn && m_GRAYWireId != RplId.Invalid())
-			GRAY_StopWire();
-		if (!m_GRAYWireReturn && !GRAY_CreateListener(body, m_GRAYWireReturn, m_GRAYWireReceiver, m_fGRAYNextWire, m_GRAYHeadset))
-			return;
-		bool starting = m_GRAYWireId == RplId.Invalid();
-		if (!m_GRAYWireReceiver || !m_GRAYWireReceiver.Seated(body, starting) || m_GRAYWireReceiver.RadioItem() != m_GRAYHeadset.GetOwner())
-		{
-			float now = GetGame().GetWorld().GetWorldTime();
-			if (starting && !m_GRAYWireReturn.IsPowered() && now < m_fGRAYNextWire)
-				return;
-			GRAY_VoiceLog.Warn("intercom.owner", "Headset return lost its private slot or crew station.", GetPlayerId());
-			GRAY_StopWire();
-			m_fGRAYNextWire = now + 3000;
-			return;
-		}
-		if (starting)
-		{
-			m_GRAYWireReceiver.EndInsert();
-			m_GRAYWireId = GRAY_SpeakerReceiver.DeviceId(m_GRAYWireReturn.GetOwner());
-			if (m_GRAYWireId == RplId.Invalid())
-			{
-				GRAY_StopWire();
-				return;
-			}
-			m_fGRAYNextWire = 0;
-			Replication.BumpMe();
-		}
-		GRAY_TuneListener(m_GRAYWireReturn.GetTransceiver(0), m_GRAYHeadset.GetEncryptionKey(), m_GRAYHeadset.GetTransceiver(0).GetFrequency());
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void GRAY_StopWire()
-	{
-		if (m_GRAYWireReceiver)
-			m_GRAYWireReceiver.EndInsert();
-		GRAY_Revoke(m_GRAYWireReturn);
-		m_GRAYWireReturn = null;
-		m_GRAYWireReceiver = null;
-		m_fGRAYNextWire = 0;
-		if (m_GRAYWireId != RplId.Invalid())
-		{
-			m_GRAYWireId = RplId.Invalid();
-			Replication.BumpMe();
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	// Mute is local to the wearer. Mirror it on the private native receiver
-	// before audio reaches OnReceive, which is too late to silence a stream.
-	void GRAY_SyncWire(IEntity body)
-	{
-		if (m_GRAYWireId == RplId.Invalid() || Replication.IsServer() || this != GetGame().GetPlayerController() || body != GetControlledEntity())
-			return;
-		IEntity device = GRAY_SpeakerReceiver.Resolve(m_GRAYWireId);
-		if (!device)
-			return;
-		GRAY_SpeakerReceiver bridge = GRAY_SpeakerReceiver.Cast(device.FindComponent(GRAY_SpeakerReceiver));
-		if (!bridge || bridge.Kind() != GRAY_SpeakerReceiver.HEADSET || !bridge.BelongsTo(body))
-			return;
-		if (device.GetParent() != body)
-			bridge.Attach(body);
-		BaseRadioComponent radio = BaseRadioComponent.Cast(device.FindComponent(BaseRadioComponent));
-		if (!radio || !radio.IsPowered())
-			return;
-		BaseTransceiver dial = radio.GetTransceiver(0);
-		bool muted = !bridge.Headset(body, dial.GetFrequency());
-		if (dial.IsMuted() != muted)
-			dial.SetMuteState(muted);
-	}
-
-	//------------------------------------------------------------------------------------------------
+	//! Never detach a personal radio just because the player leaves a seat.
 	protected void GRAY_DetachTerminal(BaseRadioComponent radio)
 	{
 		if (!radio || !radio.GetOwner())
@@ -1378,7 +1344,11 @@ modded class SCR_PlayerController
 					mic.GRAY_Kit.RecheckKit();
 			}
 		}
-		GRAY_StopWire();
+		SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
+		wearer.GRAY_ReturnPhone();
+		if (m_GRAYStation && m_GRAYHeadset)
+			m_GRAYStation.DropPriority(GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0)));
+		wearer.GRAY_StopReturns();
 		GRAY_DetachTerminal(m_GRAYHeadset);
 		GRAY_Revoke(m_GRAYHeadset);
 		GRAY_DropRack(m_GRAYRack);
@@ -1387,6 +1357,8 @@ modded class SCR_PlayerController
 		m_GRAYRack = null;
 		m_GRAYAuxRack = null;
 		m_GRAYStation = null;
+		m_GRAYSeat = null;
+		m_bGRAYAutoConnect = false;
 		m_GRAYOutside = false;
 		m_GRAYExternalIC = null;
 		m_GRAYExternalRack = null;
@@ -1410,6 +1382,8 @@ modded class SCR_PlayerController
 			return false;
 		GRAY_LeadTether tether = m_GRAYExternalICLead;
 		vector end = wearer.EyePosition();
+		if (!rack && m_iGRAYHand == GRAY_ECabinPhone.INTERCOM)
+			end = GRAY_LeadGrip.CableExit(wearer);
 		if (rack)
 		{
 			tether = m_GRAYExternalRackLead;
@@ -1466,6 +1440,22 @@ modded class SCR_PlayerController
 			GRAY_LeaveStation(body);
 			return;
 		}
+		if (!m_GRAYOutside && (!m_GRAYSeat || m_GRAYSeat.GetOccupant() != body))
+		{
+			GRAY_LeaveStation(body);
+			GRAY_JoinStation();
+			return;
+		}
+		SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
+		if (m_iGRAYHand && character.GetCharacterController().GetLifeState() != ECharacterLifeState.ALIVE)
+		{
+			if (m_GRAYOutside)
+			{
+				GRAY_LeaveStation(body);
+				return;
+			}
+			wearer.GRAY_ReturnPhone();
+		}
 		bool headset = station.AllowsIntercom() && (!cargo || station.PassengerIntercom);
 		bool rack = station.SeatRack(body, cargo);
 		if (m_GRAYOutside)
@@ -1474,7 +1464,8 @@ modded class SCR_PlayerController
 			rack = m_GRAYExternalRack != null;
 		}
 		// Keep the normal seat check through a repairable battery outage.
-		// Wrecks and ordinary passengers have no station to maintain.
+		if ((wearer.GRAY_HasRackHandset() && !rack) || (m_iGRAYHand == GRAY_ECabinPhone.INTERCOM && !headset))
+			wearer.GRAY_ReturnPhone();
 		bool supplied = station.HasSupply();
 		if ((!headset && !rack) || (!supplied && station.Wrecked()))
 		{
@@ -1484,7 +1475,8 @@ modded class SCR_PlayerController
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (m_GRAYHeadset && (!headset || !GRAY_VehicleEndpoint.Maintain(m_GRAYHeadset, body, supplied)))
 		{
-			GRAY_StopWire();
+			station.DropPriority(GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0)));
+			wearer.GRAY_EndReturn(0);
 			GRAY_DetachTerminal(m_GRAYHeadset);
 			GRAY_Revoke(m_GRAYHeadset);
 			m_GRAYHeadset = null;
@@ -1492,19 +1484,13 @@ modded class SCR_PlayerController
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
 		if (supplied && headset && !m_GRAYHeadset && now >= m_GRAYRetry[0])
 		{
-			GRAY_StopWire();
+			wearer.GRAY_EndReturn(0);
 			m_GRAYHeadset = GRAY_IssueRadio(body, station.IntercomRadio, station.IntercomKey(), station.CrewFrequency(), station.IntercomRange, false);
-			// New crew start plugged in. Leave an explicit disconnect alone on later checks.
-			if (mic && m_GRAYHeadset && (m_GRAYOutside || !mic.GRAY_Headgear()))
-				mic.GRAY_SetAudioLead(m_GRAYHeadset, GRAY_EHeadset.CREW);
+			if (m_GRAYHeadset)
+				GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0)).SetCrewSettings(station.Settings(m_GRAYSeat));
 		}
-		if (mic)
-		{
-			if (m_GRAYOutside)
-				mic.GRAY_SetExternal(station, rack);
-			mic.GRAY_SetIntercom(m_GRAYHeadset && m_GRAYHeadset.IsPowered() && mic.GRAY_PluggedInto(m_GRAYHeadset));
-		}
-		GRAY_UpdateWire(body);
+		if (mic && m_GRAYOutside)
+			mic.GRAY_SetExternal(station, rack);
 
 		SCR_Faction faction;
 		if (rack)
@@ -1520,6 +1506,14 @@ modded class SCR_PlayerController
 		}
 		if (!mic)
 			return;
+		if (supplied && m_bGRAYAutoConnect)
+		{
+			wearer.GRAY_AutoConnect(mic, cargo, headset);
+			GRAY_RefreshPlug(m_GRAYRack);
+			GRAY_RefreshPlug(m_GRAYAuxRack);
+		}
+		wearer.GRAY_CrewRoutes(body, mic, supplied);
+		wearer.GRAY_UpdateReturns(body);
 		if (supplied)
 			mic.GRAY_PublishRadios(m_GRAYHeadset, m_GRAYRack, m_GRAYAuxRack);
 		else

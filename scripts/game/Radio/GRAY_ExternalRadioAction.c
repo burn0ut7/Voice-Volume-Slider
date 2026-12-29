@@ -22,25 +22,9 @@ class GRAY_ExternalRadioAction : ScriptedUserAction
 
 	override bool GetActionNameScript(out string outName)
 	{
-		bool connected;
-		PlayerController pc = GetGame().GetPlayerController();
-		if (pc && pc.GetControlledEntity())
-		{
-			SCR_VoNComponent voice = SCR_VoNComponent.Cast(pc.GetControlledEntity().FindComponent(SCR_VoNComponent));
-			if (voice && voice.GRAY_ExternalStation() == m_Station)
-			{
-				connected = voice.GRAY_OnIntercom();
-				if (m_bRack)
-					connected = voice.GRAY_ExternalRack();
-			}
-		}
-		outName = "Connect to ";
-		if (connected)
-			outName = "Disconnect from ";
+		outName = "#VVS-TakeCrewPhone";
 		if (m_bRack)
-			outName += "vehicle rack";
-		else
-			outName += "intercom";
+			outName = "#VVS-TakeRackPhone";
 		return true;
 	}
 

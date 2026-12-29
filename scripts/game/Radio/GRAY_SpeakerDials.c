@@ -149,6 +149,12 @@ class GRAY_SpeakerDials
 	//------------------------------------------------------------------------------------------------
 	// One bit per physical source. Retuning a box or reusing its slot
 	// leaves matches against every other box intact.
+	void RecheckCrew()
+	{
+		m_iChecked = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Invalidate(int pathId)
 	{
 		m_iChecked &= ~(1 << (-pathId - 1));

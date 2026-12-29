@@ -4,6 +4,7 @@ Vehicle {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    Intercom 1
    IntercomSet 1
+   CrewBox 2
    AdditionalCrewSeats {
     "Commander"
    }
@@ -13,14 +14,36 @@ Vehicle {
    RackRightCm -18
    RackForwardCm -172
    ExternalIntercom 1
+   CableLength 2.5
   }
   ActionsManagerComponent "{C97BE5489221AE18}" {
    additionalActions {
-    GRAY_ExternalRadioAction "{6C68C9E248D15FC2}" {
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC2}" {
      ParentContextList {
-      "door_back_left" "door_back_right"
+      "door_side_left" "door_back_left" "door_back_right"
      }
-     ActionTitle "Intercom"
+     UIInfo UIInfo "{AC3024E65C3A81C2}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
+     ParentContextList {
+      "hatch_driver_int" "door_side_left_int" "door_back_left_int" "door_back_right_int" "turret_01"
+     }
+     m_bRack 1
+     m_bCabin 1
+     UIInfo UIInfo "{AC3024E65C3A81C3}" {
+      Name "#VVS-TakeRackPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC4}" {
+     ParentContextList {
+      "hatch_driver_int" "door_side_left_int" "door_back_left_int" "door_back_right_int" "turret_01"
+     }
+     m_bCabin 1
+     UIInfo UIInfo "{AC3024E65C3A81C4}" {
+      Name "#VVS-TakeCrewPhone"
+     }
     }
    }
   }

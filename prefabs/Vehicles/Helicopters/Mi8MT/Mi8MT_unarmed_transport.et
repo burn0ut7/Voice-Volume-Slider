@@ -9,6 +9,39 @@ Vehicle {
    }
    RackRadio "{96BD2D219F010202}Prefabs/Radio_VoiceR148.et"
    RackInstallation 5
+   ExternalIntercom 1
+   CableLength 2.5
+  }
+  ActionsManagerComponent "{C97BE5489221AE18}" {
+   additionalActions {
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC2}" {
+     ParentContextList {
+      "door_l01" "door_back_l" "door_back_r"
+     }
+     UIInfo UIInfo "{AC3024E65C3A81C2}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
+     ParentContextList {
+      "door_l01_int" "door_back_int" "door_m01_cockpit" "door_m01_cargo" "window_l01_int" "window_r01_int"
+     }
+     m_bRack 1
+     m_bCabin 1
+     UIInfo UIInfo "{AC3024E65C3A81C3}" {
+      Name "#VVS-TakeRackPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{6C68C9E248D15FC4}" {
+     ParentContextList {
+      "door_l01_int" "door_back_int" "door_m01_cockpit" "door_m01_cargo" "window_l01_int" "window_r01_int"
+     }
+     m_bCabin 1
+     UIInfo UIInfo "{AC3024E65C3A81C4}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+   }
   }
  }
 }

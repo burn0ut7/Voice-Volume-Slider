@@ -602,7 +602,7 @@ modded class SCR_PlayerController
 		if (m_GRAYMonitorTx && (m_GRAYMonitorTx != dial || m_iGRAYMonitorKHz != freq))
 			GRAY_RivalReport.End(this);
 		bool keyDown = !m_GRAYMonitorTx || now >= m_fGRAYMonitorUntil;
-		if (keyDown && !GRAY_RackPTT.CanKey(this, dial, now))
+		if (!GRAY_RackPTT.CanKey(this, dial, now))
 			return;
 		m_GRAYMonitorTx = dial;
 		m_iGRAYMonitorKHz = freq;
@@ -758,7 +758,7 @@ modded class SCR_PlayerController
 		while (owner && owner != body)
 			owner = owner.GetParent();
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(dial);
-		return owner && (!endpoint || (endpoint.m_bRack && endpoint.Allowed(body)));
+		return owner && (!endpoint || (endpoint.m_bRack && endpoint.Allowed(body) && (!receiving || endpoint.Routes(dial))));
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -262,7 +262,12 @@ class GRAY_RadioSpeaker
 		for (int i = 0; i < count; i++)
 		{
 			BaseTransceiver dial = radio.GetTransceiver(i);
-			if (dial && dial.GetFrequency() == Frequency)
+			if (!dial || dial.GetFrequency() != Frequency)
+				continue;
+			// An unplugged passenger can still point at the rack controls.
+			// Only a private listening path can suppress the cabin speaker.
+			GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(dial);
+			if (!terminal || terminal.Connected(i))
 				return true;
 		}
 		return false;
