@@ -32,6 +32,7 @@ class GRAY_RadioPanel
 	protected ref PolygonDrawCommand m_Shadow;
 	protected ref PolygonDrawCommand m_Dot;
 	protected GRAY_PanelControl m_Focus;
+
 	protected GRAY_PanelControl m_Captured;
 	protected GRAY_PanelControl m_First;
 	protected vector m_CaseMin;

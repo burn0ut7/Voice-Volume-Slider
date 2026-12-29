@@ -7,29 +7,6 @@ class GRAY_ExternalRadioAction : ScriptedUserAction
 	protected GRAY_VehicleStation m_Station;
 
 	//------------------------------------------------------------------------------------------------
-	//! The radio wheel already offers the local plug controls. Keep the station's
-	//! own interaction labels out of its centre without hiding other world actions.
-	protected bool ChoosingRadio(IEntity user)
-	{
-		PlayerController pc = GetGame().GetPlayerController();
-		if (!pc || user != pc.GetControlledEntity())
-			return false;
-
-		SCR_VONController controls = SCR_VONController.Cast(pc.FindComponent(SCR_VONController));
-		if (!controls || !controls.GetVONMenu())
-			return false;
-
-		SCR_RadialMenu wheel = controls.GetVONMenu().GetRadialMenu();
-		return wheel && wheel.IsOpened();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected bool HeadsetAction()
-	{
-		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected bool UsingHeadset(IEntity user)
 	{
 		SCR_VoNComponent voice = GRAY_AudioLead.Wearer(user);
@@ -69,10 +46,12 @@ class GRAY_ExternalRadioAction : ScriptedUserAction
 
 	override bool CanBeShownScript(IEntity user)
 	{
-		if (!user || !m_Station || CompartmentAccessComponent.GetVehicleIn(user) || GRAY_SpectatorVoice.Active(user) || ChoosingRadio(user))
+		if (!user || !m_Station || CompartmentAccessComponent.GetVehicleIn(user) || GRAY_SpectatorVoice.Active(user))
+			return false;
+		if (user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(GetOwner()))
 			return false;
 		if (m_bRack)
-			return m_Station.AllowsExternalRack() && (HeadsetAction() || !UsingHeadset(user));
+			return m_Station.AllowsExternalRack() && !UsingHeadset(user);
 		return m_Station.AllowsExternalIntercom();
 	}
 
@@ -116,7 +95,7 @@ class GRAY_ExternalRadioAction : ScriptedUserAction
 			return;
 		SCR_PlayerController pc = SCR_PlayerController.Cast(players.GetPlayerController(id));
 		if (pc && pc.GetControlledEntity() == pUserEntity)
-			pc.GRAY_ConnectOutside(m_Station, point, m_bRack, HeadsetAction());
+			pc.GRAY_ConnectOutside(m_Station, point, m_bRack);
 	}
 
 	override bool CheckOnServerFirstScript()
@@ -127,55 +106,5 @@ class GRAY_ExternalRadioAction : ScriptedUserAction
 	override bool CanBroadcastScript()
 	{
 		return false;
-	}
-}
-
-//! Use the same action context and server distance checks without claiming the operator's hand.
-class GRAY_PlugHeadsetAction : GRAY_ExternalRadioAction
-{
-	//------------------------------------------------------------------------------------------------
-	override protected bool HeadsetAction()
-	{
-		return true;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	override bool GetActionNameScript(out string outName)
-	{
-		outName = "#VVS-PlugHeadset";
-		if (UsingHeadset(SCR_PlayerController.GetLocalControlledEntity()))
-			outName = "#VVS-UnplugHeadset";
-		return true;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	override bool CanBePerformedScript(IEntity user)
-	{
-		if (!super.CanBePerformedScript(user))
-			return false;
-		if (UsingHeadset(user))
-			return true;
-		GRAY_HandsetRack desk = GRAY_HandsetRack.Cast(GetOwner().FindComponent(GRAY_HandsetRack));
-		if (desk && !desk.CanShare(user))
-		{
-			SetCannotPerformReason("#VVS-JackBusy");
-			return false;
-		}
-		if (desk && desk.InUseByOther(user))
-		{
-			SetCannotPerformReason("#VVS-JackBusy");
-			return false;
-		}
-		if (Replication.IsServer())
-		{
-			PlayerManager players = GetGame().GetPlayerManager();
-			SCR_PlayerController pc = SCR_PlayerController.Cast(players.GetPlayerController(players.GetPlayerIdFromControlledEntity(user)));
-			if (!pc || !m_Station.Unit().RackPTT.CanPlug(pc))
-			{
-				SetCannotPerformReason("#VVS-JackBusy");
-				return false;
-			}
-		}
-		return true;
 	}
 }

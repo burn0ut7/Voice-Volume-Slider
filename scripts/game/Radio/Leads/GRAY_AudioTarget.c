@@ -1,4 +1,4 @@
-//! The same gesture as the wheel, selected by touching the actual connector.
+//! Click the same physical socket to connect, move or remove the lead.
 //! Each socket owns its own target, so it cannot reinterpret a keypad ID.
 class GRAY_AudioTarget : GRAY_PanelTarget
 {
@@ -20,18 +20,24 @@ class GRAY_AudioTarget : GRAY_PanelTarget
 			return;
 		GRAY_AudioTarget target = new GRAY_AudioTarget(radio.GetOwner());
 		target.m_Radio = radio;
-		target.m_vFace = pose[3];
-		target.m_vOut = pose[2];
-		target.m_bCollar = jack.Plug == GRAY_LeadOutlet.U229;
-		target.m_bBoot = !jack.Plug.IsEmpty() && !target.m_bCollar;
-		float radius = 0.006;
-		if (target.m_bCollar)
-			radius = 0.010;
-		panel.UseTarget(target);
-		target.m_Control = panel.Add(0, GRAY_EPanelPart.FITTING, pose[3], -pose[0] * radius, -pose[2] * radius, 0.76, -1);
-		panel.UseTarget();
+		target.Attach(panel, pose, jack.Plug);
 		radio.m_GRAYJackTarget = target;
 		target.Fitted(radio.GRAY_WornView != null);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Attach(GRAY_RadioPanel panel, vector pose[4], ResourceName plug)
+	{
+		m_vFace = pose[3];
+		m_vOut = pose[2];
+		m_bCollar = plug == GRAY_LeadOutlet.U229;
+		m_bBoot = !plug.IsEmpty() && !m_bCollar;
+		float radius = 0.006;
+		if (m_bCollar)
+			radius = 0.010;
+		panel.UseTarget(this);
+		m_Control = panel.Add(0, GRAY_EPanelPart.FITTING, pose[3], -pose[0] * radius, -pose[2] * radius, 0.76, -1);
+		panel.UseTarget();
 	}
 
 	//------------------------------------------------------------------------------------------------

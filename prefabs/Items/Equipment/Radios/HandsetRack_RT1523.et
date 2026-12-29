@@ -14,6 +14,7 @@ GenericEntity {
    RackRadio "{6B65BB97780AC111}Prefabs/Radio_VoiceUSSet.et"
    RackInstallation 1
    ExternalRack 1
+   ExteriorSocket "handset"
    CableLength 2.4
   }
   ActionsManagerComponent "{EA2D7D21C39B5F87}" {
@@ -34,16 +35,6 @@ GenericEntity {
      m_bRack 1
      UIInfo UIInfo "{EA2D7D21C39B5F8B}" {
       Name "Grab handset"
-     }
-    }
-    GRAY_PlugHeadsetAction "{74E8ECD46CA30113}" {
-     "Sort Priority" 5
-     ParentContextList {
-      "handset"
-     }
-     m_bRack 1
-     UIInfo UIInfo "{74E8ECD46CA30114}" {
-      Name "#VVS-PlugHeadset"
      }
     }
    }

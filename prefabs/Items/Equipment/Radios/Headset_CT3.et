@@ -1,0 +1,53 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  GRAY_HeadsetItem "{74E8ECD46CA32103}" {
+   Style 1
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "#VVS-FieldKit"
+     Description "#VVS-KitDescription"
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.48
+     SizeSetupStrategy Manual
+     ItemVolume 480
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.063
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -24 -23 0
+      CameraDistanceToItem 0.89
+      FOV 21
+     }
+    }
+    CommonItemType "GRAY_HEADSET"
+   }
+  }
+  MeshObject "{74E8ECD46CA32104}" {
+   Object "{32AD35CFD9131EAF}Assets/Items/Equipment/Radios/CommsWear/Headset_CT3.xob"
+   InheritVisibility 1
+  }
+  RigidBody "{74E8ECD46CA32105}" {
+   Mass 0.48
+   ModelGeometry 0
+   Geometries {
+    PhysicsBoxGeometry EarCups {
+     LayerPreset "ItemFireView"
+     Extents 0.238 0.122 0.114
+    }
+   }
+   CCDRadius 0.035
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Radius 0.16
+    }
+   }
+  }
+ }
+}

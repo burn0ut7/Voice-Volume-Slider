@@ -102,6 +102,9 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0", UIWidgets.CheckBox, "Allow exterior rack access at assigned interaction points")]
 	bool ExternalRack;
 
+	[Attribute("", UIWidgets.EditBox, "Named exterior action point serving the physical audio socket")]
+	string ExteriorSocket;
+
 	[Attribute("3", UIWidgets.Slider, "Maximum distance from the connection point in metres", "1 10 0.5")]
 	float CableLength;
 
@@ -1051,7 +1054,10 @@ modded class SCR_PlayerController
 		{
 			SCR_VoNComponent former = GRAY_AudioLead.Wearer(from);
 			if (former)
+			{
+				former.GRAY_WatchKit(null);
 				former.GRAY_DetachAudio();
+			}
 			access = SCR_CompartmentAccessComponent.Cast(from.FindComponent(SCR_CompartmentAccessComponent));
 			if (access)
 			{
@@ -1060,6 +1066,9 @@ modded class SCR_PlayerController
 			}
 		}
 		GRAY_LeaveStation(from);
+		SCR_VoNComponent wearer = GRAY_AudioLead.Wearer(to);
+		if (wearer)
+			wearer.GRAY_WatchKit(this);
 		if (!to || (!GRAY_Features.Enabled(GRAY_Features.VEHICLE_INTERCOM) && !GRAY_Features.Enabled(GRAY_Features.VEHICLE_RACKS)))
 			return;
 		access = SCR_CompartmentAccessComponent.Cast(to.FindComponent(SCR_CompartmentAccessComponent));
@@ -1365,6 +1374,8 @@ modded class SCR_PlayerController
 				mic.GRAY_PublishRadios(null, null);
 				mic.GRAY_SetIntercom(false);
 				mic.GRAY_SetExternal(null, false);
+				if (mic.GRAY_Kit)
+					mic.GRAY_Kit.RecheckKit();
 			}
 		}
 		GRAY_StopWire();

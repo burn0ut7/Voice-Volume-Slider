@@ -50,7 +50,8 @@ class GRAY_AudioLead
 		if (!radio || !radio.GetOwner() || radio.TransceiversCount() < 1 || !GRAY_RadioSpeaker.Alive(body))
 			return false;
 		IEntity item = radio.GetOwner();
-		if (radio.GetEncryptionKey() == GRAY_SpectatorVoice.KEY || item.FindComponent(GRAY_SpeakerReceiver))
+		string network = radio.GetEncryptionKey();
+		if (network == GRAY_SpectatorVoice.KEY || network.StartsWith("GRAY_V60_NET") || item.FindComponent(GRAY_SpeakerReceiver))
 			return false;
 		GRAY_VehicleEndpoint port = GRAY_VehicleEndpoint.Cast(item.FindComponent(GRAY_VehicleEndpoint));
 		if (port)

@@ -183,12 +183,17 @@ class GRAY_PRC343Component : GRAY_ChannelRadioComponent
 					m_bOpen = true;
 					// The five-pin receptacle is part of the removable switch pack.
 					SCR_VoNComponent wearer = GRAY_AudioLead.Wearer(m_CharacterOwner);
-					if (wearer && wearer.GRAY_PluggedInto(m_BaseRadioComp))
+					if (wearer && wearer.GRAY_Primary(m_BaseRadioComp))
 						wearer.GRAY_DetachAudio();
+					if (wearer && wearer.GRAY_Kit)
+						wearer.GRAY_Kit.RecheckKit();
 				}
 				else
 				{
 					m_bOpen = false;
+					SCR_VoNComponent listener = GRAY_AudioLead.Wearer(m_CharacterOwner);
+					if (listener && listener.GRAY_Kit)
+						listener.GRAY_Kit.RecheckKit();
 					if (m_bResumePower)
 						GetGame().GetCallqueue().CallLater(FinishRefit, Math.Ceil((TURN_TIME + SCREW_TURN / 420.0) * 1000));
 				}

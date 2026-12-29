@@ -7,6 +7,7 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 {
 	GRAY_AudioTarget m_GRAYJackTarget;
 
+
 	protected ref GRAY_RadioSurface m_Display;
 	protected SCR_GadgetManagerComponent m_CancelOwner;
 	[Attribute("180 0 0", UIWidgets.Coords, "Orientation in the stock left-hand slot", category: "Grip")]
@@ -698,14 +699,14 @@ modded class SCR_CharacterControllerComponent
 			else
 				m_bGRAYMeleeDown = false;
 		}
-		if (player && am && (GetInspect() || m_bGRAYPanelLeft || m_bGRAYPanelRight) && owner == SCR_PlayerController.GetLocalControlledEntity())
-			GRAY_PrepareHandset(owner, am);
+		if (player && am && (GetInspect() || m_bGRAYPanelLeft || m_bGRAYPanelRight || GRAY_FixedPanel.Nearby()) && owner == SCR_PlayerController.GetLocalControlledEntity())
+			GRAY_PrepareHandset(owner, am, dt);
 
 		super.OnPrepareControls(owner, am, dt, player);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void GRAY_PrepareHandset(IEntity owner, ActionManager am)
+	protected void GRAY_PrepareHandset(IEntity owner, ActionManager am, float dt)
 	{
 		bool inspecting;
 		IEntity item = GetInspectEntity();
@@ -713,6 +714,13 @@ modded class SCR_CharacterControllerComponent
 		{
 			GRAY_HandheldRadioComponent radio = GRAY_HandheldRadioComponent.Cast(item.FindComponent(GRAY_HandheldRadioComponent));
 			inspecting = radio && radio.PreparePanelInput(owner, am);
+		}
+
+		if (GRAY_FixedPanel.Nearby())
+		{
+			bool ready = !GetInspect() && !IsUnconscious() && !IsGadgetInHands();
+			if (GRAY_FixedPanel.Prepare(owner, am, dt, ready))
+				inspecting = true;
 		}
 
 		// Finish a click that began on the handset even if R is released first.

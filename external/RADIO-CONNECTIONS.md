@@ -1,29 +1,26 @@
 # Radio headsets and audio leads
 
-## Use a connection
+## Connecting equipment
 
-Hold **G** and point at the radio or intercom on the voice wheel. The prompts follow that selection. Closing the wheel returns the keys to their ordinary actions. The controls are rebindable.
+Pick up a [field headset](../prefabs/Items/Equipment/Radios/Headset_CT3.et) or [crew headset](../prefabs/Items/Equipment/Radios/Headset_H161.et) and a portable radio in either order. Wearing a DH-132A or TSh-4 also supplies a crew kit. Each compatible portable uses the headset. The selected transmitter still determines where a call goes. Each physical radio has one audio socket even if it has several dials.
 
-| Default key | Default controller | While pointing at a set |
-| --- | --- | --- |
-| H | Y | Connect the headset. On a different set, move the existing connection there. On the connected set, unplug it. |
-| J | LB + D-pad left | Disconnect or reconnect the inline push-to-talk switch. The headset stays connected for listening. |
-| K | LB + D-pad right | Change between the field and crew headsets. The PTT setting stays as it was. |
+To open one connection, inspect the portable, rotate it until the plug is visible, then click the plug. Click the empty jack to restore it. The other radios stay connected. Moving an item between pockets leaves a deliberate disconnect alone. Dropping and picking it up again makes it eligible to pair.
 
-You can also inspect a PRC-148, PRC-152, PRC-343, MPU5 or FR50 in hand and click its audio jack or the plug seated in it. Turn the set to expose the connector. The antenna, keypad, accessory jacks and audio connector have separate targets.
+Look at the upper audio jack on the desk RT-1523 and click it. The station takes over the lead. The plug lines up, presses into the socket and turns to lock. Click again to unlock and withdraw. The personal set reconnects when the station releases the lead. **Grab handset**, **Share handset** and **Return handset** are physical actions on the phone. Headset plugs have no action-list entry or dedicated key.
 
-At the RT-1523 desk or a supported command truck, select **Plug in headset** at the rack action point. The operator keeps both hands free. **Grab handset** and **Share handset** operate the [physical handset](RADIO-CORDS.md) instead. Another operator cannot take over an occupied jack. The outside lead pays out around obstacles and pulls free at the station's reach limit. Moving between sets on the same rack preserves the amount of cable already wrapped around a post.
+## Two nets on one headset
 
-A crew seat with intercom connects a crew headset on entry if the wearer has a free lead. An explicit disconnect lasts through the station's routine checks. Moving the headset from the intercom to a portable frees the intercom connection. A crew helmet with built-in earphones keeps its cups in either mode.
+A squad leader can have separate squad and platoon nets. Their assignment depends on the unit and its communication plan. The [Marine Corps platoon manual](https://www.marines.mil/Portals/1/Publications/MCRP%203-10A.3%20%28SECURED%29.pdf#page=55) describes optional squad nets. Two nets can use one [two-channel radio](https://www.army.mil/article/216962/fury_from_the_sky_helps_army_diversify_its_network) or two sets with a [dual push-to-talk unit](https://teaheadsets.com/product/u94-dual-comm-tactical-ptt/). Saving several presets in a single-channel radio does not add a second receiver.
+
+Slider simplifies connector and adapter compatibility. Two carried sets share one headset, one upper cable and two lower leads. Additional radios share the second input, keeping the visible rig bounded. The R-148 uses its own captive headset and switch when worn alone. A mixed harness represents an adapter. The existing radio controls still select the transmitting set. Plugging in leaves frequencies, power, public speakers and access rights alone.
 
 ## What changes in play
 
-- Each wearer gets one connection. Dials on the same radio share it. Connecting or disconnecting leaves the radio's power, frequency and public loudspeaker controls alone.
 - A connected private receiver uses the headset listening profile when the audio path is resolved. The speaker path keeps its own output. Removing PTT blocks the affected transmitter and releases a held key. Direct speech and other radio sets keep their own controls. Fully unplugging a portable returns it to its ordinary controls. Unplugging intercom leaves the crew circuit.
 - The switch moves 2 mm on a local key press. The earcups follow the head joint, and the switch and pocket ride the chest. Nearby observers see the set in the pocket while it is stowed. Raising the radio moves the connection to the native in-hand radio. The upper lead and earcups hide inside the owner's first-person camera.
 - Dropping the connected set, losing the relevant terminal or dying clears the associated connection. An inventory transfer within a single equip operation has a chance to finish before ownership is rechecked.
 
-The headset, webbing, plug and switch are visual equipment attached to that connection. They do not consume inventory slots or spawn another working radio. A plug moves axially on supported portables. The player selects a socket through the panel, wheel or equipment action. There is no loose end to pick up from the ground. The simulation abstracts the electrical adapters and lets players try either headset style. A listen-only cable tucks through the webbing.
+The pickup occupies inventory space. The displayed headset, switch, spare case, plugs and cables are local meshes, with no additional inventory entries or live transmitters. Direct use of a supported radio can supply a loaner kit. The [Marine training guide](https://www.tecom.marines.mil/portals/120/docs/student%20materials/crest%20manual/rp0506.pdf#page=6) describes pressing and turning a keyed audio plug. The in-game cam travel and angle are visual approximations. Friction plugs slide straight and a captive strain relief stays fixed.
 
 ## Equipment choices
 
@@ -49,7 +46,7 @@ The [editable art and import notes](ArtSource/CommsWear/STATUS.md) list the sour
 
 ## Lifecycle and cost
 
-[Connection requests](../scripts/game/Radio/Leads/GRAY_PlugRequest.c) include the issuing body, selected device and previous connection. The server resolves the controller's current body and checks life state, ownership, station eligibility and conflicts again. It replicates the connected endpoint, a headset and PTT state, and the visible portable type. Nodes, transforms and transient bends stay on each client. A stale or rejected command does not detach the existing headset.
+[Connection requests](../scripts/game/Radio/Leads/GRAY_PlugRequest.c) include the issuing body, selected device and previous connection. The server resolves the controller's current body and checks life state, ownership, station eligibility and conflicts again. Only inventory events trigger pairing. The server replicates endpoint IDs, the headset and PTT state and at most two portable exterior types. Nodes, transforms and transient bends stay on each client. A stale or rejected command does not detach the existing headset.
 
 [Lead links](../scripts/game/Radio/Leads/GRAY_LeadLinks.c) schedule checks only for an active connection, vehicle terminal or mast. A dedicated server constructs no wearable. Clients create visuals within 12 m of the camera and remove them at 14 m. A long feed uses distance to the span. The outer check is every 480 ms and a nearby active hand, station or mast uses 90 ms. The stowed lower lead moves with the spine. A close insertion, key change or significant motion briefly wakes the solver. Separate hand and thumb supports run only for a raised set. Clothing changes refit the equipment through the loadout callback.
 

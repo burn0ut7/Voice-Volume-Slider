@@ -9,6 +9,18 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 {
 	protected ref GRAY_VehicleStation m_Station;
 	protected GRAY_LeadView m_View;
+	protected GRAY_LeadView m_Patch;
+	protected ref GRAY_FixedPanel m_Panel;
+
+	// The two front connector centres on the RT-1523 mesh are 31.34 mm apart.
+	static bool UpperJack(IEntity mount, out vector face[4])
+	{
+		if (!GRAY_LeadOutlet.Bone(mount, "i_audio", face))
+			return false;
+		face[3] = face[3] + "0 0.03134 0";
+		return true;
+	}
+
 	protected IEntity m_Holder;
 	protected GRAY_VehicleEndpoint m_Terminal;
 	protected SCR_VoNComponent m_Voice;
@@ -130,29 +142,87 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 			m_Terminal = null;
 			m_Voice = null;
 		}
+		// Keep the parked H-250 in the lower audio/data jack. The second
+		// jack accepts the operator's patch without deleting the handset.
 		bool wired = m_Terminal && m_Terminal.Handset() == GRAY_EHandsetPose.HEADSET;
-		if (m_View && wired != m_View.Wired())
-			RemoveView();
+		IEntity hand = m_Holder;
+		GRAY_VehicleEndpoint phone = m_Terminal;
+		if (wired)
+		{
+			hand = null;
+			phone = null;
+		}
 		if (!m_View)
 		{
 			m_View = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, mount.GetWorld()));
-			if (m_View && !m_View.Bind(GRAY_ELead.RACK, m_Holder, mount, null, null, m_Terminal))
+			if (m_View && !m_View.Bind(GRAY_ELead.RACK, hand, mount, null, null, phone))
 				RemoveView();
 		}
 		if (m_View)
 		{
-			m_View.PassTo(m_Holder, m_Terminal);
+			m_View.PassTo(hand, phone);
 			vector turn;
-			if (m_Terminal)
-				turn = m_Terminal.Turn();
+			if (phone)
+				turn = phone.Turn();
 			m_View.Check(distance < 25, turn);
+		}
+		if (wired && !m_Patch)
+		{
+			m_Patch = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, mount.GetWorld()));
+			if (m_Patch && !m_Patch.Bind(GRAY_ELead.RACK, m_Holder, mount, null, null, m_Terminal))
+				RemovePatch();
+			else if (m_Patch && distance < 4)
+				m_Patch.InsertPlug();
+		}
+		if (m_Patch)
+		{
+			if (wired)
+			{
+				m_Patch.ResumePlug();
+				m_Patch.PassTo(m_Holder, m_Terminal);
+				m_Patch.Check(distance < 25, m_Terminal.Turn());
+			}
+			else if (distance > 6 || !m_Patch.WithdrawPlug())
+				RemovePatch();
+		}
+		if (distance < 3.3 && !m_Panel)
+		{
+			vector face[4];
+			if (UpperJack(mount, face))
+				m_Panel = GRAY_FixedPanel.Socket(mount, mount, face, ExteriorSocket);
+		}
+		if (m_Panel)
+		{
+			m_Panel.Fitted(wired);
+			if (distance > 4)
+				RemovePanel();
 		}
 		GetGame().GetCallqueue().CallLater(Check, 90);
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void RemovePatch()
+	{
+		if (!m_Patch)
+			return;
+		m_Patch.Release();
+		delete m_Patch;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RemovePanel()
+	{
+		if (!m_Panel)
+			return;
+		m_Panel.Remove();
+		m_Panel = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void RemoveView()
 	{
+		RemovePanel();
+		RemovePatch();
 		if (m_View)
 		{
 			m_View.Release();

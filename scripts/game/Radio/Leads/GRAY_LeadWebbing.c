@@ -7,6 +7,7 @@ class GRAY_LeadWebbing
 	protected vector m_vHigh;
 	float Base = -0.037;
 	float Front;
+	protected bool m_bSecond;
 
 	//------------------------------------------------------------------------------------------------
 	static float Rise(float padding)
@@ -27,8 +28,9 @@ class GRAY_LeadWebbing
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Fit(IEntity body, IEntity mount, float padding)
+	void Fit(IEntity body, IEntity mount, float padding, bool second = false)
 	{
+		m_bSecond = second;
 		if (Rise(padding) > 0.008)
 			Front = 0.247 + padding;
 		vector world[4], part[4], local[4];
@@ -43,7 +45,7 @@ class GRAY_LeadWebbing
 			Math3D.MatrixInvMultiply4(world, part, local);
 			// Reject distant pieces here and full-body bounds below.
 			vector origin = local[3];
-			if (origin[1] < -0.36 || origin[1] > 0.13 || origin[0] > 0.03 || origin[2] < 0.04)
+			if (origin[1] < -0.36 || origin[1] > 0.13 || origin[2] < 0.04)
 				continue;
 			vector low, high;
 			piece.GetBounds(low, high);
@@ -57,7 +59,14 @@ class GRAY_LeadWebbing
 			}
 			low = center - radius;
 			high = center + radius;
-			if (high[0] < -0.235 || low[0] > -0.11 || high[2] < 0.139 || low[1] > 0.04 || high[1] > 0.17)
+			if (second)
+			{
+				if (low[0] > 0.235 || high[0] < 0.11)
+					continue;
+			}
+			else if (high[0] < -0.235 || low[0] > -0.11)
+				continue;
+			if (high[2] < 0.139 || low[1] > 0.04 || high[1] > 0.17)
 				continue;
 			if (high[1] + 0.005 <= Base)
 				continue;
@@ -72,7 +81,10 @@ class GRAY_LeadWebbing
 	{
 		// Follow the taper of the shoulder strap as the pocket moves up.
 		float rise = Base + 0.037;
-		return Vector(-0.198 - 0.012 * (scale - 1) + rise * 0.21, Base, 0.175 + padding + 0.027 * (scale - 1) - rise * 0.22);
+		float side = -0.198 - 0.012 * (scale - 1) + rise * 0.21;
+		if (m_bSecond)
+			side = -side;
+		return Vector(side, Base, 0.175 + padding + 0.027 * (scale - 1) - rise * 0.22);
 	}
 
 	//------------------------------------------------------------------------------------------------

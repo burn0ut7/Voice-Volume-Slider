@@ -44,6 +44,7 @@ class GRAY_WornRadio
 	ref GRAY_LeadWebbing Webbing;
 	vector PanelSide;
 	bool SideJack;
+	bool Second;
 	protected bool m_bSocket;
 	protected float m_fTravel;
 	protected bool m_bPull;
@@ -177,12 +178,17 @@ class GRAY_WornRadio
 		if (!m_Shell)
 			return;
 		vector pose[4];
-		Math3D.AnglesToMatrix("-27 0 -10", pose);
+		if (Second)
+			Math3D.AnglesToMatrix("27 0 10", pose);
+		else
+			Math3D.AnglesToMatrix("-27 0 -10", pose);
 		// Size the pocket, never the receiver. Keep the controls above its lip.
 		vector low, high;
 		m_Shell.GetBounds(low, high);
 		float width = high[0] - low[0];
 		float across = Math.Max(0.046, high[0] - m_aFace[3][0] + 0.014);
+		if (Second)
+			across = -Math.Max(0.046, m_aFace[3][0] - low[0] + 0.014);
 		float forward = Math.Max(0.046, high[2] - m_aFace[3][2] + 0.028);
 		m_vAcross = Vector(across, 0, forward) * (1.0 / 0.078);
 		float scale = Math.Clamp(width / 0.072, 0.92, 2.09);
@@ -242,9 +248,19 @@ class GRAY_WornRadio
 		vector pin[4];
 		if (GRAY_LeadOutlet.Bone(m_Plug, "i_cable", pin))
 			m_vTail = pin[3] - pin[2] * 0.001;
-		m_Plug.SetLocalTransform(m_aFace);
 		if (insert && !m_bCaptive)
 			m_fTravel = 1;
+		vector entry[4];
+		GRAY_PlugMotion.Pose(m_aFace, m_fTravel, m_sPlug == GRAY_LeadOutlet.U229, entry);
+		m_Plug.SetLocalTransform(entry);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Moving()
+	{
+		if (m_bPull)
+			return m_fTravel < 1;
+		return m_fTravel > 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -261,6 +277,11 @@ class GRAY_WornRadio
 		PanelSide = vector.Zero;
 		start = "-0.158 0.001 0.087";
 		exit = "-0.032 0.010 0.007";
+		if (Second)
+		{
+			start[0] = -start[0];
+			exit[0] = -exit[0];
+		}
 		IEntity item = m_Shell;
 		if (m_bDirect)
 			item = m_Radio;
@@ -300,14 +321,11 @@ class GRAY_WornRadio
 		if (!m_Plug || (!m_bPull && m_fTravel <= 0))
 			return;
 		if (m_bPull)
-			m_fTravel = Math.Min(1, m_fTravel + dt / 0.17);
+			m_fTravel = Math.Min(1, m_fTravel + dt / GRAY_PlugMotion.REMOVE);
 		else
-			m_fTravel = Math.Max(0, m_fTravel - dt / 0.22);
-		float t = m_fTravel;
-		float travel = t * t * (3 - 2 * t) * 0.051;
+			m_fTravel = Math.Max(0, m_fTravel - dt / GRAY_PlugMotion.INSERT);
 		vector plug[4];
-		Math3D.MatrixCopy(m_aFace, plug);
-		plug[3] = plug[3] + plug[2] * travel;
+		float travel = GRAY_PlugMotion.Pose(m_aFace, m_fTravel, m_sPlug == GRAY_LeadOutlet.U229, plug);
 		m_Plug.SetLocalTransform(plug);
 		start += face[2] * travel;
 	}

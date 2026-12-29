@@ -52,6 +52,8 @@ class GRAY_LeadView : GenericEntity
 	protected float m_fBarrel;
 	protected bool m_bDesk;
 	protected bool m_bWired;
+	protected float m_fWithdrawal;
+	protected bool m_bWithdrawing;
 	protected SCR_VoNComponent m_Wearer;
 	protected CharacterControllerComponent m_Controller;
 	protected GRAY_LeadView m_OtherRack;
@@ -134,6 +136,8 @@ class GRAY_LeadView : GenericEntity
 			GRAY_LeadTube tube = new GRAY_LeadTube();
 			if (service == GRAY_ELead.FEED)
 				tube.Radius = 0.005;
+			else
+				tube.Radius = 0.0024;
 			m_Skin = tube;
 		}
 		if (!m_Skin.Bind(this))
@@ -149,6 +153,8 @@ class GRAY_LeadView : GenericEntity
 	//------------------------------------------------------------------------------------------------
 	protected bool Locate()
 	{
+		if (m_bDesk && m_bWired)
+			return GRAY_HandsetRack.UpperJack(m_Mount, m_aSocket);
 		if (m_bDesk)
 			return GRAY_LeadOutlet.Bone(m_Mount, "i_audio", m_aSocket);
 		if (m_iService == GRAY_ELead.FEED)
@@ -533,6 +539,44 @@ class GRAY_LeadView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void InsertPlug()
+	{
+		m_fWithdrawal = 1;
+		m_bWithdrawing = false;
+		m_Path.Wake();
+		Run(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ResumePlug()
+	{
+		if (!m_bWithdrawing)
+			return;
+		m_bWithdrawing = false;
+		m_Path.Wake();
+		Run(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool WithdrawPlug()
+	{
+		if (!m_Body || !m_Plug || m_fWithdrawal >= 1)
+			return false;
+		m_bWithdrawing = true;
+		m_Path.Wake();
+		Run(true);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool MovingPlug()
+	{
+		if (m_bWithdrawing)
+			return m_fWithdrawal < 1;
+		return m_fWithdrawal > 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Step(float dt)
 	{
 		if (m_Receiver)
@@ -545,7 +589,18 @@ class GRAY_LeadView : GenericEntity
 		else if (m_Port)
 			m_Port.Socket.GetModelTransform(m_aSocket);
 
-		vector start = m_aSocket[3] + m_vPlugTail.Multiply3(m_aSocket);
+		bool moving = MovingPlug();
+		if (moving)
+		{
+			if (m_bWithdrawing)
+				m_fWithdrawal = Math.Min(1, m_fWithdrawal + dt / GRAY_PlugMotion.REMOVE);
+			else
+				m_fWithdrawal = Math.Max(0, m_fWithdrawal - dt / GRAY_PlugMotion.INSERT);
+			m_Path.Wake();
+		}
+		vector plug[4];
+		GRAY_PlugMotion.Pose(m_aSocket, m_fWithdrawal, true, plug);
+		vector start = plug[3] + m_vPlugTail.Multiply3(plug);
 		vector end, exit;
 		float rest = 0.65;
 		float travel = 0.36;
@@ -576,7 +631,7 @@ class GRAY_LeadView : GenericEntity
 
 		if (m_Port && m_Port.Slack > 0)
 			rest = m_Port.Slack;
-		if (!m_bPlaced || vector.DistanceSq(start, m_vRoot) > 0.000001 || vector.Dot(m_vDirection, m_aSocket[2]) < 0.99998)
+		if (moving || !m_bPlaced || vector.DistanceSq(start, m_vRoot) > 0.000001 || vector.Dot(m_vDirection, m_aSocket[2]) < 0.99998)
 		{
 			m_vRoot = start;
 			m_vDirection = m_aSocket[2];
@@ -589,8 +644,8 @@ class GRAY_LeadView : GenericEntity
 			SetLocalTransform(local);
 			if (m_Plug)
 			{
-				Math3D.MatrixCopy(m_aSocket, local);
-				local[3] = m_aSocket[3] - start;
+				Math3D.MatrixCopy(plug, local);
+				local[3] = plug[3] - start;
 				m_Plug.SetLocalTransform(local);
 			}
 			if (m_Housing)
@@ -689,7 +744,7 @@ class GRAY_LeadView : GenericEntity
 				elapsed = GRAY_LeadPath.STEP;
 			Step(elapsed);
 		}
-		Run(close && (m_Arm || m_Lowering || !m_Path.Sleeping()));
+		Run(close && (MovingPlug() || m_Arm || m_Lowering || !m_Path.Sleeping()));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -709,7 +764,7 @@ class GRAY_LeadView : GenericEntity
 			m_fSeatSample = 0;
 		}
 		Step(timeSlice);
-		if (!m_Arm && !m_Lowering && m_Path.Sleeping())
+		if (!MovingPlug() && !m_Arm && !m_Lowering && m_Path.Sleeping())
 			Run(false);
 	}
 

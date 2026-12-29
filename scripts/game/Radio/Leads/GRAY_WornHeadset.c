@@ -12,6 +12,9 @@ class GRAY_WornHeadset
 	protected IEntity m_Button;
 	protected IEntity m_Tip;
 	protected TNodeId m_Key = -1;
+	protected TNodeId m_SecondKey = -1;
+	protected vector m_vSpare;
+	protected vector m_vSpareExit;
 	protected vector m_vCable;
 	protected vector m_vModelPin;
 	protected vector m_vModelAxis;
@@ -39,27 +42,18 @@ class GRAY_WornHeadset
 	//------------------------------------------------------------------------------------------------
 	protected bool Integrated(IEntity helmet)
 	{
-		if (!helmet || !helmet.GetPrefabData())
-			return false;
-		ResourceName name = helmet.GetPrefabData().GetPrefabName();
-		BaseContainer source = helmet.GetPrefabData().GetPrefab();
-		while (source)
+		int model = GRAY_HeadsetItem.Integrated(helmet);
+		if (model == 1)
 		{
-			if (name.Contains("{C8EAB0985B66824A}"))
-			{
-				m_vCable = "0.10665 -0.03236 -0.00235";
-				m_vOut = "-0.166 -0.973 -0.16";
-				return true;
-			}
-			if (name.Contains("{EB2F05A3751B905A}") || name.Contains("{D6B1ACA46036E9CE}"))
-			{
-				m_vCable = "0.093 -0.00042 0.01501";
-				m_vOut = "0.31 -0.941 0.13";
-				return true;
-			}
-			source = source.GetAncestor();
-			if (source)
-				name = source.GetResourceName();
+			m_vCable = "0.10665 -0.03236 -0.00235";
+			m_vOut = "-0.166 -0.973 -0.16";
+			return true;
+		}
+		if (model == 2)
+		{
+			m_vCable = "0.093 -0.00042 0.01501";
+			m_vOut = "0.31 -0.941 0.13";
+			return true;
 		}
 		return false;
 	}
@@ -130,10 +124,10 @@ class GRAY_WornHeadset
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Bind(IEntity body, IEntity mount, int fit, LoadoutSlotInfo slot, ResourceName prefab)
+	void Bind(IEntity body, IEntity mount, int fit, LoadoutSlotInfo slot, ResourceName prefab, bool twin = false)
 	{
 		m_bCrew = (fit & GRAY_AudioLead.STYLE) == GRAY_EHeadset.CREW;
-		m_bR148 = !m_bCrew && !prefab.IsEmpty() && GRAY_RadioHardware.Match(prefab) == GRAY_RadioHardware.R148;
+		m_bR148 = !twin && !m_bCrew && !prefab.IsEmpty() && GRAY_RadioHardware.Match(prefab) == GRAY_RadioHardware.R148;
 		FitHead(body, slot, true);
 		vector local[4], pin[4];
 		float padding = Padding(body);
@@ -143,6 +137,8 @@ class GRAY_WornHeadset
 		m_vEntry = "0.008 0.057 0.113";
 		m_vLower = m_vUpper;
 		m_vExit = "0.006 -0.032 0.133";
+		m_vSpare = m_vUpper;
+		m_vSpareExit = "0.062 -0.032 0.114";
 		if (fit & GRAY_AudioLead.LISTEN_ONLY)
 			return;
 		ResourceName key = BUTTON;
@@ -160,6 +156,18 @@ class GRAY_WornHeadset
 		{
 			m_vLower = local[3] + (pin[3] - pin[2] * 0.001).Multiply3(local);
 			m_vExit = pin[2].Multiply3(local) * 0.03;
+		}
+		if (twin)
+		{
+			m_vSpare = m_vLower;
+			m_vSpareExit = m_vExit;
+			if (m_Button.GetAnimation())
+				m_SecondKey = m_Button.GetAnimation().GetBoneIndex("i_key_b");
+			if (GRAY_LeadOutlet.Bone(m_Button, "i_radio_b", pin))
+			{
+				m_vSpare = local[3] + (pin[3] - pin[2] * 0.001).Multiply3(local);
+				m_vSpareExit = pin[2].Multiply3(local) * 0.03;
+			}
 		}
 		if (!GRAY_LeadOutlet.Bone(m_Button, "i_headset", pin))
 			return;
@@ -207,6 +215,7 @@ class GRAY_WornHeadset
 		}
 		m_vUpper += shift;
 		m_vLower += shift;
+		m_vSpare += shift;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -234,8 +243,14 @@ class GRAY_WornHeadset
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Lower(out vector point, out vector exit)
+	void Lower(out vector point, out vector exit, bool second = false)
 	{
+		if (second)
+		{
+			point = m_vSpare;
+			exit = m_vSpareExit;
+			return;
+		}
 		point = m_vLower;
 		exit = m_vExit;
 	}
@@ -262,15 +277,18 @@ class GRAY_WornHeadset
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Press(bool down)
+	void Press(bool down, bool second = false)
 	{
-		if (m_Key == -1 || !m_Button || !m_Button.GetAnimation())
+		TNodeId button = m_Key;
+		if (second)
+			button = m_SecondKey;
+		if (button == -1 || !m_Button || !m_Button.GetAnimation())
 			return;
 		vector delta[4];
 		Math3D.MatrixIdentity4(delta);
 		if (down)
 			delta[3] = "0 0.002 0";
-		m_Button.GetAnimation().SetBoneMatrix(m_Button, m_Key, delta);
+		m_Button.GetAnimation().SetBoneMatrix(m_Button, button, delta);
 	}
 
 	//------------------------------------------------------------------------------------------------
