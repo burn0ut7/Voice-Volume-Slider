@@ -27,39 +27,26 @@ Vehicle {
     }
    }
    HandsetTail 0.108391 1.24586 0.208149
-   HandsetLength 4.5
-   HandsetGuides {
+   HandsetDoors {
     GRAY_CabinRoute "{90549AE5C0000100}" {
      Context "gray_pass_l01"
      Door 0
-     First 0.10839 1.24577 0.113
-     Second -0.33 1.375 0.207
-     Third -0.735 1.378 0.221
     }
     GRAY_CabinRoute "{90549AE5C0000200}" {
      Context "gray_pass_r01"
      Door 1
-     First 0.10839 1.24577 0.113
-     Second 0.474 1.374 0.21
-     Third 0.785 1.375 0.214
     }
     GRAY_CabinRoute "{90549AE5C0000300}" {
      Context "gray_pass_l02"
      Door 2
-     First 0.10839 1.24577 0.103
-     Second -0.097 1.35 -0.626
-     Third -0.522 1.38 -0.762
     }
     GRAY_CabinRoute "{90549AE5C0000400}" {
      Context "gray_pass_r02"
      Door 3
-     First 0.10839 1.24577 0.103
-     Second 0.155 1.35 -0.626
-     Third 0.577 1.38 -0.762
     }
    }
    ExternalRack 1
-   CableLength 2.5
+   CableLength 3.65
   }
   ActionsManagerComponent "{C97BE5489221AE18}" {
    ActionContexts {

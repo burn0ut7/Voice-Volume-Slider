@@ -117,17 +117,14 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("-0.10 0.075 0.055", UIWidgets.Coords, "Resting receiver offset in the exterior phone's local axes")]
 	vector ExteriorCradle;
 
-	[Attribute("3", UIWidgets.Slider, "Maximum distance from the connection point in metres", "1 10 0.5")]
+	[Attribute("3", UIWidgets.Slider, "Flexible lead length from the installed plug, in metres", "1 10 0.05")]
 	float CableLength;
 
-	[Attribute("", UIWidgets.Auto, "Handset routes through open doors, keyed by fixed action context")]
-	ref array<ref GRAY_CabinRoute> HandsetGuides;
+	[Attribute("", UIWidgets.Auto, "Open-door pickup actions and their native latches")]
+	ref array<ref GRAY_CabinRoute> HandsetDoors;
 
 	[Attribute("0 0 0", UIWidgets.Coords, "Installed handset plug cable exit in vehicle metres")]
 	vector HandsetTail;
-
-	[Attribute("4.5", UIWidgets.EditBox, "Total flexible handset cord, including the guided run inside the cabin")]
-	float HandsetLength;
 
 	[Attribute("", UIWidgets.Auto, "Cabin outlets by exact compartment name. Empty seat name matches any seat. Local +Z points out of the jack.")]
 	ref array<ref GRAY_LeadOutlet> Outlets;
@@ -1031,7 +1028,7 @@ modded class SCR_PlayerController
 			GRAY_VehicleComms hardware = GRAY_VehicleComms.Cast(station.GetOwner().FindComponent(GRAY_VehicleComms));
 			if (!hardware || hardware.Occupied(rack) || !GRAY_HandsetRack.CanTake(body))
 				return;
-			if (hardware.HandsetGuides && !hardware.HandsetGuides.IsEmpty())
+			if (rack && hardware.HandsetDoors && !hardware.HandsetDoors.IsEmpty())
 			{
 				GRAY_CabinRoute route = GRAY_CabinRoute.Find(station.GetOwner(), point.GetContextName());
 				SCR_PlayerController receiver = SCR_PlayerController.Cast(this);
@@ -1280,8 +1277,7 @@ modded class SCR_PlayerController
 	// Recheck position on a control change between cable maintenance ticks.
 	bool GRAY_OnRackCable(IEntity body)
 	{
-		return body && m_GRAYOutside && m_GRAYStation && m_GRAYExternalRack
-			&& vector.Distance(body.GetOrigin(), m_GRAYExternalRack.GetOrigin()) <= m_GRAYStation.CableLength;
+		return body && m_GRAYOutside && m_GRAYStation && m_GRAYExternalRack && GRAY_LeadHolds(body, m_GRAYExternalRack, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1413,10 +1409,11 @@ modded class SCR_PlayerController
 		GRAY_CabinRoute route = GRAY_CabinRoute.Find(mount, point.GetContextName());
 		if (route)
 		{
-			if (!route.Open(mount))
+			// Opening the door grants reach. Nothing ties the lead to the door.
+			if (!rack || !route.Open(mount))
 				return false;
-			limit = route.Remaining(mount, point, limit);
-			if (limit <= 0 || vector.DistanceSqXZ(body.GetOrigin(), start) > limit * limit)
+			limit = GRAY_CabinRoute.Source(mount, start);
+			if (limit <= 0)
 				return false;
 		}
 		else if (vector.Distance(body.GetOrigin(), start) > limit)
@@ -1432,7 +1429,7 @@ modded class SCR_PlayerController
 		{
 			tether = m_GRAYExternalRackLead;
 			SCR_VoNComponent voice = GRAY_AudioLead.Wearer(body);
-			if (!voice || (!voice.GRAY_PluggedInto(m_GRAYRack) && !voice.GRAY_PluggedInto(m_GRAYAuxRack)))
+			if (m_iGRAYHand == GRAY_ECabinPhone.RACK || !voice || (!voice.GRAY_PluggedInto(m_GRAYRack) && !voice.GRAY_PluggedInto(m_GRAYAuxRack)))
 				end = GRAY_LeadGrip.CableExit(wearer);
 		}
 		if (!tether)
