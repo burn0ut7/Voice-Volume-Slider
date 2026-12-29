@@ -3,6 +3,7 @@ Vehicle {
  components {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    Intercom 0
+   RackHandset 1
    AdditionalCrewSeats {
     "Passenger_r01" "Passenger_m01"
    }
@@ -12,21 +13,9 @@ Vehicle {
    RackMountCm 396
    RackRightCm -102
    RackForwardCm 45
-   ExternalRack 1
-   CableLength 2.5
   }
   ActionsManagerComponent "{C97BE5489221AE18}" {
    additionalActions {
-    GRAY_CabinHandsetAction "{6C68C9E248D15FC2}" {
-     "Sort Priority" 24
-     ParentContextList {
-      "door_l01" "door_r01"
-     }
-     m_bRack 1
-     UIInfo UIInfo "{AC3024E65C3A81C2}" {
-      Name "#VVS-TakeRackPhone"
-     }
-    }
     GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
      "Sort Priority" 24
      ParentContextList {

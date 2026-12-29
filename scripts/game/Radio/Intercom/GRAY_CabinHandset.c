@@ -7,7 +7,6 @@ modded class GRAY_VehicleComms
 	[RplProp()]
 	protected RplId m_CrewBorrower = RplId.Invalid();
 
-	//------------------------------------------------------------------------------------------------
 	bool Holding(IEntity body, bool rack)
 	{
 		RplId id = GRAY_SpeakerReceiver.DeviceId(body);
@@ -72,6 +71,14 @@ modded class SCR_PlayerController
 	protected RplId m_GRAYPhoneWearer = RplId.Invalid();
 
 	//------------------------------------------------------------------------------------------------
+	bool GRAY_CanReachHandset(IEntity mount, UserActionContext point)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(this);
+		IEntity body = GetControlledEntity();
+		return body && controller.GRAY_ReachableJack(mount, body, point);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool GRAY_SeatedAtRack()
 	{
 		return m_GRAYSeat && !m_GRAYOutside && m_GRAYSeat.GetOccupant() == GetControlledEntity();
@@ -113,7 +120,7 @@ modded class SCR_PlayerController
 		if (!Replication.IsServer() || !station || !station.GetOwner() || m_iGRAYHand || !body || body != GetControlledEntity())
 			return false;
 		GRAY_VehicleComms hardware = GRAY_VehicleComms.Cast(station.GetOwner().FindComponent(GRAY_VehicleComms));
-		if (!hardware || !hardware.Borrow(body, rack))
+		if (!hardware || (rack && !hardware.RackHandset) || !hardware.Borrow(body, rack))
 			return false;
 		m_GRAYPhoneWearer = GRAY_SpeakerReceiver.DeviceId(body);
 		m_iGRAYHand = GRAY_ECabinPhone.INTERCOM;
@@ -167,6 +174,9 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 	[Attribute("", UIWidgets.EditBox, "Fixed opening for this exterior pickup. Leave empty on a dedicated exterior phone")]
 	protected string m_sPassage;
 	protected GRAY_CabinRoute m_Passage;
+	protected IEntity m_ReachUser;
+	protected float m_fReachUntil;
+	protected bool m_bReach;
 	protected GRAY_VehicleComms m_Equipment;
 
 	//------------------------------------------------------------------------------------------------
@@ -204,6 +214,21 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			if (!port || port.Outlet() != m_sPassage)
 				return null;
 		}
+		// A neighboring vehicle can obstruct the reach even through an open
+		// door. Only the local prompt uses a short cache. Pickup rechecks it.
+		else if (user == SCR_PlayerController.GetLocalControlledEntity())
+		{
+			float now = user.GetWorld().GetWorldTime();
+			if (user != m_ReachUser || now >= m_fReachUntil)
+			{
+				m_ReachUser = user;
+				m_fReachUntil = now + 100;
+				SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+				m_bReach = pc && pc.GRAY_CanReachHandset(GetOwner(), point);
+			}
+			if (!m_bReach)
+				return null;
+		}
 		return point;
 	}
 
@@ -222,13 +247,17 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 	//------------------------------------------------------------------------------------------------
 	override bool CanBeShownScript(IEntity user)
 	{
-		if (!user || !m_Station || !m_Equipment || GRAY_SpectatorVoice.Active(user))
+		if (!user || !m_Station || !m_Equipment || (m_bRack && !m_Equipment.RackHandset) || GRAY_SpectatorVoice.Active(user))
 			return false;
 		bool returning = m_Equipment.Holding(user, m_bRack);
 		if (m_Equipment.Holding(user, !m_bRack))
 			return false;
 		if (!m_bCabin)
+		{
+			if (m_sPassage.IsEmpty() && (m_Equipment.ExteriorPhone.IsEmpty() || GetContextIndex(m_Equipment.ExteriorPhone) < 0))
+				return false;
 			return super.CanBeShownScript(user) && (m_sPassage.IsEmpty() || NearestPoint(user) != null);
+		}
 		if (user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(GetOwner()))
 			return false;
 		bool cargo;

@@ -1031,13 +1031,17 @@ modded class SCR_PlayerController
 			GRAY_VehicleComms hardware = GRAY_VehicleComms.Cast(station.GetOwner().FindComponent(GRAY_VehicleComms));
 			if (!hardware || hardware.Occupied(rack) || !GRAY_HandsetRack.CanTake(body))
 				return;
+			if (rack && !hardware.RackHandset)
+				return;
 			if (rack && hardware.HandsetDoors && !hardware.HandsetDoors.IsEmpty())
 			{
 				GRAY_CabinRoute route = GRAY_CabinRoute.Find(station.GetOwner(), point.GetContextName());
 				SCR_PlayerController receiver = SCR_PlayerController.Cast(this);
-				if (!route || !route.Ready(station.GetOwner()) || !receiver.GRAY_ReachableJack(station.GetOwner(), body, point))
+				if (!route || !route.Ready(station.GetOwner()) || !receiver.GRAY_CanReachHandset(station.GetOwner(), point))
 					return;
 			}
+			else if (hardware.ExteriorPhone.IsEmpty() || point.GetContextName() != hardware.ExteriorPhone)
+				return;
 			if (m_GRAYStation == station && m_iGRAYHand)
 				return;
 		}

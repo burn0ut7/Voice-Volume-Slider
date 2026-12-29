@@ -154,6 +154,8 @@ class GRAY_RackPTT
 				if (!other.GRAY_SeatedAtRack() && !m_iSlot && !endpoint.Outlet().IsEmpty())
 					pose = GRAY_EHandsetPose.HELD;
 			}
+			if (pose == GRAY_EHandsetPose.HOOK && endpoint.RackUnit() && !GRAY_HullPhone.RackFitted(endpoint.RackUnit().VehicleOwner()))
+				pose = GRAY_EHandsetPose.HIDDEN;
 			endpoint.PresentHandset(pose);
 		}
 	}
