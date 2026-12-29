@@ -6,6 +6,11 @@ StringTable {
   CustomStringTableItem "{69EB63C08E074012}" { Id "VVS-ReturnPhone" Target_en_us "Return handset" }
   CustomStringTableItem "{69EB63C08E074013}" { Id "VVS-PhoneBusy" Target_en_us "Handset in use" }
   CustomStringTableItem "{69EB63C08E074014}" { Id "VVS-FreeHand" Target_en_us "Free your hands first" }
+  CustomStringTableItem "{69EB63C08E07401B}" { Id "VVS-PhoneLine" Target_en_us "Radio" }
+  CustomStringTableItem "{69EB63C08E07401C}" { Id "VVS-PhoneSpare" Target_en_us "Spare position" }
+  CustomStringTableItem "{69EB63C08E07401D}" { Id "VVS-PhoneNoTx" Target_en_us "No transmit path" }
+  CustomStringTableItem "{69EB63C08E074019}" { Id "VVS-PhoneDirect" Target_en_us "Rack radio" }
+  CustomStringTableItem "{69EB63C08E07401A}" { Id "VVS-PhoneCrew" Target_en_us "Crew intercom" }
   CustomStringTableItem "{74E8ECD46CA31006}" { Id "VVS-FieldHeadset" Target_en_us "Field headset" }
   CustomStringTableItem "{74E8ECD46CA31007}" { Id "VVS-CrewHeadset" Target_en_us "Crew headset" }
   CustomStringTableItem "{74E8ECD46CA3100A}" { Id "VVS-AudioJack" Target_en_us "Audio jack" }

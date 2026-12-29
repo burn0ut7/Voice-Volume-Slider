@@ -34,7 +34,9 @@ enum GRAY_ECabinPhone
 {
 	NONE,
 	INTERCOM,
-	RACK
+	RACK,
+	// The same rack borrower has moved the handset plug to the seat's FFCS.
+	STATION
 }
 
 class GRAY_CrewBox
@@ -184,6 +186,22 @@ class GRAY_CrewBox
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A single-switch handset closes pin C. JACK stores the wearable
+	//! socket, so a one here puts the handset on J802. Only INT ONLY
+	//! connects that key to the crew circuit (TM 11-5820-401-20-2).
+	static int HandsetLine(int model, int settings)
+	{
+		if (model == GRAY_ECrewModel.C2298)
+		{
+			if (!Value(settings, GRAY_ECrewControl.JACK))
+				return 0;
+			if (Value(settings, GRAY_ECrewControl.MONITOR) == 3)
+				return -1; // spare B detent on the SINCGARS installation
+		}
+		return Working(model, settings);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static bool Radio(int model, int settings, int line, bool transmit)
 	{
 		if (line < 1 || line > 6)
@@ -230,7 +248,7 @@ class GRAY_CrewBox
 		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
 		if (!station || !station.AllowsIntercom() || (cargo && !station.PassengerIntercom))
 			return GRAY_ECrewModel.GENERIC;
-		if (station.CrewBox != GRAY_ECrewModel.R124_A1)
+		if (station.CrewBox != GRAY_ECrewModel.R124_A1 && !station.LimitedPanels())
 			return station.CrewBox;
 		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
 		return station.ModelForSeat(access.GetCompartment());

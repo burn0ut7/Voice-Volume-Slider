@@ -4,7 +4,12 @@ enum GRAY_EPlugAction
 	LEAD,
 	SWITCH,
 	HEADSET,
-	INTERCOM
+	INTERCOM,
+	// Acknowledgements for moving the telephone must be distinct from wearable flags.
+	PHONE_BOX = 16,
+	PHONE_RACK,
+	PHONE_RAD,
+	PHONE_INT
 }
 
 enum GRAY_EHeadset

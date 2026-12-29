@@ -155,6 +155,23 @@ modded class GRAY_VehicleComms
 modded class SCR_PlayerController
 {
 	protected RplId m_GRAYPhoneWearer = RplId.Invalid();
+	protected float m_fGRAYHandsetContact;
+	protected float m_fGRAYHandFreeBy;
+
+	//------------------------------------------------------------------------------------------------
+	//! The owner needs time to holster a weapon. Drawing another item later
+	//! releases the receiver so that it cannot keep a silent grip on the line.
+	protected bool GRAY_PhoneHandFree(ChimeraCharacter wearer)
+	{
+		if (m_fGRAYHandFreeBy)
+		{
+			if (wearer.GetWorld().GetWorldTime() < m_fGRAYHandFreeBy)
+				return true;
+			m_fGRAYHandFreeBy = 0;
+		}
+		CharacterControllerComponent hands = wearer.GetCharacterController();
+		return !hands.GetCurrentItemInHands() && !hands.IsGadgetInHands();
+	}
 
 	//------------------------------------------------------------------------------------------------
 	bool GRAY_CanReachHandset(IEntity mount, UserActionContext point)
@@ -173,7 +190,12 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	bool GRAY_HasRackHandset()
 	{
-		return m_iGRAYHand == GRAY_ECabinPhone.RACK;
+		return m_iGRAYHand == GRAY_ECabinPhone.RACK || GRAY_PhoneAtStation();
+	}
+
+	bool GRAY_PhoneAtStation()
+	{
+		return m_iGRAYHand == GRAY_ECabinPhone.STATION;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -195,6 +217,8 @@ modded class SCR_PlayerController
 				hardware.HangUp(m_GRAYPhoneWearer, GRAY_HasRackHandset());
 		}
 		m_GRAYPhoneWearer = RplId.Invalid();
+		m_fGRAYHandsetContact = 0;
+		m_fGRAYHandFreeBy = 0;
 		m_iGRAYHand = GRAY_ECabinPhone.NONE;
 		GRAY_RefreshPlug(m_GRAYRack);
 		GRAY_RefreshPlug(m_GRAYAuxRack);
@@ -206,16 +230,69 @@ modded class SCR_PlayerController
 		if (!Replication.IsServer() || !station || !station.GetOwner() || m_iGRAYHand || !body || body != GetControlledEntity())
 			return false;
 		GRAY_VehicleComms hardware = GRAY_VehicleComms.Cast(station.GetOwner().FindComponent(GRAY_VehicleComms));
-		if (!hardware || (rack && !hardware.RackHandset) || !hardware.Borrow(body, rack))
+		if (!hardware || (rack && !hardware.RackHandset) || !GRAY_HandsetRack.CanTake(body) || !hardware.Borrow(body, rack))
 			return false;
 		m_GRAYPhoneWearer = GRAY_SpeakerReceiver.DeviceId(body);
+		m_fGRAYHandFreeBy = body.GetWorld().GetWorldTime() + 1400;
 		m_iGRAYHand = GRAY_ECabinPhone.INTERCOM;
 		if (rack)
 			m_iGRAYHand = GRAY_ECabinPhone.RACK;
+		else if (!m_GRAYOutside && m_GRAYHeadset && station.CrewBox == GRAY_ECrewModel.C2298)
+		{
+			// JACK identifies the wearable side. Reserve the other one
+			// for the phone. A free J802 keys both crew and radio.
+			SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
+			if (mic && !mic.GRAY_PluggedInto(m_GRAYHeadset))
+				GRAY_CrewBox.SetJack(body, 1);
+		}
 		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Moving a plug never creates another receiver or transfers its lease.
+	//! Each request names a destination, so replaying a click cannot reverse it.
+	protected int GRAY_MovePhone(IEntity body, SCR_VoNComponent mic, BaseRadioComponent radio, int action)
+	{
+		if (!radio || radio != m_GRAYHeadset || !m_iGRAYHand || !mic || mic.GRAY_PluggedInto(radio))
+			return -1;
+		SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
+		GRAY_VehicleEndpoint panel = wearer.GRAY_CurrentBox(body, GRAY_ECrewControl.JACK, 0);
+		if (!panel || !m_GRAYStation.GetOwner() || m_GRAYPhoneWearer != GRAY_SpeakerReceiver.DeviceId(body))
+			return -1;
+		GRAY_VehicleComms hardware = GRAY_VehicleComms.Cast(m_GRAYStation.GetOwner().FindComponent(GRAY_VehicleComms));
+		if (!hardware || !hardware.Holding(body, GRAY_HasRackHandset()))
+			return -1;
+		if (m_iGRAYHand == GRAY_ECabinPhone.INTERCOM && m_GRAYStation.CrewBox == GRAY_ECrewModel.C2298)
+		{
+			int next;
+			if (action == GRAY_EPlugAction.PHONE_RAD)
+				next = 1;
+			else if (action != GRAY_EPlugAction.PHONE_INT)
+				return -1;
+			if (GRAY_CrewBox.Value(panel.CrewSettings(), GRAY_ECrewControl.JACK) == next)
+				return -1;
+			panel.SetCrewSettings(GRAY_CrewBox.Set(panel.CrewSettings(), GRAY_ECrewControl.JACK, next));
+		}
+		else
+		{
+			if (m_GRAYStation.CrewBox != GRAY_ECrewModel.FFCS || !hardware.RackHandset || !hardware.LSHandset || !m_GRAYRack)
+				return -1;
+			if (action == GRAY_EPlugAction.PHONE_BOX && m_iGRAYHand == GRAY_ECabinPhone.RACK)
+				m_iGRAYHand = GRAY_ECabinPhone.STATION;
+			else if (action == GRAY_EPlugAction.PHONE_RACK && GRAY_PhoneAtStation())
+				m_iGRAYHand = GRAY_ECabinPhone.RACK;
+			else
+				return -1;
+			GRAY_RefreshPlug(m_GRAYRack);
+		}
+		// Break the old connection first. Pins meet ~670 ms into the stroke.
+		// Allow a presentation update before making the new circuit on the
+		// regular 250 ms station check. No timer is needed per handset.
+		m_fGRAYHandsetContact = body.GetWorld().GetWorldTime() + 780;
+		GRAY_CheckStation();
+		return action;
+	}
+
 	void GRAY_UseCabinPhone(GRAY_VehicleStation station, bool rack)
 	{
 		IEntity body = GetControlledEntity();
@@ -237,12 +314,13 @@ modded class SCR_PlayerController
 		}
 		else
 		{
-			if (!station.HasSupply() || (rack && (!m_GRAYRack || !station.SeatRack(body, cargo))))
+			if (!station.HasSupply() || (rack && (!m_GRAYRack || !station.SeatRack(body, cargo) || !station.CanReachRackPhone(m_GRAYSeat))))
 				return;
 			if (!rack && (!m_GRAYHeadset || !station.AllowsIntercom() || (cargo && !station.PassengerIntercom)))
 				return;
 			if (!GRAY_AudioLead.Wearer(body) || !GRAY_BorrowPhone(body, station, rack))
 				return;
+			GRAY_FreePhoneHand(body);
 		}
 		GRAY_RefreshPlug(m_GRAYRack);
 		GRAY_RefreshPlug(m_GRAYAuxRack);
@@ -362,6 +440,8 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			return false;
 		if (!m_Station || !m_Equipment || (m_bRack && !m_Equipment.RackHandset) || GRAY_SpectatorVoice.Active(user))
 			return false;
+		if (user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.WheelOpen())
+			return false;
 		bool returning = m_Equipment.Holding(user, m_bRack);
 		if (m_Equipment.Holding(user, !m_bRack))
 			return false;
@@ -384,7 +464,10 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 		if (!mic || !mic.GRAY_ResolveVehicleRadio(m_bRack, user))
 			return false;
 		if (m_bRack)
-			return m_Station.SeatRack(user, cargo);
+		{
+			CompartmentAccessComponent access = CompartmentAccessComponent.Cast(user.FindComponent(CompartmentAccessComponent));
+			return access && m_Station.CanReachRackPhone(access.GetCompartment()) && m_Station.SeatRack(user, cargo);
+		}
 		return m_Station.AllowsIntercom() && (!cargo || m_Station.PassengerIntercom);
 	}
 
@@ -400,7 +483,7 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			SetCannotPerformReason("#VVS-PhoneBusy");
 			return false;
 		}
-		if (!m_bCabin && !GRAY_HandsetRack.CanTake(user))
+		if (!GRAY_HandsetRack.CanTake(user))
 		{
 			SetCannotPerformReason("#VVS-FreeHand");
 			return false;

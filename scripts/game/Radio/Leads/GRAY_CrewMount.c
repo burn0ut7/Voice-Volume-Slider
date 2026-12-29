@@ -33,6 +33,14 @@ class GRAY_CrewMount
 	//! handset pickup. No duplicate offsets or surface trace on fitting.
 	static string SeatContext(notnull BaseCompartmentSlot seat)
 	{
+		// The M151 gun mount replaces both bench places. Its operator
+		// can still reach the same fixed right seat-frame outlet.
+		if (seat.GetType() == ECompartmentType.TURRET)
+		{
+			IEntity holder = seat.GetOwner();
+			if (holder && holder.GetPrefabData() && holder.GetPrefabData().GetPrefabName().Contains("/M151A2/M151A2_gun_mount"))
+				return "gray_audio_Passenger_r02";
+		}
 		return "gray_audio_" + seat.GetCompartmentName();
 	}
 

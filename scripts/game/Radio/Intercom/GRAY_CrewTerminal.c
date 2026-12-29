@@ -13,6 +13,8 @@ modded class GRAY_VehicleStation
 	// A-4 has no radio selector. Other seats use auxiliary sockets.
 	int ModelForSeat(BaseCompartmentSlot seat)
 	{
+		if (LimitedPanels() && (!seat || !Cabin.CrewControlSeats.Contains(seat.GetCompartmentName())))
+			return GRAY_ECrewModel.GENERIC;
 		if (CrewBox != GRAY_ECrewModel.R124_A1)
 			return CrewBox;
 		if (!seat)
@@ -26,6 +28,17 @@ modded class GRAY_VehicleStation
 		return GRAY_ECrewModel.GENERIC;
 	}
 
+
+	bool LimitedPanels()
+	{
+		return Cabin && Cabin.CrewControlSeats && !Cabin.CrewControlSeats.IsEmpty();
+	}
+
+	bool CanReachRackPhone(BaseCompartmentSlot seat)
+	{
+		return Cabin && Cabin.RackHandset && seat && (!Cabin.RackHandsetSeats || Cabin.RackHandsetSeats.IsEmpty()
+			|| Cabin.RackHandsetSeats.Contains(seat.GetCompartmentName()));
+	}
 
 	bool CircularCall()
 	{

@@ -233,6 +233,8 @@ modded class SCR_VoNComponent
 		bool held = pose == GRAY_EHandsetPose.HELD;
 		if (!terminal.m_bRack)
 		{
+			if (cabin.SharedPhone())
+				held = false;
 			// The VIC-1 has two live sockets. A borrowed H-250 keeps its
 			// own lead while the operator continues listening on the other.
 			if (cabin.Separate())
@@ -244,6 +246,16 @@ modded class SCR_VoNComponent
 				GRAY_CheckRun(service, mount, seat, device, terminal, close, cabin, wired || held, wired && !held);
 			cabin.Present(m_aGRAYLeads[service]);
 			return;
+		}
+		if (service == GRAY_ELead.RACK)
+		{
+			GRAY_CabinPort station;
+			if (pose == GRAY_EHandsetPose.STATION)
+			{
+				station = m_aGRAYPorts[GRAY_ELead.HEADSET];
+				held = true;
+			}
+			cabin.PhonePanel(station);
 		}
 		// The desk and vehicle RT-1523 both have two jacks. The lower one
 		// stays with the handset even when someone plugs into the upper one.
@@ -480,12 +492,29 @@ modded class SCR_VoNComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected GRAY_LeadView m_GRAYKeyPhone;
+
+	void GRAY_FitHandsetKey(GRAY_LeadView view, bool attached)
+	{
+		if (attached)
+			m_GRAYKeyPhone = view;
+		else if (m_GRAYKeyPhone == view)
+			m_GRAYKeyPhone = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void GRAY_KeyButton(bool active)
 	{
-		if (!m_GRAYWear)
+		if (!m_GRAYWear && !m_GRAYKeyPhone)
 			return;
 		BaseTransceiver dial = GetTransmitRadio();
-		bool keyed = active && GetCommMethod() == ECommMethod.SQUAD_RADIO && dial && GRAY_PluggedInto(dial.GetRadio()) && !GRAY_HeldPhone(dial);
+		bool keyed = active && GetCommMethod() == ECommMethod.SQUAD_RADIO && dial;
+		bool handset = keyed && GRAY_HeldPhone(dial);
+		if (m_GRAYKeyPhone)
+			m_GRAYKeyPhone.HandsetKey(handset);
+		if (!m_GRAYWear)
+			return;
+		keyed = keyed && !handset && GRAY_PluggedInto(dial.GetRadio());
 		bool main = keyed && GRAY_Primary(dial.GetRadio());
 		m_GRAYWear.Key(main);
 		if (m_GRAYSecondWear)
@@ -498,7 +527,38 @@ modded class SCR_VoNComponent
 	bool GRAY_HeldPhone(BaseTransceiver dial)
 	{
 		GRAY_VehicleEndpoint phone = GRAY_VehicleEndpoint.From(dial);
-		return phone && phone.Handset() == GRAY_EHandsetPose.HELD && phone.Attached(m_GRAYLeadBody);
+		if (!phone || !phone.Attached(m_GRAYLeadBody))
+			return false;
+		if (phone.Handset() == GRAY_EHandsetPose.STATION)
+			return true;
+		if (phone.Handset() == GRAY_EHandsetPose.HELD)
+		{
+			if (phone.m_bRack)
+				return phone.DialIndex(dial) == 0;
+			// Only the C-2298 has an alternate socket. A separate headset
+			// can speak to the crew while the J802 handset is set to radio.
+			int settings = phone.CrewSettings();
+			return !GRAY_CrewBox.Value(settings, GRAY_ECrewControl.JACK) || GRAY_CrewBox.HandsetLine(GRAY_ECrewModel.C2298, settings) == 0;
+		}
+		// The C-2298 can key the rack via J802 while the wearer's
+		// separate rack downlead remains listen-only.
+		if (!phone.m_bRack || !phone.Routes(dial, true))
+			return false;
+		// A command truck has two independent rack endpoints and a single
+		// receiver. Only its first endpoint presents the borrowed handset.
+		if (phone.Slot() == 1 && m_GRAYICNode == RplId.Invalid() && m_GRAYAuxNode != RplId.Invalid()
+			&& GRAY_SpeakerReceiver.Resolve(m_GRAYAuxNode) == phone.GetOwner())
+		{
+			IEntity first = GRAY_SpeakerReceiver.Resolve(m_GRAYRackNode);
+			if (!first)
+				return false;
+			GRAY_VehicleEndpoint common = GRAY_VehicleEndpoint.Cast(first.FindComponent(GRAY_VehicleEndpoint));
+			return common && common.Attached(m_GRAYLeadBody) && common.Handset() == GRAY_EHandsetPose.HELD;
+		}
+		GRAY_VehicleEndpoint crew = GRAY_CrewBox.Panel(m_GRAYLeadBody);
+		if (!crew || crew.Handset() != GRAY_EHandsetPose.HELD || !GRAY_CrewBox.Value(crew.CrewSettings(), GRAY_ECrewControl.JACK))
+			return false;
+		return GRAY_CrewBox.HandsetLine(GRAY_ECrewModel.C2298, crew.CrewSettings()) == phone.DialIndex(dial) + 1;
 	}
 
 	//------------------------------------------------------------------------------------------------

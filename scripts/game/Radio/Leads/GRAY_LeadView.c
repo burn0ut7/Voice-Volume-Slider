@@ -3,6 +3,40 @@ class GRAY_LeadViewClass : GenericEntityClass
 {
 }
 
+//! Only the plug changes sockets. The handset, fingers and existing cord
+//! stay in place for the whole withdrawal, crossing and insertion.
+class GRAY_HandsetPatch
+{
+	protected vector m_From[4];
+	protected vector m_To[4];
+	protected float m_fElapsed;
+
+	void GRAY_HandsetPatch(vector start[4], vector end[4], float withdrawal)
+	{
+		// A reversal mid-stroke starts with the pins exactly where they were.
+		m_fElapsed = 0.28 * Math.Clamp(withdrawal, 0, 1);
+		Math3D.MatrixCopy(start, m_From);
+		Math3D.MatrixCopy(end, m_To);
+	}
+
+	bool Advance(float dt, out vector pose[4], out float withdrawal)
+	{
+		m_fElapsed += dt;
+		float cross = GRAY_PlugMotion.Ease((m_fElapsed - 0.28) / 0.22);
+		withdrawal = Math.Clamp(Math.Min(m_fElapsed / 0.28, (0.82 - m_fElapsed) / 0.32), 0, 1);
+		if (cross <= 0)
+			Math3D.MatrixCopy(m_From, pose);
+		else if (cross >= 1)
+			Math3D.MatrixCopy(m_To, pose);
+		else
+		{
+			GRAY_LeadGrip.RotateGrip(m_From, m_To, cross, pose);
+			pose[3] = vector.Lerp(m_From[3], m_To[3], cross);
+		}
+		return m_fElapsed < 0.82;
+	}
+}
+
 //! One non-replicated run, expressed in vehicle or mast axes. Parenting keeps a
 //! settled run on a moving vehicle without script transform or mesh updates.
 class GRAY_LeadView : GenericEntity
@@ -24,8 +58,11 @@ class GRAY_LeadView : GenericEntity
 	protected ref GRAY_MountedSet m_Rack;
 	protected IEntity m_Housing;
 	protected bool m_bAlternate;
+	protected ref GRAY_HandsetPatch m_Patch;
 	protected IEntity m_Plug;
 	protected IEntity m_Phone;
+	protected TNodeId m_HandsetKey = -1;
+	protected bool m_bHandsetDown;
 	protected string m_sContext;
 	protected int m_iService;
 	protected vector m_aSocket[4];
@@ -153,6 +190,7 @@ class GRAY_LeadView : GenericEntity
 
 		if (!Hardware(phone))
 			return false;
+		BindHandsetKey(true);
 		float radius = 0.006;
 		if (m_Phone)
 			radius = 0.014;
@@ -393,6 +431,40 @@ class GRAY_LeadView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! One local switch follows the actual borrower, including desk handoffs.
+	protected void BindHandsetKey(bool attach)
+	{
+		if (!m_Phone || !m_Body || m_Body != SCR_PlayerController.GetLocalControlledEntity())
+			return;
+		if (attach && !Raised() && !m_bDesk)
+			return;
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(m_Body);
+		if (mic)
+			mic.GRAY_FitHandsetKey(this, attach);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void HandsetKey(bool down)
+	{
+		if (!m_Phone || m_bHandsetDown == down || (down && !Raised() && !m_bDesk))
+			return;
+		Animation anim = m_Phone.GetAnimation();
+		if (!anim)
+			return;
+		if (m_HandsetKey == -1)
+			m_HandsetKey = anim.GetBoneIndex("i_ptt");
+		if (m_HandsetKey == -1)
+			return;
+		// In the imported i_ptt joint +Z points inward, toward the grip.
+		vector delta[4];
+		Math3D.MatrixIdentity4(delta);
+		if (down)
+			delta[3] = "0 0 0.00146";
+		anim.SetBoneMatrix(m_Phone, m_HandsetKey, delta);
+		m_bHandsetDown = down;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void PassTo(IEntity body, GRAY_VehicleEndpoint terminal)
 	{
 		if (m_Body == body && m_Terminal == terminal && (body || !m_Arm))
@@ -413,9 +485,12 @@ class GRAY_LeadView : GenericEntity
 			m_Recoil = m_Contact.Nearby();
 			m_vReelEnd = m_Mount.CoordToParent(m_Path.End + m_vRoot);
 		}
+		BindHandsetKey(false);
+		HandsetKey(false);
 		m_Body = body;
 		m_Controller = null;
 		m_Terminal = terminal;
+		BindHandsetKey(true);
 		if (m_bWired)
 		{
 			m_Wearer = GRAY_AudioLead.Wearer(body);
@@ -497,7 +572,7 @@ class GRAY_LeadView : GenericEntity
 	//------------------------------------------------------------------------------------------------
 	protected bool Raised()
 	{
-		return m_Terminal && m_Terminal.Handset() == GRAY_EHandsetPose.HELD;
+		return m_Terminal && (m_Terminal.Handset() == GRAY_EHandsetPose.HELD || m_Terminal.Handset() == GRAY_EHandsetPose.STATION);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -537,6 +612,9 @@ class GRAY_LeadView : GenericEntity
 
 		// Desk changes commit in PassTo. A terminal can disappear a frame
 		// earlier, while the arm and the last turn still belong to its holder.
+		// A loose set has no cradle to sweep from. The live cable still
+		// checks the path from its real socket to the lifting hand.
+		bool loose = m_Cabin && (!m_Port || !m_Port.Cradle);
 		held = m_Body && (m_bDesk || Raised());
 		if (held && m_iService == GRAY_ELead.RACK && m_OtherRack && m_OtherRack.Raised())
 			held = false;
@@ -569,7 +647,7 @@ class GRAY_LeadView : GenericEntity
 						m_Arm.Reach(m_Mount, phone);
 				}
 			}
-			if (m_fGrip <= 0 && !m_Carry && m_Path.Span && m_Seat)
+			if (m_fGrip <= 0 && !loose && !m_Carry && m_Path.Span && m_Seat)
 				m_Carry = new GRAY_LeadSpan(m_Body);
 			float duration = 0.334;
 			if (m_fReach > 2.5)
@@ -613,7 +691,7 @@ class GRAY_LeadView : GenericEntity
 			// A loose intercom or rack phone has no hook to leave. The hand
 			// is already lifting it. Blending from a fictitious resting point
 			// can strand the receiver behind the panel or inside the turret.
-			if (held && m_Cabin && (!m_Port || !m_Port.Cradle))
+			if (held && loose)
 				phase = 1;
 			if (held && m_Arm && m_bDesk && m_fGrip < 1 && m_fPass >= 1)
 				phase = m_Arm.Approach(m_Mount, phone[3], m_aHand, phase);
@@ -759,17 +837,53 @@ class GRAY_LeadView : GenericEntity
 	{
 		if (m_bWithdrawing)
 			return m_fWithdrawal < 1;
-		return m_fWithdrawal > 0;
+		return m_fWithdrawal > 0 || m_Patch != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void CheckPhoneJack()
+	{
+		GRAY_CabinPort source = m_Cabin.PhoneSource();
+		IEntity housing = source.Receiver(false);
+		if (!housing || (m_Housing == housing && m_bAlternate == source.OtherJack()))
+			return;
+		m_Housing = housing;
+		m_bAlternate = source.OtherJack();
+		vector target[4];
+		source.Socket(false, target, m_bAlternate, m_Host != m_Mount);
+		if (m_bPlaced && m_Path.Contacts.Close && m_fGrip > 0)
+			m_Patch = new GRAY_HandsetPatch(m_aSocket, target, m_fWithdrawal);
+		else
+		{
+			m_Patch = null;
+			Math3D.MatrixCopy(target, m_aSocket);
+		}
+		m_Path.Wake();
+	}
+
 	protected void Step(float dt)
 	{
-		if (m_Cabin && m_Host == m_Mount)
-			m_Cabin.Socket(m_bWired, m_aSocket, m_bAlternate);
-
 		bool moving = MovingPlug();
-		if (moving)
+		if (m_Patch)
+		{
+			float strokeTime = dt;
+			if (m_bReturning)
+				strokeTime *= 2.4;
+			if (!m_Patch.Advance(strokeTime, m_aSocket, m_fWithdrawal))
+			{
+				m_Patch = null;
+				m_fWithdrawal = 0;
+			}
+			m_Path.Wake();
+		}
+		else if (m_Cabin && m_Host == m_Mount)
+		{
+			GRAY_CabinPort port = m_Cabin;
+			if (m_Phone)
+				port = m_Cabin.PhoneSource();
+			port.Socket(m_bWired, m_aSocket, m_bAlternate);
+		}
+		if (moving && !m_Phone)
 		{
 			if (m_bWithdrawing)
 				m_fWithdrawal = Math.Min(1, m_fWithdrawal + dt / GRAY_PlugMotion.REMOVE);
@@ -780,7 +894,7 @@ class GRAY_LeadView : GenericEntity
 		vector plug[4];
 		// A down-facing station jack is above the console. The collar
 		// clears the pins on a shorter stroke before the lead bends away.
-		bool underside = m_Cabin && m_iService == GRAY_ELead.HEADSET && m_aSocket[2][1] < -0.75;
+		bool underside = m_Cabin && (m_iService == GRAY_ELead.HEADSET || m_Phone) && m_aSocket[2][1] < -0.75;
 		float stroke = 0.054;
 		if (underside)
 			stroke = 0.022;
@@ -806,6 +920,8 @@ class GRAY_LeadView : GenericEntity
 				m_Phone = Part(PHONE);
 				if (!m_Phone)
 					return;
+				m_bHandsetDown = false;
+				BindHandsetKey(true);
 				m_vPhoneUp = vector.Zero;
 			}
 			if (!Handset(dt, start, end, exit, phone, held))
@@ -964,6 +1080,8 @@ class GRAY_LeadView : GenericEntity
 			m_Path.Wake();
 		}
 		m_Path.Contacts.Close = close;
+		if (m_Cabin && m_Phone)
+			CheckPhoneJack();
 		if (m_Path.Ledge && m_Path.Ledge.Changed(m_Mount))
 		{
 			m_Path.Ledge = GRAY_LeadLedge.Find(m_Mount, m_vRoot);
@@ -1010,7 +1128,7 @@ class GRAY_LeadView : GenericEntity
 			if (!m_Path.Contacts.Close && !Sample(timeSlice, 2 * GRAY_LeadPath.STEP))
 				return;
 			Step(timeSlice);
-			if (m_fGrip <= 0)
+			if (m_fGrip <= 0 && !m_Patch)
 				Run(false);
 			return;
 		}
@@ -1070,6 +1188,14 @@ class GRAY_LeadView : GenericEntity
 		m_Path.Contacts.Close = distance < FULL_DISTANCE_SQ;
 		m_Hook = owner;
 		KeepPath();
+		// Return the shared cable to LS-671 J2 before the parked view takes over.
+		if (rack && owner.LS671 && owner.LSHandset && m_Cabin && m_Cabin.Receiver(false)
+			&& (m_Patch || m_Housing != m_Cabin.Receiver(false)))
+		{
+			vector home[4];
+			m_Cabin.Socket(false, home);
+			m_Patch = new GRAY_HandsetPatch(m_aSocket, home, m_fWithdrawal);
+		}
 		m_bReturning = true;
 		PassTo(null, null);
 		m_Cabin = null;
@@ -1092,6 +1218,7 @@ class GRAY_LeadView : GenericEntity
 	void Release()
 	{
 		Run(false);
+		BindHandsetKey(false);
 		YieldGrip();
 		if (m_Lowering)
 			m_Lowering.Clear();

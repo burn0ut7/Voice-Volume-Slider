@@ -43,7 +43,7 @@ class GRAY_AudioTarget : GRAY_PanelTarget
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Fitted(bool plugged)
+	void Fitted(bool plugged, bool phone = false)
 	{
 		if (!m_Control)
 			return;
@@ -53,7 +53,7 @@ class GRAY_AudioTarget : GRAY_PanelTarget
 		if (plugged && m_bCollar)
 		{
 			m_Control.Center = m_vFace + m_vOut * 0.022;
-			if (m_bSix)
+			if (m_bSix && !phone)
 			{
 				m_Control.Profile(m_vFace, m_vOut, {"-0.005 0.010 0", "0.022 0.0117 0", "0.047 0.008 0", "0.074 0.004 0"});
 				return;

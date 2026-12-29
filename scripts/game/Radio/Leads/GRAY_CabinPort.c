@@ -24,6 +24,8 @@ class GRAY_CabinPort
 	protected bool m_bMobile;
 	protected bool m_bLocal;
 	protected bool m_bRemote;
+	protected GRAY_VehicleComms m_Shelf;
+	protected GRAY_CabinPort m_PhonePanel;
 	GRAY_LeadOutlet Definition;
 
 	//------------------------------------------------------------------------------------------------
@@ -105,6 +107,8 @@ class GRAY_CabinPort
 	{
 		m_iStation = GRAY_CrewBox.Model(m_Body);
 		m_iModel = GRAY_CrewMount.Supported(m_iStation);
+		if (m_iModel == GRAY_ECrewModel.FFCS)
+			m_Shelf = GRAY_VehicleComms.Cast(m_Mount.FindComponent(GRAY_VehicleComms));
 		if (!Location())
 			return false;
 		if (Definition && Definition.Receiver.IsEmpty())
@@ -268,6 +272,44 @@ class GRAY_CabinPort
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Only the rack view owns the H-250, even while it is on FFCS J2.
+	bool SharedPhone()
+	{
+		return m_Shelf && m_Shelf.LS671 && m_Shelf.LSHandset && m_Shelf.RackHandset;
+	}
+
+	void PhonePanel(GRAY_CabinPort panel)
+	{
+		m_PhonePanel = panel;
+	}
+
+	GRAY_CabinPort PhoneSource()
+	{
+		if (m_PhonePanel && m_PhonePanel.SharedPhone() && m_PhonePanel.Receiver(false))
+			return m_PhonePanel;
+		return this;
+	}
+
+	protected int MoveAction(bool held)
+	{
+		if (!held && (!SharedPhone() || !m_Shelf.Holding(m_Body, true)))
+			return 0;
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(m_Body);
+		if (!mic || mic.GRAY_PluggedInto(BaseRadioComponent.Cast(m_Terminal.GetOwner().FindComponent(BaseRadioComponent))))
+			return 0;
+		if (m_iModel == GRAY_ECrewModel.C2298)
+		{
+			if (m_bOther)
+				return GRAY_EPlugAction.PHONE_INT;
+			return GRAY_EPlugAction.PHONE_RAD;
+		}
+		if (!SharedPhone())
+			return 0;
+		if (held)
+			return GRAY_EPlugAction.PHONE_RACK;
+		return GRAY_EPlugAction.PHONE_BOX;
+	}
+
 	bool Separate()
 	{
 		return m_iModel == GRAY_ECrewModel.C2298 || (m_Case && (m_Case.TwinJack || m_bRemote));
@@ -302,7 +344,10 @@ class GRAY_CabinPort
 		{
 			m_Panel.Fitted(view);
 			if (m_bLocal && (m_iService == GRAY_ELead.HEADSET || !Separate()))
-				m_Panel.Handset(m_Terminal.Handset() == GRAY_EHandsetPose.HELD, m_bOther);
+			{
+				bool held = m_Terminal.Handset() == GRAY_EHandsetPose.HELD;
+				m_Panel.Handset(held, m_bOther, MoveAction(held));
+			}
 		}
 	}
 

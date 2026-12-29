@@ -128,6 +128,9 @@ modded class SCR_PlayerController
 		IEntity body = GetControlledEntity();
 
 		int result = GRAY_ChangePlug(body, id, action, previous, expected);
+		// A successful move is shown with its actual line when the circuit closes.
+		if (result >= GRAY_EPlugAction.PHONE_BOX)
+			return;
 		if (this == GetGame().GetPlayerController())
 			RpcDo_GRAYPlug(wearer, result);
 		else
@@ -139,7 +142,8 @@ modded class SCR_PlayerController
 	//! Plugging a physical socket must also work with its power switch off.
 	protected int GRAY_ChangePlug(IEntity body, RplId id, int action, RplId previous, int expected)
 	{
-		if (!Replication.IsServer() || action < GRAY_EPlugAction.LEAD || action > GRAY_EPlugAction.INTERCOM)
+		bool phone = action >= GRAY_EPlugAction.PHONE_BOX && action <= GRAY_EPlugAction.PHONE_INT;
+		if (!Replication.IsServer() || (!phone && (action < GRAY_EPlugAction.LEAD || action > GRAY_EPlugAction.INTERCOM)))
 			return -1;
 		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
 		if (!mic || !GRAY_RadioSpeaker.Alive(body) || body != GetControlledEntity())
@@ -174,6 +178,9 @@ modded class SCR_PlayerController
 			else if (radio != m_GRAYHeadset)
 				return -1;
 		}
+
+		if (phone)
+			return GRAY_MovePhone(body, mic, radio, action);
 
 		bool otherSocket;
 		bool alt = action == GRAY_EPlugAction.INTERCOM;

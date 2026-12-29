@@ -145,7 +145,11 @@ class GRAY_RackPTT
 				continue;
 			int pose = GRAY_EHandsetPose.HIDDEN;
 			if (other == phone && !m_iSlot)
+			{
 				pose = GRAY_EHandsetPose.HELD;
+				if (other.GRAY_PhoneAtStation())
+					pose = GRAY_EHandsetPose.STATION;
+			}
 			else if (other == patched && other == presenter)
 				pose = GRAY_EHandsetPose.HEADSET;
 			else if (other == presenter)

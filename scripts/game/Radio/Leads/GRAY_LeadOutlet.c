@@ -3,7 +3,8 @@ enum GRAY_EHandsetPose
 	HIDDEN,
 	HOOK,
 	HELD,
-	HEADSET
+	HEADSET,
+	STATION
 }
 
 enum GRAY_ELead

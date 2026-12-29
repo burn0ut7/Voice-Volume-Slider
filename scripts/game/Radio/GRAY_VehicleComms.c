@@ -51,6 +51,12 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0", UIWidgets.ComboBox, "Physical crew station. Generic uses the installed headset socket.", "", ParamEnumArray.FromEnum(GRAY_ECrewModel))]
 	int CrewBox;
 
+	[Attribute("", UIWidgets.Auto, "Full crew panels at these seat names. Other seats get a shared type of audio socket. Empty fits every seat.")]
+	ref array<string> CrewControlSeats;
+
+	[Attribute("", UIWidgets.Auto, "Seats with physical access to the rack handset. Empty allows every rack seat.")]
+	ref array<string> RackHandsetSeats;
+
 	[Attribute("Commander", UIWidgets.EditBox, "Compartment name of the vehicle commander for the C-2298 C position")]
 	string CommanderSeat;
 
@@ -122,6 +128,9 @@ class GRAY_VehicleComms : ScriptComponent
 
 	[Attribute("", UIWidgets.Auto, "Open-door pickup actions and their native latches")]
 	ref array<ref GRAY_CabinRoute> HandsetDoors;
+
+	[Attribute("0", UIWidgets.CheckBox, "Native door placeholders are open sides on this vehicle")]
+	bool OpenHandsetBays;
 
 	[Attribute("0 0 0", UIWidgets.Coords, "Installed handset plug cable exit in vehicle metres")]
 	vector HandsetTail;
@@ -255,7 +264,8 @@ class GRAY_VehicleStation
 	{
 		Automatic = true;
 		PassengerIntercom = true;
-		PassengerRack = true;
+		Rack = profile != "INTERCOM_ONLY";
+		PassengerRack = Rack;
 		CommanderSeat = "Commander";
 		if (profile == "ARMOR_WEST" || profile == "JLTV")
 			CrewBox = GRAY_ECrewModel.FFCS;
@@ -265,8 +275,8 @@ class GRAY_VehicleStation
 			IntercomSet = GRAY_EIntercomSet.VEHICLE;
 		IntercomRadio = "{832B3141D5C522A9}Prefabs/Radio_VoiceIntercom.et";
 		InitialChannel = 1;
-		Rack = true;
-		RackRadio = "{AF764BDE995E8727}Prefabs/Radio_VoiceRack.et";
+		if (Rack)
+			RackRadio = "{AF764BDE995E8727}Prefabs/Radio_VoiceRack.et";
 		m_iInstallation = GRAY_ERackInstallation.MOBILE_5W;
 		if (profile == "AIR_WEST" || profile == "ARMOR_WEST")
 			RackRadio = "{96BD2D219F010201}Prefabs/Radio_VoiceANPRC68.et";
@@ -1121,12 +1131,17 @@ modded class SCR_PlayerController
 			return;
 		}
 		if ((pickup || taking) && connected)
-		{
-			if (this == GetGame().GetPlayerController())
-				GRAY_HandsetRack.FreeHand(body);
-			else
-				Rpc(RpcDo_GRAYTakeHandset, GRAY_SpeakerReceiver.DeviceId(body));
-		}
+			GRAY_FreePhoneHand(body);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Stow a long gun only after a successful pickup. Leave held tools alone.
+	protected void GRAY_FreePhoneHand(IEntity body)
+	{
+		if (this == GetGame().GetPlayerController())
+			GRAY_HandsetRack.FreeHand(body);
+		else
+			Rpc(RpcDo_GRAYTakeHandset, GRAY_SpeakerReceiver.DeviceId(body));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1508,7 +1523,7 @@ modded class SCR_PlayerController
 			return;
 		}
 		SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
-		if (m_iGRAYHand && character.GetCharacterController().GetLifeState() != ECharacterLifeState.ALIVE)
+		if (m_iGRAYHand && (character.GetCharacterController().GetLifeState() != ECharacterLifeState.ALIVE || !wearer.GRAY_PhoneHandFree(character)))
 		{
 			if (m_GRAYOutside)
 			{
@@ -1525,7 +1540,7 @@ modded class SCR_PlayerController
 			rack = m_GRAYExternalRack != null;
 		}
 		// Keep the normal seat check through a repairable battery outage.
-		if ((wearer.GRAY_HasRackHandset() && !rack) || (m_iGRAYHand == GRAY_ECabinPhone.INTERCOM && !headset))
+		if ((wearer.GRAY_HasRackHandset() && !rack) || (!headset && (m_iGRAYHand == GRAY_ECabinPhone.INTERCOM || wearer.GRAY_PhoneAtStation())))
 			wearer.GRAY_ReturnPhone();
 		bool supplied = station.HasSupply();
 		if ((!headset && !rack) || (!supplied && station.Wrecked()))

@@ -110,7 +110,8 @@ modded class SCR_PlayerController
 			{
 				// An R-124 subscriber can summon the crew even while selected to the R-123.
 				bool eastern = GRAY_CrewBox.IsR124(m_GRAYStation.ModelForSeat(m_GRAYSeat));
-				if (!mic || (!eastern && !mic.GRAY_OnIntercom()) || !mic.GRAY_PluggedInto(m_GRAYHeadset) || !m_GRAYStation.HasSupply() || !m_GRAYHeadset.IsPowered()
+				if (!mic || (!eastern && !mic.GRAY_OnIntercom()) || (!mic.GRAY_PluggedInto(m_GRAYHeadset) && m_iGRAYHand != GRAY_ECabinPhone.STATION)
+					|| !m_GRAYStation.HasSupply() || !m_GRAYHeadset.IsPowered()
 					|| mic.GRAY_ButtonMissing(m_GRAYHeadset.GetTransceiver(0)) || !m_GRAYStation.OverrideWire(panel))
 					return;
 			}
@@ -162,12 +163,16 @@ modded class SCR_PlayerController
 	//! The circuit is common to all seats. The selector, volume and jack are personal.
 	protected void GRAY_CrewRoutes(IEntity body, SCR_VoNComponent mic, bool supplied)
 	{
-		bool handset = m_iGRAYHand == GRAY_ECabinPhone.INTERCOM;
+		bool stationPhone = m_iGRAYHand == GRAY_ECabinPhone.STATION;
+		bool holding = stationPhone || m_iGRAYHand == GRAY_ECabinPhone.INTERCOM;
+		if (m_fGRAYHandsetContact && body.GetWorld().GetWorldTime() >= m_fGRAYHandsetContact)
+			m_fGRAYHandsetContact = 0;
+		bool handset = holding && !m_fGRAYHandsetContact;
 		bool patched = m_GRAYHeadset && mic.GRAY_PluggedInto(m_GRAYHeadset);
 		bool live = supplied && m_GRAYHeadset && m_GRAYHeadset.IsPowered();
 		// Both C-2298 sockets hear the same monitor. A dedicated hull
 		// telephone has no radio return.
-		bool localPhone = handset && !m_GRAYOutside && m_GRAYStation.CrewBox == GRAY_ECrewModel.C2298;
+		bool localPhone = handset && !m_GRAYOutside && (stationPhone || m_GRAYStation.CrewBox == GRAY_ECrewModel.C2298);
 		bool bus = live && (patched || localPhone) && !m_GRAYOutside;
 		bool onWire = live && (patched || handset);
 		bool recall = m_GRAYStation.CircularCall();
@@ -188,14 +193,16 @@ modded class SCR_PlayerController
 					if (!handset && !recall && GRAY_CrewBox.IsR124(model) && GRAY_CrewBox.Working(model, settings))
 						onWire = false;
 				}
-				GRAY_WireRoute(panel, onWire, handset, model, settings, mic.GRAY_ButtonMissing(m_GRAYHeadset.GetTransceiver(0)));
+				bool phoneKey = handset && (model != GRAY_ECrewModel.C2298 || GRAY_CrewBox.HandsetLine(model, settings) == 0);
+				bool key = phoneKey || (patched && !(mic.GRAY_Headgear() & GRAY_AudioLead.LISTEN_ONLY));
+				GRAY_WireRoute(panel, onWire, holding, model, settings, key);
 			}
 		}
 
 		mic.GRAY_SetIntercom(onWire);
 		bool rackPatch = supplied && mic.GRAY_PluggedInto(m_GRAYRack);
 		bool desk = m_GRAYOutside && m_GRAYExternalRack && !Vehicle.Cast(m_GRAYStation.GetOwner());
-		bool rackPhone = supplied && (m_iGRAYHand == GRAY_ECabinPhone.RACK || (desk && !rackPatch));
+		bool rackPhone = supplied && !m_fGRAYHandsetContact && (m_iGRAYHand == GRAY_ECabinPhone.RACK || (desk && !rackPatch));
 		// Command-truck handsets and their common jack reach both independent sets.
 		if (recall)
 		{
@@ -205,11 +212,11 @@ modded class SCR_PlayerController
 		}
 		bool common = supplied && !m_GRAYHeadset && !m_GRAYStation.SecondRackRadio.IsEmpty() && (rackPatch || mic.GRAY_PluggedInto(m_GRAYAuxRack));
 		bool leadKey = (mic.GRAY_Headgear() & GRAY_AudioLead.LISTEN_ONLY) == 0;
-		bool workKey = patched && leadKey;
+		bool workKey = (stationPhone && handset) || (patched && leadKey);
 		// The C-2298 handset occupies the socket opposite the headset. Only
 		// J802 RAD has the radio key contact. Use a temporary setting here
 		// so hanging up never moves the actual lead or changes the selector.
-		if (localPhone && GRAY_CrewBox.Value(settings, GRAY_ECrewControl.JACK) == 1)
+		if (localPhone && model == GRAY_ECrewModel.C2298 && GRAY_CrewBox.Value(settings, GRAY_ECrewControl.JACK) == 1)
 		{
 			settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.JACK, 0);
 			workKey = true;
@@ -226,7 +233,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void GRAY_WireRoute(GRAY_VehicleEndpoint panel, bool onWire, bool handset, int model, int settings, bool listenOnly)
+	protected void GRAY_WireRoute(GRAY_VehicleEndpoint panel, bool onWire, bool handset, int model, int settings, bool canKey)
 	{
 		int pose = GRAY_EHandsetPose.HIDDEN;
 		if (handset)
@@ -247,10 +254,10 @@ modded class SCR_PlayerController
 				if (radio && radio.IsPowered())
 					priority = radio.GetTransceiver(0).GetFrequency();
 			}
-			else if ((handset || !listenOnly) && GRAY_CrewBox.Wire(model, settings, commander))
+			else if (canKey && GRAY_CrewBox.Wire(model, settings, commander))
 				paths |= 1 << 8;
 		}
-		if (handset && model != GRAY_ECrewModel.C2298)
+		if (handset && model != GRAY_ECrewModel.C2298 && model != GRAY_ECrewModel.FFCS)
 			settings = GRAY_CrewBox.Defaults(GRAY_ECrewModel.GENERIC);
 		panel.SetCrewRoute(paths, m_GRAYStation.WireLevel(settings), priority);
 	}

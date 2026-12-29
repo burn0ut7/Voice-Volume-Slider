@@ -53,6 +53,8 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	protected GRAY_LeadView m_View;
 	protected bool m_bFitted;
 	protected bool m_bAlternate;
+	protected bool m_bPhone;
+	protected bool m_bPhoneAlt;
 	protected bool m_bOverriding;
 	protected GRAY_InstalledTarget m_Alternate;
 	protected ref GRAY_CrewDials m_Dials;
@@ -126,11 +128,29 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Handset(bool held, bool alternate)
+	//! A handset occupies one socket. The opposite one keeps its normal
+	//! headset action. A move is only offered when its destination is free.
+	void Handset(bool held, bool alternate, int move = 0)
 	{
-		m_Jack.Reserve(held && (!m_Alternate || alternate));
+		bool primary = held && (!m_Alternate || alternate);
+		bool secondary = held && m_Alternate && !alternate;
+		m_Jack.Action = GRAY_EPlugAction.LEAD;
+		if (move && (primary || !m_Alternate))
+			m_Jack.Action = move;
+		m_Jack.Reserve(primary && !move);
 		if (m_Alternate)
-			m_Alternate.Reserve(held && !alternate);
+		{
+			m_Alternate.Action = GRAY_EPlugAction.INTERCOM;
+			if (secondary && move)
+				m_Alternate.Action = move;
+			m_Alternate.Reserve(secondary && !move);
+		}
+		if (primary != m_bPhone || secondary != m_bPhoneAlt)
+		{
+			m_bPhone = primary;
+			m_bPhoneAlt = secondary;
+			SyncJack(true);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -143,17 +163,17 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void SyncJack()
+	protected void SyncJack(bool force = false)
 	{
 		bool status = m_View && m_View.Seated();
 		bool alternate = status && m_View.Alternate();
-		if (m_bFitted == status && m_bAlternate == alternate)
+		if (!force && m_bFitted == status && m_bAlternate == alternate)
 			return;
 		m_bFitted = status;
 		m_bAlternate = alternate;
-		m_Jack.Fitted(status && !alternate);
+		m_Jack.Fitted(m_bPhone || (status && !alternate), m_bPhone);
 		if (m_Alternate)
-			m_Alternate.Fitted(status && alternate);
+			m_Alternate.Fitted(m_bPhoneAlt || (status && alternate), m_bPhoneAlt);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -302,10 +322,25 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Share the wheel gate between cockpit controls and the nearby F prompt.
+	//! A selection click must never move the plug directly behind the wheel.
+	protected static SCR_VONController s_LocalVoice;
+
+	static bool WheelOpen()
+	{
+		PlayerController pc = GetGame().GetPlayerController();
+		if (!pc)
+			return false;
+		if (!s_LocalVoice || s_LocalVoice.GetOwner() != pc)
+			s_LocalVoice = SCR_VONController.Cast(pc.FindComponent(SCR_VONController));
+		return s_LocalVoice && s_LocalVoice.GRAY_RadioWheelOpen();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static bool Prepare(IEntity user, ActionManager am, float dt, bool allowed)
 	{
 		GRAY_FixedPanel choice;
-		if (allowed && !GetGame().GetMenuManager().GetTopMenu())
+		if (allowed && !GetGame().GetMenuManager().GetTopMenu() && !WheelOpen())
 		{
 			vector eye[4];
 			user.GetWorld().GetCurrentCamera(eye);

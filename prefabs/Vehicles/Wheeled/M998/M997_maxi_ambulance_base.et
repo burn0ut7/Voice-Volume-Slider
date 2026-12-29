@@ -1,0 +1,67 @@
+Vehicle {
+ ID "BBCBA43A9778AE21"
+ components {
+  GRAY_VehicleComms "{6C68C9E248D15FC1}" {
+   Intercom 1
+   IntercomSet 1
+   CrewBox 1
+   AdditionalCrewSeats {
+    "Passenger_r01" "Doctor"
+   }
+   CrewControlSeats {
+    "PilotCompartment" "Doctor"
+   }
+   RackHandsetSeats {
+    "PilotCompartment" "Passenger_r01"
+   }
+  }
+  ActionsManagerComponent "{C97BE5489221AE18}" {
+   ActionContexts {
+    UserActionContext "{A16C3520A6D70101}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D70102}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_PilotCompartment"
+     Position PointInfo "{A16C3520A6D70103}" {
+      Offset -0.16 1.269 0.561
+      Angles 0 180 0
+     }
+     Radius 0.126
+    }
+    UserActionContext "{A16C3520A6D70201}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D70202}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_Doctor"
+     Position PointInfo "{A16C3520A6D70203}" {
+      Offset -1.008 2.13 -1.661
+      Angles 0 90 0
+     }
+     Radius 0.135
+    }
+   }
+   additionalActions {
+    GRAY_CabinHandsetAction "{A16C3520A6D70104}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_PilotCompartment"
+     }
+     m_bCabin 1
+     m_bSeatJack 1
+     UIInfo UIInfo "{A16C3520A6D70105}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{A16C3520A6D70204}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_Doctor"
+     }
+     m_bCabin 1
+     m_bSeatJack 1
+     UIInfo UIInfo "{A16C3520A6D70205}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+   }
+  }
+ }
+}

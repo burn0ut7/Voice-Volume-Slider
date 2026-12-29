@@ -34,7 +34,12 @@ class GRAY_CabinRoute
 		BaseCompartmentManagerComponent seats = BaseCompartmentManagerComponent.Cast(mount.FindComponent(BaseCompartmentManagerComponent));
 		if (!seats || !seats.GetDoorInfo(Door))
 			return false;
-		return seats.IsDoorFake(Door) || seats.IsDoorOpen(Door);
+		if (!seats.IsDoorFake(Door))
+			return seats.IsDoorOpen(Door);
+		// A fake door can be a closed panel. Only an open-sided fit
+		// permits reaching through one, e.g. the uncovered M998.
+		GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
+		return fit && fit.OpenHandsetBays;
 	}
 
 	//------------------------------------------------------------------------------------------------

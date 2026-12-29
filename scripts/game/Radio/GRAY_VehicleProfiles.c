@@ -65,6 +65,7 @@ class GRAY_VehicleProfiles
 			case "prefabs/vehicles/helicopters/chinook/chinook_base.et":
 			case "prefabs/vehicles/helicopters/gazelle/gazelle_342l.et":
 			case "prefabs/vehicles/helicopters/gazelle/gazelle_342l_canon.et":
+			case "prefabs/vehicles/helicopters/oh58d/58d_kiowa.et":
 			case "prefabs/vehicles/helicopters/uh1y/uh1y_somehow_working.et":
 			case "prefabs/vehicles/helicopters/westland_lynx/westland_lynx_ah9a_base.et":
 				return "AIR_WEST";
@@ -76,6 +77,10 @@ class GRAY_VehicleProfiles
 
 			case "prefabs/vehicles/naval/rhib/rhib_base.et":
 				return "BOAT";
+
+			// The period crew circuit is usable without substituting a modern set for the Fu 5.
+			case "prefabs/vehicles/tracked/panzeriv/variants/4j/pzkpfw_iv_j.et":
+				return "INTERCOM_ONLY";
 
 			case "prefabs/vehicles/tracked/bfv/m2a2_od.et":
 			case "prefabs/vehicles/tracked/m113/m113_base.et":

@@ -131,8 +131,13 @@ modded class SCR_VONController
 		{
 			IEntity body = GetGame().GetPlayerController().GetControlledEntity();
 			GRAY_VehicleEndpoint panel = GRAY_CrewBox.Panel(body);
-			if (panel && panel.Handset() != GRAY_EHandsetPose.HELD)
-				return GRAY_CrewBox.Value(panel.CrewSettings(), GRAY_ECrewControl.MODE);
+			if (panel)
+			{
+				int mode = GRAY_CrewBox.Value(panel.CrewSettings(), GRAY_ECrewControl.MODE);
+				// A handset can never latch LIVE. PTT still routes only the WORK key.
+				if (mode != GRAY_EIntercomMode.LIVE || panel.Handset() != GRAY_EHandsetPose.HELD)
+					return mode;
+			}
 		}
 		return GRAY_EIntercomMode.VOX;
 	}

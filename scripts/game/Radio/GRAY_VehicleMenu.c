@@ -82,6 +82,7 @@ modded class SCR_VoNComponent
 class GRAY_VehicleChannel : SCR_VONEntryRadio
 {
 	protected int m_iPanelShown = -1;
+	protected int m_iRouteShown = -1;
 	protected int m_iTuningShown;
 	protected bool m_bPowerShown;
 
@@ -105,6 +106,19 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Read the same personal path bits as the transmitter, including
+	//! monitor-only and disconnected jacks. A route is not a key press.
+	protected int RouteState(GRAY_VehicleEndpoint endpoint)
+	{
+		int index = endpoint.DialIndex(m_RadioTransceiver);
+		if (endpoint.Connected(index, true))
+			return 2;
+		if (endpoint.Connected(index))
+			return 1;
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// The native wheel refreshes on local input. A second operator can
 	// change the set while this row stays highlighted or the wheel is shut.
 	void RefreshControls(bool visible)
@@ -121,7 +135,8 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 			return;
 		}
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
-		if (endpoint && (m_bPowerShown != powered || khz != m_iTuningShown || m_iPanelShown != endpoint.SpeakerLevel(m_RadioTransceiver)))
+		if (endpoint && (m_bPowerShown != powered || khz != m_iTuningShown || m_iRouteShown != RouteState(endpoint)
+			|| m_iPanelShown != endpoint.SpeakerLevel(m_RadioTransceiver)))
 			Update();
 	}
 
@@ -173,9 +188,24 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 			m_bPowerShown = m_RadioTransceiver.GetRadio().IsPowered();
 			if (IsUsable() != m_bPowerShown)
 				SetUsable(m_bPowerShown);
+			m_iRouteShown = RouteState(endpoint);
+			string route;
+			if (!m_bPowerShown)
+				route = " OFF";
+			else if (!m_iRouteShown)
+				route = " —";
+			else if (m_iRouteShown == 1)
+				route = " RX";
 			if (endpoint.m_bRack)
 			{
 				string rackName = "Rack " + (endpoint.Slot() + 1).ToString();
+				if (m_RadioTransceiver.GetRadio().TransceiversCount() == 2)
+				{
+					rackName = "Rack A";
+					if (endpoint.DialIndex(m_RadioTransceiver) == 1)
+						rackName = "Rack B";
+				}
+				rackName += route;
 				int panel = endpoint.SpeakerLevel(m_RadioTransceiver);
 				m_iPanelShown = panel;
 				if (panel >= 0)
@@ -185,7 +215,7 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 			}
 			else
 			{
-				SetChannelText("Intercom");
+				SetChannelText("Intercom" + route);
 				SetFrequencyTextOverwrite(GRAY_VehicleEndpoint.ChannelName(m_iFrequency));
 			}
 		}
@@ -223,9 +253,16 @@ modded class SCR_VONController
 	protected int m_iGRAYModel;
 	protected SCR_VONEntry m_GRAYBeforePhone;
 	protected SCR_VONEntry m_GRAYPhoneEntry;
+	protected int m_iGRAYPhoneLine = -1;
+	protected int m_iGRAYPhonePending = -1;
+	protected static const int GRAY_PHONE_RACK = 7;
+	protected static const int GRAY_PHONE_PTT = 8;
+	protected static const int GRAY_PHONE_INT = 16;
+	protected static const int GRAY_PHONE_SPARE = 32;
 	protected SCR_VONEntry m_GRAYBeforeWork;
 	protected SCR_VONEntry m_GRAYWorkEntry;
 	protected float m_fGRAYSelectorRetry;
+	protected SCR_VONEntry m_GRAYPendingSelection;
 
 	void GRAY_SyncVehicleEntries(SCR_VoNComponent mic, IEntity listener)
 	{
@@ -253,7 +290,7 @@ modded class SCR_VONController
 			return;
 		}
 
-		if (m_GRAYMenuRack != rack || !rack)
+		if (m_GRAYMenuRack != rack || (m_GRAYMenuIC != ic && m_iGRAYPhoneLine != GRAY_PHONE_RACK))
 			GRAY_EndBorrow();
 		if (m_GRAYMenuIC != ic || !ic)
 			GRAY_EndWork();
@@ -297,6 +334,10 @@ modded class SCR_VONController
 			SetEntryActive(m_GRAYBeforePhone, true);
 		m_GRAYPhoneEntry = null;
 		m_GRAYBeforePhone = null;
+		m_iGRAYPhoneLine = -1;
+		m_iGRAYPhonePending = -1;
+		m_fGRAYSelectorRetry = 0;
+		m_GRAYPendingSelection = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -308,6 +349,7 @@ modded class SCR_VONController
 		m_GRAYWorkEntry = null;
 		m_GRAYBeforeWork = null;
 		m_fGRAYSelectorRetry = 0;
+		m_GRAYPendingSelection = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -336,26 +378,160 @@ modded class SCR_VONController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected BaseRadioComponent GRAY_WorkDial(int work, out int index)
+	{
+		index = 0;
+		if (!work)
+			return m_GRAYMenuIC;
+		index = work - 1;
+		if (!m_GRAYMenuRack || index < m_GRAYMenuRack.TransceiversCount())
+			return m_GRAYMenuRack;
+		index -= m_GRAYMenuRack.TransceiversCount();
+		return m_GRAYMenuAux;
+	}
+
+	//! Report the acknowledged key destination once. A volume or receive-only
+	//! adjustment does not repaint the display or reselect the handset.
+	protected void GRAY_DescribeHandset(IEntity body, bool onBox, int work, bool available)
+	{
+		GRAY_VoiceSliderDisplay hud = GRAY_VoiceSliderDisplay.GetInstance();
+		if (!hud)
+			return;
+		string label = "H-250";
+		string value = "#VVS-PhoneCrew";
+		string suffix;
+		if (!onBox)
+		{
+			bool cargo;
+			GRAY_VehicleStation station = GRAY_VehicleStation.Connected(body, cargo);
+			if (station && station.Loudspeaker && station.Loudspeaker.LSHandset)
+				label += " · LS-671 J2";
+			else
+				value = "#VVS-PhoneDirect";
+		}
+		else if (m_iGRAYModel == GRAY_ECrewModel.C2298)
+		{
+			if (GRAY_CrewBox.Value(m_GRAYMenuBox.CrewSettings(), GRAY_ECrewControl.JACK))
+				label += " · J802 RAD";
+			else
+				label += " · J803 INT";
+		}
+		else if (m_iGRAYModel == GRAY_ECrewModel.FFCS)
+			label += " · VIC-3 J2";
+
+		if (work < 0)
+			value = "#VVS-PhoneSpare";
+		else if (!available)
+			value = "#VVS-PhoneNoTx";
+		else if (work > 0 && work <= 6 && value != "#VVS-PhoneDirect")
+		{
+			string names = "ABCDEF";
+			value = "#VVS-PhoneLine";
+			suffix = " " + names.Substring(work - 1, 1);
+		}
+		hud.ShowLevel(label, 0, 0, WidgetManager.Translate(value) + suffix);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Follow the actual telephone plug and transmit contact. A crew phone
+	//! can be the only connection. Never reselect it over a manual wheel
+	//! choice until the user changes its route again.
+	protected bool GRAY_FollowPhone(IEntity listener)
+	{
+		bool onBox = m_GRAYMenuBox && m_GRAYMenuBox.Handset() == GRAY_EHandsetPose.HELD;
+		if (!onBox && (!m_GRAYMenuSet || m_GRAYMenuSet.Handset() != GRAY_EHandsetPose.HELD))
+			return false;
+		int work = 1;
+		int line = GRAY_PHONE_RACK;
+		if (onBox)
+		{
+			if ((m_iGRAYPhonePending < 0 || m_iGRAYPhonePending == GRAY_PHONE_RACK) && (m_iGRAYPhoneLine < 0 || m_iGRAYPhoneLine == GRAY_PHONE_RACK))
+				m_iGRAYModel = GRAY_CrewBox.Model(listener);
+			int settings = m_GRAYMenuBox.CrewSettings();
+			work = GRAY_CrewBox.HandsetLine(m_iGRAYModel, settings);
+			line = work;
+			if (work < 0)
+				line = GRAY_PHONE_SPARE;
+			else if (m_iGRAYModel == GRAY_ECrewModel.C2298 && !GRAY_CrewBox.Value(settings, GRAY_ECrewControl.JACK))
+			{
+				line = GRAY_PHONE_INT;
+				// C makes the ordinary crew station listen-only on INT.
+				if (GRAY_CrewBox.Value(settings, GRAY_ECrewControl.MONITOR) == 4)
+					line |= 4;
+			}
+			if (m_iGRAYModel == GRAY_ECrewModel.FFCS)
+			{
+				// Entering PTT puts the single switch on WORK. Leaving PTT
+				// alone should preserve an intentional wheel choice.
+				if (GRAY_CrewBox.Value(settings, GRAY_ECrewControl.MODE) == GRAY_EIntercomMode.PTT)
+					line |= GRAY_PHONE_PTT;
+				else if (m_iGRAYPhoneLine == (work | GRAY_PHONE_PTT))
+					m_iGRAYPhoneLine = work;
+			}
+		}
+		if (line == m_iGRAYPhoneLine)
+		{
+			m_iGRAYPhonePending = -1;
+			m_fGRAYSelectorRetry = 0;
+			m_GRAYPendingSelection = null;
+			return true;
+		}
+		int index;
+		BaseRadioComponent radio;
+		if (work >= 0)
+			radio = GRAY_WorkDial(work, index);
+		float now = listener.GetWorld().GetWorldTime();
+		// Let the new pins seat and the server publish transmit permission.
+		// A wheel or shortcut choice during the stroke owns the next PTT.
+		SCR_VONEntry previous = GetActiveEntry();
+		if (m_iGRAYPhonePending != line)
+		{
+			m_iGRAYPhonePending = line;
+			m_GRAYPendingSelection = previous;
+			m_fGRAYSelectorRetry = now + 1250;
+		}
+		else if (previous && previous != m_GRAYPendingSelection && previous.IsUsable())
+		{
+			m_iGRAYPhoneLine = line;
+			m_iGRAYPhonePending = -1;
+			m_fGRAYSelectorRetry = 0;
+			m_GRAYPendingSelection = null;
+			return true;
+		}
+		SCR_VONEntry selected = GRAY_SelectStationDial(radio, index);
+		if (selected)
+		{
+			if (previous != m_GRAYPhoneEntry)
+				m_GRAYBeforePhone = previous;
+			m_GRAYPhoneEntry = selected;
+		}
+		if (selected || !radio || !radio.IsPowered() || index >= radio.TransceiversCount() || now >= m_fGRAYSelectorRetry)
+		{
+			GRAY_DescribeHandset(listener, onBox, work, selected != null);
+			m_fGRAYSelectorRetry = 0;
+			m_GRAYPendingSelection = null;
+			m_iGRAYPhoneLine = line;
+			m_iGRAYPhonePending = -1;
+		}
+		return true;
+	}
+
 	//! Observe acknowledged detents. Merely boarding, changing volume or
 	//! adding a monitor line must not redirect a personal radio's PTT.
 	protected void GRAY_FollowCrew(SCR_VoNComponent mic, IEntity listener)
 	{
 		if (m_bIsActive || !mic || !listener)
 			return;
-		if (m_GRAYMenuSet && m_GRAYMenuSet.Handset() == GRAY_EHandsetPose.HELD && m_GRAYMenuSet.Connected(0, true))
-		{
-			if (!m_GRAYPhoneEntry)
-			{
-				m_GRAYBeforePhone = GetActiveEntry();
-				m_GRAYPhoneEntry = GRAY_SelectStationDial(m_GRAYMenuRack, 0);
-			}
+		if (GRAY_FollowPhone(listener))
 			return;
-		}
-		if (m_GRAYPhoneEntry)
+		if (m_iGRAYPhoneLine >= 0 || m_iGRAYPhonePending >= 0)
+		{
 			GRAY_EndBorrow();
+			m_iGRAYSelector = -1;
+		}
 		if (!m_GRAYMenuBox || !mic.GRAY_PluggedInto(m_GRAYMenuIC))
 		{
-			if (m_iGRAYSelector >= 0)
+			if (m_GRAYWorkEntry || m_iGRAYSelector >= 0)
 				GRAY_EndWork();
 			m_iGRAYSelector = -1;
 			return;
@@ -376,6 +552,7 @@ modded class SCR_VONController
 		if (m_iGRAYSelector == selector)
 		{
 			m_fGRAYSelectorRetry = 0;
+			m_GRAYPendingSelection = null;
 			return;
 		}
 		if (m_iGRAYSelector < 0 || m_iGRAYModel == GRAY_ECrewModel.GENERIC || (m_iGRAYModel == GRAY_ECrewModel.C2298 && selector == 3))
@@ -383,24 +560,24 @@ modded class SCR_VONController
 			m_iGRAYSelector = selector;
 			return;
 		}
-		BaseRadioComponent radio = m_GRAYMenuIC;
 		int index;
-		if (work)
-		{
-			radio = m_GRAYMenuRack;
-			index = work - 1;
-			if (radio && index >= radio.TransceiversCount())
-			{
-				index -= radio.TransceiversCount();
-				radio = m_GRAYMenuAux;
-			}
-		}
+		BaseRadioComponent radio = GRAY_WorkDial(work, index);
 		// A radio and its box can replicate a frame apart. Expire missing or
 		// unavailable lines so restoring power later cannot change the active set.
 		float now = listener.GetWorld().GetWorldTime();
-		if (!m_fGRAYSelectorRetry)
-			m_fGRAYSelectorRetry = now + 600;
 		SCR_VONEntry previous = GetActiveEntry();
+		if (!m_fGRAYSelectorRetry)
+		{
+			m_GRAYPendingSelection = previous;
+			m_fGRAYSelectorRetry = now + 600;
+		}
+		else if (previous && previous != m_GRAYPendingSelection && previous.IsUsable())
+		{
+			m_iGRAYSelector = selector;
+			m_fGRAYSelectorRetry = 0;
+			m_GRAYPendingSelection = null;
+			return;
+		}
 		SCR_VONEntry selected = GRAY_SelectStationDial(radio, index);
 		if (selected)
 		{
@@ -412,6 +589,7 @@ modded class SCR_VONController
 		{
 			m_iGRAYSelector = selector;
 			m_fGRAYSelectorRetry = 0;
+			m_GRAYPendingSelection = null;
 		}
 	}
 
