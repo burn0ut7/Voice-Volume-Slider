@@ -111,6 +111,12 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("", UIWidgets.EditBox, "Named exterior action point serving the physical audio socket")]
 	string ExteriorSocket;
 
+	[Attribute("", UIWidgets.EditBox, "Dedicated infantry phone context, fixed to the hull with +Z outwards")]
+	string ExteriorPhone;
+
+	[Attribute("-0.10 0.075 0.055", UIWidgets.Coords, "Resting receiver offset in the exterior phone's local axes")]
+	vector ExteriorCradle;
+
 	[Attribute("3", UIWidgets.Slider, "Maximum distance from the connection point in metres", "1 10 0.5")]
 	float CableLength;
 
