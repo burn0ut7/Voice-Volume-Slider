@@ -74,6 +74,7 @@ class GRAY_RadioKit
 	ref array<ref GRAY_SpareAntenna> SpareAntennas;
 
 	protected static ref GRAY_RadioKit s_Default;
+	protected static ref GRAY_RadioKit s_R187;
 
 	//------------------------------------------------------------------------------------------------
 	static GRAY_RadioKit Default()
@@ -81,6 +82,56 @@ class GRAY_RadioKit
 		if (!s_Default)
 			s_Default = new GRAY_RadioKit();
 		return s_Default;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Published figures for sets from other packs that carry no kit of their own.
+	// Resource IDs only, so nothing here needs those packs. An authored kit wins.
+	// Sources are in RADIO-PROPAGATION.md#sets-from-other-packs.
+	protected static GRAY_RadioKit Match(ResourceName prefab)
+	{
+		if (prefab.Length() <= 18)
+			return null;
+		string id = prefab.Substring(1, 16);
+		switch (id)
+		{
+			// R-187-P1.
+			case "B343AB76B0725657":
+				if (!s_R187)
+					s_R187 = Whip(GRAY_ERadioModel.FM_25_KHZ, 4000, 1000, 133);
+				return s_R187;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static GRAY_RadioKit Whip(int model, int full, int low, float cm)
+	{
+		GRAY_RadioKit kit = new GRAY_RadioKit();
+		kit.Model = model;
+		kit.PowerMW = full;
+		kit.LowMW = low;
+		kit.Antenna = GRAY_EAntenna.WHIP_CM;
+		kit.AntennaValue = cm;
+		return kit;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_RadioKit Known(IEntity item)
+	{
+		if (!item || !item.GetPrefabData())
+			return Default();
+		GRAY_RadioKit kit = Match(item.GetPrefabData().GetPrefabName());
+		BaseContainer source = item.GetPrefabData().GetPrefab();
+		while (!kit && source)
+		{
+			source = source.GetAncestor();
+			if (source)
+				kit = Match(source.GetResourceName());
+		}
+		if (kit)
+			return kit;
+		return Default();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -411,13 +462,19 @@ modded class SCR_RadioComponent
 	protected int m_iGRAYModel;
 
 	//------------------------------------------------------------------------------------------------
+	protected GRAY_RadioKit GRAY_Kit()
+	{
+		if (m_GRAYRadioKit)
+			return m_GRAYRadioKit;
+		return GRAY_RadioKit.Known(GetOwner());
+	}
+
+	//------------------------------------------------------------------------------------------------
 	int GRAY_Fit(BaseTransceiver dial, out int model)
 	{
 		if (!m_iGRAYIssued)
 		{
-			GRAY_RadioKit kit = m_GRAYRadioKit;
-			if (!kit)
-				kit = GRAY_RadioKit.Default();
+			GRAY_RadioKit kit = GRAY_Kit();
 			m_iGRAYModel = kit.Resolve(dial);
 			m_iGRAYIssued = kit.Issued(m_iGRAYModel, false);
 		}
@@ -459,9 +516,7 @@ modded class SCR_RadioComponent
 	//! A fixed integral antenna cannot be unplugged. Auto on a mast supplies an adapter.
 	bool GRAY_AcceptsMast(int model, int socket)
 	{
-		GRAY_RadioKit kit = m_GRAYRadioKit;
-		if (!kit)
-			kit = GRAY_RadioKit.Default();
+		GRAY_RadioKit kit = GRAY_Kit();
 		if (kit.FixedAntenna)
 			return false;
 		return !socket || kit.Feed(model, false) == socket;
@@ -496,9 +551,7 @@ modded class SCR_RadioComponent
 			return false;
 		int model;
 		int fit = GRAY_Fit(dial, model);
-		GRAY_RadioKit kit = m_GRAYRadioKit;
-		if (!kit)
-			kit = GRAY_RadioKit.Default();
+		GRAY_RadioKit kit = GRAY_Kit();
 		int next = kit.Cycle(model, fit, changePower);
 		if (next == fit)
 			return false;

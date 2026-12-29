@@ -155,7 +155,17 @@ The ordinary whip calculation uses the [Comrod VHF30512DB-HG](https://www.comrod
 
 Wet whips and FM capture below an even match are estimates. Terrain, trees and towns are described separately.
 
-**Moved prefabs.** Stock radios are recognized by resource ID first, then by path. Packs such as GC Units move them to other folders under the same ID. In a 23-radio check with GC Units, eleven sets went from the 1 W proxy to a stock model, five of them (PRC-119 and R-168 variants, PRC-351) through a PRC-77 parent. Sets without a stock parent, such as the PRC-152A, R-187 and PRC-349, still use the proxy until they have an equipment kit.
+#### Sets from other packs
+
+**Moved prefabs.** Stock radios are recognized by resource ID first, then by path. Packs such as GC Units move them to other folders under the same ID. In a 23-radio check with GC Units, eleven sets went from the 1 W proxy to a stock model, five of them (PRC-119 and R-168 variants, PRC-351) through a PRC-77 parent. A set without a stock parent uses the proxy unless `GRAY_RadioKit.Match` lists its resource ID. A kit on the prefab always wins.
+
+| Set | Now | Figures | Level-ground reach, same set both ends |
+| --- | --- | --- | --- |
+| R-187-P1 | FM 25, 4 W / 1 W, 133 cm whip | Power: [operating manual, p. 15](https://www.cryptomuseum.com/radio/azart/files/Azart_manual_RU.pdf). Whip: [one owner's tape measure](https://t.me/wehearfromyanina/1314), not a maker's figure. Receiver: generic FM 25. | 2,350 → 8,150 m. [Usage guide, p. 4](https://radiopirat.org/file/2fd82340e3ea370c2ef9205ae01252fd91862c09.pdf) specifies at least 4 km on medium-rough ground. |
+| PRC-152A | Proxy | 5 W, 34 cm whip as on our PRC-152 | Would fall from 2,350 to 1,710 m |
+| PRC-349 | Proxy | [1 W, 26 cm whip](https://g4nsj.co.uk/g4nsj-clansman-military-radio-equipment-rt320-rt349-rt351/), other pages say 0.25 W | Would fall from 2,350 to 550 m |
+
+The real R-187 transmits 1 W unless the operator double-presses PTT. Slider issues full power, like its other sets. The PRC-152A and PRC-349 stay on the proxy because their figures expose the short-whip rule: it may charge whips under about 40 cm too much ([evidence for and against](RADIO-EXPERIMENTS.md#short-whips-and-the-loading-coil)). Settle that before adding them. No readable primary source for their range has been found.
 
 #### Changing hardware
 
