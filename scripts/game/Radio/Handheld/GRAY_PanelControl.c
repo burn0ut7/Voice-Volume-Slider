@@ -146,6 +146,7 @@ class GRAY_PanelControl
 	vector V;
 	bool Visible;
 	protected float m_fDet;
+	protected GRAY_PanelProjection m_ScreenProjection;
 	protected TNodeId m_Bone;
 	protected vector m_BindPose[4];
 	protected float m_fTravel;
@@ -392,6 +393,8 @@ class GRAY_PanelControl
 	void Project(IEntity owner, GRAY_PanelProjection projection, int view, bool physical, float width, float height)
 	{
 		Visible = false;
+		if (Kind == GRAY_EPanelPart.SCREEN)
+			m_ScreenProjection = projection;
 		if (!owner || !Enabled || (m_bShaft && !m_Whip) || (!physical && View != -1 && View != view))
 			return;
 
@@ -427,6 +430,22 @@ class GRAY_PanelControl
 	//------------------------------------------------------------------------------------------------
 	vector Coordinates(vector cursor)
 	{
+		// Wide touch surfaces need the same perspective ray as HitDepth. An affine
+		// fit to the centre misses edge keys as soon as the wrist turns.
+		if (m_ScreenProjection && Visible)
+		{
+			m_ScreenProjection.Use(HighlightParent());
+			vector eye, ray;
+			m_ScreenProjection.Ray(cursor, eye, ray);
+			vector normal = (Right * Down).Normalized();
+			float speed = vector.Dot(ray, normal);
+			if (speed >= -0.00001)
+				return "-1 -1 0";
+			vector offset = eye - ProjectedCenter();
+			vector contact = offset - ray * (vector.Dot(offset, normal) / speed);
+			return Vector(0.5 + 0.5 * vector.Dot(contact, Right) / Right.LengthSq(),
+				0.5 + 0.5 * vector.Dot(contact, Down) / Down.LengthSq(), 0);
+		}
 		vector d = cursor - Pixel;
 		float x = (d[0] * V[1] - d[1] * V[0]) / m_fDet;
 		float y = (d[1] * U[0] - d[0] * U[1]) / m_fDet;

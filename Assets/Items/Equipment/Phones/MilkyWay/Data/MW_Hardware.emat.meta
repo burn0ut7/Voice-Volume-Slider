@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{42D819DB9B0192BD}Assets/Items/Equipment/Phones/MilkyWay/Data/MW_Hardware.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}

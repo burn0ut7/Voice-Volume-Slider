@@ -1,0 +1,603 @@
+//! Painter shared by the handset and ATAK. Each frame has one visual and touch order.
+class GRAY_MWCanvas : GRAY_RadioSurface
+{
+	static const int WHITE = 0xFFF3F6F7;
+	static const int DIM = 0xFFB3C3CE;
+	static const int BLUE = 0xFF9DDFFF;
+	static const int PANEL = 0xFF141B22;
+	static const int BAR = 0xFF222E38;
+	static const int LINE = 0xFF344551;
+	static const int GOLD = 0xFFF6C874;
+	static const int RED = 0xFFFF8982;
+	static const int INK = 0xFF080E15;
+	static const int CYAN = 0xFF70F1EC;
+
+	protected GRAY_MWSession m_OS;
+	protected bool m_bList;
+	protected ref array<ref GRAY_MWTarget> m_aAreas = {};
+	protected ref SharedItemRef m_Wallpaper;
+	protected RenderTargetWidget m_Feed;
+	protected FrameWidget m_Container;
+	protected Widget m_Custom;
+	protected ResourceName m_Layout;
+	protected GRAY_MWApp m_Painter;
+	protected GRAY_MWApp m_SurfaceOwner;
+	protected bool m_bVideo;
+	protected bool m_bLinkedCamera;
+	protected CameraBase m_Source;
+	protected BaseWorld m_FeedWorld;
+	protected int m_iFeedIndex;
+	protected bool m_bNative;
+	protected bool m_bAppList;
+	protected ref map<int, ref SharedItemRef> m_Icons = new map<int, ref SharedItemRef>();
+
+	// The glass is an emissive render target. Compensate for its steep response in
+	// the shadows before compositing vectors. Texture samples are already linear.
+	protected static const int RESPONSE[17] = {0, 1, 2, 3, 5, 6, 8, 10, 13, 16, 20, 25, 32, 41, 58, 91, 148};
+
+	//------------------------------------------------------------------------------------------------
+	protected static int Channel(int value)
+	{
+		int i = value >> 4;
+		return RESPONSE[i] + ((RESPONSE[i + 1] - RESPONSE[i]) * (value & 15) + 8) / 16;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int DisplayColor(int argb)
+	{
+		int red = Channel((argb >> 16) & 255);
+		int green = Channel((argb >> 8) & 255);
+		int blue = Channel(argb & 255);
+		return (argb & 0xFF000000) | (red << 16) | (green << 8) | blue;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool Open(IEntity owner, ResourceName layout = "")
+	{
+		if (!super.Open(owner, "{2579964FAAA43F0D}UI/layouts/Radio/MilkyWayLCD.layout"))
+			return false;
+
+		m_Feed = RenderTargetWidget.Cast(m_Root.FindAnyWidget("AppCamera"));
+		m_Container = FrameWidget.Cast(m_Root.FindAnyWidget("AppLayout"));
+		if (m_Feed)
+			m_Feed.SetVisible(false);
+		if (m_Container)
+			m_Container.SetVisible(false);
+		m_Glass.SetMaxFPS(60);
+		m_Wallpaper = CanvasWidget.LoadTexture("{414DACD484FE1FEB}Assets/Items/Equipment/Phones/MilkyWay/Data/MW_Ridge_CO.edds");
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void Close(IEntity owner)
+	{
+		DetachSurface();
+		m_Feed = null;
+		m_Container = null;
+		m_Icons.Clear();
+		super.Close(owner);
+		m_Wallpaper = null;
+		m_aAreas.Clear();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Zone(GRAY_EMWAction action, float x, float y, float w, float h, int value = 0)
+	{
+		if (m_bList)
+		{
+			float end = Math.Min(m_OS.m_Scroll.m_fBottom, y + h);
+			y = Math.Max(m_OS.m_Scroll.m_fTop, y);
+			h = end - y;
+			if (m_OS.m_Scroll.m_fLimit)
+				w = Math.Min(674 - x, w);
+			if (h < 8 || w <= 0)
+				return;
+		}
+		GRAY_MWTarget target = new GRAY_MWTarget(action, x, y, w, h, value);
+		target.m_bRow = m_bList && m_OS.m_Scroll.m_fLimit > 0;
+		m_aAreas.Insert(target);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Use the actual painted hit areas, including a marker's label and the
+	// holder's arrow. Several people can be at the same point on a small map.
+	void MapHits(vector pos, array<int> hits)
+	{
+		hits.Clear();
+		for (int i = m_aAreas.Count() - 1; i >= 0; i--)
+		{
+			GRAY_MWTarget target = m_aAreas[i];
+			if (target.m_eAction == GRAY_EMWAction.MAP && target.m_iValue && target.Contains(pos))
+				hits.Insert(target.m_iValue);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_MWTarget Hit(vector pos)
+	{
+		if (pos[0] < 0 || pos[0] >= 720 || pos[1] < 0 || pos[1] >= 1560)
+			return null;
+
+		for (int i = m_aAreas.Count() - 1; i >= 0; i--)
+		{
+			if (m_aAreas[i].Contains(pos))
+				return m_aAreas[i];
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool MoveFocus(vector uv, vector direction, out vector next)
+	{
+		vector current = Vector(uv[0] * 720, uv[1] * 1560, 0);
+		GRAY_MWTarget focus = Hit(current);
+		float best = float.MAX;
+		foreach (GRAY_MWTarget area : m_aAreas)
+		{
+			vector low, high;
+			if (area == focus || area.m_eAction == GRAY_EMWAction.SCROLL || !area.Bounds(low, high))
+				continue;
+			vector mid = (low + high) * 0.5;
+			vector pos = Vector(mid[0] * 720, mid[1] * 1560, 0);
+			vector d = pos - current;
+			float forward = vector.Dot(direction, d);
+			if (forward < 9 || Hit(pos) != area)
+				continue;
+			float side = (d - direction * forward).Length();
+			if (area.m_fWidth > 470 && direction[1] != 0)
+				side = 0;
+			float score = forward + side * 2.6;
+			if (score >= best)
+				continue;
+			best = score;
+			next = mid;
+		}
+		return best < float.MAX;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float BeginList(GRAY_EMWList page, float top, float end, float bottom = 1458)
+	{
+		GRAY_MWScroll list = m_OS.m_Scroll;
+		list.Begin(page, top, bottom, end);
+		m_bList = true;
+		Zone(GRAY_EMWAction.NONE, 0, top, 720, list.m_fBottom - top);
+		return list.m_fOffset;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool InList(float y, float extent = 74)
+	{
+		return y + extent > m_OS.m_Scroll.m_fTop && y - extent < m_OS.m_Scroll.m_fBottom;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void EndList()
+	{
+		m_bList = false;
+		GRAY_MWScroll list = m_OS.m_Scroll;
+		if (!list.m_fLimit)
+			return;
+		float end = list.m_fBottom;
+		float rail = list.m_fTop;
+		Box(690, rail, 11, end - rail, LINE, 6);
+		Box(688, list.ThumbTop(), 15, list.m_fThumb, BLUE, 8);
+		Zone(GRAY_EMWAction.SCROLL, 674, rail, 46, end - rail);
+		Box(0, end, 720, 92, PANEL);
+		Box(35, end, 650, 2, LINE);
+		bool up = list.m_fOffset > 0;
+		bool down = list.m_fOffset < list.m_fLimit;
+		string label = "Scroll for more";
+		if (!down)
+			label = "Back to top";
+		Center(label, 360, end + 47, 34, BLUE, true);
+		if (up)
+		{
+			Stroke({62, end + 54, 84, end + 32, 106, end + 54}, 5, BLUE);
+			Zone(GRAY_EMWAction.PAGE, 12, end + 4, 142, 83, -1);
+		}
+		if (down)
+		{
+			Stroke({614, end + 34, 636, end + 56, 658, end + 34}, 5, BLUE);
+			Zone(GRAY_EMWAction.PAGE, 156, end + 4, 551, 83, 1);
+		}
+		else
+			Zone(GRAY_EMWAction.PAGE, 156, end + 4, 551, 83, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Fill(array<float> points, int color)
+	{
+		PolygonDrawCommand cmd = new PolygonDrawCommand();
+		cmd.m_iColor = DisplayColor(color);
+		cmd.m_Vertices = points;
+		Draw(cmd);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Stroke(array<float> points, float weight, int color, bool closed = false, float edge = 0)
+	{
+		LineDrawCommand cmd = new LineDrawCommand();
+		cmd.m_iColor = DisplayColor(color);
+		cmd.m_Vertices = points;
+		cmd.m_fWidth = weight;
+		cmd.m_bShouldEnclose = closed;
+		cmd.m_fOutlineWidth = edge;
+		cmd.m_iOutlineColor = 0xAA081119;
+		Draw(cmd);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Bar(float x1, float y1, float x2, float y2, float weight, int color)
+	{
+		Stroke({x1, y1, x2, y2}, weight, color);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Box(float x, float y, float w, float h, int color, float r = 0)
+	{
+		if (w <= 0 || h <= 0)
+			return;
+		if (r <= 0)
+		{
+			Fill({x, y, x + w, y, x + w, y + h, x, y + h}, color);
+			return;
+		}
+
+		array<float> points = {};
+		m_Pixels.TessellateRoundedRectangle(Vector(x, y, 0), Vector(w, h, 0), Math.Min(r, Math.Min(w, h) * 0.5), 7, RectangleCorner.All, points);
+		Fill(points, color);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Dot(float x, float y, float r, int color, float outline = 0)
+	{
+		array<float> points = {};
+		m_Pixels.TessellateCircle(Vector(x, y, 0), r, Math.ClampInt(r, 16, 72), points);
+		if (outline)
+			Stroke(points, outline, color, true);
+		else
+			Fill(points, color);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Picture(SharedItemRef tex, float x, float y, float w, float h, int color = 0xFFFFFFFF)
+	{
+		if (!tex)
+			return;
+		ImageDrawCommand image = new ImageDrawCommand();
+		image.m_pTexture = tex;
+		image.m_iColor = color;
+		image.m_Position = Vector(x, y, 0);
+		image.m_Size = Vector(w, h, 0);
+		Draw(image);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Canvas text uses a top-left origin. Estimate the run in em units for centered
+	// captions and ellipsis, without instantiating a text widget for each map label.
+	float Width(string value, bool bold = false)
+	{
+		float w;
+		for (int i; i < value.Length(); i++)
+		{
+			string c = value[i];
+			if ("ijlI.,:!| '".Contains(c))
+				w += 0.259;
+			else if ("()tf-r/[]".Contains(c))
+				w += 0.352;
+			else if ("mwMW@%".Contains(c))
+				w += 0.86;
+			else if ("ABCDEFGHKNOPQRSTUVXYZ".Contains(c))
+				w += 0.656;
+			else
+				w += 0.547;
+		}
+		if (bold)
+			w *= 1.035;
+		return w;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string Fit(string value, float size, float maxWidth, bool bold = false)
+	{
+		if (maxWidth <= 0 || Width(value, bold) * size <= maxWidth)
+			return value;
+		int length = value.Length();
+		while (length > 1 && (Width(value.Substring(0, length), bold) + 0.85) * size > maxWidth)
+			length--;
+		return value.Substring(0, length) + "...";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Label(string value, float x, float y, float size, int color = WHITE, bool bold = false, float align = 0, float maxWidth = 0)
+	{
+		if (value.IsEmpty())
+			return;
+		value = Fit(value, size, maxWidth, bold);
+		if (align != 0)
+			x -= Width(value, bold) * size * align;
+		TextDrawCommand cmd = new TextDrawCommand();
+		cmd.m_iColor = DisplayColor(color);
+		cmd.m_iFontPropertiesId = 0;
+		if (bold)
+			cmd.m_iFontPropertiesId = 1;
+		cmd.m_fSize = size;
+		cmd.m_Position = Vector(Math.Round(x), Math.Round(y - size * 0.59), 0);
+		cmd.m_sText = value;
+		Draw(cmd);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Center(string value, float x, float y, float size, int color = WHITE, bool bold = false, float maxWidth = 0)
+	{
+		Label(value, x, y, size, color, bold, 0.5, maxWidth);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Button(GRAY_EMWAction action, string title, float x, float y, float w, int value = 0, bool selected = false, int tint = WHITE)
+	{
+		int bg = BAR;
+		if (selected)
+		{
+			bg = BLUE;
+			tint = INK;
+		}
+		Box(x, y, w, 88, bg, 24);
+		Center(title, x + w / 2, y + 44, 36, tint, true, w - 20);
+		Zone(action, x - 3, y - 6, w + 6, 100, value);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Arrow(float x, float y, float heading, float length, int color)
+	{
+		float a = heading * Math.DEG2RAD;
+		float u = Math.Sin(a) * length;
+		float v = -Math.Cos(a) * length;
+		float xa = x + u;
+		float ya = y + v;
+		float xb = x - u * 0.7;
+		float yb = y - v * 0.7;
+		float xc = x - 0.33 * u;
+		float yc = y - 0.33 * v;
+		Fill({xa, ya, xb - v * 0.69, yb + u * 0.69, xc, yc}, color);
+		Fill({xa, ya, xc, yc, xb + v * 0.69, yb - u * 0.69}, color);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Crosshair(float x, float y, float r, int color)
+	{
+		Dot(x, y, r * 0.67, color, 4);
+		Bar(x - r, y, x - r * 0.44, y, 4, color);
+		Bar(x + r, y, x + r * 0.44, y, 4, color);
+		Bar(x, y - r, x, y - r * 0.44, 4, color);
+		Bar(x, y + r, x, y + r * 0.44, 4, color);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Toggle(float x, float y, bool active)
+	{
+		if (active)
+		{
+			Box(x - 46, y - 25, 92, 50, BLUE, 25);
+			Dot(x + 20, y, 19, INK);
+		}
+		else
+		{
+			Box(x - 46, y - 25, 92, 50, LINE, 25);
+			Dot(x - 20, y, 19, WHITE);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Row(GRAY_EMWAction action, string title, float y, int value = 0, string status = "", int checked = -1)
+	{
+		float end = 576;
+		if (!status.IsEmpty())
+			end = 346;
+		Label(title, 46, y, 40, WHITE, false, 0, end);
+		if (checked > -1)
+			Toggle(620, y, checked == 1);
+		else if (status.IsEmpty())
+			Stroke({638, y - 13, 651, y, 638, y + 13}, 4, DIM);
+		else
+			Label(status, 668, y, 34, BLUE, false, 1, 252);
+		Box(46, y + 57, 628, 2, LINE);
+		Zone(action, 10, y - 57, 700, 114, value);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Controls for compatibility apps use the same hit order, focus and fixed-dot
+	// motion as the OS. Action IDs are local to the running instance.
+	void AppButton(int id, string caption, float x, float y, float width, bool selected = false)
+	{
+		Button(GRAY_EMWAction.APP_BUTTON, caption, x, y, width, id, selected);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void AppZone(int id, float x, float y, float w, float h, bool gestures = false)
+	{
+		if (w <= 0 || h <= 0)
+			return;
+		float right = Math.Min(720, x + w);
+		float bottom = Math.Min(1458, y + h);
+		x = Math.Max(0, x);
+		y = Math.Max(68, y);
+		if (right - x < 8 || bottom - y < 8)
+			return;
+		if (gestures)
+			Zone(GRAY_EMWAction.APP_TOUCH, x, y, right - x, bottom - y, id);
+		else
+			Zone(GRAY_EMWAction.APP_BUTTON, x, y, right - x, bottom - y, id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float AppList(float top, float end, float bottom = 1458)
+	{
+		if (!m_Painter || m_bList || top < 68 || bottom > 1458 || bottom - top < 240)
+			return 0;
+		m_bAppList = true;
+		return BeginList(GRAY_EMWList.APP, top, end, bottom);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void AppRow(int id, string title, float centerY, string status = "", int checked = -1)
+	{
+		if (m_bAppList && InList(centerY))
+			Row(GRAY_EMWAction.APP_BUTTON, title, centerY, id, status, checked);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void EndAppList()
+	{
+		if (m_bAppList)
+			EndList();
+		m_bAppList = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Mask(float x, float y, float w, float h)
+	{
+		if (w <= 0 || h <= 0)
+			return;
+		PolygonDrawCommand panel = new PolygonDrawCommand();
+		panel.m_iColor = DisplayColor(INK);
+		panel.m_Vertices = {x, y, x + w, y, x + w, y + h, x, y + h};
+		m_aCommands.InsertAt(panel, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool SurfaceFits(float x, float y, float w, float h)
+	{
+		return m_Painter && !m_bNative && !m_bVideo && x >= 0 && y >= 68 && w >= 8 && h >= 8 && x + w <= 720 && y + h <= 1458;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Aperture(Widget surface, float x, float y, float w, float h)
+	{
+		// Replace only the full-screen background. Canvas controls, shade, lock
+		// and Android navigation keep their normal order over the native widget.
+		m_aCommands.RemoveOrdered(0);
+		Mask(0, 0, 720, y);
+		Mask(0, y, x, h);
+		Mask(x + w, y, 720 - x - w, h);
+		Mask(0, y + h, 720, 1560 - y - h);
+		WorkspaceWidget work = GetGame().GetWorkspace();
+		FrameSlot.SetPos(surface, work.DPIUnscale(x), work.DPIUnscale(y));
+		FrameSlot.SetSize(surface, work.DPIUnscale(w), work.DPIUnscale(h));
+		surface.SetVisible(true);
+		m_SurfaceOwner = m_Painter;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Borrow an existing camera. Its owner retains all authorization and lifetime.
+	bool CameraView(CameraBase camera, float x, float y, float w, float h, int fps = 24)
+	{
+		if (!camera || camera.IsDeleted())
+			return false;
+		if (!CameraIndex(camera.GetWorld(), camera.GetCameraIndex(), x, y, w, h, fps))
+			return false;
+		m_bLinkedCamera = true;
+		m_Source = camera;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool CameraIndex(BaseWorld world, int index, float x, float y, float w, float h, int fps = 24)
+	{
+		if (!world || !m_Feed || index < 0 || index > 31 || !SurfaceFits(x, y, w, h))
+			return false;
+		if (world == GetGame().GetWorld() && world.GetCurrentCameraId() == index)
+			return false;
+		m_FeedWorld = world;
+		m_iFeedIndex = index;
+		m_bLinkedCamera = false;
+		m_Source = null;
+		m_Feed.SetWorld(world, index);
+		m_Feed.SetMaxFPS(Math.ClampInt(fps, 1, 30));
+		Aperture(m_Feed, x, y, w, h);
+		m_bVideo = true;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Optional UI layout below the canvas. Declare touches with AppZone. The host
+	//! tears down this subtree on cover, pause, navigation, stow or layout change.
+	Widget AppLayout(ResourceName layout, float x = 0, float y = 68, float w = 720, float h = 1390)
+	{
+		if (!m_Container || layout.IsEmpty() || !SurfaceFits(x, y, w, h))
+			return null;
+		if (m_Custom && m_Layout != layout)
+			DropLayout();
+		if (!m_Custom)
+		{
+			m_Custom = GetGame().GetWorkspace().CreateWidgets(layout, m_Container);
+			if (!m_Custom)
+				return null;
+			m_Layout = layout;
+			m_Custom.SetFlags(WidgetFlags.IGNORE_CURSOR);
+		}
+		Aperture(m_Container, x, y, w, h);
+		m_bNative = true;
+		return m_Custom;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void DropLayout()
+	{
+		if (m_Custom)
+			m_Custom.RemoveFromHierarchy();
+		m_Custom = null;
+		m_Layout = "";
+		if (m_Container)
+			m_Container.SetVisible(false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool FeedChanged()
+	{
+		if (!m_bVideo)
+			return false;
+		if (!m_FeedWorld || (m_FeedWorld == GetGame().GetWorld() && m_FeedWorld.GetCurrentCameraId() == m_iFeedIndex))
+			return true;
+		return m_bLinkedCamera && (!m_Source || m_Source.IsDeleted() || m_Source.GetCameraIndex() != m_iFeedIndex);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void DetachSurface()
+	{
+		if (m_Feed)
+			m_Feed.SetVisible(false);
+		DropLayout();
+		m_FeedWorld = null;
+		m_Source = null;
+		m_bLinkedCamera = false;
+		m_bVideo = false;
+		m_bNative = false;
+		m_SurfaceOwner = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void BeginContent(GRAY_MWApp app)
+	{
+		if (m_SurfaceOwner != app)
+			DetachSurface();
+		m_bVideo = false;
+		m_bNative = false;
+		m_Painter = app;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void EndFrame()
+	{
+		EndAppList();
+		if (!m_bVideo && m_Feed && m_Feed.IsVisible())
+			m_Feed.SetVisible(false);
+		if (!m_bNative && m_Custom)
+			DropLayout();
+		m_Painter = null;
+		super.EndFrame();
+		if ((m_bVideo || m_bNative) && m_Glass)
+			m_Glass.SetEnabled(true);
+	}
+}

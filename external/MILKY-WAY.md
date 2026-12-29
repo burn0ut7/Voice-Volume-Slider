@@ -1,0 +1,51 @@
+# Milky Way field computer
+
+Give a player [Phone_MilkyWay.et](../prefabs/Items/Equipment/Phones/Phone_MilkyWay.et) through a scenario loadout or place it as an inventory item. Equip the phone and hold **Inspect** (R or Y by default). To unlock, aim at the padlock and click, or press on the glass and drag upward. Release Inspect to lower the phone. Existing radio presets and loadouts stay unchanged.
+
+## Handheld controls
+
+| Task | Control |
+| --- | --- |
+| Aim | Look with the mouse or right stick. A rim shows the control under the centre dot. |
+| Press | Left click, Return or A. The arrows or D-pad can move focus between controls. |
+| Drag | Hold left click on the glass and move the mouse. The aiming dot stays fixed while the content moves. Right click during the drag cancels it. |
+| Scroll | Drag a list vertically, use the wheel or pull the scrollbar. Tap the lower chevron to advance or **Back to top** at the end. |
+| Turn the device | Tap middle mouse, V or LT to expose the side controls. Hold and move to rotate. |
+| Go back | Tap the left navigation button, Backspace or B. The centre button, left Ctrl or X returns Home. |
+| Switch apps | Tap the right navigation button. Tap a card to resume, swipe sideways or tap × to close. |
+| Lock or wake | Press the physical side key. A tap on the sleeping glass also wakes it. |
+| Adjust sound | Press either half of the volume rocker. The pop-up slider adjusts local touch feedback. |
+
+Swipe down from the top edge for brightness, touch sounds, location, night light, Settings and lock. Swipe up or tap below the panel to close it. Scroll **Settings** for 12/24-hour time, seconds, screen timeout, callsign, **Keep ATAK awake**, **Track up** and **Show controls**. The latter outlines available touch targets. The clock uses scenario time where available.
+
+## Launcher and storage
+
+The four built-in apps are ATAK, Compass, Notes and Settings. Swipe horizontally across Home or tap a page dot. Open the drawer for the full list. Hold an app and drag it to another slot or over a neighbour to swap. Hold at an edge to change pages or create another one. Each page holds 12 apps. The four dock slots stay visible on every page.
+
+Home positions and edited quick replies live in `$profile:VoiceSliderMilkyWay.json` on the player's machine. A missing mod keeps its reserved slot when changing servers. See the [app extension guide](MILKY-WAY-APPS.md) to add an application from a separate addon.
+
+The keyboard edits callsigns and point names up to 14 characters and notes up to 72. Hold Backspace on the glass to clear an entry. **Notes** holds up to 24 entries. Notes stay local to the holder and the current item session. Stowing and re-equipping the same item retains this session. A new holder or a fresh game session starts over.
+
+## ATAK map
+
+See [ATAK communications and tracking](MILKY-WAY-ATAK.md) for Blue Force Tracking, GeoChat, group permissions, quick replies, sharing map objects, tracks and alerts. The top buttons run left to right.
+
+| Button | Behavior |
+| --- | --- |
+| Tools | Scroll through map tools and shortcuts to Compass and Notes. |
+| Range and bearing | Tap two positions to measure horizontal distance and bearing from the first to the second. |
+| Quick mark | Place an X at the map centre. |
+| Point dropper | Choose an affiliation, then tap a position. Tap a point or its label to view details, rename it, move it, navigate to it or confirm deletion. |
+| Routes | Add up to 32 positions. Undo removes the last one, Cancel discards the draft and Save route replaces the saved route. |
+| Layers | Toggle authored imagery, grid, place names, roads, points, route, measurement and Blue Force Tracking. With imagery disabled or unavailable the phone samples local elevation. |
+| Overlay manager | Start route guidance, clear the saved route or measurement, and browse up to 48 local points. |
+
+Drag the map to stop following your position. Tap the crosshair to follow again. The compass switches between north-up and track-up. Use +/−, the wheel or a double tap to zoom. Hold on open map space to hide or restore the toolbar. Tap the blue arrow or the lower-right readout for location and callsign settings. Guidance uses straight segments and advances to the next route point within 12 m. The × on its banner stops guidance.
+
+Coordinates use Reforger world metres. The grid comes from the game map. Map labels use geographic descriptors, and roads depend on the world's road network. Disabling location hides the live position and pauses navigation. Map changes stay on the phone and leave the player's main map alone.
+
+## Scope and reference
+
+The [public ATAK 5.3 manual](https://static1.squarespace.com/static/5404b7d2e4b0feb6e5d9636b/t/6756e0a435922f074199ba09/1733746857539/ATAK%205.3%20Software%20User%20Manual.pdf) informed the toolbar, self marker, radial interaction, layers, points and route workflow. This portrait adaptation uses the game's terrain and local player. Position reports, chat and alerts travel between eligible players in the current mission. The handset uses Slider's inspect controls with an unpowered radio base, no transceivers and no voice channel. The volume keys adjust phone feedback only.
+
+See the [editable model and re-export notes](ArtSource/MilkyWay/README.md), [device component](../scripts/game/MilkyWay/GRAY_MilkyWayComponent.c) and [touch controller](../scripts/game/MilkyWay/GRAY_MWPanel.c).

@@ -393,10 +393,16 @@ class GRAY_HandheldRadioComponent : SCR_RadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected GRAY_RadioPanel CreatePanel(GRAY_PanelTarget target)
+	{
+		return new GRAY_RadioPanel(target);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void OpenPanel(IEntity charOwner, bool viewing)
 	{
 		m_bViewing = viewing;
-		m_Panel = new GRAY_RadioPanel(new GRAY_HandheldTarget(GetOwner()));
+		m_Panel = CreatePanel(new GRAY_HandheldTarget(GetOwner()));
 		BuildPanel(m_Panel);
 		m_Pose = new GRAY_RadioPose(charOwner);
 		m_Pose.Configure(m_vGripAngles, m_vGripOffset, m_vKeypad, m_fPivot);
