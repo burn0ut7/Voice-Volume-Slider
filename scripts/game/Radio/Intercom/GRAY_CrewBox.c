@@ -3,7 +3,10 @@ enum GRAY_ECrewModel
 {
 	GENERIC,
 	C2298,
-	FFCS
+	FFCS,
+	R124_A1,
+	R124_A2,
+	R124_A4
 }
 
 enum GRAY_ECrewControl
@@ -12,7 +15,11 @@ enum GRAY_ECrewControl
 	MONITOR,
 	VOLUME,
 	MODE,
-	JACK
+	JACK,
+	POWER,
+	ACCENT,
+	TRANSMIT,
+	BREAKER
 }
 
 enum GRAY_EIntercomMode
@@ -79,6 +86,27 @@ class GRAY_CrewBox
 			case GRAY_ECrewControl.JACK: return (settings & ~(1 << JACK)) | (value << JACK);
 		}
 		return settings;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool ValidSwitch(int control, int value)
+	{
+		if (value < 0)
+			return false;
+		if (control == GRAY_ECrewControl.POWER || control == GRAY_ECrewControl.TRANSMIT)
+			return value <= 2;
+		return (control == GRAY_ECrewControl.ACCENT || control == GRAY_ECrewControl.BREAKER) && value <= 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool HasMaster(IEntity body)
+	{
+		bool cargo;
+		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
+		if (!station || !station.Amplifier || !station.AllowsIntercom())
+			return false;
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
+		return access && station.IsCommander(access.GetCompartment());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -166,6 +194,14 @@ class GRAY_CrewBox
 	//------------------------------------------------------------------------------------------------
 	static int Read(IEntity body, int control)
 	{
+		if (control >= GRAY_ECrewControl.POWER)
+		{
+			bool cargo;
+			GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
+			if (!station || !station.Amplifier)
+				return -1;
+			return station.Amplifier.SwitchPosition(control);
+		}
 		GRAY_VehicleEndpoint panel = Panel(body);
 		if (!panel)
 			return Value(Defaults(Model(body)), control);
@@ -177,7 +213,14 @@ class GRAY_CrewBox
 	static bool Change(IEntity body, int control, int value)
 	{
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (!pc || !body || body != pc.GetControlledEntity() || control == GRAY_ECrewControl.JACK || !Valid(Model(body), control, value))
+		if (!pc || !body || body != pc.GetControlledEntity() || control == GRAY_ECrewControl.JACK)
+			return false;
+		if (control >= GRAY_ECrewControl.POWER)
+		{
+			if (!HasMaster(body) || !ValidSwitch(control, value))
+				return false;
+		}
+		else if (!Valid(Model(body), control, value))
 			return false;
 		GRAY_VehicleEndpoint panel = Panel(body);
 		if (!panel)

@@ -96,6 +96,15 @@ modded class SCR_VONController
 
 	// Keep the native DIRECT press/release lifecycle and the selected external
 	// radio. Only the physical transmitter for this press changes.
+	bool GRAY_KeyingIntercom()
+	{
+		if (!m_bIsActive || !m_VONComp || m_VONComp.GetCommMethod() != ECommMethod.SQUAD_RADIO)
+			return false;
+		BaseTransceiver tx = m_VONComp.GetTransmitRadio();
+		return tx && GRAY_VehicleEndpoint.IsChannel(tx.GetFrequency());
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected BaseTransceiver GRAY_IntercomTx()
 	{
 		if (!m_VONComp || !m_VONComp.GRAY_OnIntercom() || m_VONComp.GRAY_IsSpectator() || m_eLifeState != ECharacterLifeState.ALIVE)

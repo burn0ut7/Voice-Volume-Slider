@@ -30,7 +30,7 @@ class GRAY_RackUnit
 	//------------------------------------------------------------------------------------------------
 	bool Live()
 	{
-		return m_bKnobOn && m_Station && m_Station.AllowsRack() && m_Station.HasSupply();
+		return m_bKnobOn && m_Station && m_Station.AllowsRack() && m_Station.HasSupply() && m_Station.SupplySwitch() == GRAY_EIntercomPower.NORMAL;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -201,7 +201,7 @@ class GRAY_RackUnit
 	// permanent radio switch stays in its last position across the outage.
 	void Maintain(GRAY_VehicleEndpoint terminal, bool supplied, float now)
 	{
-		if (terminal.Device().IsPowered() != (m_bKnobOn && supplied))
+		if (terminal.Device().IsPowered() != (m_bKnobOn && supplied && m_Station.SupplySwitch() == GRAY_EIntercomPower.NORMAL))
 			Publish();
 		RackPTT.Expire(now);
 	}

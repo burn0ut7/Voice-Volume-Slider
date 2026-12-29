@@ -217,6 +217,15 @@ modded class SCR_VONController
 	protected BaseRadioComponent m_GRAYMenuRack;
 	protected BaseRadioComponent m_GRAYMenuAux;
 	protected int m_GRAYMenuChannels;
+	protected GRAY_VehicleEndpoint m_GRAYMenuBox;
+	protected GRAY_VehicleEndpoint m_GRAYMenuSet;
+	protected int m_iGRAYSelector = -1;
+	protected int m_iGRAYModel;
+	protected SCR_VONEntry m_GRAYBeforePhone;
+	protected SCR_VONEntry m_GRAYPhoneEntry;
+	protected SCR_VONEntry m_GRAYBeforeWork;
+	protected SCR_VONEntry m_GRAYWorkEntry;
+	protected float m_fGRAYSelectorRetry;
 
 	void GRAY_SyncVehicleEntries(SCR_VoNComponent mic, IEntity listener)
 	{
@@ -237,10 +246,17 @@ modded class SCR_VONController
 		if (m_GRAYMenuIC == ic && m_GRAYMenuRack == rack && m_GRAYMenuAux == aux && m_GRAYMenuChannels == count)
 		{
 			if (count)
+			{
+				GRAY_FollowCrew(mic, listener);
 				GRAY_RefreshControls();
+			}
 			return;
 		}
 
+		if (m_GRAYMenuRack != rack || !rack)
+			GRAY_EndBorrow();
+		if (m_GRAYMenuIC != ic || !ic)
+			GRAY_EndWork();
 		for (int i = m_aEntries.Count() - 1; i >= 0; i--)
 		{
 			GRAY_VehicleChannel entry = GRAY_VehicleChannel.Cast(m_aEntries[i]);
@@ -260,6 +276,137 @@ modded class SCR_VONController
 		m_GRAYMenuRack = rack;
 		m_GRAYMenuAux = aux;
 		m_GRAYMenuChannels = count;
+		m_GRAYMenuBox = null;
+		m_GRAYMenuSet = null;
+		m_iGRAYSelector = -1;
+		if (ic)
+			m_GRAYMenuBox = GRAY_VehicleEndpoint.From(ic.GetTransceiver(0));
+		if (rack)
+			m_GRAYMenuSet = GRAY_VehicleEndpoint.From(rack.GetTransceiver(0));
+		if (count)
+			GRAY_FollowCrew(mic, listener);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Lifting the H-250 temporarily selects the physical rack. Do not undo a
+	//! deliberate wheel selection, or restore an entry after its radio is gone.
+	protected void GRAY_EndBorrow()
+	{
+		if (m_GRAYPhoneEntry && m_GRAYPhoneEntry == GetActiveEntry() && !m_bIsActive
+			&& m_GRAYBeforePhone && m_aEntries.Contains(m_GRAYBeforePhone) && m_GRAYBeforePhone.IsUsable())
+			SetEntryActive(m_GRAYBeforePhone, true);
+		m_GRAYPhoneEntry = null;
+		m_GRAYBeforePhone = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_EndWork()
+	{
+		if (m_GRAYWorkEntry && m_GRAYWorkEntry == GetActiveEntry() && !m_bIsActive
+			&& m_GRAYBeforeWork && m_aEntries.Contains(m_GRAYBeforeWork) && m_GRAYBeforeWork.IsUsable())
+			SetEntryActive(m_GRAYBeforeWork, true);
+		m_GRAYWorkEntry = null;
+		m_GRAYBeforeWork = null;
+		m_fGRAYSelectorRetry = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected SCR_VONEntry GRAY_SelectStationDial(BaseRadioComponent radio, int index)
+	{
+		if (!radio || !radio.IsPowered() || index < 0 || index >= radio.TransceiversCount() || m_bIsActive)
+			return null;
+		BaseTransceiver dial = radio.GetTransceiver(index);
+		GRAY_VehicleEndpoint panel = GRAY_VehicleEndpoint.From(dial);
+		if (!panel || !panel.Connected(index, true))
+			return null;
+		foreach (SCR_VONEntry row : m_aEntries)
+		{
+			GRAY_VehicleChannel channel = GRAY_VehicleChannel.Cast(row);
+			if (!channel || channel.GetTransceiver() != dial)
+				continue;
+			channel.RefreshControls(false);
+			if (!channel.IsUsable())
+				return null;
+			SetEntryActive(channel, true);
+			if (GetActiveEntry() == channel)
+				return channel;
+			break;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Observe acknowledged detents. Merely boarding, changing volume or
+	//! adding a monitor line must not redirect a personal radio's PTT.
+	protected void GRAY_FollowCrew(SCR_VoNComponent mic, IEntity listener)
+	{
+		if (m_bIsActive || !mic || !listener)
+			return;
+		if (m_GRAYMenuSet && m_GRAYMenuSet.Handset() == GRAY_EHandsetPose.HELD && m_GRAYMenuSet.Connected(0, true))
+		{
+			if (!m_GRAYPhoneEntry)
+			{
+				m_GRAYBeforePhone = GetActiveEntry();
+				m_GRAYPhoneEntry = GRAY_SelectStationDial(m_GRAYMenuRack, 0);
+			}
+			return;
+		}
+		if (m_GRAYPhoneEntry)
+			GRAY_EndBorrow();
+		if (!m_GRAYMenuBox || !mic.GRAY_PluggedInto(m_GRAYMenuIC))
+		{
+			if (m_iGRAYSelector >= 0)
+				GRAY_EndWork();
+			m_iGRAYSelector = -1;
+			return;
+		}
+		if (m_iGRAYSelector < 0)
+			m_iGRAYModel = GRAY_CrewBox.Model(listener);
+		int settings = m_GRAYMenuBox.CrewSettings();
+		int work = GRAY_CrewBox.Working(m_iGRAYModel, settings);
+		int selector = work;
+		if (m_iGRAYModel == GRAY_ECrewModel.C2298)
+			selector = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.MONITOR);
+		if (m_iGRAYSelector == selector)
+		{
+			m_fGRAYSelectorRetry = 0;
+			return;
+		}
+		if (m_iGRAYSelector < 0 || m_iGRAYModel == GRAY_ECrewModel.GENERIC || (m_iGRAYModel == GRAY_ECrewModel.C2298 && selector == 3))
+		{
+			m_iGRAYSelector = selector;
+			return;
+		}
+		BaseRadioComponent radio = m_GRAYMenuIC;
+		int index;
+		if (work)
+		{
+			radio = m_GRAYMenuRack;
+			index = work - 1;
+			if (radio && index >= radio.TransceiversCount())
+			{
+				index -= radio.TransceiversCount();
+				radio = m_GRAYMenuAux;
+			}
+		}
+		// A radio and its box can replicate a frame apart. Expire missing or
+		// unavailable lines so restoring power later cannot change the active set.
+		float now = listener.GetWorld().GetWorldTime();
+		if (!m_fGRAYSelectorRetry)
+			m_fGRAYSelectorRetry = now + 600;
+		SCR_VONEntry previous = GetActiveEntry();
+		SCR_VONEntry selected = GRAY_SelectStationDial(radio, index);
+		if (selected)
+		{
+			if (previous != m_GRAYWorkEntry)
+				m_GRAYBeforeWork = previous;
+			m_GRAYWorkEntry = selected;
+		}
+		if (selected || !radio || !radio.IsPowered() || index >= radio.TransceiversCount() || now >= m_fGRAYSelectorRetry)
+		{
+			m_iGRAYSelector = selector;
+			m_fGRAYSelectorRetry = 0;
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

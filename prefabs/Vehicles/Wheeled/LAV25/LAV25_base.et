@@ -4,7 +4,8 @@ Vehicle {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    Intercom 1
    IntercomSet 1
-   CrewBox 2
+   CrewBox 1
+   MasterControl 1
    AdditionalCrewSeats {
     "Commander"
    }

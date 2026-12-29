@@ -182,7 +182,7 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	// Private speaker and crew return share the same ownership contract. They
 	// have separate slots and retry budgets so one can never evict the other.
-	protected bool GRAY_CreateListener(IEntity body, out BaseRadioComponent listening, out GRAY_SpeakerReceiver owner, inout float nextStart, BaseRadioComponent headset = null, int crewPath = 0)
+	protected bool GRAY_CreateListener(IEntity body, out BaseRadioComponent listening, out GRAY_SpeakerReceiver owner, inout float nextStart, GRAY_CrewReturn feed = null)
 	{
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (now < nextStart)
@@ -227,8 +227,12 @@ modded class SCR_PlayerController
 			return false;
 		}
 		receiver.Listener = this;
-		if (headset)
-			receiver.PrepareCrew(crewPath);
+		BaseRadioComponent headset;
+		if (feed)
+		{
+			headset = feed.Device;
+			receiver.PrepareCrew(feed.Path);
+		}
 		if (!receiver.Equip(body, node, controller, headset))
 		{
 			receiver.EndInsert();

@@ -24,7 +24,7 @@ class GRAY_TransceiverMix
 
 	// The crew master trims the private return after the per-dial level.
 	// A speaker's level remains a property of its physical amplifier.
-	int ListeningLevel(bool useLevel)
+	int ListeningLevel(bool useLevel, bool crewActive = false)
 	{
 		int level = NORMAL_LEVEL;
 		if (useLevel)
@@ -33,7 +33,12 @@ class GRAY_TransceiverMix
 			return level;
 		if (!Endpoint.Routes(Dial))
 			return 0;
-		return Math.ClampInt(Math.Round(level * Endpoint.Master() * 0.1), 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
+		float gain = level * Endpoint.Master() * 0.1;
+		// AM-1780 speech accent reduces monitored radio audio only. The
+		// manual specifies the action, the 12 dB reduction is our mix setting.
+		if (crewActive && Endpoint.Accent())
+			gain *= 0.25;
+		return Math.ClampInt(Math.Round(gain), 0, GRAY_ListenerSettings.MAX_DIAL_LEVEL);
 	}
 
 	// One small history per physical dial, only updated for spectator speech.
@@ -110,6 +115,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected static const ResourceName CONFIRM = "{684B53D2F63BA9C1}sounds/VON/GRAY_EarConfirm.acp";
 	protected ref array<ref GRAY_TransceiverMix> m_Dials;
 	protected GRAY_TransceiverMix m_LastDial;
+	protected GRAY_TransceiverMix m_CrewMix;
 	protected GRAY_TransceiverMix m_LastSharedDial;
 	protected GRAY_TransceiverMix m_StandbySpeaker;
 	protected float m_SpeakerTailUntil;
@@ -779,6 +785,8 @@ class Gray_VoiceSlider : ScriptComponent
 		created.External = created.Speaker != null;
 		if (!created.External)
 			created.Endpoint = GRAY_VehicleEndpoint.From(dial);
+		if (created.Endpoint && !created.Endpoint.m_bRack)
+			m_CrewMix = created;
 		m_Dials.Insert(created);
 		return created;
 	}
@@ -795,9 +803,16 @@ class Gray_VoiceSlider : ScriptComponent
 		return DialMix(dial).Level;
 	}
 
+	protected bool GRAY_CrewSpeech(float now)
+	{
+		if (!m_ListenerVoice || !m_ListenerVoice.GRAY_OnIntercom())
+			return false;
+		return (m_CrewMix && m_CrewMix.Active(now)) || (m_LocalControl && m_LocalControl.GRAY_KeyingIntercom());
+	}
+
 	int GRAY_ListeningLevel(notnull BaseTransceiver dial)
 	{
-		return DialMix(dial).ListeningLevel(GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME));
+		return DialMix(dial).ListeningLevel(GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME), GRAY_CrewSpeech(GetGame().GetWorld().GetWorldTime()));
 	}
 
 	// Only wired intercom follows local volume after switch-on.
@@ -1200,6 +1215,7 @@ class Gray_VoiceSlider : ScriptComponent
 			inhibited = m_Duplex;
 		bool useLevel = GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME);
 		bool useEar = GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING);
+		bool onWire = GRAY_CrewSpeech(now);
 		int count, single;
 		bool silentRemote, openRemote;
 		for (int j = m_Callers.Count() - 1; j >= 0; j--)
@@ -1224,7 +1240,7 @@ class Gray_VoiceSlider : ScriptComponent
 				if (source && !source.Spectator && !route.External && route.Active(now)
 					&& !(m_StandbySpeaker && m_StandbySpeaker.Speaker && m_StandbySpeaker.Speaker.Replaces(selected, route.Frequency)))
 				{
-					int dialLevel = route.ListeningLevel(useLevel);
+					int dialLevel = route.ListeningLevel(useLevel, onWire);
 					GRAY_EarRouting dialEar = GRAY_EarRouting.CENTER;
 					if (useEar)
 						dialEar = route.Ear;
@@ -1289,12 +1305,12 @@ class Gray_VoiceSlider : ScriptComponent
 				m_LastSharedDial = mix;
 			if (!haveActive)
 			{
-				level = mix.ListeningLevel(useLevel);
+				level = mix.ListeningLevel(useLevel, onWire);
 				ear = mix.Ear;
 			}
 			else
 			{
-				level = Math.Min(level, mix.ListeningLevel(useLevel));
+				level = Math.Min(level, mix.ListeningLevel(useLevel, onWire));
 				if (ear != mix.Ear)
 					ear = GRAY_EarRouting.CENTER;
 			}
@@ -1320,7 +1336,7 @@ class Gray_VoiceSlider : ScriptComponent
 				idle = m_LastSharedDial;
 			if (idle && idle.Dial && !idle.External && (!observing || idle.Frequency == idle.Dial.GetFrequency()))
 			{
-				level = idle.ListeningLevel(useLevel);
+				level = idle.ListeningLevel(useLevel, onWire);
 				ear = idle.Ear;
 			}
 		}

@@ -8,6 +8,8 @@ class GRAY_RackReturnSlot : SCR_EquipmentStorageSlot
 
 class GRAY_CrewReturn
 {
+	BaseRadioComponent Device;
+	int Path;
 	BaseRadioComponent Receiver;
 	GRAY_SpeakerReceiver Bridge;
 	float Retry;
@@ -40,6 +42,11 @@ modded class SCR_PlayerController
 			return;
 		}
 
+		if (feed && feed.Device != device)
+		{
+			GRAY_EndReturn(path);
+			feed = null;
+		}
 		if (!device.IsPowered() || !terminal.Master() || dial.IsMuted())
 		{
 			if (feed && feed.Receiver && feed.Receiver.IsPowered())
@@ -50,6 +57,8 @@ modded class SCR_PlayerController
 		if (!feed)
 		{
 			feed = new GRAY_CrewReturn();
+			feed.Device = device;
+			feed.Path = path;
 			m_aGRAYReturns[path] = feed;
 		}
 		if (!feed.Receiver && path < m_aGRAYReturnIds.Count() && m_aGRAYReturnIds[path].IsValid())
@@ -57,7 +66,7 @@ modded class SCR_PlayerController
 			m_aGRAYReturnIds[path] = RplId.Invalid();
 			Replication.BumpMe();
 		}
-		if (!feed.Receiver && !GRAY_CreateListener(body, feed.Receiver, feed.Bridge, feed.Retry, device, path))
+		if (!feed.Receiver && !GRAY_CreateListener(body, feed.Receiver, feed.Bridge, feed.Retry, feed))
 			return;
 		if (m_aGRAYReturnIds.IsEmpty())
 		{

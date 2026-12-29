@@ -130,6 +130,7 @@ class GRAY_VehicleStation
 	protected vector m_vRackFeed;
 	protected int m_iInstallation;
 	protected int m_iRackAntenna;
+	GRAY_VehicleComms Amplifier;
 	bool Automatic;
 	bool Intercom;
 	int IntercomSet;
@@ -207,6 +208,8 @@ class GRAY_VehicleStation
 		Intercom = settings.Intercom;
 		IntercomSet = settings.IntercomSet;
 		CrewBox = settings.CrewBox;
+		if (settings.MasterControl && CrewBox == GRAY_ECrewModel.C2298)
+			Amplifier = settings;
 		CommanderSeat = settings.CommanderSeat;
 		AdditionalCrewSeats = settings.AdditionalCrewSeats;
 		PassengerIntercom = settings.PassengerIntercom;
@@ -730,7 +733,7 @@ class GRAY_VehicleEndpoint : ScriptComponent
 			return false;
 		bool cargo;
 		GRAY_VehicleStation station = GRAY_VehicleStation.Connected(body, cargo);
-		if (!station || station.GetOwner() != unit.VehicleOwner() || !station.HasSupply() || !station.AllowsRack())
+		if (!station || station.GetOwner() != unit.VehicleOwner() || !station.HasSupply() || !station.AllowsRack() || station.SupplySwitch() != GRAY_EIntercomPower.NORMAL)
 			return false;
 		SCR_Faction faction = station.RackFaction(body);
 		if (!faction || faction.GetFactionRadioEncryptionKey() != unit.Network() || m_Device.GetEncryptionKey() != unit.Network())
@@ -825,6 +828,9 @@ class GRAY_VehicleEndpoint : ScriptComponent
 		bool cargo;
 		GRAY_VehicleStation vehicle = GRAY_VehicleStation.Connected(body, cargo);
 		if (!vehicle || !vehicle.HasSupply() || !Attached(body) || GRAY_SpectatorVoice.Active(body))
+			return false;
+		int power = vehicle.SupplySwitch();
+		if (power == GRAY_EIntercomPower.OFF || (m_bRack && power != GRAY_EIntercomPower.NORMAL))
 			return false;
 		BaseRadioComponent radio = BaseRadioComponent.Cast(GetOwner().FindComponent(BaseRadioComponent));
 		if (!radio || !radio.IsPowered())
@@ -1473,7 +1479,8 @@ modded class SCR_PlayerController
 			return;
 		}
 		float now = GetGame().GetWorld().GetWorldTime();
-		if (m_GRAYHeadset && (!headset || !GRAY_VehicleEndpoint.Maintain(m_GRAYHeadset, body, supplied)))
+		bool wirePower = supplied && station.SupplySwitch() != GRAY_EIntercomPower.OFF;
+		if (m_GRAYHeadset && (!headset || !GRAY_VehicleEndpoint.Maintain(m_GRAYHeadset, body, wirePower)))
 		{
 			station.DropPriority(GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0)));
 			wearer.GRAY_EndReturn(0);
@@ -1487,7 +1494,10 @@ modded class SCR_PlayerController
 			wearer.GRAY_EndReturn(0);
 			m_GRAYHeadset = GRAY_IssueRadio(body, station.IntercomRadio, station.IntercomKey(), station.CrewFrequency(), station.IntercomRange, false);
 			if (m_GRAYHeadset)
+			{
 				GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0)).SetCrewSettings(station.Settings(m_GRAYSeat));
+				GRAY_VehicleEndpoint.Maintain(m_GRAYHeadset, body, wirePower);
+			}
 		}
 		if (mic && m_GRAYOutside)
 			mic.GRAY_SetExternal(station, rack);

@@ -31,8 +31,14 @@ modded class SCR_PlayerController
 		if (!operatorBody || !operatorBody.GetCharacterController() || operatorBody.GetCharacterController().GetLifeState() != ECharacterLifeState.ALIVE)
 			return null;
 		bool cargo;
-		if (GRAY_VehicleStation.Find(body, cargo) != m_GRAYStation || (cargo && !m_GRAYStation.PassengerIntercom)
-			|| !GRAY_CrewBox.Valid(m_GRAYStation.CrewBox, control, value))
+		if (GRAY_VehicleStation.Find(body, cargo) != m_GRAYStation || (cargo && !m_GRAYStation.PassengerIntercom))
+			return null;
+		if (control >= GRAY_ECrewControl.POWER)
+		{
+			if (!m_GRAYStation.Amplifier || !m_GRAYStation.IsCommander(m_GRAYSeat) || !GRAY_CrewBox.ValidSwitch(control, value))
+				return null;
+		}
+		else if (!GRAY_CrewBox.Valid(m_GRAYStation.CrewBox, control, value))
 			return null;
 		GRAY_VehicleEndpoint panel = GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0));
 		if (!panel || !panel.Attached(body))
@@ -69,6 +75,12 @@ modded class SCR_PlayerController
 		if (!release && !m_GRAYKnobBudget.Admit(GetGame().GetWorld().GetWorldTime(), 1, false, 40, 40))
 			return;
 
+		if (control >= GRAY_ECrewControl.POWER)
+		{
+			m_GRAYStation.Amplifier.SetSwitch(control, value);
+			GRAY_CheckStation();
+			return;
+		}
 		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
 		if (control == GRAY_ECrewControl.MODE)
 		{
@@ -89,6 +101,14 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Check the shared switches synchronously at each key request. The next
+	// seat maintenance pass also clears the previous replicated routing bits.
+	bool GRAY_RackAuthorized()
+	{
+		return m_GRAYStation && (m_GRAYOutside || (m_GRAYSeat && m_GRAYSeat.GetOccupant() == GetControlledEntity())) && m_GRAYStation.RadioKey(m_GRAYSeat);
+	}
+
+
 	//! One patch on entry. Ordinary maintenance must never reconnect a removed lead.
 	protected void GRAY_AutoConnect(SCR_VoNComponent mic, bool cargo, bool intercom)
 	{
@@ -163,7 +183,7 @@ modded class SCR_PlayerController
 		if (onWire)
 		{
 			paths = 1;
-			bool commander = m_GRAYSeat && m_GRAYSeat.GetCompartmentName() == m_GRAYStation.CommanderSeat;
+			bool commander = m_GRAYStation.IsCommander(m_GRAYSeat);
 			GRAY_VehicleEndpoint source = m_GRAYStation.Priority();
 			if (source && source != panel)
 			{
@@ -191,17 +211,18 @@ modded class SCR_PlayerController
 			master = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME);
 		if (radio.IsPowered() && (bus || patch || phone))
 		{
+			bool canKey = m_GRAYStation.RadioKey(m_GRAYSeat);
 			int count = Math.Min(radio.TransceiversCount(), 8);
 			for (int i = 0; i < count; i++)
 			{
 				int line = offset + i + 1;
 				if (patch || phone || GRAY_CrewBox.Radio(model, settings, line, false))
 					paths |= 1 << i;
-				if (phone || (!listenOnly && (patch || GRAY_CrewBox.Radio(model, settings, line, true))))
+				if (canKey && (phone || (!listenOnly && (patch || GRAY_CrewBox.Radio(model, settings, line, true)))))
 					paths |= 1 << (8 + i);
 			}
 		}
-		terminal.SetCrewRoute(paths, master);
+		terminal.SetCrewRoute(paths, master, 0, bus && !phone && !patch && m_GRAYStation.Accent());
 		if (m_GRAYMonitorTx && m_GRAYMonitorTx.GetRadio() == radio && !terminal.Routes(m_GRAYMonitorTx, true))
 			GRAY_ReleaseRackKey(radio);
 	}

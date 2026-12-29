@@ -64,7 +64,7 @@ modded class GRAY_VehicleEndpoint
 	protected int m_iCrewSettings;
 
 	// Bits 0..7 are the connected receive dials, 8..15 are transmit dials.
-	// Bits 16..20 hold the master gain. Only the seat authority writes this.
+	// Bits 16..20 hold the gain and bit 21 enables intercom speech accent.
 	[RplProp(onRplName: "CrewChanged")]
 	protected int m_iCrewRoute;
 
@@ -96,9 +96,17 @@ modded class GRAY_VehicleEndpoint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void SetCrewRoute(int paths, int master, int priority = 0)
+	bool Accent()
+	{
+		return (m_iCrewRoute & (1 << 21)) != 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetCrewRoute(int paths, int master, int priority = 0, bool accent = false)
 	{
 		int route = paths | (master << 16);
+		if (accent)
+			route |= 1 << 21;
 		if (!Replication.IsServer() || (m_iCrewRoute == route && m_iPriorityLine == priority))
 			return;
 		m_iCrewRoute = route;
@@ -134,6 +142,8 @@ modded class GRAY_VehicleEndpoint
 	//------------------------------------------------------------------------------------------------
 	bool Routes(BaseTransceiver dial, bool transmit = false)
 	{
+		if (transmit && m_bRack && Replication.IsServer() && (!m_Wearer || !m_Wearer.GRAY_RackAuthorized()))
+			return false;
 		return Connected(DialIndex(dial), transmit);
 	}
 
