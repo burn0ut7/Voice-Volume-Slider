@@ -21,6 +21,8 @@ The stock Conflict coverage system, long-range hotkey and existing radio binding
 
 ## What the engine does
 
+See [Who receives a radio call?](RADIO-TRANSPORT.md) for the 127-receiver checks, overlapping towers, live tuning choices, the 55 km return path and private service options.
+
 On Reforger Server 1.9.0.42, [RelayTransceiver](https://community.bistudio.com/wikidata/external-data/arma-reforger/ArmaReforgerScriptAPIPublic/interfaceRelayTransceiver.html) extends delivery on the **original** network and frequency. A receiver tuned to the other dial did not see a translated message. “Any frequency” relaxed the relay's input tuning check. In the checked 75 m + 75 m path with 100 m native ranges, the far receiver reported 0.4375, equal to 1 − (75/100)². Shortening the first range to 77 m still returned 0.4375. Both hops matter to reachability. That final native quality alone cannot describe how much noise was recovered upstream.
 
 The stock testing prefab contains an ordinary transceiver. The Conflict relay uses an actual relay transceiver and participates in separate campaign logic. Read-only Ghidra inspection of the native radio dispatcher, neighbor selection, relay flag and VoN routing informed the tests. Address labels and function signatures may change with game builds. Slider uses public scripts, native inventory and radio delivery. It has no binary patches, address dependencies or server plugin.
