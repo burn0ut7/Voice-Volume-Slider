@@ -47,6 +47,18 @@ class GRAY_CabinRoute
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The latch changes before the animated leaf clears the opening.
+	bool Ready(IEntity mount)
+	{
+		if (!Open(mount))
+			return false;
+		if (Door < 0)
+			return true;
+		BaseCompartmentManagerComponent seats = BaseCompartmentManagerComponent.Cast(mount.FindComponent(BaseCompartmentManagerComponent));
+		return seats.IsDoorFake(Door) || !seats.GetDoorUser(Door);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// The fixed exit is also the start of the outdoor obstacle solver.
 	// Keep the geometry available while the visual is retracting.
 	int Guides(IEntity mount, UserActionContext point, out vector path[4])

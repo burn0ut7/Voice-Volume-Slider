@@ -163,6 +163,10 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 {
 	[Attribute("0", UIWidgets.CheckBox, "Handset available from an occupied compartment only")]
 	protected bool m_bCabin;
+
+	[Attribute("", UIWidgets.EditBox, "Fixed opening for this exterior pickup. Leave empty on a dedicated exterior phone")]
+	protected string m_sPassage;
+	protected GRAY_CabinRoute m_Passage;
 	protected GRAY_VehicleComms m_Equipment;
 
 	//------------------------------------------------------------------------------------------------
@@ -170,6 +174,37 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 	{
 		super.Init(pOwnerEntity, pManagerComponent);
 		m_Equipment = GRAY_VehicleComms.Cast(pOwnerEntity.FindComponent(GRAY_VehicleComms));
+		m_Passage = GRAY_CabinRoute.Find(pOwnerEntity, m_sPassage);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Each action belongs to exactly one opening. A closer, still-shut door
+	// cannot steal a pickup or transfer an existing cord when the user moves.
+	protected override UserActionContext NearestPoint(IEntity user)
+	{
+		if (m_sPassage.IsEmpty())
+			return super.NearestPoint(user);
+		if (!m_Passage || !user || !m_Passage.Ready(GetOwner()))
+			return null;
+		ActionsManagerComponent actions = GetActionsManager();
+		if (!actions)
+			return null;
+		UserActionContext point = actions.GetContext(m_sPassage);
+		if (!point || vector.DistanceSqXZ(point.GetOrigin(), user.GetOrigin()) > 2.56)
+			return null;
+		if (m_Equipment.Holding(user, m_bRack))
+		{
+			SCR_VoNComponent mic = GRAY_AudioLead.Wearer(user);
+			if (!mic)
+				return null;
+			BaseRadioComponent radio = mic.GRAY_ResolveVehicleRadio(m_bRack, user);
+			if (!radio)
+				return null;
+			GRAY_VehicleEndpoint port = GRAY_VehicleEndpoint.From(radio.GetTransceiver(0));
+			if (!port || port.Outlet() != m_sPassage)
+				return null;
+		}
+		return point;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -193,7 +228,7 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 		if (m_Equipment.Holding(user, !m_bRack))
 			return false;
 		if (!m_bCabin)
-			return super.CanBeShownScript(user);
+			return super.CanBeShownScript(user) && (m_sPassage.IsEmpty() || NearestPoint(user) != null);
 		if (user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(GetOwner()))
 			return false;
 		bool cargo;

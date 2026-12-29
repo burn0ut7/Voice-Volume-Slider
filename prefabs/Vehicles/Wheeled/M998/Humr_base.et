@@ -26,11 +26,83 @@ Vehicle {
      }
     }
    }
+   HandsetTail 0.108391 1.24586 0.208149
+   HandsetLength 4.5
+   HandsetGuides {
+    GRAY_CabinRoute "{90549AE5C0000100}" {
+     Context "gray_pass_l01"
+     Door 0
+     First 0.10839 1.24577 0.113
+     Second -0.33 1.375 0.207
+     Third -0.735 1.378 0.221
+    }
+    GRAY_CabinRoute "{90549AE5C0000200}" {
+     Context "gray_pass_r01"
+     Door 1
+     First 0.10839 1.24577 0.113
+     Second 0.474 1.374 0.21
+     Third 0.785 1.375 0.214
+    }
+    GRAY_CabinRoute "{90549AE5C0000300}" {
+     Context "gray_pass_l02"
+     Door 2
+     First 0.10839 1.24577 0.103
+     Second -0.097 1.35 -0.626
+     Third -0.522 1.38 -0.762
+    }
+    GRAY_CabinRoute "{90549AE5C0000400}" {
+     Context "gray_pass_r02"
+     Door 3
+     First 0.10839 1.24577 0.103
+     Second 0.155 1.35 -0.626
+     Third 0.577 1.38 -0.762
+    }
+   }
    ExternalRack 1
    CableLength 2.5
   }
   ActionsManagerComponent "{C97BE5489221AE18}" {
    ActionContexts {
+    UserActionContext "{90549AE5C0000101}" {
+     UIInfo SCR_ActionContextUIInfo "{90549AE5C0000102}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_pass_l01"
+     Position PointInfo "{90549AE5C0000103}" {
+      Offset -1.06 1.33 0.012
+     }
+     Radius 0.19
+     LineOfSightCheck 1
+    }
+    UserActionContext "{90549AE5C0000201}" {
+     UIInfo SCR_ActionContextUIInfo "{90549AE5C0000202}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_pass_r01"
+     Position PointInfo "{90549AE5C0000203}" {
+      Offset 1.06 1.33 0.012
+     }
+     Radius 0.19
+     LineOfSightCheck 1
+    }
+    UserActionContext "{90549AE5C0000301}" {
+     UIInfo SCR_ActionContextUIInfo "{90549AE5C0000302}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_pass_l02"
+     Position PointInfo "{90549AE5C0000303}" {
+      Offset -1.06 1.35 -0.968
+     }
+     Radius 0.19
+     LineOfSightCheck 1
+    }
+    UserActionContext "{90549AE5C0000401}" {
+     UIInfo SCR_ActionContextUIInfo "{90549AE5C0000402}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_pass_r02"
+     Position PointInfo "{90549AE5C0000403}" {
+      Offset 1.06 1.35 -0.968
+     }
+     Radius 0.19
+     LineOfSightCheck 1
+    }
     UserActionContext "{81C602902C734199}" {
      UIInfo SCR_ActionContextUIInfo "{81C602902C73419B}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
      }
@@ -42,13 +114,51 @@ Vehicle {
     }
    }
    additionalActions {
-    GRAY_CabinHandsetAction "{6C68C9E248D15FC2}" {
+    GRAY_CabinHandsetAction "{90549AE5C0000104}" {
      "Sort Priority" 24
      ParentContextList {
-      "door_l01" "door_r01" "door_l02" "door_r02"
+      "door_l01" "gray_pass_l01"
      }
+     m_sPassage "gray_pass_l01"
      m_bRack 1
-     UIInfo UIInfo "{AC3024E65C3A81C2}" {
+     VisibilityRange 2.35
+     UIInfo UIInfo "{90549AE5C0000105}" {
+      Name "#VVS-TakeRackPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{90549AE5C0000204}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "door_r01" "gray_pass_r01"
+     }
+     m_sPassage "gray_pass_r01"
+     m_bRack 1
+     VisibilityRange 2.35
+     UIInfo UIInfo "{90549AE5C0000205}" {
+      Name "#VVS-TakeRackPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{90549AE5C0000304}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "door_l02" "gray_pass_l02"
+     }
+     m_sPassage "gray_pass_l02"
+     m_bRack 1
+     VisibilityRange 2.35
+     UIInfo UIInfo "{90549AE5C0000305}" {
+      Name "#VVS-TakeRackPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{90549AE5C0000404}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "door_r02" "gray_pass_r02"
+     }
+     m_sPassage "gray_pass_r02"
+     m_bRack 1
+     VisibilityRange 2.35
+     UIInfo UIInfo "{90549AE5C0000405}" {
       Name "#VVS-TakeRackPhone"
      }
     }

@@ -1025,6 +1025,13 @@ modded class SCR_PlayerController
 			GRAY_VehicleComms hardware = GRAY_VehicleComms.Cast(station.GetOwner().FindComponent(GRAY_VehicleComms));
 			if (!hardware || hardware.Occupied(rack) || !GRAY_HandsetRack.CanTake(body))
 				return;
+			if (hardware.HandsetGuides && !hardware.HandsetGuides.IsEmpty())
+			{
+				GRAY_CabinRoute route = GRAY_CabinRoute.Find(station.GetOwner(), point.GetContextName());
+				SCR_PlayerController receiver = SCR_PlayerController.Cast(this);
+				if (!route || !route.Ready(station.GetOwner()) || !receiver.GRAY_ReachableJack(station.GetOwner(), body, point))
+					return;
+			}
 			if (m_GRAYStation == station && m_iGRAYHand)
 				return;
 		}
@@ -1396,7 +1403,17 @@ modded class SCR_PlayerController
 	{
 		vector start = point.GetOrigin();
 		float limit = m_GRAYStation.CableLength;
-		if (vector.Distance(body.GetOrigin(), start) > limit)
+		IEntity mount = m_GRAYStation.GetOwner();
+		GRAY_CabinRoute route = GRAY_CabinRoute.Find(mount, point.GetContextName());
+		if (route)
+		{
+			if (!route.Open(mount))
+				return false;
+			limit = route.Remaining(mount, point, limit);
+			if (limit <= 0 || vector.DistanceSqXZ(body.GetOrigin(), start) > limit * limit)
+				return false;
+		}
+		else if (vector.Distance(body.GetOrigin(), start) > limit)
 			return false;
 		ChimeraCharacter wearer = ChimeraCharacter.Cast(body);
 		if (!wearer)
