@@ -2,6 +2,8 @@
 
 Open **ATAK** on an equipped [Milky Way](MILKY-WAY.md). The map, contacts, GeoChat, tracks and alerts belong to one app. The phone draws on its own display. It leaves the player's full-size game map and voice channel available.
 
+For the measured Android layout and full Tools inventory, see the [ATAK-CIV reference survey](MILKY-WAY-ATAK-SURVEY.md).
+
 ## Get oriented
 
 - Tap the north indicator to switch between north-up and track-up. The arrow follows the handset or deployed chest display. Turning your head alone does not steer it. Coordinates come from the character. The sensor compensates for screen roll and holds its last stable heading if the reference axis points nearly straight up or down. Dragging the map holds the bearing until release.
