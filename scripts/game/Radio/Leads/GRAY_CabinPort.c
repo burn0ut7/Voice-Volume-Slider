@@ -119,13 +119,9 @@ class GRAY_CabinPort
 		if (!Definition && m_iModel && GRAY_CrewMount.Sloped(m_Mount, m_Seat, m_Node))
 		{
 			IEntity parent = m_Mount;
-			ResourceName bracket = GRAY_CrewMount.TRAY;
 			if (m_Node != -1)
-			{
 				parent = m_Seat.GetOwner();
-				bracket = GRAY_CrewMount.DROP;
-			}
-			m_Tray = GRAY_LeadOutlet.Part(parent, bracket, m_Node);
+			m_Tray = GRAY_LeadOutlet.Part(parent, GRAY_CrewMount.TRAY, m_Node);
 			if (m_Tray)
 				m_Tray.SetLocalTransform(m_aLocation);
 			if (m_iModel == GRAY_ECrewModel.C2298)

@@ -3,7 +3,6 @@
 class GRAY_CrewMount
 {
 	static const ResourceName MASTER = "{289B7180483B2CDF}Assets/Items/Equipment/Radios/Intercom/Intercom_AM1780.xob";
-	static const ResourceName DROP = "{B08D90ED879A9D7D}Assets/Items/Equipment/Radios/Intercom/Bracket_Drop.xob";
 	static const ResourceName TRAY = "{F547632726834B2A}Assets/Items/Equipment/Radios/Intercom/Bracket_Slope.xob";
 	static const ResourceName LEGACY = "{B913DC70CC574789}Assets/Items/Equipment/Radios/Intercom/Intercom_C2298.xob";
 	static const ResourceName MODERN = "{E477FDA83F7148C4}Assets/Items/Equipment/Radios/Intercom/Intercom_C12357.xob";
@@ -27,6 +26,14 @@ class GRAY_CrewMount
 		if (model == 2)
 			return MODERN;
 		return OUTLET;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Fixed stations and remote outlets share their mounting plane with the native
+	//! handset pickup. No duplicate offsets or surface trace on fitting.
+	static string SeatContext(notnull BaseCompartmentSlot seat)
+	{
+		return "gray_audio_" + seat.GetCompartmentName();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -110,50 +117,6 @@ class GRAY_CrewMount
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool Lav(vector base, out vector pose[4])
-	{
-		if (base[2] > 1)
-		{
-			GRAY_LeadOutlet.Face("-0.083 1.565 1.868", "-1 0 0", pose);
-			return true;
-		}
-		if (base[2] > -1.35)
-			return false;
-		// Keep the 208 mm trays off the extinguisher, stowage lids and
-		// vision blocks. All six use the same 35 degree hull section.
-		float y = 1.541;
-		float z = -1.453;
-		float side = 1;
-		if (base[0] < 0)
-		{
-			side = -1;
-			if (base[2] < -2.2)
-				z = -2.462;
-			else if (base[2] < -1.8)
-			{
-				// Between the periscopes and above the stowage tube.
-				y = 1.656;
-				z = -1.734;
-			}
-		}
-		else if (base[2] < -2.2)
-		{
-			// Both jacks must clear the forward corner of the tool box
-			// even with the longer plug fully drawn out.
-			y = 1.703;
-			z = -2.212;
-		}
-		else if (base[2] < -1.8)
-		{
-			y = 1.656;
-			z = -1.765;
-		}
-		float x = 1.039 - 0.698 * (y - 1.47);
-		GRAY_LeadOutlet.Face(Vector(x * side, y, z), Vector(-side, 0, 0), pose);
-		return true;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! Shoot from the occupant towards a nearby wall. Reject glass above eye
 	//! level and grazing hits. Never use the ground or a passing vehicle.
 	static bool Surface(IEntity mount, BaseCompartmentSlot seat, out vector pose[4])
@@ -215,13 +178,16 @@ class GRAY_CrewMount
 			port.Socket.GetModelTransform(pose);
 			return true;
 		}
-		vector base = mount.CoordToLocal(seat.GetPosition());
-		if (mount.GetPrefabData())
+		ActionsManagerComponent actions = ActionsManagerComponent.Cast(mount.FindComponent(ActionsManagerComponent));
+		if (actions)
 		{
-			string path = mount.GetPrefabData().GetPrefabName();
-			if (path.Contains("/M998/") && Humvee(base, pose))
+			UserActionContext point = actions.GetContext(SeatContext(seat));
+			if (point && point.GetTransformationModel(pose))
 				return true;
-			if (path.Contains("/LAV25/") && Lav(base, pose))
+		}
+		if (mount.GetPrefabData() && mount.GetPrefabData().GetPrefabName().Contains("/M998/"))
+		{
+			if (Humvee(mount.CoordToLocal(seat.GetPosition()), pose))
 				return true;
 		}
 		Surface(mount, seat, pose);

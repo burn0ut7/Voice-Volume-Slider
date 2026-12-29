@@ -17,14 +17,153 @@ Vehicle {
    RackForwardCm -172
   }
   ActionsManagerComponent "{C97BE5489221AE18}" {
+   ActionContexts {
+    UserActionContext "{A16C3520A6D60101}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60102}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_PilotCompartment"
+     Position PointInfo "{A16C3520A6D60103}" {
+      Offset -0.083 1.565 1.868
+      Angles 0 -90 0
+     }
+     Radius 0.131
+    }
+    UserActionContext "{A16C3520A6D60201}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60202}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_Passenger_l01"
+     Position PointInfo "{A16C3520A6D60203}" {
+      Offset -0.989442 1.541 -1.453
+      Angles 0 90 0
+     }
+     Radius 0.131
+    }
+    UserActionContext "{A16C3520A6D60301}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60302}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_Passenger_r01"
+     Position PointInfo "{A16C3520A6D60303}" {
+      Offset 0.989442 1.541 -1.453
+      Angles 0 -90 0
+     }
+     Radius 0.131
+    }
+    UserActionContext "{A16C3520A6D60401}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60402}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_Passenger_r02"
+     Position PointInfo "{A16C3520A6D60403}" {
+      Offset 0.909172 1.656 -1.765
+      Angles 0 -90 0
+     }
+     Radius 0.131
+    }
+    UserActionContext "{A16C3520A6D60501}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60502}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_Passenger_l03"
+     Position PointInfo "{A16C3520A6D60503}" {
+      Offset -0.989442 1.541 -2.462
+      Angles 0 90 0
+     }
+     Radius 0.131
+    }
+    UserActionContext "{A16C3520A6D60601}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60602}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_Passenger_r03"
+     Position PointInfo "{A16C3520A6D60603}" {
+      Offset 0.876366 1.703 -2.212
+      Angles 0 -90 0
+     }
+     Radius 0.131
+    }
+    UserActionContext "{A16C3520A6D60701}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60702}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_passenger_l02"
+     Position PointInfo "{A16C3520A6D60703}" {
+      Offset -0.909172 1.656 -1.734
+      Angles 0 90 0
+     }
+     Radius 0.131
+    }
+   }
    additionalActions {
     GRAY_CabinHandsetAction "{6C68C9E248D15FC4}" {
      "Sort Priority" 24
      ParentContextList {
-      "hatch_driver_int" "door_side_left_int" "door_back_left_int" "door_back_right_int" "turret_01"
+      "gray_audio_PilotCompartment"
      }
      m_bCabin 1
+     m_bSeatJack 1
      UIInfo UIInfo "{AC3024E65C3A81C4}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{A16C3520A6D60204}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_Passenger_l01"
+     }
+     m_bCabin 1
+     m_bSeatJack 1
+     UIInfo UIInfo "{A16C3520A6D60205}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{A16C3520A6D60304}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_Passenger_r01"
+     }
+     m_bCabin 1
+     m_bSeatJack 1
+     UIInfo UIInfo "{A16C3520A6D60305}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{A16C3520A6D60404}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_Passenger_r02"
+     }
+     m_bCabin 1
+     m_bSeatJack 1
+     UIInfo UIInfo "{A16C3520A6D60405}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{A16C3520A6D60504}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_Passenger_l03"
+     }
+     m_bCabin 1
+     m_bSeatJack 1
+     UIInfo UIInfo "{A16C3520A6D60505}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{A16C3520A6D60604}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_Passenger_r03"
+     }
+     m_bCabin 1
+     m_bSeatJack 1
+     UIInfo UIInfo "{A16C3520A6D60605}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{A16C3520A6D60704}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_passenger_l02"
+     }
+     m_bCabin 1
+     m_bSeatJack 1
+     UIInfo UIInfo "{A16C3520A6D60705}" {
       Name "#VVS-TakeCrewPhone"
      }
     }

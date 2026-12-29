@@ -16,15 +16,72 @@ Vehicle {
    RackForwardCm 45
   }
   ActionsManagerComponent "{C97BE5489221AE18}" {
+   ActionContexts {
+    UserActionContext "{A16C3520A6D80101}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D80102}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_PilotCompartment"
+     Position PointInfo "{A16C3520A6D80103}" {
+      Offset -0.145 2.214 1.675
+      Angles 90 180 0
+     }
+     Radius 0.112
+    }
+    UserActionContext "{A16C3520A6D80201}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D80202}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_Passenger_r01"
+     Position PointInfo "{A16C3520A6D80203}" {
+      Offset 0.211 2.214 1.675
+      Angles 90 180 0
+     }
+     Radius 0.112
+    }
+    UserActionContext "{A16C3520A6D80301}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6D80302}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_audio_Passenger_m01"
+     Position PointInfo "{A16C3520A6D80303}" {
+      Offset 0.626 2.214 1.675
+      Angles 90 180 0
+     }
+     Radius 0.112
+    }
+   }
    additionalActions {
     GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
      "Sort Priority" 24
      ParentContextList {
-      "door_l01_int" "door_r01_int" "passenger_m01" "handbrake"
+      "gray_audio_PilotCompartment"
      }
      m_bRack 1
      m_bCabin 1
+     m_bSeatJack 1
      UIInfo UIInfo "{AC3024E65C3A81C3}" {
+      Name "#VVS-TakeRackPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{A16C3520A6D80204}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_Passenger_r01"
+     }
+     m_bRack 1
+     m_bCabin 1
+     m_bSeatJack 1
+     UIInfo UIInfo "{A16C3520A6D80205}" {
+      Name "#VVS-TakeRackPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{A16C3520A6D80304}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_Passenger_m01"
+     }
+     m_bRack 1
+     m_bCabin 1
+     m_bSeatJack 1
+     UIInfo UIInfo "{A16C3520A6D80305}" {
       Name "#VVS-TakeRackPhone"
      }
     }

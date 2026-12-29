@@ -153,8 +153,13 @@ class GRAY_LeadView : GenericEntity
 		float radius = 0.006;
 		if (m_Phone)
 			radius = 0.014;
-		m_Path.Contacts = new GRAY_LeadContacts(m_Mount, body, vector.Zero, radius, m_Phone && !m_bDesk);
-		if (m_Phone && !m_bDesk)
+		// The station and the operator turn together inside the turret.
+		// Use its headset contacts there. The vehicle's coarse hull closes
+		// the visible turret ring and would block a lift to the ear.
+		bool turretPhone = m_Cabin && service == GRAY_ELead.HEADSET && m_Mount != m_Host;
+		bool checkHull = m_Phone && !m_bDesk && !turretPhone;
+		m_Path.Contacts = new GRAY_LeadContacts(m_Mount, body, vector.Zero, radius, checkHull);
+		if (checkHull)
 			m_Path.Span = new GRAY_LeadSpan(body);
 		if (m_bWired && m_Wearer)
 			m_Wearer.GRAY_MountedPlug(this);
@@ -565,6 +570,11 @@ class GRAY_LeadView : GenericEntity
 					Math3D.MatrixCopy(aim, m_aHand);
 			}
 			float phase = m_fGrip;
+			// A loose intercom or rack phone has no hook to leave. The hand
+			// is already lifting it. Blending from a fictitious resting point
+			// can strand the receiver behind the panel or inside the turret.
+			if (held && m_Cabin && (!m_Port || !m_Port.Cradle))
+				phase = 1;
 			if (held && m_Arm && m_bDesk && m_fGrip < 1 && m_fPass >= 1)
 				phase = m_Arm.Approach(m_Mount, phone[3], m_aHand, phase);
 			float f = phase * phase * (3 - 2 * phase);

@@ -257,6 +257,9 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 	[Attribute("0", UIWidgets.CheckBox, "Handset available from an occupied compartment only")]
 	protected bool m_bCabin;
 
+	[Attribute("0", UIWidgets.CheckBox, "Only at the current seat's gray_audio_ outlet")]
+	protected bool m_bSeatJack;
+
 	[Attribute("", UIWidgets.EditBox, "Fixed opening for this exterior pickup. Leave empty on a dedicated exterior phone")]
 	protected string m_sPassage;
 	protected GRAY_CabinRoute m_Passage;
@@ -331,9 +334,33 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A turret owns its moving action context. Only its actual seated
+	//! operator can borrow from the parent vehicle, including on the server.
+	protected bool AtSeatJack(IEntity user)
+	{
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(user.FindComponent(CompartmentAccessComponent));
+		if (!access || !m_bCabin)
+			return false;
+		BaseCompartmentSlot seat = access.GetCompartment();
+		if (!seat || seat.GetOccupant() != user || GetContextIndex(GRAY_CrewMount.SeatContext(seat)) < 0)
+			return false;
+		IEntity mount = seat.GetVehicle();
+		if (!mount || (GetOwner() != mount && GetOwner() != seat.GetOwner()))
+			return false;
+		if (!m_Station || m_Station.GetOwner() != mount)
+		{
+			m_Station = GRAY_VehicleStation.Resolve(mount);
+			m_Equipment = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override bool CanBeShownScript(IEntity user)
 	{
-		if (!user || !m_Station || !m_Equipment || (m_bRack && !m_Equipment.RackHandset) || GRAY_SpectatorVoice.Active(user))
+		if (!user || (m_bSeatJack && !AtSeatJack(user)))
+			return false;
+		if (!m_Station || !m_Equipment || (m_bRack && !m_Equipment.RackHandset) || GRAY_SpectatorVoice.Active(user))
 			return false;
 		bool returning = m_Equipment.Holding(user, m_bRack);
 		if (m_Equipment.Holding(user, !m_bRack))
@@ -344,7 +371,7 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 				return false;
 			return super.CanBeShownScript(user) && (m_sPassage.IsEmpty() || NearestPoint(user) != null);
 		}
-		if (user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(GetOwner()))
+		if (user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(m_Station.GetOwner()))
 			return false;
 		bool cargo;
 		if (GRAY_VehicleStation.Find(user, cargo) != m_Station)
