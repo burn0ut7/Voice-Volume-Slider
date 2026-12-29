@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{6881AEE0D4B1CDDD}Assets/Items/Equipment/Phones/MilkyWay/Carrier/Data/MW_Carrier.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}

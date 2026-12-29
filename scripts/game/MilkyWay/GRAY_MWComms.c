@@ -14,6 +14,7 @@ class GRAY_MWComms : GRAY_MWTeamTools
 	void GRAY_MWComms(GRAY_MWSession session)
 	{
 		OS = session;
+		Wave = new GRAY_MWWave(this);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -131,7 +132,7 @@ class GRAY_MWComms : GRAY_MWTeamTools
 		int now = GRAY_MWTak.Now();
 		foreach (int key, GRAY_MWContact contact : Peers)
 		{
-			if (selection && !contact.Online(now))
+			if (contact.Superseded || (selection && !contact.Online(now)))
 				continue;
 			if (!selection)
 			{
@@ -177,8 +178,17 @@ class GRAY_MWComms : GRAY_MWTeamTools
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void RadioLabel(int field, string value)
+	{
+		array<string> prompts = {"Node name", "PTT A name", "PTT B name"};
+		Edit(GRAY_EMWTakEdit.RADIO, prompts[field], value);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	int Limit()
 	{
+		if (m_Edit == GRAY_EMWTakEdit.RADIO)
+			return 14;
 		if (m_Edit == GRAY_EMWTakEdit.LABEL)
 			return 6;
 		if (m_Edit == GRAY_EMWTakEdit.GROUP)
@@ -193,6 +203,7 @@ class GRAY_MWComms : GRAY_MWTeamTools
 	{
 		switch (m_Edit)
 		{
+			case GRAY_EMWTakEdit.RADIO: Wave.SetName(text); break;
 			case GRAY_EMWTakEdit.TEXT: Drafts.Set(RoomId, text); break;
 			case GRAY_EMWTakEdit.SEARCH:
 				Filter = text;
@@ -459,6 +470,8 @@ class GRAY_MWComms : GRAY_MWTeamTools
 			else
 				Drafts.Set(RoomId, OS.m_Home.Layout.Quick.Phrase(m_iQuick));
 		}
+		else if (action == GRAY_EMWAction.WAVE)
+			Wave.Press(value);
 		else if (action == GRAY_EMWAction.TAK)
 			Command(value);
 	}
@@ -469,6 +482,9 @@ class GRAY_MWComms : GRAY_MWTeamTools
 		GRAY_MWContact contact = Peers.Get(Selected);
 		switch (value)
 		{
+			case GRAY_EMWTakCommand.RADIO: Wave.Show(); break;
+			case GRAY_EMWTakCommand.BFT: Open(GRAY_EMWTakView.BFT); break;
+			case GRAY_EMWTakCommand.SHOW_BFT: OS.m_Map.Choose(GRAY_EMWAction.LAYER, GRAY_MWMap.L_TRACKS); break;
 			case GRAY_EMWTakCommand.CONTACTS: Open(GRAY_EMWTakView.CONTACTS); break;
 			case GRAY_EMWTakCommand.CHATS: Open(GRAY_EMWTakView.CHATS); break;
 			case GRAY_EMWTakCommand.PROFILE: Open(GRAY_EMWTakView.PROFILE); break;

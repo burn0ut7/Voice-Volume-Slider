@@ -34,9 +34,9 @@ class GRAY_MWFieldScreen : GRAY_MWCommsScreen
 	protected void Tools()
 	{
 		SheetBase(230);
-		array<string> names = {"Point dropper", "Quick mark", "Range & bearing", "Routes", "Map layers", "Overlay manager", "Self marker", "Center on self", "Compass", "Notes", "Contacts", "Messages", "My profile", "Track history", "Alert"};
+		array<string> names = {"Point dropper", "Quick mark", "Range & bearing", "Routes", "Map layers", "Overlay manager", "Self marker", "Center on self", "Compass", "Notes", "Contacts", "Messages", "My profile", "Track history", "Alert", "Blue Force Tracker", "Radio Controls"};
 		float shift = BeginList(GRAY_EMWList.TOOLS, 389, 427 + 140 * names.Count());
-		array<int> action = {GRAY_EMWAction.PIN, GRAY_EMWAction.QUICK, GRAY_EMWAction.RANGE, GRAY_EMWAction.ROUTE, GRAY_EMWAction.LAYERS, GRAY_EMWAction.OBJECTS, GRAY_EMWAction.SELF, GRAY_EMWAction.CENTER, GRAY_EMWAction.LAUNCH, GRAY_EMWAction.LAUNCH, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK};
+		array<int> action = {GRAY_EMWAction.PIN, GRAY_EMWAction.QUICK, GRAY_EMWAction.RANGE, GRAY_EMWAction.ROUTE, GRAY_EMWAction.LAYERS, GRAY_EMWAction.OBJECTS, GRAY_EMWAction.SELF, GRAY_EMWAction.CENTER, GRAY_EMWAction.LAUNCH, GRAY_EMWAction.LAUNCH, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK, GRAY_EMWAction.TAK};
 		array<int> indices = {3, 2, 1, 4, 5, 6};
 		foreach (int i, string title : names)
 		{
@@ -75,6 +75,16 @@ class GRAY_MWFieldScreen : GRAY_MWCommsScreen
 			{
 				TrackIcon(82, y, WHITE);
 				value = GRAY_EMWTakCommand.TRAILS;
+			}
+			else if (i == 15)
+			{
+				FriendIcon(82, y, BLUE);
+				value = GRAY_EMWTakCommand.BFT;
+			}
+			else if (i == 16)
+			{
+				Mast(82, y, WHITE);
+				value = GRAY_EMWTakCommand.RADIO;
 			}
 			else if (i == 14)
 			{

@@ -24,6 +24,19 @@ class GRAY_MWTakPeer
 	GRAY_MilkyWayComponent Phone;
 	SCR_ChimeraCharacter Body;
 	Faction Side;
+	GRAY_MWLink Cable;
+	int Net;
+	int Section;
+	int Direct;
+	vector Position;
+	float Radius;
+
+	bool Reaches(GRAY_MWTakPeer peer)
+	{
+		if (!peer || Side != peer.Side || Net != peer.Net)
+			return false;
+		return !Net || (Section && Section == peer.Section);
+	}
 	ref map<int, int> Inbox = new map<int, int>();
 	ref map<int, int> Delivered = new map<int, int>();
 	ref map<int, int> Read = new map<int, int>();
@@ -39,7 +52,9 @@ class GRAY_MWTakPeer
 		if (!cc || cc.GetLifeState() != ECharacterLifeState.ALIVE || cc.IsUnconscious() || GRAY_SpectatorVoice.Active(Body))
 			return false;
 		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(Body.FindComponent(InventoryStorageManagerComponent));
-		return inventory && Phone.GetOwner() && inventory.Contains(Phone.GetOwner());
+		if (!inventory || !Phone.GetOwner() || !inventory.Contains(Phone.GetOwner()) || Phone.Cable(Controller) != Cable)
+			return false;
+		return !Net || (Cable && Cable.Network(inventory) == Net);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -102,12 +117,66 @@ class GRAY_MWTakBatch
 		Data.Insert(Math.Round(pos[0] * 10));
 		Data.Insert(Math.Round(pos[1] * 10));
 		Data.Insert(Math.Round(pos[2] * 10));
-		Data.Insert(details);
+		int neighbours = Math.ClampInt(peer.Direct, 0, 255);
+		Data.Insert(details | (neighbours << 19));
+		Data.Insert(peer.Controller.GetPlayerId());
+	}
+}
+
+//! Only linked radios enter the distance graph. One breadth-first pass
+//! through each component gives every member a route, including relays.
+//! Standalone missions keep the original single bucket per faction.
+class GRAY_MWCell
+{
+	ref array<GRAY_MWTakPeer> Members = {};
+
+	void Include(GRAY_MWTakPeer peer)
+	{
+		Members.Insert(peer);
+		peer.Section = Members[0].Key;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Expand(array<GRAY_MWTakPeer> nodes)
+	{
+		for (int i; i < Members.Count(); i++)
+		{
+			GRAY_MWTakPeer a = Members[i];
+			foreach (GRAY_MWTakPeer b : nodes)
+			{
+				if (a == b || b.Net != a.Net || a.Side != b.Side)
+					continue;
+				float span = Math.Min(a.Radius, b.Radius);
+				if (vector.DistanceSq(a.Position, b.Position) > span * span)
+					continue;
+				a.Direct++;
+				if (!b.Section)
+					Include(b);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Broadcast(int sequence)
+	{
+		GRAY_MWTakBatch batch = new GRAY_MWTakBatch();
+		foreach (int i, GRAY_MWTakPeer source : Members)
+		{
+			batch.Add(source);
+			if (batch.Names.Count() < GRAY_MWTak.TRACK_COUNT && i + 1 < Members.Count())
+				continue;
+			foreach (GRAY_MWTakPeer target : Members)
+				target.Controller.GRAY_TakTracks(target.Device, target.Key, sequence, batch.Data, batch.Names);
+			if (i + 1 < Members.Count())
+				batch = new GRAY_MWTakBatch();
+		}
 	}
 }
 
 class GRAY_MWTakService
 {
+	protected ref array<ref GRAY_MWCell> m_Cells = {};
+	protected int m_iLastRoute = -1;
 	protected SCR_BaseGameMode m_Mode;
 	protected ref map<int, ref GRAY_MWTakPeer> m_Peers = new map<int, ref GRAY_MWTakPeer>();
 	protected ref map<int, ref GRAY_MWTakGroup> m_Groups = new map<int, ref GRAY_MWTakGroup>();
@@ -139,6 +208,7 @@ class GRAY_MWTakService
 		GetGame().GetCallqueue().Remove(Pulse);
 		m_bTicking = false;
 		m_Peers.Clear();
+		m_Cells.Clear();
 		m_Groups.Clear();
 		if (m_Mode)
 		{
@@ -178,6 +248,7 @@ class GRAY_MWTakService
 		int key = peer.Key;
 		peer.Reply(GRAY_EMWReply.OFFLINE);
 		m_Peers.Remove(key);
+		m_iLastRoute = -1;
 		for (int i = m_Groups.Count() - 1; i >= 0; i--)
 		{
 			GRAY_MWTakGroup group = m_Groups.GetElement(i);
@@ -194,7 +265,7 @@ class GRAY_MWTakService
 			other.Inbox.Remove(key);
 			other.Delivered.Remove(key);
 			other.Read.Remove(key);
-			if (other.Side == peer.Side && other.Valid())
+			if (peer.Reaches(other) && other.Valid())
 				other.Reply(GRAY_EMWReply.DEPARTED, {key});
 		}
 	}
@@ -220,42 +291,71 @@ class GRAY_MWTakService
 			return;
 		}
 
-		// Sample once per source, then reuse bounded packets for its own side.
+		Plan();
 		m_iSequence++;
-		map<Faction, ref GRAY_MWTakBatch> batches = new map<Faction, ref GRAY_MWTakBatch>();
-		foreach (int key, GRAY_MWTakPeer source : m_Peers)
-		{
-			GRAY_MWTakBatch batch = batches.Get(source.Side);
-			if (!batch)
-			{
-				batch = new GRAY_MWTakBatch();
-				batches.Set(source.Side, batch);
-			}
-			batch.Add(source);
-			if (batch.Names.Count() == GRAY_MWTak.TRACK_COUNT)
-			{
-				SendBatch(source.Side, batch);
-				batches.Remove(source.Side);
-			}
-		}
-		foreach (Faction side, GRAY_MWTakBatch pending : batches)
-			SendBatch(side, pending);
+		foreach (GRAY_MWCell cell : m_Cells)
+			cell.Broadcast(m_iSequence);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void SendBatch(Faction side, GRAY_MWTakBatch batch)
+	protected void Plan()
 	{
-		foreach (int key, GRAY_MWTakPeer recipient : m_Peers)
+		m_iLastRoute = GRAY_MWTak.Now();
+		m_Cells.Clear();
+		map<Faction, GRAY_MWCell> local = new map<Faction, GRAY_MWCell>();
+		array<GRAY_MWTakPeer> nodes = {};
+		foreach (int key, GRAY_MWTakPeer peer : m_Peers)
 		{
-			if (recipient.Side == side)
-				recipient.Controller.GRAY_TakTracks(recipient.Device, key, m_iSequence, batch.Data, batch.Names);
+			peer.Section = 0;
+			peer.Direct = 0;
+			if (!peer.Valid())
+				continue;
+			if (peer.Net)
+			{
+				peer.Radius = peer.Cable.Transmitter.Reach();
+				peer.Position = peer.Body.GetOrigin();
+				nodes.Insert(peer);
+				continue;
+			}
+			GRAY_MWCell common = local.Get(peer.Side);
+			if (!common)
+			{
+				common = new GRAY_MWCell();
+				m_Cells.Insert(common);
+				local.Set(peer.Side, common);
+			}
+			common.Include(peer);
+		}
+		foreach (GRAY_MWTakPeer root : nodes)
+		{
+			if (root.Section)
+				continue;
+			GRAY_MWCell cell = new GRAY_MWCell();
+			m_Cells.Insert(cell);
+			cell.Include(root);
+			cell.Expand(nodes);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Detach(SCR_PlayerController pc, GRAY_MilkyWayComponent phone)
+	{
+		for (int i = m_Peers.Count() - 1; i >= 0; i--)
+		{
+			GRAY_MWTakPeer peer = m_Peers.GetElement(i);
+			if (peer.Controller == pc && peer.Phone == phone)
+			{
+				Drop(peer);
+				return;
+			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Join(SCR_PlayerController pc, GRAY_MilkyWayComponent phone, int style, string name)
 	{
-		if (!phone.HeldBy(pc) || !GRAY_MWTak.ValidStyle(style) || !GRAY_MWTak.ValidText(name, 16))
+		InventoryStorageManagerComponent inventory = phone.HeldBy(pc);
+		if (!inventory || !GRAY_MWTak.ValidStyle(style) || !GRAY_MWTak.ValidText(name, 16))
 			return;
 		SCR_ChimeraCharacter body = SCR_ChimeraCharacter.Cast(pc.GetControlledEntity());
 		RplId device = GRAY_SpeakerReceiver.DeviceId(phone.GetOwner());
@@ -277,7 +377,19 @@ class GRAY_MWTakService
 		}
 		if (!peer)
 		{
+			GRAY_MWLink cable = phone.Cable(pc);
+			int net;
+			if (cable)
+				net = cable.Network(inventory);
+			if (net < 0)
+			{
+				pc.GRAY_TakReply(device, 0, GRAY_EMWReply.ERROR, null, "", "Radio offline");
+				return;
+			}
 			peer = new GRAY_MWTakPeer();
+			peer.Cable = cable;
+			peer.Net = net;
+			m_iLastRoute = -1;
 			peer.Key = ++m_iMember;
 			peer.Controller = pc;
 			peer.Phone = phone;
@@ -313,15 +425,7 @@ class GRAY_MWTakService
 		// membership key arrives. Match both authenticated controller and item.
 		if (op == GRAY_EMWRequest.LEAVE && !member)
 		{
-			for (int i = m_Peers.Count() - 1; i >= 0; i--)
-			{
-				GRAY_MWTakPeer pending = m_Peers.GetElement(i);
-				if (pending.Controller == pc && pending.Phone == phone)
-				{
-					Drop(pending);
-					break;
-				}
-			}
+			Detach(pc, phone);
 			return;
 		}
 		GRAY_MWTakPeer peer = m_Peers.Get(member);
@@ -332,6 +436,10 @@ class GRAY_MWTakService
 			Drop(peer);
 			return;
 		}
+		// Refresh a changed or moving mesh before routing a post. Bound the
+		// graph cost during a burst of chat and delivery receipts.
+		if (peer.Net && (m_iLastRoute < 0 || GRAY_MWTak.Now() - m_iLastRoute >= 250))
+			Plan();
 		if (op == GRAY_EMWRequest.DELIVERED || op == GRAY_EMWRequest.READ)
 		{
 			Receipt(peer, op, room, tag);
@@ -359,7 +467,8 @@ class GRAY_MWTakService
 		foreach (int key : group.Members)
 		{
 			GRAY_MWTakPeer peer = m_Peers.Get(key);
-			if (peer && peer.Valid())
+			GRAY_MWTakPeer owner = m_Peers.Get(group.Owner);
+			if (owner && owner.Reaches(peer) && peer.Valid())
 				group.Describe(peer, requester);
 		}
 	}
@@ -414,7 +523,7 @@ class GRAY_MWTakService
 		foreach (int key : requested)
 		{
 			GRAY_MWTakPeer peer = m_Peers.Get(key);
-			if (!peer || sender.Side != peer.Side || !peer.Valid())
+			if (!sender.Reaches(peer) || !peer.Valid())
 			{
 				sender.Error("Contact unavailable");
 				return;
@@ -474,7 +583,7 @@ class GRAY_MWTakService
 	//------------------------------------------------------------------------------------------------
 	protected bool Addressed(GRAY_MWTakPeer sender, GRAY_MWTakPeer recipient, int room)
 	{
-		if (recipient == sender || recipient.Side != sender.Side)
+		if (recipient == sender || !sender.Reaches(recipient))
 			return false;
 		if (room > 0 && room != recipient.Key)
 			return false;
@@ -561,7 +670,7 @@ class GRAY_MWTakService
 	protected void Receipt(GRAY_MWTakPeer peer, int op, int room, int seq)
 	{
 		GRAY_MWTakPeer author = m_Peers.Get(room);
-		if (seq <= 0 || seq > peer.Inbox.Get(room) || !author || author.Side != peer.Side || !author.Valid())
+		if (seq <= 0 || seq > peer.Inbox.Get(room) || !peer.Reaches(author) || !author.Valid())
 			return;
 		if (op == GRAY_EMWRequest.READ)
 		{

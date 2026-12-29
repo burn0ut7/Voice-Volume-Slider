@@ -9,6 +9,9 @@ class GRAY_MWContact
 	int Speed;
 	int Seen;
 	int PacketNumber;
+	int SourcePlayer;
+	bool Departed;
+	bool Superseded;
 	bool Offline;
 	bool Star;
 	bool Hidden;
@@ -70,18 +73,19 @@ class GRAY_MWMessage
 enum GRAY_EMWTakView
 {
 	MAP, CONTACTS, CHATS, ROOMS, GROUPS, MEMBERS, GROUP_DELETE, CONTACT, CHAT, ATTACH, PACKAGE, PROFILE, REPLACE_ROUTE,
-	MULTI, ALERTS, TRAILS, TRAIL, DELETE_TRAIL, USE_TRAIL, NEARBY
+	MULTI, ALERTS, TRAILS, TRAIL, DELETE_TRAIL, USE_TRAIL, NEARBY, WAVE, BFT
 }
 
 enum GRAY_EMWTakEdit
 {
-	TEXT, SEARCH, GROUP, LABEL, PRESET
+	TEXT, SEARCH, GROUP, LABEL, PRESET, RADIO
 }
 
 class GRAY_MWInbox
 {
 	static const int MAX_HISTORY = 240;
 	GRAY_MWSession OS;
+	ref GRAY_MWWave Wave;
 	GRAY_EMWTakView View;
 	int Self;
 	int RoomId;
@@ -107,6 +111,7 @@ class GRAY_MWInbox
 	string Filter;
 	string Status = "Offline";
 	ref map<int, ref GRAY_MWContact> Peers = new map<int, ref GRAY_MWContact>();
+	protected ref map<int, int> m_CurrentFix = new map<int, int>();
 	ref map<int, ref GRAY_MWTakGroup> Groups = new map<int, ref GRAY_MWTakGroup>();
 	ref array<ref GRAY_MWMessage> History = {};
 	ref map<int, string> Drafts = new map<int, string>();
@@ -168,8 +173,10 @@ class GRAY_MWInbox
 		m_bAwaitProfile = false;
 		Waiting = false;
 		Saving = false;
+		Wave.Direct = 0;
 		Status = "Offline";
 		Peers.Clear();
+		m_CurrentFix.Clear();
 		Groups.Clear();
 		Notice = null;
 		Banner = 0;
@@ -197,21 +204,25 @@ class GRAY_MWInbox
 		if (!holder || !holder.GetFaction() || m_Side == holder.GetFaction())
 			return;
 		if (m_Side)
-		{
-			Disconnected();
-			History.Clear();
-			Logbook.Clear();
-			OS.m_Map.ClearShared();
-			Drafts.Clear();
-			Package = null;
-			Unread = 0;
-			Share = -1;
-			RoomId = 0;
-			Selected = 0;
-			ResetNavigation();
-			Refresh();
-		}
+			ResetNetwork();
 		m_Side = holder.GetFaction();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ResetNetwork()
+	{
+		Disconnected();
+		History.Clear();
+		Logbook.Clear();
+		OS.m_Map.ClearShared();
+		Drafts.Clear();
+		Package = null;
+		Unread = 0;
+		Share = -1;
+		RoomId = 0;
+		Selected = 0;
+		ResetNavigation();
+		Refresh();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -351,9 +362,10 @@ class GRAY_MWInbox
 			if (Banner <= 0)
 				OS.m_bRedraw = true;
 		}
+		int now = GRAY_MWTak.Now();
+		Wave.Tick(now);
 		if (!Started)
 			return;
-		int now = GRAY_MWTak.Now();
 		CheckSide(OS.m_Apps.Body);
 		SampleHolder(now);
 		if (!Enabled)
@@ -364,7 +376,7 @@ class GRAY_MWInbox
 			m_iRequest = 0;
 		}
 		int style = GRAY_MWTak.Style(Team, Role, OS.m_bGPS, LocalAlert());
-		if (raised && (((!Self || m_bAwaitProfile) && now >= m_iRequest) || m_iStyle != style || m_sAlias != OS.m_sName))
+		if (raised && (!Wave.Network || Wave.Live()) && (((!Self || m_bAwaitProfile) && now >= m_iRequest) || m_iStyle != style || m_sAlias != OS.m_sName))
 			Announce(now, style);
 		if ((Waiting || Saving) && now >= m_iDeadline)
 		{
@@ -380,7 +392,7 @@ class GRAY_MWInbox
 		if (now < m_iLastClock + 1000)
 			return;
 		m_iLastClock = now;
-		if (View == GRAY_EMWTakView.CONTACT || View == GRAY_EMWTakView.CONTACTS)
+		if (View == GRAY_EMWTakView.CONTACT || View == GRAY_EMWTakView.CONTACTS || View == GRAY_EMWTakView.BFT || View == GRAY_EMWTakView.WAVE)
 			OS.m_bRedraw = true;
 		for (int i = Peers.Count() - 1; i >= 0; i--)
 		{
@@ -397,8 +409,51 @@ class GRAY_MWInbox
 				OS.m_bRedraw = true;
 			}
 			if (now - contact.Seen > 300000 && !contact.Star && !CountUnread(contact.Key) && Selected != contact.Key && RoomId != contact.Key)
+			{
+				if (m_CurrentFix.Get(contact.SourcePlayer) == contact.Key)
+					m_CurrentFix.Remove(contact.SourcePlayer);
 				Peers.Remove(contact.Key);
+			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Retuning allocates a fresh session key. Replace only the marker for
+	// that same player. Old chats and group permissions stay on their key.
+	protected GRAY_MWContact ContactForFix(int id, int player)
+	{
+		int prior = m_CurrentFix.Get(player);
+		if (player > 0 && prior > id)
+			return null;
+
+		GRAY_MWContact contact = Peers.Get(id);
+		if (contact && (contact.SourcePlayer || contact.Departed || contact.Superseded))
+			return contact;
+		// A message can introduce a contact before its first position report.
+		if (!contact)
+		{
+			contact = new GRAY_MWContact();
+			contact.Key = id;
+			Peers.Set(id, contact);
+		}
+		contact.SourcePlayer = player;
+		if (player > 0)
+		{
+			GRAY_MWContact previous = Peers.Get(prior);
+			if (previous)
+			{
+				previous.Superseded = true;
+				previous.Offline = true;
+				previous.Style &= ~GRAY_MWTak.GPS;
+				Logbook.Stop(prior);
+				contact.Hidden = previous.Hidden;
+				contact.Star = previous.Star;
+				previous.Star = false;
+			}
+			m_CurrentFix.Set(player, id);
+		}
+		OS.m_bRedraw = true;
+		return contact;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -412,22 +467,23 @@ class GRAY_MWInbox
 		{
 			int p = i * GRAY_MWTak.TRACK_SIZE;
 			int id = rows[p];
-			if (id == Self || id <= 0)
-				continue;
-			GRAY_MWContact contact = Peers.Get(id);
-			if (!contact)
+			if (id == Self)
 			{
-				contact = new GRAY_MWContact();
-				contact.Key = id;
-				Peers.Set(id, contact);
-				OS.m_bRedraw = true;
+				int neighbours = rows[p + 5] >> 19;
+				if (neighbours != Wave.Direct)
+					OS.m_bRedraw = true;
+				Wave.Direct = neighbours;
+				continue;
 			}
-			if (sequence <= contact.PacketNumber)
+			if (id <= 0)
+				continue;
+			GRAY_MWContact contact = ContactForFix(id, rows[p+6]);
+			if (!contact || contact.Departed || contact.Superseded || sequence <= contact.PacketNumber)
 				continue;
 			int style = rows[p+1];
 			vector pos = Vector(rows[p+2] * 0.1, rows[p+3] * 0.1, rows[p+4] * 0.1);
 			int detail = rows[p+5];
-			if (OS.m_eApp == GRAY_EMWApp.TAK && (contact.Name != name || contact.Style != style || contact.Offline || contact.Position != pos || contact.Heading != (detail & 511) || contact.Speed != (detail >> 9)))
+			if (OS.m_eApp == GRAY_EMWApp.TAK && (contact.Name != name || contact.Style != style || contact.Offline || contact.Position != pos || contact.Heading != (detail & 511) || contact.Speed != ((detail >> 9) & 1023)))
 				OS.m_bRedraw = true;
 			int alert = style >> GRAY_MWTak.ALERT_SHIFT;
 			if (alert && alert != contact.Alert(now))
@@ -441,7 +497,7 @@ class GRAY_MWInbox
 			contact.Style = style;
 			contact.Position = pos;
 			contact.Heading = detail & 511;
-			contact.Speed = detail >> 9;
+			contact.Speed = (detail >> 9) & 1023;
 			contact.Seen = now;
 			contact.Offline = false;
 		}
@@ -663,10 +719,37 @@ class GRAY_MWInbox
 			GRAY_MWContact contact = Peers.Get(info[0]);
 			if (contact)
 			{
+				contact.Departed = true;
 				contact.Offline = true;
 				Logbook.Stop(contact.Key);
 			}
 		}
 		OS.m_bRedraw = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int OnlineCount()
+	{
+		int count;
+		int now = GRAY_MWTak.Now();
+		foreach (int key, GRAY_MWContact peer : Peers)
+		{
+			if (peer.Online(now))
+				count++;
+		}
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Fixes()
+	{
+		int count;
+		int now = GRAY_MWTak.Now();
+		foreach (int id, GRAY_MWContact peer : Peers)
+		{
+			if (peer.Online(now) && peer.Located(now) && !peer.Hidden)
+				count++;
+		}
+		return count;
 	}
 }

@@ -4,12 +4,14 @@ Open **ATAK** on an equipped [Milky Way](MILKY-WAY.md). The map, contacts, GeoCh
 
 ## Get oriented
 
-- Tap the north indicator to switch between north-up and track-up. The arrow follows your view. The position comes from the character. Near vertical aim, the display holds its last stable heading. Dragging the map holds the bearing until release.
+- Tap the north indicator to switch between north-up and track-up. The arrow follows the handset or deployed chest display. Turning your head alone does not steer it. Coordinates come from the character. If the display's left edge points nearly straight up or down, the sensor holds its last stable heading. Dragging the map holds the bearing until release.
 - Tap the crosshair to follow your position. Tap the arrow or bottom-right readout for your location, callsign and profile. Coordinates use game world metres.
 - Open the menu at top left for the full tool list. Scroll, drag the thumb, or tap the chevron to reach the bottom. The toolbar also has direct shortcuts for measurements, quick marks, points, routes, layers and the overlay list.
 - The route editor accepts 2 to 32 points. A single saved route can be followed one leg at a time. A waypoint advances within 12 metres. This is straight-line guidance and does not calculate a road route.
 
 ## Blue Force Tracking
+
+Tap the blue arrow near the top right or choose **Tools → Blue Force Tracker** for positions, distance, bearing and age. The **Show on map** switch only changes the local layer. Tap a row to open the contact. The radio mast on the left opens [Radio Controls](MILKY-WAY-RADIO.md).
 
 Open the people icon to see contacts. The green connection dot indicates a live session. Each participant must open ATAK at least once with a usable device. **My profile** controls callsign, team colour, role, network participation, location and the tracking layer. Team and role are presentation and chat filters. They cannot grant access to another faction.
 
@@ -22,7 +24,7 @@ The map identifies friendly users by callsign, colour and direction. Tap a marke
 | Turn off the ATAK network or close ATAK in Recents | Sign out. Home, display lock and stowing the same item keep an established session while it remains eligible. |
 | Open Track history | Start or stop your trail, inspect saved samples, show or hide a trail, delete it, or convert a trail to a route. Start a teammate's trail from their contact card. |
 
-The game server checks the controlled character, life state, faction and item ownership. A transfer, death or change of side invalidates membership. The phone discards the prior side's conversations, team tracks and imported objects on a side change. Position updates are periodic. A late contact turns stale after 8 seconds. Positions older than 45 seconds disappear. A confirmed departure or disabled location can clear them sooner.
+The game server checks the controlled character, life state, faction and item ownership. A transfer, death or change of side invalidates membership. The phone discards the prior side's conversations, team tracks and imported objects on a side change. Position updates are periodic. A late contact turns stale after 8 seconds. Positions older than 45 seconds disappear. A departure marks the last fix stale. Turning off location clears the position on the next report. A new session from the same player replaces the old map marker, even if other people use the same callsign. A new session cannot inherit the old session's private chats or group membership.
 
 ## GeoChat
 
@@ -41,7 +43,7 @@ Open **Tools → Alert**. Pick the type and set both **Arm alert** and **Broadca
 
 The phone keeps up to 240 messages of 120 characters each, 48 points and 12 trails of up to 128 samples. Self trails sample while the phone is active. Stowing it can leave a gap in the trail. A route made from a long trail samples up to 32 points including the endpoints. A player can own up to 16 custom groups with 32 members each including the owner. These are gameplay limits.
 
-Only the launcher layout and custom quick replies are designed to follow the player across servers. Chat, contacts, trail history, map objects and local notes are session data. No real TAK server, device administration, credentials, APK or external messaging service is involved.
+The launcher layout, custom quick replies and chest mount preference follow the player across servers. Chat, contacts, trail history, map objects and local notes are session data. No real TAK server, device administration, credentials, APK or external messaging service is involved.
 
 ## Evidence and items to revisit
 

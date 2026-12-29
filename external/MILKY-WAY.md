@@ -16,15 +16,23 @@ Give a player [Phone_MilkyWay.et](../prefabs/Items/Equipment/Phones/Phone_MilkyW
 | Lock or wake | Press the physical side key. A tap on the sleeping glass also wakes it. |
 | Adjust sound | Press either half of the volume rocker. The pop-up slider adjusts local touch feedback. |
 
-Swipe down from the top edge for brightness, touch sounds, location, night light, Settings and lock. Swipe up or tap below the panel to close it. Scroll **Settings** for 12/24-hour time, seconds, screen timeout, callsign, **Keep ATAK awake**, **Track up** and **Show controls**. The latter outlines available touch targets. The clock uses scenario time where available.
+Swipe down from the top edge for brightness, touch sounds, location, night light, Settings and lock. Swipe up or tap below the panel to close it. Scroll **Settings** for 12/24-hour time, seconds, screen timeout, callsign, **Keep ATAK awake**, **Track up** **Show controls** and **Chest mount**. Show controls outlines available touch targets. The clock uses scenario time where available.
 
 ## Launcher and storage
 
 The four built-in apps are ATAK, Compass, Notes and Settings. Swipe horizontally across Home or tap a page dot. Open the drawer for the full list. Hold an app and drag it to another slot or over a neighbour to swap. Hold at an edge to change pages or create another one. Each page holds 12 apps. The four dock slots stay visible on every page.
 
-Home positions and edited quick replies live in `$profile:VoiceSliderMilkyWay.json` on the player's machine. A missing mod keeps its reserved slot when changing servers. See the [app extension guide](MILKY-WAY-APPS.md) to add an application from a separate addon.
+Home positions, edited quick replies and the chest mount preference live in `$profile:VoiceSliderMilkyWay.json` on the player's machine. A missing mod keeps its reserved slot when changing servers. See the [app extension guide](MILKY-WAY-APPS.md) to add an application from a separate addon.
 
 The keyboard edits callsigns and point names up to 14 characters and notes up to 72. Hold Backspace on the glass to clear an entry. **Notes** holds up to 24 entries. Notes stay local to the holder and the current item session. Stowing and re-equipping the same item retains this session. A new holder or a fresh game session starts over.
+
+## Orientation and hands-free use
+
+Compass, the self arrow and track-up read the physical display's orientation. Turn the device in Inspect to change its heading. Looking around an unmoved device leaves the reading alone. Compass still works with Location off. Coordinates, speed and route guidance require Location.
+
+Open ATAK, leave the phone unlocked and stow it. Look down in first person to unfold the chest display. **Settings → Chest mount** also offers **Freelook** for the game's free-look action and **Off** to keep it stowed. The landscape view shows your map, heading, network and counts. Raise the phone to touch the screen or type. Aiming down sights clears the display.
+
+See [MPU5 and chest mount](MILKY-WAY-RADIO.md) for equipment, radio programming, link checks and limitations.
 
 ## ATAK map
 

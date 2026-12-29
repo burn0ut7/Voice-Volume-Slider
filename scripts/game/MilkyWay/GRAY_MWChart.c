@@ -105,6 +105,19 @@ class GRAY_MWChart : GRAY_MWCanvas
 		Badge(683, 329, m_OS.m_Tak.Unread);
 		Zone(GRAY_EMWAction.TAK, 590, 310, 130, 120, GRAY_EMWTakCommand.CONTACTS);
 		Zone(GRAY_EMWAction.TAK, 590, 430, 130, 124, GRAY_EMWTakCommand.CHATS);
+		Box(14, 686, 104, 105, 0xD0091118, 35);
+		int radioTint = WHITE;
+		if (m_OS.m_Tak.Wave.Network)
+		{
+			radioTint = GOLD;
+			if (m_OS.m_Tak.Wave.Live() && m_OS.m_Tak.Self)
+				radioTint = 0xFF6FE09A;
+		}
+		Mast(66, 739, radioTint);
+		Zone(GRAY_EMWAction.TAK, 0, 681, 130, 119, GRAY_EMWTakCommand.RADIO);
+		Box(602, 188, 104, 109, 0xD0091118, 35);
+		FriendIcon(654, 242, BLUE);
+		Zone(GRAY_EMWAction.TAK, 590, 178, 130, 126, GRAY_EMWTakCommand.BFT);
 		int alerts = m_OS.m_Tak.Alerts();
 		if (alerts)
 		{
@@ -113,6 +126,28 @@ class GRAY_MWChart : GRAY_MWCanvas
 			Badge(686, 581, alerts);
 			Zone(GRAY_EMWAction.TAK, 590, 561, 130, 126, GRAY_EMWTakCommand.ALERTS);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Mast(float x, float y, int tint)
+	{
+		Dot(x, y - 11, 6, tint);
+		Stroke({x - 16, y + 29, x, y - 8, x + 16, y + 29}, 5, tint);
+		Bar(x - 11, y + 17, x + 11, y + 17, 4, tint);
+		for (int i = -1; i <= 1; i += 2)
+		{
+			Stroke({x + i * 12, y - 23, x + i * 17, y - 17, x + i * 18, y - 11, x + i * 17, y - 5, x + i * 12, y + 1}, 4, tint);
+			Stroke({x + i * 20, y - 32, x + i * 27, y - 23, x + i * 30, y - 11, x + i * 27, y + 1, x + i * 20, y + 10}, 4, tint);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FriendIcon(float x, float y, int tint)
+	{
+		Box(x - 33, y - 24, 66, 48, tint, 3);
+		Box(x - 28, y - 19, 56, 38, INK);
+		Bar(x - 28, y - 19, x + 28, y + 19, 4, tint);
+		Bar(x - 28, y + 19, x + 28, y - 19, 4, tint);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -211,7 +246,7 @@ class GRAY_MWChart : GRAY_MWCanvas
 				vector pixel = chart.Project(fix);
 				vertices.Insert(pixel[0]);
 				vertices.Insert(pixel[1]);
-				if ((n % 4 == 0 || n == trace.Points.Count() - 1) && pixel[0] > -10 && pixel[0] < 730 && pixel[1] > 56 && pixel[1] < 1466)
+				if ((n % 4 == 0 || n == trace.Points.Count() - 1) && pixel[0] > -10 && pixel[0] < chart.m_iWidth + 10 && pixel[1] > -10 && pixel[1] < chart.m_iHeight + 10)
 					Dot(pixel[0], pixel[1], 7, trace.Tint);
 			}
 			if (vertices.Count() >= 4)
@@ -243,7 +278,7 @@ class GRAY_MWChart : GRAY_MWCanvas
 				if (chart.m_eSheet == GRAY_EMWSheet.RADIAL && point == chart.m_Selected)
 					continue;
 				vector p = chart.Project(point.m_vPosition);
-				if (p[0] < -45 || p[0] > 765 || p[1] < 0 || p[1] > 1560)
+				if (p[0] < -45 || p[0] > chart.m_iWidth + 45 || p[1] < 0 || p[1] > chart.m_iHeight)
 					continue;
 				float w = Math.Min(246, Width(point.m_sName) * 34 + 24);
 				Box(p[0] - w / 2, p[1] - 82, w, 46, 0xE408111B, 9);
@@ -422,7 +457,7 @@ class GRAY_MWChart : GRAY_MWCanvas
 			if (contact.Hidden || !contact.Located(now))
 				continue;
 			vector p = chart.Project(contact.Position);
-			if (p[0] < -30 || p[0] > 750 || p[1] < 32 || p[1] > 1500)
+			if (p[0] < -30 || p[0] > chart.m_iWidth + 30 || p[1] < 16 || p[1] > chart.m_iHeight - 25)
 				continue;
 			int color = contact.Tint(now);
 			float w = Math.Min(248, Width(contact.Name, true) * 33 + 20);

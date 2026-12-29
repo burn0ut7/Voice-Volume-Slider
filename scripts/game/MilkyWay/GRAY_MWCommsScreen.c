@@ -1,6 +1,6 @@
 //! Portrait contact list and GeoChat controls. The OS still owns shade, keyboard,
 //! navigation and focus. Commands use stable peer keys and server message IDs.
-class GRAY_MWCommsScreen : GRAY_MWTeamScreen
+class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 {
 	//------------------------------------------------------------------------------------------------
 	protected void Contacts()
@@ -492,6 +492,8 @@ class GRAY_MWCommsScreen : GRAY_MWTeamScreen
 			case GRAY_EMWTakView.REPLACE_ROUTE: Confirm(true); break;
 			case GRAY_EMWTakView.MULTI: MultiSelect(); break;
 			case GRAY_EMWTakView.NEARBY: Nearby(); break;
+			case GRAY_EMWTakView.WAVE: RadioControls(); break;
+			case GRAY_EMWTakView.BFT: BlueForce(); break;
 			case GRAY_EMWTakView.ALERTS: AlertPage(); break;
 			case GRAY_EMWTakView.TRAILS: TrackList(); break;
 			case GRAY_EMWTakView.TRAIL:

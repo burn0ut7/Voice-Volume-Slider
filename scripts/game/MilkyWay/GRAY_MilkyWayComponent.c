@@ -13,6 +13,29 @@ class GRAY_MilkyWayComponent : GRAY_HandheldRadioComponent
 	static const int HOME = 6;
 
 	protected ref GRAY_MWSession m_Session;
+	protected ref GRAY_MWChest m_Chest;
+	protected bool m_bClosing;
+	// Server only. A broken cable stays offline until the holder changes it.
+	protected ref GRAY_MWLink m_Wire;
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_MWLink Cable(SCR_PlayerController pc)
+	{
+		if (m_Wire && m_Wire.Holder == pc && m_Wire.Body == pc.GetControlledEntity())
+			return m_Wire;
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetCable(SCR_PlayerController pc, GRAY_MPU5Component radio)
+	{
+		if (!Replication.IsServer() || !HeldBy(pc))
+			return;
+		m_Wire = null;
+		if (radio)
+			m_Wire = new GRAY_MWLink(pc, radio);
+	}
+
 	protected IEntity m_User;
 	protected ref GRAY_PanelControl m_Back;
 	protected ref GRAY_PanelControl m_Home;
@@ -34,6 +57,8 @@ class GRAY_MilkyWayComponent : GRAY_HandheldRadioComponent
 	override protected void StartDisplay()
 	{
 		m_Pose.UseFixedGrip(180);
+		if (m_Chest)
+			m_Chest.Close();
 		if (m_bViewing || !m_CharacterOwner || m_CharacterOwner != SCR_PlayerController.GetLocalControlledEntity())
 			return;
 		// Some Slider configurations offer a shared hold-to-reveal binding.
@@ -75,12 +100,23 @@ class GRAY_MilkyWayComponent : GRAY_HandheldRadioComponent
 	override protected void StopDisplay()
 	{
 		if (!m_bViewing && m_Session)
+		{
 			m_Session.Pause();
+			if (!m_bClosing)
+			{
+				if (!m_Chest)
+					m_Chest = new GRAY_MWChest();
+				m_Chest.Watch(this, m_Session);
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void OnDelete(IEntity owner)
 	{
+		m_bClosing = true;
+		if (m_Chest)
+			m_Chest.Close();
 		super.OnDelete(owner);
 		if (m_Session)
 			m_Session.Close();

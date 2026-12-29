@@ -57,8 +57,25 @@ class GRAY_MWQuickReplies
 
 //! Saved slots belong to a local player profile, never a server or a replicated item.
 //! Slots 0..3 are the dock. A missing addon keeps its original cell between servers.
+enum GRAY_EMWMount
+{
+	AUTO, FREELOOK, OFF
+}
+
 class GRAY_MWLayout
 {
+	int Mount;
+
+	//------------------------------------------------------------------------------------------------
+	string MountName()
+	{
+		if (Mount == GRAY_EMWMount.OFF)
+			return "Off";
+		if (Mount == GRAY_EMWMount.FREELOOK)
+			return "Freelook";
+		return "Look down";
+	}
+
 	static const int DOCK = 4;
 	static const int PAGE = 12;
 	static const int CAPACITY = 4100;
@@ -136,6 +153,9 @@ class GRAY_MWLayout
 			return false;
 
 		Quick.Read(file);
+		int mount;
+		if (file.ReadValue("chestMount", mount) && mount >= GRAY_EMWMount.AUTO && mount <= GRAY_EMWMount.OFF)
+			Mount = mount;
 		set<string> seen = new set<string>();
 		foreach (int i, string id : slots)
 		{
@@ -160,6 +180,7 @@ class GRAY_MWLayout
 		file.WriteValue("version", 1);
 		file.WriteValue("slots", m_aSlots);
 		Quick.Write(file);
+		file.WriteValue("chestMount", Mount);
 		if (file.SaveToFile(ProfilePath()))
 			return true;
 		GRAY_VoiceLog.Warn("phone.write", "Could not save Milky Way preferences.");

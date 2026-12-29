@@ -18,7 +18,7 @@ class GRAY_MWTak
 	static const int ROLE = -100;
 	static const int GROUP = -1000;
 	static const int TRACK_COUNT = 14;
-	static const int TRACK_SIZE = 6;
+	static const int TRACK_SIZE = 7;
 	static const int GPS = 256;
 	static const int ALERT_SHIFT = 9;
 	static const int ALERT_KINDS = 4;

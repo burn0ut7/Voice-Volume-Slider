@@ -128,6 +128,7 @@ class GRAY_MWSession
 		m_Apps.Device = phone;
 		m_Home.End(true);
 		m_Map.Locate(body, m_bGPS);
+		m_Map.Orient(phone, 0);
 		SyncClock();
 		m_fIdle = 0;
 		m_bRedraw = true;
@@ -234,7 +235,7 @@ class GRAY_MWSession
 			float step = dt;
 			if (!raised)
 				step = 0;
-			if (m_Map.Orient(body, step))
+			if (m_Map.Orient(m_Apps.Device, step))
 				m_bRedraw = true;
 		}
 		if (m_fSample > 0)
@@ -473,6 +474,15 @@ class GRAY_MWSession
 				break;
 			case GRAY_EMWAction.CLOCK: m_bClock12 = !m_bClock12; SyncClock(); break;
 			case GRAY_EMWAction.SECONDS: m_bSeconds = !m_bSeconds; SyncClock(); break;
+			case GRAY_EMWAction.MOUNT:
+				m_Home.Layout.Mount = (m_Home.Layout.Mount + 1) % 3;
+				if (!m_Home.Layout.Save())
+					Notify("Mount setting not saved");
+				else if (m_Home.Layout.Mount == GRAY_EMWMount.FREELOOK)
+					Notify("Stow and use freelook");
+				else if (m_Home.Layout.Mount == GRAY_EMWMount.AUTO)
+					Notify("Stow and look down");
+				break;
 			case GRAY_EMWAction.AWAKE: m_bKeepAwake = !m_bKeepAwake; break;
 			case GRAY_EMWAction.HEADING:
 				if (m_bGPS)

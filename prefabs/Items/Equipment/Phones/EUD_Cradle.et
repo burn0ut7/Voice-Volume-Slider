@@ -1,0 +1,8 @@
+GRAY_MWCradle {
+ ID "DEB2F2320FE88114"
+ components {
+  MeshObject "{DC18C26E216B37AC}" {
+   Object "{47A3F4F6F1401EEE}Assets/Items/Equipment/Phones/MilkyWay/Carrier/EUD_Cradle.xob"
+  }
+ }
+}

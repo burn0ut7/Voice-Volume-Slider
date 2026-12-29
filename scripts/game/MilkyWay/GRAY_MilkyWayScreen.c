@@ -254,7 +254,7 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Settings()
 	{
-		float shift = BeginList(GRAY_EMWList.SETTINGS, 210, 1842);
+		float shift = BeginList(GRAY_EMWList.SETTINGS, 210, 1962);
 		Slider(GRAY_EMWAction.LIGHT, "Brightness", m_OS.m_iBrightness, 373 - shift);
 		Slider(GRAY_EMWAction.LEVEL, "Touch sounds", m_OS.m_iVolume, 549 - shift);
 		Row(GRAY_EMWAction.NIGHT, "Night light", 687 - shift, 0, "", m_OS.m_bNight);
@@ -269,7 +269,8 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 		Row(GRAY_EMWAction.AWAKE, "Keep ATAK awake", 1407 - shift, 0, "", m_OS.m_bKeepAwake);
 		Row(GRAY_EMWAction.HEADING, "Track up", 1527 - shift, 0, "", m_OS.m_Map.m_bTrackUp);
 		Row(GRAY_EMWAction.GUIDES, "Show controls", 1647 - shift, 0, "", m_OS.m_bShowControls);
-		Row(GRAY_EMWAction.DEVICE, "About phone", 1767 - shift);
+		Row(GRAY_EMWAction.MOUNT, "Chest mount", 1767 - shift, 0, m_OS.m_Home.Layout.MountName());
+		Row(GRAY_EMWAction.DEVICE, "About phone", 1887 - shift);
 		EndList();
 		Header("Settings");
 	}
@@ -380,12 +381,6 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 	{
 		Header("Compass");
 		GRAY_MWMap chart = m_OS.m_Map;
-		if (!chart.m_bLocated)
-		{
-			Center("Location off", 360, 670, 47, DIM);
-			Button(GRAY_EMWAction.GPS, "Enable location", 150, 827, 420, 0, true);
-			return;
-		}
 		Center(GRAY_MWMap.Degrees(chart.m_fHeading), 360, 354, 100, WHITE);
 		Dot(360, 761, 297, PANEL);
 		array<string> cardinal = {"N", "E", "S", "W"};
@@ -416,8 +411,16 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 		Fill({bx, by, 360 - dx * 145, 761 - dy * 145, ax, ay}, DIM);
 		Dot(360, 761, 22, WHITE);
 		Dot(360, 761, 12, INK);
-		Center(GRAY_MWMap.Grid(chart.m_vFix), 360, 1178, 55, CYAN, true);
-		Center(Math.Round(chart.m_vFix[1]).ToString() + " m  MSL", 360, 1264, 42, DIM);
+		if (chart.m_bLocated)
+		{
+			Center(GRAY_MWMap.Grid(chart.m_vFix), 360, 1178, 55, CYAN, true);
+			Center(Math.Round(chart.m_vFix[1]).ToString() + " m  MSL", 360, 1264, 42, DIM);
+		}
+		else
+		{
+			Center("Location off", 360, 1134, 38, DIM);
+			Button(GRAY_EMWAction.GPS, "Enable location", 150, 1191, 420, 0, true);
+		}
 		Button(GRAY_EMWAction.LAUNCH, "Open ATAK", 210, 1336, 300, GRAY_EMWApp.TAK);
 	}
 }

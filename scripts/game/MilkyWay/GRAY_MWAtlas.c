@@ -213,7 +213,7 @@ class GRAY_MWAtlas
 		{
 			vector anchor = chart.Project(bound);
 			float r = bound[1];
-			if (anchor[0] < -r || anchor[0] > 720 + r || anchor[1] < 60 - r || anchor[1] > 1460 + r)
+			if (anchor[0] < -r || anchor[0] > chart.m_iWidth + r || anchor[1] < -r || anchor[1] > chart.m_iHeight + r)
 				continue;
 			array<float> line = {};
 			foreach (vector pos : m_aRoads[i])
@@ -279,10 +279,10 @@ class GRAY_MWAtlas
 		foreach (GRAY_MWPoint label : m_aNearby)
 		{
 			vector p = chart.Project(label.m_vPosition);
-			if (p[0] < 12 || p[0] > 708 || p[1] < 80 || p[1] > 1480)
+			if (p[0] < 12 || p[0] > chart.m_iWidth - 12 || p[1] < 80 || p[1] > chart.m_iHeight - 80)
 				continue;
-			p[0] = Math.Clamp(p[0], 124, 596);
-			if (p[1] < 208 || p[1] > 1254 || (p[0] < 226 && p[1] < 695))
+			p[0] = Math.Clamp(p[0], 124, chart.m_iWidth - 124);
+			if (chart.m_iWidth != GRAY_MWMap.WIDE && (p[1] < 208 || p[1] > 1254 || (p[0] < 226 && p[1] < 695)))
 				continue;
 			if (chart.m_eSheet == GRAY_EMWSheet.RADIAL && vector.Distance(p, GRAY_MWMap.ORIGIN) < 385)
 				continue;
@@ -313,7 +313,7 @@ class GRAY_MWAtlas
 		chart.m_bRaster = m_Image != null;
 		// Stock map textures end at the authored world boundary. Continue the
 		// water outside their footprint without repeating the edge texels.
-		canvas.Box(0, 0, 720, 1560, 0xFF73B9B3);
+		canvas.Box(0, 0, chart.m_iWidth, chart.m_iHeight, 0xFF73B9B3);
 		if (m_Image && chart.Visible(GRAY_MWMap.L_RASTER))
 			Satellite(canvas, chart);
 		else

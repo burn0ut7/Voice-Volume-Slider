@@ -20,6 +20,10 @@ class GRAY_MWMap
 	static const int CAPACITY = 48;
 	static const int MAX_LEGS = 32;
 	static const vector ORIGIN = "360 785 0";
+	static const int WIDE = 1040;
+	protected vector m_vOrigin = ORIGIN;
+	int m_iWidth = 720;
+	int m_iHeight = 1560;
 	static const int L_RASTER = 0;
 	static const int L_GRID = 1;
 	static const int L_NAMES = 2;
@@ -138,7 +142,7 @@ class GRAY_MWMap
 			m_fCos = Math.Cos(angle * Math.DEG2RAD);
 			m_fSin = Math.Sin(angle * Math.DEG2RAD);
 		}
-		return ORIGIN + Vector(offset[0] * m_fCos - offset[2] * m_fSin, -offset[0] * m_fSin - offset[2] * m_fCos, 0);
+		return m_vOrigin + Vector(offset[0] * m_fCos - offset[2] * m_fSin, -offset[0] * m_fSin - offset[2] * m_fCos, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -184,15 +188,16 @@ class GRAY_MWMap
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// The character skeleton catches up in steps. Use the active eye's projected
-	// forward axis, retaining the last stable bearing when looking straight down.
-	bool Orient(IEntity body, float dt)
+	// X points toward the glass's left edge in both grip and cradle assets.
+	// Level it against world up to recover azimuth without euler pitch flips.
+	// Looking away from the device must never turn the compass.
+	bool Orient(IEntity device, float dt)
 	{
-		if (!body || !m_bLocated)
+		if (!device || device.IsDeleted())
 			return false;
-		vector eye[4];
-		body.GetWorld().GetCurrentCamera(eye);
-		return ReadHeading(eye[2], dt);
+		vector pose[4];
+		device.GetWorldTransform(pose);
+		return ReadHeading(Vector(pose[0][2], 0, -pose[0][0]), dt);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -233,7 +238,6 @@ class GRAY_MWMap
 		{
 			m_bFollow = false;
 			m_bTrackUp = false;
-			m_bHasHeading = false;
 			if (!m_bInitialized)
 			{
 				SCR_MapEntity carto = SCR_MapEntity.GetMapInstance();
@@ -243,8 +247,6 @@ class GRAY_MWMap
 			return;
 		}
 		m_vFix = body.GetOrigin();
-		if (!m_bHasHeading)
-			Orient(body, 0);
 		Physics motion = body.GetPhysics();
 		if (motion)
 			m_fSpeed = motion.GetVelocity().Length() * 3.6;
@@ -556,5 +558,30 @@ class GRAY_MWMap
 				m_iLeg = -1;
 				break;
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A separate projection keeps the handheld pan, toolbar, sheet and draft
+	// intact while the passive display follows the wearer.
+	void Mirror(GRAY_MWMap source)
+	{
+		m_iWidth = WIDE;
+		m_iHeight = 720;
+		m_vOrigin = "520 360 0";
+		m_vCenter = source.m_vCenter;
+		m_vFix = source.m_vFix;
+		m_bLocated = source.m_bLocated;
+		if (m_bLocated)
+			m_vCenter = m_vFix;
+		m_fMetres = source.m_fMetres;
+		m_fHeading = source.m_fHeading;
+		m_fSpeed = source.m_fSpeed;
+		m_bTrackUp = source.m_bTrackUp;
+		m_iLayers = source.m_iLayers;
+		m_iLeg = source.m_iLeg;
+		m_Destination = source.m_Destination;
+		m_aRoute = source.m_aRoute;
+		m_aPoints = source.m_aPoints;
+		m_aMeasure = source.m_aMeasure;
 	}
 }

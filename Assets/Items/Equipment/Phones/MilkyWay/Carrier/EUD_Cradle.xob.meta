@@ -1,0 +1,55 @@
+MetaFileClass {
+ Name "{47A3F4F6F1401EEE}Assets/Items/Equipment/Phones/MilkyWay/Carrier/EUD_Cradle.xob"
+ Configurations {
+  FBXResourceClass PC {
+   ExportSkinning 0
+   MaterialAssigns {
+    MaterialAssignClass "{DB3FD231ABDD1100}" {
+     SourceMaterial "MW_Carrier"
+     AssignedMaterial "{6881AEE0D4B1CDDD}Assets/Items/Equipment/Phones/MilkyWay/Carrier/Data/MW_Carrier.emat"
+    }
+    MaterialAssignClass "{DB3FD231ABDD1101}" {
+     SourceMaterial "MW_Display"
+     AssignedMaterial "{F545A010442824C3}Assets/Items/Equipment/Phones/MilkyWay/Data/MW_Display.emat"
+    }
+    MaterialAssignClass "{DB3FD231ABDD1102}" {
+     SourceMaterial "MW_Hardware"
+     AssignedMaterial "{42D819DB9B0192BD}Assets/Items/Equipment/Phones/MilkyWay/Data/MW_Hardware.emat"
+    }
+   }
+   MeshParams {
+    MeshParam EUD_Cradle {
+    }
+    MeshParam EUD_Cradle_LCD {
+    }
+    MeshParam EUD_Phone {
+    }
+   }
+   Common TXOCommonClass "{DB3FD231ABB85CC0}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "5.3.1"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+   Common TXOCommonClass "{DB3FD231ABB85217}" : "{9D5B6207F7628CE2}Configs/System/ResourceTypes/XBOX_ONE/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+   Common TXOCommonClass "{DB3FD231ABB85279}" : "{DD9F02115C764647}Configs/System/ResourceTypes/XBOX_SERIES/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS4 : PC {
+   Common TXOCommonClass "{DB3FD231ABB852DB}" : "{53EC476BC921D99A}Configs/System/ResourceTypes/PS4/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS5 : PC {
+   Common TXOCommonClass "{DB3FD231ABB85325}" : "{F62AA8E7B8EA9D26}Configs/System/ResourceTypes/PS5/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass HEADLESS : PC {
+   Common TXOCommonClass "{DB3FD231ABB85366}" : "{3A5B3356978039E8}Configs/System/ResourceTypes/HEADLESS/MeshObjectCommon.conf" {
+   }
+  }
+ }
+}
