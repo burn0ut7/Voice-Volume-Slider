@@ -50,7 +50,7 @@ class GRAY_ASIPFace
 	protected bool m_bBent;
 	protected int m_iLastFunction = -1;
 
-	void Build(GRAY_RadioPanel panel, bool rack)
+	void Build(GRAY_RadioPanel panel, bool rack, bool physical = false)
 	{
 		panel.SetCase("-0.0666 -0.0418 -0.212", "0.0666 0.0431 0.00365");
 		GRAY_PanelControl menu, freq, power;
@@ -73,6 +73,7 @@ class GRAY_ASIPFace
 		m_Selector = panel.Add(GRAY_EASIPKey.SELECTOR, GRAY_EPanelPart.KNOB, "0.04128 -0.0192 0.02246", "-0.00854 0 0", "0 -0.00854 0", 1, 0, "i_selector");
 		m_Selector.RiggedShape(GRAY_ASIPSkins.Selector("0.04128 -0.0192 0.002"), "180 0 0");
 		m_Selector.MechanicalStops = true;
+		m_Selector.FollowJoint = physical;
 		if (!rack)
 		{
 			m_Socket = panel.Add(GRAY_EASIPKey.SOCKET, GRAY_EPanelPart.FITTING, "0.04601 0.01462 0.02125", "-0.008 0 0", "0 -0.008 0", 1);

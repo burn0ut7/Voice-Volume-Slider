@@ -362,8 +362,6 @@ class GRAY_ASIPView : GenericEntity
 		if (m_Lens)
 		{
 			m_Lens.Close();
-			if (m_Physical)
-				m_Physical.Pose();
 			m_Lens = null;
 		}
 		else

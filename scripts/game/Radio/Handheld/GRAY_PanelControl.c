@@ -156,6 +156,9 @@ class GRAY_PanelControl
 	protected int m_iDirection;
 	protected float m_fTarget;
 	bool MechanicalStops;
+	// A world-mounted mechanism can own its own animation. Still read its
+	// current bone matrix for all solid hits, outlines and drag positions.
+	bool FollowJoint;
 	protected bool m_bAnimated;
 	protected bool m_bPressed;
 
@@ -383,7 +386,7 @@ class GRAY_PanelControl
 	//------------------------------------------------------------------------------------------------
 	void Rest(IEntity owner)
 	{
-		if (!owner || owner.IsDeleted() || !m_bAnimated || !owner.GetAnimation())
+		if (FollowJoint || !owner || owner.IsDeleted() || !m_bAnimated || !owner.GetAnimation())
 			return;
 		vector delta[4];
 		Math3D.MatrixIdentity4(delta);
@@ -393,7 +396,7 @@ class GRAY_PanelControl
 	//------------------------------------------------------------------------------------------------
 	void Animate(IEntity owner, float dt)
 	{
-		if (!owner || !m_bAnimated || (m_fReturn <= 0 && m_fTarget == m_fAngle && m_fPosition == m_fTravelTarget))
+		if (FollowJoint || !owner || !m_bAnimated || (m_fReturn <= 0 && m_fTarget == m_fAngle && m_fPosition == m_fTravelTarget))
 			return;
 
 		if (m_bPressed)

@@ -10,6 +10,8 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 	static const int HARDWARE = 15 | (1 << 18) | (1 << 19);
 
 	protected int m_iKnobs = -1;
+	protected vector m_Joints;
+	protected vector m_Goal;
 	protected GRAY_RackUnit m_Unit;
 	protected bool m_bReadout;
 
@@ -114,11 +116,36 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 	{
 		super.Changed();
 		int next = Controls() & HARDWARE;
-		if (m_iKnobs != next)
+		if (m_iKnobs == next || System.IsConsoleApp())
+			return;
+		// One writer for the physical joints. Changing two or more detents in
+		// one frame only changes the destination. No interim snap to a stop.
+		bool first = m_iKnobs < 0;
+		m_iKnobs = next;
+		m_Goal = Vector(GRAY_ASIPFace.DetentAngle(next & 15), GRAY_ASIPFace.Breaker(next), GRAY_ASIPFace.Remote(next));
+		if (first)
 		{
-			m_iKnobs = next;
+			m_Joints = m_Goal;
 			Pose();
 		}
+		else
+			SetEventMask(GetOwner(), EntityEvent.FRAME);
+	}
+
+	override protected void EOnFrame(IEntity owner, float timeSlice)
+	{
+		float travel = timeSlice * 420;
+		for (int i; i < 3; ++i)
+		{
+			float remaining = m_Goal[i] - m_Joints[i];
+			if (Math.AbsFloat(remaining) <= travel)
+				m_Joints[i] = m_Goal[i];
+			else
+				m_Joints[i] = m_Joints[i] + Math.Clamp(remaining, -travel, travel);
+		}
+		Pose();
+		if (m_Joints == m_Goal)
+			ClearEventMask(owner, EntityEvent.FRAME);
 	}
 
 	override GRAY_ASIPMachine Machine()
@@ -245,13 +272,13 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		if (m_iKnobs < 0 || System.IsConsoleApp() || !body || body.IsDeleted())
 			return;
 
-		GRAY_ASIPFace.Joint(body, "i_selector", Vector(0, 0, GRAY_ASIPFace.DetentAngle(m_iKnobs & 15)));
+		GRAY_ASIPFace.Joint(body, "i_selector", Vector(0, 0, m_Joints[0]));
 		body.Update();
 		IEntity tray = Adapter();
 		if (!tray)
 			return;
-		GRAY_ASIPFace.Joint(tray, "i_breaker", Vector(0, 0, GRAY_ASIPFace.Breaker(m_iKnobs)));
-		GRAY_ASIPFace.Joint(tray, "i_remote", Vector(GRAY_ASIPFace.Remote(m_iKnobs), 0, 0));
+		GRAY_ASIPFace.Joint(tray, "i_breaker", Vector(0, 0, m_Joints[1]));
+		GRAY_ASIPFace.Joint(tray, "i_remote", Vector(m_Joints[2], 0, 0));
 		tray.Update();
 	}
 }

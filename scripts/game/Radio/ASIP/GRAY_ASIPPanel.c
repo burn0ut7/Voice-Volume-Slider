@@ -45,7 +45,7 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 		m_bFixed = fixed;
 		m_Console = console;
 		m_Face = new GRAY_ASIPFace();
-		m_Face.Build(this, adapter != null);
+		m_Face.Build(this, adapter != null, fixed);
 		m_iStroke = console.Stroke();
 		SetGripViews(vector.Zero, -45, 45, -34, 0);
 		if (adapter)
@@ -58,6 +58,8 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 			m_Remote = Add(GRAY_EASIPKey.LOCAL, GRAY_EPanelPart.KEY, "-0.006 -0.087 0.036", "-0.0033 0 0", "0 -0.0033 0", 1, 0, "i_remote");
 			m_Remote.RiggedShape(GRAY_ASIPSkins.Toggle("-0.006 -0.087 0.0274"), "-90 0 0");
 			m_Remote.ConfigureMotion(vector.Zero, "1 0 0");
+			m_Breaker.FollowJoint = fixed;
+			m_Remote.FollowJoint = fixed;
 			UseTarget();
 		}
 	}
@@ -101,7 +103,7 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 				ReleasePeerKey();
 		}
 		int word = m_Console.Controls();
-		if (word != m_iLastPose)
+		if (!m_bFixed && word != m_iLastPose)
 		{
 			m_iLastPose = word;
 			if (m_Breaker)
