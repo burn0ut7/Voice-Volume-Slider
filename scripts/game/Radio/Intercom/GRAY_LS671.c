@@ -18,8 +18,17 @@ modded class GRAY_VehicleComms
 
 	// Switch, knob extension, handset volume, speaker volume. Leave the
 	// public amplifier at minimum until an operator chooses to broadcast.
-	[RplProp()]
+	[RplProp(onRplName: "LSChanged")]
 	protected int m_iLS671 = 41;
+
+	//------------------------------------------------------------------------------------------------
+	// Update a nearby installation on replication. A vehicle streamed
+	// in later reads the latest settings once when the housing appears.
+	protected void LSChanged()
+	{
+		if (m_Parked)
+			m_Parked.CheckPower();
+	}
 
 	//------------------------------------------------------------------------------------------------
 	bool LSOn()
@@ -59,7 +68,10 @@ modded class GRAY_VehicleComms
 				break;
 		}
 		if (before != m_iLS671)
+		{
+			LSChanged();
 			Replication.BumpMe();
+		}
 	}
 }
 
@@ -120,7 +132,7 @@ class GRAY_LS671
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool Change(IEntity body, int control, int value)
+	static bool Change(IEntity body, int control, int value, int steps = 0)
 	{
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!pc || !body || body != pc.GetControlledEntity() || !Valid(control, value) || !Available(body))
@@ -142,14 +154,14 @@ class GRAY_LS671
 				value |= OUTER;
 			}
 		}
-		return pc.GRAY_RequestCrewControl(body, GRAY_VehicleEndpoint.From(radio.GetTransceiver(0)), control, value);
+		return pc.GRAY_RequestCrewControl(body, GRAY_VehicleEndpoint.From(radio.GetTransceiver(0)), control, value, steps);
 	}
 }
 
 modded class SCR_PlayerController
 {
 	//------------------------------------------------------------------------------------------------
-	protected void GRAY_OperateLS(IEntity body, RplId box, int control, int value)
+	protected void GRAY_OperateLS(IEntity body, RplId box, int control, int value, int steps)
 	{
 		if (!m_GRAYRack || m_GRAYOutside || !m_GRAYStation || !m_GRAYStation.Loudspeaker || !m_GRAYSeat
 			|| m_GRAYSeat.GetOccupant() != body || box != GRAY_SpeakerReceiver.DeviceId(m_GRAYRack.GetOwner())
@@ -173,6 +185,15 @@ modded class SCR_PlayerController
 		}
 		if (!GRAY_LS671.Valid(control, value))
 			return;
+		if (steps)
+		{
+			if (control != GRAY_ELSControl.VOLUME)
+				return;
+			int current = fit.LSLevel(speaker);
+			value = Math.ClampInt(current + steps, 0, GRAY_CrewBox.MAX_VOLUME);
+			if (value == current)
+				return;
+		}
 		fit.LSSet(control, value, speaker);
 		if (control == GRAY_ELSControl.POWER || speaker)
 			m_GRAYStation.Unit().RefreshLS(panel);

@@ -89,13 +89,42 @@ class GRAY_CrewBox
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Mechanical limits for wheel turns. O/R is a momentary press,
+	//! never a fourth stable detent on the FFCS mode selector.
+	static int LastDetent(int model, int control)
+	{
+		if (control == GRAY_ECrewControl.POWER || control == GRAY_ECrewControl.TRANSMIT)
+			return 2;
+		if (control == GRAY_ECrewControl.ACCENT || control == GRAY_ECrewControl.BREAKER)
+			return 1;
+		if (IsR124(model))
+		{
+			if (control == GRAY_ECrewControl.WORK && model != GRAY_ECrewModel.R124_A4)
+				return 1;
+			if (control == GRAY_ECrewControl.VOLUME && model == GRAY_ECrewModel.R124_A1)
+				return MAX_VOLUME;
+			return -1;
+		}
+		if (model == GRAY_ECrewModel.FFCS)
+		{
+			switch (control)
+			{
+				case GRAY_ECrewControl.WORK: return 6;
+				case GRAY_ECrewControl.MONITOR: return ALL;
+				case GRAY_ECrewControl.MODE: return GRAY_EIntercomMode.VOX;
+			}
+		}
+		if (model == GRAY_ECrewModel.C2298 && control == GRAY_ECrewControl.MONITOR)
+			return 4;
+		if ((model == GRAY_ECrewModel.C2298 || model == GRAY_ECrewModel.FFCS) && control == GRAY_ECrewControl.VOLUME)
+			return MAX_VOLUME;
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static bool ValidSwitch(int control, int value)
 	{
-		if (value < 0)
-			return false;
-		if (control == GRAY_ECrewControl.POWER || control == GRAY_ECrewControl.TRANSMIT)
-			return value <= 2;
-		return (control == GRAY_ECrewControl.ACCENT || control == GRAY_ECrewControl.BREAKER) && value <= 1;
+		return control >= GRAY_ECrewControl.POWER && value >= 0 && value <= LastDetent(GRAY_ECrewModel.GENERIC, control);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -118,30 +147,21 @@ class GRAY_CrewBox
 
 	static bool Valid(int model, int control, int value)
 	{
-		if (value < 0)
+		if (value < 0 || control >= GRAY_ECrewControl.POWER)
 			return false;
-		if (IsR124(model))
+		if (control == GRAY_ECrewControl.JACK)
 		{
-			switch (control)
-			{
-				case GRAY_ECrewControl.WORK: return model != GRAY_ECrewModel.R124_A4 && value <= 1;
-				case GRAY_ECrewControl.VOLUME: return model == GRAY_ECrewModel.R124_A1 && value <= MAX_VOLUME;
-				case GRAY_ECrewControl.MODE: return value == GRAY_EIntercomMode.VOX || value == GRAY_EIntercomMode.OVERRIDE;
-				case GRAY_ECrewControl.JACK: return value == 0;
-			}
-			return false;
+			if (model == GRAY_ECrewModel.C2298)
+				return value <= 1;
+			return value == 0 && (model == GRAY_ECrewModel.FFCS || IsR124(model));
 		}
-		if (model != GRAY_ECrewModel.C2298 && model != GRAY_ECrewModel.FFCS)
-			return false;
-		switch (control)
+		if (control == GRAY_ECrewControl.MODE)
 		{
-			case GRAY_ECrewControl.WORK: return model == GRAY_ECrewModel.FFCS && value <= 6;
-			case GRAY_ECrewControl.MONITOR: return value <= 4 || (model == GRAY_ECrewModel.FFCS && value <= ALL);
-			case GRAY_ECrewControl.VOLUME: return value <= MAX_VOLUME;
-			case GRAY_ECrewControl.MODE: return model == GRAY_ECrewModel.FFCS && value <= GRAY_EIntercomMode.OVERRIDE;
-			case GRAY_ECrewControl.JACK: return value == 0 || (model == GRAY_ECrewModel.C2298 && value == 1);
+			if (IsR124(model))
+				return value == GRAY_EIntercomMode.VOX || value == GRAY_EIntercomMode.OVERRIDE;
+			return model == GRAY_ECrewModel.FFCS && value <= GRAY_EIntercomMode.OVERRIDE;
 		}
-		return false;
+		return value <= LastDetent(model, control);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -235,7 +255,7 @@ class GRAY_CrewBox
 
 	//------------------------------------------------------------------------------------------------
 	//! A true result acknowledges dispatch. Knobs and labels follow replicated state.
-	static bool Change(IEntity body, int control, int value)
+	static bool Change(IEntity body, int control, int value, int steps = 0)
 	{
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!pc || !body || body != pc.GetControlledEntity() || control == GRAY_ECrewControl.JACK)
@@ -250,7 +270,7 @@ class GRAY_CrewBox
 		GRAY_VehicleEndpoint panel = Panel(body);
 		if (!panel)
 			return false;
-		return pc.GRAY_RequestCrewControl(body, panel, control, value);
+		return pc.GRAY_RequestCrewControl(body, panel, control, value, steps);
 	}
 
 	//------------------------------------------------------------------------------------------------

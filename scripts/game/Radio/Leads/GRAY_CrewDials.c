@@ -165,24 +165,10 @@ class GRAY_CrewDials : GRAY_PanelTarget
 		if (phase != GRAY_EPanelEvent.TURN || !Owner || !m_Body || m_bOverride || !delta
 			|| m_Body != SCR_PlayerController.GetLocalControlledEntity() || id < m_iFirst || id >= m_iFirst + 4 || !m_aSwitches[id - m_iFirst])
 			return;
-		int maximum = 6;
-		if (id == GRAY_ECrewControl.MONITOR)
-		{
-			maximum = 7;
-			if (m_iBox == GRAY_ECrewModel.C2298)
-				maximum = 4;
-		}
-		else if (id == GRAY_ECrewControl.MODE || id == GRAY_ECrewControl.POWER || id == GRAY_ECrewControl.TRANSMIT)
-			maximum = 2;
-		else if (id == GRAY_ECrewControl.BREAKER || id == GRAY_ECrewControl.ACCENT)
-			maximum = 1;
-		else if (id == GRAY_ECrewControl.VOLUME)
-			maximum = 20;
+		// Several wheel detents may arrive before the previous position
+		// replicates. The authority applies each turn to the actual knob.
 		int was = GRAY_CrewBox.Read(m_Body, id);
-		if (was < 0)
-			return;
-		int value = Math.ClampInt(was + delta, 0, maximum);
-		if (value != was && GRAY_CrewBox.Change(m_Body, id, value))
+		if (was >= 0 && GRAY_CrewBox.Change(m_Body, id, was, delta))
 			Read();
 	}
 

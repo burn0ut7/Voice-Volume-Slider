@@ -111,10 +111,14 @@ class GRAY_LS671Panel : GRAY_FixedPanel
 		int previous = GRAY_LS671.Read(body, control);
 		if (previous < 0)
 			return;
-		int value = 1 - previous;
 		if (control == GRAY_ELSControl.VOLUME)
-			value = Math.ClampInt(previous + delta, 0, GRAY_CrewBox.MAX_VOLUME);
-		else if (delta)
+		{
+			if (delta && GRAY_LS671.Change(body, control, previous, delta))
+				Sync();
+			return;
+		}
+		int value = 1 - previous;
+		if (delta)
 			value = delta > 0;
 		if (value != previous && GRAY_LS671.Change(body, control, value))
 			Sync();

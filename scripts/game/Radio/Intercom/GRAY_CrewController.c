@@ -5,7 +5,7 @@ modded class SCR_PlayerController
 	protected ref GRAY_RelayBudget m_GRAYKnobBudget;
 
 	//------------------------------------------------------------------------------------------------
-	bool GRAY_RequestCrewControl(IEntity body, GRAY_VehicleEndpoint panel, int control, int value)
+	bool GRAY_RequestCrewControl(IEntity body, GRAY_VehicleEndpoint panel, int control, int value, int steps = 0)
 	{
 		if (!body || !panel || this != GetGame().GetPlayerController() || body != GetControlledEntity())
 			return false;
@@ -14,9 +14,9 @@ modded class SCR_PlayerController
 		if (!user.IsValid() || !box.IsValid())
 			return false;
 		if (Replication.IsServer())
-			RpcAsk_GRAYCrewControl(user, box, control, value);
+			RpcAsk_GRAYCrewControl(user, box, control, value, steps);
 		else
-			Rpc(RpcAsk_GRAYCrewControl, user, box, control, value);
+			Rpc(RpcAsk_GRAYCrewControl, user, box, control, value, steps);
 		return true;
 	}
 
@@ -58,9 +58,10 @@ modded class SCR_PlayerController
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void RpcAsk_GRAYCrewControl(RplId user, RplId box, int control, int value)
+	protected void RpcAsk_GRAYCrewControl(RplId user, RplId box, int control, int value, int steps)
 	{
-		if (!Replication.IsServer() || !user.IsValid() || !box.IsValid() || control == GRAY_ECrewControl.JACK)
+		if (!Replication.IsServer() || !user.IsValid() || !box.IsValid() || control == GRAY_ECrewControl.JACK
+			|| steps < -GRAY_CrewBox.MAX_VOLUME || steps > GRAY_CrewBox.MAX_VOLUME)
 			return;
 		IEntity body = GetControlledEntity();
 		if (!body || user != GRAY_SpeakerReceiver.DeviceId(body))
@@ -69,7 +70,7 @@ modded class SCR_PlayerController
 		{
 			SCR_PlayerController operatorPC = SCR_PlayerController.Cast(this);
 			if (GRAY_AdmitCrewKnob())
-				operatorPC.GRAY_OperateLS(body, box, control, value);
+				operatorPC.GRAY_OperateLS(body, box, control, value, steps);
 			return;
 		}
 		if (!m_GRAYHeadset || box != GRAY_SpeakerReceiver.DeviceId(m_GRAYHeadset.GetOwner()))
@@ -78,6 +79,20 @@ modded class SCR_PlayerController
 		GRAY_VehicleEndpoint panel = GRAY_CurrentBox(body, control, value);
 		if (!panel)
 			return;
+		if (steps)
+		{
+			// The sender has identified an authorized dial, but its displayed
+			// position can be a round trip old. Never take a step through O/R.
+			int limit = GRAY_CrewBox.LastDetent(m_GRAYStation.ModelForSeat(m_GRAYSeat), control);
+			int current = GRAY_CrewBox.Value(panel.CrewSettings(), control);
+			if (control >= GRAY_ECrewControl.POWER)
+				current = m_GRAYStation.Amplifier.SwitchPosition(control);
+			if (current < 0 || current > limit)
+				return;
+			value = Math.ClampInt(current + steps, 0, limit);
+			if (value == current)
+				return;
+		}
 		bool release = control == GRAY_ECrewControl.MODE && value == GRAY_EIntercomMode.VOX && m_GRAYStation.Priority() == panel;
 		if (!release && !GRAY_AdmitCrewKnob())
 			return;
