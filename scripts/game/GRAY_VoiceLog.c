@@ -6,6 +6,17 @@ class GRAY_VoiceLog
 	protected int m_Skipped;
 	protected bool m_Logged;
 
+	// Once at mission start, then once after a listener report reaches disk.
+	static void ServerSettings(int seconds)
+	{
+		PrintFormat("[VoiceSlider] server direct_acoustics=%1 benchmark_seconds=%2", GRAY_Features.Enabled(GRAY_Features.DIRECT_VOICE_ACOUSTICS), seconds);
+	}
+
+	static void DirectRecorded(int session)
+	{
+		PrintFormat("[VoiceSlider] server wrote DirectVoiceV1.csv session_utc=%1", session);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	static void Warn(string issue, string detail, int player = 0)
 	{

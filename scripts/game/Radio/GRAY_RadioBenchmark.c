@@ -147,6 +147,9 @@ class GRAY_RadioBenchmark
 	protected string m_sPolicy;
 	protected string m_sClients = "RadioClientsV4.csv";
 	protected ref array<string> m_aRows = {};
+	protected ref array<string> m_aDirect = {};
+	protected bool m_bDirectFailed;
+	protected bool m_bAnnounced;
 	protected ref map<int, int> m_mHeard = new map<int, int>();
 	protected int m_iFrameTick;
 	protected int m_iFrameSeen;
@@ -235,16 +238,27 @@ class GRAY_RadioBenchmark
 			return;
 		int tick = System.GetTickCount();
 		int last;
-		if (!values || values.Count() != GRAY_ClientWindow.FIELDS || m_aRows.Count() >= CLIENTS
+		if (!values || (values.Count() != GRAY_ClientWindow.FIELDS && values.Count() != GRAY_ClientWindow.FIELDS + GRAY_DirectWindow.FIELDS)
+			|| m_aRows.Count() >= CLIENTS
 			|| (m_mHeard.Find(player, last) && tick - last < m_iInterval / 2))
 		{
 			m_Window.ClientRejected++;
 			return;
 		}
 		m_mHeard.Set(player, tick);
-		string row = string.Format("%1,%2,%3", m_iSession, System.GetUnixTime(), player);
-		foreach (int value : values)
-			row += "," + value.ToString();
+		string key = string.Format("%1,%2,%3", m_iSession, System.GetUnixTime(), player);
+		string row = key;
+		for (int i = 0; i < GRAY_ClientWindow.FIELDS; i++)
+			row += "," + values[i].ToString();
+		// Older listeners can still submit the original 38 fields. Join the
+		// optional extension to that exact sample without a second RPC.
+		if (!m_bDirectFailed && values.Count() > GRAY_ClientWindow.FIELDS)
+		{
+			string direct = key + "," + values[0].ToString();
+			for (int j = GRAY_ClientWindow.FIELDS; j < values.Count(); j++)
+				direct += "," + values[j].ToString();
+			m_aDirect.Insert(direct);
+		}
 		// Inspect only the reporting connection, once per accepted window.
 		// Host-local play has no network leg. Keep it out of latency averages.
 		int rtt = -1;
@@ -334,15 +348,7 @@ class GRAY_RadioBenchmark
 		}
 		if (!m_aRows.IsEmpty())
 		{
-			string rows;
-			foreach (int i, string line : m_aRows)
-			{
-				if (i)
-					rows += "\n";
-				rows += line;
-			}
-			m_aRows.Clear();
-			if (!Append(m_sClients, GRAY_ClientWindow.HEADER, rows))
+			if (!Append(m_sClients, GRAY_ClientWindow.HEADER, TakeRows(m_aRows)))
 			{
 				// Keep the independent server file running. No more client
 				// reports or disk retries for a file that failed to write.
@@ -351,7 +357,34 @@ class GRAY_RadioBenchmark
 				GRAY_VoiceLog.Warn("radio.benchmark-clients", "Cannot write RadioClientsV4.csv. Client reporting stopped for this mission.");
 			}
 		}
+		if (!m_aDirect.IsEmpty())
+		{
+			if (!Append("DirectVoiceV1.csv", GRAY_DirectWindow.HEADER, TakeRows(m_aDirect)))
+			{
+				m_bDirectFailed = true;
+				GRAY_VoiceLog.Warn("direct.benchmark", "Cannot write DirectVoiceV1.csv. Direct recording stopped for this mission.");
+			}
+			else if (!m_bAnnounced)
+			{
+				m_bAnnounced = true;
+				GRAY_VoiceLog.DirectRecorded(m_iSession);
+			}
+		}
 		Reset(tick, frame, waiting);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string TakeRows(notnull array<string> batch)
+	{
+		string rows;
+		foreach (int i, string line : batch)
+		{
+			if (i)
+				rows += "\n";
+			rows += line;
+		}
+		batch.Clear();
+		return rows;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -243,7 +243,7 @@ Visible incoming rows are rechecked every 75 ms during speech and fade-out. The 
 
 ## Direct speech
 
-On the [direct voice prototype](DIRECT-VOICE.md) these profiles set the maximum reach. Facing, openings through vehicle bodies and engine noise can reduce the level at the listener. A closed armored body can silence a shout at arm's length. A crew headset still carries its own call.
+On the [direct voice prototype](DIRECT-VOICE.md) these profiles set the maximum reach. At a Humvee window a nearby yell gets through more strongly than Normal. A missing pane, open gun ring or open door can improve the muffled path. A closed BTR can still silence a shout at arm's length. A crew headset carries its own call independently.
 
 | Mode | Cutoff | Full level through | Close mixer power |
 | --- | ---: | ---: | ---: |

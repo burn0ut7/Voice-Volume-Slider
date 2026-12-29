@@ -288,6 +288,7 @@ modded class SCR_BaseGameMode
 			else
 				m_GRAYRadioBenchmark = null;
 		}
+		GRAY_VoiceLog.ServerSettings(m_iGRAYRecordSeconds);
 		if (m_GRAYDisabledFeatures != GRAY_Features.DEFAULT_OFF || m_fGRAYTerrainLoss < 1
 			|| m_iGRAYPathDetail != GRAY_Features.DEFAULT_PATH_DETAIL || m_iGRAYRecordSeconds > 0)
 			Replication.BumpMe();

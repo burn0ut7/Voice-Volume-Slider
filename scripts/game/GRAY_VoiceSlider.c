@@ -604,7 +604,7 @@ class Gray_VoiceSlider : ScriptComponent
 			if (changed || m_DirectFailures || m_DirectMaster < 0)
 				UpdateDirectMaster();
 			bool hadSpeaker = m_StandbySpeaker != null;
-			RefreshMix(body, observing, mode);
+			RefreshMix(body, observing, mode, window);
 			// Preserve graph retries and the fallback for a disappearing speaker.
 			if (changed || hadSpeaker || m_StandbySpeaker || m_SpeakerTailUntil > 0 || !m_Callers.IsEmpty() || (m_LastDial && (!m_LastDial.Dial || m_LastDial.Until > 0))
 				|| m_CleanRadio < 0 || m_Applied < 0 || m_RadioMaster < 0 || m_SpectatorMaster < 0 || m_UnmarkedMaster < 0)
@@ -1521,7 +1521,7 @@ class Gray_VoiceSlider : ScriptComponent
 	// Poll even while inaudible. A silent stream may never reach OnReceive.
 	protected int m_Sample;
 
-	protected void RefreshMix(IEntity listener, bool observing, SCR_BaseGameMode mode)
+	protected void RefreshMix(IEntity listener, bool observing, SCR_BaseGameMode mode, GRAY_ClientWindow window)
 	{
 		PlayerManager players = GetGame().GetPlayerManager();
 		m_Players.Clear();
@@ -1554,6 +1554,16 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_LocalBabel && !observing)
 			known = m_LocalBabel.GRAY_Languages();
 
+		if (window)
+			window.Direct.Begin();
+		RefreshSpeakers(players, listener, observing, mode, known);
+		if (window)
+			window.Direct.End(m_DirectListener != null);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RefreshSpeakers(PlayerManager players, IEntity listener, bool observing, SCR_BaseGameMode mode, array<string> known)
+	{
 		int kept;
 		m_Sample++;
 		vector origin = listener.GetOrigin();

@@ -334,17 +334,28 @@ See [delivery cost](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery).
 
 **Recording starts automatically every mission.** New host profiles use `"RadioBenchmarkSeconds": 10` in `$profile:VoiceSliderServer.json`. An omitted key also means 10 seconds. An existing explicit `0` or negative value disables the recorder and its sampler. Positive intervals are clamped to 5–300 seconds. Restart the mission after editing. No client setting, diagnostic overlay or debug executable is required. Logging never starts a test call or records speech.
 
-Collect the CSVs beside each process's `console.log`. The [server](../scripts/game/Radio/GRAY_RadioBenchmark.c) writes `RadioServerV6.csv` and `RadioClientsV4.csv` to both `$logs:` and `$profile:`. The profile is the cumulative archive. Use one copy per interval. Each [listener](../scripts/game/Radio/GRAY_ClientWindow.c) still sends 38 integers per interval. The host adds session, receipt time, player number, RTT and loss. No names, account IDs, positions, frequencies, audio or periodic console messages are recorded by the benchmark.
+At startup the host prints `[VoiceSlider] server direct_acoustics=1 benchmark_seconds=10` for the default prototype settings. The values reflect the effective mission policy and recorder interval. A second line, `[VoiceSlider] server wrote DirectVoiceV1.csv session_utc=…`, confirms that at least one destination accepted the first direct batch. Check for path warnings if either copy is missing. Basic startup logging and rate-limited warnings remain available with the recorder off.
+
+Collect the CSVs beside each process's `console.log`. The [server](../scripts/game/Radio/GRAY_RadioBenchmark.c) writes `RadioServerV6.csv`, `RadioClientsV4.csv` and `DirectVoiceV1.csv` to both `$logs:` and `$profile:`. The profile is the cumulative archive. Use one copy per interval. Each [listener](../scripts/game/Radio/GRAY_ClientWindow.c) sends one report with the original 38 integers plus 11 for direct voice. The host adds session, receipt time, player number, RTT and loss. There are no names, account IDs, positions, frequencies, audio samples or periodic console messages. An older 38-value report still produces a radio row only.
+
+**Direct voice.** Join the two host listener files on `session_utc`, `end_utc` and `player`. Check that `elapsed_ms` agrees. These are local workload counters from a listener, independent of who used push to talk.
+
+| DirectVoiceV1 columns | Interpretation |
+| --- | --- |
+| `passes`, `acoustic_passes`, `peak_bodies` | Roster refreshes, refreshes using the acoustic model and maximum remote bodies sampled on one refresh. A spectator or the distance-only control has zero acoustic passes. |
+| `direct_ms`, `peak_direct_ms` | Total and longest direct roster refresh, including distance, language, marker selection and stale entry cleanup. This time is already in `mix_ms`. Divide the total by passes for cost per update or by listener frames for amortized cost. Individual sub-millisecond updates can round to zero. |
+| `evaluated`, `muffled`, `blocked` | In-range acoustic evaluations and their positive filtered or zero-gain results before gain-slot rounding. The remaining evaluations are unfiltered. Excludes out-of-range and individually muted sources. |
+| `surveys`, `traces`, `peak_traces` | Seat surveys, all direct collision queries and the maximum such queries in a single pass. Includes the fan, gun ring, low doors and section checks. Radio rays are independent. |
 
 The listener also writes `$logs:RadioLocalV1.csv` with the local end time in Unix seconds, the same 38 values and four local counters. `spectator_callbacks` counts identified spectator receive callbacks. `spectator_gaps` counts intervals of 250–900 ms between consecutive callbacks from the same speaker on the same dial and tuning. `peak_gap_ms` is the longest such interval and `gaps_past_mix` counts those reaching the previous mix expiry. These fields add no network traffic. A gap can include silence or a natural pause. Compare with continuous speech and listener audio before diagnosing packet loss. Account for clock offset and report delivery when matching local rows to the host.
 
-Files close after each flush. A normal game end includes the final partial server window. Empty server intervals without players or work are skipped. A respawn starts a fresh listener window. A failed destination is skipped on later writes and produces a rate-limited warning. If both copies fail for the server file, recording stops for that mission. Losing both copies of the host's client file stops client reporting. A local write failure alone leaves reporting to the host intact.
+Files close after each flush. A normal game end includes the final partial server window. Empty server intervals without players or work are skipped. A respawn starts a fresh listener window. A failed destination is skipped on later writes and produces a rate-limited warning. If both copies fail for the server file, recording stops for that mission. Losing both copies of the host's client file stops client reporting. Losing both direct copies stops only the direct output. A local write failure alone leaves reporting to the host intact.
 
 The host buffers up to 128 listener reports per flush. A full buffer, an incorrect field count or another row from the same player inside half an interval increments `client_reports_rejected`. Check this alongside the roster and actual coverage. A missing report does not imply an idle listener. This buffer is separate from the rate limit on sharing transmitter equipment.
 
-**Compare matching policies.** The server file includes `vehicle_loss_full`, `fading_full`, `squelch_assist`, `ground_reflection`, `crowding`, `full_duplex`, `terrain_share`, `path_detail` and `hardware_cap`. These are mission defaults. The listener’s `detail` records the effective setting including diagnostics. Archive each pair of files with the build, test phases and server configuration. Server V6 and client V4 include the breakdown of the busiest radio frame. Keep older V5/V4 and V4/V3 pairs separate. Numeric player IDs only have meaning within one session. These files append across missions. Rotate both together between sessions and limit access to the match team.
+**Compare matching policies.** The server file includes `vehicle_loss_full`, `fading_full`, `squelch_assist`, `ground_reflection`, `crowding`, `full_duplex`, `terrain_share`, `path_detail` and `hardware_cap`. These are mission defaults. The listener’s `detail` records the effective setting including diagnostics. Archive each set of files with the build, test phases and server configuration. Server V6 and client V4 include the breakdown of the busiest radio frame. Keep older V5/V4 and V4/V3 pairs separate. Numeric player IDs only have meaning within one session. These files append across missions. Rotate the files together between sessions and limit access to the match team.
 
-To inspect the last six intervals in PowerShell, run this from the server profile directory after the first row appears. Read a copy if your spreadsheet locks files for editing.
+To inspect the last six intervals in PowerShell, run this from one server log directory or the profile archive after the first row appears. Read a copy if your spreadsheet locks files for editing.
 
 ```powershell
 Import-Csv -LiteralPath .\RadioServerV6.csv |
@@ -352,7 +363,32 @@ Import-Csv -LiteralPath .\RadioServerV6.csv |
     Format-Table end_utc, players, fps, min_sample_fps, senders, peak_work_ms, worst_frame_ms, slow_radio_frames, waiting, expired, dropped
 ```
 
-To rank the costs over the whole file:
+For the latest mission, rank matching listener windows by slow frames involving Slider, then by peak direct time. The two maxima for direct time and collision count can occur on different updates. A missing join needs a coverage check before drawing conclusions.
+
+```powershell
+$session = (Import-Csv -LiteralPath .\RadioServerV6.csv | Select-Object -Last 1).session_utc
+$listener = @{}
+Import-Csv -LiteralPath .\RadioClientsV4.csv | Where-Object session_utc -EQ $session | ForEach-Object {
+    $listener["$($_.end_utc)/$($_.player)/$($_.elapsed_ms)"] = $_
+}
+Import-Csv -LiteralPath .\DirectVoiceV1.csv | Where-Object session_utc -EQ $session | ForEach-Object {
+    $row = $listener["$($_.end_utc)/$($_.player)/$($_.elapsed_ms)"]
+    if ($row -and [int]$row.frames -gt 0) {
+        [pscustomobject]@{
+            End = $_.end_utc
+            Player = $_.player
+            Bodies = $_.peak_bodies
+            Passes = $_.acoustic_passes
+            PeakMs = [int]$_.peak_direct_ms
+            MsPerFrame = [math]::Round([double]$_.direct_ms / $row.frames, 3)
+            MaxTraces = $_.peak_traces
+            SlowMod = [int]$row.slow_mod_frames
+        }
+    }
+} | Sort-Object SlowMod, PeakMs, MsPerFrame -Descending | Select-Object -First 10 | Format-Table
+```
+
+Use the server file to rank the total cost of radio operations.
 
 ```powershell
 $s = Import-Csv .\RadioServerV6.csv; $t = ($s | Measure-Object elapsed_ms -Sum).Sum / 1000

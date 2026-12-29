@@ -2,16 +2,16 @@
 
 **Prototype · Reforger 1.9.0.42 · 29 December 2026**
 
-Walk up to the driver's side of an M1025. With the door shut you can shout and the driver gets neither your direct voice nor your name on the incoming display. Open the door and talk through it. Now cross to the far side while the door stays open. A faint, dull voice can still get around the vehicle.
+Walk up to the driver’s side of a Humvee and say a short order through the closed window. At arm’s length a normal voice should be hard to make out. Switch to Yell. Now knock out the side pane and repeat the line. Opening the door lets more sound in. Both openings keep some of the cabin’s muffled sound. Closing the door cannot put the glass back.
 
-Try the LAV-25 next. A driver sitting below an open hatch hears little. Turning out puts their head in the conversation. With the hatch shut, use the exterior intercom at the rear. Someone beside the hull still needs an acoustic path to hear the crew unaided.
+Try the same shout beside the closed driver’s station of a BTR-70. The steel and armored glass block it. Try the driver’s hatch and the low side door separately. Walk around to the opposite side while the door stays open. On a LAV-25, lift the hatch, then turn out to bring the driver’s head above the rim. With the hatch shut, use the exterior intercom at the rear. Only the person on the handset has that wired path.
 
 ## Try it with two people
 
 Use matching `VoiceVolumeSliderDev` builds, ID `647C19ACB69E7915`, on the host and both clients. Load only one edition of Slider. Reforger is the only dependency. Start with Normal and 100% player and direct volume. Put both players on the same language if Babel is enabled.
 
 1. On foot, face a listener five metres away and repeat a short order while looking back over the opposite shoulder. Turning the listener's camera should change spatial placement without changing the talker's projection.
-2. Repeat the M1025 walk above with **T**. Have the driver reply. Turn off the driver's headset to listen only to proximity. Listen for missed first words after closing and reopening the door while someone is still speaking.
+2. Repeat the M1025 walk above with **T**. Step back from the glass to 5 m and again beyond 9 m. Try the armed M1025 beside a standard one with the doors shut and windows intact. Have the driver reply. Turn off the driver's headset to isolate proximity speech. Repeat a continuous sentence as the door closes and opens.
 3. Seat both players up front. Compare engine off, idling and moving. Turn both headsets on, match intercom channels, then switch one off. **T** uses an available powered headset. **Caps Lock** uses the selected transmitter. The direct copy follows its own path throughout. See [vehicle controls](VOICE-ROUTING.md#vehicle-communications).
 4. Try the LAV hatch seated, turned out and seated again. Connect the rear handset on the same channel. Step beyond the three-metre cable and check that the call drops. Keep the hatch shut for this part.
 5. Try a covered and uncovered M998 side by side. Try the M997 driver and medic, then the two front seats of a UH-1H while the rotor spins up and coasts down. On the next run, use an unrelated nearby radio call to check that voice still returns after a silence.
@@ -20,12 +20,19 @@ Use matching `VoiceVolumeSliderDev` builds, ID `647C19ACB69E7915`, on the host a
 
 ## What changes at the ear
 
-These are measured **direct gain settings** in the prototype, relative to the dry Normal reference. They precede native spatial sound, listener controls, limiting and any wired return. Each pair used the same speech profile on both sides. The percentages describe amplitude multipliers. Perceived loudness depends on the listener and the game mix.
+These are sampled **direct gain settings** relative to the dry Normal reference. Unless noted, the speaker selected Normal. They precede native spatial sound, listener controls, limiting and any wired return. The percentages describe amplitude multipliers. Perceived loudness depends on the listener and the game mix.
 
 | Situation | Direct setting | What the player can do |
 | --- | ---: | --- |
 | On foot at 5 m, facing the listener / looking away | 100% / 45% | Turn to address someone |
-| M1025 at about 2.3 m, driver door shut / open | 0% / 100% | Open the near door |
+| M1025, intact side glass at 2.3 m, Normal / Yell | 3% / 8%, muffled | Stand close and raise your voice |
+| Same glass at 5 m, Normal / Yell | 0% / 3%, muffled | Move closer or use a radio |
+| Same glass at 11 m, Yell | 0% | The muffled shout has run out of reach |
+| M1025, driver’s pane destroyed / door open / shut again at 2.3 m | 45% / 60% / 45%, muffled | Speak into the opening |
+| M1025 with M2HB, open gun ring, windows and doors shut at 2.3 m | 12.5%, muffled | The opening in the roof helps even from below |
+| BTR-70 driver, shut in at 2.4 m, Normal / Yell | 0% / 0% | Open a hatch or use a communications circuit |
+| BTR-70 driver, driver hatch open / closed again | 12.5%, muffled / 0% | Talk near the driver's hatch |
+| BTR-70 driver, bystander next to the open side door / across the hull | 8%, muffled / 0% | Step into the opening |
 | Same open door, person on the opposite side at 2.8 m | 8%, muffled | Move into the opening |
 | M1025 front seats parked / 650 RPM / stopped again | 100% / 60% / 100% | Use crew intercom over the engine |
 | LAV driver shut in / open hatch but seated / turned out | 0% / 12.5%, muffled / 100% | Rise through the hatch |
@@ -34,7 +41,7 @@ These are measured **direct gain settings** in the prototype, relative to the dr
 | M997 driver to medic, driver door shut or open | 12.5%, muffled | The partition still separates them |
 | UH-1H front seats parked / 324 RPM / spun down | 100% / 20% / 100% | Use the headset during flight |
 
-The first six rows come from two local clients on a dedicated server. The last three use pairs of characters in Workbench. Numbers describe those positions and vehicles. See [measurements, controls and outstanding tests](RADIO-EXPERIMENTS.md#direct-voice-and-vehicle-openings).
+Two local clients on a dedicated server tested the Humvee, sealed BTR and LAV paths. The BTR openings, M998, M997 and UH-1H measurements use pairs of characters in Workbench. Values apply to the tested positions. Head motion and vehicle animation can move a voice into the next gain slot. See [measurements, controls and outstanding tests](RADIO-EXPERIMENTS.md#direct-voice-and-vehicle-openings).
 
 ## Research and constraints
 
@@ -61,16 +68,34 @@ The [public VoN interface](https://community.bistudio.com/wikidata/external-data
 [DirectVoice](../scripts/game/GRAY_DirectVoice.c) evaluates the path from the speaking character's head to the listener's eyes. The [mixer](../scripts/game/GRAY_VoiceSlider.c) samples the listener once per 75 ms pass. Outside the selected distance curve it skips the remote geometry. Two people on foot need no hull traces. The existing incoming display checks the same sampled level and the graph's zero slot.
 
 - **Projection.** For head-direction cosine `d`, the full factor is `1 − 0.48 × ((1 − d) / 2)²`. It eases in from 0.5 to 3 m. At full strength the front, side and back factors are 1, 0.88 and 0.52 before gain rounding. Facing changes level only.
-- **Enclosure.** Start with native occupant and turnout state. A proxy can lag the raised occupant flag. An open turnout hatch with sky visible and at least four clear horizontal directions also counts as outside. A seated head below an open hatch still hears a bend around the rim. A fake door that always reports open cannot itself create a path.
+- **Enclosure.** Start with native occupant and turnout state. A proxy can lag the raised occupant flag. An open turnout hatch or a turret station with sky visible and at least four clear horizontal directions also counts as outside. A seated head below an open hatch still hears a bend around the rim. A fake door that always reports open cannot itself create a path.
 - **Geometry.** A seat survey checks eight horizontal directions and the roof. [Hull filtering](../scripts/game/GRAY_VehicleHull.c) accepts only this vehicle and its attached parts, ignoring people and their equipment. The game handles terrain and building occlusion. Three head-width traces toward the other person need two clear paths. A narrow exit must also face that person. This rejects seams and the false clear path behind a covered M998.
-- **Reach.** Broad exposure can carry the full voice. A clean door path carries 0.8–0.9 of the pre-rounded gain through at most 75% of the profile radius. Speech bending around an opening loses both gain and reach. A soft roof or two soft hits allow 0.125 at up to 17.5% of the radius. Three ordinary glass hits allow 0.03 at up to 4.2%. Solid armor with no exit passes zero. Every reduced reach tapers through its final quarter.
+- **Windows.** One ordinary glass hit is enough for a weak, filtered path. Armored glass and solid metal alone pass nothing. The glass path reaches 8.5% of the selected radius, or 3.4 m at Normal and 8.5 m at Yell. Voice effort raises its gain from 0.0275 at Normal to 0.068 at Yell before the profile multiplier. Past 2 m it also falls with distance. Destroying a pane changes the collision surface. The next survey finds air without any damage messages or vehicle-name lookup.
+- **Openings.** A clean but enclosed door or window path remains filtered and reaches at most 75% of the profile radius. Its gain depends on the clear fan rays and width of the opening. Broad exposure can carry the full dry voice. A nearby turret in the same section can help a covered driver only if there is clear air both from the driver to a point above the station and from there through the roof. This bent path uses 0.14 gain at up to 18% of the radius. A soft roof or two soft side hits give 0.125 at up to 17.5%. Each reduced reach tapers through its last quarter.
+- **Low side doors.** If the roof and all horizontal rays are blocked, consider the seat’s open, physical exits. Check for air from the head to a point 0.7 m above the entry, either directly or via the nearest same-section passenger seat. Only an opening that passes this collision check can carry sound. Estimate travel as head to entry plus entry to the other head, using vehicle-local coordinates. Gain starts at 0.18, falls past 2 m and tapers to zero by 16% of the profile radius. When both sides are open use the stronger path.
 - **Inside.** Shared crew pay the motor cost once. Different native compartment sections get a single muffled penalty only if vehicle geometry blocks the head-to-head line. Two distinct hulls each contribute their own path. A running wheeled vehicle applies 0.8 at rest down to 0.52 at 20 m/s. Rotor speed reduces the factor continuously to 0.24, including spin-down. Native noise remains in the soundscape.
-- **Cost.** Reuse the seat survey for up to 900 ms with staggered refresh. A new seat, changed door mask or 20 cm of local head motion invalidates it. During a door swing the survey refreshes on the next sample after 100 ms for 1.8 s. The short moving fan stays live. The radio solver keeps its own 256-ray material model and cache.
+- **Cost.** Test the listener’s cabin first so a blocked listener can skip distant vehicle surveys. Reuse the seat survey for up to 900 ms with staggered refresh. A new seat, changed door mask or 20 cm of local head motion invalidates it. During a swing each seat uses a staggered 150 ms interval for 1.8 s. The short moving fan stays live. If its first two rays hit the vehicle, the third cannot establish a clear path and is skipped. The radio solver keeps its own 256-ray material model and cache.
 - **Audio.** [SpeakerGain](../scripts/game/GRAY_SpeakerGain.c) preserves 26 gain slots and existing headset, language and radio banks. A muffled direct path subtracts 0.5 from a positive whole percentage in the marker payload. [PlayerLevel](../sounds/VON/GRAY_PlayerLevel.sig) doubles the marker scale before integer modulo, rounds the halved payload up and sends its low bit to a 1,350 Hz low-pass at Q 0.707 in [Slider](../sounds/VON/GRAY_Slider.acp). Zero remains exact. The filter is on direct distance stage one. Raw, radio and spectator returns bypass it. Keep script, signal and audio project together.
-- **Isolation.** No new network stream, transmission permission, radio equipment, character replacement or gameplay mute. Spectators retain existing routing. Existing FM sharing can use the individual level for capture only when direct is already silent. The shared return still limits control of callers without a replicated body.
+- **Isolation.** Acoustic routing introduces no new voice stream, transmission permission, radio equipment, character replacement or gameplay mute. Spectators retain existing routing. Existing FM sharing can use the individual level for capture only when direct is already silent. The shared return still limits control of callers without a replicated body.
+
+### Intercom and PTT integration
+
+Keep the mouth, wire and rack separate. A PTT press can carry the speaker’s own voice on the crew circuit and leave an acoustic copy for a bystander. Preserve that copy for a passenger who unplugged the headset. Never use the talker’s jack state as the listener’s mute switch.
+
+- **At the listener**, `Gray_VoiceSlider.RefreshMix` prepares the local head. `RefreshSpeakers` calls `GRAY_SpeakerGain.SampleDirect` once per body. It combines the speaking profile with the air path, engine and facing. Reuse the sampled `Gain` and `Muffled` through the existing marker and direct graph. Keep the marker’s low bit in sync across script, signal and audio project.
+- **At receive time**, keep the direct callback to `GRAY_DirectPacket(sender)` in `GRAY_RelayRadio`. It can restore a marker during intercom use. The direct row uses `GRAY_CanHear(id, null, 0)`. Leave geometry work on the mixer cadence, including while the route is silent.
+- **For wired or radio delivery**, keep the real receiver and frequency, the endpoint's access checks and the existing hardware and relay rules. An exterior handset can return a clear call to its operator while the same talker’s mouth is inaudible outside the hull. A loudspeaker has its own sound source. None of these returns should inherit the mouth’s acoustic multiplier.
+
+## Real server test
+
+Keep `CustomVoiceProcessing` and `DirectVoiceAcoustics` enabled and `RadioBenchmarkSeconds` at `10` in the host’s `$profile:VoiceSliderServer.json`. These are the defaults on this branch. Check existing profiles for an explicit opt-out. Restart the mission after editing.
+
+Look for `[VoiceSlider] server direct_acoustics=1 benchmark_seconds=10` at startup, then `[VoiceSlider] server wrote DirectVoiceV1.csv` once the first listener batch reaches disk. Collect **one** matching set of `RadioServerV6.csv`, `RadioClientsV4.csv` and `DirectVoiceV1.csv` from the host log folder or profile archive. Keep the session number and times of the door, window and convoy tests. [The recorder guide](RADIO-PROPAGATION.md#live-server-benchmark) explains the columns, coverage and failure messages. No microphone audio is logged.
+
+Use the [PowerShell example](RADIO-PROPAGATION.md#live-server-benchmark) to match `peak_direct_ms` and `peak_traces` with the same listener’s `slow_mod_frames`. Check the server’s FPS in that interval. Direct time is included in mix time. Avoid adding those two numbers. A silent listener can still be sampling bodies. Use a spoken order to assess intelligibility.
 
 ## Where to listen critically
 
-Collision proxies can differ from the visible model. Small firing ports, damage, modded vehicle materials and cabin sections need listening checks. Opening door 0 on the tested Mi-8 left the pilot’s side path obstructed. A closed armored hull deliberately cuts off even a shout. Door state and proxy animation can lag. The mixer still has 26 volume steps and two timbres. Real speech around an obstruction is more gradual.
+Collision proxies can differ from the visible model. Small firing ports, modded materials and cabin partitions need listening checks. A purely visual crack leaves the acoustic path intact until the collider changes. The prototype does not infer a hole from vehicle health. Opening door 0 on the tested Mi-8 left the pilot’s side path obstructed. Door state and proxy animation can lag. The mixer still has 26 volume steps and two timbres. Real speech around an obstruction is more gradual.
 
 The first listening test should use short orders spoken continuously while someone opens the near door, crosses the hull and shuts it. Record which words survive, how long recovery takes and whether the listener can identify the opening without watching. Repeat with live intercom and radio, including an unconnected bystander, then with Babel, spectator changes and a distant caller returning to replication. Keep the control take, headset level, engine state and voice profile fixed. Match-level cost and final-device intelligibility remain open.

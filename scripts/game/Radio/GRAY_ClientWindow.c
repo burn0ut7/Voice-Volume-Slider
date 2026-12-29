@@ -1,3 +1,52 @@
+// The direct pass is part of mix_ms. Time the whole roster, never individual
+// traces. The weak pointer exists only during a recorded local mixer pass.
+class GRAY_DirectWindow
+{
+	static const string HEADER = "session_utc,end_utc,player,elapsed_ms,passes,acoustic_passes,direct_ms,peak_direct_ms,"
+		+ "peak_bodies,evaluated,muffled,blocked,surveys,traces,peak_traces";
+	static const int FIELDS = 11;
+	static GRAY_DirectWindow Active;
+	int Bodies, Evaluated, Muffled, Blocked, Surveys, Traces;
+	protected int m_iStarted, m_iBefore;
+	protected int m_iPasses, m_iAcoustic, m_iMs, m_iPeak, m_iBodies, m_iTraces;
+
+	void Begin()
+	{
+		Bodies = 0;
+		m_iBefore = Traces;
+		Active = this;
+		m_iStarted = System.GetTickCount();
+	}
+
+	void End(bool acoustics)
+	{
+		int elapsed = System.GetTickCount(m_iStarted);
+		Active = null;
+		m_iPasses++;
+		if (acoustics)
+			m_iAcoustic++;
+		m_iMs += elapsed;
+		m_iPeak = Math.Max(m_iPeak, elapsed);
+		m_iBodies = Math.Max(m_iBodies, Bodies);
+		m_iTraces = Math.Max(m_iTraces, Traces - m_iBefore);
+	}
+
+	void Report(notnull array<int> values)
+	{
+		values.Insert(m_iPasses);
+		values.Insert(m_iAcoustic);
+		values.Insert(m_iMs);
+		values.Insert(m_iPeak);
+		values.Insert(m_iBodies);
+		values.Insert(Evaluated);
+		values.Insert(Muffled);
+		values.Insert(Blocked);
+		values.Insert(Surveys);
+		values.Insert(Traces);
+		values.Insert(m_iTraces);
+	}
+}
+
 // One player's frame times and radio script time. One batch per interval
 // while the server records. No names, positions, channels or audio.
 // See RADIO-PROPAGATION.md#live-server-benchmark.
@@ -17,6 +66,7 @@ class GRAY_ClientWindow
 	// A frame under 20 per second.
 	static const int SLOW_MS = 50;
 	protected static ref GRAY_ClientWindow s_Window;
+	ref GRAY_DirectWindow Direct = new GRAY_DirectWindow();
 	int ReceiverMs, MixMs, ReadoutMs;
 	// Keep a breakdown of the same frame as peak_mod_ms. Adding separate
 	// maxima would overstate the work on the worst frame.
@@ -243,13 +293,19 @@ class GRAY_ClientWindow
 			m_iPackets, m_iOverdue, m_iFallback, m_iCallbackMs,
 			m_iPeakFrame, m_iPeakInput, m_iPeakReceiver, m_iPeakMix, m_iPeakReadout
 		};
-		if (pc)
-			pc.GRAY_SendClientWindow(values);
 		string row = System.GetUnixTime().ToString();
 		foreach (int value : values)
 			row += "," + value.ToString();
 		row += string.Format(",%1,%2,%3,%4", m_iSpectatorPackets, m_iGaps, m_iLongestGap, m_iExpiredGaps);
 		GRAY_RadioLogFiles.Batch("RadioLocalV1.csv", LOCAL_HEADER, row, false);
+		// Keep the original local and host radio schemas. Append only to the
+		// existing rate-limited report, after formatting the local row.
+		if (pc)
+		{
+			Direct.Report(values);
+			pc.GRAY_SendClientWindow(values);
+		}
+		Direct = new GRAY_DirectWindow();
 		m_iSpectatorPackets = 0;
 		m_iGaps = 0;
 		m_iLongestGap = 0;

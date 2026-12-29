@@ -50,6 +50,9 @@ class GRAY_SpeakerGain
 	//------------------------------------------------------------------------------------------------
 	void SampleDirect(vector origin, GRAY_DirectVoice listener, float now)
 	{
+		GRAY_DirectWindow stats = GRAY_DirectWindow.Active;
+		if (stats)
+			stats.Bodies++;
 		Gain = Speaker.GRAY_Gain(origin, Body.GetOrigin());
 		Muffled = false;
 		if (!listener || Gain <= 0 || Percent <= 0)
@@ -64,6 +67,14 @@ class GRAY_SpeakerGain
 
 		m_Direct.Sample(talker);
 		Gain *= m_Direct.To(listener, Speaker.GetVoice().GetDistance(), now, Muffled);
+		if (stats)
+		{
+			stats.Evaluated++;
+			if (Gain <= 0)
+				stats.Blocked++;
+			else if (Muffled)
+				stats.Muffled++;
+		}
 	}
 
 	// The 26 existing marker slots are shared with Babel and player volume.
