@@ -1,4 +1,4 @@
-//! Watch only a phone whose local owner has unlocked and started ATAK.
+//! Watch only the local owner's unlocked phone with an available glance.
 //! Nothing is spawned while folded. A remote item never creates a second
 //! screen or reads the local camera.
 class GRAY_MWChest
@@ -17,7 +17,7 @@ class GRAY_MWChest
 	{
 		if (s_Active)
 			s_Active.Close();
-		if (!device || !session || !session.m_Tak.Started || !session.m_bScreen || session.m_bLocked || session.m_Home.Layout.Mount == GRAY_EMWMount.OFF)
+		if (!device || !session || !session.CanMount())
 			return;
 		SCR_ChimeraCharacter body = SCR_ChimeraCharacter.Cast(session.m_Apps.Body);
 		if (!body || body != SCR_PlayerController.GetLocalControlledEntity())
@@ -60,7 +60,7 @@ class GRAY_MWChest
 	{
 		if (s_Active != this || !m_OS || !m_Phone || !m_Body || m_Body.IsDeleted() || m_Body != SCR_PlayerController.GetLocalControlledEntity())
 			return false;
-		if (!m_OS.m_Tak.Started || !m_OS.m_bScreen || m_OS.m_bLocked || m_OS.m_Home.Layout.Mount == GRAY_EMWMount.OFF)
+		if (!m_OS.CanMount())
 			return false;
 		if (!m_Storage || !m_Phone.GetOwner() || m_Phone.GetOwner().IsDeleted() || !m_Storage.Contains(m_Phone.GetOwner()))
 			return false;
@@ -139,7 +139,8 @@ class GRAY_MWChest
 				return;
 			}
 		}
-		m_OS.m_Tak.Update(0.085, false);
+		if (m_OS.m_Tak.Started)
+			m_OS.m_Tak.Update(0.085, false);
 	}
 
 	//------------------------------------------------------------------------------------------------

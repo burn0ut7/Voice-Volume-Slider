@@ -109,6 +109,7 @@ class GRAY_MWTeamScreen : GRAY_MWChart
 		Box(0, 210, 720, 119, INK);
 		Top("Select contacts");
 		Label("SELECTED    " + m_Talk.Members.Count(), 44, 271, 33, CYAN, true);
+		Column(0, 1310, 1458, 500, 678);
 		Box(0, 1310, 720, 148, PANEL);
 		TakButton(GRAY_EMWTakCommand.STAR_ALL, "Favorite", 24, 1337, 228, true);
 		TakButton(GRAY_EMWTakCommand.HIDE_ALL, "Hide", 269, 1337, 197);
@@ -183,6 +184,7 @@ class GRAY_MWTeamScreen : GRAY_MWChart
 		if (!count)
 			Center("No incoming alerts", 360, 1150, 39, DIM);
 		EndList();
+		Column(0, 68, 948);
 		Box(0, 210, 720, top - 210, INK);
 		Top("Alert");
 		string state = m_Talk.AlertState();
@@ -228,11 +230,11 @@ class GRAY_MWTeamScreen : GRAY_MWChart
 		if (history.Trails.IsEmpty())
 		{
 			TrackIcon(360, 610, CYAN);
-			Center("No tracks", 360, 720, 44, WHITE, true);
-			Center("Record here or from a contact card", 360, 796, 34, DIM, false, 610);
+			Center("No tracks", 360, 528, 44, WHITE, true);
 		}
 		EndList();
 		Top("Track history");
+		Column(0, 1300, 1458, 435, 612);
 		Box(0, 1300, 720, 158, PANEL);
 		string label = "+   Record my track";
 		if (history.Recording(0))
@@ -253,8 +255,10 @@ class GRAY_MWTeamScreen : GRAY_MWChart
 			string title = "Replace saved route?";
 			if (deleting)
 				title = "Delete track?";
+			Column(0, 533, 830, 300, 589);
 			Center(title, 360, 619, 48, WHITE, true, 640);
 			Center(path.Name, 360, 711, 40, DIM, false, 567);
+			Column(1, 663, 1256);
 			TakButton(GRAY_EMWTakCommand.BACK, "Cancel", 46, 895, 300);
 			if (deleting)
 				TakButton(GRAY_EMWTakCommand.ERASE_TRAIL, "Delete", 371, 895, 301, false, RED);
@@ -272,6 +276,7 @@ class GRAY_MWTeamScreen : GRAY_MWChart
 		Label(path.Points.Count().ToString() + " / " + GRAY_MWTrail.LIMIT + " fixes", 667, 553, 35, DIM, false, 1, 291);
 		Label("LAST FIX", 47, 670, 31, DIM, true);
 		Label(GRAY_MWMap.Grid(path.Points[path.Points.Count() - 1]), 669, 670, 39, WHITE, true, 1);
+		Column(1, 748, 1431);
 		Row(GRAY_EMWAction.TAK, "Show on map", 825, GRAY_EMWTakCommand.SHOW_TRAIL, "", path.Visible);
 		Row(GRAY_EMWAction.TAK, "Pan to latest fix", 953, GRAY_EMWTakCommand.FIND_TRAIL);
 		Row(GRAY_EMWAction.TAK, "Save as route", 1081, GRAY_EMWTakCommand.ROUTE_TRAIL);

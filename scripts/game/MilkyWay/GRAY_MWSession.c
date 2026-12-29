@@ -5,6 +5,7 @@ class GRAY_MWSession
 	static const string KEYS = "1234567890QWERTYUIOPASDFGHJKLZXCVBNM.-/";
 	GRAY_MWAppCatalog m_Catalog;
 	ref GRAY_MWHome m_Home;
+	ref GRAY_MWOrientation m_Orientation = new GRAY_MWOrientation();
 	ref GRAY_MWAppHost m_Apps;
 	ref GRAY_MWComms m_Tak;
 	protected bool m_bRaised;
@@ -128,7 +129,7 @@ class GRAY_MWSession
 		m_Apps.Device = phone;
 		m_Home.End(true);
 		m_Map.Locate(body, m_bGPS);
-		m_Map.Orient(phone, 0);
+		m_Map.Orient(phone, 0, m_Orientation.Roll);
 		SyncClock();
 		m_fIdle = 0;
 		m_bRedraw = true;
@@ -139,6 +140,26 @@ class GRAY_MWSession
 	{
 		Pause();
 		m_Apps.Close();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Only public, read-only views can be shown once the holder stows
+	// the item. Keep the app's draft, keyboard and hand angle private.
+	bool CanMount()
+	{
+		if (!m_bScreen || m_bLocked || m_Home.Layout.Mount == GRAY_EMWMount.OFF)
+			return false;
+		return m_Tak.Started || m_eApp == GRAY_EMWApp.COMPASS || m_Apps.Glance() != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Reflow()
+	{
+		CancelTouch();
+		m_fDouble = 0;
+		m_Map.Resize(m_Orientation.View);
+		m_Home.Wide = m_Orientation.View.Landscape();
+		m_bRedraw = true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -235,7 +256,7 @@ class GRAY_MWSession
 			float step = dt;
 			if (!raised)
 				step = 0;
-			if (m_Map.Orient(m_Apps.Device, step))
+			if (m_Map.Orient(m_Apps.Device, step, m_Orientation.Roll))
 				m_bRedraw = true;
 		}
 		if (m_fSample > 0)
@@ -403,6 +424,7 @@ class GRAY_MWSession
 		switch (action)
 		{
 			case GRAY_EMWAction.WAKE: Power(); break;
+			case GRAY_EMWAction.ROTATE: m_Orientation.Step(); break;
 			case GRAY_EMWAction.POWER: Power(); break;
 			case GRAY_EMWAction.UNLOCK: m_bLocked = false; break;
 			case GRAY_EMWAction.HOME: Launch(GRAY_EMWApp.HOME); break;
@@ -598,7 +620,7 @@ class GRAY_MWSession
 		if (m_Pressed)
 		{
 			if (m_Pressed.m_eAction == GRAY_EMWAction.APP_TOUCH && m_Apps.Current)
-				m_Apps.Current.OnTouch(m_Pressed.m_iValue, GRAY_EPanelEvent.CANCEL, m_vFirst, 0);
+				m_Apps.Current.OnTouch(m_Pressed.m_iValue, GRAY_EPanelEvent.CANCEL, m_Pressed.Local(m_vFirst), 0);
 			if (m_Home.Moving || m_eApp == GRAY_EMWApp.HOME)
 				m_Home.End(true);
 			if (m_Pressed.m_bRow || m_Pressed.m_eAction == GRAY_EMWAction.SCROLL)
@@ -681,15 +703,15 @@ class GRAY_MWSession
 				return;
 			if (hit && hit.m_eAction == GRAY_EMWAction.APP_TOUCH && m_Apps.Current)
 			{
-				m_Apps.Current.OnTouch(hit.m_iValue, phase, pos, delta);
+				m_Apps.Current.OnTouch(hit.m_iValue, phase, hit.Local(pos), delta);
 				m_bRedraw = true;
 			}
-			else if (m_eApp == GRAY_EMWApp.HOME && !m_bLocked && !m_bShade && m_bScreen && pos[1] > 68 && pos[1] < 1458)
+			else if (m_eApp == GRAY_EMWApp.HOME && !m_bLocked && !m_bShade && m_bScreen && m_Orientation.View.InApp(pos))
 			{
 				m_Home.Go(m_Home.Page - delta);
 				m_bRedraw = true;
 			}
-			else if (m_Scroll.m_eList && m_Scroll.m_fLimit && !m_bShade && !m_Pressed && pos[1] < 1458)
+			else if (m_Scroll.m_eList && m_Scroll.m_fLimit && !m_bShade && !m_Pressed && m_Orientation.View.InApp(pos))
 			{
 				m_Scroll.Set(m_Scroll.m_fOffset - delta * 132);
 				m_bRedraw = true;
@@ -716,11 +738,11 @@ class GRAY_MWSession
 			m_bHorizontal = false;
 			if (hit.m_eAction == GRAY_EMWAction.APP_TOUCH && m_Apps.Current)
 			{
-				m_Apps.Current.OnTouch(hit.m_iValue, phase, pos, delta);
+				m_Apps.Current.OnTouch(hit.m_iValue, phase, hit.Local(pos), delta);
 				return;
 			}
 			if (hit.m_bRow || hit.m_eAction == GRAY_EMWAction.SCROLL)
-				m_Scroll.Press(pos[1], hit.m_eAction == GRAY_EMWAction.SCROLL);
+				m_Scroll.Press(hit.Local(pos)[1], hit.m_eAction == GRAY_EMWAction.SCROLL);
 			m_iOriginal = m_iVolume;
 			if (hit.m_eAction == GRAY_EMWAction.LIGHT)
 				m_iOriginal = m_iBrightness;
@@ -738,13 +760,14 @@ class GRAY_MWSession
 		int value = m_Pressed.m_iValue;
 		if (action == GRAY_EMWAction.APP_TOUCH)
 		{
+			vector localTouch = m_Pressed.Local(pos);
 			if (phase == GRAY_EPanelEvent.RELEASE)
 			{
 				m_Pressed = null;
 				m_bDrag = false;
 			}
 			if (m_Apps.Current)
-				m_Apps.Current.OnTouch(value, phase, pos, delta);
+				m_Apps.Current.OnTouch(value, phase, localTouch, delta);
 			m_bRedraw = true;
 			return;
 		}
@@ -781,7 +804,7 @@ class GRAY_MWSession
 		{
 			if (m_Pressed.m_bRow && Math.AbsFloat(motion[0]) > 8 && Math.AbsFloat(motion[0]) > Math.AbsFloat(motion[1]) && !m_Scroll.m_bDragging)
 				m_bHorizontal = true;
-			if (!m_bHorizontal && m_Scroll.Drag(motion))
+			if (!m_bHorizontal && m_Scroll.Drag(motion / m_Pressed.m_fScale))
 			{
 				RestoreLevel();
 				m_bDrag = true;
@@ -830,7 +853,7 @@ class GRAY_MWSession
 			m_bShade = false;
 		else if (action == GRAY_EMWAction.LAUNCH && m_eApp == GRAY_EMWApp.RECENT && Math.AbsFloat(motion[0]) > 175)
 			Activate(GRAY_EMWAction.DISMISS, value, pos);
-		else if (tap && (action != GRAY_EMWAction.UNLOCK || pos[1] > 1220))
+		else if (tap && (action != GRAY_EMWAction.UNLOCK || value == 1 || pos[1] > m_Orientation.View.Height() - 340))
 		{
 			if (action == GRAY_EMWAction.MAP && value)
 				display.MapHits(pos, m_Tak.Nearby);

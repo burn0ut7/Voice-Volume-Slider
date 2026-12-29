@@ -10,13 +10,15 @@ Give a player [Phone_MilkyWay.et](../prefabs/Items/Equipment/Phones/Phone_MilkyW
 | Press | Left click, Return or A. The arrows or D-pad can move focus between controls. |
 | Drag | Hold left click on the glass and move the mouse. The aiming dot stays fixed while the content moves. Right click during the drag cancels it. |
 | Scroll | Drag a list vertically, use the wheel or pull the scrollbar. Tap the lower chevron to advance or **Back to top** at the end. |
-| Turn the device | Tap middle mouse, V or LT to expose the side controls. Hold and move to rotate. |
-| Go back | Tap the left navigation button, Backspace or B. The centre button, left Ctrl or X returns Home. |
-| Switch apps | Tap the right navigation button. Tap a card to resume, swipe sideways or tap × to close. |
+| Roll the phone | Keep **R** held. Hold **Ctrl + middle mouse** and drag left or right for a continuous 360° roll. Either Ctrl key works. Vertical movement is ignored. Release the mouse button to keep the angle. |
+| Turn the wrist | Hold middle mouse without Ctrl and move in either direction to tilt or turn. V and LT also work. Tap to expose the side keys or return to the front. |
+| Rotate by 90° | Tap the blue rotate icon in the navigation strip. You can also drag that icon horizontally for fine adjustment. |
+| Go back | Use the back arrow, Backspace or B. Tap the circle, Left Ctrl alone or X for Home. |
+| Switch apps | Tap the three bars. Tap a card to resume, swipe sideways or tap × to close. |
 | Lock or wake | Press the physical side key. A tap on the sleeping glass also wakes it. |
 | Adjust sound | Press either half of the volume rocker. The pop-up slider adjusts local touch feedback. |
 
-Swipe down from the top edge for brightness, touch sounds, location, night light, Settings and lock. Swipe up or tap below the panel to close it. Scroll **Settings** for 12/24-hour time, seconds, screen timeout, callsign, **Keep ATAK awake**, **Track up** **Show controls** and **Chest mount**. Show controls outlines available touch targets. The clock uses scenario time where available.
+Swipe down from the top edge for brightness, touch sounds, location, night light, Settings and lock. Swipe up or tap below the panel to close it. Scroll **Settings** for 12/24-hour time, seconds, screen timeout, callsign, **Keep ATAK awake**, **Track up**, **Show controls** and **Chest mount**. Show controls outlines available touch targets. The clock uses scenario time where available.
 
 ## Launcher and storage
 
@@ -28,9 +30,13 @@ The keyboard edits callsigns and point names up to 14 characters and notes up to
 
 ## Orientation and hands-free use
 
-Compass, the self arrow and track-up read the physical display's orientation. Turn the device in Inspect to change its heading. Looking around an unmoved device leaves the reading alone. Compass still works with Location off. Coordinates, speed and route guidance require Location.
+Hold Inspect while turning. The screen follows all four orientations and waits until you are 50° past the current upright position before switching. That small margin keeps the menus stable near a diagonal. Releasing within 4° of a quarter turn straightens the phone. You can keep any other angle.
 
-Open ATAK, leave the phone unlocked and stow it. Look down in first person to unfold the chest display. **Settings → Chest mount** also offers **Freelook** for the game's free-look action and **Off** to keep it stowed. The landscape view shows your map, heading, network and counts. Raise the phone to touch the screen or type. Aiming down sights clears the display.
+In landscape, the navigation strip and dock move to the right. The app grid keeps each icon in its saved slot. Lists scroll beside their controls and the keyboard sits beside the text. Aim at the glass again after turning the phone. Touch follows the screen even at an angle. Start a drag on the map to pan or on the rotate icon to roll. Moving over the other control keeps the original gesture.
+
+Compass, the self arrow and track-up read the orientation of the handset or chest display. Turning your wrist left or right changes the heading. Rolling the screen or looking away leaves the heading alone. Compass still works with Location off. Coordinates, speed and route guidance require Location.
+
+Leave the phone unlocked, stow it and look down in first person. The chest display opens in landscape. **Settings → Chest mount** also offers **Freelook** for the game's free-look action and **Off** to keep it stowed. Compass or a supported add-on can show a read-only view. Otherwise an active ATAK session supplies the map, heading, network and counts. The tray stays folded without a supported view. Aiming down sights clears the display. Equip the phone again to pick up where you left off, including the angle you used in your hand.
 
 See [MPU5 and chest mount](MILKY-WAY-RADIO.md) for equipment, radio programming, link checks and limitations.
 
@@ -54,6 +60,6 @@ Coordinates use Reforger world metres. The grid comes from the game map. Map lab
 
 ## Scope and reference
 
-The [public ATAK 5.3 manual](https://static1.squarespace.com/static/5404b7d2e4b0feb6e5d9636b/t/6756e0a435922f074199ba09/1733746857539/ATAK%205.3%20Software%20User%20Manual.pdf) informed the toolbar, self marker, radial interaction, layers, points and route workflow. This portrait adaptation uses the game's terrain and local player. Position reports, chat and alerts travel between eligible players in the current mission. The handset uses Slider's inspect controls with an unpowered radio base, no transceivers and no voice channel. The volume keys adjust phone feedback only.
+The [public ATAK 5.3 manual](https://static1.squarespace.com/static/5404b7d2e4b0feb6e5d9636b/t/6756e0a435922f074199ba09/1733746857539/ATAK%205.3%20Software%20User%20Manual.pdf) informed the toolbar, self marker, radial interaction, layers, points and route workflow. The portrait and landscape views use the game's terrain and local player. Position reports, chat and alerts travel between eligible players in the current mission. The handset uses Slider's inspect controls with an unpowered radio base, no transceivers and no voice channel. The volume keys adjust phone feedback only.
 
 See the [editable model and re-export notes](ArtSource/MilkyWay/README.md), [device component](../scripts/game/MilkyWay/GRAY_MilkyWayComponent.c) and [touch controller](../scripts/game/MilkyWay/GRAY_MWPanel.c).

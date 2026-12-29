@@ -12,7 +12,10 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Wallpaper()
 	{
-		Picture(m_Wallpaper, 0, 0, 720, 1560);
+		if (m_View.Landscape())
+			Picture(m_Wallpaper, 0, -1240, 1560, 3380);
+		else
+			Picture(m_Wallpaper, 0, 0, 720, 1560);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -121,11 +124,28 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 	{
 		GRAY_MWHome home = m_OS.m_Home;
 		int app = home.Layout.At(slot);
-		vector pos = GRAY_MWHome.CenterOf(slot);
+		vector pos = GRAY_MWHome.CenterOf(slot, home.Wide);
 		float x = pos[0] + shift;
 		float y = pos[1];
-		if (x < -85 || x > 805)
+		if (home.Wide)
+		{
+			if (slot >= GRAY_MWLayout.DOCK && (x < 466 || x >= 1186))
+				return;
+			float scale = 0.85;
+			if (slot < GRAY_MWLayout.DOCK)
+				scale = 0.73;
+			Place(x, y, scale);
+			PaintSlot(home, app, slot, 0, 0);
+			Place();
 			return;
+		}
+		if (x >= -85 && x <= 805)
+			PaintSlot(home, app, slot, x, y);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void PaintSlot(GRAY_MWHome home, int app, int slot, float x, float y)
+	{
 		if (home.Moving)
 		{
 			if (slot == home.Target)
@@ -186,11 +206,45 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 	{
 		GRAY_MWHome home = m_OS.m_Home;
 		Wallpaper();
-		Zone(GRAY_EMWAction.DESKTOP, 0, 68, 720, 1390);
+		Zone(GRAY_EMWAction.DESKTOP, 0, 68, m_View.Right(), m_View.Bottom() - 68);
 		bool empty = home.Layout.Pages() == 1;
 		for (int i; i < GRAY_MWLayout.PAGE && empty; i++)
 			empty = !home.Layout.At(GRAY_MWLayout.DOCK + i);
 
+		if (home.Wide)
+			WideHome(home, empty);
+		else
+			TallHome(home, empty);
+
+		Grid(home.Page, home.Offset);
+		if (home.Offset > 0 && home.Page > 0)
+			Grid(home.Page - 1, home.Offset - 720);
+		if (home.Offset < 0 && home.Page < home.Layout.Pages() - 1)
+			Grid(home.Page + 1, home.Offset + 720);
+		if (home.Wide)
+			Place(466, -431);
+		PageBar(home);
+		Place();
+		for (int j; j < GRAY_MWLayout.DOCK; j++)
+			Slot(j);
+
+		if (home.Moving)
+		{
+			float x = Math.Clamp(home.Finger[0], 83, 637);
+			float y = Math.Clamp(home.Finger[1] - 20, 146, 1310);
+			if (home.Wide)
+			{
+				x = Math.Clamp(home.Finger[0], 90, 1360);
+				y = Math.Clamp(home.Finger[1] - 20, 139, 583);
+			}
+			Dot(x, y, 68, WHITE);
+			Shortcut(home.Moving, x, y);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TallHome(GRAY_MWHome home, bool empty)
+	{
 		// Shade the sunlit ridge only on populated grids. Keep the idle wallpaper clear.
 		if (!empty || home.Moving)
 			Box(0, 0, 720, 1560, 0xA0060C13);
@@ -216,28 +270,52 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 				LargeTime(155, 97);
 				Center(m_OS.m_sDate, 360, 247, 33, WHITE, true);
 			}
-			Box(219, 959, 282, 88, 0xDF222F3C, 44);
-			Stroke({254, 1012, 272, 994, 290, 1012}, 5, WHITE);
-			Center("All apps", 388, 1004, 36, WHITE, true);
-			Zone(GRAY_EMWAction.DRAWER, 195, 934, 330, 130);
+			DrawerKey();
 		}
 
-		Grid(home.Page, home.Offset);
-		if (home.Offset > 0 && home.Page > 0)
-			Grid(home.Page - 1, home.Offset - 720);
-		if (home.Offset < 0 && home.Page < home.Layout.Pages() - 1)
-			Grid(home.Page + 1, home.Offset + 720);
-		PageBar(home);
-		for (int j; j < GRAY_MWLayout.DOCK; j++)
-			Slot(j);
+	}
 
+	//------------------------------------------------------------------------------------------------
+	protected void WideHome(GRAY_MWHome home, bool empty)
+	{
+		Box(0, 0, 1560, 720, 0x8D030B10);
+		Box(1224, 78, 194, 626, 0xA408101A, 50);
 		if (home.Moving)
 		{
-			float x = Math.Clamp(home.Finger[0], 83, 637);
-			float y = Math.Clamp(home.Finger[1] - 20, 146, 1310);
-			Dot(x, y, 68, WHITE);
-			Shortcut(home.Moving, x, y);
+			Box(0, 68, 1440, 652, 0x45060C13);
+			Center("Move app", 261, 333, 50, WHITE, true);
+			if (home.Page > 0)
+				Stroke({69, 339, 48, 360, 69, 381}, 6, BLUE);
+			if (home.Page < home.Layout.Pages())
+				Stroke({1421, 339, 1442, 360, 1421, 381}, 6, BLUE);
+			return;
 		}
+
+		float clock = 258;
+		float size = 110;
+		if (empty)
+		{
+			clock = 391;
+			size = 148;
+			Mark(924, 427, 1.3);
+		}
+		else
+			size = Math.Min(size, 385 / Math.Max(1, Width(m_OS.m_sTime)));
+		Place(clock - 360, 0);
+		LargeTime(259, size);
+		Center(m_OS.m_sDate, 360, 371, 36, WHITE, true);
+		Place(clock - 360, -461);
+		DrawerKey();
+		Place();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void DrawerKey()
+	{
+		Box(219, 959, 282, 88, 0xDF222F3C, 44);
+		Stroke({254, 1012, 272, 994, 290, 1012}, 5, WHITE);
+		Center("All apps", 388, 1004, 36, WHITE, true);
+		Zone(GRAY_EMWAction.DRAWER, 195, 934, 330, 130);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -258,17 +336,20 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 			Zone(GRAY_EMWAction.LAUNCH, 17, y - 81, 646, 162, app);
 		}
 		EndList();
+		Column();
 		Header("All apps");
+		if (m_View.Landscape())
+			LauncherInfo();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Recent()
 	{
 		Wallpaper();
-		Box(0, 0, 720, 1560, 0xBA060F18);
+		Box(0, 0, m_View.Width(), m_View.Height(), 0xBA060F18);
 		float shift = BeginList(GRAY_EMWList.RECENT, 210, 240 + m_OS.m_aRecent.Count() * 247);
 		if (m_OS.m_aRecent.IsEmpty())
-			Center("No recent apps", 360, 698, 42, DIM);
+			Center("No recent apps", 360, 525, 42, DIM);
 		foreach (int i, int app : m_OS.m_aRecent)
 		{
 			float y = 367 + i * 247 - shift;
@@ -283,7 +364,18 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 			Zone(GRAY_EMWAction.DISMISS, 548, y - 78, 125, 156, app);
 		}
 		EndList();
+		Column();
 		Header("Recent apps");
+		if (m_View.Landscape())
+			LauncherInfo();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void LauncherInfo()
+	{
+		Mark(360, 330, 1.15);
+		LargeTime(466, 114);
+		Center(m_OS.m_sDate, 360, 564, 36, DIM);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -291,8 +383,14 @@ class GRAY_MWLauncherScreen : GRAY_MWFieldScreen
 	{
 		if (m_OS.m_Apps.Current)
 		{
-			m_OS.m_Apps.Current.OnDraw(this);
+			GRAY_MWApp app = m_OS.m_Apps.Current;
+			m_bLegacy = m_View.Landscape() && !app.SupportsLandscape();
+			if (m_bLegacy)
+				FitPanel(68, 1458, m_View.Left(), m_View.Right(), m_View.Top(), m_View.Bottom());
+			app.DrawApp(this);
 			EndAppList();
+			m_bLegacy = false;
+			Place();
 			return;
 		}
 		if (!m_OS.m_bShade)

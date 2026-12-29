@@ -20,7 +20,7 @@ class GRAY_MWMap
 	static const int CAPACITY = 48;
 	static const int MAX_LEGS = 32;
 	static const vector ORIGIN = "360 785 0";
-	static const int WIDE = 1040;
+	static const int MOUNT_WIDTH = 1040;
 	protected vector m_vOrigin = ORIGIN;
 	int m_iWidth = 720;
 	int m_iHeight = 1560;
@@ -142,7 +142,7 @@ class GRAY_MWMap
 			m_fCos = Math.Cos(angle * Math.DEG2RAD);
 			m_fSin = Math.Sin(angle * Math.DEG2RAD);
 		}
-		return m_vOrigin + Vector(offset[0] * m_fCos - offset[2] * m_fSin, -offset[0] * m_fSin - offset[2] * m_fCos, 0);
+		return Origin() + Vector(offset[0] * m_fCos - offset[2] * m_fSin, -offset[0] * m_fSin - offset[2] * m_fCos, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -157,7 +157,7 @@ class GRAY_MWMap
 	//------------------------------------------------------------------------------------------------
 	vector Ground(vector screen)
 	{
-		vector pos = m_vCenter + Offset(screen - ORIGIN);
+		vector pos = m_vCenter + Offset(screen - Origin());
 		BaseWorld world = GetGame().GetWorld();
 		pos[1] = Math.Max(world.GetSurfaceY(pos[0], pos[2]), world.GetOceanBaseHeight());
 		return pos;
@@ -180,24 +180,51 @@ class GRAY_MWMap
 	//------------------------------------------------------------------------------------------------
 	void Zoom(int step, vector pivot)
 	{
-		vector anchor = m_vCenter + Offset(pivot - ORIGIN);
+		vector anchor = m_vCenter + Offset(pivot - Origin());
 		m_iZoom = Math.ClampInt(m_iZoom + step, 0, 6);
 		m_fMetres = 16.0 / Math.Pow(2, m_iZoom);
 		if (!m_bFollow)
-			Pan(anchor, pivot - ORIGIN);
+			Pan(anchor, pivot - Origin());
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// X points toward the glass's left edge in both grip and cradle assets.
+	void Resize(GRAY_MWViewport view)
+	{
+		m_iWidth = view.Width();
+		m_iHeight = view.Height();
+		m_vOrigin = ORIGIN;
+		if (view.Landscape())
+		{
+			m_iWidth = view.Right();
+			m_vOrigin = "732 380 0";
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	vector Origin()
+	{
+		// Keep the focal point visible beside an open tool sheet.
+		if (m_iWidth > MOUNT_WIDTH && m_eSheet != GRAY_EMWSheet.NONE && m_eSheet != GRAY_EMWSheet.RADIAL)
+			return "390 488 0";
+		return m_vOrigin;
+	}
+
+	// Undo the in-plane hand roll using the actual device axes.
 	// Level it against world up to recover azimuth without euler pitch flips.
 	// Looking away from the device must never turn the compass.
-	bool Orient(IEntity device, float dt)
+	bool Orient(IEntity device, float dt, float roll = 0)
 	{
 		if (!device || device.IsDeleted())
 			return false;
 		vector pose[4];
 		device.GetWorldTransform(pose);
-		return ReadHeading(Vector(pose[0][2], 0, -pose[0][0]), dt);
+		vector left = pose[0];
+		if (roll)
+		{
+			float a = roll * Math.DEG2RAD;
+			left = pose[0] * Math.Cos(a) + pose[1] * Math.Sin(a);
+		}
+		return ReadHeading(Vector(left[2], 0, -left[0]), dt);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -468,7 +495,7 @@ class GRAY_MWMap
 					m_sNotice = "Location off";
 				break;
 			case GRAY_EMWAction.CENTER: Recenter(); break;
-			case GRAY_EMWAction.ZOOM: Zoom(value, ORIGIN); break;
+			case GRAY_EMWAction.ZOOM: Zoom(value, Origin()); break;
 			case GRAY_EMWAction.RANGE: Tool(GRAY_EMWTool.RANGE); break;
 			case GRAY_EMWAction.ROUTE: Tool(GRAY_EMWTool.ROUTE); break;
 			case GRAY_EMWAction.PIN: m_eSheet = GRAY_EMWSheet.PINS; break;
@@ -478,7 +505,7 @@ class GRAY_MWMap
 				break;
 			case GRAY_EMWAction.QUICK:
 				Cancel();
-				Mark(Ground(ORIGIN), 4);
+				Mark(Ground(Origin()), 4);
 				break;
 			case GRAY_EMWAction.MOVE: Tool(GRAY_EMWTool.MOVE); break;
 			case GRAY_EMWAction.REMOVE:
@@ -565,7 +592,7 @@ class GRAY_MWMap
 	// intact while the passive display follows the wearer.
 	void Mirror(GRAY_MWMap source)
 	{
-		m_iWidth = WIDE;
+		m_iWidth = MOUNT_WIDTH;
 		m_iHeight = 720;
 		m_vOrigin = "520 360 0";
 		m_vCenter = source.m_vCenter;

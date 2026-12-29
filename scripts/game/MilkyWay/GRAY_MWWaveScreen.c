@@ -63,6 +63,7 @@ class GRAY_MWWaveScreen : GRAY_MWTeamScreen
 		Mast(360, 403, BLUE);
 		Center(title, 360, 584, 52, WHITE, true, 670);
 		Center(detail, 360, 680, 43, CYAN, true, 650);
+		Column(1, 694, 1458);
 		if (wave.Intent() >= 0)
 		{
 			Center("Switching clears this session's", 360, 837, 37, DIM);
@@ -105,9 +106,9 @@ class GRAY_MWWaveScreen : GRAY_MWTeamScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Radios(GRAY_MWWave wave)
 	{
+		float shift = BeginList(GRAY_EMWList.RADIOS, 702, 735 + 171 * wave.Units.Count());
 		if (wave.Units.IsEmpty())
 			Center("No MPU5 found", 360, 887, 44, WHITE, true);
-		float shift = BeginList(GRAY_EMWList.RADIOS, 702, 735 + 171 * wave.Units.Count());
 		foreach (int i, GRAY_MPU5Component item : wave.Units)
 		{
 			float y = 799 + 171 * i - shift;
@@ -170,6 +171,7 @@ class GRAY_MWWaveScreen : GRAY_MWTeamScreen
 		{
 			FieldValue("Power", "OFF", 557, GOLD);
 			FieldValue("Network", WaveFrequency(wave.Draft), 675, DIM);
+			Column(1, 768, 1358);
 			WaveButton(GRAY_EMWWaveKey.SWITCH, "Disconnect", 153, 1015, 414);
 			return;
 		}
@@ -181,6 +183,7 @@ class GRAY_MWWaveScreen : GRAY_MWTeamScreen
 		if (m_OS.m_Map.m_bLocated)
 			position = GRAY_MWMap.Grid(m_OS.m_Map.m_vFix);
 		FieldValue("GPS", position, 622);
+		Column(1, 683, 1247, 77, 504);
 		Bar(39, 687, 680, 687, 2, LINE);
 		FieldValue("PTT A", wave.Names[1], 743, BLUE);
 		FieldValue("PTT B", wave.Names[2], 838, BLUE);
@@ -189,12 +192,16 @@ class GRAY_MWWaveScreen : GRAY_MWTeamScreen
 		Row(GRAY_EMWAction.WAVE, "Network", 1052, GRAY_EMWWaveKey.NETWORK, GRAY_MPU5Plan.Centre(wave.Draft[0]).ToString() + " MHz");
 		Row(GRAY_EMWAction.WAVE, "Audio channels", 1177, GRAY_EMWWaveKey.AUDIO);
 		if (!wave.Dirty)
+		{
+			Column(1, 1280, 1430, 529, 687);
 			TakButton(GRAY_EMWTakCommand.BFT, "Blue Force Tracker", 45, 1308, 630);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Mesh(GRAY_MWWave wave)
 	{
+		Column(0, 68, 824);
 		Top("Network");
 		array<int> values = wave.Draft;
 		Label("CENTER FREQUENCY", 36, 289, 31, BLUE, true);
@@ -206,13 +213,15 @@ class GRAY_MWWaveScreen : GRAY_MWTeamScreen
 			WaveButton(GRAY_EMWWaveKey.NET + i, GRAY_MPU5Plan.Centre(i + 1).ToString(), 29 + column * 169, 354 + row * 119, 154, values[0] == i + 1);
 		}
 		Label("CHANNEL WIDTH", 36, 655, 31, BLUE, true);
-		Label("TRANSMIT POWER", 36, 904, 31, BLUE, true);
 		for (int i; i < 3; i++)
 		{
 			float x = 30 + 225 * i;
 			WaveButton(GRAY_EMWWaveKey.WIDTH + i, GRAY_MPU5Plan.Bandwidth(i).ToString() + " MHz", x, 712, 210, values[1] == i);
-			WaveButton(GRAY_EMWWaveKey.OUTPUT + i, Watts(i), x, 965, 210, values[2] == i);
 		}
+		Column(1, 842, 1238, 87, 484);
+		Label("TRANSMIT POWER", 36, 904, 31, BLUE, true);
+		for (int i; i < 3; i++)
+			WaveButton(GRAY_EMWWaveKey.OUTPUT + i, Watts(i), 30 + 225 * i, 965, 210, values[2] == i);
 		Bar(37, 1123, 681, 1123, 2, LINE);
 		FieldValue("Current network", WaveFrequency(wave.Radio.Settings()), 1185);
 	}
@@ -245,11 +254,14 @@ class GRAY_MWWaveScreen : GRAY_MWTeamScreen
 	//------------------------------------------------------------------------------------------------
 	protected void AudioChannels(GRAY_MWWave wave)
 	{
+		Column(0, 68, 604, 72, 499);
 		Top("Audio channels");
 		GroupsGrid(wave, 1, 290);
 		Bar(34, 598, 676, 598, 2, LINE);
+		Column(1, 448, 984, 72, 499);
 		GroupsGrid(wave, 2, 670);
 		Bar(34, 976, 676, 976, 2, LINE);
+		Column(0, 996, 1216, 513, 704);
 		Label("EARPIECE", 32, 1043, 32, BLUE, true);
 		Label("Volume", 684, 1043, 32, DIM, false, 1);
 		for (int i; i < 8; i++)
@@ -259,6 +271,7 @@ class GRAY_MWWaveScreen : GRAY_MWTeamScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Footer(GRAY_MWWave wave)
 	{
+		Column(1, 1248, 1458, 510, 704);
 		Box(0, 1248, 720, 210, PANEL);
 		if (wave.Busy())
 		{
@@ -297,12 +310,12 @@ class GRAY_MWWaveScreen : GRAY_MWTeamScreen
 				fixes.Insert(peer);
 		}
 		GRAY_MWMap chart = m_OS.m_Map;
+		float shift = BeginList(GRAY_EMWList.BFT, 692, 707 + 165 * fixes.Count());
 		if (fixes.IsEmpty())
 		{
 			FriendIcon(360, 938, BLUE);
 			Center("No friendly fixes", 360, 1050, 45, WHITE, true);
 		}
-		float shift = BeginList(GRAY_EMWList.BFT, 692, 707 + 165 * fixes.Count());
 		foreach (int i, GRAY_MWContact contact : fixes)
 		{
 			float y = 775 + i * 165 - shift;

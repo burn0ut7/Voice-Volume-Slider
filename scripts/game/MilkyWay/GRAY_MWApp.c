@@ -4,6 +4,7 @@
 class GRAY_MWApp
 {
 	protected GRAY_MWAppHost m_Host;
+	protected int m_iViewport = -1;
 
 	//------------------------------------------------------------------------------------------------
 	void Attach(GRAY_MWAppHost host)
@@ -78,6 +79,34 @@ class GRAY_MWApp
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Existing providers keep their portrait drawing and touch units.
+	// A responsive provider opts into full width with GRAY_MWAdaptiveApp.
+	bool SupportsLandscape()
+	{
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool SupportsGlance()
+	{
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void DrawApp(GRAY_MWCanvas ui)
+	{
+		GRAY_MWViewport view = ui.View();
+		if (m_iViewport != view.Quarter())
+		{
+			m_iViewport = view.Quarter();
+			OnViewportChanged(view);
+		}
+		OnDraw(ui);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void OnViewportChanged(GRAY_MWViewport view) {}
+	void OnGlance(GRAY_MWCanvas ui) {}
 	void OnCreate() {}
 	void OnResume() {}
 	void OnPause() {}
@@ -93,6 +122,33 @@ class GRAY_MWApp
 	{
 		return false;
 	}
+}
+
+//! Override OnDraw for a custom layout, or implement the two panes once.
+//! A provider chooses its split ratio and controls. No extra launcher entry.
+class GRAY_MWAdaptiveApp : GRAY_MWApp
+{
+	override bool SupportsLandscape()
+	{
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float SplitRatio()
+	{
+		return 0.5;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnDraw(GRAY_MWCanvas ui)
+	{
+		GRAY_MWViewport view = ui.View();
+		float split = Math.Clamp(SplitRatio(), 0.1, 0.9);
+		DrawPanes(ui, view.Pane(0, split), view.Pane(1, split));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void DrawPanes(GRAY_MWCanvas ui, GRAY_MWRect first, GRAY_MWRect second) {}
 }
 
 // Keep a canceled keyboard result with the app that requested it, even if
@@ -181,6 +237,19 @@ class GRAY_MWAppHost
 		m_bRequestText = false;
 		app.OnPause();
 		Session.m_bRedraw = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only return a previously opened, explicitly opted-in app. A glance
+	//! never constructs, resumes, or sends input to a stowed app.
+	GRAY_MWApp Glance()
+	{
+		if (!Session || Current || Session.m_eEdit || Session.m_eApp != m_iApp || m_iApp < GRAY_EMWApp.ADDON)
+			return null;
+		GRAY_MWApp app = m_Running.Get(m_iApp);
+		if (app && app.SupportsGlance())
+			return app;
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------

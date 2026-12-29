@@ -3,7 +3,7 @@
 ## Equip and connect
 
 1. Give the same character a [Milky Way](../prefabs/Items/Equipment/Phones/Phone_MilkyWay.et) and an [MPU5](../prefabs/Items/Equipment/Radios/Radio_MPU5.et). Existing loadouts are unchanged. The phone also works alone on the mission faction network.
-2. Equip the phone, hold Inspect, unlock and open **ATAK**. Tap the radio mast on the left edge, or scroll to **Tools → Radio Controls**.
+2. Equip the phone, hold Inspect, unlock and open **ATAK**. Tap the radio mast on the left edge in portrait or on the top bar in landscape. You can also open **Tools → Radio Controls**.
 3. Choose the carried radio under **EUD cable** and confirm **Connect**. EUD means end-user device. The switch toggles the connection. **Refresh** scans the player's inventory again.
 4. Tap the node name to edit it. The status page shows the data link, direct and reachable neighbors, phone grid, both push-to-talk groups and the earpiece setting.
 5. In **Network**, choose a center frequency, bandwidth and output. In **Audio channels**, choose two of the 16 talk groups and a volume from 1 to 8. Selecting the other button's group swaps the two assignments. Tap the group name to edit the label.
@@ -24,15 +24,15 @@ The physical selector can be turned in Inspect using the radio controls. OFF rem
 | Other contacts appear but no map marker | Check the other phone's Location setting, hidden contacts and **Show on map** in Blue Force Tracker. |
 | Voice groups differ while messages work | Voice uses the selected talk groups. Data uses the matching network, regardless of those two choices. |
 
-Tap the blue arrow at the upper right of the map, **Tools → Blue Force Tracker**, or **Blue Force Tracker** on the radio page. The roster gives age, distance, bearing and status. Tap any row for the contact page, direct chat and track controls. See [ATAK](MILKY-WAY-ATAK.md) for sharing, group chat and alerts.
+Tap the blue rectangle with a cross near the top right of the map, **Tools → Blue Force Tracker**, or **Blue Force Tracker** on the radio page. The roster gives age, distance, bearing and status. Tap any row for the contact page, direct chat and track controls. See [ATAK](MILKY-WAY-ATAK.md) for sharing, group chat and alerts.
 
 ## Use the folding carrier
 
-Open ATAK once and stow the unlocked phone. In first person look down toward your chest, or use free look while glancing down. **Settings → Chest mount** cycles through **Look down**, **Freelook** and **Off**. Freelook mode opens the tray with the game's free-look action alone. The setting follows your local profile between servers.
+Open ATAK and stow the unlocked phone to keep the map available. In first person look down toward your chest, or use free look while glancing down. **Settings → Chest mount** cycles through **Look down**, **Freelook** and **Off**. Freelook mode opens the tray with the game's free-look action alone. The setting follows your local profile between servers.
 
-The carrier opens a read-only, landscape view of the same phone. It keeps your hands and game controls free and shows its own orientation, nearby fixes, route guidance, network, unread count and alerts. Raise the phone for touch editing. Locking or closing ATAK prevents the tray from opening. It folds out of the way when using another gadget, aiming down sights, entering a vehicle, opening menus or switching to third person. The carrier is an owner-only first-person visual. It does not add an inventory slot or attach a remote mesh to other players' vests.
+The carrier opens a read-only, landscape view of the same phone. It keeps your hands and game controls free and shows its own orientation, nearby fixes, route guidance, network, unread count and alerts. Compass and compatible apps can supply their own read-only view when stowed in the foreground. Raise the phone for touch editing at your last hand angle. Locking the phone keeps the tray closed. Closing ATAK removes the map until you launch it again. It folds out of the way when using another gadget, aiming down sights, entering a vehicle, opening menus or switching to third person. The carrier is an owner-only first-person visual. It does not add an inventory slot or attach a remote mesh to other players' vests.
 
-Compass and track-up read the world transform of the display in use. The horizontal projection of its left edge gives a heading even when the glass is nearly vertical. A short filter takes the shorter arc through north. Turning the view alone cannot steer the compass. A map drag holds rotation until release. The location switch controls coordinates and position sharing independently of the compass.
+Compass and track-up read the world transform of the display in use. The sensor compensates for the roll in your hand, then measures the horizontal bearing. A quarter turn or a full spin leaves the compass heading stable. A short filter takes the shorter arc through north. Turning the view alone cannot steer the compass. A map drag holds rotation until release. The location switch controls coordinates and position sharing independently of the compass.
 
 ## Simulation boundaries
 
@@ -40,7 +40,7 @@ The server validates the phone, held item, player, radio, revision, values and l
 
 Distances are game tuning. At 10 MHz the three output presets give nominal radii of 650, 1,300 and 2,600 game metres. At 5 MHz those radii multiply by 1.25 and at 20 MHz by 0.8. Data range uses straight-line separation with no terrain solver. The existing Slider hardware and voice systems carry the two native game transceivers. Their internal channel numbers encode the selected network, width and talk group. This implementation does not relay voice through the data graph. It does not use a real radio interface, external TAK server, device credentials or radio keys.
 
-Only the linked player can program the radio through the phone. The network status and channel screens are adaptations for a portrait game display. There is no claim of exact ATAK-MIL or manufacturer firmware behavior. A physical cable, remote vest animation, per-unit plugin configuration, network provisioning and real radio waveforms are outside this implementation.
+Only the linked player can program the radio through the phone. The network and channel screens share settings and any pending edits across both orientations. There is no claim of exact ATAK-MIL or manufacturer firmware behavior. A physical cable, remote vest animation, per-unit plugin configuration, network provisioning and real radio waveforms are outside this implementation.
 
 ## References and open checks
 

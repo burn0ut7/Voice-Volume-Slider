@@ -254,6 +254,41 @@ class GRAY_MWAtlas
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Place names are optional. Keep their entire 246-unit text box clear
+	// of opaque chrome, even when the same map is projected on the tray.
+	protected bool NameFits(GRAY_MWViewport view, GRAY_MWMap chart, vector p)
+	{
+		float x = p[0];
+		float y = p[1];
+		bool guiding = chart.m_bLocated && (chart.m_Destination || chart.m_iLeg >= 0);
+		if (view.Mounted())
+		{
+			if (x < 268 && y < 180 || x < 375 && y > 552)
+				return false;
+			return !guiding || y > 196 || x < 320;
+		}
+
+		if (y < 208)
+			return false;
+		if (chart.m_eSheet == GRAY_EMWSheet.RADIAL)
+			return vector.Distance(p, chart.Origin()) >= 385;
+		if (view.Landscape())
+		{
+			if (chart.m_eSheet != GRAY_EMWSheet.NONE)
+				return y > 356 && x > 184 && x < 620;
+			if (chart.m_eTool == GRAY_EMWTool.ROUTE && chart.m_aDraft.Count() >= 2 && y > 555)
+				return x < 232 || x > 1208;
+			if (x < 276 || x > 1210 || (x > 890 && y > 506) || (x < 416 && y > 570))
+				return false;
+			return !guiding || y > 338 || x < 325 || x > 1137;
+		}
+
+		if (y > 1254 || (x < 248 && y < 815) || (x > 475 && y < 706))
+			return false;
+		return !guiding || y > 338;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Names(GRAY_MWCanvas canvas, GRAY_MWMap chart)
 	{
 		array<vector> occupied = {};
@@ -282,11 +317,8 @@ class GRAY_MWAtlas
 			if (p[0] < 12 || p[0] > chart.m_iWidth - 12 || p[1] < 80 || p[1] > chart.m_iHeight - 80)
 				continue;
 			p[0] = Math.Clamp(p[0], 124, chart.m_iWidth - 124);
-			if (chart.m_iWidth != GRAY_MWMap.WIDE && (p[1] < 208 || p[1] > 1254 || (p[0] < 226 && p[1] < 695)))
+			if (!NameFits(canvas.View(), chart, p))
 				continue;
-			if (chart.m_eSheet == GRAY_EMWSheet.RADIAL && vector.Distance(p, GRAY_MWMap.ORIGIN) < 385)
-				continue;
-
 			bool skip;
 			foreach (vector used : occupied)
 			{

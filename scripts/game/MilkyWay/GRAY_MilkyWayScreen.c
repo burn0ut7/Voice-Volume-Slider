@@ -1,32 +1,26 @@
 class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 {
-	protected float m_fGlassWidth;
-
 	//------------------------------------------------------------------------------------------------
 	void Show(GRAY_MWSession os)
 	{
 		if (!m_Pixels || !m_Glass)
 			return;
 		os.SyncApp();
-		// RTTextureWidget allocates physical pixels, independently of UI scaling.
-		WorkspaceWidget workspace = GetGame().GetWorkspace();
-		float width = workspace.DPIUnscale(720);
-		if (width != m_fGlassWidth)
+		if (!Bind(os.m_Orientation.View) && !os.m_bRedraw && !FeedChanged())
 		{
-			m_fGlassWidth = width;
-			FrameSlot.SetSize(m_Glass, width, workspace.DPIUnscale(1560));
-		}
-		else if (!os.m_bRedraw && !FeedChanged())
+			Pump(m_bVideo || m_bNative);
 			return;
+		}
 		m_OS = os;
 		m_OS.m_bRedraw = false;
 		m_aAreas.Clear();
 		m_OS.m_Scroll.m_eList = GRAY_EMWList.NONE;
+		Place();
 		BeginContent(os.m_Apps.Current);
-		BeginFrame(DisplayColor(INK), 720, 1560);
+		BeginFrame(DisplayColor(INK), m_View.Width(), m_View.Height());
 		if (!m_OS.m_bScreen)
 		{
-			Zone(GRAY_EMWAction.WAKE, 0, 0, 720, 1560);
+			Zone(GRAY_EMWAction.WAKE, 0, 0, m_View.Width(), m_View.Height());
 			EndFrame();
 			return;
 		}
@@ -55,20 +49,29 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 					default: Home();
 				}
 			}
+			Place();
 			Navigation();
 			if (m_OS.m_bShade)
 				Shade();
 		}
 
+		Place();
 		Status();
 		if (m_OS.m_fVolume > 0 && !m_OS.m_bShade)
+		{
+			if (m_View.Landscape())
+				Place(720, -211);
 			Volume();
+			Place();
+		}
 		if (!m_OS.m_Home.Moving && (m_OS.m_bGuide || m_OS.m_bShowControls))
 		{
 			foreach (GRAY_MWTarget area : m_aAreas)
 				Outline(area, false);
 		}
 		GRAY_MWTarget pressed = m_OS.Pressed();
+		if (m_View.Landscape())
+			Place(390, 0);
 		bool showAlerts = m_OS.m_eApp == GRAY_EMWApp.TAK && m_OS.m_Tak.View == GRAY_EMWTakView.ALERTS;
 		if (m_OS.m_fToast > 0 && !m_OS.m_bLocked && !showAlerts)
 		{
@@ -84,14 +87,22 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 			Badge(644, 122, m_OS.m_Tak.Unread);
 			TakZone(GRAY_EMWTakCommand.NOTIFICATION, 22, 77, 676, 137);
 		}
+		Place();
 		if (pressed)
 			Outline(pressed, true);
+		FinishDisplay();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FinishDisplay()
+	{
+		Place();
 		if (m_OS.m_bNight)
-			Box(0, 0, 720, 1560, 0x68360403);
+			Box(0, 0, m_View.Width(), m_View.Height(), 0x68360403);
 		if (m_OS.m_iBrightness < 10)
 		{
 			int alpha = (10 - m_OS.m_iBrightness) * 20;
-			Box(0, 0, 720, 1560, alpha << 24);
+			Box(0, 0, m_View.Width(), m_View.Height(), alpha << 24);
 		}
 		EndFrame();
 	}
@@ -100,12 +111,12 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 	protected void Outline(GRAY_MWTarget area, bool down)
 	{
 		vector low, high;
-		if (!area.Bounds(low, high))
+		if (!area.Pixels(low, high))
 			return;
-		float x = low[0] * 720 + 3;
-		float y = low[1] * 1560 + 3;
-		float w = (high[0] - low[0]) * 720 - 6;
-		float h = (high[1] - low[1]) * 1560 - 6;
+		float x = low[0] + 3;
+		float y = low[1] + 3;
+		float w = (high[0] - low[0]) - 6;
+		float h = (high[1] - low[1]) - 6;
 		array<float> edge = {};
 		m_Pixels.TessellateRoundedRectangle(Vector(x, y, 0), Vector(w, h, 0), Math.Min(17, Math.Min(w, h) / 2), 6, RectangleCorner.All, edge);
 		if (down)
@@ -120,8 +131,13 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Status()
 	{
-		Box(0, 0, 720, 65, 0xAA080E14);
+		float width = m_View.Right();
+		if (m_OS.m_bLocked || m_OS.m_bShade)
+			width = m_View.Width();
+		Box(0, 0, width, 65, 0xAA080E14);
 		Label(m_OS.m_sTime, 57, 36, 32, WHITE, true);
+		if (m_View.Landscape())
+			Place(width - 720, 0);
 		if (m_OS.m_Tak.Unread && !m_OS.m_bLocked)
 			Dot(424, 35, 11, 0xFFEE4252);
 		if (m_OS.m_bGPS)
@@ -140,8 +156,9 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 			float h = 7 + i * 5;
 			Box(622 + i * 9, 48 - h, 6, h, tint);
 		}
+		Place();
 		if (!m_OS.m_bLocked)
-			Zone(GRAY_EMWAction.SHADE, 0, 0, 720, 68);
+			Zone(GRAY_EMWAction.SHADE, 0, 0, m_View.Right(), 68);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -149,32 +166,83 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 	{
 		Wallpaper();
 		float shift = m_OS.m_fSwipe;
+		if (m_View.Landscape())
+		{
+			Box(0, 0, 1560, 720, 0xC503070C);
+			Place(40, 38);
+		}
 		Mark(360, 161 - shift, 1.2);
 		Center("M I L K Y   W A Y", 360, 234 - shift, 30, WHITE, true);
 		LargeTime(392 - shift, 166);
 		Center(m_OS.m_sDate, 360, 516 - shift, 37, WHITE, true);
+		if (m_View.Landscape())
+			Place(750, -958);
 		float y = 1350 - shift;
+		if (m_View.Landscape())
+			Box(287, y - 73, 146, 214, 0xF014202C, 73);
 		Stroke({339, y, 339, y - 18, 346, y - 34, 360, y - 38, 374, y - 34, 381, y - 18, 381, y}, 7, WHITE);
 		Box(328, y - 5, 64, 51, WHITE, 12);
 		Dot(360, y + 18, 7, INK);
 		Bar(360, y + 20, 360, y + 31, 6, INK);
 		Stroke({340, y + 108, 360, y + 89, 380, y + 108}, 5, WHITE);
-		Box(220, 1517, 280, 9, WHITE, 4);
-		Zone(GRAY_EMWAction.UNLOCK, 0, 0, 720, 1560);
-		Zone(GRAY_EMWAction.UNLOCK, 250, 1248, 220, 244);
+		if (m_View.Quarter() == 2)
+			Box(220, 1488, 280, 9, WHITE, 4);
+		else
+			Box(220, 1517, 280, 9, WHITE, 4);
+		Place();
+		Zone(GRAY_EMWAction.UNLOCK, 0, 0, m_View.Width(), m_View.Height());
+		if (m_View.Landscape())
+			Zone(GRAY_EMWAction.UNLOCK, 996, 280, 228, 268, 1);
+		else
+			Zone(GRAY_EMWAction.UNLOCK, 250, 1248, 220, 244, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void NavKey(GRAY_EMWAction action, float x, float y, float w, float h)
+	{
+		Zone(action, x - w * 0.5, y - h * 0.5, w, h);
+		if (action == GRAY_EMWAction.BACK)
+			Stroke({x + 14, y - 21, x - 14, y, x + 14, y + 21}, 6, WHITE);
+		else if (action == GRAY_EMWAction.HOME)
+			Dot(x, y, 21, WHITE, 5);
+		else if (action == GRAY_EMWAction.RECENTS)
+		{
+			for (int i; i < 3; i++)
+				Box(x - 19 + i * 16, y - 20, 6, 40, WHITE, 3);
+		}
+		else
+		{
+			Stroke({x - 21, y - 12, x + 4, y - 22, x + 20, y + 12, x - 5, y + 22}, 4, BLUE, true);
+			Stroke({x - 31, y + 1, x - 26, y + 15, x - 17, y + 23, x - 18, y + 14}, 4, BLUE);
+			Stroke({x + 31, y - 1, x + 26, y - 15, x + 17, y - 23, x + 18, y - 14}, 4, BLUE);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Navigation()
 	{
+		if (m_View.Landscape())
+		{
+			Box(1440, 0, 120, 720, 0xFF080F16);
+			NavKey(GRAY_EMWAction.ROTATE, 1497, 90, 114, 180);
+			NavKey(GRAY_EMWAction.RECENTS, 1497, 270, 114, 180);
+			NavKey(GRAY_EMWAction.HOME, 1497, 450, 114, 180);
+			NavKey(GRAY_EMWAction.BACK, 1497, 630, 114, 180);
+			return;
+		}
 		Box(0, 1458, 720, 102, 0xFF080F16);
-		Stroke({165, 1488, 135, 1509, 165, 1530}, 6, WHITE);
-		Dot(360, 1509, 21, WHITE, 5);
-		for (int i; i < 3; i++)
-			Box(554 + i * 16, 1489, 6, 40, WHITE, 3);
-		Zone(GRAY_EMWAction.BACK, 0, 1458, 255, 102);
-		Zone(GRAY_EMWAction.HOME, 255, 1458, 210, 102);
-		Zone(GRAY_EMWAction.RECENTS, 465, 1458, 255, 102);
+		if (m_View.Quarter() == 2)
+		{
+			NavKey(GRAY_EMWAction.BACK, 90, 1509, 180, 102);
+			NavKey(GRAY_EMWAction.HOME, 270, 1509, 180, 102);
+			NavKey(GRAY_EMWAction.RECENTS, 450, 1509, 180, 102);
+			NavKey(GRAY_EMWAction.ROTATE, 630, 1509, 180, 102);
+			return;
+		}
+		NavKey(GRAY_EMWAction.BACK, 135, 1509, 228, 102);
+		NavKey(GRAY_EMWAction.HOME, 360, 1509, 210, 102);
+		NavKey(GRAY_EMWAction.RECENTS, 535, 1509, 140, 102);
+		NavKey(GRAY_EMWAction.ROTATE, 657, 1509, 104, 102);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -222,11 +290,19 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Shade()
 	{
-		Box(0, 0, 720, 1560, 0x9F060C13);
+		Box(0, 0, m_View.Width(), m_View.Height(), 0x9F060C13);
 		m_aAreas.Clear();
-		Zone(GRAY_EMWAction.SHADE, 0, 0, 720, 1560);
-		Box(0, -63, 720, 956, 0xFF151E28, 48);
-		Zone(GRAY_EMWAction.NONE, 0, 68, 720, 760);
+		Zone(GRAY_EMWAction.SHADE, 0, 0, m_View.Width(), m_View.Height());
+		if (m_View.Landscape())
+		{
+			Box(0, 0, 1560, 595, 0xFF151E28);
+			Zone(GRAY_EMWAction.NONE, 0, 68, 1560, 506);
+			Column(0, 68, 527, 69, 508);
+		}
+		else
+			Box(0, -63, 720, 956, 0xFF151E28, 48);
+		if (!m_View.Landscape())
+			Zone(GRAY_EMWAction.NONE, 0, 68, 720, 760);
 		Label(m_OS.m_sDate, 48, 147, 40, WHITE, true);
 		Dot(619, 148, 22, WHITE, 6);
 		Box(610, 117, 18, 23, PANEL);
@@ -236,10 +312,13 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 		Button(GRAY_EMWAction.NIGHT, "Night light", 373, 248, 305, 0, m_OS.m_bNight);
 		Button(GRAY_EMWAction.SOUND, "Sound", 42, 362, 305, 0, m_OS.m_iVolume > 0);
 		Button(GRAY_EMWAction.LAUNCH, "Settings", 373, 362, 305, GRAY_EMWApp.SETTINGS);
+		Column(1, 435, 878, 85, 507);
 		Slider(GRAY_EMWAction.LIGHT, "Brightness", m_OS.m_iBrightness, 581);
 		Slider(GRAY_EMWAction.LEVEL, "Touch sounds", m_OS.m_iVolume, 750);
 		if (m_OS.m_Tak.Notice && m_OS.m_Tak.Unread)
 		{
+			if (m_View.Landscape())
+				Place(456, -340, 0.91);
 			Box(28, 926, 664, 176, PANEL, 29);
 			ChatIcon(91, 1016, CYAN);
 			Label(m_OS.m_Tak.Notice.Name, 152, 979, 39, WHITE, true, 0, 391);
@@ -247,6 +326,8 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 			Badge(633, 970, m_OS.m_Tak.Unread);
 			TakZone(GRAY_EMWTakCommand.NOTIFICATION, 28, 926, 664, 176);
 		}
+		if (m_View.Landscape())
+			Place(420, -298);
 		Box(262, 840, 196, 9, DIM, 4);
 		Zone(GRAY_EMWAction.SHADE, 211, 809, 298, 82);
 	}
@@ -254,10 +335,16 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Settings()
 	{
-		float shift = BeginList(GRAY_EMWList.SETTINGS, 210, 1962);
+		float shift;
+		if (m_View.Landscape())
+			Column();
+		else
+			shift = BeginList(GRAY_EMWList.SETTINGS, 210, 1962);
 		Slider(GRAY_EMWAction.LIGHT, "Brightness", m_OS.m_iBrightness, 373 - shift);
 		Slider(GRAY_EMWAction.LEVEL, "Touch sounds", m_OS.m_iVolume, 549 - shift);
 		Row(GRAY_EMWAction.NIGHT, "Night light", 687 - shift, 0, "", m_OS.m_bNight);
+		if (m_View.Landscape())
+			shift = BeginList(GRAY_EMWList.SETTINGS, 741, 1962);
 		Row(GRAY_EMWAction.GPS, "Location", 807 - shift, 0, "", m_OS.m_bGPS);
 		string timeout = "Never";
 		if (m_OS.m_iTimeout)
@@ -278,10 +365,12 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 	//------------------------------------------------------------------------------------------------
 	protected void About()
 	{
+		Column(0, 68, 809);
 		Header("About phone");
 		Mark(360, 430, 2.8);
 		Center("Milky Way", 360, 616, 69, WHITE, true);
 		Center("1080 x 2340", 360, 724, 43, DIM);
+		Column(1, 758, 1310);
 		Box(60, 880, 600, 2, LINE);
 		Label("Map source", 60, 968, 40);
 		Label("Game world", 660, 968, 38, BLUE, false, 1);
@@ -292,9 +381,10 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Notes()
 	{
+		Column();
 		float shift = BeginList(GRAY_EMWList.NOTES, 210, 270 + m_OS.m_aNotes.Count() * 120, 1250);
 		if (m_OS.m_aNotes.IsEmpty())
-			Center("No notes", 360, 647, 45, DIM);
+			Center("No notes", 360, m_OS.m_Scroll.m_fTop + 295, 45, DIM);
 		foreach (int i, string text : m_OS.m_aNotes)
 		{
 			float y = 304 + i * 120 - shift;
@@ -303,6 +393,11 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 		}
 		EndList();
 		Header("Notes");
+		if (m_View.Landscape())
+		{
+			AppIcon(GRAY_EMWApp.NOTES, 360, 385);
+			Column(0, 1250, 1458, 486, 687);
+		}
 		Box(0, 1250, 720, 208, INK);
 		if (m_OS.m_aNotes.Count() < GRAY_MWSession.NOTE_LIMIT)
 			Button(GRAY_EMWAction.EDIT_NOTE, "+   New note", 181, 1300, 358, -1, true);
@@ -322,6 +417,7 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 			header = m_OS.m_Apps.TextTitle;
 		if (m_OS.m_eEdit == GRAY_EMWEdit.TAK)
 			header = m_OS.m_Tak.Prompt;
+		Column(0, 68, 859);
 		Header(header);
 		Box(34, 254, 652, 389, PANEL, 24);
 		string text = m_OS.m_sDraft + "|";
@@ -351,6 +447,7 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 		if (m_OS.m_eEdit == GRAY_EMWEdit.TAK)
 			save = "Done";
 		Button(GRAY_EMWAction.SAVE, save, 474, 741, 207, 0, true);
+		Column(1, 862, 1458);
 		Box(0, 862, 720, 596, PANEL);
 		int key;
 		for (int r; r < 4; r++)
@@ -379,9 +476,14 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Compass()
 	{
-		Header("Compass");
+		Column();
+		if (m_View.Mounted())
+			Center("Compass", 360, 184, 48, DIM, true);
+		else
+			Header("Compass");
 		GRAY_MWMap chart = m_OS.m_Map;
 		Center(GRAY_MWMap.Degrees(chart.m_fHeading), 360, 354, 100, WHITE);
+		Column(1, 426, 1080);
 		Dot(360, 761, 297, PANEL);
 		array<string> cardinal = {"N", "E", "S", "W"};
 		for (int i; i < 72; i++)
@@ -411,6 +513,7 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 		Fill({bx, by, 360 - dx * 145, 761 - dy * 145, ax, ay}, DIM);
 		Dot(360, 761, 22, WHITE);
 		Dot(360, 761, 12, INK);
+		Column(0, 1090, 1450, 366, 699);
 		if (chart.m_bLocated)
 		{
 			Center(GRAY_MWMap.Grid(chart.m_vFix), 360, 1178, 55, CYAN, true);
@@ -419,8 +522,10 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 		else
 		{
 			Center("Location off", 360, 1134, 38, DIM);
-			Button(GRAY_EMWAction.GPS, "Enable location", 150, 1191, 420, 0, true);
+			if (!m_View.Mounted())
+				Button(GRAY_EMWAction.GPS, "Enable location", 150, 1191, 420, 0, true);
 		}
-		Button(GRAY_EMWAction.LAUNCH, "Open ATAK", 210, 1336, 300, GRAY_EMWApp.TAK);
+		if (!m_View.Mounted())
+			Button(GRAY_EMWAction.LAUNCH, "Open ATAK", 210, 1336, 300, GRAY_EMWApp.TAK);
 	}
 }

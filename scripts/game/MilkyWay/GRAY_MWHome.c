@@ -251,6 +251,7 @@ class GRAY_MWHome
 	GRAY_MWLayout Layout;
 	int Page;
 	int Moving;
+	bool Wide;
 	int From;
 	int Target = -1;
 	vector Finger;
@@ -270,9 +271,16 @@ class GRAY_MWHome
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static vector CenterOf(int slot)
+	static vector CenterOf(int slot, bool landscape = false)
 	{
 		int col = slot % 4;
+		if (landscape)
+		{
+			if (slot < GRAY_MWLayout.DOCK)
+				return Vector(1321, 127 + col * 158, 0);
+			int line = ((slot - GRAY_MWLayout.DOCK) % GRAY_MWLayout.PAGE) / 4;
+			return Vector(556 + col * 180, 159 + line * 188, 0);
+		}
 		float y = 1230;
 		if (slot >= GRAY_MWLayout.DOCK)
 		{
@@ -286,6 +294,18 @@ class GRAY_MWHome
 	//------------------------------------------------------------------------------------------------
 	int Over(vector pos)
 	{
+		if (Wide)
+		{
+			if (pos[1] < 68 || pos[1] >= 704)
+				return -1;
+			if (pos[0] >= 1214 && pos[0] < 1440)
+				return Math.ClampInt(Math.Floor((pos[1] - 68) / 158), 0, 3);
+			if (pos[0] < 466 || pos[0] >= 1186 || pos[1] >= 636)
+				return -1;
+			int column = Math.Floor((pos[0] - 466) / 180);
+			int line = Math.Floor((pos[1] - 68) / 188);
+			return GRAY_MWLayout.DOCK + Page * GRAY_MWLayout.PAGE + line * 4 + column;
+		}
 		if (pos[0] < 0 || pos[0] > 720)
 			return -1;
 		int col = Math.ClampInt(Math.Floor((pos[0] - 29) / 166), 0, 3);
@@ -319,7 +339,10 @@ class GRAY_MWHome
 	//------------------------------------------------------------------------------------------------
 	void Move(vector pos)
 	{
-		Finger = Vector(Math.Clamp(pos[0], 0, 720), Math.Clamp(pos[1], 0, 1560), 0);
+		if (Wide)
+			Finger = Vector(Math.Clamp(pos[0], 0, 1560), Math.Clamp(pos[1], 0, 720), 0);
+		else
+			Finger = Vector(Math.Clamp(pos[0], 0, 720), Math.Clamp(pos[1], 0, 1560), 0);
 		if (!m_bPlaced && vector.DistanceSq(Finger, m_vGrab) <= 1225)
 		{
 			Target = -1;
@@ -328,7 +351,14 @@ class GRAY_MWHome
 		m_bPlaced = true;
 		Target = Over(Finger);
 		int side;
-		if (Finger[1] >= 240 && Finger[1] <= 1020)
+		if (Wide)
+		{
+			if (Finger[0] <= 90)
+				side = -1;
+			else if (Finger[0] >= 1440)
+				side = 1;
+		}
+		else if (Finger[1] >= 240 && Finger[1] <= 1020)
 		{
 			if (Finger[0] <= 46)
 				side = -1;

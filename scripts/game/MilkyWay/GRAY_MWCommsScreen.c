@@ -30,8 +30,11 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 				empty = "No matching contacts";
 			else if (!m_Talk.Self)
 				empty = m_Talk.Status;
-			Center(empty, 360, 897, 40, DIM);
-			TakButton(GRAY_EMWTakCommand.PROFILE, "My profile", 188, 988, 344);
+			float messageY = 897;
+			if (m_View.Landscape())
+				messageY = top + prefix + 70;
+			Center(empty, 360, messageY, 40, DIM);
+			TakButton(GRAY_EMWTakCommand.PROFILE, "My profile", 188, messageY + 91, 344);
 		}
 		EndList();
 		Box(0, 210, 720, 139, INK);
@@ -48,6 +51,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 		if (find.IsEmpty())
 			find = "Search";
 		TakButton(GRAY_EMWTakCommand.SEARCH, find, 498, 232, 199, !m_Talk.Filter.IsEmpty());
+		Column(0, 1318, 1458, 522, 680);
 		Box(0, 1318, 720, 140, PANEL);
 		TakButton(GRAY_EMWTakCommand.UNREAD, "Unread", 23, 1343, 200, m_Talk.UnreadOnly);
 		TakButton(GRAY_EMWTakCommand.VIEWPORT, "On map", 245, 1343, 205, m_Talk.OnMap);
@@ -92,6 +96,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 		TakButton(GRAY_EMWTakCommand.CONTACTS, "+  Contacts", 411, 233, 280);
 		if (summaries.IsEmpty())
 		{
+			Column(1, 422, 1092);
 			ChatIcon(360, 618, DIM);
 			Center("No messages", 360, 715, 44, DIM);
 			TakButton(GRAY_EMWTakCommand.CONTACTS, "New message", 162, 803, 396, true);
@@ -101,6 +106,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 	//------------------------------------------------------------------------------------------------
 	protected void Profile()
 	{
+		Column(0, 68, 797);
 		Top("My profile");
 		Dot(75, 307, 24, GRAY_MWTak.TeamTint(m_Talk.Team));
 		Label(m_OS.m_sName, 130, 307, 44, WHITE, true, 0, 336);
@@ -108,6 +114,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 		Row(GRAY_EMWAction.CALLSIGN, "Callsign", 463, 0, m_OS.m_sName);
 		Row(GRAY_EMWAction.TAK, "Team", 590, GRAY_EMWTakCommand.TEAM, GRAY_MWTak.TeamName(m_Talk.Team));
 		Row(GRAY_EMWAction.TAK, "Role", 717, GRAY_EMWTakCommand.ROLE, GRAY_MWTak.RoleName(m_Talk.Role));
+		Column(1, 767, 1458);
 		Row(GRAY_EMWAction.TAK, "TAK network", 844, GRAY_EMWTakCommand.CONNECT, "", m_Talk.Enabled);
 		Row(GRAY_EMWAction.GPS, "Location", 971, 0, "", m_OS.m_bGPS);
 		Row(GRAY_EMWAction.LAYER, "Blue Force Tracking", 1098, GRAY_MWMap.L_TRACKS, "", m_OS.m_Map.Visible(GRAY_MWMap.L_TRACKS));
@@ -119,6 +126,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 	//------------------------------------------------------------------------------------------------
 	protected void ContactDetails()
 	{
+		Column(0, 68, 897);
 		Top("Contact");
 		GRAY_MWContact peer = m_Talk.Peers.Get(m_Talk.Selected);
 		if (!peer)
@@ -146,6 +154,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 			when = "Offline";
 		int seconds = (now - peer.Seen) / 1000;
 		Center(when + "    " + seconds.ToString() + " s ago", 360, 850, 35, GOLD);
+		Column(1, 856, 1450);
 		Row(GRAY_EMWAction.TAK, "Favorite", 991, GRAY_EMWTakCommand.FAVORITE, "", peer.Star);
 		Row(GRAY_EMWAction.TAK, "Hidden", 1118, GRAY_EMWTakCommand.FILTER, "", peer.Hidden);
 		string mark = "Track";
@@ -165,6 +174,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 		int team = GRAY_MWTak.TEAM - m_Talk.Team;
 		int role = GRAY_MWTak.ROLE - m_Talk.Role;
 		Channel(m_Talk.Title(team), team, 639);
+		Column(1, 678, 1248);
 		if (m_Talk.Role)
 			Channel(m_Talk.Title(role), role, 788);
 		else
@@ -190,6 +200,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 			Center("No groups", 360, 652, 45, DIM);
 		EndList();
 		Top("Groups");
+		Column(0, 1300, 1458, 459, 636);
 		Box(0, 1300, 720, 158, INK);
 		TakButton(GRAY_EMWTakCommand.CREATE, "+   New group", 143, 1335, 434, true);
 	}
@@ -216,6 +227,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 			parent = m_Talk.Title(m_Talk.Parent);
 		Row(GRAY_EMWAction.TAK, "Parent", 416, GRAY_EMWTakCommand.PARENT, parent);
 		Label("MEMBERS    " + m_Talk.Members.Count(), 46, 521, 32, DIM, true);
+		Column(0, 1294, 1458, 514, 689);
 		Box(0, 1294, 720, 164, INK);
 		if (m_Talk.EditRoom)
 			TakButton(GRAY_EMWTakCommand.DELETE_GROUP, "Delete", 36, 1330, 284, false, RED);
@@ -265,6 +277,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 	//------------------------------------------------------------------------------------------------
 	protected void PackageDetails()
 	{
+		Column(0, 68, 916);
 		Top("Map item");
 		GRAY_MWMessage msg = m_Talk.Package;
 		if (!msg || msg.Data.Count() < 3)
@@ -285,6 +298,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 			int n = (msg.Data.Count() - 1) / 2;
 			Center(n.ToString() + " route points", 360, 861, 36, DIM);
 		}
+		Column(1, 879, 1486);
 		TakButton(GRAY_EMWTakCommand.LOCATE, "Pan to", 54, 1115, 612);
 		TakButton(GRAY_EMWTakCommand.ADD_POINT, "Add to map", 54, 1260, 612, true);
 	}
@@ -302,9 +316,11 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 			command = GRAY_EMWTakCommand.REPLACE;
 		}
 		Top("Confirm");
+		Column(0, 438, 811, 270, 609);
 		Center(title, 360, 612, 48, WHITE, true, 637);
 		if (!route)
 			Center(m_Talk.GroupName, 360, 709, 41, DIM, false, 584);
+		Column(1, 730, 1128);
 		TakButton(GRAY_EMWTakCommand.BACK, "Cancel", 46, 895, 300);
 		TakButton(command, yes, 371, 895, 301, false, RED);
 	}
@@ -426,6 +442,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 		}
 		EndList();
 		Top(m_Talk.Title(room), room > 0);
+		Column(0, bottom, 1458, 260, 680);
 		Box(0, bottom, 720, 1458 - bottom, PANEL);
 		if (m_Talk.Share != -1)
 		{
@@ -476,6 +493,7 @@ class GRAY_MWCommsScreen : GRAY_MWWaveScreen
 	protected void Communications()
 	{
 		m_Talk = m_OS.m_Tak;
+		Column();
 		switch (m_Talk.View)
 		{
 			case GRAY_EMWTakView.CONTACTS: Contacts(); break;

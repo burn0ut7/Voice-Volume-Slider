@@ -1,10 +1,17 @@
-//! Landscape ATAK glance. The map uses an independent projection and the
+//! Read-only chest view. The map uses an independent projection and the
 //! same live marks, trails, fix and layers as the handheld. No touch capture.
-class GRAY_MWGlance : GRAY_MWChart
+class GRAY_MWGlance : GRAY_MilkyWayScreen
 {
 	protected ref GRAY_MWMap m_Plot = new GRAY_MWMap();
 	protected float m_fRefresh;
 	protected float m_fWidth;
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_MWGlance()
+	{
+		// This case has native landscape UVs. Leave the hand angle alone.
+		m_View = new GRAY_MWViewport(1, true);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	override protected void MapContact(float x, float y, float halfWidth, float up, int index)
@@ -21,7 +28,7 @@ class GRAY_MWGlance : GRAY_MWChart
 		GRAY_MWMap chart = session.m_Map;
 		m_fRefresh -= dt;
 		bool changed = chart.Orient(tray, dt);
-		if (!changed && m_fRefresh > 0 && !session.m_bRedraw)
+		if (!changed && m_fRefresh > 0 && !session.m_bRedraw && !FeedChanged())
 			return;
 		if (m_fRefresh <= 0)
 		{
@@ -36,10 +43,25 @@ class GRAY_MWGlance : GRAY_MWChart
 			m_fWidth = width;
 			FrameSlot.SetSize(m_Glass, width, workspace.DPIUnscale(720));
 		}
-		m_Plot.Mirror(chart);
 		session.m_bRedraw = false;
 		m_aAreas.Clear();
-		BeginFrame(DisplayColor(INK), 1560, 720);
+		GRAY_MWApp app = session.m_Apps.Glance();
+		Place();
+		BeginContent(app);
+		BeginFrame(DisplayColor(INK), m_View.Width(), m_View.Height());
+		if (app)
+			app.OnGlance(this);
+		else if (session.m_eApp == GRAY_EMWApp.COMPASS)
+			Compass();
+		else if (session.m_Tak.Started)
+			MapGlance(chart);
+		FinishDisplay();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void MapGlance(GRAY_MWMap chart)
+	{
+		m_Plot.Mirror(chart);
 		if (!m_Atlas)
 			m_Atlas = new GRAY_MWAtlas();
 		m_Atlas.Paint(this, m_Plot);
@@ -51,14 +73,6 @@ class GRAY_MWGlance : GRAY_MWChart
 		ScaleBar();
 		Route();
 		Summary();
-		if (session.m_bNight)
-			Box(0, 0, 1560, 720, 0x68360403);
-		if (session.m_iBrightness < 10)
-		{
-			int alpha = (10 - session.m_iBrightness) * 20;
-			Box(0, 0, 1560, 720, alpha << 24);
-		}
-		EndFrame();
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-//! Portrait adaptation of the ATAK tool row, map overlays and self marker.
+//! Shared ATAK tool row, map overlays and self marker.
 class GRAY_MWChart : GRAY_MWCanvas
 {
 	protected ref GRAY_MWAtlas m_Atlas;
@@ -59,20 +59,34 @@ class GRAY_MWChart : GRAY_MWCanvas
 	{
 		if (!chart.m_bToolbar)
 			return;
-		Box(0, 64, 720, 103, 0xE5091118);
+		bool full = m_View.Landscape() && chart.m_eSheet == GRAY_EMWSheet.NONE;
+		float width = 720;
+		if (full)
+			width = m_View.Right();
+		else if (m_View.Landscape())
+			width = 748;
+		Box(0, 64, width, 103, 0xE5091118);
 		array<int> icons = {GRAY_EMWAction.TOOLS, GRAY_EMWAction.RANGE, GRAY_EMWAction.QUICK, GRAY_EMWAction.PIN, GRAY_EMWAction.ROUTE, GRAY_EMWAction.LAYERS, GRAY_EMWAction.OBJECTS};
 		foreach (int i, int action : icons)
 		{
 			float x = 52 + 102.6 * i;
+			float hit = 102;
+			if (m_View.Landscape())
+			{
+				hit = 98;
+				x = 108 + hit * i;
+			}
 			if ((i == 0 && chart.m_eSheet == GRAY_EMWSheet.TOOLS) || (i == 3 && chart.m_eSheet == GRAY_EMWSheet.PINS)
 				|| (i == 5 && chart.m_eSheet == GRAY_EMWSheet.LAYERS) || (i == 6 && chart.m_eSheet == GRAY_EMWSheet.OBJECTS))
 				Box(x - 34, 156, 68, 6, CYAN, 3);
 			ToolIcon(i, x, 115);
-			Zone(action, x - 51, 68, 102, 99);
+			Zone(action, x - hit * 0.5, 68, hit, 99);
 		}
 
 		if (chart.m_eSheet != GRAY_EMWSheet.NONE)
 			return;
+		if (full)
+			Place(60, 0);
 		Box(14, 188, 104, 113, 0xBD071216, 36);
 		Center("N", 66, 210, 24, WHITE, true);
 		Dot(66, 254, 33, DIM, 3);
@@ -84,6 +98,8 @@ class GRAY_MWChart : GRAY_MWCanvas
 		Box(14, 315, 104, 101, 0xBD071216, 36);
 		Crosshair(66, 365, 37, tint);
 		Zone(GRAY_EMWAction.CENTER, 0, 308, 130, 116);
+		if (full)
+			Place(1296, -189);
 		Box(16, 447, 100, 213, 0xBD071216, 48);
 		Bar(42, 501, 90, 501, 6, WHITE);
 		Bar(66, 477, 66, 525, 6, WHITE);
@@ -92,10 +108,19 @@ class GRAY_MWChart : GRAY_MWCanvas
 		Zone(GRAY_EMWAction.ZOOM, 0, 432, 130, 121, 1);
 		Zone(GRAY_EMWAction.ZOOM, 0, 553, 130, 121, -1);
 
-		Box(602, 315, 104, 233, 0xD0091118, 35);
+		if (!full)
+		{
+			Box(602, 315, 104, 233, 0xD0091118, 35);
+			Bar(622, 430, 685, 430, 2, LINE);
+		}
+		else
+		{
+			Place();
+			Bar(847, 83, 847, 147, 3, LINE);
+			Place(902 - 654, 115 - 371);
+		}
 		PeopleIcon(654, 371, WHITE);
-		Bar(622, 430, 685, 430, 2, LINE);
-		ChatIcon(654, 490, WHITE);
+
 		int tintNet = GOLD;
 		if (m_OS.m_Tak.Self)
 			tintNet = 0xFF6FE09A;
@@ -103,9 +128,15 @@ class GRAY_MWChart : GRAY_MWCanvas
 			tintNet = DIM;
 		Dot(687, 404, 11, tintNet);
 		Badge(683, 329, m_OS.m_Tak.Unread);
-		Zone(GRAY_EMWAction.TAK, 590, 310, 130, 120, GRAY_EMWTakCommand.CONTACTS);
-		Zone(GRAY_EMWAction.TAK, 590, 430, 130, 124, GRAY_EMWTakCommand.CHATS);
-		Box(14, 686, 104, 105, 0xD0091118, 35);
+		MapKey(371, 310, 120, GRAY_EMWTakCommand.CONTACTS);
+		if (full)
+			Place(1016 - 654, 115 - 490);
+		ChatIcon(654, 490, WHITE);
+		MapKey(490, 430, 124, GRAY_EMWTakCommand.CHATS);
+		if (full)
+			Place(1130 - 66, 115 - 739);
+		else
+			Box(14, 686, 104, 105, 0xD0091118, 35);
 		int radioTint = WHITE;
 		if (m_OS.m_Tak.Wave.Network)
 		{
@@ -114,18 +145,39 @@ class GRAY_MWChart : GRAY_MWCanvas
 				radioTint = 0xFF6FE09A;
 		}
 		Mast(66, 739, radioTint);
-		Zone(GRAY_EMWAction.TAK, 0, 681, 130, 119, GRAY_EMWTakCommand.RADIO);
-		Box(602, 188, 104, 109, 0xD0091118, 35);
+		if (full)
+		{
+			Zone(GRAY_EMWAction.TAK, 12, 692, 108, 99, GRAY_EMWTakCommand.RADIO);
+			Place(1244 - 654, 115 - 242);
+		}
+		else
+		{
+			Zone(GRAY_EMWAction.TAK, 0, 681, 130, 119, GRAY_EMWTakCommand.RADIO);
+			Box(602, 188, 104, 109, 0xD0091118, 35);
+		}
 		FriendIcon(654, 242, BLUE);
-		Zone(GRAY_EMWAction.TAK, 590, 178, 130, 126, GRAY_EMWTakCommand.BFT);
+		MapKey(242, 178, 126, GRAY_EMWTakCommand.BFT);
 		int alerts = m_OS.m_Tak.Alerts();
 		if (alerts)
 		{
-			Box(602, 570, 104, 107, 0xE01D0B0C, 32);
+			if (full)
+				Place(1358 - 654, 115 - 625);
+			else
+				Box(602, 570, 104, 107, 0xE01D0B0C, 32);
 			AlertIcon(654, 625, RED);
 			Badge(686, 581, alerts);
-			Zone(GRAY_EMWAction.TAK, 590, 561, 130, 126, GRAY_EMWTakCommand.ALERTS);
+			MapKey(625, 561, 126, GRAY_EMWTakCommand.ALERTS);
 		}
+		Place();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void MapKey(float centerY, float top, float height, int command)
+	{
+		if (m_View.Landscape())
+			Zone(GRAY_EMWAction.TAK, 600, centerY - 47, 108, 99, command);
+		else
+			Zone(GRAY_EMWAction.TAK, 590, top, 130, height, command);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -227,8 +279,8 @@ class GRAY_MWChart : GRAY_MWCanvas
 	{
 		float left = Math.Max(0, x - halfWidth);
 		float top = Math.Max(68, y - up);
-		float right = Math.Min(720, x + halfWidth);
-		float end = Math.Min(1458, y + 44);
+		float right = Math.Min(m_View.Right(), x + halfWidth);
+		float end = Math.Min(m_View.Bottom(), y + 44);
 		if (right - left > 16 && end - top > 16)
 			Zone(GRAY_EMWAction.MAP, left, top, right - left, end - top, index);
 	}
@@ -303,7 +355,10 @@ class GRAY_MWChart : GRAY_MWCanvas
 				MapContact(own[0], own[1], 41, 39, -1);
 		}
 		if (!chart.m_bFollow && chart.m_eSheet == GRAY_EMWSheet.NONE)
-			Crosshair(360, 785, 22, 0xDBFFFFFF);
+		{
+			vector aim = chart.Origin();
+			Crosshair(aim[0], aim[1], 22, 0xDBFFFFFF);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -317,9 +372,13 @@ class GRAY_MWChart : GRAY_MWCanvas
 		else if (meters >= unit * 2)
 			step = unit * 2;
 		float base = 43 + step / chart.m_fMetres;
+		if (m_View.Landscape())
+			Place(48, -744);
 		Box(22, 1342, 218, 98, 0xC5091418, 12);
 		Stroke({43, 1362, 43, 1380, base, 1380, base, 1362}, 4, WHITE);
 		Label(GRAY_MWMap.Distance(step), 43, 1408, 31, WHITE, true);
+		if (m_View.Landscape())
+			Place(704, -752);
 		Box(318, 1284, 402, 174, 0xF4091219, 10);
 		Label(m_OS.m_sName, 341, 1316, 37, CYAN, true, 0, 345);
 		if (chart.m_bLocated)
@@ -332,6 +391,7 @@ class GRAY_MWChart : GRAY_MWCanvas
 		else
 			Label("Location off", 341, 1387, 38, DIM);
 		Zone(GRAY_EMWAction.SELF, 318, 1284, 402, 174);
+		Place();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -355,6 +415,8 @@ class GRAY_MWChart : GRAY_MWCanvas
 		vector a = chart.Project(chart.m_vFix);
 		vector b = chart.Project(end);
 		Stroke({a[0], a[1], b[0], b[1]}, 7, CYAN, false, 1);
+		if (m_View.Landscape())
+			Place(305, 0);
 		Box(150, 184, 552, 125, 0xEA0B161E, 16);
 		Arrow(204, 246, course - chart.Rotation(), 34, CYAN);
 		Label(label, 255, 217, 36, WHITE, true, 0, 317);
@@ -362,12 +424,15 @@ class GRAY_MWChart : GRAY_MWCanvas
 		Bar(619, 226, 659, 266, 5, WHITE);
 		Bar(659, 226, 619, 266, 5, WHITE);
 		Zone(GRAY_EMWAction.STOP, 581, 184, 127, 125);
+		Place();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Draft(GRAY_MWMap chart)
 	{
-		Box(0, 65, 720, 125, 0xF709141D);
+		Box(0, 65, m_View.Right(), 125, 0xF709141D);
+		if (m_View.Landscape())
+			Place(28, 0);
 		string title = "Move point";
 		if (chart.m_eTool == GRAY_EMWTool.PIN)
 			title = "Drop point";
@@ -380,11 +445,15 @@ class GRAY_MWChart : GRAY_MWCanvas
 		if (chart.m_eTool == GRAY_EMWTool.ROUTE)
 			title = string.Format("Route   %1", chart.m_aDraft.Count());
 		Label(title, 35, 127, 40, WHITE, true, 0, 352);
+		if (m_View.Landscape())
+			Place(707, 0);
 		if (!chart.m_aDraft.IsEmpty())
 			Button(GRAY_EMWAction.UNDO, "Undo", 374, 83, 141);
 		Button(GRAY_EMWAction.CANCEL, "Cancel", 530, 83, 172);
 		if (chart.m_eTool == GRAY_EMWTool.ROUTE && chart.m_aDraft.Count() >= 2)
 		{
+			if (m_View.Landscape())
+				Place(360, -738);
 			Box(0, 1320, 720, 138, PANEL);
 			Label(GRAY_MWMap.Distance(GRAY_MWMap.Length(chart.m_aDraft)), 50, 1389, 39, GOLD);
 			Button(GRAY_EMWAction.FINISH, "Save route", 365, 1345, 319, 0, true);
@@ -398,7 +467,7 @@ class GRAY_MWChart : GRAY_MWCanvas
 		if (!m_Atlas)
 			m_Atlas = new GRAY_MWAtlas();
 		m_Atlas.Paint(this, chart);
-		Zone(GRAY_EMWAction.MAP, 0, 68, 720, 1390);
+		Zone(GRAY_EMWAction.MAP, 0, 68, m_View.Right(), m_View.Bottom() - 68);
 		Objects(chart);
 		if (chart.m_eTool == GRAY_EMWTool.PAN && chart.m_eSheet == GRAY_EMWSheet.NONE)
 			Guidance(chart);

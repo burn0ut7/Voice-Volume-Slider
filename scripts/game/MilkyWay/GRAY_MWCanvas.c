@@ -1,5 +1,5 @@
 //! Painter shared by the handset and ATAK. Each frame has one visual and touch order.
-class GRAY_MWCanvas : GRAY_RadioSurface
+class GRAY_MWCanvas : GRAY_MWGlass
 {
 	static const int WHITE = 0xFFF3F6F7;
 	static const int DIM = 0xFFB3C3CE;
@@ -13,6 +13,9 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	static const int CYAN = 0xFF70F1EC;
 
 	protected GRAY_MWSession m_OS;
+	protected vector m_vOffset;
+	protected float m_fScale = 1;
+	protected bool m_bLegacy;
 	protected bool m_bList;
 	protected ref array<ref GRAY_MWTarget> m_aAreas = {};
 	protected ref SharedItemRef m_Wallpaper;
@@ -29,6 +32,10 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	protected int m_iFeedIndex;
 	protected bool m_bNative;
 	protected bool m_bAppList;
+	protected vector m_vBeforeList;
+	protected float m_fBeforeList;
+	protected float m_fListWidth;
+	protected bool m_bColumnList;
 	protected ref map<int, ref SharedItemRef> m_Icons = new map<int, ref SharedItemRef>();
 
 	// The glass is an emissive render target. Compensate for its steep response in
@@ -81,19 +88,61 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Safe app area, display size and mounting state for this draw.
+	GRAY_MWViewport View()
+	{
+		return m_View;
+	}
+
+	// Internal panels use their own units. Drawing, native surfaces, focus,
+	// scrolling and callback coordinates all share this exact transform.
+	protected void Place(float x = 0, float y = 0, float scale = 1)
+	{
+		m_vOffset = Vector(x, y, 0);
+		m_fScale = scale;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FitPanel(float top, float bottom, float left, float right, float start, float end)
+	{
+		float scale = Math.Min((right - left) / 720, (end - start) / (bottom - top));
+		Place((right + left - 720 * scale) * 0.5, (end + start - (top + bottom) * scale) * 0.5, scale);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected array<float> Transform(array<float> points)
+	{
+		if (m_fScale == 1 && m_vOffset == vector.Zero)
+			return points;
+		array<float> moved = {};
+		moved.Resize(points.Count());
+		for (int i; i + 1 < points.Count(); i += 2)
+		{
+			moved[i] = m_vOffset[0] + points[i] * m_fScale;
+			moved[i + 1] = m_vOffset[1] + points[i + 1] * m_fScale;
+		}
+		return moved;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Zone(GRAY_EMWAction action, float x, float y, float w, float h, int value = 0)
 	{
+		if (m_View.Mounted())
+			return;
 		if (m_bList)
 		{
 			float end = Math.Min(m_OS.m_Scroll.m_fBottom, y + h);
 			y = Math.Max(m_OS.m_Scroll.m_fTop, y);
 			h = end - y;
 			if (m_OS.m_Scroll.m_fLimit)
-				w = Math.Min(674 - x, w);
+				w = Math.Min(m_fListWidth - 46 - x, w);
 			if (h < 8 || w <= 0)
 				return;
 		}
-		GRAY_MWTarget target = new GRAY_MWTarget(action, x, y, w, h, value);
+		GRAY_MWTarget target = new GRAY_MWTarget(action, x * m_fScale + m_vOffset[0], y * m_fScale + m_vOffset[1], w * m_fScale, h * m_fScale, value);
+		target.m_View = m_View;
+		target.m_vOffset = m_vOffset;
+		target.m_fScale = m_fScale;
 		target.m_bRow = m_bList && m_OS.m_Scroll.m_fLimit > 0;
 		m_aAreas.Insert(target);
 	}
@@ -115,7 +164,7 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	//------------------------------------------------------------------------------------------------
 	GRAY_MWTarget Hit(vector pos)
 	{
-		if (pos[0] < 0 || pos[0] >= 720 || pos[1] < 0 || pos[1] >= 1560)
+		if (pos[0] < 0 || pos[0] >= m_View.Width() || pos[1] < 0 || pos[1] >= m_View.Height())
 			return null;
 
 		for (int i = m_aAreas.Count() - 1; i >= 0; i--)
@@ -129,7 +178,7 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	//------------------------------------------------------------------------------------------------
 	bool MoveFocus(vector uv, vector direction, out vector next)
 	{
-		vector current = Vector(uv[0] * 720, uv[1] * 1560, 0);
+		vector current = m_View.Screen(uv);
 		GRAY_MWTarget focus = Hit(current);
 		float best = float.MAX;
 		foreach (GRAY_MWTarget area : m_aAreas)
@@ -138,7 +187,7 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 			if (area == focus || area.m_eAction == GRAY_EMWAction.SCROLL || !area.Bounds(low, high))
 				continue;
 			vector mid = (low + high) * 0.5;
-			vector pos = Vector(mid[0] * 720, mid[1] * 1560, 0);
+			vector pos = m_View.Screen(mid);
 			vector d = pos - current;
 			float forward = vector.Dot(direction, d);
 			if (forward < 9 || Hit(pos) != area)
@@ -156,12 +205,36 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected float BeginList(GRAY_EMWList page, float top, float end, float bottom = 1458)
+	// On a wide display the primary controls stay put while a list scrolls
+	// alongside. In portrait they remain above and below the same rows.
+	protected void Column(int side = 0, float top = 68, float bottom = 744, float start = 72, float end = 704)
 	{
+		if (!m_View.Landscape())
+			return;
+		float x = 60 + 698 * side;
+		FitPanel(top, bottom, x, x + 678, start, end);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float BeginList(GRAY_EMWList page, float top, float end, float bottom = 1458, float left = 0, float width = 720)
+	{
+		m_vBeforeList = m_vOffset;
+		m_fBeforeList = m_fScale;
+		m_bColumnList = m_View.Landscape() && !m_bAppList;
+		if (m_bColumnList)
+		{
+			Column(1, top, top + 674);
+			bottom = top + 674;
+			Box(0, top, 720, 674, INK);
+		}
+		else if (m_bAppList)
+			m_vOffset[0] = m_vOffset[0] + left * m_fScale;
+
+		m_fListWidth = width;
 		GRAY_MWScroll list = m_OS.m_Scroll;
 		list.Begin(page, top, bottom, end);
 		m_bList = true;
-		Zone(GRAY_EMWAction.NONE, 0, top, 720, list.m_fBottom - top);
+		Zone(GRAY_EMWAction.NONE, 0, top, width, list.m_fBottom - top);
 		return list.m_fOffset;
 	}
 
@@ -176,21 +249,37 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	{
 		m_bList = false;
 		GRAY_MWScroll list = m_OS.m_Scroll;
-		if (!list.m_fLimit)
-			return;
+		if (m_bColumnList)
+		{
+			Box(0, list.m_fTop - 96, 720, 96, INK);
+			Box(0, list.m_fBottom, 720, 160, INK);
+		}
+		if (list.m_fLimit)
+			ListRail(list);
+
+		m_vOffset = m_vBeforeList;
+		m_fScale = m_fBeforeList;
+		m_bColumnList = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ListRail(GRAY_MWScroll list)
+	{
 		float end = list.m_fBottom;
 		float rail = list.m_fTop;
-		Box(690, rail, 11, end - rail, LINE, 6);
-		Box(688, list.ThumbTop(), 15, list.m_fThumb, BLUE, 8);
-		Zone(GRAY_EMWAction.SCROLL, 674, rail, 46, end - rail);
-		Box(0, end, 720, 92, PANEL);
-		Box(35, end, 650, 2, LINE);
+		float w = m_fListWidth;
+		Box(w - 30, rail, 11, end - rail, LINE, 6);
+		Box(w - 32, list.ThumbTop(), 15, list.m_fThumb, BLUE, 8);
+		Zone(GRAY_EMWAction.SCROLL, w - 46, rail, 46, end - rail);
+		Box(0, end, w, 92, PANEL);
+		Box(35, end, w - 70, 2, LINE);
 		bool up = list.m_fOffset > 0;
 		bool down = list.m_fOffset < list.m_fLimit;
 		string label = "Scroll for more";
 		if (!down)
 			label = "Back to top";
-		Center(label, 360, end + 47, 34, BLUE, true);
+		if (w >= 480)
+			Center(label, w * 0.5, end + 47, 34, BLUE, true, w - 200);
 		if (up)
 		{
 			Stroke({62, end + 54, 84, end + 32, 106, end + 54}, 5, BLUE);
@@ -198,11 +287,11 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 		}
 		if (down)
 		{
-			Stroke({614, end + 34, 636, end + 56, 658, end + 34}, 5, BLUE);
-			Zone(GRAY_EMWAction.PAGE, 156, end + 4, 551, 83, 1);
+			Stroke({w - 106, end + 34, w - 84, end + 56, w - 62, end + 34}, 5, BLUE);
+			Zone(GRAY_EMWAction.PAGE, 156, end + 4, w - 169, 83, 1);
 		}
 		else
-			Zone(GRAY_EMWAction.PAGE, 156, end + 4, 551, 83, 0);
+			Zone(GRAY_EMWAction.PAGE, 156, end + 4, w - 169, 83, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -210,7 +299,7 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	{
 		PolygonDrawCommand cmd = new PolygonDrawCommand();
 		cmd.m_iColor = DisplayColor(color);
-		cmd.m_Vertices = points;
+		cmd.m_Vertices = Transform(points);
 		Draw(cmd);
 	}
 
@@ -219,10 +308,10 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	{
 		LineDrawCommand cmd = new LineDrawCommand();
 		cmd.m_iColor = DisplayColor(color);
-		cmd.m_Vertices = points;
-		cmd.m_fWidth = weight;
+		cmd.m_Vertices = Transform(points);
+		cmd.m_fWidth = weight * m_fScale;
 		cmd.m_bShouldEnclose = closed;
-		cmd.m_fOutlineWidth = edge;
+		cmd.m_fOutlineWidth = edge * m_fScale;
 		cmd.m_iOutlineColor = 0xAA081119;
 		Draw(cmd);
 	}
@@ -268,8 +357,8 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 		ImageDrawCommand image = new ImageDrawCommand();
 		image.m_pTexture = tex;
 		image.m_iColor = color;
-		image.m_Position = Vector(x, y, 0);
-		image.m_Size = Vector(w, h, 0);
+		image.m_Position = m_vOffset + Vector(x, y, 0) * m_fScale;
+		image.m_Size = Vector(w, h, 0) * m_fScale;
 		Draw(image);
 	}
 
@@ -322,8 +411,8 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 		cmd.m_iFontPropertiesId = 0;
 		if (bold)
 			cmd.m_iFontPropertiesId = 1;
-		cmd.m_fSize = size;
-		cmd.m_Position = Vector(Math.Round(x), Math.Round(y - size * 0.59), 0);
+		cmd.m_fSize = size * m_fScale;
+		cmd.m_Position = Vector(Math.Round(m_vOffset[0] + x * m_fScale), Math.Round(m_vOffset[1] + (y - size * 0.59) * m_fScale), 0);
 		cmd.m_sText = value;
 		Draw(cmd);
 	}
@@ -390,20 +479,21 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Row(GRAY_EMWAction action, string title, float y, int value = 0, string status = "", int checked = -1)
+	void Row(GRAY_EMWAction action, string title, float y, int value = 0, string status = "", int checked = -1, float width = 720)
 	{
-		float end = 576;
+		float end = width - 144;
 		if (!status.IsEmpty())
-			end = 346;
+			end = Math.Max(94, width - 374);
 		Label(title, 46, y, 40, WHITE, false, 0, end);
 		if (checked > -1)
-			Toggle(620, y, checked == 1);
+			Toggle(width - 100, y, checked == 1);
 		else if (status.IsEmpty())
-			Stroke({638, y - 13, 651, y, 638, y + 13}, 4, DIM);
+			Stroke({width - 82, y - 13, width - 69, y, width - 82, y + 13}, 4, DIM);
 		else
-			Label(status, 668, y, 34, BLUE, false, 1, 252);
-		Box(46, y + 57, 628, 2, LINE);
-		Zone(action, 10, y - 57, 700, 114, value);
+			Label(status, width - 52, y, 34, BLUE, false, 1, Math.Min(252, width - end - 122));
+		if (!m_bAppList || y + 59 <= m_OS.m_Scroll.m_fBottom)
+			Box(46, y + 57, width - 92, 2, LINE);
+		Zone(action, 10, y - 57, width - 20, 114, value);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -411,7 +501,15 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	// motion as the OS. Action IDs are local to the running instance.
 	void AppButton(int id, string caption, float x, float y, float width, bool selected = false)
 	{
-		Button(GRAY_EMWAction.APP_BUTTON, caption, x, y, width, id, selected);
+		if (m_Painter && !m_View.Mounted())
+			Button(GRAY_EMWAction.APP_BUTTON, caption, x, y, width, id, selected);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void AppKey(int id, string caption, GRAY_MWRect area, bool selected = false)
+	{
+		if (area)
+			AppButton(id, caption, area.X, area.Y + (area.H - 88) * 0.5, area.W, selected);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -419,9 +517,9 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	{
 		if (w <= 0 || h <= 0)
 			return;
-		float right = Math.Min(720, x + w);
-		float bottom = Math.Min(1458, y + h);
-		x = Math.Max(0, x);
+		float right = Math.Min(AppRight(), x + w);
+		float bottom = Math.Min(AppBottom(), y + h);
+		x = Math.Max(AppLeft(), x);
 		y = Math.Max(68, y);
 		if (right - x < 8 || bottom - y < 8)
 			return;
@@ -434,17 +532,28 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	//------------------------------------------------------------------------------------------------
 	float AppList(float top, float end, float bottom = 1458)
 	{
-		if (!m_Painter || m_bList || top < 68 || bottom > 1458 || bottom - top < 240)
+		if (bottom == 1458)
+			bottom = AppBottom();
+		return AppListIn(new GRAY_MWRect(AppLeft(), top, AppRight() - AppLeft(), bottom - top), end);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float AppListIn(GRAY_MWRect rect, float end)
+	{
+		if (!m_Painter || m_bList || m_View.Mounted() || !rect || rect.X < AppLeft() || rect.X + rect.W > AppRight() || rect.Y < 68 || rect.Y + rect.H > AppBottom() || rect.H < 240 || rect.W < 340)
 			return 0;
 		m_bAppList = true;
-		return BeginList(GRAY_EMWList.APP, top, end, bottom);
+		return BeginList(GRAY_EMWList.APP, rect.Y, end, rect.Y + rect.H, rect.X, rect.W);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void AppRow(int id, string title, float centerY, string status = "", int checked = -1)
 	{
-		if (m_bAppList && InList(centerY))
-			Row(GRAY_EMWAction.APP_BUTTON, title, centerY, id, status, checked);
+		// A provider might have drawn a header, a feed, or another pane
+		// directly against this list. Never paint over it to hide an overhang.
+		if (!m_bAppList || centerY < m_OS.m_Scroll.m_fTop + 28 || centerY > m_OS.m_Scroll.m_fBottom - 28)
+			return;
+		Row(GRAY_EMWAction.APP_BUTTON, title, centerY, id, status, checked, m_fListWidth);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -467,9 +576,33 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected int AppRight()
+	{
+		if (m_bLegacy)
+			return 720;
+		return m_View.Right();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int AppBottom()
+	{
+		if (m_bLegacy)
+			return 1458;
+		return m_View.Bottom();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int AppLeft()
+	{
+		if (m_bLegacy)
+			return 0;
+		return m_View.Left();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool SurfaceFits(float x, float y, float w, float h)
 	{
-		return m_Painter && !m_bNative && !m_bVideo && x >= 0 && y >= 68 && w >= 8 && h >= 8 && x + w <= 720 && y + h <= 1458;
+		return m_Painter && !m_bNative && !m_bVideo && x >= AppLeft() && y >= m_View.Top() && w >= 8 && h >= 8 && x + w <= AppRight() + 0.01 && y + h <= AppBottom() + 0.01;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -478,10 +611,14 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 		// Replace only the full-screen background. Canvas controls, shade, lock
 		// and Android navigation keep their normal order over the native widget.
 		m_aCommands.RemoveOrdered(0);
-		Mask(0, 0, 720, y);
+		x = x * m_fScale + m_vOffset[0];
+		y = y * m_fScale + m_vOffset[1];
+		w *= m_fScale;
+		h *= m_fScale;
+		Mask(0, 0, m_View.Width(), y);
 		Mask(0, y, x, h);
-		Mask(x + w, y, 720 - x - w, h);
-		Mask(0, y + h, 720, 1560 - y - h);
+		Mask(x + w, y, m_View.Width() - x - w, h);
+		Mask(0, y + h, m_View.Width(), m_View.Height() - y - h);
 		WorkspaceWidget work = GetGame().GetWorkspace();
 		FrameSlot.SetPos(surface, work.DPIUnscale(x), work.DPIUnscale(y));
 		FrameSlot.SetSize(surface, work.DPIUnscale(w), work.DPIUnscale(h));
@@ -525,6 +662,13 @@ class GRAY_MWCanvas : GRAY_RadioSurface
 	//! tears down this subtree on cover, pause, navigation, stow or layout change.
 	Widget AppLayout(ResourceName layout, float x = 0, float y = 68, float w = 720, float h = 1390)
 	{
+		if (!m_bLegacy && m_View.Landscape() && x == 0 && y == 68 && w == 720 && h == 1390)
+		{
+			x = m_View.Left();
+			y = m_View.Top();
+			w = m_View.Right() - x;
+			h = m_View.Bottom() - y;
+		}
 		if (!m_Container || layout.IsEmpty() || !SurfaceFits(x, y, w, h))
 			return null;
 		if (m_Custom && m_Layout != layout)

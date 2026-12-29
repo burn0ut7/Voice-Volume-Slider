@@ -10,6 +10,16 @@ class GRAY_MWPanel : GRAY_RadioPanel
 	protected vector m_vDown;
 	protected vector m_vNav;
 	protected bool m_bNav;
+	protected vector m_vRollInput;
+	protected bool m_bRolling;
+	protected bool m_bHandle;
+	protected bool m_bChord;
+	protected bool m_bCtrlDown;
+	protected bool m_bHomePending;
+	protected bool m_bHandleTap;
+	protected bool m_bRollMoved;
+	protected float m_fHeld;
+	protected float m_fTravel;
 
 	//------------------------------------------------------------------------------------------------
 	void SetGlass(GRAY_MilkyWayScreen display)
@@ -23,6 +33,12 @@ class GRAY_MWPanel : GRAY_RadioPanel
 		super.Close();
 		m_vMotion = vector.Zero;
 		m_bNav = false;
+		m_vRollInput = vector.Zero;
+		m_bRolling = false;
+		m_bHandle = false;
+		m_bChord = false;
+		m_bCtrlDown = false;
+		m_bHomePending = false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -32,12 +48,86 @@ class GRAY_MWPanel : GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool ControlHeld(InputManager input)
+	{
+		return input.GetActionTriggered("GRAY_PanelAlt") || input.GetActionTriggered("GRAY_MWRightCtrl");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Left Ctrl is the shared panel's Alt shortcut. Resolve a standalone
+	// tap at release so even a slow Ctrl-first chord cannot leave the app.
+	override protected int Buttons(InputManager input)
+	{
+		int buttons = super.Buttons(input);
+		if (!input.IsUsingMouseAndKeyboard())
+		{
+			m_bCtrlDown = false;
+			m_bHomePending = false;
+			return buttons;
+		}
+
+		bool ctrl = (buttons & 128) != 0;
+		buttons &= ~128;
+		bool alone = !buttons && !m_Captured && !m_bRolling && !m_bTurning;
+		if (ctrl && !m_bCtrlDown)
+			m_bHomePending = alone;
+		if (!alone)
+			m_bHomePending = false;
+		if (!ctrl && m_bCtrlDown && m_bHomePending)
+		{
+			buttons |= 128;
+			m_bHomePending = false;
+		}
+		m_bCtrlDown = ctrl;
+		return buttons;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Inspect owns R. Ctrl + middle is a one-axis roll. Keep that axis
+	// until the mouse button comes up, whichever key is released first.
+	protected bool RollHeld(InputManager input)
+	{
+		if (!input || !input.IsUsingMouseAndKeyboard())
+		{
+			m_bHandle = false;
+			m_bChord = false;
+			return false;
+		}
+		bool middle = input.GetActionTriggered("MouseMiddle");
+		if (!middle)
+			m_bChord = false;
+		else if (ControlHeld(input))
+			m_bChord = true;
+		if (!input.GetActionTriggered("MouseLeft") || input.GetActionTriggered("MouseRight") || middle)
+			m_bHandle = false;
+		return m_bHandle || m_bChord;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected vector MouseMotion(InputManager input, ActionManager actions)
+	{
+		float x = input.GetActionValue("GRAY_PanelMouseX");
+		float y = input.GetActionValue("GRAY_PanelMouseY");
+		if (!x)
+			x = actions.GetActionValue("FreelookRight") - actions.GetActionValue("FreelookLeft");
+		if (!y)
+			y = actions.GetActionValue("FreelookDown") - actions.GetActionValue("FreelookUp");
+		return Vector(x, y, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void ReadPointer(ActionManager actions)
 	{
+		InputManager input = GetGame().GetInputManager();
+		if (m_Canvas && m_bReady && !GetGame().GetMenuManager().GetTopMenu() && RollHeld(input))
+		{
+			m_vRollInput += MouseMotion(input, actions);
+			StopLook(actions);
+			return;
+		}
 		super.ReadPointer(actions);
 		if (!m_Canvas || !m_bReady || m_bTurning)
 			return;
-		InputManager input = GetGame().GetInputManager();
 		bool mouse = input.IsUsingMouseAndKeyboard();
 		if (input.GetActionTriggered("MouseMiddle") || input.GetActionValue("GRAY_PanelFace") >= 0.5)
 			return;
@@ -49,15 +139,7 @@ class GRAY_MWPanel : GRAY_RadioPanel
 		}
 
 		if (mouse)
-		{
-			float x = input.GetActionValue("GRAY_PanelMouseX");
-			float y = input.GetActionValue("GRAY_PanelMouseY");
-			if (!x)
-				x = actions.GetActionValue("FreelookRight") - actions.GetActionValue("FreelookLeft");
-			if (!y)
-				y = actions.GetActionValue("FreelookDown") - actions.GetActionValue("FreelookUp");
-			m_vMotion += Vector(x, y, 0);
-		}
+			m_vMotion += MouseMotion(input, actions);
 		else
 		{
 			input.ActivateAction("GRAY_PanelStickX");
@@ -67,12 +149,86 @@ class GRAY_MWPanel : GRAY_RadioPanel
 			actions.SetActionValue("FreelookGamepadDown", 0);
 			actions.SetActionValue("FreelookGamepadUp", 0);
 		}
+		StopLook(actions);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StopLook(ActionManager actions)
+	{
 		actions.SetActionValue("FreelookRight", 0);
 		actions.SetActionValue("FreelookLeft", 0);
 		actions.SetActionValue("FreelookDown", 0);
 		actions.SetActionValue("FreelookUp", 0);
 		actions.SetActionValue("CharacterTurnRight", 0);
 		actions.SetActionValue("CharacterTurnUp", 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool RollInput(GRAY_MWOrientation orientation, float dt, bool active)
+	{
+		InputManager input = GetGame().GetInputManager();
+		bool open = active && input && !GetGame().GetMenuManager().GetTopMenu();
+		if (open)
+			input.ActivateContext("GRAY_MilkyWayContext");
+		bool ready = open && m_Canvas && m_bReady;
+		bool held = ready && RollHeld(input);
+		vector motion = m_vRollInput;
+		m_vRollInput = vector.Zero;
+		if (held && motion == vector.Zero)
+			motion = Vector(input.GetActionValue("GRAY_PanelMouseX"), input.GetActionValue("GRAY_PanelMouseY"), 0);
+
+		return RollGesture(orientation, dt, held, motion, ready && !input.GetActionTriggered("MouseRight"));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool RollGesture(GRAY_MWOrientation orientation, float dt, bool held, vector motion, bool active)
+	{
+		if (held)
+		{
+			if (!m_bRolling)
+			{
+				Release(true);
+				m_bSnapped = false;
+				m_bNav = false;
+				m_fHeld = 0;
+				m_fTravel = 0;
+				m_bRollMoved = false;
+				m_bHandleTap = m_bHandle;
+			}
+			m_fHeld += dt;
+			m_fTravel += motion.Length();
+			// Ignore vertical travel completely for the wrist. A vertical
+			// drag on the icon still disqualifies the press as a tap.
+			if (motion[0])
+			{
+				orientation.Drag(Math.Clamp(-motion[0] * 0.42, -75, 75));
+				m_bRollMoved = true;
+			}
+		}
+		else if (m_bRolling)
+		{
+			if (active && m_bHandleTap && m_fTravel < 3 && m_fHeld <= 0.24)
+				orientation.Step();
+			else if (m_bRollMoved)
+				orientation.Settle();
+		}
+		m_bRolling = held;
+		if (orientation.Moving() && m_Captured)
+			Release(true);
+		return orientation.Advance(dt, held);
+	}
+
+	// Give a roll the same mouse capture and hover suppression as a wrist
+	// turn, without triggering the middle-button preset on release.
+	override protected void Rotate(bool held, vector delta, float dt)
+	{
+		if (m_bRolling)
+		{
+			super.Rotate(true, vector.Zero, dt);
+			m_bDragged = true;
+			return;
+		}
+		super.Rotate(held, delta, dt);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -85,9 +241,18 @@ class GRAY_MWPanel : GRAY_RadioPanel
 	//------------------------------------------------------------------------------------------------
 	override protected void Press()
 	{
+		m_bHandle = false;
 		super.Press();
 		if (!OnGlass(m_Captured))
 			return;
+
+		// Latch the owner once. A map swipe passing over Rotate belongs to
+		// the map for its entire lifetime, even after the finger leaves it.
+		if (m_Display)
+		{
+			GRAY_MWTarget first = m_Display.Hit(m_Display.View().Screen(m_LastTouch));
+			m_bHandle = first && first.m_eAction == GRAY_EMWAction.ROTATE;
+		}
 
 		// Convert motion at the contact point once. There is no moving virtual
 		// cursor, and a long stroke cannot run off the edge of the glass.

@@ -4,14 +4,15 @@ Open **ATAK** on an equipped [Milky Way](MILKY-WAY.md). The map, contacts, GeoCh
 
 ## Get oriented
 
-- Tap the north indicator to switch between north-up and track-up. The arrow follows the handset or deployed chest display. Turning your head alone does not steer it. Coordinates come from the character. If the display's left edge points nearly straight up or down, the sensor holds its last stable heading. Dragging the map holds the bearing until release.
+- Tap the north indicator to switch between north-up and track-up. The arrow follows the handset or deployed chest display. Turning your head alone does not steer it. Coordinates come from the character. The sensor compensates for screen roll and holds its last stable heading if the reference axis points nearly straight up or down. Dragging the map holds the bearing until release.
+- While inspecting, hold Ctrl and middle mouse and drag sideways to rotate the phone. In landscape the map tools stay across the top. Opening a tool sheet keeps the map focus in view beside it. Dragging on the map keeps panning even when the pointer crosses the rotate icon.
 - Tap the crosshair to follow your position. Tap the arrow or bottom-right readout for your location, callsign and profile. Coordinates use game world metres.
 - Open the menu at top left for the full tool list. Scroll, drag the thumb, or tap the chevron to reach the bottom. The toolbar also has direct shortcuts for measurements, quick marks, points, routes, layers and the overlay list.
 - The route editor accepts 2 to 32 points. A single saved route can be followed one leg at a time. A waypoint advances within 12 metres. This is straight-line guidance and does not calculate a road route.
 
 ## Blue Force Tracking
 
-Tap the blue arrow near the top right or choose **Tools → Blue Force Tracker** for positions, distance, bearing and age. The **Show on map** switch only changes the local layer. Tap a row to open the contact. The radio mast on the left opens [Radio Controls](MILKY-WAY-RADIO.md).
+Tap the blue rectangle with a cross near the top right or choose **Tools → Blue Force Tracker** for positions, distance, bearing and age. The **Show on map** switch only changes the local layer. Tap a row to open the contact. The radio mast opens [Radio Controls](MILKY-WAY-RADIO.md). Find it on the left in portrait and on the top bar in landscape.
 
 Open the people icon to see contacts. The green connection dot indicates a live session. Each participant must open ATAK at least once with a usable device. **My profile** controls callsign, team colour, role, network participation, location and the tracking layer. Team and role are presentation and chat filters. They cannot grant access to another faction.
 
@@ -47,7 +48,7 @@ The launcher layout, custom quick replies and chest mount preference follow the 
 
 ## Evidence and items to revisit
 
-The [ATAK 5.3 Software User Manual](https://static1.squarespace.com/static/5404b7d2e4b0feb6e5d9636b/t/6756e0a435922f074199ba09/1733746857539/ATAK%205.3%20Software%20User%20Manual.pdf) illustrates the map and tools on pages 5, 9, 12, 16–21 and 25–26, communications on pages 35–38, and additional field tools on pages 51 and 60. The [Army Nett Warrior overview](https://cpeground.army.mil/Equipment/Equipment-Portfolio/PM-SWAR-Portfolio/Nett-Warrior/) and the [Army Communicator field account](https://www.lineofdeparture.army.mil/Journals/Army-Communicator/Archive/Spring-2025/ITN-Equipment-in-the-LSB/) inform the carried device, position reports and chat. The portrait panels adapt those functions to a moving in-world screen.
+The [ATAK 5.3 Software User Manual](https://static1.squarespace.com/static/5404b7d2e4b0feb6e5d9636b/t/6756e0a435922f074199ba09/1733746857539/ATAK%205.3%20Software%20User%20Manual.pdf) illustrates the map and tools on pages 5, 9, 12, 16–21 and 25–26, communications on pages 35–38, and additional field tools on pages 51 and 60. The [Army Nett Warrior overview](https://cpeground.army.mil/Equipment/Equipment-Portfolio/PM-SWAR-Portfolio/Nett-Warrior/) and the [Army Communicator field account](https://www.lineofdeparture.army.mil/Journals/Army-Communicator/Archive/Spring-2025/ITN-Equipment-in-the-LSB/) inform the carried device, position reports and chat. The panels adapt those functions to a moving in-world screen in either orientation.
 
 - Verify the exact ATAK-MIL build, plugins, unit roles, symbols, message banks and alert timing against an authorized example before claiming a one-to-one match. The presets and timing here are game choices.
 - Actual unit permissions, offline delivery through TAK Server, external data formats and cross-network forwarding are outside the game session. The host uses actual player inventory, factions and groups for game access.
