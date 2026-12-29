@@ -153,6 +153,17 @@ modded class SCR_VonDisplay
 			}
 			if (!m_GRAYListenerMix)
 				m_GRAYListenerMix = Gray_VoiceSlider.Cast(m_PlayerController.FindComponent(Gray_VoiceSlider));
+			// Native VoN can deliver a mouth packet and vehicle receiver packet
+			// for the same talker. Keep their one display row on the live line.
+			// The direct callback still reaches the mixer and ordinary listeners.
+			if (!receiver && m_GRAYListenerMix)
+			{
+				TransmissionData live = m_aTransmissionMap.Get(playerId);
+				if (live && live.m_bIsActive && !live.m_bIsSenderEditor && live.m_fActiveTimeout < 0.075
+					&& GRAY_VehicleEndpoint.From(live.m_RadioTransceiver)
+					&& m_GRAYListenerMix.GRAY_CanHear(playerId, live.m_RadioTransceiver, live.m_GRAYReceiveFrequency))
+					return;
+			}
 			if (m_GRAYListenerMix && !m_GRAYListenerMix.GRAY_CanHear(playerId, receiver, frequency))
 				return;
 		}
