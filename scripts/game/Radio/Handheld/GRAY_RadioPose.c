@@ -192,6 +192,12 @@ class GRAY_RadioPose
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A handset may choose another target while retaining the same wrist attachment and elbow solve.
+	protected void AdjustMount(vector head[4], vector mount[4])
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Update(float dt, bool raised, vector turn, InventoryStorageSlot slot)
 	{
 		if (!m_Body)
@@ -337,6 +343,7 @@ class GRAY_RadioPose
 			offset[3] = vector.Lerp(rising, falling, swingPhase) + Vector(0.026, 0.028, -0.012) * rebound;
 		}
 		Math3D.MatrixMultiply4(view, offset, mount);
+		AdjustMount(head, mount);
 		Math3D.MatrixMultiply4(mount, grip, target);
 		Math3D.MatrixCopy(target, m_Hand.Goal);
 

@@ -5,6 +5,12 @@ GenericEntity : "{0ED45E4A5AF6CD38}Prefabs/Props/Core/Antenna_Base.et" {
    m_iHeightCm 900
    m_fGainDbi -1.8
    m_fCable 20
+   Feed PointInfo "{6C68C9E248D16A07}" {
+    Offset 0.166 1.742 -0.136
+    Angles 0 129 0
+   }
+   WrapRadius 0.195
+   FeedCover 0.236 0.105 0.192
   }
   ActionsManagerComponent "{6C68C9E248D16A02}" {
    ActionContexts {

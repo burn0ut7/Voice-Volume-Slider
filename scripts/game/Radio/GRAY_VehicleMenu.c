@@ -3,12 +3,18 @@
 // their transceivers with the native menu.
 modded class SCR_VoNComponent
 {
-	[RplProp()]
+	[RplProp(onRplName: "GRAY_TerminalsChanged")]
 	protected RplId m_GRAYICNode = RplId.Invalid();
-	[RplProp()]
+	[RplProp(onRplName: "GRAY_TerminalsChanged")]
 	protected RplId m_GRAYRackNode = RplId.Invalid();
-	[RplProp()]
+	[RplProp(onRplName: "GRAY_TerminalsChanged")]
 	protected RplId m_GRAYAuxNode = RplId.Invalid();
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_TerminalsChanged()
+	{
+		SCR_VoNComponent.Cast(this).GRAY_LeadsChanged();
+	}
 
 	protected RplId GRAY_Node(BaseRadioComponent radio)
 	{
@@ -35,6 +41,7 @@ modded class SCR_VoNComponent
 		m_GRAYAuxNode = third;
 		if (GRAY_NearbyDials)
 			GRAY_NearbyDials.SetVehicleRadios(ic, rack, aux);
+		GRAY_TerminalsChanged();
 		Replication.BumpMe();
 	}
 

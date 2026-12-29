@@ -104,6 +104,9 @@ class GRAY_VehicleComms : ScriptComponent
 
 	[Attribute("3", UIWidgets.Slider, "Maximum distance from the connection point in metres", "1 10 0.5")]
 	float CableLength;
+
+	[Attribute("", UIWidgets.Auto, "Cabin outlets by exact compartment name. Empty seat name matches any seat. Local +Z points out of the jack.")]
+	ref array<ref GRAY_LeadOutlet> Outlets;
 }
 
 // Runtime state is shared by all operators of a single vehicle.
@@ -375,9 +378,14 @@ class GRAY_VehicleStation
 	static GRAY_VehicleStation Resolve(IEntity owner)
 	{
 		Vehicle vehicle = Vehicle.Cast(owner);
-		if (!vehicle)
+		if (vehicle)
+			return vehicle.GRAY_GetStation();
+		if (!owner)
 			return null;
-		return vehicle.GRAY_GetStation();
+		GRAY_HandsetRack rack = GRAY_HandsetRack.Cast(owner.FindComponent(GRAY_HandsetRack));
+		if (rack)
+			return rack.Station();
+		return null;
 	}
 
 	protected ref GRAY_RackUnit m_Primary;
@@ -519,6 +527,62 @@ class GRAY_VehicleEndpoint : ScriptComponent
 
 	protected int m_iCrewSet = -1;
 	protected bool m_bResumeOnRepair;
+
+	// Presentation only. The exterior action can have multiple sockets. Retain its actual
+	// context even if the operator walks closer to a different one.
+	[RplProp()]
+	protected string m_sOutlet;
+
+	[RplProp()]
+	protected int m_iHandset;
+
+	[RplProp()]
+	protected vector m_vTurn;
+
+	//------------------------------------------------------------------------------------------------
+	void SetTurn(vector turn)
+	{
+		if (!Replication.IsServer() || turn == m_vTurn)
+			return;
+		m_vTurn = turn;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	vector Turn()
+	{
+		return m_vTurn;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetOutlet(UserActionContext point)
+	{
+		if (!point || !Replication.IsServer())
+			return;
+		m_sOutlet = point.GetContextName();
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string Outlet()
+	{
+		return m_sOutlet;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void PresentHandset(int pose)
+	{
+		if (!Replication.IsServer() || m_iHandset == pose)
+			return;
+		m_iHandset = pose;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int Handset()
+	{
+		return m_iHandset;
+	}
 
 	// One state on each crew terminal. Bit 0 selects the physical set,
 	// 1..5 are level, 6..12 select speaker dial + 1 (zero off). Keep
@@ -781,6 +845,8 @@ modded class SCR_PlayerController
 	protected BaseRadioComponent m_GRAYAuxRack;
 	protected UserActionContext m_GRAYExternalIC;
 	protected UserActionContext m_GRAYExternalRack;
+	protected ref GRAY_LeadTether m_GRAYExternalICLead;
+	protected ref GRAY_LeadTether m_GRAYExternalRackLead;
 	protected bool m_GRAYOutside;
 	// A missing headset or broken prefab must not delay a working radio.
 	// Index 0 is the intercom, 1 and 2 are the installed sets.
@@ -852,12 +918,18 @@ modded class SCR_PlayerController
 			return;
 		if (vector.Distance(body.GetOrigin(), point.GetOrigin()) > station.CableLength)
 			return;
+		GRAY_HandsetRack pickup;
+		if (rack && (m_GRAYStation != station || !m_GRAYExternalRack))
+			pickup = GRAY_HandsetRack.Cast(station.GetOwner().FindComponent(GRAY_HandsetRack));
+		if (pickup && (!pickup.CanShare(body) || !GRAY_HandsetRack.CanTake(body)))
+			return;
 		if (m_GRAYStation != station)
 			GRAY_LeaveStation(body);
 		m_GRAYStation = station;
 		m_GRAYOutside = true;
 		if (rack)
 		{
+			m_GRAYExternalRackLead = null;
 			m_GRAYRetry[1] = 0;
 			m_GRAYRetry[2] = 0;
 			if (m_GRAYExternalRack)
@@ -867,6 +939,7 @@ modded class SCR_PlayerController
 		}
 		else
 		{
+			m_GRAYExternalICLead = null;
 			m_GRAYRetry[0] = 0;
 			if (m_GRAYExternalIC)
 				m_GRAYExternalIC = null;
@@ -876,6 +949,27 @@ modded class SCR_PlayerController
 		GetGame().GetCallqueue().Remove(GRAY_CheckStation);
 		GetGame().GetCallqueue().CallLater(GRAY_CheckStation, 250, true);
 		GRAY_CheckStation();
+
+		// Only an accepted pickup of a physical desk handset puts a long gun
+		// away. Keep seated PTT, intercom, returns and other items untouched.
+		if (pickup && m_GRAYExternalRack == point && m_GRAYRack)
+		{
+			if (this == GetGame().GetPlayerController())
+				GRAY_HandsetRack.FreeHand(body);
+			else
+				Rpc(RpcDo_GRAYTakeHandset, GRAY_SpeakerReceiver.DeviceId(body));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The owner drives equipment changes. A delayed pickup must never put
+	// away the weapon of a newly spawned or newly controlled character.
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_GRAYTakeHandset(RplId wearer)
+	{
+		IEntity body = GetControlledEntity();
+		if (this == GetGame().GetPlayerController() && body && body == GRAY_SpeakerReceiver.Resolve(wearer))
+			GRAY_HandsetRack.FreeHand(body);
 	}
 
 	override void OnControlledEntityChanged(IEntity from, IEntity to)
@@ -995,6 +1089,13 @@ modded class SCR_PlayerController
 			if (range > 0)
 				tx.SetRange(Math.ClampInt(range, 1, GRAY_RadioReach.MOST));
 			tx.SetMuteState(false);
+		}
+		if (m_GRAYOutside)
+		{
+			if (rack)
+				endpoint.SetOutlet(m_GRAYExternalRack);
+			else
+				endpoint.SetOutlet(m_GRAYExternalIC);
 		}
 		endpoint.AttachTo(body);
 		if (item.GetParent() == body)
@@ -1193,10 +1294,53 @@ modded class SCR_PlayerController
 		m_GRAYOutside = false;
 		m_GRAYExternalIC = null;
 		m_GRAYExternalRack = null;
+		m_GRAYExternalICLead = null;
+		m_GRAYExternalRackLead = null;
 		for (int i = 0; i < 3; i++)
 			m_GRAYRetry[i] = 0;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	//! Keep the normal service, ownership and range checks. A wrap can use up
+	//! the remaining cable while the player is still close to the action.
+	protected bool GRAY_LeadHolds(IEntity body, UserActionContext point, bool rack)
+	{
+		vector start = point.GetOrigin();
+		float limit = m_GRAYStation.CableLength;
+		if (vector.Distance(body.GetOrigin(), start) > limit)
+			return false;
+		ChimeraCharacter wearer = ChimeraCharacter.Cast(body);
+		if (!wearer)
+			return false;
+		GRAY_LeadTether tether = m_GRAYExternalICLead;
+		vector end = wearer.EyePosition();
+		if (rack)
+		{
+			tether = m_GRAYExternalRackLead;
+			end = GRAY_LeadGrip.CableExit(wearer);
+		}
+		if (!tether)
+		{
+			tether = new GRAY_LeadTether(m_GRAYStation.GetOwner(), body);
+			if (rack)
+				m_GRAYExternalRackLead = tether;
+			else
+				m_GRAYExternalICLead = tether;
+		}
+		return tether.Measure(body.GetWorld(), start, end) <= limit;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_PublishTurn(BaseRadioComponent radio, GRAY_LeadTether tether)
+	{
+		if (!radio || !tether)
+			return;
+		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(radio.GetTransceiver(0));
+		if (terminal)
+			terminal.SetTurn(tether.State());
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void GRAY_CheckStation()
 	{
 		IEntity body = GetControlledEntity();
@@ -1205,10 +1349,16 @@ modded class SCR_PlayerController
 		if (body && m_GRAYOutside && m_GRAYStation && !CompartmentAccessComponent.GetVehicleIn(body))
 		{
 			station = m_GRAYStation;
-			if (m_GRAYExternalIC && (!station.AllowsExternalIntercom() || vector.Distance(body.GetOrigin(), m_GRAYExternalIC.GetOrigin()) > station.CableLength))
+			if (m_GRAYExternalIC && (!station.AllowsExternalIntercom() || !GRAY_LeadHolds(body, m_GRAYExternalIC, false)))
+			{
 				m_GRAYExternalIC = null;
-			if (m_GRAYExternalRack && (!station.AllowsExternalRack() || vector.Distance(body.GetOrigin(), m_GRAYExternalRack.GetOrigin()) > station.CableLength))
+				m_GRAYExternalICLead = null;
+			}
+			if (m_GRAYExternalRack && (!station.AllowsExternalRack() || !GRAY_LeadHolds(body, m_GRAYExternalRack, true)))
+			{
 				m_GRAYExternalRack = null;
+				m_GRAYExternalRackLead = null;
+			}
 			if (!m_GRAYExternalIC && !m_GRAYExternalRack)
 				station = null;
 		}
@@ -1260,6 +1410,12 @@ modded class SCR_PlayerController
 		m_GRAYRack = GRAY_CheckRack(body, faction, now, supplied, 0);
 		if (m_GRAYAuxRack || !station.SecondRackRadio.IsEmpty())
 			m_GRAYAuxRack = GRAY_CheckRack(body, faction, now, supplied, 1);
+		if (m_GRAYOutside)
+		{
+			GRAY_PublishTurn(m_GRAYHeadset, m_GRAYExternalICLead);
+			GRAY_PublishTurn(m_GRAYRack, m_GRAYExternalRackLead);
+			GRAY_PublishTurn(m_GRAYAuxRack, m_GRAYExternalRackLead);
+		}
 		if (!mic)
 			return;
 		if (supplied)

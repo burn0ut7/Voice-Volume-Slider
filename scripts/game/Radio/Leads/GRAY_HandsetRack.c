@@ -1,0 +1,203 @@
+[ComponentEditorProps(category: "Voice Slider/Radio", description: "A fixed rack with one shareable handset")]
+class GRAY_HandsetRackClass : GRAY_VehicleCommsClass
+{
+}
+
+//! A placed station uses the ordinary exterior radio action and rack checks.
+//! Keep a single local model on its hook between users, even without an operator.
+class GRAY_HandsetRack : GRAY_VehicleComms
+{
+	protected ref GRAY_VehicleStation m_Station;
+	protected GRAY_LeadView m_View;
+	protected IEntity m_Holder;
+	protected GRAY_VehicleEndpoint m_Terminal;
+	protected SCR_VoNComponent m_Voice;
+
+	//------------------------------------------------------------------------------------------------
+	//! Keep grenades, gadgets and other busy-hand animations intact.
+	static bool CanTake(IEntity body)
+	{
+		if (!body)
+			return false;
+		CharacterControllerComponent controller = CharacterControllerComponent.Cast(body.FindComponent(CharacterControllerComponent));
+		if (!controller || controller.IsGadgetInHands())
+			return false;
+		IEntity held = controller.GetCurrentItemInHands();
+		if (!held)
+			return true;
+		BaseWeaponManagerComponent weapons = controller.GetWeaponManagerComponent();
+		if (!weapons)
+			return false;
+		BaseWeaponComponent gun = weapons.GetCurrentWeapon();
+		if (!gun || gun.GetOwner() != held || gun == weapons.GetCurrentGrenade())
+			return false;
+		EWeaponType type = gun.GetWeaponType();
+		return type != EWeaponType.WT_NONE && type != EWeaponType.WT_FRAGGRENADE && type != EWeaponType.WT_SMOKEGRENADE;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void FreeHand(IEntity body)
+	{
+		if (!CanTake(body))
+			return;
+		CharacterControllerComponent controller = CharacterControllerComponent.Cast(body.FindComponent(CharacterControllerComponent));
+		if (controller.GetCurrentItemInHands())
+			controller.TryEquipRightHandItem(null, EEquipItemType.EEquipTypeUnarmedDeliberate);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_VehicleStation Station()
+	{
+		if (!m_Station)
+		{
+			m_Station = new GRAY_VehicleStation();
+			m_Station.Configure(GetOwner(), this);
+		}
+		return m_Station;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnPostInit(IEntity owner)
+	{
+		super.OnPostInit(owner);
+		if (GetGame().InPlayMode() && !System.IsConsoleApp())
+			GetGame().GetCallqueue().CallLater(Check, 120);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Use(IEntity body, SCR_VoNComponent voice, GRAY_VehicleEndpoint terminal)
+	{
+		if (terminal.Handset() != GRAY_EHandsetPose.HELD || (body == m_Holder && m_Terminal == terminal))
+			return;
+		m_Holder = body;
+		m_Terminal = terminal;
+		m_Voice = voice;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool InUse()
+	{
+		return m_Holder && m_Terminal && m_Voice && m_Voice.GRAY_ShowsHandset(m_Terminal);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A neutral rack uses the first operator's network until all users leave.
+	//! Keep an incompatible pickup from replacing the caller's existing link.
+	bool CanShare(IEntity body)
+	{
+		SCR_Faction faction = Station().RackFaction(body);
+		if (!faction)
+			return false;
+		if (Replication.IsServer())
+			return Station().Unit().Available(faction.GetFactionRadioEncryptionKey());
+		if (!InUse())
+			return true;
+		SCR_Faction holder = Station().RackFaction(m_Holder);
+		return !holder || holder.GetFactionRadioEncryptionKey() == faction.GetFactionRadioEncryptionKey();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Check()
+	{
+		IEntity mount = GetOwner();
+		if (!mount || mount.IsDeleted())
+			return;
+		vector eye[4];
+		mount.GetWorld().GetCurrentCamera(eye);
+		float distance = vector.DistanceSq(eye[3], mount.GetOrigin());
+		if (distance > 196 || (!m_View && distance >= 144))
+		{
+			RemoveView();
+			GetGame().GetCallqueue().CallLater(Check, 480);
+			return;
+		}
+		if (!InUse())
+		{
+			m_Holder = null;
+			m_Terminal = null;
+			m_Voice = null;
+		}
+		if (!m_View)
+		{
+			m_View = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, mount.GetWorld()));
+			if (m_View && !m_View.Bind(GRAY_ELead.RACK, null, mount, null, null, null))
+				RemoveView();
+		}
+		if (m_View)
+		{
+			m_View.PassTo(m_Holder, m_Terminal);
+			vector turn;
+			if (m_Terminal)
+				turn = m_Terminal.Turn();
+			m_View.Check(distance < 25, turn);
+		}
+		GetGame().GetCallqueue().CallLater(Check, 90);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RemoveView()
+	{
+		if (m_View)
+		{
+			m_View.Release();
+			delete m_View;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnDelete(IEntity owner)
+	{
+		GetGame().GetCallqueue().Remove(Check);
+		RemoveView();
+		super.OnDelete(owner);
+	}
+}
+
+//! The inherited server action validates identity, distance, feature policy and
+//! the context. The words here describe the selected rack's physical handset.
+class GRAY_HandsetAction : GRAY_ExternalRadioAction
+{
+	protected bool Returning(IEntity body)
+	{
+		if (!body)
+			return false;
+		SCR_VoNComponent voice = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
+		return voice && voice.GRAY_ExternalStation() == m_Station && voice.GRAY_ExternalRack();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool CanBePerformedScript(IEntity user)
+	{
+		if (!super.CanBePerformedScript(user))
+			return false;
+		if (Returning(user))
+			return true;
+		GRAY_HandsetRack rack = GRAY_HandsetRack.Cast(GetOwner().FindComponent(GRAY_HandsetRack));
+		if (!rack || !rack.CanShare(user))
+		{
+			SetCannotPerformReason("Radio network unavailable");
+			return false;
+		}
+		if (GRAY_HandsetRack.CanTake(user))
+			return true;
+		SetCannotPerformReason("Free your hands first");
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool GetActionNameScript(out string outName)
+	{
+		outName = "Grab handset";
+		GRAY_HandsetRack rack = GRAY_HandsetRack.Cast(GetOwner().FindComponent(GRAY_HandsetRack));
+		IEntity user = SCR_PlayerController.GetLocalControlledEntity();
+		if (Returning(user))
+			outName = "Return handset";
+		else if (rack && rack.InUse())
+		{
+			outName = "Handset in use";
+			if (rack.CanShare(user))
+				outName = "Share handset";
+		}
+		return true;
+	}
+}

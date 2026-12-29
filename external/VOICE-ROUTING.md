@@ -91,7 +91,8 @@ Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compar
 | RackMountCm | 260 | Height of the rack antenna base above the vehicle origin in cm, 1–1000. See [radio hardware](RADIO-PROPAGATION.md#changing-hardware). |
 | RackFrequency / RackSecondFrequency | 0 / 0 | Initial tuning in kHz. The first uses the faction net by default. The second seeds dial 2 of the primary if present and dial 1 of the second set. Zero requests a distinct preset. Out-of-band values fall back to the model preset. |
 | ExternalIntercom / ExternalRack | Both off | Permit the matching action outside the vehicle |
-| CableLength | 3 m | Disconnect beyond the attached point, checked every 250 ms |
+| CableLength | 3 m | Check exterior range and [routed length around a post](RADIO-CORDS.md#length-and-release) every 250 ms. The desk handset uses 2.4 m. |
+| Outlets | Empty | Optional [headset and rack sockets](RADIO-CORDS.md#placing-equipment) by service and exact compartment name. One entry with an empty name can serve several seats. |
 
 ### Base-game equipment
 

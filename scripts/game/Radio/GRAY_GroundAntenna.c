@@ -16,6 +16,15 @@ class GRAY_GroundAntenna : ScriptComponent
 	[Attribute("20", UIWidgets.EditBox, "Cable length in metres. The run down the mast uses up part of it.")]
 	protected float m_fCable;
 
+	[Attribute("", UIWidgets.Object, "Optional feed socket in mast space (+Z out). An i_cable bone takes priority.")]
+	ref PointInfo Feed;
+
+	[Attribute("0", UIWidgets.EditBox, "Radius to the cable centre when wrapped around this mast, metres. Zero for a separate feed box.", "0 0.9 0.001")]
+	float WrapRadius;
+
+	[Attribute("0 0 0", UIWidgets.Coords, "Optional raised feed cover in metres. X is clearance from the mast axis, Y is half-height and Z is horizontal reach from the outlet.")]
+	vector FeedCover;
+
 	[Attribute("0", UIWidgets.ComboBox, "Radio feed required by this cable. Auto includes adapters for all removable antennas.", "", ParamEnumArray.FromEnum(GRAY_ERadioSocket))]
 	int Socket;
 
@@ -95,12 +104,28 @@ modded class SCR_RadioComponent
 
 modded class SCR_VoNComponent
 {
-	[RplProp()]
+	[RplProp(onRplName: "GRAY_MastChanged")]
 	protected RplId m_GRAYMastId = RplId.Invalid();
+
+	// Retain the selected set across retunes. A hidden inventory item may not
+	// stream to observers, who can still see the lead going to the carrier.
+	[RplProp()]
+	protected RplId m_GRAYFeedRadio = RplId.Invalid();
+
+	[RplProp()]
+	protected vector m_vGRAYFeedTurn;
+	protected ref GRAY_LeadTether m_GRAYFeedTether;
+	protected vector m_vGRAYFeedSocket;
 
 	protected IEntity m_GRAYMastUser;
 	protected SCR_RadioComponent m_GRAYMastRadio;
 	protected GRAY_GroundAntenna m_GRAYMastAntenna;
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_MastChanged()
+	{
+		SCR_VoNComponent.Cast(this).GRAY_LeadsChanged();
+	}
 
 	//------------------------------------------------------------------------------------------------
 	IEntity GRAY_MastEntity()
@@ -163,6 +188,14 @@ modded class SCR_VoNComponent
 		m_GRAYMastRadio = radio;
 		m_GRAYMastAntenna = mast;
 		m_GRAYMastId = node.Id();
+		m_GRAYFeedRadio = GRAY_SpeakerReceiver.DeviceId(radio.GetOwner());
+		vector socket[4];
+		float barrel;
+		if (GRAY_LeadOutlet.Mast(mast.GetOwner(), socket, barrel))
+		{
+			m_vGRAYFeedSocket = socket[3];
+			m_GRAYFeedTether = new GRAY_LeadTether(mast.GetOwner(), body, barrel);
+		}
 		if (!GRAY_MastHolds())
 		{
 			GRAY_UnplugMast();
@@ -170,8 +203,9 @@ modded class SCR_VoNComponent
 		}
 		mast.SetTaken(true);
 		radio.GRAY_SetMast(mast.Code());
+		GRAY_MastChanged();
 		Replication.BumpMe();
-		GetGame().GetCallqueue().CallLater(GRAY_CheckMast, 500, true);
+		GetGame().GetCallqueue().CallLater(GRAY_CheckMast, 250, true);
 		return true;
 	}
 
@@ -190,6 +224,10 @@ modded class SCR_VoNComponent
 		m_GRAYMastRadio = null;
 		m_GRAYMastAntenna = null;
 		m_GRAYMastId = RplId.Invalid();
+		m_GRAYFeedRadio = RplId.Invalid();
+		m_GRAYFeedTether = null;
+		m_vGRAYFeedTurn = vector.Zero;
+		GRAY_MastChanged();
 		Replication.BumpMe();
 	}
 
@@ -212,7 +250,23 @@ modded class SCR_VoNComponent
 		ChimeraCharacter character = ChimeraCharacter.Cast(body);
 		if (!character || !character.GetCharacterController() || character.GetCharacterController().GetLifeState() == ECharacterLifeState.DEAD)
 			return false;
-		return vector.Distance(body.GetOrigin(), m_GRAYMastAntenna.GetOwner().GetOrigin()) <= m_GRAYMastAntenna.Reach();
+		IEntity mast = m_GRAYMastAntenna.GetOwner();
+		float reach = m_GRAYMastAntenna.Reach();
+		if (vector.Distance(body.GetOrigin(), mast.GetOrigin()) > reach)
+			return false;
+		if (!m_GRAYFeedTether)
+			return true;
+		vector at = mast.CoordToParent(m_vGRAYFeedSocket);
+		vector carried = character.EyePosition() - "0 0.42 0";
+		if (m_GRAYFeedTether.Measure(body.GetWorld(), at, carried) > reach)
+			return false;
+		vector turn = m_GRAYFeedTether.State();
+		if (turn != m_vGRAYFeedTurn)
+		{
+			m_vGRAYFeedTurn = turn;
+			Replication.BumpMe();
+		}
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

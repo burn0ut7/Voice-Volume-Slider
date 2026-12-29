@@ -1,6 +1,6 @@
 // One physical transmitter per rack. Only its authorized endpoints join the
 // station list. Reuse the validated hardware report, release and station
-// check. No player search, new client request, timer or voice payload.
+// check. Only the selected terminal presents a shared handset.
 class GRAY_RackPTT
 {
 	protected ref array<SCR_PlayerController> m_Users = {};
@@ -65,9 +65,42 @@ class GRAY_RackPTT
 			if (!m_NextExpiry || until < m_NextExpiry)
 				m_NextExpiry = until;
 		}
+		// Follow the existing transmitter claim. At rest one terminal displays the
+		// cradle, with an exterior operator taking the phone off its hook.
+		SCR_PlayerController presenter = first;
+		if (!presenter && !m_Users.IsEmpty())
+		{
+			presenter = m_Users[0];
+			for (int j = m_Users.Count() - 1; j >= 0; j--)
+			{
+				SCR_PlayerController candidate = m_Users[j];
+				if (candidate.GetControlledEntity() && candidate.GRAY_OnRackCable(candidate.GetControlledEntity()))
+				{
+					presenter = candidate;
+					break;
+				}
+			}
+		}
+
 		// Local key-up is immediate. Do not reflect our own delayed key back.
 		foreach (SCR_PlayerController other : m_Users)
+		{
 			other.GRAY_RackBusy(multiple || (first && other != first), m_iSlot);
+			BaseRadioComponent device = other.GRAY_RackAt(m_iSlot);
+			if (!device)
+				continue;
+			GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(device.GetTransceiver(0));
+			if (!endpoint)
+				continue;
+			int pose = GRAY_EHandsetPose.HIDDEN;
+			if (other == presenter)
+			{
+				pose = GRAY_EHandsetPose.HOOK;
+				if (other == first || (!endpoint.Outlet().IsEmpty() && !m_iSlot))
+					pose = GRAY_EHandsetPose.HELD;
+			}
+			endpoint.PresentHandset(pose);
+		}
 	}
 
 	// All crew terminals on one physical set share its transmitter, even
