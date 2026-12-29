@@ -36,13 +36,15 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void RpcAsk_GRAYOperate(RplId id, int command, int index, int value, string label)
 	{
-		if (!Replication.IsServer() || label.Length() > 7)
+		if (!Replication.IsServer() || label.Length() > GRAY_PRC152Component.NAME_LENGTH)
 			return;
 		RplComponent node = RplComponent.Cast(Replication.FindItem(id));
 		if (!node || !node.GetEntity())
 			return;
 		GRAY_HandheldRadioComponent radio = GRAY_HandheldRadioComponent.Cast(node.GetEntity().FindComponent(GRAY_HandheldRadioComponent));
 		if (!radio || !radio.HeldBy(this))
+			return;
+		if (label.Length() > 7 && !GRAY_PRC152Component.Cast(radio))
 			return;
 
 		if (!radio.ApplyCommand(this, command, index, value, label))

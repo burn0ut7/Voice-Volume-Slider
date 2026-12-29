@@ -14,7 +14,7 @@ Expand **Radio Presets** and add a **GRAY_RadioPreset** to the array (`m_aGRAYRa
 | --- | --- |
 | Radio | Leave blank for all supported handhelds, or pick the exact radio prefab. All matching copies receive the entry. |
 | Channel | 1–256 on the PRC-148 or 1–99 on the PRC-152. This is the memory number, independent of frequency. |
-| Name | Up to seven letters, digits, spaces or hyphens. Lowercase becomes uppercase. Blank keeps the inherited or factory name. |
+| Name | Up to 7 letters, digits, spaces or hyphens on the PRC-148 and 11 on the PRC-152. The PRC-152 also accepts a question mark. Use 7 or fewer shared characters for a common row. Lowercase becomes uppercase. Blank keeps the inherited or factory name. |
 | Source | FIXED uses the value below. GROUP uses the assigned group net. FACTION uses the faction radio net. |
 | Frequency KHz | For FIXED, enter 49000 for 49.000 MHz, on the radio's tuning grid. |
 | Start Here | Select this memory on issue. The last valid checked row wins. With none checked, existing live tuning is left alone. |

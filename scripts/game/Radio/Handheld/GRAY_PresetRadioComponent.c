@@ -137,7 +137,11 @@ class GRAY_PresetRadioComponent : GRAY_HandheldRadioComponent
 			if (label.IsEmpty())
 				label = ChannelName(index);
 			label.ToUpper();
-			while (label.Length() < 7)
+			// Preserve the seven-cell issued format for existing loadouts.
+			int width = 7;
+			if (label.Length() > width)
+				width = NameWidth();
+			while (label.Length() < width)
 				label += " ";
 			int khz = row.Resolve(body, group);
 			if (!StoreChannel(index, khz, Power(index), label))
@@ -152,6 +156,19 @@ class GRAY_PresetRadioComponent : GRAY_HandheldRadioComponent
 		return changed;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	protected int NameWidth()
+	{
+		return 7;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string NameCharacters()
+	{
+		return CHARACTERS;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected int MemoryCount()
 	{
 		return CHANNELS;
@@ -268,13 +285,14 @@ class GRAY_PresetRadioComponent : GRAY_HandheldRadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool NameValid(string label, int length)
+	bool NameValid(string label, int length, bool allowBlank = false)
 	{
-		if (label.Length() != length || label.Trim().IsEmpty())
+		if (label.Length() != length || (!allowBlank && label.Trim().IsEmpty()))
 			return false;
+		string alphabet = NameCharacters();
 		for (int i; i < length; i++)
 		{
-			if (CHARACTERS.IndexOf(label.Substring(i, 1)) < 0)
+			if (alphabet.IndexOf(label.Substring(i, 1)) < 0)
 				return false;
 		}
 		return true;
@@ -290,7 +308,10 @@ class GRAY_PresetRadioComponent : GRAY_HandheldRadioComponent
 	protected bool StoreChannel(int channel, int khz, int mw, string label)
 	{
 		BaseTransceiver dial = Dial();
-		if (channel < 0 || channel >= CHANNELS || !AcceptsPower(mw) || !NameValid(label, 7))
+		// Factory labels and older plans use seven characters on both radios.
+		if (channel < 0 || channel >= CHANNELS || !AcceptsPower(mw))
+			return false;
+		if (!NameValid(label, 7) && !NameValid(label, NameWidth()))
 			return false;
 		if (!dial || !GRAY_FrequencyEntry.OnDial(khz, dial.GetMinFrequency(), dial.GetMaxFrequency(), dial.GetFrequencyResolution()))
 			return false;

@@ -6,7 +6,8 @@ enum GRAY_E152Page
 
 enum GRAY_E152Field
 {
-	NONE, RECALL, NUMBER, FREQUENCY, NAME, POWER, SQL, BRIGHTNESS, CONTRAST, TIMER, RX_ONLY, AUDIO, TUNE
+	NONE, RECALL, NUMBER, FREQUENCY, NAME, POWER, SQL, BRIGHTNESS, CONTRAST, TIMER, RX_ONLY, AUDIO, TUNE,
+	PREVIEW, DESCRIPTION, PRESET_TYPE, TX_SOURCE, TX_CONFIRM, TRAFFIC, VOICE_MODE, MODULATION, USER_POWER, CRYPTO_MODE
 }
 
 enum GRAY_E152Notice
@@ -32,6 +33,9 @@ class GRAY_PRC152Console
 	protected string m_sText;
 	protected int m_iCursor;
 	protected int m_iProgram;
+	protected float m_fRecallAt;
+	protected int m_iRecallChannel;
+	protected int m_iRecallKHz;
 	protected bool m_bLocked;
 	protected bool m_bLit;
 	protected int m_iBrightness = 3;
@@ -69,7 +73,8 @@ class GRAY_PRC152Console
 	// HOME uses its row for the four operating screens, including during a hand-off.
 	protected static const int ROWS[13] = {4, 1, 3, 4, 4, 3, 3, 3, 4, 7, 99, 2, 2};
 	protected static const int POWERS[3] = {250, 2000, 5000};
-	protected static const string LETTERS[10] = {" 0-", "ABC1", "DEF2", "GHI3", "JKL4", "MNO5", "PQR6", "STU7", "VWX8", "YZ9"};
+	protected static const string WAVEFORMS[4] = {"VULOS", "SINCGARS", "HAVEQUICK II", "HPW"};
+	protected static const string LETTERS[10] = {" 0-", "ABC1", "DEF2", "GHI3", "JKL4", "MNO5", "PQR6", "STU7", "VWX8", "YZ?9"};
 	protected static const string NOTICES[18] = {
 		"", "NO POUCH SPACE", "NO SPARE ANTENNA", "NOT CHANGED", "TX TIMEOUT",
 		"ENTER 01-99", "CHECK FREQ AND STEP", "TURN SELECTOR TO F", "TRANSMIT INHIBITED",
@@ -201,6 +206,7 @@ class GRAY_PRC152Console
 	//------------------------------------------------------------------------------------------------
 	protected void EndEdit()
 	{
+		m_fRecallAt = 0;
 		m_iField = GRAY_E152Field.NONE;
 		m_iChoice = 0;
 		m_iCursor = 0;
@@ -290,9 +296,9 @@ class GRAY_PRC152Console
 			return false;
 		int page = values[0];
 		int field = values[2];
-		if (page > GRAY_E152Page.VULOS_OPTIONS || values[1] >= ROWS[page] || field > GRAY_E152Field.TUNE)
+		if (page > GRAY_E152Page.VULOS_OPTIONS || values[1] >= ROWS[page] || field > GRAY_E152Field.CRYPTO_MODE)
 			return false;
-		if (values[3] >= GRAY_PRC152Component.COUNT || values[4] > 7 || values[5] > 6 || (values[6] & ~(SHOW_VOLUME | SHOW_METER)) > 23)
+		if (values[3] >= GRAY_PRC152Component.COUNT || values[5] >= GRAY_PRC152Component.NAME_LENGTH || (values[6] & ~(SHOW_VOLUME | SHOW_METER)) > 23)
 			return false;
 		if (values[15] > GRAY_ListenerSettings.MAX_DIAL_LEVEL || (values[15] && !(values[6] & (SHOW_VOLUME | SHOW_METER))))
 			return false;
@@ -302,14 +308,9 @@ class GRAY_PRC152Console
 			return false;
 
 		// A hand-off may preserve an unfinished edit, but only on its actual menu row.
-		if (field == GRAY_E152Field.TUNE)
-		{
-			if (page > GRAY_E152Page.DETAIL)
-				return false;
-		}
-		else if (field && field != FieldAt(page, values[1]))
+		if (!FieldAllowed(page, values[1], field))
 			return false;
-		if (values[4] >= ChoiceCount(field) || (field != GRAY_E152Field.NAME && values[5]))
+		if (values[4] >= ChoiceCount(field) || (!EditingText(field) && values[5]))
 			return false;
 		if ((values[6] & 2) && (page != GRAY_E152Page.HOME || field))
 			return false;
@@ -317,24 +318,62 @@ class GRAY_PRC152Console
 		if (draft == "_")
 			draft = string.Empty;
 		int length = draft.Length();
-		if (field == GRAY_E152Field.NAME)
+		if (EditingText(field) || field == GRAY_E152Field.PRESET_TYPE)
 		{
-			if (length != 7)
+			if (length != GRAY_PRC152Component.NAME_LENGTH)
 				return false;
 			for (int i; i < length; i++)
 			{
-				if (GRAY_PresetRadioComponent.CHARACTERS.IndexOf(draft.Substring(i, 1)) < 0)
+				if (GRAY_PRC152Component.KEYPAD_CHARACTERS.IndexOf(draft.Substring(i, 1)) < 0)
 					return false;
 			}
-			return true;
+			return field != GRAY_E152Field.PRESET_TYPE || !draft.Trim().IsEmpty();
+		}
+		if (field == GRAY_E152Field.RX_ONLY || field == GRAY_E152Field.TX_SOURCE || field == GRAY_E152Field.TX_CONFIRM)
+		{
+			return length == 6 && draft.ToInt().ToString(6) == draft && GRAY_FrequencyEntry.OnDial(draft.ToInt(), 30000, 512000, 25);
 		}
 		if (Numeric(field))
 		{
-			if (length > 6 || ((field == GRAY_E152Field.RECALL || field == GRAY_E152Field.NUMBER) && length > 2))
+			if (length > 7 || ((field == GRAY_E152Field.RECALL || field == GRAY_E152Field.NUMBER) && length > 2))
 				return false;
 			return !length || draft.ToInt().ToString(length) == draft;
 		}
 		return length == 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool EditingText(int field)
+	{
+		return field == GRAY_E152Field.NAME || field == GRAY_E152Field.DESCRIPTION;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool FieldAllowed(int page, int row, int field)
+	{
+		if (!field || field == FieldAt(page, row))
+			return true;
+		switch (field)
+		{
+			case GRAY_E152Field.TUNE:
+				return page == GRAY_E152Page.HOME || page == GRAY_E152Page.DETAIL;
+			case GRAY_E152Field.PREVIEW:
+				return page == GRAY_E152Page.HOME;
+			case GRAY_E152Field.DESCRIPTION:
+				return page == GRAY_E152Page.SYSTEM && row == 0;
+			case GRAY_E152Field.PRESET_TYPE:
+				return page == GRAY_E152Page.VULOS && row == 0;
+			case GRAY_E152Field.RX_ONLY:
+			case GRAY_E152Field.TX_SOURCE:
+			case GRAY_E152Field.TX_CONFIRM:
+				return page == GRAY_E152Page.VULOS && row == 1;
+			case GRAY_E152Field.VOICE_MODE:
+			case GRAY_E152Field.MODULATION:
+				return page == GRAY_E152Page.VULOS && row == 3;
+			case GRAY_E152Field.USER_POWER:
+				return page == GRAY_E152Page.VULOS && row == 4;
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -372,6 +411,9 @@ class GRAY_PRC152Console
 		m_iViewAudio = values[14] - 1;
 		m_fNotice = Now() + 1.4;
 		m_iLastKey = -1;
+		// Only the operator who pressed PRE may start a timed retune.
+		if (!viewing && m_iField == GRAY_E152Field.PREVIEW)
+			EndEdit();
 		if (viewing)
 		{
 			m_Set.ViewCipher((values[6] >> 3) & 3);
@@ -398,6 +440,9 @@ class GRAY_PRC152Console
 		switch (field)
 		{
 			case GRAY_E152Field.POWER:
+				return 4;
+			case GRAY_E152Field.USER_POWER:
+				return GRAY_PRC152Component.POWER_LEVELS;
 			case GRAY_E152Field.AUDIO:
 				return 3;
 			case GRAY_E152Field.SQL:
@@ -420,6 +465,13 @@ class GRAY_PRC152Console
 		m_iChoice = choice;
 		if (field == GRAY_E152Field.NAME)
 			m_sText = m_Set.ChannelName(m_iProgram);
+		else if (field == GRAY_E152Field.DESCRIPTION)
+			m_sText = m_Set.Description(m_iProgram);
+		if (EditingText(field))
+		{
+			while (m_sText.Length() < GRAY_PRC152Component.NAME_LENGTH)
+				m_sText += " ";
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -431,7 +483,7 @@ class GRAY_PRC152Console
 	//------------------------------------------------------------------------------------------------
 	protected void EnterDigit(int digit)
 	{
-		if (m_iField == GRAY_E152Field.NAME)
+		if (EditingText(m_iField))
 		{
 			float now = Now();
 			if (digit == m_iLastKey && now < m_fTap)
@@ -439,19 +491,19 @@ class GRAY_PRC152Console
 			else
 			{
 				if (m_iLastKey >= 0)
-					m_iCursor = (m_iCursor + 1) % 7;
+					m_iCursor = (m_iCursor + 1) % GRAY_PRC152Component.NAME_LENGTH;
 				m_iTap = 0;
 			}
 			string keys = LETTERS[digit];
 			string letter = keys.Substring(m_iTap % keys.Length(), 1);
-			m_sText = m_sText.Substring(0, m_iCursor) + letter + m_sText.Substring(m_iCursor + 1, 6 - m_iCursor);
+			m_sText = m_sText.Substring(0, m_iCursor) + letter + m_sText.Substring(m_iCursor + 1, GRAY_PRC152Component.NAME_LENGTH - 1 - m_iCursor);
 			m_iLastKey = digit;
 			m_fTap = now + 0.8;
 			return;
 		}
 		int limit = 2;
 		if (m_iField == GRAY_E152Field.FREQUENCY || m_iField == GRAY_E152Field.TUNE)
-			limit = 6;
+			limit = 7;
 		if (m_sText.Length() == limit)
 			m_sText = string.Empty;
 		m_sText += digit.ToString();
@@ -459,11 +511,29 @@ class GRAY_PRC152Console
 
 
 	//------------------------------------------------------------------------------------------------
+	// The display has four decimals but Reforger tunes in integer kHz.
+	// Accept the legacy six-digit entry and the manual's trailing zero.
+	protected int EnteredFrequency()
+	{
+		string digits = m_sText;
+		if (digits.Length() == 7)
+		{
+			if (!digits.EndsWith("0"))
+				return 0;
+			digits = digits.Substring(0, 6);
+		}
+		return GRAY_FrequencyEntry.Kilohertz(digits, m_Dial.GetMinFrequency(), m_Dial.GetMaxFrequency(), m_Dial.GetFrequencyResolution());
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Confirm()
 	{
 		int channel = m_iProgram;
 		switch (m_iField)
 		{
+			case GRAY_E152Field.PREVIEW:
+				CommitPreview();
+				return;
 			case GRAY_E152Field.RECALL:
 			case GRAY_E152Field.NUMBER:
 			{
@@ -476,22 +546,34 @@ class GRAY_PRC152Console
 				}
 				if (m_iField == GRAY_E152Field.RECALL)
 				{
+					if (Keyed() || m_bPTT)
+					{
+						Notify(GRAY_E152Notice.BUSY);
+						return;
+					}
 					m_Set.Select(channel);
 					Page(GRAY_E152Page.HOME, m_iRow);
 				}
 				else
 				{
 					m_iProgram = channel;
-					Page(GRAY_E152Page.WAVEFORM);
+					Begin(GRAY_E152Field.DESCRIPTION);
 				}
 				return;
 			}
+			case GRAY_E152Field.DESCRIPTION:
+				if (m_sText.Trim() != m_Set.Description(channel))
+					m_Set.SetDescription(channel, m_sText);
+				Page(GRAY_E152Page.WAVEFORM);
+				return;
 			case GRAY_E152Field.TUNE:
 			case GRAY_E152Field.FREQUENCY:
 			{
-				if (m_sText.IsEmpty())
+				if (m_sText.IsEmpty() && m_iField == GRAY_E152Field.TUNE)
 					break;
-				int khz = GRAY_FrequencyEntry.Kilohertz(m_sText, m_Dial.GetMinFrequency(), m_Dial.GetMaxFrequency(), m_Dial.GetFrequencyResolution());
+				int khz = m_Set.Frequency(channel);
+				if (!m_sText.IsEmpty())
+					khz = EnteredFrequency();
 				if (!khz)
 				{
 					Notify(GRAY_E152Notice.GRID);
@@ -499,7 +581,7 @@ class GRAY_PRC152Console
 				}
 				if (m_iField == GRAY_E152Field.TUNE)
 				{
-					if (Keyed())
+					if (Keyed() || m_bPTT)
 					{
 						Notify(GRAY_E152Notice.BUSY);
 						return;
@@ -508,25 +590,56 @@ class GRAY_PRC152Console
 					Page(GRAY_E152Page.HOME, m_iRow);
 					return;
 				}
-				m_Set.SetChannelFrequency(channel, khz);
-				break;
+				Begin(GRAY_E152Field.RX_ONLY, CurrentChoice(GRAY_E152Field.RX_ONLY));
+				m_sText = khz.ToString(6);
+				return;
 			}
+			case GRAY_E152Field.RX_ONLY:
+				if (!m_iChoice)
+				{
+					m_iField = GRAY_E152Field.TX_SOURCE;
+					return;
+				}
+				m_Set.Operate(GRAY_PRC152Component.LISTEN_ONLY, channel, m_sText.ToInt());
+				break;
+			case GRAY_E152Field.TX_SOURCE:
+				m_iField = GRAY_E152Field.TX_CONFIRM;
+				return;
+			case GRAY_E152Field.TX_CONFIRM:
+				m_Set.Operate(GRAY_PRC152Component.SIMPLEX, channel, m_sText.ToInt());
+				break;
 			case GRAY_E152Field.NAME:
-				if (!m_Set.NameValid(m_sText, 7))
+				if (!m_Set.NameValid(m_sText, GRAY_PRC152Component.NAME_LENGTH))
 				{
 					Notify(GRAY_E152Notice.INVALID_NAME);
 					return;
 				}
+				m_iField = GRAY_E152Field.PRESET_TYPE;
+				m_iCursor = 0;
+				m_iLastKey = -1;
+				return;
+			case GRAY_E152Field.PRESET_TYPE:
 				m_Set.SetChannelName(channel, m_sText);
 				break;
+			case GRAY_E152Field.TRAFFIC:
+				Begin(GRAY_E152Field.VOICE_MODE);
+				return;
+			case GRAY_E152Field.VOICE_MODE:
+				Begin(GRAY_E152Field.MODULATION);
+				return;
 			case GRAY_E152Field.POWER:
+				if (m_iChoice == 3)
+				{
+					Begin(GRAY_E152Field.USER_POWER, GRAY_PRC152Component.Attenuation(m_Set.Power(channel)));
+					return;
+				}
 				m_Set.SetChannelPower(channel, POWERS[m_iChoice]);
+				break;
+			case GRAY_E152Field.USER_POWER:
+				m_Set.SetChannelPower(channel, GRAY_PRC152Component.UserPower(m_iChoice));
 				break;
 			case GRAY_E152Field.SQL:
 				m_Set.SetChannelSquelch(channel, m_iChoice);
-				break;
-			case GRAY_E152Field.RX_ONLY:
-				m_Set.Operate(GRAY_PRC152Component.RX_ONLY, channel, m_iChoice);
 				break;
 			case GRAY_E152Field.BRIGHTNESS:
 				m_iBrightness = m_iChoice + 1;
@@ -584,6 +697,8 @@ class GRAY_PRC152Console
 					return GRAY_E152Field.AUDIO;
 				break;
 			case GRAY_E152Page.VULOS_OPTIONS:
+				if (!row)
+					return GRAY_E152Field.CRYPTO_MODE;
 				if (row == 1)
 					return GRAY_E152Field.SQL;
 				break;
@@ -597,10 +712,12 @@ class GRAY_PRC152Console
 				if (row == 1)
 					return GRAY_E152Field.FREQUENCY;
 				if (row == 2)
-					return GRAY_E152Field.RX_ONLY;
-				if (row == 5)
+					return GRAY_E152Field.CRYPTO_MODE;
+				if (row == 3)
+					return GRAY_E152Field.TRAFFIC;
+				if (row == 4)
 					return GRAY_E152Field.POWER;
-				if (row == 6)
+				if (row == 5)
 					return GRAY_E152Field.SQL;
 				break;
 		}
@@ -618,7 +735,7 @@ class GRAY_PRC152Console
 					if (POWERS[i] == m_Set.Power(m_iProgram))
 						return i;
 				}
-				break;
+				return 3;
 			case GRAY_E152Field.RX_ONLY:
 				if (m_Set.ReceiveOnly(m_iProgram))
 					return 1;
@@ -661,7 +778,7 @@ class GRAY_PRC152Console
 				Page(GRAY_E152Page.DETAIL);
 				return;
 			}
-			if (field == GRAY_E152Field.RECALL || field == GRAY_E152Field.NUMBER)
+			if (field == GRAY_E152Field.RECALL)
 				m_iProgram = m_Set.Channel();
 			Begin(field, CurrentChoice(field));
 			return;
@@ -705,14 +822,14 @@ class GRAY_PRC152Console
 			case GRAY_E152Page.RADIO_OPTIONS:
 				ToggleMonitor();
 				break;
-			case GRAY_E152Page.VULOS_OPTIONS:
-				Notify(GRAY_E152Notice.UNSUPPORTED);
-				break;
 			case GRAY_E152Page.PROGRAM:
 				if (row == 0)
 					Page(GRAY_E152Page.SETTINGS);
 				else if (row == 1)
+				{
+					m_iProgram = m_Set.Channel();
 					Page(GRAY_E152Page.SYSTEM);
+				}
 				else
 					Notify(GRAY_E152Notice.UNSUPPORTED);
 				break;
@@ -729,7 +846,7 @@ class GRAY_PRC152Console
 					Notify(GRAY_E152Notice.UNSUPPORTED);
 				break;
 			case GRAY_E152Page.VULOS:
-				Notify(GRAY_E152Notice.UNSUPPORTED);
+				Page(GRAY_E152Page.SYSTEM);
 				break;
 			case GRAY_E152Page.SCAN_LIST:
 				ToggleScanEntry();
@@ -742,7 +859,36 @@ class GRAY_PRC152Console
 	{
 		if (m_iField)
 		{
-			EndEdit();
+			switch (m_iField)
+			{
+				case GRAY_E152Field.DESCRIPTION:
+					Begin(GRAY_E152Field.NUMBER);
+					break;
+				case GRAY_E152Field.PRESET_TYPE:
+					m_iField = GRAY_E152Field.NAME;
+					break;
+				case GRAY_E152Field.RX_ONLY:
+					m_iField = GRAY_E152Field.FREQUENCY;
+					m_iChoice = 0;
+					break;
+				case GRAY_E152Field.TX_SOURCE:
+					m_iField = GRAY_E152Field.RX_ONLY;
+					break;
+				case GRAY_E152Field.TX_CONFIRM:
+					m_iField = GRAY_E152Field.TX_SOURCE;
+					break;
+				case GRAY_E152Field.USER_POWER:
+					Begin(GRAY_E152Field.POWER, 3);
+					break;
+				case GRAY_E152Field.VOICE_MODE:
+					Begin(GRAY_E152Field.TRAFFIC);
+					break;
+				case GRAY_E152Field.MODULATION:
+					Begin(GRAY_E152Field.VOICE_MODE);
+					break;
+				default:
+					EndEdit();
+			}
 			return;
 		}
 		switch (m_iPage)
@@ -785,6 +931,24 @@ class GRAY_PRC152Console
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool CanRecall()
+	{
+		return !m_bViewing && m_Dial && m_Dial.GetRadio() && !Keyed() && !m_bPTT && !WheelOpen()
+			&& m_Set.FunctionPosition() == GRAY_PRC152Component.FRONT && !m_Set.CipherPosition()
+			&& m_Set.Channel() == m_iRecallChannel && m_Dial.GetFrequency() == m_iRecallKHz;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CommitPreview()
+	{
+		if (CanRecall())
+			m_Set.Select(m_iProgram);
+		else
+			Notify(GRAY_E152Notice.REJECTED);
+		EndEdit();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void ChangePreset(int step)
 	{
 		if (m_Set.FunctionPosition() != GRAY_PRC152Component.FRONT)
@@ -801,24 +965,30 @@ class GRAY_PRC152Console
 			m_sText = (n + 1).ToString(2);
 			return;
 		}
-		if (Programming() || Keyed())
+		if (Programming() || Keyed() || m_bPTT)
 		{
 			Notify(GRAY_E152Notice.BUSY);
 			return;
 		}
 		if (m_iPage != GRAY_E152Page.HOME)
 			Page(GRAY_E152Page.HOME);
-		else
-			EndEdit();
-		m_Set.Step(step);
+		if (m_iField != GRAY_E152Field.PREVIEW || !CanRecall())
+		{
+			Begin(GRAY_E152Field.PREVIEW);
+			m_iRecallChannel = m_Set.Channel();
+			m_iRecallKHz = m_Dial.GetFrequency();
+			m_iProgram = m_iRecallChannel;
+		}
+		m_iProgram = (m_iProgram + GRAY_PRC152Component.COUNT + step) % GRAY_PRC152Component.COUNT;
+		m_fRecallAt = Now() + 4;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Move(int direction)
 	{
-		if (m_iField == GRAY_E152Field.NAME)
+		if (EditingText(m_iField))
 		{
-			m_iCursor = (m_iCursor + 7 + direction) % 7;
+			m_iCursor = (m_iCursor + GRAY_PRC152Component.NAME_LENGTH + direction) % GRAY_PRC152Component.NAME_LENGTH;
 			m_iLastKey = -1;
 		}
 		else if (Numeric(m_iField))
@@ -852,7 +1022,7 @@ class GRAY_PRC152Console
 			Begin(GRAY_E152Field.TUNE);
 			return;
 		}
-		if (!m_iField && m_iPage > GRAY_E152Page.DETAIL && ROWS[m_iPage] > 3)
+		if (!m_iField && m_iPage > GRAY_E152Page.DETAIL && m_iPage != GRAY_E152Page.WAVEFORM && ROWS[m_iPage] > 3)
 			m_iRow = Math.ClampInt(m_iRow + direction * 3, 0, ROWS[m_iPage] - 1);
 		else
 			Move(direction);
@@ -861,6 +1031,15 @@ class GRAY_PRC152Console
 	//------------------------------------------------------------------------------------------------
 	protected void Key(int id)
 	{
+		if (m_iField == GRAY_E152Field.PREVIEW && id != GRAY_E152Key.ENTER && id != GRAY_E152Key.CLEAR)
+		{
+			if (id == GRAY_E152Key.ZERO)
+			{
+				m_iRow = (m_iRow + 1) % ROWS[GRAY_E152Page.HOME];
+				return;
+			}
+			EndEdit();
+		}
 		if (id == GRAY_E152Key.ENTER)
 			Enter();
 		else if (id == GRAY_E152Key.CLEAR)
@@ -875,8 +1054,10 @@ class GRAY_PRC152Console
 			m_bLit = !m_bLit;
 		else if (id >= GRAY_E152Key.ZERO && id <= GRAY_E152Key.NINE)
 		{
-			if (m_iField == GRAY_E152Field.NAME || Numeric(m_iField))
+			if (EditingText(m_iField) || Numeric(m_iField))
 				EnterDigit(id);
+			else if (id == GRAY_E152Key.EIGHT && Programming() && !m_iField)
+				Page(GRAY_E152Page.HOME);
 			else if (id == GRAY_E152Key.SIX)
 			{
 				if (m_iField)
@@ -989,6 +1170,8 @@ class GRAY_PRC152Console
 			return;
 		else if (id == GRAY_E152Key.PTT && phase == GRAY_EPanelEvent.PRESS)
 		{
+			if (m_iField == GRAY_E152Field.PREVIEW)
+				EndEdit();
 			if (m_VON && !m_bPTT && m_Set.PrepareTransmit())
 			{
 				m_VON.GRAY_PanelPTT(m_Dial, true);
@@ -1032,6 +1215,9 @@ class GRAY_PRC152Console
 	{
 		if (m_bViewing || Programming())
 			return false;
+		// A bound radio PTT can be pressed and released between display ticks.
+		if (m_iField == GRAY_E152Field.PREVIEW)
+			EndEdit();
 		if (!m_bScanning)
 			return true;
 		if (!m_Dial || !m_Dial.GetRadio())
@@ -1130,6 +1316,8 @@ class GRAY_PRC152Console
 			return;
 		if (!inspecting)
 		{
+			if (m_iField == GRAY_E152Field.PREVIEW)
+				EndEdit();
 			ReleasePTT();
 			StopScan();
 		}
@@ -1138,6 +1326,13 @@ class GRAY_PRC152Console
 			return;
 		m_fNext = now + 0.12;
 		SyncSwitches();
+		if (m_iField == GRAY_E152Field.PREVIEW)
+		{
+			if (!CanRecall())
+				EndEdit();
+			else if (now >= m_fRecallAt)
+				CommitPreview();
+		}
 		if (inspecting && m_iLastPosition == GRAY_PRC152Component.SCAN && !m_iLastCipher)
 			Scan(now);
 		Draw();
@@ -1147,7 +1342,22 @@ class GRAY_PRC152Console
 	protected string MHz(int khz)
 	{
 		int whole = khz / 1000;
-		return whole.ToString(3) + "." + (khz % 1000).ToString(3);
+		return whole.ToString(3) + "." + (khz % 1000).ToString(3) + "0";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string PowerLevel(int mw)
+	{
+		switch (mw)
+		{
+			case 250:
+				return "LOW";
+			case 2000:
+				return "MEDIUM";
+			case 5000:
+				return "HIGH";
+		}
+		return "USER";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1159,7 +1369,8 @@ class GRAY_PRC152Console
 			return "2W";
 		if (mw == 5000)
 			return "5W";
-		return mw.ToString() + "MW";
+		int whole = mw / 1000;
+		return whole.ToString() + "." + (mw % 1000).ToString(3) + "W";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1255,6 +1466,25 @@ class GRAY_PRC152Console
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected string StatusStrip(int activity, out int meter)
+	{
+		string first = "R ";
+		if (activity == 1)
+			first = "T ";
+		meter = -1;
+		if (Now() < m_fMeterUntil)
+		{
+			first += "VOL";
+			meter = Math.ClampInt(DisplayLevel() * 100 / GRAY_ListenerSettings.MAX_DIAL_LEVEL, 0, 100);
+		}
+		else
+			first += "BAT";
+		if (Monitor())
+			return first + "      VULOS MON  PT";
+		return first + "      VULOS NOI  PT";
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Home()
 	{
 		int khz = m_Dial.GetFrequency();
@@ -1268,31 +1498,23 @@ class GRAY_PRC152Console
 			return;
 		}
 
-		// Reserve columns 5-10 for the battery or the holder's four-second volume meter.
-		int activity = Status();
-		string first = "R ";
-		if (activity == 1)
-			first = "T ";
-		int meter = -1;
-		if (Now() < m_fMeterUntil)
+		bool preview = m_iField == GRAY_E152Field.PREVIEW;
+		if (preview)
 		{
-			first += "VOL";
-			meter = Math.ClampInt(DisplayLevel() * 100 / GRAY_ListenerSettings.MAX_DIAL_LEVEL, 0, 100);
+			channel = m_iProgram;
+			memory = m_iProgram;
+			khz = m_Set.Frequency(memory);
 		}
-		else
-			first += "BAT";
-		if (Monitor())
-			first += "      VULOS MON  PT";
-		else
-			first += "      VULOS NOI  PT";
-
+		int meter;
+		int activity = Status();
+		string first = StatusStrip(activity, meter);
 		string second, third, fourth;
 		switch (m_iRow)
 		{
 			case 0:
 			case 3:
 				if (channel >= 0)
-					second = (channel + 1).ToString(2) + " - " + m_Set.ChannelName(channel);
+					second = (channel + 1).ToString(2) + " - " + m_Set.ChannelName(channel).Trim();
 				else
 					second = (memory + 1).ToString(2) + " - MANUAL";
 				if (m_Set.PanelSelector() == GRAY_PRC152Component.SCAN)
@@ -1324,7 +1546,13 @@ class GRAY_PRC152Console
 				fourth = "OPT DATA VOICE INTLV FEC";
 				break;
 		}
-		m_LCD.Harris(first, second, third, EquipmentStatus(fourth), m_bLit, m_iBrightness, m_iContrast, meter, activity, m_iRow + 1);
+		if (preview && (m_iRow == 1 || m_iRow == 2))
+		{
+			if (m_iRow == 2)
+				second = "25K   FM   VOICE";
+			second = (second + "                 ").Substring(0, 17) + "PRE" + (memory + 1).ToString(2);
+		}
+		m_LCD.Harris(first, second, third, EquipmentStatus(fourth), m_bLit, m_iBrightness, m_iContrast, meter, activity, m_iRow + 1, preview);
 	}
 
 
@@ -1333,6 +1561,7 @@ class GRAY_PRC152Console
 	{
 		string title = "PGM - " + (m_iProgram + 1).ToString(2) + " - VULOS";
 		string prompt;
+		string footer = "ENT CONTINUE   CLR BACK";
 		string value = m_sText;
 		int start = 2;
 		int count;
@@ -1346,23 +1575,39 @@ class GRAY_PRC152Console
 				title = "PGM - SYS PRESETS - CFG";
 				if (m_iField == GRAY_E152Field.RECALL)
 					title = "FRONT PANEL";
-				prompt = "PRESET NUMBER  01-99";
+				prompt = "SYSTEM PRESET NUMBER";
+				footer = "01-99   PRE +/- SCROLL";
 				if (value.IsEmpty())
 					value = (m_iProgram + 1).ToString(2);
 				count = value.Length();
 				if (count == 2 && value.ToInt() > 0)
 					value += " - " + m_Set.ChannelName(value.ToInt() - 1);
 				break;
+			case GRAY_E152Field.DESCRIPTION:
 			case GRAY_E152Field.NAME:
 				prompt = "PRESET NAME";
+				if (m_iField == GRAY_E152Field.DESCRIPTION)
+				{
+					title = "PGM - SYS PRESETS - " + (m_iProgram + 1).ToString(2);
+					prompt = "PRESET DESCRIPTION";
+				}
 				start += m_iCursor;
 				count = 1;
 				break;
+			case GRAY_E152Field.PRESET_TYPE:
+				prompt = "PRESET TYPE";
+				value = "LOS";
+				break;
 			case GRAY_E152Field.TUNE:
 			case GRAY_E152Field.FREQUENCY:
-				prompt = "RX / TX FREQUENCY";
+				title += " - FREQ";
+				prompt = "RX FREQUENCY";
+				footer = "030-512 MHZ   25 KHZ";
 				if (m_iField == GRAY_E152Field.TUNE)
+				{
 					title = "TEMPORARY OVERRIDE";
+					prompt = "RX / TX FREQUENCY";
+				}
 				if (value.IsEmpty())
 				{
 					if (m_iField == GRAY_E152Field.TUNE)
@@ -1371,16 +1616,63 @@ class GRAY_PRC152Console
 						value = MHz(m_Set.Frequency(m_iProgram));
 				}
 				else
+				{
 					value = GRAY_FrequencyEntry.Display(value, m_Dial.GetMaxFrequency());
+					if (m_sText.Length() == 6)
+						value += "0";
+				}
+				count = value.Length();
 				value += " MHZ";
 				break;
 			case GRAY_E152Field.POWER:
-				prompt = "TRANSMIT POWER";
-				value = Watts(POWERS[m_iChoice]);
+				title += " - PWR";
+				prompt = "TX POWER LEVEL";
+				if (m_iChoice == 3)
+					value = "USER";
+				else
+					value = PowerLevel(POWERS[m_iChoice]) + "  " + Watts(POWERS[m_iChoice]);
+				break;
+			case GRAY_E152Field.USER_POWER:
+				title += " - PWR";
+				prompt = "USER TX POWER LEVEL";
+				value = m_iChoice.ToString(2) + " DB DOWN  " + Watts(GRAY_PRC152Component.UserPower(m_iChoice));
+				count = 2;
 				break;
 			case GRAY_E152Field.RX_ONLY:
+				title += " - FREQ";
 				prompt = "RECEIVE ONLY";
-				value = OnOff(m_iChoice == 1);
+				value = "NO";
+				if (m_iChoice)
+					value = "YES";
+				break;
+			case GRAY_E152Field.TX_SOURCE:
+			case GRAY_E152Field.TX_CONFIRM:
+				title += " - FREQ";
+				prompt = "TX FREQUENCY";
+				value = "USE RX FREQ";
+				if (m_iField == GRAY_E152Field.TX_CONFIRM)
+				{
+					value = MHz(m_sText.ToInt()) + " MHZ";
+					footer = "ENT SAVE       CLR BACK";
+				}
+				break;
+			case GRAY_E152Field.CRYPTO_MODE:
+				if (m_iPage == GRAY_E152Page.VULOS_OPTIONS)
+					title = "OPT - VULOS - COMSEC";
+				prompt = "CRYPTO MODE";
+				value = "NONE   PT";
+				break;
+			case GRAY_E152Field.TRAFFIC:
+				prompt = "TRAFFIC MODE";
+				value = "VOICE";
+				break;
+			case GRAY_E152Field.VOICE_MODE:
+				prompt = "VOICE MODE";
+				value = "CLR";
+				break;
+			case GRAY_E152Field.MODULATION:
+				prompt = "MODULATION TYPE";
+				value = "FM";
 				break;
 			case GRAY_E152Field.SQL:
 				if (m_iPage == GRAY_E152Page.VULOS_OPTIONS)
@@ -1414,7 +1706,7 @@ class GRAY_PRC152Console
 		}
 		if (!count)
 			count = value.Length();
-		m_LCD.Show(title, prompt, "  " + value, Footer("ENT ACCEPT    CLR BACK"), lit, 2, start, count, false, light, contrast);
+		m_LCD.Panel(title, " " + prompt, "  " + value, Footer(footer), lit, light, contrast, 2, start, count);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1445,7 +1737,7 @@ class GRAY_PRC152Console
 				m_aRows.Insert("MONITOR     " + OnOff(Monitor()));
 				return "OPT - RADIO OPTIONS";
 			case GRAY_E152Page.VULOS_OPTIONS:
-				m_aRows.Insert("COMSEC      PT     N/A");
+				m_aRows.Insert("COMSEC      PT");
 				m_aRows.Insert("SQUELCH     " + m_Set.ChannelSquelch(m_iProgram).ToString());
 				return "OPT - VULOS CONFIG";
 			case GRAY_E152Page.PROGRAM:
@@ -1463,20 +1755,14 @@ class GRAY_PRC152Console
 				m_aRows.Insert("RESET SYSTEM PRESET N/A");
 				m_aRows.Insert("SYSTEM SCAN CONFIG");
 				return "PGM - SYS PRESETS";
-			case GRAY_E152Page.WAVEFORM:
-				m_aRows.Insert("VULOS");
-				m_aRows.Insert("SATCOM          N/A");
-				m_aRows.Insert("SINCGARS        N/A");
-				m_aRows.Insert("HAVEQUICK II    N/A");
-				return "PGM - " + (m_iProgram + 1).ToString(2) + " - WAVEFORM";
 			case GRAY_E152Page.VULOS:
-				m_aRows.Insert("GENERAL CONFIG  " + m_Set.ChannelName(m_iProgram));
+				m_aRows.Insert("GENERAL CONFIG");
 				m_aRows.Insert("FREQUENCY   " + MHz(m_Set.Frequency(m_iProgram)));
-				m_aRows.Insert("RX ONLY     " + OnOff(m_Set.ReceiveOnly(m_iProgram)));
 				m_aRows.Insert("COMSEC      PT");
 				m_aRows.Insert("TRAFFIC     VOICE");
-				m_aRows.Insert("TX POWER    " + Watts(m_Set.Power(m_iProgram)));
+				m_aRows.Insert("TX POWER    " + PowerLevel(m_Set.Power(m_iProgram)));
 				m_aRows.Insert("SQUELCH     " + m_Set.ChannelSquelch(m_iProgram).ToString());
+				m_aRows.Insert("EXIT");
 				return "PGM - " + (m_iProgram + 1).ToString(2) + " - VULOS";
 		}
 		return "PGM - SYS SCAN CONFIG";
@@ -1494,7 +1780,7 @@ class GRAY_PRC152Console
 		string mark = "[ ]";
 		if (m_Set.InScan(row))
 			mark = "[X]";
-		return " " + mark + " " + (row + 1).ToString(2) + "  " + m_Set.ChannelName(row);
+		return " " + mark + " " + (row + 1).ToString(2) + "  " + m_Set.ChannelName(row).Trim();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1515,17 +1801,32 @@ class GRAY_PRC152Console
 				title = "CT   CIPHER TEXT";
 			m_LCD.Show(title, "NOT AVAILABLE", "TRANSMIT INHIBITED", "RETURN TO PT", m_bLit);
 		}
+		else if (m_iField == GRAY_E152Field.PREVIEW)
+			Home();
 		else if (m_iField)
 			DrawField();
 		else if (m_iPage <= GRAY_E152Page.DETAIL)
 			Home();
+		else if (m_iPage == GRAY_E152Page.WAVEFORM)
+		{
+			string wave = WAVEFORMS[m_iRow];
+			if (m_iRow)
+				wave += "  N/A";
+			m_LCD.Panel("PGM - SYS PRESETS - " + (m_iProgram + 1).ToString(2), " PRESET WAVEFORM", "  " + wave, Footer("6/9 SCROLL  ENT CONTINUE"),
+				m_bLit, m_iBrightness, m_iContrast, 2, 2, WAVEFORMS[m_iRow].Length());
+		}
 		else
 		{
-			string heading = MenuRows();
+			string heading = Footer(MenuRows());
+			int meter = -2;
+			if ((m_iPage == GRAY_E152Page.OPTIONS || m_iPage == GRAY_E152Page.RADIO_OPTIONS || m_iPage == GRAY_E152Page.VULOS_OPTIONS)
+				&& (!m_iNotice || Now() >= m_fNotice))
+				heading = StatusStrip(Status(), meter);
 			int first = Math.ClampInt(m_iRow - 1, 0, Math.Max(0, ROWS[m_iPage] - 3));
 			if (m_iPage == GRAY_E152Page.OPTIONS && m_iRow < 3)
 				first = 0;
-			m_LCD.Show(Footer(heading), MenuLine(first), MenuLine(first + 1), MenuLine(first + 2), m_bLit, m_iRow - first + 1, 0, 24, true, m_iBrightness, m_iContrast, first > 0, first + 3 < ROWS[m_iPage]);
+			m_LCD.Panel(heading, MenuLine(first), MenuLine(first + 1), MenuLine(first + 2), m_bLit, m_iBrightness, m_iContrast,
+				m_iRow - first + 1, 1, -1, meter, first > 0, first + 3 < ROWS[m_iPage]);
 		}
 	}
 }

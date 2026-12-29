@@ -15,7 +15,7 @@ class GRAY_RadioPreset
 	[Attribute("1", UIWidgets.EditBox, "Memory number. PRC-148 supports 1-256 and PRC-152 supports 1-99.", params: "1 256")]
 	int m_iChannel;
 
-	[Attribute("", UIWidgets.EditBox, "Up to seven letters, digits, spaces or hyphens. Blank keeps the existing name.")]
+	[Attribute("", UIWidgets.EditBox, "Letters, digits, spaces or hyphens. Up to 7 on PRC-148 or 11 on PRC-152. PRC-152 also accepts question marks. Blank keeps the existing name.")]
 	string m_sName;
 
 	[Attribute("0", UIWidgets.ComboBox, "Use the fixed frequency below or the current group or faction net.", "", ParamEnumArray.FromEnum(GRAY_EPresetSource))]

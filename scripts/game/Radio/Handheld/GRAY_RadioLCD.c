@@ -439,13 +439,14 @@ class GRAY_PRC152LCD : GRAY_RadioLCD
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Harris(string first, string second, string third, string fourth, bool lit, int brightness, int contrast, int meter, int activity, int page)
+	// The online options pages keep the operating strip. PGM uses the same
+	// separator but replaces status and the meter with the current menu path.
+	protected void Header(string first, int meter)
 	{
-		string frame = string.Format("%1\n%2\n%3\n%4\nH%5/%6/%7/%8/%9", first, second, third, fourth, page, lit, brightness, contrast, meter);
-		frame += "/" + activity.ToString();
-		if (!Start(frame, lit, brightness, contrast))
-			return;
 		Row(0, first);
+		Block(0, 7.6, 120, 0.55);
+		if (meter < -1)
+			return;
 		Box(26, 1.4, 24, 5.2);
 		if (meter < 0)
 		{
@@ -455,7 +456,79 @@ class GRAY_PRC152LCD : GRAY_RadioLCD
 		}
 		else
 			Block(27.5, 2.7, 21 * Math.ClampInt(meter, 0, 100) * 0.01, 2.6);
-		Block(0, 7.6, 120, 0.55);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Panel(string first, string second, string third, string fourth, bool lit, int brightness, int contrast, int selected, int start, int count, int meter = -2, bool above = false, bool below = false)
+	{
+		string frame = string.Format("%1\n%2\n%3\n%4\nP%5/%6/%7/%8/%9", first, second, third, fourth, lit, brightness, contrast, selected, start);
+		frame += string.Format("/%1/%2/%3/%4", count, meter, above, below);
+		if (!Start(frame, lit, brightness, contrast))
+			return;
+		Header(first, meter);
+		string lines[3];
+		lines[0] = second;
+		lines[1] = third;
+		lines[2] = fourth;
+		for (int i; i < 3; i++)
+		{
+			int length = 0;
+			if (selected == i + 1)
+			{
+				length = count;
+				if (count < 0)
+					length = lines[i].Length() - start;
+			}
+			PanelRow(i + 1, lines[i], start, length);
+		}
+		// Arrows occupy the final cell of the list, clear of PT in the header.
+		for (int j; j < 3; j++)
+		{
+			if (above)
+				Block(117 - j, 10 + j, 1 + 2 * j, 1);
+			if (below)
+				Block(117 - j, 29 - j, 1 + 2 * j, 1);
+		}
+		EndFrame();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void PanelRow(int row, string label, int start, int length)
+	{
+		// A character cell includes its trailing gap. Give the first inverse
+		// character a matching leading gap so its left stroke stays visible.
+		if (length > 0 && start > 0)
+			Block(start * 5 - 0.5, row * 8, 1, 8);
+		Row(row, label, start, length);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Preset(string label, float left, float top, float scale, bool preview)
+	{
+		if (preview && label.Length() >= 2)
+		{
+			Block(left - scale, top, scale, 8 * scale);
+			if (top - scale >= 8)
+				Block(left - scale, top - scale, 13 * scale, scale);
+			for (int i; i < 2; i++)
+			{
+				int glyph = GLYPHS.IndexOf(label.Substring(i, 1));
+				Letter(glyph, left, top, true, true, scale);
+				left += 6 * scale;
+			}
+			label = label.Substring(2, label.Length() - 2);
+		}
+		TextAt(label, left, top, true, scale);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Harris(string first, string second, string third, string fourth, bool lit, int brightness, int contrast, int meter, int activity, int page, bool preview = false)
+	{
+		string frame = string.Format("%1\n%2\n%3\n%4\nH%5/%6/%7/%8/%9", first, second, third, fourth, page, lit, brightness, contrast, meter);
+		frame += string.Format("/%1/%2", activity, preview);
+		if (!Start(frame, lit, brightness, contrast))
+			return;
+		Header(first, meter);
 
 		if (page == 4)
 		{
@@ -463,18 +536,20 @@ class GRAY_PRC152LCD : GRAY_RadioLCD
 			float middle = 20;
 			if (!fourth.IsEmpty())
 				middle = 16;
-			TextAt(second, (120 - second.Length() * 6 * scale) / 2, middle - 3.5 * scale, true, scale);
+			Preset(second, (120 - second.Length() * 6 * scale) / 2, middle - 3.5 * scale, scale, preview);
 		}
 		else if (page == 1)
 		{
-			TextAt(second, 1, 8.6, true);
-			if (activity)
+			Preset(second, 1, 8.6, 1, preview);
+			if (activity && second.Length() <= 16)
 			{
 				// The icon marks traffic. It does not imply a measured signal level.
 				for (int n; n < 4; n++)
 					Block(98 + n * 3, 14 - n, 2, 1 + n);
 			}
 		}
+		else if (preview)
+			PanelRow(1, second, 17, 5);
 		else
 			Row(1, second);
 		if (page != 4)

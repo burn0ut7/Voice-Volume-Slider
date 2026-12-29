@@ -16,6 +16,12 @@ class GRAY_PRC152ComponentClass : GRAY_PresetRadioComponentClass
 class GRAY_PRC152Component : GRAY_PresetRadioComponent
 {
 	static const int COUNT = 99;
+	static const int NAME_LENGTH = 11;
+	static const string KEYPAD_CHARACTERS = GRAY_PresetRadioComponent.CHARACTERS + "?";
+	static const int POWER_LEVELS = 14;
+	// Nominal milliwatts at 0..13 dB below 5 W. The marked 4 and 13 dB
+	// positions use the same 2 W and 250 mW settings as MEDIUM and LOW.
+	protected static const int POWER_MW[14] = {5000, 3972, 3155, 2506, 2000, 1581, 1256, 998, 792, 629, 500, 397, 315, 250};
 	static const int SCAN = 6;
 	static const int FRONT = 7;
 	static const int ZEROIZE = 8;
@@ -26,6 +32,9 @@ class GRAY_PRC152Component : GRAY_PresetRadioComponent
 	static const int RX_ONLY = 15202;
 	static const int SCAN_MEMBER = 15203;
 	static const int TUNE = 15204;
+	static const int DESCRIPTION = 15205;
+	static const int SIMPLEX = 15206;
+	static const int LISTEN_ONLY = 15207;
 
 	[RplProp()]
 	protected int m_iFunction = 1;
@@ -37,6 +46,8 @@ class GRAY_PRC152Component : GRAY_PresetRadioComponent
 	protected ref array<int> m_aReceiveOnly = {};
 	[RplProp()]
 	protected ref array<int> m_aScanChanges = {};
+	[RplProp()]
+	protected ref array<string> m_aDescriptions = {};
 
 	protected ref GRAY_PRC152Console m_Console;
 	protected GRAY_PanelControl m_Selector;
@@ -122,9 +133,52 @@ class GRAY_PRC152Component : GRAY_PresetRadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	override protected int NameWidth()
+	{
+		return NAME_LENGTH;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected string NameCharacters()
+	{
+		return KEYPAD_CHARACTERS;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string Description(int channel)
+	{
+		if (m_aDescriptions.IsIndexValid(channel))
+			return m_aDescriptions[channel];
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetDescription(int channel, string text)
+	{
+		Request(DESCRIPTION, channel, 0, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int UserPower(int attenuation)
+	{
+		return POWER_MW[Math.ClampInt(attenuation, 0, POWER_LEVELS - 1)];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int Attenuation(int mw)
+	{
+		for (int i; i < POWER_LEVELS; i++)
+		{
+			if (POWER_MW[i] == mw)
+				return i;
+		}
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override protected bool AcceptsPower(int mw)
 	{
-		return mw == 250 || mw == 2000 || mw == 5000;
+		return Attenuation(mw) >= 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -251,6 +305,28 @@ class GRAY_PRC152Component : GRAY_PresetRadioComponent
 					return false;
 				Mark(m_aReceiveOnly, index, value == 1);
 				break;
+			case SIMPLEX:
+			case LISTEN_ONLY:
+			{
+				// The last ENT commits both fields. A rejected frequency can never
+				// enable transmission or pull the user off a manual tune.
+				bool listening = index == Channel() && Dial().GetFrequency() == Frequency(index);
+				if (!StoreChannel(index, value, Power(index), ChannelName(index)))
+					return false;
+				Mark(m_aReceiveOnly, index, command == LISTEN_ONLY);
+				if (listening)
+					Dial().SetFrequency(value);
+				break;
+			}
+			case DESCRIPTION:
+			{
+				if (!NameValid(label, NAME_LENGTH, true))
+					return false;
+				if (m_aDescriptions.Count() <= index)
+					m_aDescriptions.Resize(index + 1);
+				m_aDescriptions[index] = label.Trim();
+				break;
+			}
 			case GRAY_EPanelCommand.FREQUENCY:
 			case GRAY_EPanelCommand.NAME:
 			case GRAY_EPanelCommand.POWER:
@@ -352,7 +428,8 @@ class GRAY_PRC152Component : GRAY_PresetRadioComponent
 	//------------------------------------------------------------------------------------------------
 	protected float CipherAngle(int detent)
 	{
-		return -45 * (2 - detent);
+		// The white end rests on CT. From above, LD and PT run counterclockwise.
+		return 45 * (2 - detent);
 	}
 
 	//------------------------------------------------------------------------------------------------

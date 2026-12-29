@@ -2,7 +2,7 @@
 
 ## Using the radio in Slider
 
-Mission authors can [set named memories and the starting channel](RADIO-PRESETS.md) on a faction, group or character.
+Mission authors can [set named memories and the starting channel](RADIO-PRESETS.md) on a faction, group or character. The [model and reference notes](ArtSource/PRC152/README.md) cover the handset, switch positions and export settings.
 
 Equip the [handset](../prefabs/Items/Equipment/Radios/Radio_PRC152.et) and hold inspect (**R** or Xbox **Y** by default). Use free look to aim the center dot. A faint outline marks the physical control under it. The four-line LCD is read-only. Release inspect to lower the radio.
 
@@ -21,13 +21,14 @@ With the radio in your hand and **R released**, press middle mouse or the melee 
 
 Leave the cipher switch at **PT**. The function knob selects **OFF**, quick presets **1–5**, **S** for scan, **F** for front-panel control, or **Z**. Returning to **F** recalls its last selection from **01–99**. The issued plan starts at 32 MHz with 200 kHz between presets. Two numbers can store the same frequency.
 
-- **Recall a preset.** In **F**, use **PRE +/−** or press **ENT → 4 → 2 → ENT** for preset 42. The knob stays at F.
-- **Tune temporarily.** From home in F, press either handset arrow **←/→**, enter **150125** and press **ENT** for 150.125 MHz. Use **032025** for 32.025 MHz. The voice menu can also retune the receiver. **MANUAL** appears when the dial differs from the selected memory.
+- **Browse without retuning.** In **F**, use **PRE +/−**. The inverted number marks a preview. The receiver stays on the current net until **ENT** or four seconds after the last step. **CLR** cancels. Lowering the set, switching positions, transmitting, or tuning elsewhere also cancels a pending preview. Handing over the radio never starts a timed recall.
+- **Recall by number.** Press **ENT → 4 → 2 → ENT** for preset 42. The knob stays at F. Inside the number field **PRE +/−** scrolls the draft until you press **ENT**.
+- **Tune temporarily.** From home in F, press either handset arrow **←/→**, enter **150125** and press **ENT** for 150.1250 MHz. Use **032025** for 32.0250 MHz. The optional fourth decimal must be zero and the radio still tunes in 25 kHz steps. The voice menu can also retune the receiver. **MANUAL** appears when the dial differs from the selected memory.
 - **Compare and restore.** From an operating screen, press **6** or **9** to compare **MEM** with **NOW**. This is also **7/OPT → RADIO STATUS**. Press **CLR**, then **ENT → ENT** in F to recall the saved frequency. **CLR** cancels an unfinished entry.
 
 ## Operating screens
 
-Press **0/NEXT** to cycle through four screens. **PRE +/−** changes presets immediately and keeps the current screen. The top strip shows receive or transmit, battery, VULOS, noise squelch or monitor, and PT. The battery symbol stays full while powered. Moving VOL replaces it with a volume meter for four seconds.
+Press **0/NEXT** to cycle through four screens. Browsing and recalling a preset keeps the current screen. The online **7/OPT** lists retain the operating strip showing receive or transmit, battery, VULOS, noise squelch or monitor, and PT. The battery symbol stays full while powered. Moving VOL replaces it with a volume meter for four seconds.
 
 | Screen | Readout |
 | --- | --- |
@@ -38,7 +39,7 @@ Press **0/NEXT** to cycle through four screens. **PRE +/−** changes presets im
 
 ## Keypad and programming
 
-The [keypad](../scripts/game/Radio/Handheld/GRAY_PRC152Panel.c) uses **6/↑** and **9/↓** to browse rows or adjust choices. **←/→** page through long lists. **ENT** opens or accepts a field. **CLR** cancels or backs out one level. In number fields all ten keys enter digits and **←** erases one. In a name, tap a digit repeatedly to cycle characters and use **←/→** to move.
+The [keypad](../scripts/game/Radio/Handheld/GRAY_PRC152Panel.c) uses **6/↑** and **9/↓** to browse rows or adjust choices. **←/→** page through long lists. **ENT** opens or accepts a field. **CLR** backs up one step. In number fields all ten keys enter digits and **←** erases one. For a name or description, tap a digit repeatedly to cycle its characters and use **←/→** to move the cursor. The first tap of **0** enters a space and **9** cycles through **Y, Z, ?, 9**.
 
 | From home | Available actions |
 | --- | --- |
@@ -46,13 +47,27 @@ The [keypad](../scripts/game/Radio/Handheld/GRAY_PRC152Panel.c) uses **6/↑** a
 | **3/MODE** | Return to normal operation. Beacon, cloning and OTAR are unavailable. |
 | **7/OPT → LOCK KEYPAD** | Press ENT to lock. CLR unlocks. The side volume rocker and PTT remain available. |
 | **7/OPT → RADIO OPTIONS** | AUDIO selects radio, handset or headset output. MONITOR toggles the receiver gate. |
-| **7/OPT → VULOS CONFIG** | In F, select SQUELCH to change the active preset's threshold while staying online. COMSEC is unavailable. |
+| **7/OPT → VULOS CONFIG** | In F, select SQUELCH to change the active preset's threshold while staying online. COMSEC displays the fixed plain-text mode. |
 | **7/OPT → RADIO STATUS** | Compare saved and live frequencies, power, squelch and GPS antenna status. |
 | **8/PGM → RADIO CONFIG** | Set transmit timeout to off or 30, 60, 90 or 120 seconds. Adjust brightness and contrast. |
-| **8/PGM → SYSTEM PRESETS → SYSTEM PRESET CONFIG** | Enter the memory number, press ENT and choose VULOS. GENERAL CONFIG edits the seven-character name. Other rows set linked RX/TX frequency, receive-only operation, power (0.25, 2 or 5 W) and squelch (0–7). |
+| **8/PGM → SYSTEM PRESETS → SYSTEM PRESET CONFIG** | Enter the memory number, press ENT, enter an optional description or press ENT to keep it, then select VULOS. |
 | **8/PGM → SYSTEM PRESETS → SYSTEM SCAN CONFIG** | Use ENT to toggle each preset. Keep at least one checked. |
 
-**Programming requires F and takes the radio offline.** To save 150.125 MHz in preset 42, open SYSTEM PRESET CONFIG, enter **42 → ENT**, choose **VULOS → FREQUENCY**, then enter **150125 → ENT**. Editing another memory leaves the live dial alone. Editing the memory currently heard retunes it. Press CLR repeatedly to leave programming.
+### Programming a VULOS preset
+
+**Programming requires F and takes the radio offline.** The top line shows the memory being edited. Choose **EXIT** to return to SYSTEM PRESETS or press **8/PGM** from a programming list to resume operation.
+
+| VULOS row | What ENT does |
+| --- | --- |
+| GENERAL CONFIG | Edit the 11-character preset name, then confirm **LOS** to save it. The optional description is separate from the operating name. |
+| FREQUENCY | Enter RX frequency and choose **RECEIVE ONLY**. **YES** saves a receive-only preset. With **NO**, confirm **USE RX FREQ** and then the displayed TX frequency to save both fields together. Backing out before the last confirmation leaves both unchanged. |
+| COMSEC | Review the fixed plain-text setting. |
+| TRAFFIC | Step through the supported settings **VOICE → CLR → FM**. |
+| TX POWER | Select **LOW** (0.25 W), **MEDIUM** (2 W), **HIGH** (5 W) or **USER**. USER allows 0–13 dB below full power in 1 dB steps. The radio stores the resulting milliwatts. Settings 00, 04 and 13 reopen as the corresponding named level. |
+| SQUELCH | Set the noise threshold from 0 to 7. |
+| EXIT | Return to SYSTEM PRESETS. |
+
+To save 150.1250 MHz in preset 42, open SYSTEM PRESET CONFIG and enter **42 → ENT**. Press **ENT** to keep the description and **ENT** to select VULOS. Choose **FREQUENCY**, enter **1501250 → ENT**, then confirm **NO → USE RX FREQ → 150.1250 MHz** with **ENT** at each step. Editing another memory leaves the live dial alone. Editing the current memory retunes it only if the dial was still on the old saved frequency.
 
 ## Scan, voice and fittings
 
@@ -64,12 +79,13 @@ With inventory space available, press the RF whip or GPS fitting to unscrew it. 
 
 ## Reference and limits
 
-The [AN/PRC-152 student guide, pp. 24–29 and 51–60][guide] covers controls, programming, operating screens and the online squelch shortcut. Slider follows its p. 51 PGM order and p. 60 OPT order. The [USMC practical guide, p. 20][usmc] shows VULOS CONFIG in the third PGM slot where the student guide shows HAVEQUICK II CONFIG. Both use SYSTEM PRESETS for per-preset programming. The [L3Harris AN/PRC-152A data sheet, p. 2][sheet] confirms the shared selector positions and 99 presets.
+The [AN/PRC-152 student guide][guide] covers the controls on pp. 24–29, programming and power levels on pp. 51–54, operating screens and four-second recall on pp. 55–59, and online options on p. 60. [USMC Communication Equipment I and II, Annex G, p. 48][annex] gives the order of the description, waveform, name, linked frequencies and traffic fields. The [USMC practical guide, p. 20][usmc] shows VULOS CONFIG in the third PGM slot where the student guide shows HAVEQUICK II CONFIG. Slider follows the student guide's order. The [L3Harris AN/PRC-152A data sheet, p. 2][sheet] cross-checks the shared selector positions and 99 presets.
 
 The [game console](../scripts/game/Radio/Handheld/GRAY_PRC152Console.c) simplifies those menus for one plain FM receiver, 30–512 MHz in 25 kHz steps. The [radio component](../scripts/game/Radio/Handheld/GRAY_PRC152Component.c) keeps preset and live tuning separate.
 
-Slider uses seven name characters where the guide allows eleven. Scan timing and the temporary tuning shortcut are game choices. Split RX/TX, other waveforms, data, secure modes and position fixes are unavailable. **1/CALL**, **4** and **5/ZERO** have no home action. **LD**, **CT** and **Z** inhibit transmission and leave presets intact.
+Slider limits the description to 11 characters. Scan timing, the temporary tuning shortcut and the 0–7 noise threshold are game choices. Split RX/TX, tone/code squelch, other waveforms, data, secure modes and position fixes are unavailable. **1/CALL**, **4** and **5/ZERO** have no home action. **LD**, **CT** and **Z** inhibit transmission and leave presets intact.
 
 [guide]: https://studylib.net/doc/26288460/prc-152-manual
+[annex]: https://www.trngcmd.marines.mil/Portals/207/Docs/TBS/B180231XQ-B280385XQ%20Communications%20Equipment%20I%20and%20II.pdf#page=48
 [usmc]: https://www.trngcmd.marines.mil/Portals/207/Docs/TBS/B180233%20-%20B230387%20Communications%20Equipment%20Practical%20Application%20I%20-%20%20II.pdf?ver=2015-10-30-101538-257#page=20
 [sheet]: https://www.l3harris.com/sites/default/files/2020-07/cs_tc_datasheet_falcon-iii-an-prc-152a-wideband-networking-handheld-radio.pdf#page=2
