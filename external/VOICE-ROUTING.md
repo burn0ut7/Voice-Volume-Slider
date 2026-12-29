@@ -97,6 +97,8 @@ Start with [vehicle crew communications](VEHICLE-INTERCOM.md) for the seat map, 
 | Outlets | Empty | Optional [headset and rack sockets](RADIO-CORDS.md#placing-equipment) by service and exact compartment name. One entry with an empty name can serve several seats. |
 | CrewBox / MasterControl / CommanderSeat | Generic / off / Commander | Fit a crew station, optional AM-1780 and the correct commander. See [vehicle authoring](VEHICLE-INTERCOM.md#authoring-a-vehicle). |
 | RackHandset / LS671 / LSHandset | Off | Opt in to the physical handset, LS-671 control panel and the handset amplifier at its J2 connector. |
+| CrewControlSeats / RackHandsetSeats | Empty | Optional lists of compartment names with a full crew box or physical access to the rack phone. Other seats retain their configured listening and transmit services. |
+| OpenHandsetBays | Off | Permit a placeholder door only when it represents an open side on this model. |
 
 ### Base-game equipment
 
@@ -104,7 +106,8 @@ All stock racks follow the server's delivery ceiling. The [installation](RADIO-H
 
 | Vehicle | Sets and dials | Rack | Intercom | Extra crew beyond drivers, pilots and turrets | Exterior |
 | --- | --- | --- | --- | --- | --- |
-| M998 family, unarmed M1025 | 1 US | Switchable low, 5 W | None | Front right | Reach through an open doorway |
+| M998 utility variants, unarmed M1025 | 1 US | Switchable low, 5 W | None | Front right | Reach through an open doorway |
+| M997 maxi ambulance | 1 US | Switchable low, 5 W | C-2298 in cab and medical compartment | Front right and medic | Front doors only |
 | Armed M1025 | 2 US dials | Switchable low, 5 W | VIC-3 retrofit | Front right | Same shared handset |
 | M151A2 | 1 US | Switchable low, 5 W | None | Front right | None |
 | Military UAZ-469 | 1 eastern | Mobile, 5 W | None | Front right | None |
@@ -126,7 +129,8 @@ When enabled, Slider checks the occupied vehicle's loaded prefab and its ancesto
 | Preset | Examples | Equipment |
 | --- | --- | --- |
 | Armor | Abrams, Bradley, Stryker, M113, BMP, T-72, T-90, K-17 | Crew intercom and dual-dial rack |
-| Helicopter | H-60, AH-6, AH-64, Chinook, Mi-24 | Crew intercom and dual-dial rack |
+| Helicopter | H-60, AH-6, AH-64, OH-58D, Chinook, Mi-24 | Crew intercom and dual-dial rack |
+| Period armor | Panzer IV J | Crew intercom only |
 | Protected vehicle | JLTV, M-ATV, Tigr, K-4386 | Crew intercom and single-dial rack |
 | Utility | Military Series III, RHIB, BM-21 | Single-dial rack |
 
@@ -139,6 +143,8 @@ The vehicle replication ID determines the intercom key. Matching channel numbers
 **Shared controls.** Tuning, power on or off, RF output and the loudspeaker apply to everyone using that installation. A crew change, even with an empty vehicle in between, preserves the settings on the same network. Press `-` to step the output where supported. The switchable rack starts at the preset low or high position and alternates between 5 and 35 W. Vehicle antennas stay fitted. An independent second set can keep receiving while the first is transmitting.
 
 **Personal controls.** Transmit selection, headset power, wired channel, mute, per-dial gain and ear routing belong to the listener. A physical station keeps its volume, selector and stable mode for the next occupant. A removed plug and a held override belong to the departing operator. The AM-1780 and public speaker are shared.
+
+**Handset selection.** The connection is shown when you pick up the H-250. A radio handset initially selects its rack. A C-2298 handset takes the free jack. An FFCS handset follows WORK. The wheel identifies the two dials as A and B, marks listen-only lines RX and shows a dash on disconnected lines. Return the borrowed phone to restore a still-usable previous selection. See [choosing the circuit](VEHICLE-INTERCOM.md#i-have-the-handset-who-gets-my-voice) for switching between radio and crew audio.
 
 | With G held | Left Ctrl + wheel changes |
 | --- | --- |

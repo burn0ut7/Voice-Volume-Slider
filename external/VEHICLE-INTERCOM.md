@@ -4,8 +4,30 @@
 
 1. Enter a driver, pilot, gunner or designated crew seat. The station connects your current headset once. If you have no headset it supplies a temporary crew lead. An intercom takes precedence over a direct rack patch.
 2. A passenger starts unplugged. Look at the installed station and click its audio jack to join. Click the plug to disconnect. A manual disconnect sticks until you connect again or take a new seat. A saved personal kit becomes available again when you leave the station.
-3. The default crew mode sends **T** to the intercom as you talk. Use **G** to select a radio and **Caps Lock** to transmit. In FFCS **PTT** mode, select the working line with G and use Caps Lock for that line. T still gives local speech. Entering a vehicle, connecting a lead and moving a selector never start the microphone.
-4. To use a handset, focus the handset or the open doorway and use the normal **F** action. Use the return action when done. A held receiver belongs to one player. A second operator can still use an eligible headset jack.
+3. Hold **T** for local speech. By default the intercom carries it to connected crew as well. Hold **Caps Lock** for the selected transmit line. Use **G** for the existing radio wheel. In FFCS **PTT** mode, T stays local and Caps Lock keys the WORK selection. Grabbing a handset, connecting a lead or turning a control never starts your microphone. These are the default bindings.
+4. Look at the handset, the face of your station or an open vehicle doorway. Use **F** to grab or return the handset. Check the brief connection message on pickup. A held handset has its own push-to-talk switch and does not require a headset.
+
+## I have the handset. Who gets my voice?
+
+| Connection shown on pickup | Talk to the crew | Talk on the radio |
+| --- | --- | --- |
+| LS-671 J2 | If your headset is already on the crew circuit, hold **T**. To use the handset alone on an armed Humvee, move its plug to the crew station. | Hold **Caps Lock** for rack A. |
+| VIC-3 J2 | Turn **WORK** to **INT** and hold **Caps Lock**. In VOX you can also hold **T**. | Turn **WORK** to the fitted line and hold **Caps Lock**. **MONITOR** adds listening only. |
+| C-2298 J802 RAD | Set **MONITOR** to **INT ONLY** and hold **Caps Lock** or **T**. On a radio detent, T stays local unless a separate crew headset can key the wire. | Set **ALL** or **A** for radio A, or **C** for the second radio if fitted. Hold **Caps Lock**. |
+| C-2298 J803 INT | Use **T** or **Caps Lock** for crew. On **C**, only the commander can speak on the crew circuit. | Listen only. Move the plug to **J802 RAD** for radio transmission. |
+| Rack radio | Speak locally with **T**. | Use **Caps Lock** for the rack. In a command truck use **G** to choose between the two sets. |
+
+**Moving the Humvee handset.** Sit at a fitted VIC-3 station with the H-250 in hand. If your headset occupies its J2, click that plug to unplug it. Click the empty **crew station J2** to move the handset there. Click the handset plug again to send it back to **LS-671 J2**. Returning it also parks it on the rack. A rack-only Humvee and a person standing outside have no crew box to switch to. The [FFCS connector table](https://www.liberatedmanuals.com/TM-11-5830-263-10.pdf#page=34) lists a handset as a supported J2 accessory.
+
+**Moving a C-2298 handset.** With no headset in the box, the phone takes J802 first. Turning **MONITOR** between **INT ONLY** and **ALL** is the quickest way to change whom you call. Click the **handset plug** to move it between J802 and J803. Clicking an empty socket connects your headset instead. If a headset occupies the destination, unplug it first.
+
+During a plug move, the handset falls silent until the new contacts meet. Local speech and any separate lead keep their own paths. Watch the H-250 message for the acknowledged transmit line. A spare detent or unavailable set grants no new transmitter. A wheel or shortcut choice during the move stays selected when the new plug seats. Turning up the volume or adding a monitor line also leaves that choice alone.
+
+**Reading the wheel.** Hold **G** to check the circuit. **Rack A** and **Rack B** are dials on one unit. **Rack 1** and **Rack 2** identify separate sets. **RX** means you can listen only, **—** means this line is disconnected and **OFF** means the unit has no power. **SPK** shows the shared speaker level. A shortcut number identifies a saved push-to-talk binding. Selecting a row never bypasses the physical switch, station permission or a busy transmitter.
+
+**Changing radios quickly.** Double-tap **Caps Lock** to cycle through transmit-capable radio dials, including personal sets. The cycle skips intercom. To change the handset's circuit, use the plug and selector shown above.
+
+**Changing frequency.** In the same wheel, point at the rack dial and type a frequency such as **46.2**, then press **Enter**. Everyone sharing that set hears the retune. On the intercom row, **Q** and **E** cycle the internal crew channels. Leave the crew on the same channel to hear one another. Turning MONITOR or WORK chooses a path and leaves the tuned frequencies alone.
 
 ## Who hears a transmission?
 
@@ -31,15 +53,22 @@ If you keep holding T when the crew circuit loses power or access, the same pres
 
 | Vehicle | Crew service | Radio and handset |
 | --- | --- | --- |
-| M998 family and unarmed M1025 | No intercom | One US rack and one shared H-250. Driver and front right connect on entry. |
+| M998 utility variants and unarmed M1025 | No intercom | One US rack and one shared H-250. Driver and front right connect on entry. |
+| M997 maxi ambulance | C-2298 at the driver and in the medical compartment | One rack. The driver, front passenger and medic connect automatically. The two patient positions can opt in. Only the front seats reach the rack handset. |
 | Armed M1025 | AN/VIC-3 full function crew stations | A and B on the US rack. Same shared H-250 and front controls. |
 | LAV-25 | AN/VIC-1, C-2298 stations and commander's AM-1780 | A and B. The crew can borrow a handset at an intercom station. |
 | BTR-70 and BRDM-2 | R-124 | One eastern rack. Commander A-1, gunner A-2, driver A-4. |
-| UH-1H and Mi-8MT | Aircraft crew circuit | Two dials on the appropriate faction plan. |
+| Military UH-1H and Mi-8MT | Aircraft crew circuit | Two dials on the appropriate faction plan. |
 | M151A2 and military UAZ-469 | Rack only | One dial. M151A2 has a cabin handset. |
 | M923A1 and Ural-4320 command variants | Rack only | Two independent sets. M923A1 has a cabin handset. The native command relay is separate. |
 
 Ordinary cargo seats can opt in to the services their vehicle has. This broad access, additional passenger outlets, the six selectable wired channels and the dual-set command truck arrangements are gameplay choices. A driver using the R-124 A-4 only hears the crew circuit through that unit. Where direct rack access is allowed, using the rack jack is a separate connection.
+
+Civilian vehicles, motorcycles and ordinary cargo or service trucks keep their stock equipment. For example, the stock UAZ-452 base already defines an intercom transceiver. This addon leaves that transceiver alone. The optional NVA ambulance profile can add a rack. The Ural repair vehicle's support relay also stays independent.
+
+The [M997 operator's manual, page 2-40](https://gear-report.com/wp-content/uploads/2017/03/Operators%20manual%20for%20the%20M998%20series%20truck.%20June%201991_TM-9-2320-280-10.pdf#page=95) specifies two C-2298 units. One sits in the cab and the other serves the medical compartment. The in-game stations use the existing shared equipment and the model's available mounting surfaces. The ambulance's sealed sides are unavailable for handset pickup.
+
+**Optional vehicles.** The host's modded-vehicle setting enables an exact parent-prefab lookup. The OH-58D uses the shared western aircraft profile for the [pilot and copilot/gunner interphone](https://studylib.net/doc/27018020/operator%E2%80%99s-manual-for-oh-58d). The Panzer IV J has a [crew circuit](https://www.panzernet.net/domains/panzernet.net/panzernet/en/ruzne/posadky.php) only. The Fu 5 is outside the current radio simulation. These profiles do not install the vehicles or reproduce their cockpits.
 
 The [Army installation list](https://psmag.radionerds.com/images/5/54/PS_Magazine_Issue_566_January_2000.pdf#page=38) identifies single and dual SINCGARS kits. The armed Humvee is represented as a later retrofit. The [Army budget justification](https://www.asafm.army.mil/Portals/72/Documents/BudgetMaterial/2007/justification%20book/opa1.pdf#page=137) describes the VIC-3 program for driver-to-gunner communication. The choice of equipped variants in this mod does not establish how any particular historical vehicle left the factory. See also the [M151 installation, TM 11-5820-401-20-1 §1-13](https://radionerds.com/images/2/25/TM_11-5820-401-20-1.pdf#page=41).
 
@@ -53,7 +82,7 @@ The [Army installation list](https://psmag.radionerds.com/images/5/54/PS_Magazin
 | MONITOR | WK follows WORK. A through F add that receive line. ALL adds all fitted lines. It never grants another transmit path. |
 | VOLUME | Trims the private mix after the individual dial levels. |
 | MODE | PTT follows WORK. VOX uses the normal momentary voice input. LIVE permits an explicit native double tap of T. O/R temporarily gives an attached operator priority on the crew line. |
-| J2 | Plug or remove the headset. |
+| J2 | Connect your headset or move a borrowed H-250 here. A single plug occupies the socket. |
 
 To work the platoon net while hearing a second net, tune A to platoon and B to the other net. Set **WORK A** and **MONITOR B**. You can hear A and B and transmit on A. Move WORK to B and MONITOR to A to reverse the arrangement. Turning MONITOR alone does not move the selected transmit entry.
 
@@ -71,7 +100,7 @@ The selector follows the [SINCGARS wiring table, TM 11-5820-890-10-8 p. 5-27](ht
 | B | Spare on this installation | None |
 | C | B | B. Ordinary crew can listen to the intercom here. The commander can also speak on it. |
 
-**J802 RAD** supports radio transmit. **J803 INT** allows crew speech and monitoring of selected radio audio. A handset works without a wearable microphone. On the LAV the handset occupies the socket opposite the headset selection. With the headset at J803 you can key the selected radio on the handset at J802. With the handset alone at J803 you can talk on the crew line and monitor the radio. Disconnecting the other lead leaves the handset in its socket. See the [Army handset checks on both sockets](https://armycommunications.tpub.com/SS0721A/SS0721A0031.htm) and [TM 11-5820-401-20-2](https://www.radionerds.com/images/6/6c/TM_11-5820-401-20-2.pdf#page=34).
+The [single-switch keying diagram](https://www.radionerds.com/images/6/6c/TM_11-5820-401-20-2.pdf#page=79) matters when you have **only the H-250**. On J802, pin C keys the selected radio or, at INT ONLY, the crew circuit. On J803 it keys the crew circuit. A [crew headset with a separate key](https://www.radionerds.com/images/6/6c/TM_11-5820-401-20-2.pdf#page=34) can still talk to crew while the J802 handset is set to radio. Both sockets monitor the same audio. The crew access limits in the SINCGARS table still apply. Disconnecting the other lead leaves the handset in its socket.
 
 The commander shares the AM-1780 settings across the vehicle. MAIN PWR selects normal service, intercom only or off. The circuit breaker cuts both services. RADIO TRANS allows the crew, only the commander or no one to transmit. INT ACCENT lowers monitored radio audio during crew speech. The simulation uses about 12 dB of attenuation. It leaves the public speaker and personal radio levels alone.
 
@@ -83,11 +112,15 @@ The [1988 BTR-70 technical description §14.2](https://djvu.online/file/LYF7Atjx
 
 ## Handsets, power and loudspeakers
 
+### Using a handset from your seat
+
+On the M151A2 and M923A1 command truck, look at your station and use **F** to borrow the shared rack handset. In the LAV-25 or at an M997 crew box, use the handset at your own station. On the armed M151A2 the gunner uses the fitting behind the front seat. The action follows the gunner and commander panels as the turret turns. Aim at the panel beside the jack to grab or return the receiver. Aim directly at the socket or knob to operate that part with the normal panel controls. Another seat cannot take a phone already in use.
+
 ### Reaching into the Humvee
 
 Open a fitted door and wait for the opening to clear. Stand near the doorway and choose the rack handset. On an open M998 the corresponding openings are already accessible. The native action is a way to reach the receiver. The physical cord starts at the actual plug in the vehicle. A blocked reach, a busy handset or an unavailable hand prevents pickup. The server checks again when the action runs.
 
-One handset serves all four openings. The chosen opening identifies the original handoff and its latch. The server measures the length to the hand from the installed plug. Closing that door or exceeding the available length returns the phone. Walking to another door does not move the plug or transfer ownership.
+The same handset serves all accessible openings. The chosen opening identifies the original handoff and its latch. The server measures the length to the hand from the installed plug. Closing that door or exceeding the available length returns the phone. Walking to another door does not move the plug or transfer ownership.
 
 The game allows **3.65 m of flexible cord in total** to give roughly 2–3 m of movement past the vehicle. The exact usable distance depends on the hand, the direction and any obstruction. This is deliberately generous compared with a [six-foot H-250 cord](https://roanwell.com/handsets/h-250-u). See [cord physics](RADIO-CORDS.md) for the simulation and its limits.
 
@@ -101,6 +134,8 @@ The driver and front right seat can operate the same controls. Other passengers 
 - The primary speaker is silent when its radio is off or is transmitting in half duplex. A power cycle preserves the knob positions. The speaker stays with the vehicle when its operator leaves.
 
 See the [LS-671 operator diagram](https://www.liberatedmanuals.com/TM-11-5820-890-10-8.pdf#page=162), [amplifier and connector description](https://radionerds.com/images/3/33/TM_11-5820-890-30-4_excerpt_ls671.pdf#page=2), [HMMWV installation kit](https://vehicularradios.tpub.com/SB-11-131-2/SB-11-131-20074.htm) and [interior holder drawing](https://www.liberatedmanuals.com/TB-11-5820-890-20-28.pdf#page=27).
+
+The server applies each wheel turn to the current position, even while the new position is still on its way to the player. The C-2298 and FFCS selectors and the AM-1780 switches also stop at their physical limits. Hold the FFCS override explicitly. Scrolling to the end of the mode range stops at VOX.
 
 ### Who hears the loudspeaker?
 
@@ -126,15 +161,19 @@ Start with [the component table](VOICE-ROUTING.md#vehicle-communications). Use t
 | Setting | Use |
 | --- | --- |
 | `CrewBox`, `CommanderSeat`, `MasterControl` | Select the station family, commander's compartment and optional AM-1780. The R-124 profile selects an individual device by seat role. |
+| `CrewControlSeats`, `RackHandsetSeats` | Where equipment is limited, name the seats with the actual control box or with reach to the rack handset. Empty lists allow the standard seat rules. Other eligible seats keep access to the shared audio services. |
 | `RackHandset`, `Outlets` | Opt in to a supported handset. A shared outlet uses an empty seat name. A cradle supplies the resting pose. |
 | `LS671`, `LSHandset` | Fit the speaker controls, then select the handset amplifier only for a physical J2 connection. |
 | `SpeakerCabin`, `SpeakerPosition` | Choose open, glazed or armored. Position the source at the grille in vehicle space. |
 | `HandsetDoors` | Match each pickup context with its native door index. Use −1 only on a genuinely open bay. |
+| `OpenHandsetBays` | Allow a native placeholder door as a pickup opening only on a fitting known to be open-sided. A closed wall can also have a placeholder door. |
 | `HandsetTail`, `CableLength` | Supply the measured flexible cord exit in vehicle coordinates and total available length in metres. |
 | `ExteriorSocket` | Name an actual exterior headset socket. A door action cannot substitute for one. |
 | `ExteriorPhone`, `ExteriorCradle` | Reserve a dedicated, verified infantry telephone position. This is an opt-in integration point. No stock stern handset is supplied. |
 
 Use `GRAY_CabinHandsetAction` for take and return. Set `m_bCabin` for a seated action, `m_bRack` for a radio handset, and `m_sPassage` for a particular open-door reach. Allow only the intended exterior service. A vehicle with two bare field telephone binding posts would still need a compatible field instrument. The [LAV-25 rear component illustration](https://www.scribd.com/document/674891130/Armored-Car-a-History-of-American-Wheeled-Combat-Vehicles) identifies those posts. It does not establish the presence of a loose receiver.
+
+For a seat with its own pickup position, give the native action context the name `gray_audio_` followed by the exact compartment name. For example, `gray_audio_PilotCompartment` belongs to the driver. Set `m_bCabin` and `m_bSeatJack` on the handset action. A fixed position gives the station its rear mounting plane with local Y up and positive Z facing the operator. An explicit equipment outlet takes precedence. For a moving LAV station the turret owns the context on the same animated joint as the panel. The server checks the occupant, compartment, vehicle and action owner again on use.
 
 The host independently controls `VehicleIntercom`, `VehicleRacks`, `ExternalIntercom`, `ExternalRacks`, `RadioSpeakers` and `TransceiverVolume`. The existing [speaker menu](VOICE-ROUTING.md#radio-loudspeakers) and the physical control use the same output. No separate plug or knob key is required.
 
