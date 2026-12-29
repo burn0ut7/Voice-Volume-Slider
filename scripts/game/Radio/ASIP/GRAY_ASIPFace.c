@@ -207,6 +207,24 @@ class GRAY_ASIPLCD : GRAY_RadioLCD
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Fixed indicators at the right of the two text rows (TM 11-5820-890-20-1, 1-18).
+	//! The power dot is a solid electrode. Both indicators survive a store blink.
+	protected void Indicators(bool whisper)
+	{
+		super.Block(88.35, 0.95, 1.0, 0.2);
+		super.Block(87.95, 1.15, 1.8, 0.4);
+		super.Block(87.70, 1.55, 2.3, 1.0);
+		super.Block(87.95, 2.55, 1.8, 0.4);
+		super.Block(88.35, 2.95, 1.0, 0.2);
+		if (!whisper)
+			return;
+		TextAt("W", 87.6, 4.25, true, 0.5);
+		TextAt("H", 87.6, 8.35, true, 0.5);
+		TextAt("S", 87.6, 12.45, true, 0.5);
+		TextAt("P", 87.6, 16.55, true, 0.5);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Paint(GRAY_ASIPConsole console)
 	{
 		if (!console || !m_Glass)
@@ -232,9 +250,14 @@ class GRAY_ASIPLCD : GRAY_RadioLCD
 		string frame = string.Format("%1/%2/%3/%4", control, page, label, blink);
 		if (!Start(frame, m_iLamp > 0, m_iLamp, 5))
 			return;
+		// An unpowered console sends an empty readout. A timed-out, powered
+		// console still has its resting legend even when the lamp is off.
+		bool test = console.Function() == GRAY_EASIPFunction.TST && label == "888888";
+		if (!label.IsEmpty())
+			Indicators(test || console.Level() == 0);
 		if (!label.IsEmpty() && !blink)
 		{
-			if (console.Function() == GRAY_EASIPFunction.TST && label == "888888")
+			if (test)
 			{
 				TextAt("88888888888888", 3, 1.15, true);
 				TextAt("88888888888888", 3, 11.35, true);
@@ -245,7 +268,7 @@ class GRAY_ASIPLCD : GRAY_RadioLCD
 				Header(GRAY_ASIPSet.ModeName(control), 27.2, page == GRAY_EASIPPage.MODE);
 				Header(GRAY_ASIPSet.ChannelName((control >> 4) & 7), 51.5, page == GRAY_EASIPPage.CHAN);
 				Header(GRAY_ASIPSet.SecurityName(control), 77.5, page == GRAY_EASIPPage.CMSC);
-				float scale = Math.Min(1.29, 87.0 / (label.Length() * 6));
+				float scale = Math.Min(1.29, 82.0 / (label.Length() * 6));
 				TextAt(label, (90 - (label.Length() * 6 - 1) * scale) * 0.5, 10.56, true, scale);
 			}
 		}
