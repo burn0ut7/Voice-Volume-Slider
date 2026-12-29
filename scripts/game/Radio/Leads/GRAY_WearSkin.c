@@ -99,6 +99,7 @@ class GRAY_WearSkin : GRAY_LeadSkin
 class GRAY_WearTube : GRAY_WearSkin
 {
 	bool Seated;
+	protected bool m_bPosed;
 	protected static const ResourceName PATCH = "{51201586C8E64F5A}Assets/Items/Equipment/Radios/CommsWear/Cord_Patch.xob";
 	protected vector m_vStart;
 	protected vector m_vHandle;
@@ -114,6 +115,27 @@ class GRAY_WearTube : GRAY_WearSkin
 	protected vector m_aSpline[SPANS + 3];
 
 	//------------------------------------------------------------------------------------------------
+	bool Rendered()
+	{
+		return m_Visual && m_Visual.IsRendered();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Compare against the last mesh, so a succession of small movements
+	// still accumulates. The spline already contains every control point.
+	protected bool Shifted(GRAY_LeadPath path)
+	{
+		if (vector.DistanceSq(path.End, m_aSpline[SPANS]) > 0.00000016 || vector.DistanceSq(path.Start, m_aSpline[0]) > 0.00000016)
+			return true;
+		for (int i = 0; i <= GRAY_LeadPath.LINKS; i++)
+		{
+			if (vector.DistanceSq(path.Nodes[i], m_aSpline[i + 3]) > 0.00000016)
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override bool Bind(IEntity model)
 	{
 		IEntity run = GetGame().SpawnEntity(GenericEntity, model.GetWorld());
@@ -122,6 +144,7 @@ class GRAY_WearTube : GRAY_WearSkin
 		model.AddChild(run, -1, EAddChildFlags.AUTO_TRANSFORM);
 		if (Seated)
 		{
+			run.SetFlags(EntityFlags.SET_RENDERED);
 			m_fGauge = 1.5;
 			return Attach(run, PATCH, FINAL, "-0.84 -0.65 -0.84", "0.84 0.79 0.84");
 		}
@@ -138,8 +161,11 @@ class GRAY_WearTube : GRAY_WearSkin
 	//------------------------------------------------------------------------------------------------
 	override void Draw(GRAY_LeadPath path)
 	{
+		if (Seated && m_bPosed && !Shifted(path))
+			return;
 		Prepare(path);
 		PoseRings();
+		m_bPosed = true;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -82,7 +82,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	//------------------------------------------------------------------------------------------------
 	// Clear a bowed span as it will actually be skinned. A valid straight
 	// section is also the safe limit if its free swing would touch a face.
-	protected void Bow(GRAY_LeadSpan span, vector origin, vector a, vector b, vector offset, int pieces)
+	protected vector Bow(GRAY_LeadSpan span, vector origin, vector a, vector b, vector offset, int pieces)
 	{
 		// Subdivide a quadratic only while its midpoint error exceeds
 		// 2 mm. Nearly taut spans need very few checks.
@@ -103,12 +103,13 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 					Add(p);
 				}
 				if (n > pieces)
-					return;
+					return offset;
 				m_iLast = start;
 				offset *= 0.36;
 			}
 		}
 		Add(b);
+		return vector.Zero;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -121,21 +122,29 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		vector origin = path.Contacts.Origin;
 		vector sag;
 		if (!wrapped)
-		{
-			sag = path.Nodes[GRAY_LeadPath.LINKS / 2] - (path.Nodes[0] + path.Nodes[GRAY_LeadPath.LINKS]) * 0.5;
-			float limit = 0.105 * (1 - path.Tension()) + 0.005;
-			if (sag.LengthSq() > limit * limit)
-				sag = sag.Normalized() * limit;
-		}
+			sag = path.Sag;
 		int last = span.Contacts() + 1;
 		vector a = span.Point(0) - origin;
 		Add(a);
 		for (int j = 1; j <= last; j++)
 		{
 			vector b = span.Point(j) - origin;
-			float fraction = (span.Paid(j) - span.Paid(j - 1)) / Math.Max(0.001, span.Length);
+			// The last contact check has a millimetre-scale dead band.
+			// Bind the last leg to the current animated socket throughout it.
+			if (j == last && !wrapped)
+				b = path.Nodes[GRAY_LeadPath.LINKS];
+			float from = span.Paid(j - 1);
+			float to = span.Paid(j);
+			float fraction = (to - from) / Math.Max(0.001, span.Length);
 			int pieces = Math.Ceil(12 * fraction);
-			Bow(span, origin, a, b, sag * (fraction * fraction), pieces);
+			vector bow = Bow(span, origin, a, b, sag * (fraction * fraction), pieces);
+			// Record the applied bend, including any narrowing at a collision.
+			float mid = span.Length * 0.5;
+			if (!wrapped && from <= mid && mid <= to)
+			{
+				float u = (mid - from) / Math.Max(0.0001, to - from);
+				path.DrawnSag = vector.Lerp(a, b, u) + bow * (4 * u * (1 - u)) - (path.Nodes[0] + path.Nodes[GRAY_LeadPath.LINKS]) * 0.5;
+			}
 			a = b;
 		}
 		if (!wrapped)
@@ -149,9 +158,8 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		m_iLast = 0;
 		m_aLine[0] = vector.Zero;
 		GRAY_LeadWrap wrap = path.Winding();
-		// Keep the same span for the first free frame as for the last
-		// supported frame. The slack solver may still be inside a turn.
-		m_bSupported = path.Span && path.Span.Ready() && (path.Span.Contacts() || (Extended && !wrap && path.Tension() > 0.22));
+		// The free chain takes over only when the last support clears.
+		m_bSupported = path.Span && path.Span.Ready() && (path.Supported || path.Span.Contacts());
 		if (path.Ledge && path.Ledge.Prefix > 0)
 		{
 			Add(path.Ledge.Tip);
@@ -284,7 +292,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 
 		Animation anim = m_Visual.GetAnimation();
 		vector right = "1 0 0";
-		vector up;
+		vector previous, up;
 		vector mat[4];
 		int k = 1;
 		for (int i = 0; i <= END; i++)
@@ -298,10 +306,16 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 				k++;
 			float f = (s - m_aArc[k - 1]) / (m_aArc[k] - m_aArc[k - 1]);
 			vector p = vector.Lerp(m_aLine[k - 1], m_aLine[k], f);
-			if (m_bSupported)
-				p += m_aClearance[i];
+			if (m_bSupported && m_aClearance[i] != vector.Zero)
+				p += path.Span.GuideOffset(path.Contacts.Origin + p, m_aClearance[i]);
 			vector axis = vector.Lerp(m_aDir[k - 1], m_aDir[k], f).Normalized();
+			// Rotate the ring through the shortest turn from the last
+			// tangent. A projection alone can flip near a right angle.
+			float align = 1 + vector.Dot(previous, axis);
+			if (i && align > 0.001)
+				right -= (previous + axis) * (vector.Dot(right, axis) / align);
 			Frame(axis, right, up);
+			previous = axis;
 			vector x = right.InvMultiply3(basis) / scale;
 			vector y = up.InvMultiply3(basis) / scale;
 			vector z = axis.InvMultiply3(basis) / scale;

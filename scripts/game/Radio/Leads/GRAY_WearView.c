@@ -11,6 +11,7 @@ class GRAY_CollarView : GenericEntity
 	protected bool m_bSeen;
 	protected bool m_bPosting;
 	protected float m_fAge;
+	protected float m_fQuiet;
 	float Interval = 0.068;
 
 	//------------------------------------------------------------------------------------------------
@@ -44,6 +45,7 @@ class GRAY_CollarView : GenericEntity
 		{
 			m_bPosting = true;
 			m_fAge = Interval;
+			m_fQuiet = 0;
 			SetEventMask(EntityEvent.POSTFRAME);
 		}
 	}
@@ -58,10 +60,19 @@ class GRAY_CollarView : GenericEntity
 			return;
 		}
 		m_bSeen = false;
+		// Track a turning head at up to 60 Hz. A stationary collar only
+		// needs to notice movement, even on a high refresh rate display.
+		float period = Interval;
+		if (m_fQuiet >= 0.25)
+			period = Math.Max(period, 1.0 / 30);
 		m_fAge += timeSlice;
-		if (m_fAge < Interval || !m_Wear.PinEar(m_fAge))
+		if (m_fAge < period)
 			return;
-		m_fAge = 0;
+		if (m_Wear.PinEar(m_fAge))
+			m_fQuiet = 0;
+		else
+			m_fQuiet += period;
+		m_fAge = Math.Min(m_fAge - period, period * 0.5);
 	}
 }
 
@@ -350,8 +361,7 @@ class GRAY_WearView : GenericEntity
 	{
 		if (!m_Body || m_bFirst)
 			return false;
-		Collar(true);
-		return true;
+		return Collar(true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -482,7 +492,7 @@ class GRAY_WearView : GenericEntity
 		{
 			m_Collar.Interval = 0.068;
 			if (close)
-				m_Collar.Interval = 0;
+				m_Collar.Interval = GRAY_LeadPath.STEP;
 		}
 		// Seed a new or refitted collar once. Its visibility callback owns
 		// subsequent posing. Only a camera inside the head can hide the

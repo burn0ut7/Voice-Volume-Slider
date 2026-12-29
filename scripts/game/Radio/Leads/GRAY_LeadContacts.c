@@ -10,6 +10,7 @@ class GRAY_LeadSurface
 	vector Normal;
 	float Width;
 	float Height;
+	float Depth;
 	vector Origin;
 	vector Facing;
 	bool Terrain;
@@ -29,6 +30,7 @@ class GRAY_LeadSurface
 		Up = Right * Normal;
 		Width = 0.045;
 		Height = 0.045;
+		Depth = 0;
 		if (!Owner)
 			return;
 
@@ -58,6 +60,7 @@ class GRAY_LeadSurface
 			int j = Math.Mod(i + 1, 3);
 			int k = Math.Mod(i + 2, 3);
 			Center = (face - frame[3]).InvMultiply3(frame);
+			Depth = 2 * half[i];
 			Right = basis[j].InvMultiply3(frame);
 			Up = basis[k].InvMultiply3(frame);
 			// Allow for the chord between the sparse simulation points at an edge.
@@ -82,10 +85,19 @@ class GRAY_LeadSurface
 	//------------------------------------------------------------------------------------------------
 	//! Decompose the sphere contact into a flat interior and a rounded rim. The
 	//! rim permits a hanging loop to slip off either end of the supporting face.
-	vector Project(vector point, float radius, bool seed)
+	vector Project(vector point, float radius, bool seed, bool follow, vector previous)
 	{
 		vector v = point - Center;
 		float y = vector.Dot(v, Normal);
+		// The rolling seat probes share this face across the whole lead.
+		// A loop on the back of a panel must stay on its side, even when
+		// a neighbouring link rediscovers the front.
+		vector outward = Normal;
+		if (follow && vector.Dot(previous - Center, Normal) < -Depth * 0.5)
+		{
+			outward = -Normal;
+			y = -Depth - y;
+		}
 		if (y >= radius || (!seed && y < -0.09))
 			return point;
 		float x = vector.Dot(v, Right);
@@ -94,10 +106,10 @@ class GRAY_LeadSurface
 		float dz = z - Math.Clamp(z, -Height, Height);
 		float radial = dx * dx + dz * dz;
 		if (radial < 0.00000001)
-			return point + Normal * (radius - y);
+			return point + outward * (radius - y);
 		if (radial >= radius * radius)
 			return point;
-		vector rim = Right * dx + Up * dz + Normal * Math.Max(0, y);
+		vector rim = Right * dx + Up * dz + outward * Math.Max(0, y);
 		float distance = rim.Length();
 		if (distance < radius)
 			return point + rim * (radius / distance - 1);
@@ -215,6 +227,7 @@ class GRAY_LeadContacts
 	protected int m_iNext;
 	protected int m_iCursor;
 	protected bool m_bResample;
+	protected bool m_bFitted;
 	protected int m_iSupport;
 	protected ref GRAY_LeadCase m_Case;
 	protected float m_fRadius;
@@ -276,6 +289,18 @@ class GRAY_LeadContacts
 		if (f >= 1 || f < 0 || m_Sweep.TraceNorm.LengthSq() < 0.8)
 			return;
 
+		// Exclude only skips the character itself. Its attached vest and
+		// weapons move with the wearer, so caching those in vehicle space
+		// would fight the live torso fit and repeatedly wake a resting lead.
+		if (m_bFitted && m_Sweep.Exclude)
+		{
+			for (IEntity parent = m_Sweep.TraceEnt; parent && parent != m_Mount; parent = parent.GetParent())
+			{
+				if (parent == m_Sweep.Exclude)
+					return;
+			}
+		}
+
 		vector local = (m_Sweep.ContactPoint - m_aFrame[3]).InvMultiply3(m_aFrame);
 		for (int i = 0; i < m_iCount; i++)
 		{
@@ -297,6 +322,7 @@ class GRAY_LeadContacts
 	{
 		if (!m_Mount)
 			return;
+		m_bFitted = path.Seated && path.Torso != null;
 		m_Mount.GetWorldTransform(m_aFrame);
 		m_aFrame[3] = Origin.Multiply4(m_aFrame);
 		if (reset || m_bResample)
@@ -351,10 +377,10 @@ class GRAY_LeadContacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	vector Project(vector point, bool seed = false)
+	vector Project(vector point, bool seed = false, bool follow = false, vector previous = vector.Zero)
 	{
 		for (int i = 0; i < m_iCount; i++)
-			point = m_aFaces[i].Project(point, m_fRadius + 0.0015, seed);
+			point = m_aFaces[i].Project(point, m_fRadius + 0.0015, seed, follow, previous);
 		if (m_Case)
 			point = m_Case.Project(point);
 		return point;

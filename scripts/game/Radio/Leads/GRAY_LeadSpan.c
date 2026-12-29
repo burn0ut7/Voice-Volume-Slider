@@ -66,8 +66,9 @@ class GRAY_LeadSpan
 	protected static const int CAPACITY = 12;
 	// The relaxed radius plus jacket is 9.96 mm. Leave a little room
 	// for skin interpolation and the contact margin on animated shapes.
-	protected static const float RADIUS = 0.019;
-	protected static const float SKIN = 0.003;
+	static const float RADIUS = 0.019;
+	protected static const float PANEL_RADIUS = 0.0115;
+	static const float SKIN = 0.003;
 	// Detail shapes cover the glass, seats, and animated limbs. The
 	// vehicle's solid colliders also close seams in thin moving panels.
 	static const int SOLIDS = EPhysicsLayerDefs.FireGeometry | EPhysicsLayerDefs.VehicleComplex | EPhysicsLayerDefs.Terrain | EPhysicsLayerDefs.Static | EPhysicsLayerDefs.Dynamic;
@@ -90,18 +91,22 @@ class GRAY_LeadSpan
 	protected vector m_vOldEnd;
 	protected vector m_vPickup;
 	protected bool m_bPickup;
+	protected bool m_bReeling;
 	protected int m_iLast = 1;
 	protected int m_iBudget;
 	protected float m_fRefresh;
 	protected float m_fSlide;
+	protected float m_fContactUntil;
+	protected bool m_bMeasure;
 	protected bool m_bValid;
 	protected bool m_bDirty;
 	protected int m_iRelax;
 	float Length;
 
 	//------------------------------------------------------------------------------------------------
-	void GRAY_LeadSpan(IEntity user)
+	void GRAY_LeadSpan(IEntity user, bool measure = false)
 	{
+		m_bMeasure = measure;
 		m_Line = new TraceParam();
 		m_Line.Exclude = user;
 		m_Line.Flags = TraceFlags.WORLD | TraceFlags.ENTS;
@@ -201,6 +206,9 @@ class GRAY_LeadSpan
 	//------------------------------------------------------------------------------------------------
 	protected float Panels(vector a, vector b, float radius, float fraction)
 	{
+		// Exact box intersections need no extra engine sweep margin.
+		if (radius > 0)
+			radius = PANEL_RADIUS + Math.Max(0, radius - RADIUS);
 		vector normal;
 		for (int i = 0; i < m_iPanels; i++)
 		{
@@ -264,6 +272,25 @@ class GRAY_LeadSpan
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A guide displaced to round one bend can run into the face just
+	// before it. Slide that correction along the live panel instead.
+	// The segment already has world clearance. No additional casts.
+	vector GuideOffset(vector point, vector offset)
+	{
+		vector normal;
+		for (int i = 0; i < m_iPanels; i++)
+		{
+			float hit = m_aPanels[i].Intersect(point, point + offset, PANEL_RADIUS, 1, normal);
+			if (hit >= 1)
+				continue;
+			float inward = vector.Dot(offset, normal);
+			if (inward < 0)
+				offset -= normal * (inward * (1 - hit));
+		}
+		return offset;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Remove(int index)
 	{
 		for (int i = index; i < m_iLast; i++)
@@ -310,7 +337,7 @@ class GRAY_LeadSpan
 				near = t;
 		}
 		vector next = vector.Lerp(a, m_vOldEnd, far);
-		if (vector.DistanceSq(a, next) < 0.000004 || vector.DistanceSq(b, next) < 0.000004 || !Open(a, next, RADIUS))
+		if (vector.DistanceSq(a, next) < 0.000004 || vector.DistanceSq(b, next) < 0.000004 || !Open(a, next, RADIUS) || !Open(next, b, RADIUS))
 			return false;
 		Insert(index + 1, next);
 		return true;
@@ -329,6 +356,28 @@ class GRAY_LeadSpan
 			}
 		}
 		return m_aPoint[m_iLast];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Keep the part of the paid line between the plug and the returning
+	//! cable end. Leave the source untouched so a blocked frame can retry.
+	void Reel(GRAY_LeadSpan source, float distance)
+	{
+		m_iLast = 1;
+		m_aPoint[0] = source.Point(0);
+		// Leave a little room where the receiver turns into the holder.
+		for (int i = 1; i <= source.Contacts() && source.Paid(i) < distance - 0.002; i++)
+		{
+			m_aPoint[m_iLast] = source.Point(i);
+			m_iLast++;
+		}
+		m_aPoint[m_iLast] = source.At(Math.Clamp(distance / source.Length, 0, 1));
+		m_vOldStart = m_aPoint[0];
+		m_vOldEnd = m_aPoint[m_iLast];
+		m_bValid = true;
+		m_bReeling = true;
+		m_bRejected = false;
+		m_fRefresh = 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -357,8 +406,13 @@ class GRAY_LeadSpan
 		axis.Normalize();
 		vector normal = HitNormal();
 		float clearance = RADIUS + SKIN;
-		if (m_Hit && ChimeraCharacter.Cast(m_Hit.TraceEnt))
+		bool character = Wearer() != null;
+		if (character && !m_bValid)
 			clearance += 0.017;
+		// Adjacent turns can already be tangent. An inflated search
+		// would reject even a clear path away from those turns.
+		if (m_bValid)
+			clearance = RADIUS;
 		float back = Sweep(b, a, RADIUS);
 		float last = Math.Max(hit, 1 - back);
 		if (back < 1)
@@ -382,7 +436,14 @@ class GRAY_LeadSpan
 		vector bestA, bestB;
 		bool hasA, hasB;
 		float distance = Math.Min(0.037, Math.Max(0.014, (last - hit) * length * 0.25));
-		while (distance <= 1.35 && m_iBudget > 4)
+		float limit = 1.35;
+		if (m_bValid)
+		{
+			limit = 0.19;
+			if (character || m_bRejected)
+				limit = 0.36;
+		}
+		while (distance <= limit && m_iBudget > 4)
 		{
 			for (int i = 0; i < 9 && m_iBudget > 3; i++)
 			{
@@ -436,7 +497,7 @@ class GRAY_LeadSpan
 					return true;
 				}
 			}
-			if (distance > 0.22)
+			if (!m_bValid && distance > 0.22)
 				clearance = RADIUS + SKIN;
 			distance = distance * 1.91 + 0.007;
 		}
@@ -444,7 +505,7 @@ class GRAY_LeadSpan
 			return false;
 		// A stack of obstacles can hide the silhouette of the first
 		// contact from the far end. Try intermediate angles from the
-		// middle of this section only on first pickup. A clear path
+		// middle on first pickup. A clear path
 		// must still connect to both ends and the existing bends.
 		for (int ring = 1; ring <= 4 && m_iBudget > 3; ring++)
 		{
@@ -495,6 +556,33 @@ class GRAY_LeadSpan
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A turn can be left in free space when one long leg grazes a
+	// shoulder far from the turn. Slide it down the already clear leg
+	// toward the obstruction. Only the opposite leg changes. Limit
+	// lateral travel, even when the old sections are almost parallel.
+	protected bool SlideTurn(int index, vector pin, vector p, vector other, float angle)
+	{
+		vector axis = pin - p;
+		float length = axis.Length();
+		if (length < 0.024 || angle < 0.04)
+			return false;
+		float limit = 0.105;
+		if (m_bMeasure)
+			limit = 0.36;
+		float step = Math.Min(length * 0.7, Math.Min(limit, m_fSlide / angle));
+		vector next = p + axis * (step / length);
+		// Some mesh sweeps are one-sided. Test the exact two segments
+		// that Resolve will see on the next tick, in the same direction.
+		if (!Open(m_aPoint[index - 1], next, RADIUS) || !Open(next, m_aPoint[index + 1], RADIUS))
+			return false;
+		if (step * angle > 0.023 && !Open((p + next) * 0.5, other, RADIUS))
+			return false;
+		m_aPoint[index] = next;
+		m_bDirty = true;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Tighten(int index, bool fresh)
 	{
 		vector a = m_aPoint[index - 1];
@@ -523,6 +611,16 @@ class GRAY_LeadSpan
 			// chord remains blocked throughout the entire movement.
 			vector normal = HitNormal();
 			vector force = (a - p).Normalized() + (b - p).Normalized();
+			float angle = force.Length();
+			// The chord can hit either of two obstacles first. Prefer its
+			// near side, then let the other leg slide if that one is blocked.
+			if (f < u)
+			{
+				if (SlideTurn(index, a, p, b, angle) || SlideTurn(index, b, p, a, angle))
+					return;
+			}
+			else if (SlideTurn(index, b, p, a, angle) || SlideTurn(index, a, p, b, angle))
+				return;
 			vector slide = force - normal * vector.Dot(normal, force);
 			float speed = slide.Length();
 			if (speed > 0.008)
@@ -530,16 +628,21 @@ class GRAY_LeadSpan
 				float length = vector.Distance(a, p) + vector.Distance(b, p);
 				float stride = Math.Min(m_fSlide, speed * 0.052);
 				vector direction = slide / speed;
-				for (int j = 0; j < 3; j++)
+				// A blocked small step rules out longer moves in that
+				// direction. This is common on a settled, loaded edge.
+				float small = stride * 0.18;
+				vector along = p + direction * small;
+				if (Allowed(a, p, b, along, r))
 				{
-					vector along = p + direction * stride;
-					if (vector.Distance(a, along) + vector.Distance(b, along) < length - 0.00003 && Allowed(a, p, b, along, r))
+					vector full = p + direction * stride;
+					if (vector.Distance(a, full) + vector.Distance(b, full) < length - 0.00003 && Allowed(a, p, b, full, r))
+						along = full;
+					if (vector.Distance(a, along) + vector.Distance(b, along) < length - 0.00003)
 					{
 						m_aPoint[index] = along;
 						m_bDirty = true;
 						return;
 					}
-					stride *= 0.42;
 				}
 			}
 		}
@@ -549,6 +652,8 @@ class GRAY_LeadSpan
 		if (!fresh)
 			high = Math.Min(1, m_fSlide / distance);
 		float low;
+		if (!fresh && high * distance >= 0.0064 && !Allowed(a, p, b, p + pull * (high * 0.125), r))
+			high = 0;
 		for (int step = 0; step < 4 && (high - low) * distance > 0.0008 && m_iBudget > 3; step++)
 		{
 			float t = high;
@@ -568,22 +673,68 @@ class GRAY_LeadSpan
 		{
 			m_aPoint[index] = p + pull * low;
 			m_bDirty = true;
+			return;
 		}
+
+		// Two obstacles can hold opposite legs while their intersection
+		// floats in air. Cut only the clear corner between the legs. Each
+		// new tangent can then move independently toward its own support.
+		if (m_iLast > 4 || distance < 0.025 || m_iBudget < 4)
+			return;
+		vector left = a - p;
+		vector right = b - p;
+		float limit = Math.Min(left.Length(), right.Length()) * 0.45;
+		left.Normalize();
+		right.Normalize();
+		float turn = (left + right).Length();
+		if (turn < 0.36 || limit < 0.055)
+			return;
+		float cut = Math.Min(limit, Math.Min(0.085, 2 * m_fSlide / turn));
+		vector from = p + left * cut;
+		vector to = p + right * cut;
+		if (!Open(from, to, RADIUS + 0.001) || !Open(a, from, RADIUS) || !Open(to, b, RADIUS))
+			return;
+		m_aPoint[index] = to;
+		Insert(index, from);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// An old tangent can slide into a moving sleeve or just graze a
-	// second face of the same corner. Move that one bend back out before
-	// looking for more bends. Never replace the rest of the strand.
-	protected bool FreeBend(int index, float hit)
+	// The hit can belong to a vest or a slung weapon. Follow its actual
+	// attachment hierarchy so those contacts move with the same wearer.
+	protected ChimeraCharacter Wearer()
+	{
+		if (!m_Hit)
+			return null;
+		IEntity item = m_Hit.TraceEnt;
+		while (item)
+		{
+			ChimeraCharacter actor = ChimeraCharacter.Cast(item);
+			if (actor)
+				return actor;
+			item = item.GetParent();
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// An old tangent can slide into a moving sleeve. Push the bend
+	// along the contact normal before looking for a longer path. Only
+	// require the incoming section to be clear while advancing through
+	// a moving body. Resolve will check the outgoing section next.
+	protected bool FreeBend(int index, float hit, bool moving)
 	{
 		vector a = m_aPoint[index];
 		vector b = m_aPoint[index + 1];
 		float span = vector.Distance(a, b);
 		int k = index;
-		if (hit > 0.5)
+		if (hit > 0.5 || index == 0)
 			k++;
-		if (k == 0 || k >= m_iLast || Math.Min(hit, 1 - hit) * span > 0.047)
+		if (k == 0 || k >= m_iLast)
+			return false;
+		float reach = 0.047;
+		if (moving)
+			reach = 0.145;
+		if (Math.AbsFloat(hit - (k - index)) * span > reach)
 			return false;
 		vector normal = HitNormal();
 		if (normal.LengthSq() < 0.5)
@@ -591,10 +742,12 @@ class GRAY_LeadSpan
 		a = m_aPoint[k - 1];
 		b = m_aPoint[k + 1];
 		vector p = m_aPoint[k];
-		for (float gap = 0.003; gap <= 0.049 && m_iBudget > 2; gap *= 4)
+		for (float gap = 0.004; gap <= reach && m_iBudget > 2; gap *= 3)
 		{
 			vector next = p + normal * gap;
-			if (!Open(a, next, RADIUS) || !Open(next, b, RADIUS))
+			if (!Open(a, next, RADIUS))
+				continue;
+			if ((!moving || k == index) && !Open(next, b, RADIUS))
 				continue;
 			m_aPoint[k] = next;
 			m_bDirty = true;
@@ -604,10 +757,109 @@ class GRAY_LeadSpan
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// One side of a turn can be pinched between two moving surfaces.
+	// Slide the turn onto a nearby clear segment without another detour.
+	protected bool ReleaseTurn(int index, float hit, ChimeraCharacter actor)
+	{
+		int k = index;
+		if (hit > 0.5 || k == 0)
+			k++;
+		if (k <= 0 || k >= m_iLast)
+			return false;
+		vector a = m_aPoint[k - 1];
+		vector b = m_aPoint[k + 1];
+		vector p = m_aPoint[k];
+		vector chord = b - a;
+		float t = Math.Clamp(vector.Dot(chord, p - a) / Math.Max(0.000001, chord.LengthSq()), 0, 1);
+		vector dest = vector.Lerp(a, b, t);
+		if (vector.DistanceSq(p, dest) > 0.0225 || !Open(a, b, RADIUS))
+			return false;
+		if (!Open(dest, p, 0) && Wearer() != actor)
+			return false;
+		Remove(k);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// An occupant may move right across two or more old bends. Tracing
+	// toward a point buried inside their body can never yield a clear
+	// segment. Find where the same occupant meets the old outgoing run
+	// and keep the exposed portion of that run, including its side of
+	// any nearby opening. Only replace the covered section.
+	protected bool Uncover(int index, ChimeraCharacter actor)
+	{
+		if (!m_bValid || index + 1 >= m_iLast || !actor)
+			return false;
+		int covered = index;
+		vector beyond;
+		bool keep;
+		float travel;
+		for (int i = index + 1; i < m_iLast && travel < 0.85 && m_iBudget > 4; i++)
+		{
+			vector far = m_aPoint[i + 1];
+			if (i + 1 == m_iLast)
+				far = m_vOldEnd;
+			vector near = m_aPoint[i];
+			float length = vector.Distance(far, near);
+			travel += length;
+			float back = Sweep(far, near, RADIUS);
+			if (back >= 1)
+			{
+				// A sweep starting inside a sleeve may miss the sleeve.
+				// Check the same short link from its other end before
+				// treating either contact as a safe place to stop.
+				if (length > 0.18 || Open(near, far, RADIUS) || Wearer() != actor)
+					break;
+				covered = i;
+				continue;
+			}
+			if (Wearer() != actor)
+				break;
+			covered = i;
+			if (back * length > 0.18)
+			{
+				beyond = vector.Lerp(far, near, back - 0.14 / length);
+				keep = true;
+				break;
+			}
+		}
+		if (covered <= index)
+			return false;
+		for (int j = covered; j > index; j--)
+			Remove(j);
+		if (keep)
+			Insert(index + 1, beyond);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The normal must come from the blocked link, before any of the
+	// alternative sweeps overwrite its contact information.
+	protected bool Deflect(int index, float hit, vector normal)
+	{
+		if (m_iLast + 1 >= CAPACITY || normal.LengthSq() < 0.5)
+			return false;
+		vector a = m_aPoint[index];
+		vector b = m_aPoint[index + 1];
+		vector centre = vector.Lerp(a, b, hit);
+		for (float d = 0.008; d <= 0.074 && m_iBudget > 3; d *= 3)
+		{
+			vector next = centre + normal * d;
+			if (Open(a, next, RADIUS) && Open(next, b, RADIUS))
+			{
+				Insert(index + 1, next);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Repairs are transactional. A moving obstacle, a full contact list
 	// or a depleted search budget must not publish a blocked experiment.
 	protected bool Resolve()
 	{
+		bool repaired;
 		for (int i = 0; i < m_iLast; i++)
 		{
 			if (m_iBudget <= 0)
@@ -615,14 +867,37 @@ class GRAY_LeadSpan
 			float hit = Sweep(m_aPoint[i], m_aPoint[i + 1], RADIUS);
 			if (hit >= 1)
 				continue;
-			if (FreeBend(i, hit))
+			ChimeraCharacter actor = Wearer();
+			vector normal;
+			if (actor)
+			{
+				normal = HitNormal();
+				m_fContactUntil = m_World.GetWorldTime() + 240;
+			}
+			if (FreeBend(i, hit, actor != null))
 				continue;
 			if (CatchEdge(i, hit))
 			{
 				i++;
 				continue;
 			}
-			// CatchEdge performs its own sweeps. Restore the actual contact.
+			if (actor && m_bValid && Deflect(i, hit, normal))
+			{
+				i++;
+				continue;
+			}
+			if (actor && m_bValid && ReleaseTurn(i, hit, actor))
+			{
+				i--;
+				continue;
+			}
+			if (!repaired && Uncover(i, actor))
+			{
+				repaired = true;
+				i--;
+				continue;
+			}
+			// Repairs do their own sweeps. Restore the actual contact.
 			hit = Sweep(m_aPoint[i], m_aPoint[i + 1], RADIUS);
 			if (hit >= 1)
 				continue;
@@ -653,6 +928,10 @@ class GRAY_LeadSpan
 		// Allow sliding to keep pace with a moving hand at lower display
 		// rates. Limit the length released in a single contact correction.
 		m_fSlide = Math.Clamp(0.013 + Math.Sqrt(move) * 0.64, 0.013, 0.052);
+		// The station checks reach four times a second. An animation
+		// rate limit here would charge obsolete bends after a reversal.
+		if (m_bMeasure)
+			m_fSlide = Math.Clamp(0.08 + Math.Sqrt(move), 0.08, 0.36);
 		m_iBudget = 280;
 		int saved = m_iLast;
 		for (int n = 0; n <= saved; n++)
@@ -667,8 +946,10 @@ class GRAY_LeadSpan
 			m_iLast = saved;
 			for (int i = 0; i <= saved; i++)
 				m_aPoint[i] = m_aSafe[i];
+			m_fRetry = now + 8;
+			if (m_bRejected && now > m_fContactUntil)
+				m_fRetry = now + 30;
 			m_bRejected = true;
-			m_fRetry = now + 30;
 			m_vAttempt = b;
 			return false;
 		}
@@ -678,19 +959,31 @@ class GRAY_LeadSpan
 
 		// Only collapse locally. An unobstructed straight chord cannot
 		// replace the entire string through a wall or a different opening.
-		if (m_iLast > 1)
+		if (m_iLast > 1 && !m_bReeling)
 		{
 			if (m_iLast > old || !m_bValid)
 			{
 				for (int j = m_iLast - 1; j > 0 && m_iBudget > 5; j--)
-					Tighten(j, !m_bValid);
+					Tighten(j, !m_bValid || m_bMeasure);
+			}
+			else if (m_bMeasure && move >= 0.0004)
+			{
+				// A moving hand can release several turns between two reach
+				// samples. Stop as soon as a support still holds the free end.
+				for (int turn = m_iLast - 1; turn > 0 && m_iBudget > 5; turn--)
+				{
+					Tighten(turn, true);
+					if (m_iLast > turn)
+						break;
+				}
 			}
 			else
 			{
 				m_iRelax = 1 + Math.Mod(m_iRelax, m_iLast - 1);
-				Tighten(m_iRelax, false);
+				Tighten(m_iRelax, m_bMeasure);
 			}
 		}
+		m_bReeling = false;
 		Length = 0;
 		for (int k = 1; k <= m_iLast; k++)
 		{
@@ -703,6 +996,8 @@ class GRAY_LeadSpan
 		m_fRefresh = now + 100;
 		if (m_bDirty)
 			m_fRefresh = now + 17;
+		if (now < m_fContactUntil)
+			m_fRefresh = now + 5;
 		return m_bDirty || recovered;
 	}
 }

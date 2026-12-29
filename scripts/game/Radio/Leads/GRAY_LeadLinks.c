@@ -6,6 +6,7 @@ modded class SCR_VoNComponent
 	protected GRAY_LeadView m_aGRAYPatches[3];
 	protected ref GRAY_CabinPort m_aGRAYPorts[3];
 	protected bool m_bGRAYWatchingLeads;
+	protected bool m_bGRAYNearby;
 	protected IEntity m_GRAYLeadBody;
 	protected GRAY_WearView m_GRAYWear;
 	protected GRAY_LeadView m_GRAYMountedPlug;
@@ -140,6 +141,7 @@ modded class SCR_VoNComponent
 		if (!m_bGRAYWatchingLeads)
 			return;
 		m_bGRAYWatchingLeads = false;
+		m_bGRAYNearby = false;
 		GetGame().GetCallqueue().Remove(GRAY_WatchLeads);
 		GRAY_RemoveWear();
 		for (int i = 0; i < 4; i++)
@@ -316,8 +318,6 @@ modded class SCR_VoNComponent
 	protected void GRAY_WatchLeads()
 	{
 		IEntity body = m_GRAYLeadBody;
-		if (!m_iGRAYHeadgear)
-			GRAY_RemoveWear();
 		if (!body || (!m_iGRAYHeadgear && !GRAY_HasVehicleRadios() && m_GRAYMastId == RplId.Invalid()))
 		{
 			GRAY_StopLeads();
@@ -328,8 +328,19 @@ modded class SCR_VoNComponent
 		body.GetWorld().GetCurrentCamera(eye);
 		vector origin = body.GetOrigin();
 		float distance = vector.DistanceSq(eye[3], origin);
-		bool visible = m_GRAYWear || m_aGRAYLeads[0] || m_aGRAYLeads[1] || m_aGRAYLeads[2];
-		bool inRange = distance < 144 || (visible && distance < 196);
+		// Only the first check outside the release radius has anything to
+		// retire. The antenna feed may still cross the camera at this range.
+		bool inRange = distance < 144 || (m_bGRAYNearby && distance < GRAY_LeadView.RELEASE_DISTANCE_SQ);
+		if (!inRange && !m_bGRAYNearby && m_GRAYMastId == RplId.Invalid() && !m_aGRAYLeads[GRAY_ELead.FEED])
+		{
+			int delay = 480;
+			if (distance > 625)
+				delay = 700;
+			if (distance > 1600)
+				delay = 1100;
+			GetGame().GetCallqueue().CallLater(GRAY_WatchLeads, delay);
+			return;
+		}
 		IEntity mast = GRAY_MastEntity();
 		float feedDistance;
 		if (mast)
@@ -338,7 +349,7 @@ modded class SCR_VoNComponent
 			vector span = mast.GetOrigin() - origin;
 			float along = Math.Clamp(vector.Dot(eye[3] - origin, span) / Math.Max(0.01, span.LengthSq()), 0, 1);
 			feedDistance = vector.DistanceSq(eye[3], origin + span * along);
-			if (feedDistance >= 196 || (feedDistance >= 144 && !m_aGRAYLeads[GRAY_ELead.FEED]))
+			if (feedDistance >= GRAY_LeadView.RELEASE_DISTANCE_SQ || (feedDistance >= 144 && !m_aGRAYLeads[GRAY_ELead.FEED]))
 				mast = null;
 		}
 		if ((inRange || mast) && !GRAY_RadioSpeaker.Alive(body))
@@ -346,6 +357,7 @@ modded class SCR_VoNComponent
 			inRange = false;
 			mast = null;
 		}
+		m_bGRAYNearby = inRange;
 		int interval = 480;
 		IEntity mount;
 		BaseCompartmentSlot seat;
@@ -366,9 +378,11 @@ modded class SCR_VoNComponent
 						mount = station.GetOwner();
 				}
 			}
-			bool close = distance < 25;
+			bool close = distance < GRAY_LeadView.FULL_DISTANCE_SQ;
 			if (m_iGRAYHeadgear)
 				GRAY_CheckWear(close);
+			else if (m_GRAYWear || m_GRAYSecondWear)
+				GRAY_RemoveWear();
 			if (mount)
 			{
 				GRAY_CheckLead(GRAY_ELead.HEADSET, m_GRAYICNode, mount, seat, close);
@@ -388,7 +402,7 @@ modded class SCR_VoNComponent
 		}
 		if (mast)
 		{
-			GRAY_CheckLead(GRAY_ELead.FEED, m_GRAYFeedRadio, mast, null, feedDistance < 25);
+			GRAY_CheckLead(GRAY_ELead.FEED, m_GRAYFeedRadio, mast, null, feedDistance < GRAY_LeadView.FULL_DISTANCE_SQ);
 			interval = 90;
 		}
 		else

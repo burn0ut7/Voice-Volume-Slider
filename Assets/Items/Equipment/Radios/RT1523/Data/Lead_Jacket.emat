@@ -1,8 +1,8 @@
 MatPBRBasic {
- Color 0.023 0.025 0.027 1
+ Color 0.009 0.0095 0.010 1
  SurfaceProperties "{DFAD927815FE1E61}Common/Materials/Game/Gadgets/gadget_plastic.gamemat"
- SpecularMul 0.48
- RoughnessScale 0.76
+ SpecularMul 0.35
+ RoughnessScale 0.63
  MetalnessScale 0
- DielectricReflectance 0.035
+ DielectricReflectance 0.027
 }

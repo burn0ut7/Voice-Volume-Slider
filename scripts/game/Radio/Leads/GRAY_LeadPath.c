@@ -11,6 +11,11 @@ class GRAY_LeadPath
 	vector Nodes[COUNT];
 	ref GRAY_LeadContacts Contacts;
 	ref GRAY_LeadSpan Span;
+	bool Supported;
+	bool Seated;
+	vector Sag;
+	vector DrawnSag;
+	protected vector m_vSagSpeed;
 	ref GRAY_LeadCover Cover;
 	ref GRAY_LeadCuff Cuff;
 	GRAY_LeadWebbing Webbing;
@@ -35,6 +40,10 @@ class GRAY_LeadPath
 	protected vector m_vAxis;
 	protected vector m_vCenter;
 	protected float m_fClearance;
+	protected bool m_bHookChecked;
+	protected vector m_vHookNormal;
+	protected vector m_vHookPoint;
+	protected float m_fHookExit = 0.038;
 
 	//------------------------------------------------------------------------------------------------
 	GRAY_LeadWrap Winding()
@@ -108,17 +117,55 @@ class GRAY_LeadPath
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The short straight section below a handset is flexible. Measure
+	//! its clearance once at the cradle. A console can be closer than
+	//! the nominal tangent, even though the socket itself is clear.
+	float HookExit(IEntity mount, vector origin, vector tip, vector down)
+	{
+		if (m_bHookChecked)
+			return m_fHookExit;
+		m_bHookChecked = true;
+		TraceSphere probe = new TraceSphere();
+		probe.Radius = GRAY_LeadSpan.RADIUS;
+		probe.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
+		probe.TargetLayers = GRAY_LeadSpan.SOLIDS;
+		probe.Start = mount.CoordToParent(tip);
+		probe.End = mount.CoordToParent(tip + down * 0.16);
+		float hit = mount.GetWorld().TraceMove(probe, null);
+		// The resting loop travels with the host. Do not bake a passing
+		// character into its pose.
+		if (hit < 0 || hit >= 1 || !probe.TraceEnt || probe.TraceEnt.GetRootParent() != mount.GetRootParent())
+			return m_fHookExit;
+		vector frame[4];
+		mount.GetWorldTransform(frame);
+		vector normal = probe.TraceNorm.InvMultiply3(frame);
+		float slope = -vector.Dot(down, normal);
+		if (slope < 0.15)
+			return m_fHookExit;
+		m_vHookNormal = normal;
+		m_vHookPoint = mount.CoordToLocal(probe.ContactPoint) - origin;
+		// Leave the same space as a full span sweep plus its contact skin.
+		m_fHookExit = Math.Clamp(hit * 0.16 - GRAY_LeadSpan.SKIN / slope, 0, m_fHookExit);
+		return m_fHookExit;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The handset sits in a clip to the side of the controls. Ease the
 	//! coil back into its hanging loop on return and start the next lift
 	//! from that same shape with no stored velocity. Coordinates are in
 	//! the radio's frame, so an idle loop costs nothing on a moving vehicle.
-	void Park(vector socket[4], float grip)
+	void Park(vector socket[4], float grip, bool extended = false)
 	{
 		vector side = -socket[0];
 		vector down = -socket[1];
 		vector a = Nodes[0];
 		vector b = Nodes[LINKS];
-		vector low = side * 0.062 + down * 0.080 + socket[2] * 0.047;
+		// A second bank of turns needs another half-loop's worth
+		// of room. Keep adjacent jackets apart at the hook.
+		float reach = 0.047;
+		if (extended)
+			reach = 0.205;
+		vector low = side * 0.062 + down * 0.080 + socket[2] * reach;
 		float weight = Math.Clamp(1 - grip / 0.34, 0, 1);
 		weight *= weight * (3 - 2 * weight);
 		for (int n = 1; n < LINKS; n++)
@@ -128,6 +175,15 @@ class GRAY_LeadPath
 				goal = Bend(a, a + socket[2] * 0.034 + down * 0.054, low - side * 0.039, low, n / 5.0);
 			else
 				goal = Bend(low, low + side * 0.089, b + side * 0.060 + down * 0.042, b, (n - 5) / 7.0);
+			if (m_vHookNormal != vector.Zero)
+			{
+				float depth = 0.012 - vector.Dot(goal - m_vHookPoint, m_vHookNormal);
+				if (depth > 0)
+				{
+					vector forward = socket[2] - m_vHookNormal * vector.Dot(m_vHookNormal, socket[2]);
+					goal += (m_vHookNormal + forward) * depth;
+				}
+			}
 			Nodes[n] = vector.Lerp(Nodes[n], goal, weight);
 			m_aBefore[n] = vector.Lerp(m_aBefore[n], goal, weight);
 		}
@@ -163,6 +219,7 @@ class GRAY_LeadPath
 	void Reset()
 	{
 		m_bValid = false;
+		Supported = false;
 		m_fRemainder = 0;
 		Wake();
 	}
@@ -239,7 +296,7 @@ class GRAY_LeadPath
 
 	//------------------------------------------------------------------------------------------------
 	//! Alternating sweep direction prevents a persistent bias towards one end.
-	protected void Solve(float segment, vector gravity)
+	protected void Solve(float segment, vector gravity, float allowance = 0)
 	{
 		vector pull = gravity * (STEP * STEP * 0.25);
 		float spring = m_fTension * (0.012 + m_fTension * 0.064);
@@ -247,6 +304,11 @@ class GRAY_LeadPath
 		// flips a radio in the hand. A little jacket memory draws the slack
 		// back into a U. Gravity and the contact constraints still act on it.
 		float retention = 0.96 - spring * 0.95;
+		if (Seated)
+		{
+			pull *= 2;
+			retention -= 0.13;
+		}
 		if (Cuff)
 		{
 			spring = Math.Max(spring, 0.004);
@@ -313,11 +375,12 @@ class GRAY_LeadPath
 						fixedPoint += m_vBack * Math.Max(0, Math.Sqrt(radiusSq) - back);
 				}
 			}
+			vector previous = m_aBefore[n];
 			if (project || m_fClearance > 0 || Cover || Ledge || Cuff || Webbing || Torso)
 			{
 				vector support = fixedPoint;
 				if (project)
-					support = Contacts.Project(fixedPoint);
+					support = Contacts.Project(fixedPoint, false, Seated, m_aBefore[n]);
 				if (Ledge)
 					support = Ledge.Project(support);
 				if (m_fClearance > 0)
@@ -342,13 +405,67 @@ class GRAY_LeadPath
 					fixedPoint = support;
 				}
 			}
+			// A new patch against a sleeve, or the loss of that support,
+			// can move the entire bend in one step. Let the slack settle
+			// across several steps. Never filter either plug or a pull on it.
+			if (allowance > 0 && vector.DistanceSq(fixedPoint, previous) > allowance * allowance)
+			{
+				fixedPoint = previous + (fixedPoint - previous).Normalized() * allowance;
+				m_aBefore[n] = vector.Lerp(previous, fixedPoint, 0.65);
+			}
 			Nodes[n] = fixedPoint;
 			movement = Math.Max(movement, vector.DistanceSq(fixedPoint, m_aBefore[n]));
 		}
-		if (movement < 0.00000004)
+		if (Seated && movement < 0.00000016)
+			m_fStill += STEP;
+		else if (movement < 0.00000004)
 			m_fStill += STEP * 0.5;
 		else
 			m_fStill = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A taut vehicle lead already has a collision-tested route. Integrating
+	// another chain on the straight line between its ends makes that chain
+	// fight the occupant and kick the visible spring. Integrate only the
+	// remaining bow. The skin tests it against each supported section.
+	protected bool SettleBow(vector a, vector b, vector gravity, float dt, bool moved)
+	{
+		float sag = 0.095 * (1 - m_fTension) + 0.004;
+		sag *= Math.Min(1, Span.Length * Span.Length / 0.42);
+		vector target = gravity * (sag / 9.81);
+		vector shift = (a - Nodes[0]) + (b - Nodes[LINKS]);
+		if (!Supported || dt > 0.18 || shift.LengthSq() > 0.36)
+		{
+			Sag = target;
+			// Inherit the free chain's bow when tension first takes up the
+			// slack. A gentle pull must never reseed an unrelated curve.
+			if (m_bValid && !Supported && !Span.Contacts() && dt <= 0.18 && shift.LengthSq() < 0.04)
+				Sag = Nodes[LINKS / 2] - (Nodes[0] + Nodes[LINKS]) * 0.5;
+			m_vSagSpeed = vector.Zero;
+		}
+		else
+		{
+			// Implicit, critically damped spring. A tug displaces the
+			// flexible section, never the socket or the hand.
+			Sag -= shift * 0.13;
+			float rate = 14 + 15 * m_fTension;
+			float k = rate * dt;
+			m_vSagSpeed = (m_vSagSpeed + (target - Sag) * (rate * k)) / ((1 + k) * (1 + k));
+			Sag += m_vSagSpeed * dt;
+			if (Sag.LengthSq() > 4 * sag * sag)
+				Sag = Sag.Normalized() * (2 * sag);
+		}
+		Supported = true;
+		m_bValid = false;
+		Nodes[0] = a;
+		Nodes[LINKS] = b;
+		if (!moved && vector.DistanceSq(target, Sag) < 0.00000016 && m_vSagSpeed.LengthSq() < 0.000025)
+			m_fStill += dt;
+		else
+			m_fStill = 0;
+		m_bAsleep = m_fStill >= 0.16;
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -391,6 +508,8 @@ class GRAY_LeadPath
 		vector b = end + exitB;
 		float shift = Math.Max(vector.DistanceSq(a, Nodes[0]), vector.DistanceSq(b, Nodes[LINKS]));
 		bool moved = shift > 0.000004 || vector.DistanceSq(start, Start) > 0.000004 || vector.DistanceSq(end, End) > 0.000004;
+		if (Supported && (shift > 0.00000009 || vector.DistanceSq(end, End) > 0.00000009))
+			moved = true;
 		moved = moved || (Torso && Torso.Moved) || vector.DistanceSq(m_vForce, gravity) > 0.0625 || Math.AbsFloat(m_fRest - rest) > 0.002;
 		if (m_bAsleep && !moved)
 			return false;
@@ -407,9 +526,25 @@ class GRAY_LeadPath
 		Start = start;
 		End = end;
 		float length = Extension(vector.Distance(a, b) + prefix, rest, travel) - prefix;
+		if (Span && !m_Wrap && (Span.Contacts() || m_fTension > 0.22))
+			return SettleBow(a, b, gravity, dt, moved);
+		bool releasing = Supported && !m_Wrap && shift < 0.04 && dt <= 0.18;
+		Supported = false;
 		if (!m_bValid || shift > 0.36 || dt > 0.24 || (Cuff && shift > 0.0169))
 		{
-			Drape(a, b, length, gravity);
+			if (releasing)
+			{
+				// Continue from the last collision-cleared bow. A fresh
+				// drape has zero slack here and would jump to the chord.
+				for (int j = 0; j <= LINKS; j++)
+				{
+					float u = j * (1.0 / LINKS);
+					Nodes[j] = vector.Lerp(a, b, u) + DrawnSag * (4 * u * (1 - u));
+					m_aBefore[j] = Nodes[j];
+				}
+			}
+			else
+				Drape(a, b, length, gravity);
 			if (Contacts)
 			{
 				Contacts.Begin(this, true);
@@ -426,6 +561,8 @@ class GRAY_LeadPath
 			m_fRemainder = 0;
 			m_fStill = 0;
 			m_fQuiet = 0;
+			if (releasing)
+				return true;
 			for (int settle = 0; settle < 4; settle++)
 				Solve(length / LINKS, gravity);
 			return true;
@@ -457,20 +594,35 @@ class GRAY_LeadPath
 			oldA += moveA;
 			oldB += moveB;
 		}
-		for (int i = 1; i <= steps * 2; i++)
+		// Short seat leads take one damped constraint pass per fixed tick.
+		// A medium-distance viewer needs only the newest pose.
+		float allowance;
+		int iterations = steps * 2;
+		if (Seated)
 		{
-			float t = i * 0.5 / steps;
+			iterations = steps;
+			if (Contacts && !Contacts.Close && steps > 1)
+				iterations = 1;
+			// One jacket diameter of free motion plus the larger pin movement.
+			allowance = 0.0048 + Math.Sqrt(shift) / Math.Max(1, iterations);
+		}
+		for (int i = 1; i <= iterations; i++)
+		{
+			float t = i * 1.0 / iterations;
 			Nodes[0] = vector.Lerp(oldA, a, t);
 			Nodes[LINKS] = vector.Lerp(oldB, b, t);
-			Solve(length / LINKS, gravity);
-			m_fRemainder -= STEP * 0.5;
+			Solve(length / LINKS, gravity, allowance);
 		}
+		m_fRemainder -= steps * STEP;
 		Nodes[0] = a;
 		Nodes[LINKS] = b;
 		// A tight fold or a trapped contact can sustain sub-visible oscillations.
 		// Bound the settling work even when two plugs occupy the same point.
 		m_fQuiet += steps * STEP;
-		m_bAsleep = m_fStill >= 0.32 || m_fQuiet >= 2.5;
+		if (Seated)
+			m_bAsleep = m_fStill >= 0.18 || m_fQuiet >= 1.25;
+		else
+			m_bAsleep = m_fStill >= 0.32 || m_fQuiet >= 2.5;
 		return true;
 	}
 

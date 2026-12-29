@@ -60,24 +60,6 @@ class GRAY_LeadTurn
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Short return arc around a post or the operator's body. This is a
-	//! visual path for the receiver and does not change paid cable length.
-	void Avoid(vector center, float radius, vector start, vector end)
-	{
-		Center = Vector(center[0], 0, center[2]);
-		vector a = start - Center;
-		vector b = end - Center;
-		a[1] = 0;
-		b[1] = 0;
-		Radius = Math.Min(radius, Math.Min(a.Length(), b.Length()));
-		Sense = 1;
-		if (a[0] * b[2] - a[2] * b[0] < 0)
-			Sense = -1;
-		Angle = 0;
-		Solve(start, end);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	float Progress(float t)
 	{
 		return Math.Clamp(((Before + Around + After) * t - Before) / Math.Max(0.0001, Around), 0, 1);
@@ -143,7 +125,7 @@ class GRAY_LeadTether
 		m_bFixedRack = !visual && mount && mount.FindComponent(GRAY_HandsetRack) != null;
 		m_fBarrel = barrel;
 		if (!visual && !m_bFixedRack && barrel <= 0 && mount)
-			m_Span = new GRAY_LeadSpan(wearer);
+			m_Span = new GRAY_LeadSpan(wearer, true);
 		m_Test = new TraceSphere();
 		m_Test.Flags = TraceFlags.ENTS;
 		m_Test.LayerMask = EPhysicsLayerDefs.Default;
@@ -250,7 +232,14 @@ class GRAY_LeadTether
 		if (world.TraceMove(m_Test, null) >= 1)
 			return;
 		IEntity post = m_Test.TraceEnt;
-		if (!post || ChimeraCharacter.Cast(post) || Vehicle.Cast(post))
+		// A launcher slung on a moving shoulder can have the same bounds
+		// as a post. It can deflect the cord but cannot store a winding.
+		for (IEntity parent = post; parent; parent = parent.GetParent())
+		{
+			if (ChimeraCharacter.Cast(parent) || Vehicle.Cast(parent))
+				return;
+		}
+		if (!post)
 			return;
 		Physics physics = post.GetPhysics();
 		int index = m_Test.ColliderIndex;
