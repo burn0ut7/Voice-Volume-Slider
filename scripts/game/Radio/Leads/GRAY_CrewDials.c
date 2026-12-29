@@ -91,17 +91,35 @@ class GRAY_CrewDials : GRAY_PanelTarget
 	{
 		if (!m_Body || !Owner)
 			return;
+		// Resolve the current occupant's hardware once for these four controls.
+		// Seat changes and handoffs take effect on the next read.
+		int settings;
+		GRAY_VehicleComms amplifier;
+		if (m_iFirst == GRAY_ECrewControl.POWER)
+		{
+			amplifier = GRAY_CrewBox.Amplifier(m_Body);
+			if (!amplifier)
+				return;
+		}
+		else
+			settings = GRAY_CrewBox.Settings(m_Body);
+
 		bool changed;
 		for (int i = 0; i < 4; i++)
 		{
 			GRAY_PanelControl control = m_aSwitches[i];
 			if (!control)
 				continue;
-			int value = GRAY_CrewBox.Read(m_Body, i + m_iFirst);
+			int id = i + m_iFirst;
+			int value;
+			if (amplifier)
+				value = amplifier.SwitchPosition(id);
+			else
+				value = GRAY_CrewBox.Value(settings, id);
 			if (value < 0 || m_aDetent[i] == value)
 				continue;
 			m_aDetent[i] = value;
-			control.SetAngle(Angle(i + m_iFirst, value));
+			control.SetAngle(Angle(id, value));
 			if (snap)
 				control.Animate(Owner, 1);
 			changed = true;

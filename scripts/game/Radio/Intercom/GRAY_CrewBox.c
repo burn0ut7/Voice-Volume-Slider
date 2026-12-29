@@ -237,20 +237,33 @@ class GRAY_CrewBox
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static int Settings(IEntity body)
+	{
+		GRAY_VehicleEndpoint panel = Panel(body);
+		if (panel)
+			return panel.CrewSettings();
+		return Defaults(Model(body));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_VehicleComms Amplifier(IEntity body)
+	{
+		bool cargo;
+		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
+		if (!station)
+			return null;
+		return station.Amplifier;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static int Read(IEntity body, int control)
 	{
-		if (control >= GRAY_ECrewControl.POWER)
-		{
-			bool cargo;
-			GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
-			if (!station || !station.Amplifier)
-				return -1;
-			return station.Amplifier.SwitchPosition(control);
-		}
-		GRAY_VehicleEndpoint panel = Panel(body);
-		if (!panel)
-			return Value(Defaults(Model(body)), control);
-		return Value(panel.CrewSettings(), control);
+		if (control < GRAY_ECrewControl.POWER)
+			return Value(Settings(body), control);
+		GRAY_VehicleComms amplifier = Amplifier(body);
+		if (!amplifier)
+			return -1;
+		return amplifier.SwitchPosition(control);
 	}
 
 	//------------------------------------------------------------------------------------------------
