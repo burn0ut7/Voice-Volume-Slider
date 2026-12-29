@@ -109,6 +109,8 @@ RF means radio frequency. PTT means push-to-talk. Squelch determines when a rece
 
 ## Direct speech, controls and evidence
 
+**Prototype update · 29 December 2026.** Row 59 describes the previous build. The [direct voice experiment](DIRECT-VOICE.md) adds head direction, vehicle openings, partitions and motor masking. It leaves general world occlusion with Reforger. Recheck intelligibility with live speech before rescoring.
+
 | ID and feature | Slider · Reforger | ACRE2 · Arma 3 | Assessment and reason |
 | --- | --- | --- | --- |
 | 58 · **Direct speech distance** | Seven levels spanning a 1 m whisper gap to 100 m yell. Normal cuts off at 40 m. Uses a near field and a smooth final fade. [Routing][s-route] | Five default speaking levels, configurable voice curves, spatial speech and a longer audible tail in some conditions. [Direct voice][a-direct] | **Mixed** – More steps and longer range measure different things. Compare intelligibility at matched ambient noise. |

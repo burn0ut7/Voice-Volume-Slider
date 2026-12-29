@@ -80,6 +80,7 @@ class Gray_VoiceSlider : ScriptComponent
 	protected ref map<int, ref GRAY_SpeakerGain> m_Speakers;
 	protected ref array<int> m_Players;
 	protected ref array<GRAY_SpeakerGain> m_MarkedSpeakers;
+	protected ref GRAY_DirectVoice m_DirectListener;
 	// Distance, replicated attachment and audio readiness have no single
 	// change event. Keep the existing sampling interval for these checks.
 	protected static const int MIX_MS = 75;
@@ -267,13 +268,20 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		if (source.Body != GetGame().GetPlayerManager().GetPlayerControlledEntity(sender))
 			return;
-		float gain = source.Speaker.GRAY_Gain(m_Listener.GetOrigin(), source.Body.GetOrigin());
-		if (source.Gain != gain)
+		// With acoustics active the HUD, packet and frame repair all use
+		// the same head positions and door state from the last mixer pass.
+		if (!m_DirectListener)
 		{
-			source.Gain = gain;
-			source.Apply();
+			float gain = source.Speaker.GRAY_Gain(m_Listener.GetOrigin(), source.Body.GetOrigin());
+			if (source.Gain != gain)
+			{
+				source.Gain = gain;
+				source.Apply();
+				return;
+			}
 		}
-		else if (source.NeedsMarker())
+
+		if (source.NeedsMarker())
 			source.Apply(false);
 	}
 
@@ -1549,6 +1557,17 @@ class Gray_VoiceSlider : ScriptComponent
 		int kept;
 		m_Sample++;
 		vector origin = listener.GetOrigin();
+		float now = GetGame().GetWorld().GetWorldTime();
+		ChimeraCharacter ears = ChimeraCharacter.Cast(listener);
+		if (ears && !observing && GRAY_Features.Enabled(GRAY_Features.DIRECT_VOICE_ACOUSTICS))
+		{
+			if (!m_DirectListener)
+				m_DirectListener = new GRAY_DirectVoice();
+			m_DirectListener.Sample(ears);
+		}
+		else
+			m_DirectListener = null;
+
 		bool translate = known && !known.IsEmpty();
 		m_MarkedSpeakers.Clear();
 		foreach (int playerId : m_Players)
@@ -1579,7 +1598,7 @@ class Gray_VoiceSlider : ScriptComponent
 			entry.Percent = 100;
 			if (mode)
 				entry.Percent = mode.GRAY_PlayerLevel(playerId);
-			entry.Gain = entry.Speaker.GRAY_Gain(origin, body.GetOrigin());
+			entry.SampleDirect(origin, m_DirectListener, now);
 			bool spectator = entry.Speaker.GRAY_IsSpectator();
 			entry.Spectator = spectator;
 			// An equal master level still needs separate clean and filtered streams.
@@ -1631,6 +1650,7 @@ class Gray_VoiceSlider : ScriptComponent
 
 		m_MarkedSpeakers.Clear();
 		m_Speakers.Clear();
+		m_DirectListener = null;
 		m_NextRouteCheck = 0;
 		m_OrdinaryUntil = 0;
 		GetGame().OnUserSettingsChangedInvoker().Remove(RefreshVoiceBoost);

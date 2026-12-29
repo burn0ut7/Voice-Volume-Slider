@@ -16,7 +16,7 @@ AudioSignalResClass {
    children {
     5
    }
-   value 8388608
+   value 16777216
   }
   IOPInputValueClass {
    id 3
@@ -25,7 +25,25 @@ AudioSignalResClass {
    children {
     6
    }
-   value 1024
+   value 2048
+  }
+  IOPInputValueClass {
+   id 12
+   name "One percent"
+   tl -96 -336
+   children {
+    9
+   }
+   value 2
+  }
+  IOPInputValueClass {
+   id 13
+   name "Half percent"
+   tl -480 -368
+   children {
+    10
+   }
+   value 0.5
   }
  }
  Ops {
@@ -52,7 +70,7 @@ AudioSignalResClass {
    name "Listener setting"
    tl -240 -640
    children {
-    7
+    10 9
    }
    inputs {
     ConnectionClass connection {
@@ -64,18 +82,69 @@ AudioSignalResClass {
      port 1
     }
    }
-   Divisor 1024
+   Divisor 2048
+  }
+  IOPItemOpMulClass {
+   id 10
+   name "Percentage"
+   tl -120 -672
+   children {
+    8
+   }
+   inputs {
+    ConnectionClass "6:0" {
+     id 6
+     port 0
+    }
+    ConnectionClass "13:0" {
+     id 13
+     port 0
+    }
+   }
+  }
+  IOPItemOpCeilClass {
+   id 8
+   name "Whole percentage"
+   tl -48 -640
+   children {
+    7
+   }
+   inputs {
+    ConnectionClass "10:0" {
+     id 10
+     port 0
+    }
+   }
+  }
+  IOPItemOpModuloClass {
+   id 9
+   name "Half step"
+   tl 160 -496
+   children {
+    11
+   }
+   inputs {
+    ConnectionClass "6:0" {
+     id 6
+     port 0
+    }
+    ConnectionClass "12:1" {
+     id 12
+     port 1
+    }
+   }
+   Divisor 2
   }
   IOPItemOpConvertorClass {
    id 7
    name "Player level"
-   tl -106 -973
+   tl 352 -736
    children {
     4
    }
    inputs {
     ConnectionClass connection {
-     id 6
+     id 8
      port 0
     }
    }
@@ -2593,56 +2662,14 @@ AudioSignalResClass {
   IOPItemOutputClass {
    id 4
    name "Player gain"
-   tl 104.179 -970.821
+   tl 576 -736
    input 7
   }
- }
- compiled IOPCompiledClass {
-  visited {
-   261 133 5 15 135 263 6
+  IOPItemOutputClass {
+   id 11
+   name "Muffled"
+   tl 576 -496
+   input 9
   }
-  ins {
-   IOPCompiledIn {
-    data {
-     1 3
-    }
-   }
-   IOPCompiledIn {
-    data {
-     1 3
-    }
-   }
-   IOPCompiledIn {
-    data {
-     1 65539
-    }
-   }
-  }
-  ops {
-   IOPCompiledOp {
-    data {
-     1 65539 4 0 0 65536 0
-    }
-   }
-   IOPCompiledOp {
-    data {
-     1 131075 4 1 0 131072 1
-    }
-   }
-   IOPCompiledOp {
-    data {
-     1 2 2 65537 0
-    }
-   }
-  }
-  outs {
-   IOPCompiledOut {
-    data {
-     0
-    }
-   }
-  }
-  processed 7
-  version 2
  }
 }

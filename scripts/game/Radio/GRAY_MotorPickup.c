@@ -41,6 +41,29 @@ class GRAY_MotorPickup
 	protected int m_Bump = -1;
 	protected int m_Last = -1;
 
+	//------------------------------------------------------------------------------------------------
+	static float RotorSpeed(IEntity vehicle, VehicleHelicopterSimulation heli)
+	{
+		float target = heli.RotorGetRPMTarget(0);
+		float rpm = Math.AbsFloat(heli.RotorGetRPM(0));
+		// Proxy vehicles can publish the audio RPM before their local
+		// physics rotor advances. Read the same signal as the native rotor.
+		SignalsManagerComponent signals = SignalsManagerComponent.Cast(vehicle.FindComponent(SignalsManagerComponent));
+		float spin;
+		if (signals)
+		{
+			int raw = signals.FindSignal("MainRotorRPM");
+			if (raw >= 0)
+				rpm = Math.Max(rpm, Math.AbsFloat(signals.GetSignalValue(raw)));
+			int scaled = signals.FindSignal("MainRotorRPMScaled");
+			if (scaled >= 0)
+				spin = signals.GetSignalValue(scaled);
+		}
+		if (target > 0)
+			spin = Math.Max(spin, rpm / target);
+		return Math.Clamp(spin, 0, 1);
+	}
+
 	// Idle and revving samples are different recordings of the same engine.
 	protected int Motor(IEntity vehicle, GRAY_MotorSounds sounds, float exposure, out float strength, out float motion)
 	{
@@ -51,24 +74,7 @@ class GRAY_MotorPickup
 		VehicleHelicopterSimulation heli = VehicleHelicopterSimulation.Cast(vehicle.FindComponent(VehicleHelicopterSimulation));
 		if (heli && heli.RotorCount() > 0)
 		{
-			float target = heli.RotorGetRPMTarget(0);
-			float rpm = Math.AbsFloat(heli.RotorGetRPM(0));
-			// Proxy vehicles can publish the audio RPM before their local
-			// physics rotor advances. Read the same signal as the native rotor.
-			SignalsManagerComponent signals = SignalsManagerComponent.Cast(vehicle.FindComponent(SignalsManagerComponent));
-			float spin;
-			if (signals)
-			{
-				int raw = signals.FindSignal("MainRotorRPM");
-				if (raw >= 0)
-					rpm = Math.Max(rpm, Math.AbsFloat(signals.GetSignalValue(raw)));
-				int scaled = signals.FindSignal("MainRotorRPMScaled");
-				if (scaled >= 0)
-					spin = signals.GetSignalValue(scaled);
-			}
-			if (target > 0)
-				spin = Math.Max(spin, rpm / target);
-			spin = Math.Clamp(spin, 0, 1);
+			float spin = RotorSpeed(vehicle, heli);
 			if (spin < 0.22)
 				return -1;
 			float speed = Math.AbsFloat(heli.GetSpeedKmh());

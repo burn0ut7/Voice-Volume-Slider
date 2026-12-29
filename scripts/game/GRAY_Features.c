@@ -29,6 +29,7 @@ class GRAY_Features
 	static const int RADIO_SQUELCH_ASSIST = 16777216;
 	static const int RADIO_GROUND_REFLECTION = 33554432;
 	static const int RADIO_CROWDING = 67108864;
+	static const int DIRECT_VOICE_ACOUSTICS = 134217728;
 	// Options that are off unless the server turns them on.
 	static const int DEFAULT_OFF = BABEL | RADIO_FULL_DUPLEX | RADIO_SQUELCH_ASSIST | MODDED_VEHICLES;
 	static const int DEFAULT_PATH_DETAIL = 1;
@@ -70,7 +71,8 @@ class GRAY_Features
 		"RealisticRadioFading",
 		"RadioSquelchAssist",
 		"RadioGroundReflection",
-		"RadioCrowding"
+		"RadioCrowding",
+		"DirectVoiceAcoustics"
 	};
 
 	static bool Enabled(int feature)
@@ -179,7 +181,7 @@ class GRAY_Features
 		if (disabled & VOLUME_CONTROLS)
 			disabled |= SPEAKING_LEVELS | TRANSCEIVER_VOLUME | PLAYER_VOLUME | DIRECT_MASTER_VOLUME | RADIO_MASTER_VOLUME | SPECTATOR_MASTER_VOLUME;
 		if (disabled & CUSTOM_VOICE_PROCESSING)
-			disabled |= SPEAKING_LEVELS;
+			disabled |= SPEAKING_LEVELS | DIRECT_VOICE_ACOUSTICS;
 		if (disabled & EAR_ROUTING)
 			disabled |= EAR_CONFIRMATION;
 		if (disabled & VEHICLE_INTERCOM)

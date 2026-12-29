@@ -5,6 +5,8 @@ class GRAY_SpeakerGain
 	int Sample;
 	IEntity Body;
 	float Gain;
+	bool Muffled;
+	protected ref GRAY_DirectVoice m_Direct;
 	int Percent = 100;
 	bool Unknown;
 	bool Spectator;
@@ -45,6 +47,25 @@ class GRAY_SpeakerGain
 			GRAY_VoiceLog.Warn("voice.signal", "Character missing IsInPlayerVehicle signal. Check character prefab.", GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(body));
 	}
 
+	//------------------------------------------------------------------------------------------------
+	void SampleDirect(vector origin, GRAY_DirectVoice listener, float now)
+	{
+		Gain = Speaker.GRAY_Gain(origin, Body.GetOrigin());
+		Muffled = false;
+		if (!listener || Gain <= 0 || Percent <= 0)
+			return;
+
+		ChimeraCharacter talker = ChimeraCharacter.Cast(Body);
+		if (!talker)
+			return;
+
+		if (!m_Direct)
+			m_Direct = new GRAY_DirectVoice();
+
+		m_Direct.Sample(talker);
+		Gain *= m_Direct.To(listener, Speaker.GetVoice().GetDistance(), now, Muffled);
+	}
+
 	// The 26 existing marker slots are shared with Babel and player volume.
 	// The signal sends the square root of each power level to two serial buses.
 	protected static const ref array<float> LEVELS = {
@@ -77,10 +98,10 @@ class GRAY_SpeakerGain
 		return GainIndex(gain) > 0;
 	}
 
-	static float Encode(float gain, bool unknown, bool vehicle, int percent = 100, bool blocked = false)
+	static float Encode(float gain, bool unknown, bool vehicle, int percent = 100, bool blocked = false, bool muffled = false)
 	{
 		// Integer slots and a binary scale keep every percentage exact in float32.
-		return EncodeSlot(GainIndex(gain) + RadioOffset(blocked), unknown, vehicle, percent);
+		return EncodeSlot(GainIndex(gain) + RadioOffset(blocked), unknown, vehicle, percent, 0, muffled);
 	}
 
 	// The marker's low bits are shared with direct speech. Keep the
@@ -107,8 +128,14 @@ class GRAY_SpeakerGain
 		return 20 * ear + Math.Min(level, 20);
 	}
 
-	protected static float EncodeSlot(int index, bool unknown, bool vehicle, int percent, int headset = 0)
+	protected static float EncodeSlot(int index, bool unknown, bool vehicle, int percent, int headset = 0, bool muffled = false)
 	{
+		// One binary half-step is exact even at the vehicle end of the marker.
+		// GRAY_PlayerLevel.sig sends only this bit to the direct low-pass.
+		float level = 256 + Math.ClampInt(percent, 0, 500);
+		if (muffled && percent > 0)
+			level -= 0.5;
+
 		// Mirror the 64-slot bank, keeping the ear code and player level
 		// identical in vehicles. Every marker still rounds to its original bit.
 		if (headset > 0)
@@ -118,14 +145,14 @@ class GRAY_SpeakerGain
 			int bank = 192 + 64 * index;
 			if (vehicle)
 				bank = 8192 - 64 - bank;
-			return ((bank + headset) * 1024 + 256 + Math.ClampInt(percent, 0, 500)) / 8388608.0;
+			return ((bank + headset) * 1024 + level) / 8388608.0;
 		}
 		int slot = 16 + index;
 		if (unknown)
 			slot += 28;
 		if (vehicle)
 			slot = 8191 - slot;
-		return (slot * 1024 + 256 + Math.ClampInt(percent, 0, 500)) / 8388608.0;
+		return (slot * 1024 + level) / 8388608.0;
 	}
 
 	// The character updates the vehicle bit independently of speech.
@@ -166,9 +193,9 @@ class GRAY_SpeakerGain
 		{
 			int level = RadioPercent(Percent, Gain, RadioScale);
 			if (RadioBlocked || Headset < 0)
-				m_Marker = EncodeSlot(m_GainSlot + RADIO_CLOSED, Unknown, value > 0.5, level);
+				m_Marker = EncodeSlot(m_GainSlot + RADIO_CLOSED, Unknown, value > 0.5, level, 0, Muffled);
 			else
-				m_Marker = EncodeSlot(m_GainSlot, Unknown, value > 0.5, level, Headset);
+				m_Marker = EncodeSlot(m_GainSlot, Unknown, value > 0.5, level, Headset, Muffled);
 		}
 
 		if (value != m_Marker)

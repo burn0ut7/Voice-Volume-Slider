@@ -57,7 +57,14 @@ modded class Gray_VoiceSlider
 			// A vanished radio must not turn its existing row into direct speech.
 			if (frequency > 0 || !speaker || mix.DirectPercent() <= 0)
 				return false;
-			return GRAY_SpeakerGain.Audible(speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin()));
+			if (!GRAY_Features.Enabled(GRAY_Features.DIRECT_VOICE_ACOUSTICS))
+				return GRAY_SpeakerGain.Audible(speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin()));
+			if (listener != m_Listener || !m_Speakers)
+				return false;
+
+			GRAY_SpeakerGain nearby = m_Speakers.Get(id);
+			return nearby && nearby.Body == body && nearby.Speaker == speaker
+				&& GRAY_SpeakerGain.Audible(nearby.Gain);
 		}
 
 		BaseRadioComponent radio = receiver.GetRadio();

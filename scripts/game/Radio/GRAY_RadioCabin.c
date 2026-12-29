@@ -4,7 +4,7 @@
 //
 // A seat is worked out once, a few rays at a time, and kept until a door or hatch moves or the head does.
 // Rack antennas sit outside and never ask. Turned out crew are outside too.
-class GRAY_RadioCabin
+class GRAY_RadioCabin : GRAY_VehicleHull
 {
 	// Rays for a full answer, and how many one visit may trace.
 	static const int RAYS = 256;
@@ -37,7 +37,6 @@ class GRAY_RadioCabin
 	protected int m_iOpen;
 	protected int m_iMetal;
 	protected float m_fMetal;
-	protected IEntity m_Vehicle;
 	// Hold a complete view during a timed refresh of the same seat and door state.
 	protected ref GRAY_RadioCabin m_Previous;
 
@@ -94,32 +93,6 @@ class GRAY_RadioCabin
 			return false;
 		BaseCompartmentSlot seat = access.GetCompartment();
 		return seat && seat.GetOccupant() == body && seat.GetVehicle() && !seat.IsOccupantTurnedOut();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	// One bit for each open door or hatch on the hull, and on the turret when the seat is in one.
-	protected static int Doors(BaseCompartmentSlot seat, IEntity vehicle)
-	{
-		BaseCompartmentManagerComponent own = seat.GetManager();
-		BaseCompartmentManagerComponent hull = BaseCompartmentManagerComponent.Cast(vehicle.FindComponent(BaseCompartmentManagerComponent));
-		int doors = Open(hull);
-		if (own != hull)
-			doors = doors * 31 + Open(own);
-		return doors;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static int Open(BaseCompartmentManagerComponent manager)
-	{
-		int doors;
-		for (int i = 0; manager && i < 24; i++)
-		{
-			if (!manager.GetDoorInfo(i))
-				break;
-			if (manager.IsDoorOpen(i))
-				doors |= 1 << i;
-		}
-		return doors;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -223,22 +196,6 @@ class GRAY_RadioCabin
 				m_iOpen++;
 			}
 		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	// Only this vehicle. The people in it and what they carry do not count.
-	protected bool Body(notnull IEntity hit, vector start = "0 0 0", vector dir = "0 0 0")
-	{
-		IEntity part = hit;
-		while (part)
-		{
-			if (part == m_Vehicle)
-				return true;
-			if (part.IsInherited(ChimeraCharacter))
-				return false;
-			part = part.GetParent();
-		}
-		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------

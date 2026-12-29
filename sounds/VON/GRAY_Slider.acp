@@ -9,7 +9,7 @@ AudioClass {
     1
    }
    outputsport {
-    4
+    4 11
    }
    inputvalues {
     0
@@ -244,6 +244,35 @@ AudioClass {
   }
  }
  filters {
+  FilterClass "280598" {
+   id 280598
+   name "Direct speech through a panel or around a corner"
+   version 5
+   tl -976 -448
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "106509:11" {
+       id 106509
+       port 11
+      }
+     }
+    }
+   }
+   pi {
+    1 0
+   }
+   pu {
+    1 0
+   }
+   wetDry 0
+   DSPObject BiquadDSPTypeClass dsp {
+    biquadType LowPass
+    fc 1350
+    Q 0.707
+   }
+  }
   FilterClass "267286" {
    id 267286
    name "Spectator rumble cut"
@@ -1132,6 +1161,27 @@ AudioClass {
   }
  }
  filter_chain {
+  FilterChainClass "281623" {
+   id 281623
+   name "Direct vehicle acoustics"
+   version 5
+   tl -640 -448
+   ins {
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "280598:65" {
+       id 280598
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    2 0
+   }
+   ports 1
+  }
   FilterChainClass "270359" {
    id 270359
    name "Spectator speech"
@@ -2418,6 +2468,15 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "281623:65" {
+       id 281623
+       port 65
+      }
+     }
+    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -2429,7 +2488,7 @@ AudioClass {
     }
    }
    pi {
-    1 0
+    3 0
    }
    pu {
     1 0
