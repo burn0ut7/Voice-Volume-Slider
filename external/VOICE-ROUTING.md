@@ -76,11 +76,13 @@ Each issue prints at most once per 60 seconds per process. A later recurrence in
 
 Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compartments. An explicit component takes priority over automatic profiles. Unmatched vehicles keep their normal voice behavior. The server attaches radio components to eligible characters and removes them when access ends. These devices have no inventory item, mesh, pickup action or equipment slot. The local controller adds the transceivers directly to G and skips the stock empty segment on vehicle menus. Personal radios keep normal inventory behavior.
 
+Start with [vehicle crew communications](VEHICLE-INTERCOM.md) for the seat map, switches, handset pickup, speaker behavior and manuals.
+
 | Component setting | Default | Effect |
 | --- | --- | --- |
 | Intercom / Rack | Both on | Enable each service independently |
 | AdditionalCrewSeats | Empty | Exact, case-sensitive prefab compartment names counted as crew for both services |
-| PassengerIntercom / PassengerRack | Both off | Include cargo seats for that service. Crew means pilot, driver and turret slots |
+| PassengerIntercom / PassengerRack | Both on | Give passengers manual access to fitted services. The driver, pilots, turret crew and named operators connect once on entry. |
 | IntercomSet | Generic | All variants have six selectable channels per headset. Driver intercom only reserves the rack for crew other than the driver. |
 | IntercomRadio / InitialChannel | VoiceIntercom / 1 | One native dial. The starting channel applies when issuing a headset. |
 | IntercomRange | 0 | Use the prefab range (60 m) or specify a positive override in metres |
@@ -91,8 +93,10 @@ Add **GRAY_VehicleComms** to the root of a replicated vehicle with native compar
 | RackMountCm | 260 | Height of the rack antenna base above the vehicle origin in cm, 1–1000. See [radio hardware](RADIO-PROPAGATION.md#changing-hardware). |
 | RackFrequency / RackSecondFrequency | 0 / 0 | Initial tuning in kHz. The first uses the faction net by default. The second seeds dial 2 of the primary if present and dial 1 of the second set. Zero requests a distinct preset. Out-of-band values fall back to the model preset. |
 | ExternalIntercom / ExternalRack | Both off | Permit the matching action outside the vehicle |
-| CableLength | 3 m | Check exterior range and [routed length around a post](RADIO-CORDS.md#length-and-release) every 250 ms. The desk handset uses 2.4 m. |
+| CableLength | 3 m | Total flexible length from the installed plug. The Humvee uses 3.65 m. [Cable checks](RADIO-CORDS.md#length-and-release) run at the existing 250 ms seat interval. |
 | Outlets | Empty | Optional [headset and rack sockets](RADIO-CORDS.md#placing-equipment) by service and exact compartment name. One entry with an empty name can serve several seats. |
+| CrewBox / MasterControl / CommanderSeat | Generic / off / Commander | Fit a crew station, optional AM-1780 and the correct commander. See [vehicle authoring](VEHICLE-INTERCOM.md#authoring-a-vehicle). |
+| RackHandset / LS671 / LSHandset | Off | Opt in to the physical handset, LS-671 control panel and the handset amplifier at its J2 connector. |
 
 ### Base-game equipment
 
@@ -100,20 +104,18 @@ All stock racks follow the server's delivery ceiling. The [installation](RADIO-H
 
 | Vehicle | Sets and dials | Rack | Intercom | Extra crew beyond drivers, pilots and turrets | Exterior |
 | --- | --- | --- | --- | --- | --- |
-| M998, M997, M151A2 | 1 US | Switchable low, 5 W | None | Front right | None |
+| M998 family, unarmed M1025 | 1 US | Switchable low, 5 W | None | Front right | Reach through an open doorway |
+| Armed M1025 | 2 US dials | Switchable low, 5 W | VIC-3 retrofit | Front right | Same shared handset |
+| M151A2 | 1 US | Switchable low, 5 W | None | Front right | None |
 | Military UAZ-469 | 1 eastern | Mobile, 5 W | None | Front right | None |
-| M1025 | 1 US | Switchable low, 5 W | Vehicle | Front right | None |
-| LAV-25 | 2 US dials | Switchable high, 35 W | Vehicle | Commander | Intercom at both rear doors |
-| BTR-70 | 1 eastern | Ground, 20 W | Crew, driver on intercom only | None | None |
-| BRDM-2 | 1 eastern | Ground, 20 W | Vehicle | Scout passenger | None |
+| LAV-25 | 2 US dials | Switchable high, 35 W | C-2298 and AM-1780 | Commander | None |
+| BTR-70 and BRDM-2 | 1 eastern | Ground, 20 W | R-124 with driver A-4 | None | None |
 | Military UH-1H | 2 US dials | Air FM, 10 W, whip | Aircraft | Gunner seats | None |
 | Military Mi-8MT | 2 eastern dials | Air FM, 10 W, blade | Aircraft | Center crew seat where fitted | None |
-| M923A1 command | 2 US sets | Switchable high, 35 W each | None | Center and right cab | Rack at right cab door |
-| Ural-4320 command | 2 eastern sets | Ground, 20 W each | None | Center and right cab | Rack at right cab door |
+| M923A1 command | 2 US sets | Switchable high, 35 W each | None | Center and right cab | None |
+| Ural-4320 command | 2 eastern sets | Ground, 20 W each | None | Center and right cab | None |
 
-The exterior connections use a 3 m cable. Anyone on foot who can reach a connection can use it, including opponents. Disable ExternalRacks or ExternalIntercom on the server to remove those actions. Ordinary troop seats, civilian vehicles and standard logistics trucks receive no new equipment. Variants inheriting a configured base inherit its equipment unless overridden.
-
-The [Army radio installation bulletin](https://www.scribd.com/document/683385670/TB-11-2300-478-30-1-RADIO-INSTAL) documents VRC-family vehicle mounts. A [1991 scout article](https://www.benning.army.mil/armor/eARMOR/content/issues/1991/MAR_APR/ArmorMarchApril1991web.pdf#page=5) recommends fitting HMMWV intercom. The M1025 headset is a gameplay choice. Other references include [BTR-70 communications](https://btrinfo.ru/sredstva-sviazi/), [US Army aviation radios](https://www.radiomanual.info/schemi/Surplus_Handbooks/Armor_communications-electronics_data_ST24-18-1_1973.pdf#page=54) and the [Mi-8MTV2 simulation manual](https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/249310/manuals/DCS_Mi-8MTV2_FlightManual_EN_A4.pdf#page=110).
+The [vehicle guide](VEHICLE-INTERCOM.md#which-vehicle-has-what) distinguishes documented hardware, modernized fits and gameplay access. Passenger eligibility is independent of automatic hookup. The A-4 is an intercom-only station. Direct access to a separate rack jack is configurable. The host can disable exterior service independently of cabin equipment.
 
 ### Optional vehicle packs
 
@@ -136,7 +138,7 @@ The vehicle replication ID determines the intercom key. Matching channel numbers
 
 **Shared controls.** Tuning, power on or off, RF output and the loudspeaker apply to everyone using that installation. A crew change, even with an empty vehicle in between, preserves the settings on the same network. Press `-` to step the output where supported. The switchable rack starts at the preset low or high position and alternates between 5 and 35 W. Vehicle antennas stay fitted. An independent second set can keep receiving while the first is transmitting.
 
-**Personal controls.** Each operator chooses a transmit entry, a headset switch position, an intercom channel, a mute, a headset volume and an ear. These choices stay private. The public speaker has its own knob.
+**Personal controls.** Transmit selection, headset power, wired channel, mute, per-dial gain and ear routing belong to the listener. A physical station keeps its volume, selector and stable mode for the next occupant. A removed plug and a held override belong to the departing operator. The AM-1780 and public speaker are shared.
 
 | With G held | Left Ctrl + wheel changes |
 | --- | --- |
@@ -146,17 +148,17 @@ The vehicle replication ID determines the intercom key. Matching channel numbers
 
 The level display identifies the rack number and output. Ear selection always affects your own headset. An open wheel follows another crew member's tuning, power and speaker changes on the next local update after replication.
 
-**Controls.** Open the normal G menu. Highlight Intercom and use Q/E or the tuning wheel to cycle CH 1 through CH 6. The ends wrap around. Only matching headsets on the same vehicle hear the wired feed. Incoming intercom rows show the channel that carried the call. T uses a powered headset, including when the selected radio is a handheld or rack. Caps Lock transmits on the selected entry. The engine uses one transmitter at a time. Nearby players also hear normal proximity speech during intercom and radio transmissions, subject to range, direct volume and mute. Switching the headset off leaves T on proximity alone. Entry alone never opens the mic. The default rack uses 100 kHz fine adjustments. The two stock models use their native 200 kHz steps. Intercom uses momentary T even on a double tap. Caps Lock takes priority on overlap. Release Caps Lock while holding T to return to intercom.
+**Controls.** In the G menu highlight Intercom and use Q/E or the tuning wheel to cycle CH 1 through CH 6. Matching headsets share one vehicle circuit. An override can temporarily recall an operator from another channel. Hold T for crew speech when the circuit permits it. Caps Lock keys the selected entry and takes precedence during overlap. With no crew speech path, T remains available for direct speech. LIVE permits a deliberate double tap of T. Boarding and knob changes never start capture. Direct speech remains subject to the normal range, level and mute settings when someone speaks on a radio or intercom.
 
-**Headset reception.** Each connected wearer gets one [private receive-only dial](RADIO-EXPERIMENTS.md#intercom-voice-delivery) in a disabled, zero-weight equipment slot excluded from loadouts. It mirrors the authorized intercom line and stays separate from any nearby loudspeaker. The vehicle endpoint remains outside inventory and supplies the G menu, PTT, listening level and ear choice. Leaving the station removes both the endpoint and its private receiver.
+**Headset reception.** The operator can have one private intercom return and one return per authorized rack dial, up to four rack dials. Each uses a disabled, zero-weight receive slot outside the ordinary loadout. Only the physical endpoints appear as transmit choices. Loss of a route powers down or removes its return. Leaving the station removes the temporary equipment. See [crew station checks](RADIO-EXPERIMENTS.md#vehicle-crew-stations-and-door-pickup).
 
 For **RackRadio** and **SecondRackRadio**, choose `Radio_VoiceRack.et`, a single-dial `Radio_VoiceUSSet.et` or `Radio_VoiceEastSet.et`, a stock `Radio_ANPRC68.et` or `Radio_R148.et`, or a compatible custom rack. Stock selections map to radio-only prefabs with corresponding tuning limits and range. Custom endpoints require replication and hierarchy components and no `InventoryItemComponent`. Derive from a matching Voice Slider radio and retain `GRAY_VehicleEndpoint`. Intercom requires one transceiver with 710000–710005 kHz at 1 kHz steps. These internal frequencies carry the wired service and bypass the RF model.
 
 ### Exterior actions
 
-On the vehicle's existing ActionsManagerComponent, add **GRAY_ExternalRadioAction** under additionalActions. Assign its ParentContextList to one or more exterior interaction contexts. Leave **m_bRack** off for intercom. Add a second instance with **m_bRack** on for the rack. Each instance can have different points. Enable the matching external settings on GRAY_VehicleComms. The integration example uses M998 contexts `door_l01`, `door_r01` and `cargo` (rear trunk). Choose the actual contexts on each vehicle. The trunk does not have to be open.
+For an installed receiver use **GRAY_CabinHandsetAction** on the existing action manager. The [authoring table](VEHICLE-INTERCOM.md#authoring-a-vehicle) lists the equipment flags, door indices and measured plug location. An open doorway can provide a reach action. Giving a door a generic connection action cannot make it a plug. A separate exterior socket or dedicated infantry telephone requires a corresponding physical installation.
 
-Use the same action to disconnect. The server requires a controlled character on foot within 2.5 m or the configured cable length, whichever is shorter. Each connection follows its own nearest assigned point. Walking away, boarding or changing vehicles releases access. Exterior access is available to any nearby eligible player, regardless of passenger permissions. Keep external rack access disabled where the vehicle radio must remain private.
+The server checks the current body, service, access, supply, reach and availability. The user must be on foot and within the pickup range for an exterior grab. The Humvee checks the native door or open bay and an unobstructed reach. In use, the handset draws its length from the boot at the actual plug. Its take and return actions use the same opening. Closing the door, walking out of range or losing the station ends the call.
 
 Design references include the ACRE2 [vehicle intercom](https://acre2.idi-systems.com/wiki/user/vehicle-intercom) and [vehicle racks](https://acre2.idi-systems.com/wiki/user/vehicle-racks). This implementation uses Reforger inventory, seat events and native VoN.
 
@@ -169,7 +171,7 @@ Hold **G**, highlight a powered radio dial and press **L** to switch its speaker
 | Set | Audible radius | What moves the sound |
 | --- | ---: | --- |
 | Portable | Up to 25 m | The held radio, the carrier when stowed, or the dropped set |
-| Rack | Up to 25 m | The vehicle, including while empty |
+| Rack | Up to 25 m before hull attenuation | The installed loudspeaker, including while empty |
 | Intercom | 6 m | The vehicle, on the operator's current channel |
 
 A portable starts its speaker at the selected dial’s level, or 100% if the headset is silent. With **G** open, highlight the active speaker dial and use **Left Ctrl + wheel** to adjust public volume. Leave the wheel centered to adjust your own active headset. A new carrier never inherits private volume or ear routing. Switching the public level to zero releases listeners until the knob is turned up. A rack has its own shared knob marked `SPK`. A muted crew headset can still operate it. Disabling per-dial volume fixes speaker level at 100%.
@@ -177,6 +179,8 @@ A portable starts its speaker at the selected dial’s level, or 100% if the hea
 At 100%, a nearby speaker directly ahead plays at half the amplitude of a 100% headset dial. At 200% it matches that dial. Portable and rack reach is 2 m at 10%, 10 m at 50%, 15 m at 100% and 25 m at 200%. These are silence boundaries. The second half of each range fades smoothly. At 200% a speaker directly ahead at 20 m gives about 2.6% of a normal private dial’s amplitude. Listener master volume does not change public reach.
 
 One dial per physical set can play aloud. Switching dials replaces the old choice. Retuning follows the selected dial. The rack speaker stays on when its operator exits or mutes a headset. It goes silent when that set transmits in half-duplex mode. Power loss or a change of network closes the speaker. A portable or individual intercom speaker also closes on server-detected dial mute, loss of access, disconnect or loss of character control. Dropping an enabled portable leaves it playing. Putting it into vehicle or crate cargo switches it off. When another live player picks up the powered portable, the same dial, tuning and public volume follow the item. Intercom stays with its authorized operator. Spectator channels and spectator listeners are excluded.
+
+For a fitted LS-671 the front seats share the primary receiver’s loudspeaker and push-pull volume control. Speaker volume starts at zero. The public and handset amplifiers have independent settings. [Cabin transmission](VEHICLE-INTERCOM.md#who-hears-the-loudspeaker) changes the distance cutoff and gain used by both the server and local mixer. Both the source and listener compartments count. A closed armored hull can stop sound in either direction. A carried speaker follows its operator's seat. The listener's private return bypasses the public sound path.
 
 The operator of a carried set and anyone already tuned to that key and frequency normally keep their own mix, including a muted dial. Dropping a radio makes its former operator eligible to listen beside it. Other listeners get the nearest eligible speaker. Reception starts just inside the fade, at 97% of the listed radius, and stops at the full radius. This avoids repeated connections when someone stands near the edge. A small preference for the current speaker reduces switching. Between vehicles, an idle nearer set can win. At the same vehicle, an in-use panel takes priority over an idle panel. A validated start of transmission on the matching channel and key supplies the hint. A press on either dial of the panel's own set cannot supply it. When both nets are active the listener keeps the current choice. Only one speaker can feed a nearby listener at once. The listener's Radio Volume, player controls, native blocks and applicable language effects still apply. The speaker does not add an incoming name or frequency row.
 

@@ -65,9 +65,9 @@ Loss of supply removes the controls, releases a keyed rack and disconnects exter
 
 ### Intercom
 
-All profiles offer six channels per vehicle as a gameplay option. Operators start together and can retune individually. **Driver intercom only** gives the BTR-70 driver internal communication and gives the commander and gunner access to the rack. Selecting **Generic** restores ordinary crew access. Intercom uses the vehicle's own key. Matching channel numbers in nearby vehicles do not join their circuits. This is a wired service, with no aerial, transmitter wattage, terrain path or FM squelch.
+The wired service uses a vehicle-specific key and six optional game channels. It has no RF propagation path. See [vehicle crew communications](VEHICLE-INTERCOM.md) for station controls and their equipment references. The BTR-70 driver’s A-4 uses the crew circuit. Selecting the optional **Driver intercom only** profile also prevents direct access to a separate rack from the driver seat.
 
-Crew stations use a headset. An exterior jack or a rack installed without an intercom uses a handset. An explicitly enabled vehicle loudspeaker uses the panel speaker output. An explicit rack kit can specify a local output. A speaker does not confer transmit access. The existing [server policy and cable checks](VOICE-ROUTING.md#exterior-actions) govern exterior use.
+Crew auto-connect to a fitted intercom or, when there is none, to the rack. Passenger access is manual. The installation determines whether a handset, an outside socket or a public speaker exists. A public speaker conveys no transmit rights. The [server policy and cable checks](VOICE-ROUTING.md#exterior-actions) govern exterior access.
 
 ## Model and sources
 
