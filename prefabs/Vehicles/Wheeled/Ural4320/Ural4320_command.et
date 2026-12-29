@@ -2,6 +2,7 @@ Vehicle {
  ID "5206D4E7C4A16F13"
  components {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
+   SpeakerCabin 1
    Intercom 0
    AdditionalCrewSeats {
     "Passenger_r01" "Passenger_m01"

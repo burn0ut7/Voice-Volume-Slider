@@ -144,6 +144,7 @@ class GRAY_VehicleStation
 	protected int m_iRackAntenna;
 	GRAY_VehicleComms Amplifier;
 	GRAY_VehicleComms Loudspeaker;
+	GRAY_VehicleComms Cabin;
 	bool Automatic;
 	bool Intercom;
 	int IntercomSet;
@@ -218,6 +219,7 @@ class GRAY_VehicleStation
 	void Configure(IEntity owner, notnull GRAY_VehicleComms settings)
 	{
 		SetVehicle(owner);
+		Cabin = settings;
 		Intercom = settings.Intercom;
 		IntercomSet = settings.IntercomSet;
 		CrewBox = settings.CrewBox;

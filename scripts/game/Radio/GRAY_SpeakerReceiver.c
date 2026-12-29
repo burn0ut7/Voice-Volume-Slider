@@ -379,8 +379,9 @@ class GRAY_SpeakerReceiver : ScriptComponent
 
 	//------------------------------------------------------------------------------------------------
 	// Position the sound at the box, never at the antenna or remote talker.
-	static bool Locate(IEntity anchor, IEntity item, int kind, out vector position, SCR_RadioComponent radio = null)
+	static bool Locate(IEntity anchor, IEntity item, int kind, out vector position, SCR_RadioComponent radio = null, out GRAY_VehicleComms cabin = null)
 	{
+		cabin = null;
 		if (!anchor)
 			return false;
 		if (kind != PORTABLE)
@@ -391,7 +392,11 @@ class GRAY_SpeakerReceiver : ScriptComponent
 				station = GRAY_VehicleStation.Connected(anchor, cargo);
 			if (!station || !station.GetOwner())
 				return false;
-			position = station.GetOwner().CoordToParent("0 1.1 0");
+			cabin = station.Cabin;
+			vector local = "0 1.1 0";
+			if (cabin && kind == RACK)
+				local = cabin.SpeakerPosition;
+			position = station.GetOwner().CoordToParent(local);
 			return true;
 		}
 		if (anchor == item)
@@ -470,7 +475,8 @@ class GRAY_SpeakerReceiver : ScriptComponent
 			else
 				item = Resolve(m_Item);
 		}
-		if (!Locate(anchor, item, Kind(), position))
+		GRAY_VehicleComms cabin;
+		if (!Locate(anchor, item, Kind(), position, null, cabin))
 			return false;
 
 		// Turning the head changes the balance. A detached camera must not extend earshot.
@@ -483,7 +489,16 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		else
 			listener.GetWorldTransform(mat);
 		int volume = (m_iProfile >> 8) & 31;
-		Project(position - Ear(listener), mat[0], mat[2], Radius(Kind(), volume), leftGain, rightGain, volume);
+		vector ear = Ear(listener);
+		float transmission = 1;
+		if (cabin)
+			transmission = cabin.SpeakerGain(listener, ear, Kind());
+		if (transmission > 0)
+		{
+			Project(position - ear, mat[0], mat[2], Radius(Kind(), volume) * Math.Sqrt(transmission), leftGain, rightGain, volume);
+			leftGain *= transmission;
+			rightGain *= transmission;
+		}
 		m_iMixFrame = frame;
 		m_MixListener = listener;
 		m_MixAnchor = m_Anchor;

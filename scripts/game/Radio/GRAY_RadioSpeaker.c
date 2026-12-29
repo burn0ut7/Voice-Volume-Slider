@@ -40,6 +40,7 @@ class GRAY_RadioSpeaker
 {
 	BaseTransceiver Dial;
 	GRAY_RackUnit Panel;
+	GRAY_VehicleComms Cabin;
 	int Channel;
 	bool PanelBusy;
 	SCR_PlayerController Carrier;
@@ -122,7 +123,7 @@ class GRAY_RadioSpeaker
 		if (Carrier && (PanelBusy || !Carrier.GRAY_CarriesSpeaker(this, Carrier.GetControlledEntity(), now)))
 			Carrier = null;
 		return AnchorId != RplId.Invalid() && Frequency > 0 && Frequency <= 999999
-			&& GRAY_SpeakerReceiver.Locate(Anchor, Anchor, Kind, Position);
+			&& GRAY_SpeakerReceiver.Locate(Anchor, Anchor, Kind, Position, null, Cabin);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -248,7 +249,21 @@ class GRAY_RadioSpeaker
 				PanelBusy = pc && pc.GRAY_KeysPortable(this, GetGame().GetWorld().GetWorldTime());
 			}
 		}
-		return AnchorId != RplId.Invalid() && ItemId != RplId.Invalid() && GRAY_SpeakerReceiver.Locate(Anchor, item, Kind, Position, m_Gadget);
+		return AnchorId != RplId.Invalid() && ItemId != RplId.Invalid() && GRAY_SpeakerReceiver.Locate(Anchor, item, Kind, Position, m_Gadget, Cabin);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Match the mixer's reduced radius before provisioning a private
+	// listener. A blocked box cannot win over a nearby audible one.
+	float EarDistanceSq(IEntity body, vector ear)
+	{
+		float d2 = vector.DistanceSq(ear, Position);
+		if (!Cabin || d2 >= RadiusSq)
+			return d2;
+		float gain = Cabin.SpeakerGain(body, ear, Kind);
+		if (gain <= 0)
+			return float.MAX;
+		return d2 / gain;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -452,7 +467,7 @@ class GRAY_SpeakerNetwork
 				ear = GRAY_SpeakerReceiver.Ear(body);
 				haveEar = true;
 			}
-			float distanceSq = vector.DistanceSq(ear, source.Position);
+			float distanceSq = source.EarDistanceSq(body, ear);
 			if (distanceSq >= source.RadiusSq)
 				continue;
 			// Avoid retuning between two sets on the same table every tick.
@@ -617,7 +632,7 @@ class GRAY_SpeakerNetwork
 				Invalidate(pick);
 				return;
 			}
-			if (pick.Anchor == body || vector.DistanceSq(GRAY_SpeakerReceiver.Ear(body), pick.Position) >= pick.RadiusSq || !pc.GRAY_MonitorSpeaker(pick, body, now))
+			if (pick.Anchor == body || pick.EarDistanceSq(body, GRAY_SpeakerReceiver.Ear(body)) >= pick.RadiusSq || !pc.GRAY_MonitorSpeaker(pick, body, now))
 				return;
 		}
 		if (starting)
