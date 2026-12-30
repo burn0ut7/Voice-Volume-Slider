@@ -160,6 +160,15 @@ class GRAY_SpeakerDials
 		m_iChecked &= ~(1 << (-pathId - 1));
 	}
 
+	bool CabinSpeaker(GRAY_RadioSpeaker source, IEntity body)
+	{
+		if (!source.Panel || !source.Cabin || !source.Cabin.SpeakerPTT || !source.Panel.HasManpack())
+			return false;
+		if (source.Matches(m_Rack) || source.Matches(m_Aux))
+			return false;
+		return CompartmentAccessComponent.GetVehicleIn(body) == source.Anchor;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	bool Tuned(GRAY_RadioSpeaker source)
 	{

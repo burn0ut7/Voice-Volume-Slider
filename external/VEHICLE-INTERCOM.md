@@ -37,7 +37,9 @@ The LAV-25 uses the original C-2298 cases at the driver, gunner, commander and r
 
 ### Humvee speaker and push-to-talk
 
-Listen at the LS-671 speaker. Nobody plugs in automatically. **T** is normal direct speech. Hold **Caps Lock** within reach to borrow the handset and transmit on the primary rack. Release the key to hang up. Passengers can do this without carrying a radio. A personal receiver tuned to the same net takes listening priority to avoid duplicate audio. Outside, stand at an open, accessible doorway. A manually borrowed handset stays in hand after key-up. A plugged-in headset keeps its usual controls.
+Listen at the LS-671 speaker. Nobody plugs in automatically. **T** is normal direct speech. Hold **Caps Lock** within reach to borrow the handset and transmit on the primary rack. Release the key to hang up. If you grabbed the handset with **F**, Caps Lock keys that same rack and leaves the handset in your hand on release. A plugged-in headset keeps its usual controls. Outside, stand at an open, accessible doorway.
+
+Passengers can use the speaker without carrying a radio. Inside the Humvee the LS-671 stays available even if a personal radio is tuned to the same frequency. The mixer checks for an actual private copy of the call. A connected rack handset or headset provides its own listening path. Return the handset to listen through the speaker again.
 
 Aim at the handset for **Grab rack handset** or **Return handset**. Aim at the radio face for **Lean in to radio**. Doorways only determine reach.
 

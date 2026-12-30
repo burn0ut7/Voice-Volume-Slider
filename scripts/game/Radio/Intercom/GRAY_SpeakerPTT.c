@@ -167,6 +167,7 @@ modded class SCR_VONController
 	protected RplId m_GRAYPressMount;
 	protected float m_fGRAYPressRenew;
 	protected bool m_bGRAYPressLive;
+	protected bool m_bGRAYManualPhone;
 
 	protected bool GRAY_RequestHandset()
 	{
@@ -201,10 +202,11 @@ modded class SCR_VONController
 				return false;
 			car = kit.GetOwner();
 		}
-		if (kit.Holding(body, true) || kit.Holding(body, false))
+		if (kit.Holding(body, false))
 			return false;
+		bool held = kit.Holding(body, true);
 		// A busy handset must not fall through to direct chat or another dial.
-		if (kit.Occupied(true) || !GRAY_HandsetRack.CanTake(body))
+		if (!held && (kit.Occupied(true) || !GRAY_HandsetRack.CanTake(body)))
 			return true;
 		m_GRAYPressMount = GRAY_SpeakerReceiver.DeviceId(car);
 		m_GRAYPressBody = GRAY_SpeakerReceiver.DeviceId(body);
@@ -213,7 +215,11 @@ modded class SCR_VONController
 		m_iGRAYPressSerial++;
 		m_iGRAYPendingPress = m_iGRAYPressSerial;
 		m_fGRAYPressRenew = body.GetWorld().GetWorldTime() + 1250;
-		pc.GRAY_SpeakerPress(m_GRAYPressBody, m_GRAYPressMount, m_iGRAYPendingPress, GRAY_ESpeakerPress.PICKUP);
+		// A manually lifted H-250 uses the same momentary rack entry. Its
+		// physical loan belongs to the F action across successive presses.
+		m_bGRAYManualPhone = held;
+		if (!held)
+			pc.GRAY_SpeakerPress(m_GRAYPressBody, m_GRAYPressMount, m_iGRAYPendingPress, GRAY_ESpeakerPress.PICKUP);
 		return true;
 	}
 
@@ -226,6 +232,11 @@ modded class SCR_VONController
 		if (m_bGRAYPressLive && m_GRAYShortcut && m_sActiveHoldAction == ACTION_CHANNEL)
 			DeactivateVON();
 		m_bGRAYPressLive = false;
+		if (m_bGRAYManualPhone)
+		{
+			m_bGRAYManualPhone = false;
+			return;
+		}
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
 		if (pc)
 			pc.GRAY_SpeakerPress(m_GRAYPressBody, m_GRAYPressMount, press, GRAY_ESpeakerPress.RELEASE);
@@ -259,11 +270,19 @@ modded class SCR_VONController
 		}
 		float now = pc.GetControlledEntity().GetWorld().GetWorldTime();
 		bool granted = pc.GRAY_SpeakerGranted(m_iGRAYPendingPress);
+		if (m_bGRAYManualPhone)
+		{
+			IEntity mount = GRAY_SpeakerReceiver.Resolve(m_GRAYPressMount);
+			GRAY_VehicleComms kit;
+			if (mount)
+				kit = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
+			granted = kit && kit.Holding(pc.GetControlledEntity(), true);
+		}
 		if (m_bGRAYPressLive)
 		{
 			if (!granted || !m_GRAYShortcut || !m_bIsActive)
 				GRAY_ReleaseHandset();
-			else if (now >= m_fGRAYPressRenew)
+			else if (!m_bGRAYManualPhone && now >= m_fGRAYPressRenew)
 			{
 				m_fGRAYPressRenew = now + 1000;
 				pc.GRAY_SpeakerPress(m_GRAYPressBody, m_GRAYPressMount, m_iGRAYPendingPress, GRAY_ESpeakerPress.RENEW);

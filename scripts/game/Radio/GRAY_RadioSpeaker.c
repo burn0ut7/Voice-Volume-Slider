@@ -502,7 +502,10 @@ class GRAY_SpeakerNetwork
 			}
 			if (!prefer && distanceSq >= best)
 				continue;
-			if (dials.Tuned(source) && (!pc || !pc.GRAY_MonitorSpeaker(source, body, now)))
+			// A carried set can share the cabin frequency without receiving
+			// the packet. Keep the LS return ready and deduplicate actual
+			// receptions in the mixer. A connected rack line stays private.
+			if (dials.Tuned(source) && !dials.CabinSpeaker(source, body) && (!pc || !pc.GRAY_MonitorSpeaker(source, body, now)))
 			{
 				excluded = source;
 				continue;
