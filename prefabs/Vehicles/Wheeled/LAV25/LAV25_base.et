@@ -8,6 +8,7 @@ Vehicle {
     "PilotCompartment"
     "TurretCompartment"
     "Commander"
+    "Passenger_l03"
    }
    InitialStorageSlots {
     GRAY_AudioSlot PilotCompartment {
@@ -32,6 +33,12 @@ Vehicle {
      AllowedItemTypes {
       "GRAY_HEADSET"
       "GRAY_HANDSET"
+     }
+    }
+    GRAY_AudioSlot Passenger_l03 {
+     Enabled 0
+     AllowedItemTypes {
+      "GRAY_HEADSET"
      }
     }
    }

@@ -151,10 +151,31 @@ modded class SCR_PlayerController
 	}
 
 
+	// An empty managed socket stays empty until an actual item is installed.
+	protected int GRAY_IntercomFit(SCR_VoNComponent mic)
+	{
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(m_GRAYStation.GetOwner());
+		if (ports && !ports.Shared())
+		{
+			int port = ports.Port(m_GRAYSeat, 0);
+			if (port >= 0)
+				return GRAY_AudioStorage.Style(ports.Get(port));
+		}
+		if (mic.GRAY_Kit)
+			return mic.GRAY_Kit.CarriedFit();
+		return 0;
+	}
+
+	void GRAY_CheckIntercomKit(SCR_VoNComponent mic)
+	{
+		if (Replication.IsServer() && m_GRAYStation && m_GRAYHeadset && mic.GRAY_PluggedInto(m_GRAYHeadset) && !GRAY_IntercomFit(mic))
+			GRAY_MovePlug(mic, null, 0);
+	}
+
 	//! One patch on entry. Ordinary maintenance must never reconnect a removed lead.
 	protected void GRAY_AutoConnect(SCR_VoNComponent mic, bool cargo, bool intercom)
 	{
-		if (!m_bGRAYAutoConnect || !mic || cargo || m_GRAYOutside)
+		if (!m_bGRAYAutoConnect || !mic || m_GRAYOutside)
 			return;
 		BaseRadioComponent target = m_GRAYRack;
 		if (intercom)
@@ -172,22 +193,21 @@ modded class SCR_PlayerController
 				mic.GRAY_SetAudioLead(target, GRAY_AudioStorage.Style(equipment.Get(shared)));
 			return;
 		}
-		if (equipment && !equipment.Shared())
-		{
-			int port = equipment.Port(m_GRAYSeat, 0);
-			if (port >= 0)
-			{
-				int style = GRAY_AudioStorage.Style(equipment.Get(port));
-				if (style)
-				{
-					GRAY_CrewBox.SetJack(GetControlledEntity(), 0);
-					mic.GRAY_SetAudioLead(target, style);
-				}
-				return;
-			}
-		}
 		int fit = mic.GRAY_Headgear();
-		if (!fit)
+		if (intercom)
+		{
+			fit = GRAY_IntercomFit(mic);
+			if (!fit)
+				return;
+			int jack;
+			if (m_GRAYStation.Cabin && m_GRAYStation.Cabin.PhoneAt(m_GRAYSeat))
+				jack = m_GRAYStation.Cabin.FreeJack();
+			if (m_GRAYStation.ModelForSeat(m_GRAYSeat) == GRAY_ECrewModel.C2298)
+				GRAY_CrewBox.SetJack(GetControlledEntity(), jack);
+		}
+		else if (cargo)
+			return;
+		else if (!fit)
 			fit = GRAY_EHeadset.CREW;
 		mic.GRAY_SetAudioLead(target, fit);
 	}

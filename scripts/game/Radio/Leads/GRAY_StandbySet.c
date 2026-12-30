@@ -82,6 +82,9 @@ class GRAY_StandbySet
 		if (!m_Face || !m_Face.Plate)
 			return;
 		GRAY_LavPanel.Jacks(jack, other);
+		GRAY_VehicleComms cabin = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
+		if (cabin && cabin.PhoneAt(Seat) && cabin.FreeJack())
+			Math3D.MatrixCopy(other, jack);
 		m_Item = device;
 		m_View = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, mount.GetWorld()));
 		if (!m_View)

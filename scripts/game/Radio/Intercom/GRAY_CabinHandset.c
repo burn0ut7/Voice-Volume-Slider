@@ -114,6 +114,13 @@ modded class GRAY_VehicleComms
 		BaseCompartmentSlot seat = PhoneSeat();
 		if (!seat)
 			return false;
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(GetOwner());
+		if (ports && !ports.Shared())
+		{
+			int port = ports.Port(seat, 0);
+			if (port >= 0 && ports.Get(port))
+				return false;
+		}
 		IEntity body = seat.GetOccupant();
 		if (!body)
 			return true;

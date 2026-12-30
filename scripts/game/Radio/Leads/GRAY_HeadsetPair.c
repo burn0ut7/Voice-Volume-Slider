@@ -114,6 +114,23 @@ class GRAY_HeadsetPair
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A replicated lead or another station's headset is not personal equipment.
+	int CarriedFit()
+	{
+		if (!m_Inventory || !m_Body)
+			return 0;
+		if (SelectKit(0))
+			return DefaultFit();
+		array<IEntity> kits = {};
+		m_Inventory.FindItemsWithComponents(kits, {GRAY_HeadsetItem}, EStoragePurpose.PURPOSE_ANY);
+		foreach (IEntity kit : kits)
+		{
+			if (kit && m_Inventory.Contains(kit) && GRAY_AudioStorage.Style(kit))
+				return GRAY_AudioStorage.Style(kit);
+		}
+		return 0;
+	}
+
 	int DefaultFit()
 	{
 		IEntity item = SelectKit(0);
@@ -275,6 +292,7 @@ class GRAY_HeadsetPair
 			}
 		}
 
+		m_Controller.GRAY_CheckIntercomKit(m_Mic);
 		int fit = m_Mic.GRAY_Headgear();
 		bool onSet = m_Mic.GRAY_HasPortable();
 		if (m_bKitRequired && !HasKit(m_Kit))

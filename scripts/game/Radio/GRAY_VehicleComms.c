@@ -1047,7 +1047,15 @@ modded class SCR_PlayerController
 			return;
 		GRAY_HandsetRack pickup;
 		int carried = mic.GRAY_Headgear();
-		if (!carried)
+		if (handsFree && !rack)
+		{
+			if (!mic.GRAY_Kit)
+				return;
+			carried = mic.GRAY_Kit.CarriedFit();
+			if (!carried && !(m_GRAYStation == station && m_GRAYExternalIC))
+				return;
+		}
+		else if (!carried)
 			carried = GRAY_EHeadset.FIELD;
 		bool already = m_GRAYStation == station && m_GRAYExternalRack;
 		bool installed = Vehicle.Cast(station.GetOwner()) != null;
@@ -1234,6 +1242,11 @@ modded class SCR_PlayerController
 			m_GRAYSeat = access.GetCompartment();
 			GRAY_AudioStorage equipment = GRAY_AudioStorage.Find(station.GetOwner());
 			m_bGRAYAutoConnect = !cargo && (!station.Cabin || !station.Cabin.SpeakerPTT || (equipment && equipment.Shared() && equipment.KitPort() >= 0));
+			if (cargo && equipment && !equipment.Shared() && station.PassengerIntercom && station.AllowsIntercom())
+			{
+				int port = equipment.Port(m_GRAYSeat, 0);
+				m_bGRAYAutoConnect = port >= 0 && GRAY_AudioStorage.Style(equipment.Get(port)) != 0;
+			}
 		}
 		m_GRAYStation = station;
 		GetGame().GetCallqueue().Remove(GRAY_CheckStation);

@@ -145,6 +145,8 @@ modded class SCR_PlayerController
 				|| (!mic.GRAY_PluggedInto(target) && !endpoint.RackUnit().RackPTT.CanPlug(this)))
 				return;
 		}
+		if (!kit.Shared() && m_GRAYStation.Cabin.PhoneAt(m_GRAYSeat) && alternate != (m_GRAYStation.Cabin.FreeJack() == 1))
+			return;
 		if (!kit.Shared() && remove && alternate != (GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) == 1))
 			return;
 		if (!kit.Transfer(body, port, part, remove))
@@ -264,24 +266,29 @@ modded class SCR_PlayerController
 				return -1;
 		}
 
-		if (terminal && !phone && (action == GRAY_EPlugAction.LEAD || action == GRAY_EPlugAction.INTERCOM))
+		if (phone)
+			return GRAY_MovePhone(body, mic, radio, action);
+
+		int headset;
+		bool otherSocket;
+		bool alt = action == GRAY_EPlugAction.INTERCOM;
+		if (terminal && (alt || action == GRAY_EPlugAction.LEAD))
 		{
 			GRAY_AudioStorage ports = GRAY_AudioStorage.Find(m_GRAYStation.GetOwner());
 			if (ports && ports.Shared() && radio == m_GRAYRack)
 				return -1;
-			if (ports && !ports.Shared() && radio == m_GRAYHeadset)
+			if (!terminal.m_bRack)
 			{
-				int port = ports.Port(m_GRAYSeat, 0);
-				if (port >= 0 && (!ports.Get(port) || (action == GRAY_EPlugAction.INTERCOM) == (GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) == 1)))
+				bool same = alt == (GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) == 1);
+				// A managed port only accepts real inventory transfers. The
+				// legacy gesture may move its installed lead to the other jack.
+				if (ports && !ports.Shared() && ports.Port(m_GRAYSeat, 0) >= 0 && same)
+					return -1;
+				headset = GRAY_IntercomFit(mic);
+				if (!headset && (!same || id != previous))
 					return -1;
 			}
 		}
-
-		if (phone)
-			return GRAY_MovePhone(body, mic, radio, action);
-
-		bool otherSocket;
-		bool alt = action == GRAY_EPlugAction.INTERCOM;
 		if (terminal && !terminal.m_bRack && terminal.Handset() == GRAY_EHandsetPose.HELD && (alt || action == GRAY_EPlugAction.LEAD)
 			&& (!m_GRAYStation || !m_GRAYStation.Cabin || !m_GRAYStation.Cabin.HasPhoneBox() || m_GRAYStation.Cabin.PhoneAt(m_GRAYSeat)))
 		{
@@ -312,13 +319,13 @@ modded class SCR_PlayerController
 				radio = null;
 				fit = 0;
 			}
+			else if (terminal && !terminal.m_bRack)
+				fit = headset;
 			else if (!fit)
 			{
 				fit = GRAY_EHeadset.FIELD;
 				if (mic.GRAY_Kit)
 					fit = mic.GRAY_Kit.DefaultFit();
-				if (terminal && !terminal.m_bRack)
-					fit = GRAY_EHeadset.CREW;
 			}
 		}
 		else if (id != previous)

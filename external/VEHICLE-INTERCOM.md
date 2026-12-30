@@ -2,10 +2,10 @@
 
 ## First ride
 
-1. In a Humvee, use [the cabin speaker](#humvee-speaker-and-push-to-talk). For vehicles with intercom, enter a driver, pilot, gunner or designated crew seat. The LAV uses its installed headsets as described below. Other stations connect your current headset once. If you have no headset it supplies a temporary crew lead. An intercom takes precedence over a direct rack patch.
+1. In a Humvee, use [the cabin speaker](#humvee-speaker-and-push-to-talk). For vehicles with intercom, enter a driver, pilot, gunner or designated crew seat. The LAV uses its installed headsets as described below. Other intercom stations can use a headset you carry. An empty jack never issues a headset. An intercom takes precedence over a direct rack patch.
 2. A passenger starts unplugged. Look at the installed station and click its audio jack to join. Click the plug to disconnect. A manual disconnect sticks until you connect again or take a new seat. A saved personal kit becomes available again when you leave the station.
 3. Hold **T** for local speech. By default the intercom carries it to connected crew as well. Hold **Caps Lock** for the selected transmit line. Use **G** for the existing radio wheel. In FFCS **PTT** mode, T stays local and Caps Lock keys the WORK selection. Grabbing a handset, connecting a lead or turning a control never starts your microphone. These are the default bindings.
-4. Look at the handset to grab it. Look at the box to lean in. On a Humvee, aim at the rack handset through an open doorway. Use **F** to grab or return the handset. The receiver goes in your left hand and your weapon stays equipped at low ready. Raising the weapon, reloading or taking another gadget returns the receiver. Check the brief connection message on pickup. A held handset has its own push-to-talk switch and does not require a headset.
+4. Look at the handset to grab it. Look at the box to lean in. On a Humvee, aim at the rack handset through an open doorway or a clear roof opening. Use **F** to grab or return the handset. The receiver goes in your left hand and your weapon stays equipped at low ready. Raising the weapon, reloading or taking another gadget returns the receiver. Check the brief connection message on pickup. A held handset has its own push-to-talk switch and does not require a headset.
 
 ## Plugging in and taking equipment
 
@@ -13,7 +13,7 @@ From a Humvee seat, aim the radio dot at either RT-1523 audio jack or the LS-671
 
 The rack supports one hooked H-250/U and one headset at the same time. A new Humvee starts with the handset on J2. **Grab** and **Return** operate the receiver while it stays attached. Click the plug itself to put that device in your inventory. Make room first. Another operator’s active device stays connected.
 
-The LAV driver, gunner and commander each have a vehicle-owned Peltor. Boarding connects the installed kit and leaving puts it back at the station. Clicking its plug takes the actual kit with you. That station then stays empty until someone installs a headset. The second jack on the crew box moves the installed lead. The rear telephone remains a shared fixture.
+The LAV driver, gunner and commander each have a vehicle-owned Peltor. Boarding connects the installed kit and leaving puts it back at the station. Clicking its plug takes the actual kit with you. That station then stays empty until someone installs a headset. The second jack on the crew box moves the installed lead. The rear telephone remains a shared fixture. Its spare jack starts empty. Click it with a headset in your inventory to install it. It stays there for the next occupant unless you unplug it. The telephone cannot move onto an occupied jack.
 
 ## Inspect from a seat or lean in
 
