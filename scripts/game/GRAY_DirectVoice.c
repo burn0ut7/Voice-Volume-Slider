@@ -26,6 +26,7 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	protected int m_iPanel;
 	protected bool m_bOverhead;
 	protected bool m_bRoofPort;
+	protected bool m_bOpenExit;
 	protected ref array<BaseCompartmentSlot> m_aSeats;
 	protected ref array<int> m_aDoorIndices;
 	protected ref array<vector> m_aLowDoors;
@@ -192,22 +193,27 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	protected void SurveyPorts()
 	{
 		m_bRoofPort = false;
+		m_bOpenExit = false;
 		if (m_aLowDoors)
 			m_aLowDoors.Clear();
-		if (m_bOverhead || m_iClear >= 4)
+		bool enclosed = !m_bOverhead && m_iClear < 4;
+		if (!enclosed && !m_iDoors)
 			return;
 
 		BaseCompartmentManagerComponent manager = BaseCompartmentManagerComponent.Cast(m_Vehicle.FindComponent(BaseCompartmentManagerComponent));
 		if (!manager)
 			return;
 
-		if (!m_aSeats)
-			m_aSeats = {};
-		m_aSeats.Clear();
-		manager.GetCompartments(m_aSeats);
 		vector up = m_Vehicle.GetTransformAxis(1);
-		m_bRoofPort = OpenRoofPort(up);
-		if (m_iClear > 0 || !m_iDoors || m_Seat.GetManager() != manager)
+		if (enclosed)
+		{
+			if (!m_aSeats)
+				m_aSeats = {};
+			m_aSeats.Clear();
+			manager.GetCompartments(m_aSeats);
+			m_bRoofPort = OpenRoofPort(up);
+		}
+		if (!m_iDoors || m_Seat.GetManager() != manager)
 			return;
 
 		if (!m_aDoorIndices)
@@ -218,6 +224,12 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 		{
 			if (index < 0 || index >= 24 || !(m_iDoors & (1 << index)))
 				continue;
+
+			if (m_iClear > 0 || m_bOverhead)
+			{
+				m_bOpenExit = true;
+				return;
+			}
 
 			CompartmentDoorInfo door = manager.GetDoorInfo(index);
 			if (!door || !door.GetEntryPointInfo())
@@ -332,17 +344,20 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	protected float Indirect(float metres, float radius)
 	{
 		if (m_bRoofPort || m_iPanel == SOFT)
-			return Through(0.30, metres, 3 + radius * 0.15);
+			return Through(0.30, metres, 5 + radius * 0.22);
 
+		// The profile already attenuates speech. Let the filtered voice
+		// carry to about 20 m at Yell, or half that through a closed hull.
+		float effort = Math.Clamp((radius - 40) / 60, 0, 1);
 		if (m_iPanel == ARMOR)
-			return 0;
+			return Through(0.012 + 0.018 * effort, metres, 3 + radius * 0.09) / Math.Max(1, metres / 5);
 
 		// An unidentified surface is weak evidence of soundproofing.
 		float gain = 0.08;
 		if (m_iPanel == GLASS)
-			gain = 0.20 + 0.08 * Math.Clamp((radius - 40) / 60, 0, 1);
+			gain = 0.20 + 0.08 * effort;
 
-		return Through(gain, metres, 3 + radius * 0.10) / Math.Max(1, metres / 2.5);
+		return Through(gain, metres, 5 + radius * 0.20) / Math.Max(1, metres / 3.5);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -353,8 +368,9 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 		// can slip between plates or end inside a large vehicle.
 		if (m_iClear == 0 && !m_bOverhead)
 		{
-			muffled = true;
 			float gain = Indirect(metres, radius);
+			bool viaDoor;
+			bool atDoor;
 			// A solid panel strips the consonants. A real opening bypasses
 			// this layer, but cannot clear a panel crossed at the other end.
 			if (m_aLowDoors && !m_aLowDoors.IsEmpty())
@@ -365,10 +381,18 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 				foreach (vector entry : m_aLowDoors)
 				{
 					float path = vector.Distance(m_vSeatPoint, entry) + vector.Distance(entry, outside);
-					gain = Math.Max(gain, Through(0.18, path, radius * 0.16) / Math.Max(1, path * 0.5));
+					float opening = Through(0.18, path, radius * 0.20) / Math.Max(1, path * 0.5);
+					if (opening <= gain)
+						continue;
+
+					gain = opening;
+					viaDoor = true;
+					atDoor = vector.DistanceSq(entry, outside) <= 4;
 				}
 			}
-			else if (gain > 0 && !m_bRoofPort && m_iPanel != SOFT)
+			if (!atDoor)
+				muffled = true;
+			if (!viaDoor && !m_bRoofPort && m_iPanel != SOFT)
 				throughPanel = true;
 
 			return gain;
@@ -397,9 +421,10 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 				if (m_iClear >= 4 && m_bOverhead)
 					return 1;
 
-				// A line through a pane or doorway is clearer than going
-				// around the corner, but still sounds like a cabin.
-				muffled = true;
+				// Only an open physical exit and a clear head-to-head path
+				// bypass the cabin filter. Never undo the other endpoint.
+				if (!m_bOpenExit)
+					muffled = true;
 				float opening = 0.28 + 0.08 * paths + 0.24 * width;
 				return Through(opening, metres, Math.Max(4, 0.75 * radius));
 			}
@@ -485,8 +510,7 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 			return gain * m_fMotor;
 		}
 
-		// Test the shared listener first. A closed cab can rule out a
-		// whole line of distant vehicles with just one seat survey.
+		// Reuse the listener survey for every source in this mixer pass.
 		if (target)
 			gain *= listener.m_fMotor * listener.Across(m_vHead, metres, radius, now, muffled, throughPanel);
 		if (gain > 0 && source)
