@@ -1,0 +1,207 @@
+SCR_AIWorld EveronRadioAIWorld : "{70CCCF16487C927F}Prefabs/AI/SCR_AIWorld_Eden.et" {
+ components {
+  NavmeshWorldComponent "{5584F30E67F617AD}" {
+   NavmeshSettings NavmeshWorld "{50FC63BEBE3973C5}" {
+    NavmeshFilesConfig BaseNavmeshFilesConfig "{60B8A297F9E52831}" {
+     NavmeshFile "{AD5F99CD7C59D5E0}worlds/GameMaster/Navmeshes/GM_Eden.nmn"
+    }
+   }
+  }
+  NavmeshWorldComponent "{5584F30EEFEE1223}" {
+   NavmeshSettings ChimeraNavmeshWorld "{50FC63BEBE3973C5}" {
+    NavmeshFilesConfig BaseNavmeshFilesConfig "{60B8A297F3B4EE8A}" {
+     NavmeshFile "{C35ECF3276824654}worlds/GameMaster/Navmeshes/GM_Eden_vehicles.nmn"
+    }
+   }
+  }
+ }
+ coords 10319.905 42.539 413.468
+}
+SCR_BaseGameMode GameMode_Plain1 : "{1B76F75A3175E85C}Prefabs/MP/Modes/Plain/GameMode_Plain.et" {
+ components {
+  SCR_RespawnSystemComponent "{56B2B4793051E7C9}" {
+   m_SpawnLogic VVS_RangeSpawnLogic "{5D36888CC966608A}" {
+    m_sForcedFaction "US"
+   }
+  }
+ }
+ coords 10351.581 32.533 361.562
+}
+SCR_FactionManager FactionManager_USxUSSR1 : "{589540B35EBA8CDC}Prefabs/MP/Managers/Factions/FactionManager_USxUSSR.et" {
+ coords 10351.581 32.533 361.562
+}
+RadioManagerEntity : "{B8E09FAB91C4ECCD}Prefabs/Systems/Radio/RadioManager.et" {
+ coords 10351.581 32.533 361.562
+}
+$grp SCR_SpawnPoint : "{5A2220DD0C16958B}Prefabs/MP/Spawning/SpawnPoint_US.et" {
+ SouthRadio {
+  coords 10351.581 32.533 361.562
+ }
+ NorthRadio {
+  coords 5218.536 10.49 12426.713
+ }
+}
+SCR_LoadoutManager : "{97EF4C1A41F63DDB}Prefabs/MP/Managers/Loadouts/LoadoutManager_USxUSSR.et" {
+ coords 10351.581 32.533 361.562
+}GenericEntity Range_Radio_ANPRC68_1 : "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
+ coords 10343.501 33.547 365.562
+}
+GenericEntity Range_Radio_ANPRC68_2 : "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
+ coords 10344.081 33.547 365.562
+}
+GenericEntity Range_Radio_ANPRC68_3 : "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
+ coords 10344.661 33.547 365.562
+}
+GenericEntity Range_Radio_ANPRC77_1 : "{9B6B61BB3FE3DFB0}Prefabs/Items/Equipment/Radios/Radio_ANPRC77.et" {
+ coords 10346.501 33.703 365.562
+}
+GenericEntity Range_Radio_ANPRC77_2 : "{9B6B61BB3FE3DFB0}Prefabs/Items/Equipment/Radios/Radio_ANPRC77.et" {
+ coords 10347.081 33.703 365.562
+}
+GenericEntity Range_Radio_ANPRC77_3 : "{9B6B61BB3FE3DFB0}Prefabs/Items/Equipment/Radios/Radio_ANPRC77.et" {
+ coords 10347.661 33.703 365.562
+}
+GenericEntity Range_Radio_RF10_1 : "{73EFD7591F4134D3}Prefabs/Items/Equipment/Radios/Radio_RF10/Radio_RF10.et" {
+ coords 10349.501 33.872 365.562
+}
+GenericEntity Range_Radio_RF10_2 : "{73EFD7591F4134D3}Prefabs/Items/Equipment/Radios/Radio_RF10/Radio_RF10.et" {
+ coords 10350.081 33.872 365.562
+}
+GenericEntity Range_Radio_RF10_3 : "{73EFD7591F4134D3}Prefabs/Items/Equipment/Radios/Radio_RF10/Radio_RF10.et" {
+ coords 10350.661 33.872 365.562
+}
+GenericEntity Range_Radio_MPU5_1 : "{4E67C06DECB08175}prefabs/Items/Equipment/Radios/Radio_MPU5.et" {
+ coords 10352.501 34.049 365.562
+}
+GenericEntity Range_Radio_MPU5_2 : "{4E67C06DECB08175}prefabs/Items/Equipment/Radios/Radio_MPU5.et" {
+ coords 10353.081 34.049 365.562
+}
+GenericEntity Range_Radio_MPU5_3 : "{4E67C06DECB08175}prefabs/Items/Equipment/Radios/Radio_MPU5.et" {
+ coords 10353.661 34.049 365.562
+}
+GenericEntity Range_Phone_MilkyWay_1 : "{77AF74A760CC6FC6}prefabs/Items/Equipment/Phones/Phone_MilkyWay.et" {
+ coords 10355.501 34.258 365.562
+}
+GenericEntity Range_Phone_MilkyWay_2 : "{77AF74A760CC6FC6}prefabs/Items/Equipment/Phones/Phone_MilkyWay.et" {
+ coords 10356.081 34.258 365.562
+}
+GenericEntity Range_Phone_MilkyWay_3 : "{77AF74A760CC6FC6}prefabs/Items/Equipment/Phones/Phone_MilkyWay.et" {
+ coords 10356.661 34.258 365.562
+}
+GenericEntity Range_Phone_V60_1 : "{C0D6F60A12B70010}prefabs/Items/Equipment/Phones/Phone_V60.et" {
+ coords 10358.501 34.466 365.562
+}
+GenericEntity Range_Phone_V60_2 : "{C0D6F60A12B70010}prefabs/Items/Equipment/Phones/Phone_V60.et" {
+ coords 10359.081 34.466 365.562
+}
+GenericEntity Range_Phone_V60_3 : "{C0D6F60A12B70010}prefabs/Items/Equipment/Phones/Phone_V60.et" {
+ coords 10359.661 34.466 365.562
+}
+GenericEntity Range_Mast_1 : "{B4F2701CBBE49C48}Prefabs/Props/Military/Antennas/Antenna_RC292_01.et" {
+ coords 10342.581 32.462 365.562
+}
+Vehicle Range_Humvee_1 : "{4A71F755A4513227}Prefabs/Vehicles/Wheeled/M998/M1025.et" {
+ coords 10359.581 33.724 359.562
+}
+GenericEntity Range_CellSite_1 : "{D785F3BA902E35B1}Prefabs/Services/CellSite.et" {
+ coords 10351.581 32.533 361.562
+}
+GenericEntity Range_Radio_ANPRC68_4 : "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
+ coords 5210.456 11.524 12430.713
+}
+GenericEntity Range_Radio_ANPRC68_5 : "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
+ coords 5211.036 11.524 12430.713
+}
+GenericEntity Range_Radio_ANPRC68_6 : "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
+ coords 5211.616 11.524 12430.713
+}
+GenericEntity Range_Radio_ANPRC77_4 : "{9B6B61BB3FE3DFB0}Prefabs/Items/Equipment/Radios/Radio_ANPRC77.et" {
+ coords 5213.456 11.465 12430.713
+}
+GenericEntity Range_Radio_ANPRC77_5 : "{9B6B61BB3FE3DFB0}Prefabs/Items/Equipment/Radios/Radio_ANPRC77.et" {
+ coords 5214.036 11.465 12430.713
+}
+GenericEntity Range_Radio_ANPRC77_6 : "{9B6B61BB3FE3DFB0}Prefabs/Items/Equipment/Radios/Radio_ANPRC77.et" {
+ coords 5214.616 11.465 12430.713
+}
+GenericEntity Range_Radio_RF10_4 : "{73EFD7591F4134D3}Prefabs/Items/Equipment/Radios/Radio_RF10/Radio_RF10.et" {
+ coords 5216.456 11.310 12430.713
+}
+GenericEntity Range_Radio_RF10_5 : "{73EFD7591F4134D3}Prefabs/Items/Equipment/Radios/Radio_RF10/Radio_RF10.et" {
+ coords 5217.036 11.310 12430.713
+}
+GenericEntity Range_Radio_RF10_6 : "{73EFD7591F4134D3}Prefabs/Items/Equipment/Radios/Radio_RF10/Radio_RF10.et" {
+ coords 5217.616 11.310 12430.713
+}
+GenericEntity Range_Radio_MPU5_4 : "{4E67C06DECB08175}prefabs/Items/Equipment/Radios/Radio_MPU5.et" {
+ coords 5219.456 11.108 12430.713
+}
+GenericEntity Range_Radio_MPU5_5 : "{4E67C06DECB08175}prefabs/Items/Equipment/Radios/Radio_MPU5.et" {
+ coords 5220.036 11.108 12430.713
+}
+GenericEntity Range_Radio_MPU5_6 : "{4E67C06DECB08175}prefabs/Items/Equipment/Radios/Radio_MPU5.et" {
+ coords 5220.616 11.108 12430.713
+}
+GenericEntity Range_Phone_MilkyWay_4 : "{77AF74A760CC6FC6}prefabs/Items/Equipment/Phones/Phone_MilkyWay.et" {
+ coords 5222.456 10.855 12430.713
+}
+GenericEntity Range_Phone_MilkyWay_5 : "{77AF74A760CC6FC6}prefabs/Items/Equipment/Phones/Phone_MilkyWay.et" {
+ coords 5223.036 10.855 12430.713
+}
+GenericEntity Range_Phone_MilkyWay_6 : "{77AF74A760CC6FC6}prefabs/Items/Equipment/Phones/Phone_MilkyWay.et" {
+ coords 5223.616 10.855 12430.713
+}
+GenericEntity Range_Phone_V60_4 : "{C0D6F60A12B70010}prefabs/Items/Equipment/Phones/Phone_V60.et" {
+ coords 5225.456 10.486 12430.713
+}
+GenericEntity Range_Phone_V60_5 : "{C0D6F60A12B70010}prefabs/Items/Equipment/Phones/Phone_V60.et" {
+ coords 5226.036 10.486 12430.713
+}
+GenericEntity Range_Phone_V60_6 : "{C0D6F60A12B70010}prefabs/Items/Equipment/Phones/Phone_V60.et" {
+ coords 5226.616 10.486 12430.713
+}
+GenericEntity Range_Mast_2 : "{B4F2701CBBE49C48}Prefabs/Props/Military/Antennas/Antenna_RC292_01.et" {
+ coords 5209.536 10.515 12430.713
+}
+Vehicle Range_Humvee_2 : "{4A71F755A4513227}Prefabs/Vehicles/Wheeled/M998/M1025.et" {
+ coords 5226.536 9.436 12424.713
+}
+GenericEntity Range_CellSite_2 : "{D785F3BA902E35B1}Prefabs/Services/CellSite.et" {
+ coords 5218.536 10.490 12426.713
+}
+GenericEntity FieldTable_1 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 10344.081 32.532 365.562
+}
+GenericEntity FieldTable_2 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 10347.081 32.688 365.562
+}
+GenericEntity FieldTable_3 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 10350.081 32.857 365.562
+}
+GenericEntity FieldTable_4 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 10353.081 33.034 365.562
+}
+GenericEntity FieldTable_5 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 10356.081 33.243 365.562
+}
+GenericEntity FieldTable_6 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 10359.081 33.451 365.562
+}
+GenericEntity FieldTable_7 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 5211.036 10.509 12430.713
+}
+GenericEntity FieldTable_8 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 5214.036 10.450 12430.713
+}
+GenericEntity FieldTable_9 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 5217.036 10.295 12430.713
+}
+GenericEntity FieldTable_10 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 5220.036 10.093 12430.713
+}
+GenericEntity FieldTable_11 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 5223.036 9.840 12430.713
+}
+GenericEntity FieldTable_12 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 5226.036 9.471 12430.713
+}

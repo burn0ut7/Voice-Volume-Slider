@@ -2,37 +2,39 @@
 
 **Controlled playtest only.** Start with three humans on the same build. A and B transmit in turn. C listens independently and writes down what arrived. Rotate roles and swap hardware before scoring a failure. Stop immediately on unauthorized audio, stuck transmission, repeatable loss of a normal call or recurring hitches.
 
-## Which build is which?
+## New features to test on dev
 
-GitHub returned no Releases and no remote tags on 30 December 2026. The [public-source comparison](https://github.com/burn0ut7/Voice-Volume-Slider/tree/a38168b) is the tip of main, not a verified Workshop release. Its addon ends in 7914. [Dev](https://github.com/burn0ut7/Voice-Volume-Slider/tree/d388f2d) is 49 commits ahead of that main. The [feature branch](https://github.com/burn0ut7/Voice-Volume-Slider/tree/bc43bf7) plus local 1821b46 and saved changes is the integration base. Compared with dev, that local tip has 253 unique commits and dev has two. The spectator isolation patch has an equivalent commit on the feature line and the archive exclusions match. A blind merge from dev would not identify the newest build.
+Compare against [dev before consolidation](https://github.com/burn0ut7/Voice-Volume-Slider/tree/d388f2d). The full [run sheet](Playtest.csv) also covers regression tests for older voice, accessibility and spectator features.
 
-| Layer | Player-facing scope | First review |
+| World | Feature | Test |
 |---|---|---|
-| Public main | Original voice level control and HUD, per-transceiver ear routing, original VoN adjustments | Preserve bindings, default levels, transitions and ear direction. |
-| Dev beyond main | Direct speech steps, tuning and ear controls, feedback sounds and indicators, player list volume, personal gain and masters, language rules, spectator integration, host feature switches | Old and fresh profiles, server overrides, mute and accessibility. |
-| Dev beyond main | Vehicle crew voice, rack access, exterior radio actions, wired intercom, voice-keyed motor and combat ambience | Compare seat, exterior and bystander paths. Check quiet gaps with PTT held. |
-| Feature equipment | PRC-68, PRC-77, R-148, R-107M and RF-10 hardware profiles. Carried, dropped, deployed and fitted endpoints. Power, height, orientation, antenna selection and RC-292 feeds | Compare the same two operators across radio families. Network keys still matter. |
-| Feature acoustics | Terrain, ridges, buildings, foliage, water, weather, hulls, reflection and motion. Hardware sound, FM capture, squelch, digital paths, interference, shared transmit ownership, half duplex and speaker playback | Separate packet delivery from intelligibility, first word, competing calls and cutoff. |
-| Feature controls | FR50, PRC-343, PRC-148, PRC-152, MPU5. Interactive controls, inspect poses, tuning, presets, removable antennas, GPS accessory and switch pack | Exercise the physical controls against the receiving player's result. |
-| Crew equipment | CT3 and H161, portable sockets, RT-1523 desk handset, physical cords and breakaway, AM-1780, crew boxes, LS-671, hull phones, shared racks and external controls | Check permissions, cable motion, handover, handset return, panel volume, private ear and public output separately. |
-| Field computer | Milky Way, touch input, rotation, keyboard, ATAK map, sharing, messaging and connected radio controls | Check a second device, stale state, disconnect and rejoin. |
-| Saved work in progress | MPU5 forwarding and talk groups, V60 calls, SIMs, dispatch rooms, listening posts, coverage sites, mesh and service reports, revised pickup motion | Verify group isolation, relay loss, wrong-number handling and return from a call. |
-| Direct voice branch e0951f1 | Direct acoustics through hulls and closed doors or panels | Same distance, same player, open versus closed. Check the first word and avoid double attenuation. |
-| ASIP branch c6b4007 | RT-1523F removable set, carrier, AS-3683 and AS-4266, moving switches, shared panel, handset trim, rack power and fitted vehicles | Try simultaneous operators, take the set out and put it back, check volume and squelch. |
-| Field branch 9cf8bcb | Paired retransmission, antenna ownership and placement checks, receiver gates, terrain versus hardware gain, audience diagnostics | Tune both directions and disconnect one leg. Confirm no loop or lingering return. |
-| Diagnostics | Signal and path displays, receiver detail, server and client frame windows, mesh and service counters | Run a clean pass with diagnostics closed, then repeat the same traffic with the relevant display active. |
+| MP Test | Direct voice obstruction | Speak at the same distance with vehicle doors open and closed. Check recovery after exit. |
+| MP Test | Stock radio hardware | Compare PRC-68, PRC-77, R-148, R-107M and RF-10 power and antenna options on matched pairs. |
+| MP Test | FR50 and PRC-343 | Change channels and volume. Remove and reseat the 343 switch pack during a call. |
+| MP Test | PRC-148 and PRC-152 | Program presets, swap antennas and try the 152 GPS. Confirm actual reception at the other set. |
+| MP Test | RT-1523F and ASIP racks | Test removable sets, panel controls, whisper, squelch, power loss and control handoff. |
+| MP Test | Headsets, handsets and cables | Connect CT3 and H161. Change grip angle, turn with the PRC-148, wrap a cord around a post and pull to breakaway. |
+| MP Test | Crew panels and loudspeakers | Compare crew, passenger and exterior access. Check independent rack and intercom levels, LS-671 and bystander audio. |
+| MP Test | Interference and duplex | Key two transmitters on one net, reverse order and try adjacent channels. Check capture and recovery. |
+| MP Test | RC-292 and field retransmission | Test 46 to 58 MHz and reverse. Break one link. Isolate the other site first. |
+| MP Test | Milky Way and ATAK | Rotate the device, type, share a marker and verify it on another device. |
+| MP Test | V60 phone services | Call another SIM, join dispatch 200 and listen on 210. Verify the post stays receive-only. |
+| Both | MPU5 mesh | Match network settings, separate talk groups and switch a ridge relay off and on. |
+| Everon | Terrain and antenna effects | Repeat a call on a crest, reverse slope, shoreline and inside a vehicle. Compare handheld, mast and rack. |
+| Everon | Mobile coverage | Drive out of coverage and return. Check reacquisition, first words and call cleanup. |
+| Both | Diagnostics and load | Compare delivered speech, path readouts, frame spikes and host reports in the same time window. |
 
 ## What stays separate
 
-* The range mounts Reforger, VoiceVolumeSliderDev (647C19ACB69E7915) and SliderReleaseRange. Never mount the public Slider or two Dev copies together. Extract [SliderReleaseRange.zip](SliderReleaseRange.zip) into the addons directory beside Voice-Volume-Slider. The two projects must be siblings. Verify the resolved root before testing.
+* Both worlds ship in VoiceVolumeSliderDev (647C19ACB69E7915) on dev. Load only Reforger and this addon. Disable the retired SliderReleaseRange project and the public Slider build.
 * GraySliderIntegration and SliderPeerChecks supply earlier distance, routing and microphone tests. SliderPerfChecks, SliderPropagationLab, RadioAcousticsLab and RadioSpeakerChecks retain performance and signal evidence. GrayLeadLab, GrayFR50Integration and MilkyWayChecks retain specialist fixtures. Keep these out of the shipping mod.
 * GCVoice27Checks, GCWire27Checks and GC-VoiceRoute-Checks belong to a second, integrated run. Current GC Lobby integrates Dev directly. Leave the legacy GC-Lobby-Voice-Slider bridge disabled. The standalone range does not exercise actual spectator eligibility.
 * FR50, MPU5, PRC148, PRC152, PRC343, RT1523 and S23 review folders are reference and production workspaces. PRC126 has art assets but no playable item in this build. Preserve it. Treat the RF33 field/merge, ASIP QA and services workspaces as comparison material until differences are reconciled. Do not publish their duplicate projects.
-* The stage snapshots the local feature files and the committed tips of the three named branches. It keeps the more recent feature U-229 plug model. Verify both connector fits. ASIP authoring exports are preserved under external/ArtSource/RT1523/ASIP. Runtime models retain the integrated versions.
+* Dev combines the handheld, ASIP, direct voice and retransmission work. It keeps the newer U-229 plug model. Verify both connector fits. ASIP authoring exports are preserved under external/ArtSource/RT1523/ASIP. Runtime models retain the integrated versions.
 
 ## Run the ranges
 
-Open **SliderReleaseRange/addon.gproj** in Workbench with its sibling **Voice-Volume-Slider** from dev. The server and all clients need identical versions. For a server scenario choose **Missions/SliderLocal.conf** or **Missions/SliderEveron.conf** from the test addon, or open the matching world directly in Workbench. Start with a fresh run after changing equipment policy. Both scenarios use US auto-spawn and the stock Plain mode. Restart to reset issued and damaged equipment. Do not load development probes alongside this kit.
+Open [Voice Volume Slider Dev](../../addon.gproj) in Workbench. The server and all clients need identical versions. For a server scenario choose **Missions/SliderLocal.conf** or **Missions/SliderEveron.conf** from Slider Dev. For solo Play open [MP Test Range](../../worlds/SliderLocal.ent) or [Everon Radio Trial](../../worlds/SliderEveron.ent). Start with a fresh run after changing equipment policy. Both scenarios use US auto-spawn and the stock Plain mode. Restart to reset issued and damaged equipment. Do not load development probes alongside this kit.
 
 ### MP Test Range
 
@@ -66,7 +68,7 @@ Use **Playtest.csv** as a blank run sheet. Duplicate rows for each direction and
 
 A script pass certifies compilation only. Older controlled tests in the technical notes inform the cases but do not score this combined build. Prioritize ordinary two-way speech, mute, access rejection and overlapping distant returns. Then test shared racks while retransmission, a listening post and mesh are active. Finally repeat with representative player load, a low-frame-rate client, loss and late joins. Compare first-word loss and dropped work alongside cost.
 
-**Cleanup boundary.** Keep the test addon, evidence, worktrees, source artwork, external notes and generated resource databases out of the public package. Preserve shipped notices, content metadata and gameplay resources. Do not rename addon IDs or replace the Workshop build until its exact published revision, migration and rollback are confirmed. Compare the built manifest against a known working install. Preserve the previous server policy and matched client/server package.
+**Cleanup boundary.** Keep both playtest worlds, their mission headers and the Everon spawn logic together in Slider Dev. Keep evidence, worktrees, source artwork and external notes out of the public package. Preserve shipped notices, content metadata and gameplay resources. Do not rename addon IDs or replace the Workshop build until its exact published revision, migration and rollback are confirmed. Compare the built manifest against a known working install. Preserve the previous server policy and matched client/server package.
 
 
 ## Candidate verification • 30 December 2026
