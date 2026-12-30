@@ -9,7 +9,7 @@
 
 ## Plugging in and taking equipment
 
-From a Humvee seat, aim the radio dot at either RT-1523 audio jack or the LS-671 J2 socket. Click an empty jack to fit the one compatible device you carry. If you carry several types, move the dot over the black and white list and click one. Right-click or click outside to cancel. Duplicate items of the same type share one row. An empty inventory leaves the socket empty.
+From a Humvee seat, aim the radio dot at either RT-1523 audio jack or the LS-671 J2 socket. Click an empty jack to fit the one compatible device you carry. If you carry several types, the list stays at the clicked jack. Aim the dot at a row or scroll up or down, then left-click to fit the highlighted device. Right-click or click outside to cancel. Duplicate items of the same type share one row. An empty inventory leaves the socket empty.
 
 The rack supports one hooked H-250/U and one headset at the same time. A new Humvee starts with the handset on J2. **Grab** and **Return** operate the receiver while it stays attached. While leaned in, aim at the handset and press **F** to grab or return it. Aim away and press **F** to lean back. Click the plug or turn it counterclockwise with right-click or wheel down to put the H-250 in inventory. Make room first. You can remove and reconnect it from outside through an accessible opening. Another operator’s active device stays connected.
 

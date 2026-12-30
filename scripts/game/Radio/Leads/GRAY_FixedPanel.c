@@ -539,12 +539,12 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		}
 		if (m_Choices)
 		{
-			InputManager input = GetGame().GetInputManager();
-			input.ActivateAction("GRAY_PanelMouseX");
-			input.ActivateAction("GRAY_PanelMouseY");
-			vector motion = Vector(input.GetActionValue("GRAY_PanelMouseX"), input.GetActionValue("GRAY_PanelMouseY"), 0);
+			// Open menus bypass Aim, so refresh the camera even off the jack.
+			m_Projection.Begin(GetGame().GetWorkspace(), m_Jack.Owner, m_fWidth, m_fHeight, dt, vector.Zero);
+			m_Cursor = Vector(m_fWidth / 2, m_fHeight / 2, 0);
 			ReadPointer(am);
-			Process(buttons, motion * m_fScale, 0, dt);
+			Process(buttons, vector.Zero, m_fWheel, dt);
+			m_fWheel = 0;
 			Draw(true);
 			return true;
 		}

@@ -47,6 +47,8 @@ class GRAY_RadioPanel
 
 	void ShowChoices(GRAY_PanelChoices menu)
 	{
+		if (!menu.Anchor(m_Focus, m_Projection, m_Cursor))
+			return;
 		m_Choices = menu;
 		m_bSnapped = false;
 		menu.Place(m_Cursor, m_fWidth, m_fHeight, m_fScale, TextWidget.Cast(m_Root.FindAnyWidget("ChoiceMeasure")));
@@ -225,12 +227,15 @@ class GRAY_RadioPanel
 
 		if (m_Choices)
 		{
-			actions.SetActionValue("FreelookRight", 0);
-			actions.SetActionValue("FreelookLeft", 0);
-			actions.SetActionValue("FreelookDown", 0);
-			actions.SetActionValue("FreelookUp", 0);
-			actions.SetActionValue("CharacterTurnRight", 0);
-			actions.SetActionValue("CharacterTurnUp", 0);
+			float scroll = actions.GetActionValue("MouseWheel");
+			if (!scroll)
+				scroll = input.GetActionValue("MouseWheel");
+			if (scroll)
+			{
+				m_fWheel = scroll;
+				actions.SetActionValue("MouseWheel", 0);
+				actions.SetActionValue("CharacterSpeedAnalog", 0);
+			}
 			return;
 		}
 		if (actions.GetActionTriggered("MouseMiddle") || input.GetActionTriggered("MouseMiddle") || input.GetActionValue("GRAY_PanelFace") >= 0.5)
@@ -836,7 +841,7 @@ class GRAY_RadioPanel
 		Point(motion);
 		if (m_Choices)
 		{
-			if (!m_Choices.Update(m_Cursor, pressed))
+			if (!m_Choices.Project(m_Projection) || !m_Choices.Update(m_Cursor, pressed, wheel))
 				m_Choices = null;
 			return;
 		}
@@ -1092,7 +1097,7 @@ class GRAY_RadioPanel
 			|| input.GetActionValue("FreelookGamepadLeft") > 0.2 || input.GetActionValue("FreelookGamepadRight") > 0.2))
 			m_bSnapped = false;
 		vector cursorDelta;
-		if (m_bPrivatePointer || m_Choices)
+		if (m_bPrivatePointer)
 		{
 			if (pad)
 			{
