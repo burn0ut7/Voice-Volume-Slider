@@ -58,6 +58,17 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 		return GRAY_AudioStorage.Cast(vehicle.FindComponent(GRAY_AudioStorage));
 	}
 
+	IEntity Installed(int port)
+	{
+		IEntity stored = Get(port);
+		if (stored || Shared())
+			return stored;
+		GRAY_VehicleComms cabin = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
+		if (cabin)
+			return cabin.WornSet(port);
+		return null;
+	}
+
 	bool Shared()
 	{
 		return !Stations || Stations.IsEmpty();
@@ -161,6 +172,9 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 	{
 		if (!item || slotID < 0 || slotID >= GetSlotsCount() || Get(slotID))
 			return false;
+		IEntity installed = Installed(slotID);
+		if (installed && installed != item)
+			return false;
 		if (Phone(item))
 			return Shared() && PhonePort() < 0;
 		return Style(item) && (!Shared() || KitPort() < 0);
@@ -168,6 +182,8 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 
 	void Choices(IEntity body, int port, out notnull array<IEntity> items)
 	{
+		if (port < 0 || port >= GetSlotsCount() || Installed(port))
+			return;
 		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(body.FindComponent(InventoryStorageManagerComponent));
 		if (!inventory)
 			return;

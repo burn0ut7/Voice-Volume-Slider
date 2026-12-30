@@ -10,6 +10,28 @@ modded class GRAY_VehicleComms
 	[RplProp(onRplName: "CrewPhoneChanged")]
 	protected RplId m_CrewBorrower = RplId.Invalid();
 
+	// While worn the physical item lives in the character loadout. Keep the
+	// jack associated with that exact item until it is unplugged or returned.
+	[RplProp()]
+	protected ref array<RplId> m_WornSets = {};
+
+	IEntity WornSet(int port)
+	{
+		if (!m_WornSets.IsIndexValid(port) || m_WornSets[port] == RplId.Invalid())
+			return null;
+		return GRAY_SpeakerReceiver.Resolve(m_WornSets[port]);
+	}
+
+	void SetWorn(int port, RplId device)
+	{
+		if (!Replication.IsServer() || port < 0)
+			return;
+		while (m_WornSets.Count() <= port)
+			m_WornSets.Insert(RplId.Invalid());
+		m_WornSets[port] = device;
+		Replication.BumpMe();
+	}
+
 	protected ref GRAY_ParkedHandset m_Parked;
 	protected bool m_bRackCradle;
 
@@ -118,7 +140,7 @@ modded class GRAY_VehicleComms
 		if (ports && !ports.Shared())
 		{
 			int port = ports.Port(seat, 0);
-			if (port >= 0 && ports.Get(port))
+			if (port >= 0 && ports.Installed(port))
 				return false;
 		}
 		IEntity body = seat.GetOccupant();

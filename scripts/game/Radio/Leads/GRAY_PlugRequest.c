@@ -168,7 +168,17 @@ modded class SCR_PlayerController
 			return;
 		if (!kit.Shared() && remove && alternate != (GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) == 1))
 			return;
-		if (!kit.Transfer(body, port, part, remove))
+		bool changed;
+		if (kit.Shared() || (remove && kit.Get(port) == part))
+			changed = kit.Transfer(body, port, part, remove);
+		else if (!remove)
+			changed = GRAY_WearSet(kit, port, part, false);
+		else if (part == m_GRAYStationSet && kit.Installed(port) == part && body == m_GRAYKitWearer)
+		{
+			GRAY_ReleaseSet(true);
+			changed = true;
+		}
+		if (!changed)
 		{
 			GRAY_PlugFailed(user);
 			return;

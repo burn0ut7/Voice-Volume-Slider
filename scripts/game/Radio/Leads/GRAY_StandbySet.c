@@ -65,7 +65,7 @@ class GRAY_StandbySet
 
 	void Refresh(IEntity mount, IEntity device)
 	{
-		if (Seat.GetOccupant() || !device)
+		if (!device)
 		{
 			if (m_View)
 				Clear();

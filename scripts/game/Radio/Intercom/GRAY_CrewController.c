@@ -152,6 +152,96 @@ modded class SCR_PlayerController
 
 
 	// An empty managed socket stays empty until an actual item is installed.
+	protected IEntity m_GRAYStationSet;
+	protected IEntity m_GRAYPersonalSet;
+	protected IEntity m_GRAYKitWearer;
+
+	protected LoadoutSlotInfo GRAY_Ears(IEntity body)
+	{
+		if (!body)
+			return null;
+		SCR_CharacterInventoryStorageComponent suit = SCR_CharacterInventoryStorageComponent.Cast(body.FindComponent(SCR_CharacterInventoryStorageComponent));
+		if (!suit)
+			return null;
+		return suit.GetSlotFromArea(GRAY_HeadsetArea);
+	}
+
+	protected bool GRAY_Stow(InventoryStorageManagerComponent inventory, IEntity item)
+	{
+		BaseInventoryStorageComponent bag = inventory.FindStorageForItem(item, EStoragePurpose.PURPOSE_DEPOSIT);
+		return bag && inventory.TryMoveItemToStorage(item, bag);
+	}
+
+	protected bool GRAY_WearSet(GRAY_AudioStorage ports, int port, IEntity item, bool boarding)
+	{
+		IEntity body = GetControlledEntity();
+		LoadoutSlotInfo ears = GRAY_Ears(body);
+		if (!ears || !GRAY_AudioStorage.Style(item) || m_GRAYStationSet || !m_GRAYStation.Cabin)
+			return false;
+		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(body.FindComponent(InventoryStorageManagerComponent));
+		RplId id = GRAY_SpeakerReceiver.DeviceId(item);
+		if (!inventory || id == RplId.Invalid() || m_GRAYStation.Cabin.WornSet(port))
+			return false;
+		if (boarding)
+		{
+			if (ports.Get(port) != item)
+				return false;
+		}
+		else if (!inventory.Contains(item) || !ports.CanStoreItem(item, port))
+			return false;
+
+		IEntity previous = ears.GetAttachedEntity();
+		if (previous != item)
+		{
+			if (previous && !GRAY_Stow(inventory, previous))
+				return false;
+			if (!inventory.TryMoveItemToStorage(item, ears.GetStorage(), ears.GetID()))
+			{
+				if (previous)
+					inventory.TryMoveItemToStorage(previous, ears.GetStorage(), ears.GetID());
+				return false;
+			}
+			m_GRAYPersonalSet = previous;
+		}
+		m_GRAYKitWearer = body;
+		m_GRAYStationSet = item;
+		m_GRAYStation.Cabin.SetWorn(port, id);
+		return true;
+	}
+
+	protected void GRAY_ReleaseSet(bool unplug)
+	{
+		IEntity body = m_GRAYKitWearer;
+		IEntity item = m_GRAYStationSet;
+		IEntity previous = m_GRAYPersonalSet;
+		m_GRAYKitWearer = null;
+		m_GRAYStationSet = null;
+		m_GRAYPersonalSet = null;
+		if (!body)
+			return;
+		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(body.FindComponent(InventoryStorageManagerComponent));
+		GRAY_AudioStorage ports;
+		if (m_GRAYStation)
+			ports = GRAY_AudioStorage.Find(m_GRAYStation.GetOwner());
+		if (ports && m_GRAYStation.Cabin)
+		{
+			int port = ports.Port(m_GRAYSeat, 0);
+			if (port >= 0 && m_GRAYStation.Cabin.WornSet(port) == item)
+			{
+				if (!unplug && inventory && item && inventory.Contains(item))
+					inventory.TryMoveItemToStorage(item, ports, port);
+				m_GRAYStation.Cabin.SetWorn(port, RplId.Invalid());
+			}
+		}
+		LoadoutSlotInfo ears = GRAY_Ears(body);
+		if (!ears || !inventory)
+			return;
+		if (unplug && item && ears.GetAttachedEntity() == item)
+			GRAY_Stow(inventory, item);
+		if (previous && inventory.Contains(previous) && !ears.GetAttachedEntity())
+			inventory.TryMoveItemToStorage(previous, ears.GetStorage(), ears.GetID());
+	}
+
 	protected int GRAY_IntercomFit(SCR_VoNComponent mic)
 	{
 		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(m_GRAYStation.GetOwner());
@@ -159,7 +249,12 @@ modded class SCR_PlayerController
 		{
 			int port = ports.Port(m_GRAYSeat, 0);
 			if (port >= 0)
-				return GRAY_AudioStorage.Style(ports.Get(port));
+			{
+				LoadoutSlotInfo ears = GRAY_Ears(GetControlledEntity());
+				if (!ears || !m_GRAYStationSet || ears.GetAttachedEntity() != m_GRAYStationSet)
+					return 0;
+				return GRAY_AudioStorage.Style(m_GRAYStationSet);
+			}
 		}
 		if (mic.GRAY_Kit)
 			return mic.GRAY_Kit.CarriedFit();
@@ -168,7 +263,12 @@ modded class SCR_PlayerController
 
 	void GRAY_CheckIntercomKit(SCR_VoNComponent mic)
 	{
-		if (Replication.IsServer() && m_GRAYStation && m_GRAYHeadset && mic.GRAY_PluggedInto(m_GRAYHeadset) && !GRAY_IntercomFit(mic))
+		if (!Replication.IsServer() || !m_GRAYStation)
+			return;
+		// Moving the set out of the ear slot ends the connection too.
+		if (m_GRAYKitWearer && !GRAY_IntercomFit(mic))
+			GRAY_ReleaseSet(false);
+		if (m_GRAYHeadset && mic.GRAY_PluggedInto(m_GRAYHeadset) && !GRAY_IntercomFit(mic))
 			GRAY_MovePlug(mic, null, 0);
 	}
 

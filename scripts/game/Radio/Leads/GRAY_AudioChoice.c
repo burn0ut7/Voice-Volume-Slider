@@ -20,7 +20,7 @@ class GRAY_AudioChoice : GRAY_PanelChoices
 	override bool Valid()
 	{
 		return m_User && m_Kit && m_Seat && Seat(m_User) == m_Seat && m_User == SCR_PlayerController.GetLocalControlledEntity()
-			&& !m_Kit.Get(m_Port) && GRAY_RadioSpeaker.Alive(m_User);
+			&& !m_Kit.Installed(m_Port) && GRAY_RadioSpeaker.Alive(m_User);
 	}
 
 	override void Choose(int index)
@@ -48,7 +48,7 @@ class GRAY_AudioChoice : GRAY_PanelChoices
 		if (m_Kit.Shared() && jack.SocketIndex >= 0 && jack.SocketIndex < m_Kit.GetSlotsCount())
 		{
 			m_Port = jack.SocketIndex;
-			IEntity receiver = m_Kit.Get(m_Port);
+			IEntity receiver = m_Kit.Installed(m_Port);
 			if (GRAY_AudioStorage.Phone(receiver))
 			{
 				if (m_Kit.CanHandlePhone(m_User))
@@ -82,7 +82,7 @@ class GRAY_AudioChoice : GRAY_PanelChoices
 		if (m_Port < 0 || m_Port >= m_Kit.GetSlotsCount())
 			return false;
 		m_Alternate = jack.Action == GRAY_EPlugAction.INTERCOM;
-		IEntity fitted = m_Kit.Get(m_Port);
+		IEntity fitted = m_Kit.Installed(m_Port);
 		// Clicking the other C-2298 socket moves the same installed lead.
 		if (fitted && !m_Kit.Shared() && m_Alternate != (GRAY_CrewBox.Read(m_User, GRAY_ECrewControl.JACK) == 1))
 			return false;

@@ -93,7 +93,11 @@ class GRAY_WornHeadset
 		m_Cups = personal;
 		if (!personal && head != -1)
 		{
-			// A station supplies a tethered set. Never transfer it into personal inventory.
+			// A fitted crew station uses the replicated loadout, even if
+			// its item arrives a frame later than the audio connection.
+			GRAY_AudioStorage ports = GRAY_AudioStorage.Find(CompartmentAccessComponent.GetVehicleIn(body));
+			if (ports && !ports.Shared() && ports.Port(GRAY_AudioChoice.Seat(body), 0) >= 0)
+				return true;
 			m_Cups = GRAY_LeadOutlet.Part(body, model, head);
 			m_bBorrowed = true;
 		}

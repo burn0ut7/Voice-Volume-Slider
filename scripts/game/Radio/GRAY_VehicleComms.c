@@ -1240,15 +1240,17 @@ modded class SCR_PlayerController
 		{
 			GRAY_LeaveStation(body);
 			m_GRAYSeat = access.GetCompartment();
+			m_GRAYStation = station;
 			GRAY_AudioStorage equipment = GRAY_AudioStorage.Find(station.GetOwner());
 			m_bGRAYAutoConnect = !cargo && (!station.Cabin || !station.Cabin.SpeakerPTT || (equipment && equipment.Shared() && equipment.KitPort() >= 0));
-			if (cargo && equipment && !equipment.Shared() && station.PassengerIntercom && station.AllowsIntercom())
+			if (equipment && !equipment.Shared() && (!cargo || station.PassengerIntercom) && station.AllowsIntercom())
 			{
 				int port = equipment.Port(m_GRAYSeat, 0);
-				m_bGRAYAutoConnect = port >= 0 && GRAY_AudioStorage.Style(equipment.Get(port)) != 0;
+				// Wearing the installed set is independent of intercom power.
+				SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
+				m_bGRAYAutoConnect = port >= 0 && wearer.GRAY_WearSet(equipment, port, equipment.Get(port), true);
 			}
 		}
-		m_GRAYStation = station;
 		GetGame().GetCallqueue().Remove(GRAY_CheckStation);
 		GetGame().GetCallqueue().CallLater(GRAY_CheckStation, 250, true);
 		GRAY_CheckStation();
@@ -1443,6 +1445,7 @@ modded class SCR_PlayerController
 			}
 		}
 		SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
+		wearer.GRAY_ReleaseSet(false);
 		wearer.GRAY_ReturnPhone();
 		if (m_GRAYStation && m_GRAYHeadset)
 			m_GRAYStation.DropPriority(GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0)));
