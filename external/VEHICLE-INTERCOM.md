@@ -19,7 +19,7 @@ On foot with a clear view of the standard Humvee shelf, aim directly at **FREQ**
 
 Use **Lean in to intercom** at your fitted crew box in the LAV. The LAV commander can also select **Lean in to master control**. Use **F** again to return. Leaning in never connects a voice circuit or starts transmission.
 
-The LAV-25 uses the original C-2298 cases at the driver, gunner, commander and rear-left passenger positions. The driver, gunner and commander each see their own moving face. Only the commander sees the working master panel. Other players still see connected plugs and leads on those cases.
+The LAV-25 uses the original C-2298 cases at the driver, gunner, commander and rear-left passenger positions. Nearby observers see the occupied stations’ moving controls. The commander operates the AM-1780 on its physical panel.
 
 **Using the rear box from the next seat.** Look at the C-2298 beside the extinguisher. Aim at the face for **Lean in to intercom** or at the receiver for **Grab intercom handset**. The passenger at the box and nearby passengers can work it with the door shut. The centre dot stays visible over the panel. The selector hub, pointer and volume knob take priority under the dot. Click or scroll to turn them directly. The rear selector and volume stay with the box even when its seat is empty. A borrowed handset follows those settings without moving your own headset plug or resetting your own controls.
 
@@ -49,7 +49,26 @@ During a plug move, the handset falls silent until the new contacts meet. Local 
 
 **Changing radios quickly.** Double-tap **Caps Lock** to cycle through transmit-capable radio dials, including personal sets. The cycle skips intercom. To change the handset's circuit, use the plug and selector shown above.
 
-**Changing frequency.** In the same wheel, point at the rack dial and type a frequency such as **46.2**, then press **Enter**. Everyone sharing that set hears the retune. On the intercom row, **Q** and **E** cycle the internal crew channels. Leave the crew on the same channel to hear one another. Turning MONITOR or WORK chooses a path and leaves the tuned frequencies alone.
+### Operating equipment from G
+
+Point to a row to adjust it. Confirm a vehicle row to choose the transmit path. Hovering or typing a frequency alone leaves that choice alone. On the LAV, choosing Rack A selects A, Rack B selects C, and Intercom selects INT ONLY. The B position is spare. A held phone on J803 moves to J802 for radio work if the jack is free. The phone is silent while the plug moves. A deliberate intercom dial change in the same menu takes precedence over the automatic intercom setting. Master power and transmit permissions still apply.
+
+| Highlighted equipment | Scroll | Q / E | Ctrl + Q / E |
+| --- | --- | --- | --- |
+| C-2298 | ALL, A, INT ONLY, B, C | Same selector | — |
+| FFCS | MONITOR | WORK | — |
+| R-124 A-1 or A-2 | WORK | WORK | — |
+| PRC-148 | Position in group | Position in group | Group, keeping the position if enabled |
+| PRC-152 | Live frequency | Known network | Preset in the current selector mode |
+| RT-1523 ASIP | 25 kHz step | Memory | Memory |
+| Fixed channel plan | Channel | Channel | Channel |
+| Standard tunable radio or rack | Frequency | Known network | — |
+
+For a frequency dial, type **35** and press **Enter** to tune 35 MHz if supported. The rack is shared. A temporary PRC-152 tune leaves its memory intact. The PRC-148 recalls programmed assignments and skips disabled positions. Its G row shows group and position above the channel name. Program memories at the radio.
+
+**Ctrl + scroll** on a fitted intercom volume knob changes the physical level. A borrowed phone follows its own box. The menu shows **V10** at the normal level. A radio showing **SPK** adjusts the speaker. With the wheel centered the existing personal listening trim stays available. A plain jack has no selector.
+
+For developers, `GRAY_WheelControls` binds each entry to its transceiver. Provide a channel plan, preset implementation or ASIP console on the device. Declare station detents on `GRAY_CrewBox` and use the live station model for the hint, readout and selector. `GRAY_WheelStation` resolves committed vehicle choices on the server. Keep crew carrier IDs out of tuning and use the existing physical equipment state for observers.
 
 ## Who hears a transmission?
 
@@ -84,7 +103,7 @@ If you keep holding T when the crew circuit loses power or access, the same pres
 | M151A2 and military UAZ-469 | Rack only | One dial. M151A2 has a cabin handset. |
 | M923A1 and Ural-4320 command variants | Rack only | Two independent sets. M923A1 has a cabin handset. The native command relay is separate. |
 
-Ordinary cargo seats can opt in to the services their vehicle has. This broad access, additional passenger outlets, the six selectable wired channels and the dual-set command truck arrangements are gameplay choices. A driver using the R-124 A-4 only hears the crew circuit through that unit. Where direct rack access is allowed, using the rack jack is a separate connection.
+Ordinary cargo seats can opt in to the services their vehicle has. This broad access, additional passenger outlets, the configured internal crew circuit and the dual-set command truck arrangements are gameplay choices. A driver using the R-124 A-4 only hears the crew circuit through that unit. Where direct rack access is allowed, using the rack jack is a separate connection.
 
 Civilian vehicles, motorcycles and ordinary cargo or service trucks keep their stock equipment. For example, the stock UAZ-452 base already defines an intercom transceiver. This addon leaves that transceiver alone. The optional NVA ambulance profile can add a rack. The Ural repair vehicle's support relay also stays independent.
 

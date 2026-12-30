@@ -26,7 +26,6 @@ class GRAY_CabinPort
 	protected GRAY_VehicleComms m_PhoneHome;
 	protected bool m_bPhoneElsewhere;
 	protected bool m_bLocal;
-	protected bool m_bSocketsOnly;
 	protected bool m_bNoOutlet;
 	protected bool m_bRemote;
 	protected GRAY_VehicleComms m_Shelf;
@@ -132,21 +131,8 @@ class GRAY_CabinPort
 		{
 			GRAY_LavPanel.Jacks(m_aFace, m_aOther);
 			Math3D.MatrixCopy(m_aFace, m_aPhone);
-			if (!m_bLocal && m_Seat.GetCompartmentName() != GRAY_LavPanel.REAR)
-			{
-				// The stock case is visible to observers. Keep just the moving
-				// socket frame for both plugs, without a face or control panel.
-				IEntity parent = m_Seat.GetOwner();
-				m_Equipment = GetGame().SpawnEntity(GenericEntity, parent.GetWorld());
-				if (!m_Equipment)
-					return false;
-				parent.AddChild(m_Equipment, m_Node, EAddChildFlags.AUTO_TRANSFORM);
-				if (m_Equipment.GetParent() != parent)
-					return false;
-				m_Equipment.SetLocalTransform(m_aLocation);
-				m_bSocketsOnly = true;
-				return true;
-			}
+			// The same rotating face is driven by replicated crew settings
+			// on nearby observers. Only the owner gets input in FixedPanel.
 			m_LavFace = GRAY_LavPanel.Fit(m_Seat, m_Node, m_aLocation);
 			if (!m_LavFace)
 				return false;
@@ -259,7 +245,7 @@ class GRAY_CabinPort
 		else if (!FitRack(intercom))
 			return false;
 
-		if (!m_bNoOutlet && !m_bSocketsOnly && (m_bLocal || m_iModel))
+		if (!m_bNoOutlet && (m_bLocal || m_iModel))
 		{
 			BaseRadioComponent radio = BaseRadioComponent.Cast(terminal.GetOwner().FindComponent(BaseRadioComponent));
 			if (!radio)

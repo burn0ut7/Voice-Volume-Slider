@@ -258,7 +258,13 @@ modded class SCR_PlayerController
 		if (!Replication.IsServer() || !body || !actor.IsValid() || !vehicle.IsValid() || actor != GRAY_SpeakerReceiver.DeviceId(body)
 			|| (step != 1 && step != -1) || (control != GRAY_ECrewControl.MONITOR && control != GRAY_ECrewControl.VOLUME) || !GRAY_AdmitCrewKnob())
 			return;
-		IEntity car = GRAY_SpeakerReceiver.Resolve(vehicle);
+		GRAY_AdjustRear(GRAY_SpeakerReceiver.Resolve(vehicle), body, control, step);
+	}
+
+	// The wheel may request an absolute work line. Both paths require
+	// reach to this same box and publish through its current occupant.
+	protected void GRAY_AdjustRear(IEntity car, IEntity body, int control, int step, int position = -1)
+	{
 		if (!car || !car.FindComponent(GRAY_VehicleComms) || !GRAY_LavPanel.Controls(car, body))
 			return;
 		BaseCompartmentSlot seat = GRAY_LavPanel.RearSeat(car);
@@ -276,7 +282,9 @@ modded class SCR_PlayerController
 		int settings = station.Settings(seat);
 		if (panel)
 			settings = panel.CrewSettings();
-		int value = GRAY_CrewBox.Value(settings, control) + step;
+		int value = position;
+		if (position < 0)
+			value = GRAY_CrewBox.Value(settings, control) + step;
 		if (value < 0 || value > GRAY_CrewBox.LastDetent(GRAY_ECrewModel.C2298, control))
 			return;
 		settings = GRAY_CrewBox.Set(settings, control, value);

@@ -81,6 +81,8 @@ modded class SCR_VoNComponent
 
 class GRAY_VehicleChannel : SCR_VONEntryRadio
 {
+	protected int m_iStationShown = -1;
+	protected int m_iModelShown = -1;
 	protected int m_iPanelShown = -1;
 	protected int m_iRouteShown = -1;
 	protected int m_iTuningShown;
@@ -135,42 +137,45 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 			return;
 		}
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
+		int settings = -1;
+		int model = -1;
+		if (endpoint && !endpoint.m_bRack)
+			model = GRAY_Controls().Station(settings);
 		if (endpoint && (m_bPowerShown != powered || khz != m_iTuningShown || m_iRouteShown != RouteState(endpoint)
-			|| m_iPanelShown != endpoint.SpeakerLevel(m_RadioTransceiver)))
+			|| m_iStationShown != settings || m_iModelShown != model || m_iPanelShown != endpoint.SpeakerLevel(m_RadioTransceiver)))
 			Update();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void AdjustEntry(int modifier)
 	{
-		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
-		if (endpoint && !endpoint.m_bRack)
-			AdjustEntryModif(modifier);
-		else
-			super.AdjustEntry(modifier);
+		GRAY_WheelControls controls = GRAY_Controls();
+		if (controls && controls.Intercom())
+		{
+			if (modifier && IsUsable())
+				controls.TurnStation(modifier, false);
+			return;
+		}
+		super.AdjustEntry(modifier);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void AdjustEntryModif(int modifier)
 	{
-		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
-		if (!endpoint || endpoint.m_bRack)
+		GRAY_WheelControls controls = GRAY_Controls();
+		if (!controls)
+			return;
+		if (controls.Intercom())
 		{
-			if (endpoint && m_RadioTransceiver.GetFrequencyResolution() == 1)
-				modifier *= 100;
-			super.AdjustEntryModif(modifier);
+			// The crew carrier identifies the wire. It is never a tunable dial.
+			m_iFrequency = m_RadioTransceiver.GetFrequency();
+			if (modifier && IsUsable())
+				controls.TurnStation(modifier, true);
 			return;
 		}
-		if (!modifier || !IsUsable() || !endpoint.Allowed(GetGame().GetPlayerController().GetControlledEntity()))
-			return;
-		int index = m_iFrequency - GRAY_VehicleEndpoint.BASE;
-		if (!GRAY_VehicleEndpoint.IsChannel(m_iFrequency))
-			index = m_RadioTransceiver.GetFrequency() - GRAY_VehicleEndpoint.BASE;
-		int count = GRAY_VehicleEndpoint.CHANNELS;
-		index = (index + (modifier % count) + count) % count;
-		m_iFrequency = GRAY_VehicleEndpoint.BASE + index;
-		m_sText = GRAY_VehicleEndpoint.ChannelName(m_iFrequency);
-		m_RadioTransceiver.SetFrequency(m_iFrequency);
+		if (!controls.ASIP && m_RadioTransceiver.GetFrequencyResolution() == 1)
+			modifier *= 100;
+		super.AdjustEntryModif(modifier);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -215,8 +220,14 @@ class GRAY_VehicleChannel : SCR_VONEntryRadio
 			}
 			else
 			{
-				SetChannelText("Intercom" + route);
-				SetFrequencyTextOverwrite(GRAY_VehicleEndpoint.ChannelName(m_iFrequency));
+				GRAY_WheelControls controls = GRAY_Controls();
+				m_iModelShown = controls.Station(m_iStationShown);
+				m_iPanelShown = endpoint.SpeakerLevel(m_RadioTransceiver);
+				string caption = "Intercom" + route;
+				if (GRAY_CrewBox.LastDetent(m_iModelShown, GRAY_ECrewControl.VOLUME) >= 0)
+					caption += "  V" + GRAY_CrewBox.Value(m_iStationShown, GRAY_ECrewControl.VOLUME).ToString();
+				SetChannelText(caption);
+				SetFrequencyTextOverwrite(controls.StationLabel(m_iModelShown, m_iStationShown));
 			}
 		}
 		super.Update();
@@ -283,10 +294,8 @@ modded class SCR_VONController
 		if (m_GRAYMenuIC == ic && m_GRAYMenuRack == rack && m_GRAYMenuAux == aux && m_GRAYMenuChannels == count)
 		{
 			if (count)
-			{
 				GRAY_FollowCrew(mic, listener);
-				GRAY_RefreshControls();
-			}
+			GRAY_RefreshControls();
 			return;
 		}
 
@@ -327,10 +336,16 @@ modded class SCR_VONController
 	//------------------------------------------------------------------------------------------------
 	//! Lifting the H-250 temporarily selects the physical rack. Do not undo a
 	//! deliberate wheel selection, or restore an entry after its radio is gone.
+	protected bool GRAY_Restorable(SCR_VONEntry item)
+	{
+		SCR_VONEntryRadio radio = SCR_VONEntryRadio.Cast(item);
+		return radio && radio.GetTransceiver() && radio.GetTransceiver().GetRadio() && m_aEntries.Contains(item) && item.IsUsable();
+	}
+
 	protected void GRAY_EndBorrow()
 	{
-		if (m_GRAYPhoneEntry && m_GRAYPhoneEntry == GetActiveEntry() && !m_bIsActive
-			&& m_GRAYBeforePhone && m_aEntries.Contains(m_GRAYBeforePhone) && m_GRAYBeforePhone.IsUsable())
+		if (m_GRAYPhoneEntry == GetActiveEntry() && !m_bIsActive
+			&& GRAY_Restorable(m_GRAYPhoneEntry) && GRAY_Restorable(m_GRAYBeforePhone))
 			SetEntryActive(m_GRAYBeforePhone, true);
 		m_GRAYPhoneEntry = null;
 		m_GRAYBeforePhone = null;
@@ -343,8 +358,8 @@ modded class SCR_VONController
 	//------------------------------------------------------------------------------------------------
 	protected void GRAY_EndWork()
 	{
-		if (m_GRAYWorkEntry && m_GRAYWorkEntry == GetActiveEntry() && !m_bIsActive
-			&& m_GRAYBeforeWork && m_aEntries.Contains(m_GRAYBeforeWork) && m_GRAYBeforeWork.IsUsable())
+		if (m_GRAYWorkEntry == GetActiveEntry() && !m_bIsActive
+			&& GRAY_Restorable(m_GRAYWorkEntry) && GRAY_Restorable(m_GRAYBeforeWork))
 			SetEntryActive(m_GRAYBeforeWork, true);
 		m_GRAYWorkEntry = null;
 		m_GRAYBeforeWork = null;
@@ -445,8 +460,8 @@ modded class SCR_VONController
 		int line = GRAY_PHONE_RACK;
 		if (onBox)
 		{
-			if ((m_iGRAYPhonePending < 0 || m_iGRAYPhonePending == GRAY_PHONE_RACK) && (m_iGRAYPhoneLine < 0 || m_iGRAYPhoneLine == GRAY_PHONE_RACK))
-				m_iGRAYModel = GRAY_CrewBox.Model(listener);
+			// The phone can belong to a different seat than the wearer.
+			m_iGRAYModel = m_GRAYMenuBox.HandsetModel(listener);
 			int settings = m_GRAYMenuBox.HandsetSettings(listener);
 			work = GRAY_CrewBox.HandsetLine(m_iGRAYModel, settings);
 			line = work;
@@ -610,6 +625,12 @@ modded class SCR_VONController
 			GRAY_VehicleChannel row = GRAY_VehicleChannel.Cast(item);
 			if (row)
 				row.RefreshControls(true);
+			else
+			{
+				SCR_VONEntryRadio carried = SCR_VONEntryRadio.Cast(item);
+				if (carried)
+					carried.GRAY_RefreshDial();
+			}
 		}
 	}
 
@@ -630,9 +651,25 @@ modded class SCR_VONMenu
 {
 	protected bool m_GRAYBuildingVehicleMenu;
 
+	// Hover, tuning, opening the menu and automatic PTT following are
+	// deliberately separate from committing a new transmit destination.
+	override protected void OnEntryPerformed(SCR_SelectionMenu menu, SCR_SelectionMenuEntry entry)
+	{
+		GRAY_VehicleChannel channel = GRAY_VehicleChannel.Cast(entry);
+		if (channel && channel != m_GRAYTurnedBox && !m_bIsDisabled && channel.IsUsable()
+			&& menu == m_RadialMenu && channel == m_SelectedEntry && m_VONController)
+		{
+			SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+			if (pc)
+				pc.GRAY_ChooseLine(channel.GetTransceiver());
+		}
+		super.OnEntryPerformed(menu, entry);
+	}
+
 	override protected void OnInputOpenMenu(SCR_RadialMenuController controller, bool hasControl)
 	{
 		m_GRAYBuildingVehicleMenu = false;
+		m_GRAYTurnedBox = null;
 		super.OnInputOpenMenu(controller, hasControl);
 		m_GRAYBuildingVehicleMenu = false;
 	}

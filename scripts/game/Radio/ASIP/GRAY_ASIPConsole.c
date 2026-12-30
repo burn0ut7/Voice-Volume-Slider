@@ -563,7 +563,7 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void RpcAsk_GRAYASIP(RplId id, int key, int step)
 	{
-		if (!Replication.IsServer() || key < 0 || key > GRAY_EASIPKey.LS_VOLUME || step < -1 || step > 1)
+		if (!Replication.IsServer() || key < 0 || (key > GRAY_EASIPKey.LS_VOLUME && key != GRAY_EASIPKey.LEVEL) || step < -1 || step > 1)
 			return;
 		// Allow a burst of twelve key edges and up to 24 presses per second.
 		float now = GRAY_ASIPMachine.Now();
@@ -576,7 +576,8 @@ modded class SCR_PlayerController
 		GRAY_ASIPConsole console = GRAY_ASIPConsole.Find(node.GetEntity());
 		if (!console || !console.Command(this, key, step))
 			return;
-		if (!step && key >= 1 && key <= 9 && console.Machine() && console.Machine().Page() == GRAY_EASIPPage.VOL && console.Level() == key)
-			ASIPLevel(id, key);
+		if (console.Machine() && console.Machine().Page() == GRAY_EASIPPage.VOL
+			&& ((key == GRAY_EASIPKey.LEVEL && step) || (!step && key >= 1 && key <= 9 && console.Level() == key)))
+			ASIPLevel(id, console.Level());
 	}
 }

@@ -899,8 +899,15 @@ class Gray_VoiceSlider : ScriptComponent
 			return;
 		bool highlighted;
 		BaseTransceiver target = AdjustmentTarget(highlighted);
-		if (target)
-			AdjustFrequency(target, delta, highlighted);
+		if (!target)
+			return;
+		if (highlighted)
+		{
+			GRAY_WheelControls controls = new GRAY_WheelControls(target);
+			if (controls.Volume(delta))
+				return;
+		}
+		AdjustFrequency(target, delta, highlighted);
 	}
 
 	protected BaseTransceiver AdjustmentTarget(out bool highlighted = false)
@@ -1080,7 +1087,7 @@ class Gray_VoiceSlider : ScriptComponent
 			label = plan.DialMHz(frequency) + " MHz";
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_AdjustedRadio);
 		if (endpoint && !endpoint.m_bRack)
-			label = "Intercom " + GRAY_VehicleEndpoint.ChannelName(frequency);
+			label = "Intercom";
 		else if (endpoint && endpoint.SpeakerLevel(m_AdjustedRadio) >= 0)
 			label = "R" + (endpoint.Slot() + 1).ToString() + " " + label;
 		if (display)

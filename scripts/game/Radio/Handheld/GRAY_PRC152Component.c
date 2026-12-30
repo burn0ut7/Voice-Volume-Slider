@@ -194,11 +194,43 @@ class GRAY_PRC152Component : GRAY_PresetRadioComponent
 		LoadPreset(index);
 	}
 
+	override bool CanRecall()
+	{
+		int position = FunctionPosition();
+		return !CipherPosition() && (position == FRONT || (position >= 1 && position <= 5));
+	}
+
+	override string WheelPosition()
+	{
+		return "CH " + (Selected() + 1).ToString(2);
+	}
+
+	override bool Grouped()
+	{
+		return false;
+	}
+
+	override void Recall(int step, bool group)
+	{
+		if (group || !Replication.IsServer() || (step != -1 && step != 1) || !CanRecall())
+			return;
+		int position = FunctionPosition();
+		if (position != FRONT)
+		{
+			// Never step into OFF, SCAN or ZEROIZE from the menu.
+			if (position + step >= 1 && position + step <= 5)
+				ChangeFunction(step);
+			return;
+		}
+		m_iFront = (m_iFront + step + COUNT) % COUNT;
+		LoadPreset(m_iFront);
+		Replication.BumpMe();
+	}
+
 	protected void LoadPreset(int index)
 	{
 		m_iSlot = index;
-		Dial().SetFrequency(Frequency(index));
-		RefreshHardware(Power(index));
+		TuneMemory();
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -135,6 +135,15 @@ modded class GRAY_VehicleEndpoint
 	//------------------------------------------------------------------------------------------------
 	//! A handset borrowed from the next seat follows that box. The
 	//! borrower's own jack, monitor and volume remain on their endpoint.
+	int HandsetModel(IEntity body)
+	{
+		bool cargo;
+		GRAY_VehicleStation station = GRAY_VehicleStation.Connected(body, cargo);
+		if (station && station.Cabin && station.Cabin.HasPhoneBox())
+			return GRAY_ECrewModel.C2298;
+		return GRAY_CrewBox.Model(body);
+	}
+
 	int HandsetSettings(IEntity body)
 	{
 		bool cargo;

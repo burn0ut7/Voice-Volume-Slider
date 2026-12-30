@@ -42,7 +42,8 @@ enum GRAY_EASIPKey
 	LIFT,
 	LS_POWER,
 	LS_VOLUME,
-	HANDSET_PTT
+	HANDSET_PTT,
+	LEVEL
 }
 
 enum GRAY_EASIPPage
@@ -728,7 +729,7 @@ class GRAY_ASIPSet
 	// The wheel and faceplate both act on the same switch and the same VFO.
 	bool Press(int key, int step, float now)
 	{
-		if (key < 0 || (key > GRAY_EASIPKey.POWER && key != GRAY_EASIPKey.LS_POWER) || step < -1 || step > 1)
+		if (key < 0 || (key > GRAY_EASIPKey.POWER && key != GRAY_EASIPKey.LS_POWER && key != GRAY_EASIPKey.LEVEL) || step < -1 || step > 1)
 			return false;
 		Expire(now);
 		if (key == GRAY_EASIPKey.BEND)
@@ -772,6 +773,15 @@ class GRAY_ASIPSet
 		// remain accessible after timeout so the operator can recover.
 		else if (m_iRole == EXTERNAL_CONTROL && key != GRAY_EASIPKey.RCU && !(key == GRAY_EASIPKey.CHG && m_iPage == GRAY_EASIPPage.RCU))
 			Status();
+		else if (key == GRAY_EASIPKey.LEVEL && step)
+		{
+			// Zero selects WHSP, which changes mic sensitivity. Leave that
+			// deliberate choice to the actual keypad.
+			if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME) || (step < 0 && !m_iLevel))
+				return false;
+			m_iLevel = Math.ClampInt(m_iLevel + step, 1, 9);
+			m_iPage = GRAY_EASIPPage.VOL;
+		}
 		else if (key == GRAY_EASIPKey.CHANNEL && step)
 		{
 			m_iChannel = (m_iChannel + step + MEMORIES) % MEMORIES;

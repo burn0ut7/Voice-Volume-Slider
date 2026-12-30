@@ -459,6 +459,47 @@ class GRAY_PresetRadioComponent : GRAY_HandheldRadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool CanRecall()
+	{
+		return true;
+	}
+
+	string WheelPosition()
+	{
+		return GroupName(m_iSlot / POSITIONS) + " " + (m_iSlot % POSITIONS + 1).ToString(2);
+	}
+
+	bool Grouped()
+	{
+		return true;
+	}
+
+	void Recall(int step, bool group)
+	{
+		if (!Replication.IsServer() || (step != 1 && step != -1) || !CanRecall())
+			return;
+		int bank = m_iSlot / POSITIONS;
+		int position = m_iSlot % POSITIONS;
+		if (group)
+		{
+			int banks = MemoryCount() / POSITIONS;
+			bank = (bank + step + banks) % banks;
+		}
+		else
+			position += step;
+		m_iSlot = Available(bank, position, step);
+		TuneMemory();
+		Replication.BumpMe();
+	}
+
+	protected void TuneMemory()
+	{
+		int channel = Channel();
+		Dial().SetFrequency(Frequency(channel));
+		RefreshHardware(Power(channel));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override bool ApplyCommand(SCR_PlayerController pc, int command, int index, int value, string label)
 	{
 		if (command < GRAY_EPanelCommand.PRESET)
@@ -545,11 +586,7 @@ class GRAY_PresetRadioComponent : GRAY_HandheldRadioComponent
 		}
 
 		if (tune)
-		{
-			int channel = Channel();
-			Dial().SetFrequency(Frequency(channel));
-			RefreshHardware(Power(channel));
-		}
+			TuneMemory();
 		Replication.BumpMe();
 		return true;
 	}

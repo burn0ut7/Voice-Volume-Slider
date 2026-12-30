@@ -111,7 +111,7 @@ class GRAY_MPU5Component : GRAY_ChannelRadioComponent
 	protected int m_iWidth = 1;
 	[RplProp()]
 	protected int m_iOutput = 2;
-	[RplProp()]
+	[RplProp(onRplName: "VolumeChanged")]
 	protected int m_iLevel = 4;
 	[RplProp()]
 	protected string m_sNode = "MPU5";
@@ -443,6 +443,29 @@ class GRAY_MPU5Component : GRAY_ChannelRadioComponent
 	{
 		if (!Replication.IsServer() || !HeldBy(pc) || command != DIAL_STEP || index || !label.IsEmpty() || !value || value < -4 || value > 4)
 			return false;
+		return ChangeVolume(value);
+	}
+
+	override bool SharedVolume()
+	{
+		return true;
+	}
+
+	override void StepVolume(int step)
+	{
+		if (Replication.IsServer() && Powered() && (step == 1 || (step == -1 && Volume() > 1)))
+			ChangeVolume(step);
+	}
+
+	protected void VolumeChanged()
+	{
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (pc && pc.GRAY_CanTune(Dial()) && pc.GRAY_CanTune(Other()))
+			SyncVolume();
+	}
+
+	protected bool ChangeVolume(int value)
+	{
 		int level = Math.ClampInt(Volume() + value, 0, GRAY_MPU5Plan.MAX_VOLUME);
 		if (level == Volume())
 			return true;
@@ -452,6 +475,8 @@ class GRAY_MPU5Component : GRAY_ChannelRadioComponent
 			m_BaseRadioComp.SetPower(level > 0);
 		m_iRevision++;
 		Replication.BumpMe();
+		if (level && GetGame().GetPlayerController())
+			VolumeChanged();
 		return true;
 	}
 

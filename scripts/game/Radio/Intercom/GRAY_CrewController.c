@@ -21,7 +21,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected GRAY_VehicleEndpoint GRAY_CurrentBox(IEntity body, int control, int value)
+	protected GRAY_VehicleEndpoint GRAY_CurrentBox(IEntity body, int control, int value, bool movingPhone = false)
 	{
 		if (!Replication.IsServer() || !m_GRAYStation || !m_GRAYHeadset || !m_GRAYSeat || m_GRAYOutside || !body
 			|| GetControlledEntity() != body || m_GRAYSeat.GetOccupant() != body || !m_GRAYStation.AllowsIntercom()
@@ -38,8 +38,14 @@ modded class SCR_PlayerController
 			if (!m_GRAYStation.Amplifier || !m_GRAYStation.IsCommander(m_GRAYSeat) || !GRAY_CrewBox.ValidSwitch(control, value))
 				return null;
 		}
-		else if (!GRAY_CrewBox.Valid(m_GRAYStation.ModelForSeat(m_GRAYSeat), control, value))
-			return null;
+		else
+		{
+			int model = m_GRAYStation.ModelForSeat(m_GRAYSeat);
+			if (movingPhone && m_GRAYStation.Cabin && m_GRAYStation.Cabin.HasPhoneBox())
+				model = m_GRAYStation.Cabin.CrewBox;
+			if (!GRAY_CrewBox.Valid(model, control, value))
+				return null;
+		}
 		GRAY_VehicleEndpoint panel = GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0));
 		if (!panel || !panel.Attached(body))
 			return null;

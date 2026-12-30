@@ -109,6 +109,17 @@ class GRAY_FrequencyEntry
 modded class SCR_VONEntryRadio
 {
 	//------------------------------------------------------------------------------------------------
+	protected ref GRAY_WheelControls m_GRAYControls;
+
+	GRAY_WheelControls GRAY_Controls()
+	{
+		if (!m_RadioTransceiver || !m_RadioTransceiver.GetRadio())
+			return null;
+		if (!m_GRAYControls || m_GRAYControls.Dial != m_RadioTransceiver)
+			m_GRAYControls = new GRAY_WheelControls(m_RadioTransceiver);
+		return m_GRAYControls;
+	}
+
 	protected GRAY_ASIPConsole m_GRAYASIP;
 
 	override void Update()
@@ -129,7 +140,10 @@ modded class SCR_VONEntryRadio
 	{
 		// The native dial has a 5 kHz resolution for offsets. Normal tuning
 		// advances 25 kHz, otherwise the first wheel step would round back.
-		m_GRAYASIP = GRAY_ASIPConsole.From(m_RadioTransceiver);
+		GRAY_WheelControls controls = GRAY_Controls();
+		if (!controls)
+			return;
+		m_GRAYASIP = controls.ASIP;
 		if (m_GRAYASIP)
 		{
 			// Native InitEntry requests a zero-step read. It needs the frequency
@@ -153,7 +167,20 @@ modded class SCR_VONEntryRadio
 			}
 			return;
 		}
-		GRAY_ChannelRadioComponent channels = GRAY_ChannelRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver));
+		// Menu creation also visits every ordinary and fixed-channel set.
+		// Read the live value without firing a SetFrequency callback.
+		if (!modifier)
+		{
+			m_iFrequency = m_RadioTransceiver.GetFrequency();
+			m_sText = GRAY_FrequencyEntry.TunedMHz(m_iFrequency, m_RadioTransceiver.GetFrequencyResolution() % 100 != 0) + " " + LABEL_FREQUENCY_UNITS;
+			return;
+		}
+		if (controls.Groups())
+		{
+			controls.Recall(this, modifier);
+			return;
+		}
+		GRAY_ChannelRadioComponent channels = controls.Plan;
 		if (!channels)
 		{
 			super.AdjustEntryModif(modifier);
@@ -173,18 +200,19 @@ modded class SCR_VONEntryRadio
 	// the active PTT selection. Read its cached kHz while replication catches up.
 	override void AdjustEntry(int modifier)
 	{
-		GRAY_ASIPConsole console = GRAY_ASIPConsole.From(m_RadioTransceiver);
-		if (console)
+		GRAY_WheelControls controls = GRAY_Controls();
+		if (!controls)
+			return;
+		if (controls.ASIP || controls.Groups())
 		{
-			if (modifier)
-				console.Request(GRAY_EASIPKey.CHANNEL, Math.ClampInt(modifier, -1, 1));
+			controls.Recall(this, Math.ClampInt(modifier, -1, 1));
 			return;
 		}
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!IsUsable() || !pc || !pc.GRAY_CanTune(m_RadioTransceiver))
 			return;
 
-		if (GRAY_ChannelRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver)))
+		if (controls.Plan)
 		{
 			AdjustEntryModif(modifier);
 			return;
@@ -241,6 +269,7 @@ modded class SCR_VONMenu
 	};
 
 	protected SCR_VONEntryRadio m_GRAYTyping;
+	protected SCR_VONEntryRadio m_GRAYTurnedBox;
 	protected string m_sGRAYFrequency;
 	protected int m_iGRAYOriginalKHz;
 
@@ -275,9 +304,46 @@ modded class SCR_VONMenu
 	//------------------------------------------------------------------------------------------------
 	override protected void OnAdjustEntry(int input, bool isModif)
 	{
+		// Use the native cycle binding (including rebinds and repeat) and
+		// the same Ctrl state as the numbered shortcuts. Consume it once.
+		GRAY_AdjustWheel(input, isModif, GetGame().GetInputManager().GetActionTriggered("GRAY_AssignPTT"));
+	}
+
+	protected void GRAY_AdjustWheel(int input, bool wheel, bool ctrl)
+	{
+		if (!m_RadialMenu || !m_RadialMenu.IsOpened() || m_bIsDisabled || !input)
+			return;
+		SCR_VONEntryRadio row = SCR_VONEntryRadio.Cast(m_RadialMenu.GetSelectionEntry());
+		if (!row)
+		{
+			if (!ctrl)
+				super.OnAdjustEntry(input, wheel);
+			return;
+		}
+		GRAY_WheelControls controls = row.GRAY_Controls();
+		if (!controls || row != m_SelectedEntry || !row.IsUsable())
+			return;
+		// Ctrl + wheel belongs to the existing volume actions.
+		if (ctrl && (wheel || !controls.Channels()))
+			return;
 		if (m_GRAYTyping)
 			GRAY_ResetTuning();
-		super.OnAdjustEntry(input, isModif);
+		if (!ctrl && controls.MHz())
+		{
+			super.OnAdjustEntry(input, wheel);
+			return;
+		}
+		m_Display.SetFrequenciesVisible(false);
+		m_FrequencyListTimer = 0;
+		if (controls.Intercom())
+			m_GRAYTurnedBox = row;
+		if (ctrl)
+			controls.Recall(row, input, true);
+		else if (wheel)
+			row.AdjustEntryModif(input);
+		else
+			row.AdjustEntry(input);
+		row.Update();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -298,7 +364,7 @@ modded class SCR_VONMenu
 			return null;
 		SCR_VONEntryRadio entry = SCR_VONEntryRadio.Cast(m_RadialMenu.GetSelectionEntry());
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (!entry || GRAY_ChannelRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(entry.GetTransceiver())) || entry != m_SelectedEntry || !entry.IsUsable() || !pc || !pc.GRAY_CanTune(entry.GetTransceiver()))
+		if (!entry || !entry.GRAY_Controls() || !entry.GRAY_Controls().MHz() || entry != m_SelectedEntry || !entry.IsUsable() || !pc || !pc.GRAY_CanTune(entry.GetTransceiver()))
 			return null;
 		return entry;
 	}

@@ -566,7 +566,7 @@ modded class SCR_PlayerController
 		if (!radio || radio != m_GRAYHeadset || !m_iGRAYHand || !mic)
 			return -1;
 		SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
-		GRAY_VehicleEndpoint panel = wearer.GRAY_CurrentBox(body, GRAY_ECrewControl.JACK, 0);
+		GRAY_VehicleEndpoint panel = wearer.GRAY_CurrentBox(body, GRAY_ECrewControl.JACK, 0, true);
 		if (!panel || !m_GRAYStation.GetOwner() || m_GRAYPhoneWearer != GRAY_SpeakerReceiver.DeviceId(body))
 			return -1;
 		GRAY_VehicleComms hardware = GRAY_VehicleComms.Cast(m_GRAYStation.GetOwner().FindComponent(GRAY_VehicleComms));

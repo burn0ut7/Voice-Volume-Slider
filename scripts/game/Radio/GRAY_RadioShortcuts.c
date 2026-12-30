@@ -4,11 +4,35 @@ modded class SCR_VONEntryRadio
 {
 	int GRAY_PTTSlot;
 
+	protected int m_iGRAYPosition = -1;
+	protected int m_iGRAYTuned;
+
+	// The native menu repaints on input, before a carried selector RPC can
+	// arrive. Also compare the detent since two memories may share one kHz.
+	void GRAY_RefreshDial()
+	{
+		GRAY_WheelControls controls = GRAY_Controls();
+		if (!controls || (!controls.Presets && !controls.Plan))
+			return;
+		if (m_iGRAYTuned != m_RadioTransceiver.GetFrequency() || (controls.Presets && controls.Presets.Selected() != m_iGRAYPosition))
+			Update();
+	}
+
 	override void Update()
 	{
-		GRAY_HandheldRadioComponent handheld = GRAY_HandheldRadioComponent.FromDial(m_RadioTransceiver);
-		GRAY_PresetRadioComponent presets = GRAY_PresetRadioComponent.Cast(handheld);
-		GRAY_ChannelRadioComponent plan = GRAY_ChannelRadioComponent.Cast(handheld);
+		GRAY_WheelControls controls = GRAY_Controls();
+		GRAY_PresetRadioComponent presets;
+		GRAY_ChannelRadioComponent plan;
+		if (controls)
+		{
+			presets = controls.Presets;
+			plan = controls.Plan;
+		}
+		if (presets || plan)
+		{
+			m_iGRAYTuned = m_RadioTransceiver.GetFrequency();
+			m_iFrequency = m_iGRAYTuned;
+		}
 		if (plan)
 		{
 			SetChannelText(plan.NetLabel());
@@ -17,6 +41,7 @@ modded class SCR_VONEntryRadio
 		if (presets)
 		{
 			int khz = m_RadioTransceiver.GetFrequency();
+			m_iGRAYPosition = presets.Selected();
 			string label = presets.LiveLabel(khz);
 			if (presets.LiveChannel(khz) < 0)
 			{
@@ -24,8 +49,18 @@ modded class SCR_VONEntryRadio
 				if (!known.IsEmpty())
 					label = known;
 			}
-			SetChannelText(label);
-			SetFrequencyTextOverwrite(GRAY_FrequencyEntry.TunedMHz(khz, true) + " " + LABEL_FREQUENCY_UNITS);
+			if (controls.Groups() && presets.LiveChannel(khz) >= 0)
+			{
+				SetFrequencyTextOverwrite(presets.WheelPosition());
+				SetChannelText(label);
+			}
+			else
+			{
+				if (presets.LiveChannel(khz) >= 0)
+					label = presets.WheelPosition() + " " + label;
+				SetChannelText(label);
+				SetFrequencyTextOverwrite(GRAY_FrequencyEntry.TunedMHz(khz, true) + " " + LABEL_FREQUENCY_UNITS);
+			}
 		}
 		super.Update();
 		GRAY_ShowShortcut();

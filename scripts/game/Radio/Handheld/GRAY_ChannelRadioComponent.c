@@ -13,6 +13,16 @@ class GRAY_ChannelRadioComponent : GRAY_HandheldRadioComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool SharedVolume()
+	{
+		return false;
+	}
+
+	void StepVolume(int step)
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
 	int WheelFrequency(int khz, int delta)
 	{
 		return 0;
