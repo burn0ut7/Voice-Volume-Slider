@@ -1061,6 +1061,8 @@ modded class SCR_PlayerController
 			}
 			else if (hardware.ExteriorPhone.IsEmpty() || point.GetContextName() != hardware.ExteriorPhone)
 				return;
+			if (!rack && point.GetContextName() == GRAY_LavPanel.CONTEXT && !GRAY_LavPanel.Reach(station.GetOwner(), body))
+				return;
 			if (m_GRAYStation == station && m_iGRAYHand)
 				return;
 		}
@@ -1311,8 +1313,17 @@ modded class SCR_PlayerController
 
 	//------------------------------------------------------------------------------------------------
 	// Recheck position on a control change between cable maintenance ticks.
+	protected bool GRAY_RearHandset()
+	{
+		return m_GRAYOutside && m_iGRAYHand == GRAY_ECabinPhone.INTERCOM && m_GRAYExternalIC
+			&& m_GRAYExternalIC.GetContextName() == GRAY_LavPanel.CONTEXT && m_GRAYStation && m_GRAYStation.Cabin
+			&& m_GRAYStation.Cabin.ExteriorPhone == GRAY_LavPanel.CONTEXT;
+	}
+
 	bool GRAY_OnRackCable(IEntity body)
 	{
+		if (GRAY_RearHandset())
+			return body && m_GRAYStation.AllowsExternalRack() && GRAY_LeadHolds(body, m_GRAYExternalIC, false);
 		return body && m_GRAYOutside && m_GRAYStation && m_GRAYExternalRack && GRAY_LeadHolds(body, m_GRAYExternalRack, true);
 	}
 
@@ -1442,6 +1453,9 @@ modded class SCR_PlayerController
 		vector start = point.GetOrigin();
 		float limit = m_GRAYStation.CableLength;
 		IEntity mount = m_GRAYStation.GetOwner();
+		bool rear = !rack && point.GetContextName() == GRAY_LavPanel.CONTEXT;
+		if (rear && !GRAY_LavPanel.Open(mount))
+			return false;
 		GRAY_CabinRoute route = GRAY_CabinRoute.Find(mount, point.GetContextName());
 		if (route)
 		{
@@ -1474,6 +1488,8 @@ modded class SCR_PlayerController
 			// Seed the first sweep at the handoff. Later contacts come from physics.
 			if (route)
 				tether.Pickup(point.GetOrigin());
+			else if (rear)
+				tether.Pickup(mount.CoordToParent("-0.29 1.42 -2.69"));
 			if (rack)
 				m_GRAYExternalRackLead = tether;
 			else
@@ -1541,7 +1557,7 @@ modded class SCR_PlayerController
 		if (m_GRAYOutside)
 		{
 			headset = m_GRAYExternalIC != null;
-			rack = m_GRAYExternalRack != null;
+			rack = m_GRAYExternalRack != null || (GRAY_RearHandset() && station.AllowsExternalRack());
 		}
 		// Keep the normal seat check through a repairable battery outage.
 		if ((wearer.GRAY_HasRackHandset() && !rack) || (!headset && (m_iGRAYHand == GRAY_ECabinPhone.INTERCOM || wearer.GRAY_PhoneAtStation())))

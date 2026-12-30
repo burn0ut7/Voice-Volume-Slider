@@ -2,11 +2,12 @@
 
 [Scale preview](Intercom.png) · [Packed scene](Intercom.blend) · [Rebuild](build.py)
 
-The nine models are separate resources under `Assets/Items/Equipment/Radios/Intercom/`. Append `.xob` to the names below. The bounds include exposed controls, lugs, boots and mounting hardware. A case specification can be smaller. These are measured mesh sizes in millimetres, ordered by game X, Y and Z. All five levels are visual meshes. Each uses one material. This package contains no physics shapes, actions, scripts for the game, prefabs, helmets, handsets or loose leads.
+The ten models are separate resources under `Assets/Items/Equipment/Radios/Intercom/`. Append `.xob` to the names below. The bounds include exposed controls, lugs, boots and mounting hardware. A case specification can be smaller. These are measured mesh sizes in millimetres, ordered by game X, Y and Z. All five levels are visual meshes. Each uses one material. This package contains no physics shapes, actions, scripts for the game, prefabs, helmets, handsets or loose leads.
 
 | Model | Resource ID | Width × height × depth | Triangles from LOD0 to LOD4 |
 | --- | --- | --- | --- |
 | `Intercom_C2298` | `{B913DC70CC574789}` | 146.1 × 117.3 × 82.7 | 20,828 / 10,056 / 3,444 / 744 / 318 |
+| `Intercom_C2298_Face` | `{FC6712C4E838402A}` | 105.1 × 111.5 × 42.5 | 3,520 / 1,808 / 936 / 292 / 198 |
 | `Intercom_C12357` | `{E477FDA83F7148C4}` | 146.1 × 114.3 × 88.9 | 23,632 / 12,988 / 4,784 / 1,104 / 500 |
 | `Plug_U329` | `{D01B9818001B494C}` | 21.2 × 20.8 × 79.2 | 8,026 / 3,166 / 1,116 / 162 / 88 |
 | `PTT_Dual` | `{4DD20B2FD7F443E4}` | 40.5 × 98.5 × 44.0 | 10,970 / 3,680 / 1,492 / 524 / 400 |
@@ -50,7 +51,7 @@ Game units are metres. From the operating side, +X points left, +Y up and +Z tow
 
 ## Installation
 
-- The two stations use the centre of their rear mounting face. The slope and drop brackets share the tray datum. Put FFCS at zero or C-2298 at (0, .00414, .00167) with the outlet at (.104, 0, 0). The bolt line is Y .00514. The slope tray spans X −.076 to .132 and Y ±.048. Its rear follows Z = .698Y − .042. The drop support follows the LAV commander ring and masks the baked selector. Its placement uses the moving seat reference. The AM-1780 is a 252 × 145 mm fitted face only. Its rear Z = 0 registers to the stock recessed lip.
+- The two stations use the centre of their rear mounting face. The slope and drop brackets share the tray datum. Put FFCS at zero or C-2298 at (0, .00414, .00167) with the outlet at (.104, 0, 0). The bolt line is Y .00514. The slope tray spans X −.076 to .132 and Y ±.048. Its rear follows Z = .698Y − .042. The legacy drop support is unnecessary at the four built-in LAV stations. Its placement uses the moving seat reference. The AM-1780 is a 252 × 145 mm fitted face only. Its rear Z = 0 registers to the stock recessed lip.
 - The LS-671 and handset holder are two independently bolted pieces in one visible resource. Parent them at the same datum as Shelf_ASIP_Humr, MX-12275 and RT-1523. The tested HMMWV local transform is (.060, 1.267, .289) at (0, 180, 0) without scaling. This puts the resting H-250 at (.146, 1.02233, .18206). The lower handset point is about .9264 m high, roughly 17 mm clear of the detailed .9089 m rib measurement. The coarse movement hull extends higher. The shelf has one visible hole for the two upper holder screws. The second screw represents a fitted mounting hole through solid shelf geometry. The three lower speaker tabs register to the original bores at shelf X / Z in mm of (−100, −54), (−47, −67) and (100, −54).
 - The outlet and folded trays are installation adapters fitted to game geometry. They have no claimed service part number. Separate headset leads, placement, key mapping and player interaction belong to the consuming system. The handset assembly represents the documented interior fit.
 
@@ -65,7 +66,9 @@ api = runpy.run_path(str(Path(source) / "build.py"))
 parts = api["rebuild"](output, preview=True)
 ```
 
-The build generates nine FBXs in `Reforger/`, six source TIFFs in `Reforger/Data/`, the packed scene and the optional preview. Each mesh retains named parts as face attributes. Work on a copy for hand edits. To export those edits open the copy, call `parts = api["modules"](output)`, then `parts["unpose"](bpy.context.scene)` and `parts["export_model"]("Intercom_C2298")` with the chosen collection name. The studio parents never belong in the FBXs. Reimport the matching FBX or TIFF with its existing resource metadata in your working copy, preserving IDs and material assignments. Set skinning on the seven rigged models. Only the brackets are static.
+Build the [LAV face](Intercom_C2298_Face.blend) separately with [c2298_face.py](c2298_face.py). It reuses IC_C2298 and the full station detents. Match the origin to the centre of the stock front guard rim. In game metres, i_monitor sits at (.024, −.017, .0012) pointing out and i_volume at (0, −.044, −.019) pointing down. Leave the stock housing in place.
+
+The main build generates nine FBXs in `Reforger/`, six source TIFFs in `Reforger/Data/`, the packed scene and the optional preview. Each mesh retains named parts as face attributes. Work on a copy for hand edits. To export those edits open the copy, call `parts = api["modules"](output)`, then `parts["unpose"](bpy.context.scene)` and `parts["export_model"]("Intercom_C2298")` with the chosen collection name. The studio parents never belong in the FBXs. Reimport the matching FBX or TIFF with its existing resource metadata in your working copy, preserving IDs and material assignments. Set skinning on the seven rigged models. Only the brackets are static.
 
 - C-2298, outlet and drop use IC_C2298. FFCS, U-329 and slope use IC_C12357. Each pair is 2048². The master has its own 2048 × 1024 IC_AM1780 pair. The three new BCR and NMO sets cost about 26.7 MiB combined at BC7 with full mips. PTT_Dual maps to CommsWear/Data/CW_Comms and LS-671 to RT1523/Data/MX12275. These two pairs are also packed for an independent rebuild if the sibling TIFFs are absent. The original file paths resolve relative to the packed scene.
 - BCR stores sRGB pigment and linear roughness. NMO carries tangent X, DirectX Y, metallic and occlusion in linear channels. The Blender graph recovers Z, reverses green for preview and applies AO separately. Guard against accidental premultiplication, double inversion and reimport with colour adjustments.

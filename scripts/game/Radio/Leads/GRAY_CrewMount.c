@@ -98,13 +98,9 @@ class GRAY_CrewMount
 		if (humvee)
 			GRAY_LeadOutlet.Face("0.240 0.06187 0.224", "-0.012 1 -0.008", pose);
 		else if (bone == "gunner_idle")
-			GRAY_LeadOutlet.Face("-0.3154 0.97256 0.28294", "0.916 -0.401 0", pose);
+			GRAY_LeadOutlet.Face("-0.25942 0.94702 0.28293", "0.92655 -0.37616 0", pose);
 		else
-		{
-			// The eyepiece covers the original face. Cant the station down
-			// from the ring to keep the selector and both sockets in sight.
-			GRAY_LeadOutlet.Face("0.279 0.617 0.257", "-0.652 0.608 -0.45", pose);
-		}
+			GRAY_LeadOutlet.Face("0.34736 0.72703 0.34618", "-0.9186 -0.3952 0", pose);
 		return true;
 	}
 
@@ -119,8 +115,8 @@ class GRAY_CrewMount
 			return node == -1 && base[2] < -0.57 && base[2] > -0.90;
 		if (!path.Contains("/LAV25/"))
 			return false;
-		if (node != -1)
-			return seat.GetPassengerPointInfo().GetBoneName() == "commander_idle";
+		if (node != -1 || GRAY_LavPanel.BuiltIn(mount, seat))
+			return false;
 		return base[2] < -1.35;
 	}
 
@@ -191,7 +187,17 @@ class GRAY_CrewMount
 		{
 			UserActionContext point = actions.GetContext(SeatContext(seat));
 			if (point && point.GetTransformationModel(pose))
+			{
+				if (GRAY_LavPanel.BuiltIn(mount, seat))
+				{
+					vector origin = pose[3];
+					if (seat.GetCompartmentName() == GRAY_LavPanel.REAR)
+						GRAY_LeadOutlet.Face(origin, "0.8199 -0.5727 0", pose);
+					else
+						GRAY_LeadOutlet.Face(origin, "0 1 0", pose);
+				}
 				return true;
+			}
 		}
 		if (mount.GetPrefabData() && mount.GetPrefabData().GetPrefabName().Contains("/M998/"))
 		{

@@ -10,6 +10,14 @@ class GRAY_CrewDials : GRAY_PanelTarget
 	protected bool m_bMoving;
 	protected float m_fLast;
 	protected bool m_bOverride;
+	protected GRAY_VehicleComms m_Rear;
+
+	void InstallLav(GRAY_RadioPanel panel, IEntity body, IEntity car)
+	{
+		if (!body)
+			m_Rear = GRAY_VehicleComms.Cast(car.FindComponent(GRAY_VehicleComms));
+		Install(panel, body, GRAY_ECrewModel.C2298);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Dial(GRAY_RadioPanel panel, int id, string bone, float width, float height, vector axis = "0 0 -1")
@@ -89,7 +97,7 @@ class GRAY_CrewDials : GRAY_PanelTarget
 	//------------------------------------------------------------------------------------------------
 	void Read(bool snap = false)
 	{
-		if (!m_Body || !Owner)
+		if ((!m_Body && !m_Rear) || !Owner)
 			return;
 		// Resolve the current occupant's hardware once for these four controls.
 		// Seat changes and handoffs take effect on the next read.
@@ -101,6 +109,8 @@ class GRAY_CrewDials : GRAY_PanelTarget
 			if (!amplifier)
 				return;
 		}
+		else if (m_Rear)
+			settings = m_Rear.RearSettings();
 		else
 			settings = GRAY_CrewBox.Settings(m_Body);
 
@@ -135,7 +145,7 @@ class GRAY_CrewDials : GRAY_PanelTarget
 	protected void Advance()
 	{
 		m_bMoving = false;
-		if (Owner && m_Body)
+		if (Owner && (m_Body || m_Rear))
 		{
 			float now = Owner.GetWorld().GetWorldTime();
 			float dt = (now - m_fLast) * 0.001;
@@ -180,8 +190,16 @@ class GRAY_CrewDials : GRAY_PanelTarget
 	//------------------------------------------------------------------------------------------------
 	override void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
 	{
-		if (phase != GRAY_EPanelEvent.TURN || !Owner || !m_Body || m_bOverride || !delta
-			|| m_Body != SCR_PlayerController.GetLocalControlledEntity() || id < m_iFirst || id >= m_iFirst + 4 || !m_aSwitches[id - m_iFirst])
+		if (phase != GRAY_EPanelEvent.TURN || !Owner || m_bOverride || !delta)
+			return;
+		if (m_Rear)
+		{
+			SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+			if (pc && GRAY_LavPanel.Reach(m_Rear.GetOwner(), pc.GetControlledEntity()))
+				pc.GRAY_TurnRear(m_Rear.GetOwner(), id, delta);
+			return;
+		}
+		if (!m_Body || m_Body != SCR_PlayerController.GetLocalControlledEntity() || id < m_iFirst || id >= m_iFirst + 4 || !m_aSwitches[id - m_iFirst])
 			return;
 		// Several wheel detents may arrive before the previous position
 		// replicates. The authority applies each turn to the actual knob.
@@ -197,5 +215,6 @@ class GRAY_CrewDials : GRAY_PanelTarget
 		GetGame().GetCallqueue().Remove(Advance);
 		m_bMoving = false;
 		m_Body = null;
+		m_Rear = null;
 	}
 }

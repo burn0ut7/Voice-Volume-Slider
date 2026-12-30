@@ -63,7 +63,7 @@ Vehicle {
      Position PointInfo "{A515122750000033}" {
       Offset 0.06 1.262 0.245
      }
-     Radius 0.173
+     Radius 0.215
      Omnidirectional 1
     }
     UserActionContext "{90549AE5C0000101}" {
@@ -118,6 +118,7 @@ Vehicle {
    }
    additionalActions {
     GRAY_ASIPRackAction "{A515122750000034}" {
+     "Sort Priority" 30
      ParentContextList {
       "ASIPPanel"
      }
@@ -129,7 +130,7 @@ Vehicle {
     GRAY_CabinHandsetAction "{90549AE5C0000104}" {
      "Sort Priority" 24
      ParentContextList {
-      "gray_rack_phone"
+      "gray_rack_phone" "ASIPPanel"
      }
      m_bThroughBay 1
      m_bRack 1
@@ -141,7 +142,7 @@ Vehicle {
     GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
      "Sort Priority" 23
      ParentContextList {
-      "gray_rack_phone"
+      "gray_rack_phone" "ASIPPanel"
      }
      m_bRack 1
      m_bCabin 1

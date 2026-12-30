@@ -50,6 +50,7 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	protected vector m_vCentre;
 	protected vector m_vOut;
 	protected float m_fRadius = 0.146;
+	protected float m_fSightRange = 1.65;
 	protected GRAY_LeadView m_View;
 	protected bool m_bFitted;
 	protected bool m_bAlternate;
@@ -130,6 +131,8 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	//------------------------------------------------------------------------------------------------
 	bool CanLean(IEntity user)
 	{
+		if (GRAY_LavTarget.Cast(m_Jack))
+			return s_Nearby.Contains(this) && m_Jack.Available(user);
 		if (m_bPrivate)
 			return m_Jack.Endpoint && m_Jack.Wearer == user && CompartmentAccessComponent.GetVehicleIn(user) == m_Jack.Station
 				&& m_iBox == GRAY_CrewBox.Model(user) && CrewEndpoint(user, m_bMaster) == m_Jack.Endpoint;
@@ -207,7 +210,7 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 
 	//------------------------------------------------------------------------------------------------
 	//! Underside jacks share the case and the sight with its front controls.
-	void Crew(int model)
+	void Crew(int model, bool builtIn = false)
 	{
 		m_vCentre = "0 0 0.039";
 		m_vOut = "0 0 1";
@@ -215,7 +218,10 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		if (model == GRAY_ECrewModel.C2298)
 		{
 			vector face[4];
-			if (GRAY_LeadOutlet.Bone(m_Jack.Owner, "i_intercom", face))
+			vector primary[4];
+			if (builtIn)
+				GRAY_LavPanel.Jacks(primary, face);
+			if (builtIn || GRAY_LeadOutlet.Bone(m_Jack.Owner, "i_intercom", face))
 			{
 				GRAY_InstalledTarget alt = new GRAY_InstalledTarget(m_Jack.Owner);
 				alt.Station = m_Jack.Station;
@@ -228,7 +234,30 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 			}
 		}
 		m_Dials = new GRAY_CrewDials(m_Jack.Owner);
-		m_Dials.Install(this, m_Jack.Wearer, model);
+		if (builtIn)
+		{
+			m_vCentre = "0 -0.008 0.003";
+			m_Dials.InstallLav(this, m_Jack.Wearer, m_Jack.Station);
+		}
+		else
+			m_Dials.Install(this, m_Jack.Wearer, model);
+	}
+
+	static GRAY_FixedPanel Rear(IEntity car, IEntity anchor)
+	{
+		if (!anchor)
+			return null;
+		GRAY_LavTarget target = new GRAY_LavTarget(anchor);
+		target.Station = car;
+		GRAY_FixedPanel panel = new GRAY_FixedPanel(target);
+		panel.m_Jack = target;
+		panel.m_vCentre = "0 -0.008 0.003";
+		panel.m_vOut = "0 0 1";
+		panel.m_Highlight.Quiet = true;
+		panel.m_Dials = new GRAY_CrewDials(anchor);
+		panel.m_Dials.InstallLav(panel, null, car);
+		s_Nearby.Insert(panel);
+		return panel;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -369,9 +398,10 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		vector point = owner.CoordToParent(m_vCentre);
 		vector toward = point - eye[3];
 		float depth = vector.Dot(toward, eye[2]);
-		if (depth < 0.05 || depth > 1.65 || depth >= best || toward.LengthSq() - depth * depth > m_fRadius * m_fRadius)
+		if (depth < 0.05 || depth > m_fSightRange || depth >= best || toward.LengthSq() - depth * depth > m_fRadius * m_fRadius)
 			return best;
-		if (vector.DistanceSq(point, user.GetOrigin()) > 4.0 || vector.Dot(owner.CoordToParent(m_vOut) - owner.GetOrigin(), toward) >= 0)
+		float bodyRange = m_fSightRange + 0.35;
+		if (vector.DistanceSq(point, user.GetOrigin()) > bodyRange * bodyRange || vector.Dot(owner.CoordToParent(m_vOut) - owner.GetOrigin(), toward) >= 0)
 			return best;
 		if (!m_Jack.Available(user))
 			return best;
@@ -448,7 +478,7 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		{
 			vector eye[4];
 			user.GetWorld().GetCurrentCamera(eye);
-			float best = 1.66;
+			float best = float.MAX;
 			if (!GRAY_ASIPView.Current())
 			{
 				foreach (GRAY_FixedPanel panel : s_Nearby)

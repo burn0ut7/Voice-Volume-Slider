@@ -75,6 +75,8 @@ modded class GRAY_VehicleStation
 		if (ModelForSeat(seat) == GRAY_ECrewModel.R124_A1)
 			m_iCommonLevel = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME);
 		m_mBoxes.Set(seat, settings);
+		if (Cabin && seat.GetCompartmentName() == GRAY_LavPanel.REAR && GRAY_LavPanel.BuiltIn(seat.GetVehicle(), seat))
+			Cabin.ShowRearSettings(settings);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -172,8 +172,9 @@ modded class SCR_PlayerController
 		bool live = supplied && m_GRAYHeadset && m_GRAYHeadset.IsPowered();
 		// Both C-2298 sockets hear the same monitor. A dedicated hull
 		// telephone has no radio return.
-		bool localPhone = handset && !m_GRAYOutside && (stationPhone || m_GRAYStation.CrewBox == GRAY_ECrewModel.C2298);
-		bool bus = live && (patched || localPhone) && !m_GRAYOutside;
+		bool rear = GRAY_RearHandset();
+		bool localPhone = handset && (rear || (!m_GRAYOutside && (stationPhone || m_GRAYStation.CrewBox == GRAY_ECrewModel.C2298)));
+		bool bus = live && (patched || localPhone) && (!m_GRAYOutside || rear);
 		bool onWire = live && (patched || handset);
 		bool recall = m_GRAYStation.CircularCall();
 
@@ -184,7 +185,16 @@ modded class SCR_PlayerController
 			GRAY_VehicleEndpoint panel = GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0));
 			if (panel)
 			{
-				if ((patched || localPhone) && !m_GRAYOutside)
+				if (rear)
+				{
+					// Mirror the physical selector. Only this receiver uses the radio socket.
+					model = GRAY_ECrewModel.C2298;
+					settings = m_GRAYStation.Cabin.RearSettings();
+					if (m_GRAYRack && m_GRAYStation.AllowsExternalRack())
+						settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.JACK, 1);
+					panel.SetCrewSettings(settings);
+				}
+				else if ((patched || localPhone) && !m_GRAYOutside)
 				{
 					settings = panel.CrewSettings();
 					model = m_GRAYStation.ModelForSeat(m_GRAYSeat);

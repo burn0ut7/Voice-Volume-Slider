@@ -4,6 +4,14 @@ class GRAY_ShelfTarget : GRAY_InstalledTarget
 {
 	int Slot;
 	int DialIndex;
+	GRAY_MountedSet Housing;
+
+	override bool Available(IEntity user)
+	{
+		if (Housing)
+			return Owner && !Housing.Covered() && !CompartmentAccessComponent.GetVehicleIn(user) && GRAY_ShelfPanel.Reachable(Station, user);
+		return super.Available(user);
+	}
 
 	override void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
 	{
@@ -32,6 +40,43 @@ class GRAY_ShelfTarget : GRAY_InstalledTarget
 	}
 }
 
+// One render target per physical receiver. Leaving a control under the
+// crosshair must never unbind the display the lean camera is looking at.
+modded class GRAY_MountedSet
+{
+	protected ref GRAY_ASIPLCD m_ShelfDisplay;
+
+	void PaintShelf(int khz)
+	{
+		if (!Radio || Covered())
+			return;
+		if (!m_ShelfDisplay)
+		{
+			m_ShelfDisplay = new GRAY_ASIPLCD();
+			if (!m_ShelfDisplay.Open(Radio))
+			{
+				m_ShelfDisplay = null;
+				return;
+			}
+		}
+		m_ShelfDisplay.Shelf(khz);
+	}
+
+	void CloseShelf()
+	{
+		if (m_ShelfDisplay)
+			m_ShelfDisplay.Close(Radio);
+		m_ShelfDisplay = null;
+	}
+
+	override void Release()
+	{
+		if (m_iUsers == 1)
+			CloseShelf();
+		super.Release();
+	}
+}
+
 class GRAY_ShelfPanel : GRAY_FixedPanel
 {
 	protected ref GRAY_ASIPLCD m_Display;
@@ -56,7 +101,7 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static GRAY_ShelfPanel Installed(IEntity car)
+	static GRAY_ShelfPanel Installed(IEntity car, bool direct = false)
 	{
 		GRAY_LeadOutlet port = GRAY_LeadOutlet.Find(car, GRAY_ELead.RACK, null);
 		if (!port)
@@ -65,14 +110,20 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 		GRAY_MountedSet housing = GRAY_MountedSet.Acquire(car, port, GRAY_ELead.RACK);
 		if (!housing)
 			return null;
-		if (!housing.TwinJack || !housing.Radio || housing.Covered() || GRAY_ASIPHousing.Cast(housing.Radio.FindComponent(GRAY_ASIPHousing)))
+		if (!housing.TwinJack || !housing.Radio || (!direct && housing.Covered()) || GRAY_ASIPHousing.Cast(housing.Radio.FindComponent(GRAY_ASIPHousing)))
 		{
 			housing.Release();
 			return null;
 		}
-		GRAY_ShelfPanel panel = Create(car, housing.Radio);
+		GRAY_ShelfPanel panel = Create(car, housing.Radio, null, 0, 0, direct);
 		panel.m_Set = housing;
-		if (housing.SpeakerPanel)
+		if (direct)
+		{
+			GRAY_ShelfTarget.Cast(panel.m_Jack).Housing = housing;
+			panel.m_fSightRange = 2.65;
+			s_Nearby.Insert(panel);
+		}
+		else if (housing.SpeakerPanel)
 			housing.SpeakerPanel.ShareControls(panel.m_aParts);
 		return panel;
 	}
@@ -96,7 +147,7 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static GRAY_ShelfPanel Create(IEntity car, IEntity model, BaseRadioComponent endpoint = null, int slot = 0, int dial = 0)
+	static GRAY_ShelfPanel Create(IEntity car, IEntity model, BaseRadioComponent endpoint = null, int slot = 0, int dial = 0, bool direct = false)
 	{
 		GRAY_ShelfTarget target = new GRAY_ShelfTarget(model);
 		target.Station = car;
@@ -115,7 +166,7 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 		panel.m_Highlight.Quiet = true;
 		panel.m_Selector = GRAY_ASIPFace.ShelfControls(panel);
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (pc && !endpoint)
+		if (pc && !endpoint && !direct)
 			pc.GRAY_StepShelf(car, GRAY_EASIPKey.FREQ, 0);
 		return panel;
 	}
@@ -134,7 +185,7 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 	{
 		if (!m_Fit && !m_Jack.Endpoint)
 			return;
-		if (!m_Display)
+		if (!m_Set && !m_Display)
 		{
 			m_Display = new GRAY_ASIPLCD();
 			if (!m_Display.Open(Plate()))
@@ -159,14 +210,30 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 		if (on)
 			position = GRAY_EASIPFunction.SQ_ON;
 		m_Selector.SetAngle(GRAY_ASIPFace.DetentAngle(position));
-		m_Display.Shelf(khz);
+		if (m_Set)
+			m_Set.PaintShelf(khz);
+		else
+			m_Display.Shelf(khz);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override void EndLean()
+	override protected bool Interact(ActionManager am, float dt)
 	{
-		super.EndLean();
-		if (m_Display && Plate())
+		if (!m_Canvas && m_Fit && !m_Fit.GRAY_ShelfKHz() && m_Fit.GRAY_ShelfOn())
+		{
+			SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+			if (pc)
+				pc.GRAY_StepShelf(m_Jack.Station, GRAY_EASIPKey.FREQ, 0);
+		}
+		RefreshPlate();
+		m_Selector.Animate(Plate(), dt);
+		return super.Interact(am, dt);
+	}
+
+	override void Close()
+	{
+		super.Close();
+		if (m_Display)
 			m_Display.Close(Plate());
 		m_Display = null;
 	}

@@ -13,6 +13,12 @@ class GRAY_CrewLeanAction : ScriptedUserAction
 		if (!access)
 			return null;
 		BaseCompartmentSlot seat = access.GetCompartment();
+		if (!seat && !Master && GetContextIndex(GRAY_LavPanel.CONTEXT) >= 0)
+		{
+			GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
+			if (fit && fit.RearPanel() && fit.RearPanel().CanLean(user))
+				return fit.RearPanel();
+		}
 		if (!seat || seat.GetOccupant() != user || (GetOwner() != seat.GetVehicle() && GetOwner() != seat.GetOwner()))
 			return null;
 		if (!Master && GetContextIndex(GRAY_CrewMount.SeatContext(seat)) < 0 && GetContextIndex("gray_lean_" + seat.GetCompartmentName()) < 0)

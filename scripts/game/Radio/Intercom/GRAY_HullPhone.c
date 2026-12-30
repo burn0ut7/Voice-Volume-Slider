@@ -47,6 +47,16 @@ class GRAY_HullPhone
 		UserActionContext point = actions.GetContext(context);
 		if (!point || !point.GetTransformationModel(socket))
 			return false;
+		if (context == GRAY_LavPanel.CONTEXT)
+		{
+			vector pointOnBox = socket[3];
+			vector jack[4], other[4];
+			GRAY_LeadOutlet.Face(pointOnBox, "0.8199 -0.5727 0", cradle);
+			GRAY_LavPanel.Jacks(jack, other);
+			Math3D.MatrixMultiply4(cradle, jack, socket);
+			cradle[3] = pointOnBox + "0.08 -0.14 0.08";
+			return true;
+		}
 		Math3D.MatrixCopy(socket, cradle);
 		cradle[3] = socket[3] + fit.ExteriorCradle.Multiply3(socket);
 		return true;

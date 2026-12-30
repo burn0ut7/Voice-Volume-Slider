@@ -4,6 +4,9 @@ Vehicle {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    SpeakerCabin 2
    Intercom 1
+   ExternalIntercom 1
+   ExternalRack 1
+   ExteriorPhone "gray_audio_Passenger_l03"
    IntercomSet 1
    CrewBox 1
    MasterControl 1
@@ -23,10 +26,11 @@ Vehicle {
      }
      ContextName "gray_audio_PilotCompartment"
      Position PointInfo "{A16C3520A6D60103}" {
-      Offset -0.083 1.565 1.868
-      Angles 0 -90 0
+      Offset -0.70371 1.22297 1.21258
+      Angles 90 180 0
      }
-     Radius 0.131
+     Radius 0.17
+     Omnidirectional 1
     }
     UserActionContext "{A16C3520A6D60201}" {
      UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60202}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
@@ -36,7 +40,7 @@ Vehicle {
       Offset -0.989442 1.541 -1.453
       Angles 0 90 0
      }
-     Radius 0.131
+     Radius 0.17
     }
     UserActionContext "{A16C3520A6D60301}" {
      UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60302}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
@@ -46,7 +50,7 @@ Vehicle {
       Offset 0.989442 1.541 -1.453
       Angles 0 -90 0
      }
-     Radius 0.131
+     Radius 0.17
     }
     UserActionContext "{A16C3520A6D60401}" {
      UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60402}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
@@ -56,17 +60,18 @@ Vehicle {
       Offset 0.909172 1.656 -1.765
       Angles 0 -90 0
      }
-     Radius 0.131
+     Radius 0.17
     }
     UserActionContext "{A16C3520A6D60501}" {
      UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60502}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
      }
      ContextName "gray_audio_Passenger_l03"
      Position PointInfo "{A16C3520A6D60503}" {
-      Offset -0.989442 1.541 -2.462
-      Angles 0 90 0
+      Offset -0.8071 1.74878 -2.731
+      Angles -34.92 90 0
      }
-     Radius 0.131
+     Radius 0.255
+     Omnidirectional 1
     }
     UserActionContext "{A16C3520A6D60601}" {
      UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60602}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
@@ -76,7 +81,7 @@ Vehicle {
       Offset 0.876366 1.703 -2.212
       Angles 0 -90 0
      }
-     Radius 0.131
+     Radius 0.17
     }
     UserActionContext "{A16C3520A6D60701}" {
      UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60702}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
@@ -86,11 +91,12 @@ Vehicle {
       Offset -0.909172 1.656 -1.734
       Angles 0 90 0
      }
-     Radius 0.131
+     Radius 0.17
     }
    }
    additionalActions {
     GRAY_CrewLeanAction "{CE34AF13264D0005}" {
+     "Sort Priority" 10
      ParentContextList {
       "gray_audio_PilotCompartment"
      }
@@ -100,6 +106,7 @@ Vehicle {
      VisibilityRange 5
     }
     GRAY_CrewLeanAction "{CE34AF13264D0007}" {
+     "Sort Priority" 30
      ParentContextList {
       "gray_audio_Passenger_l01"
      }
@@ -109,6 +116,7 @@ Vehicle {
      VisibilityRange 5
     }
     GRAY_CrewLeanAction "{CE34AF13264D0009}" {
+     "Sort Priority" 30
      ParentContextList {
       "gray_audio_Passenger_r01"
      }
@@ -118,6 +126,7 @@ Vehicle {
      VisibilityRange 5
     }
     GRAY_CrewLeanAction "{CE34AF13264D000B}" {
+     "Sort Priority" 30
      ParentContextList {
       "gray_audio_Passenger_r02"
      }
@@ -127,6 +136,7 @@ Vehicle {
      VisibilityRange 5
     }
     GRAY_CrewLeanAction "{CE34AF13264D000D}" {
+     "Sort Priority" 30
      ParentContextList {
       "gray_audio_Passenger_l03"
      }
@@ -136,6 +146,7 @@ Vehicle {
      VisibilityRange 5
     }
     GRAY_CrewLeanAction "{CE34AF13264D000F}" {
+     "Sort Priority" 30
      ParentContextList {
       "gray_audio_Passenger_r03"
      }
@@ -145,6 +156,7 @@ Vehicle {
      VisibilityRange 5
     }
     GRAY_CrewLeanAction "{CE34AF13264D0011}" {
+     "Sort Priority" 30
      ParentContextList {
       "gray_audio_passenger_l02"
      }
@@ -152,6 +164,16 @@ Vehicle {
       Name "Lean in to intercom"
      }
      VisibilityRange 5
+    }
+    GRAY_CabinHandsetAction "{52BB496661E4C5B1}" {
+     "Sort Priority" 10
+     ParentContextList {
+      "gray_audio_Passenger_l03"
+     }
+     VisibilityRange 3.2
+     UIInfo SCR_ActionUIInfo "{52BB496661E4C5B2}" {
+      Name "#VVS-TakeCrewPhone"
+     }
     }
     GRAY_CabinHandsetAction "{6C68C9E248D15FC4}" {
      "Sort Priority" 24

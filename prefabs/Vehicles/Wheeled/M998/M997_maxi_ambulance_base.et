@@ -40,6 +40,7 @@ Vehicle {
    }
    additionalActions {
     GRAY_CrewLeanAction "{CE34AF13264D0001}" {
+     "Sort Priority" 10
      ParentContextList {
       "gray_audio_PilotCompartment"
      }
@@ -49,6 +50,7 @@ Vehicle {
      VisibilityRange 5
     }
     GRAY_CrewLeanAction "{CE34AF13264D0003}" {
+     "Sort Priority" 10
      ParentContextList {
       "gray_audio_Doctor"
      }

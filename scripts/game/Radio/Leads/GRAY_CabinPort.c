@@ -22,6 +22,7 @@ class GRAY_CabinPort
 	protected int m_iService;
 	protected bool m_bOther;
 	protected bool m_bMobile;
+	protected ref GRAY_LavPanel m_LavFace;
 	protected bool m_bLocal;
 	protected bool m_bRemote;
 	protected GRAY_VehicleComms m_Shelf;
@@ -111,6 +112,16 @@ class GRAY_CabinPort
 			m_Shelf = GRAY_VehicleComms.Cast(m_Mount.FindComponent(GRAY_VehicleComms));
 		if (!Location())
 			return false;
+		if (!Definition && m_iModel == GRAY_ECrewModel.C2298 && GRAY_LavPanel.BuiltIn(m_Mount, m_Seat))
+		{
+			m_LavFace = GRAY_LavPanel.Fit(m_Seat, m_Node, m_aLocation);
+			if (!m_LavFace)
+				return false;
+			m_Equipment = m_LavFace.Plate;
+			GRAY_LavPanel.Jacks(m_aFace, m_aOther);
+			Math3D.MatrixCopy(m_aFace, m_aPhone);
+			return m_Equipment != null;
+		}
 		if (Definition && Definition.Receiver.IsEmpty())
 		{
 			// A pre-existing author's bare socket denotes the actual mating
@@ -227,7 +238,7 @@ class GRAY_CabinPort
 				m_Case.SpeakerPanel.Seat(body, radio);
 			if (m_iModel)
 			{
-				m_Panel.Crew(m_iModel);
+				m_Panel.Crew(m_iModel, m_LavFace != null);
 				FitMaster(radio);
 			}
 		}
@@ -369,7 +380,12 @@ class GRAY_CabinPort
 			m_Case.Release();
 		}
 		m_Case = null;
-		if (m_Equipment)
+		if (m_LavFace)
+		{
+			m_Equipment = null;
+			m_LavFace = null;
+		}
+		else if (m_Equipment)
 			delete m_Equipment;
 		if (m_Tray)
 			delete m_Tray;

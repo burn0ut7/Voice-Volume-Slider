@@ -15,9 +15,13 @@ In private inspection the model stays centred through freelook and zoom. Move th
 
 For a physical close-up, aim at the Humvee rack and use **Lean in to radio** (default **F**). Anyone within 2.65 m of the panel can operate the shared radio, on foot or seated. No door, handset or crew assignment is required. Moving out of reach ends the close-up. Exterior handset and crew voice permissions stay separate.
 
-Aim the centre of the view at **FREQ** on the standard shelf. Left-click steps the primary frequency up and right-click steps it down. The wheel works in both directions. Left-click the function selector to toggle power, scroll up for on or down for off. Right-click also selects off. A fitted [ASIP](RT1523.md) keeps its own keypad and selector behavior.
+On foot with a clear view of the standard Humvee shelf, aim directly at **FREQ** or the selector. You can also operate them while leaning in. Left-click steps the primary frequency up and right-click steps it down. The wheel works in both directions. Left-click the function selector to toggle power, scroll up for on or down for off. Right-click also selects off. A fitted [ASIP](RT1523.md) keeps its own keypad and selector behavior.
 
-Use **Lean in to intercom** at your fitted crew box on the armed Humvee, ambulance or LAV. The LAV commander can also select **Lean in to master control**. These controls stay with the seat that owns them. Use **F** again to return. Leaning in never connects a voice circuit or starts transmission.
+Use **Lean in to intercom** at your fitted crew box on the armed Humvee, ambulance or LAV. The LAV commander can also select **Lean in to master control**. Use **F** again to return. Leaning in never connects a voice circuit or starts transmission.
+
+The LAV-25 uses the original C-2298 cases at the driver, gunner, commander and rear-left passenger positions. The thin face carries the moving selector and volume knob. With external intercom enabled, stand immediately behind the open left rear door and aim at the box beside the extinguisher. On foot and at passenger stations, press **F** to grab the shared handset or scroll down to **Lean in to intercom**. Driver, gunner and commander stations offer lean first. Click or scroll over the controls. The rear selector and volume stay with that station even when the seat is empty.
+
+Keep the left rear door open while using the handset from outside. The receiver follows the rear selector and the vehicle’s power and transmit permissions. Select **INT ONLY** for the crew line. With exterior rack access enabled, **ALL** or **A** keys the primary radio. Use **Return handset** to hang up. The commander’s switches stay at the commander station.
 
 ## I have the handset. Who gets my voice?
 

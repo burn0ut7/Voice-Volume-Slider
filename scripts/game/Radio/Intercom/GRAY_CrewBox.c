@@ -246,6 +246,12 @@ class GRAY_CrewBox
 	{
 		bool cargo;
 		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
+		if (!station && body)
+		{
+			GRAY_VehicleEndpoint phone = Panel(body);
+			if (phone && phone.Outlet() == GRAY_LavPanel.CONTEXT)
+				return GRAY_ECrewModel.C2298;
+		}
 		if (!station || !station.AllowsIntercom() || (cargo && !station.PassengerIntercom))
 			return GRAY_ECrewModel.GENERIC;
 		if (station.CrewBox != GRAY_ECrewModel.R124_A1 && !station.LimitedPanels())

@@ -20,9 +20,9 @@ Turret {
      ContextName "gray_audio_TurretCompartment"
      Position PointInfo "{A16C3520A6D60803}" {
       PivotID "gunner_idle"
-      Offset -0.3154 0.97256 0.28294
+      Offset -0.25942 0.94702 0.28293
      }
-     Radius 0.131
+     Radius 0.17
     }
     UserActionContext "{A16C3520A6D60901}" {
      UIInfo SCR_ActionContextUIInfo "{A16C3520A6D60902}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
@@ -30,13 +30,14 @@ Turret {
      ContextName "gray_audio_Commander"
      Position PointInfo "{A16C3520A6D60903}" {
       PivotID "commander_idle"
-      Offset 0.279 0.617 0.257
+      Offset 0.34736 0.72703 0.34618
      }
-     Radius 0.131
+     Radius 0.17
     }
    }
    additionalActions {
     GRAY_CrewLeanAction "{CE34AF13264D0013}" {
+     "Sort Priority" 10
      ParentContextList {
       "gray_audio_TurretCompartment"
      }
@@ -46,6 +47,7 @@ Turret {
      VisibilityRange 5
     }
     GRAY_CrewLeanAction "{CE34AF13264D0015}" {
+     "Sort Priority" 10
      ParentContextList {
       "gray_audio_Commander"
      }
@@ -55,6 +57,7 @@ Turret {
      VisibilityRange 5
     }
     GRAY_CrewLeanAction "{CE34AF13264D001A}" {
+     "Sort Priority" 10
      ParentContextList {
       "gray_master"
      }

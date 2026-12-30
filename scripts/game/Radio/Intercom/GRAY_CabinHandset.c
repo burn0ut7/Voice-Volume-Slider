@@ -413,11 +413,15 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			return false;
 		if (!m_bCabin)
 		{
-			if (!m_bThroughBay && (m_Equipment.ExteriorPhone.IsEmpty() || GetContextIndex(m_Equipment.ExteriorPhone) < 0))
+			if (!m_bRack && m_Equipment.ExteriorPhone == GRAY_LavPanel.CONTEXT && GetContextIndex(GRAY_LavPanel.CONTEXT) >= 0)
+				return GRAY_LavPanel.Reach(GetOwner(), user);
+			if (m_bThroughBay && m_bRack)
+				return !CompartmentAccessComponent.GetVehicleIn(user) && m_Station.AllowsExternalRack() && !UsingHeadset(user) && NearestPoint(user) != null;
+			if (m_Equipment.ExteriorPhone.IsEmpty() || GetContextIndex(m_Equipment.ExteriorPhone) < 0)
 				return false;
-			return super.CanBeShownScript(user) && (!m_bThroughBay || NearestPoint(user) != null);
+			return super.CanBeShownScript(user);
 		}
-		if (user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(m_Station.GetOwner()))
+		if (!m_bSeatJack && GetContextIndex("ASIPPanel") < 0 && user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(m_Station.GetOwner()))
 			return false;
 		bool cargo;
 		if (GRAY_VehicleStation.Find(user, cargo) != m_Station)
