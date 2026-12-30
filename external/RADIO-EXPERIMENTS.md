@@ -980,6 +980,16 @@ The nine-seat LAV test used real seats, scripted crew and the same controlled mo
 
 The final four-seat test recorded 600 advances in 2.50 s at 1.39 m, 120 in 2.71 s at 7.04 m and none at 14.97 or 30.06 m. Facing away at 1.39 m also stopped all advances, probes, mesh updates and collar reads. The four wearers made 24 camera checks in 3.99 s at 30.06 m. Moving back to 1.39 m restored all four, with 528 advances in 2.20 s. These are local script and native-call timings with scripted occupants. They do not measure GPU time, remote voice traffic or a nine-client mission.
 
+### Flexible cable ends
+
+30 December 2026 UTC. Cold start in a separate Workbench project using the production [connector and cord code](RADIO-CORDS.md#motion-contact-and-stretch). The private fixture drove real attachments and sampled the resulting centreline. The measurements below are single-machine script timings. They exclude GPU cost, networking and live microphone audio.
+
+- **Headsets.** Seven configurations covered field, crew, R-148, dual radio, listen-only, a hidden run and AN/PRC-68. Across 7,560 animated steps with 84 detail checks, the rendered endpoints stayed within 0.001 mm of their pins. The largest departure from a fitted sleeve axis was 1.01° up close and 11.45° with the distant mesh. The lower plug followed a 54 mm removal stroke. The captive gland stayed on its radio. The largest discrepancy between a measured plug bone and the simulated end was below 0.01 mm.
+- **Loose ends.** Removing both direction constraints from a settled span woke the links. The first links fell 29 and 31 mm below the pins. The rendering pass added no sideways bias. After the span settled, restoring one direction woke it again. This checks free rotation at a known position. It does not create a dropped item.
+- **Bending and cost.** Six moving spans covered sideways, downward, upward, short, extended and opposing pulls. In 7,200 steps there were no endpoint gaps or reversals in the ten rings nearest either plug. All six settled to sleep. These sweeps took 342 ms total including both mesh sampling paths. The separate head turns and rig changes took 252 ms for 7,560 steps, about 0.033 ms per step. These are stress tests. They do not measure an entire multiplayer frame.
+- **In the LAV.** Across 25 samples of a seated head turn, the visible cable left the earcup and chest plug within 0.65° of their sleeve directions. The run kept its endpoints while the camera moved across both distance thresholds and back through first person. The earlier native bounds assertion during repeated rig swaps did not recur on the cold pass after giving each visual its own skeleton.
+- **Handset regression.** Aimed pickup, lift, return and rejection at a different station passed for all nine LAV seats, four M151 seats and three M923A1 command truck seats. The isolated world had no live microphone input.
+
 ### Wearable audio connections
 
 29 December 2026. [Controls, equipment and authoring](RADIO-CONNECTIONS.md). Ran in an isolated Slider project with a separate test addon. The harness invokes the production wheel, panel targets, station actions, controller requests and equipment callbacks. There are no test hooks in the release addon.
