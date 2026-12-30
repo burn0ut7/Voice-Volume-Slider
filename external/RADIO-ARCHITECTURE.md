@@ -27,6 +27,8 @@ Reforger controls delivery. [Slider](../scripts/game/GRAY_VoiceSlider.c) identif
 
 ## Test status
 
+**Native voice delivery.** [Two-client checks](RADIO-EXPERIMENTS.md#native-radio-delivery) passed on SliderLocal and Everon. Keep the panel filters in the direct voice chain. After graph edits, verify incoming radio callbacks and both frequency displays. Scripted radio messages alone missed this regression. Listening quality and performance under load remain open.
+
 **RT-1523F prototype.** [Device architecture and controls](RT1523.md) keep one server machine per receiver. The world display, crew terminal and local inspection all refer to it. [Integration tests](RADIO-EXPERIMENTS.md#rt-1523f-device-prototype) passed on a private PC build. **Performance** has measured mesh and texture sizes, with full-match traffic and CPU cost still open. **Realism** covers SC/PT controls, visible switch travel and shared state. RF reception and audible speech need a separate pass with the current receiver branch.
 
 **Performance** checks CPU, network and latency budgets. **Realism** compares behavior with physics, [ACRE2](https://acre2.idi-systems.com/wiki/user/basic-concepts) or listening tests. Grade them independently.

@@ -1190,36 +1190,6 @@ AudioClass {
   }
  }
  filter_chain {
-  FilterChainClass "281623" {
-   id 281623
-   name "Direct vehicle acoustics"
-   version 5
-   tl -640 -448
-   ins {
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "280598:65" {
-       id 280598
-       port 65
-      }
-     }
-    }
-    ConnectionsClass "con:2" {
-     id 2
-     links {
-      ConnectionClass "282647:65" {
-       id 282647
-       port 65
-      }
-     }
-    }
-   }
-   pi {
-    6 0
-   }
-   ports 2
-  }
   FilterChainClass "270359" {
    id 270359
    name "Spectator speech"
@@ -1432,7 +1402,7 @@ AudioClass {
   }
   FilterChainClass "53271" {
    id 53271
-   name "FilterChain 52"
+   name "Direct voice, language and vehicle acoustics"
    version 5
    tl -512 -960
    ins {
@@ -1562,11 +1532,29 @@ AudioClass {
       }
      }
     }
+    ConnectionsClass "con:15" {
+     id 15
+     links {
+      ConnectionClass "280598:65" {
+       id 280598
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:16" {
+     id 16
+     links {
+      ConnectionClass "282647:65" {
+       id 282647
+       port 65
+      }
+     }
+    }
    }
    pi {
-    32766 0
+    131070 0
    }
-   ports 14
+   ports 16
   }
   FilterChainClass "235543" {
    id 235543
@@ -2506,15 +2494,6 @@ AudioClass {
       }
      }
     }
-    ConnectionsClass "con:1" {
-     id 1
-     links {
-      ConnectionClass "281623:65" {
-       id 281623
-       port 65
-      }
-     }
-    }
     ConnectionsClass "con:64" {
      id 64
      links {
@@ -2526,7 +2505,7 @@ AudioClass {
     }
    }
    pi {
-    3 0
+    1 0
    }
    pu {
     1 0

@@ -1054,6 +1054,14 @@ Keep Original as the control. Try Speaker EQ first on clear FM, then compare Lig
 
 **Local evidence.** Under `RadioAcousticsLab/VoiceBench/Engine`, `voicecost.csv` contains the timing runs. `mic01` is the pre-trim peer run, `mic02` the corrected local run and `mic04` the extra eight events. Each has raw WAV, timed text and CSV. The incomplete `mic03` capture was excluded. See the local README for the three listening reels. The private replay bank and helper have been removed from the loaded test addon.
 
+### Native radio delivery
+
+30 December 2026 · Reforger 1.9.0.42 · private dedicated server and two diagnostic clients. The test drove the broadcast and proximity actions, counted native capture and receive events and sampled the HUD. It supplied no receive callbacks. Both players used US PRC-68s on 32 MHz.
+
+The separate vehicle filter chain introduced with direct acoustics reproduced the failure on SliderLocal and an Everon test layer. Capture continued and direct speech arrived, but neither client received radio callbacks. Stock Everon and the December 27 graph passed. Moving both low-pass filters to the end of the existing direct chain restored both directions on both maps. Each Everon listener counted 179 radio callbacks and 68 direct callbacks.
+
+On SliderLocal the driver selected the M1025 rack with the personal radio off. The fixture held the channel action across frames and suppressed synthetic release events until key-up. The server reported the rack keyed at 32000 kHz. The outside PRC-68 counted 176 radio callbacks. The reply arrived on Radio_VoiceListener with the handset returned. Both endpoints displayed 32.000 MHz on send and receive. These checks cover routing and HUD state. Physical keyboard input, audible quality, panel attenuation and full-match performance remain unmeasured.
+
 ### Voice listening study
 
 26 December 2026 · Offline, using hardware from `de983ec`. [Reference recordings, circuit terminology and next trial](RADIO-VOICE.md). Open the sibling `RadioAcousticsLab/VoiceBench/Listen.html` with its local exports folder. No changes to live audio. Scores below apply only to these inputs.
