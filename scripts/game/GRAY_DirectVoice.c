@@ -7,12 +7,11 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	protected BaseCompartmentSlot m_Seat;
 	protected float m_fMotor = 1;
 
-	// Openings are measured from this seat. The moving line to the other head
-	// is checked separately, so stepping in front of the opening matters.
+	// A door or hatch serves the whole vehicle. Seat geometry still
+	// distinguishes a clear opening from a broken pane or a closed hull.
 	protected ref TraceParam m_Ray;
 	protected vector m_vSeatPoint;
 	protected vector m_vOpening;
-	protected int m_iDoors;
 	protected static const int SURVEY_MS = 900;
 	protected static int s_iNextPhase;
 	protected int m_iPhase;
@@ -28,8 +27,8 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	protected bool m_bRoofPort;
 	protected bool m_bOpenExit;
 	protected ref array<BaseCompartmentSlot> m_aSeats;
-	protected ref array<int> m_aDoorIndices;
-	protected ref array<vector> m_aLowDoors;
+	protected ref array<BaseCompartmentManagerComponent> m_aManagers;
+	protected ref array<vector> m_aEntries;
 
 	// Spread routine checks across twelve mixer passes. Seats, doors
 	// and head movement still invalidate the geometry immediately.
@@ -63,7 +62,7 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 			m_Vehicle = vehicle;
 			m_fChecked = -1;
 			m_fNextSurvey = 0;
-			m_iDoors = 0;
+			m_bOpenExit = false;
 			m_fSwingUntil = 0;
 		}
 
@@ -163,86 +162,58 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A low exit can be below every head-height ray. Allow one bend through
-	//! the closest passenger seat in this section. Both legs must be clear.
-	protected bool ReachesDoor(vector entry, vector up)
+	//! Native exit assignments are boarding rules. The driver, rear
+	//! passengers and separate turret managers share the same air.
+	protected void CollectManagers()
 	{
-		if (Air(m_vHead, entry))
-			return true;
-
-		float nearest = 9;
-		vector via;
+		if (!m_aSeats)
+		{
+			m_aSeats = {};
+			m_aManagers = {};
+			m_aEntries = {};
+		}
+		m_aSeats.Clear();
+		m_aManagers.Clear();
+		BaseCompartmentManagerComponent hull = BaseCompartmentManagerComponent.Cast(m_Vehicle.FindComponent(BaseCompartmentManagerComponent));
+		if (hull)
+		{
+			m_aManagers.Insert(hull);
+			hull.GetCompartments(m_aSeats);
+		}
 		foreach (BaseCompartmentSlot seat : m_aSeats)
 		{
-			if (!seat || seat == m_Seat || seat.GetType() != ECompartmentType.CARGO
-				|| seat.GetCompartmentSection() != m_Seat.GetCompartmentSection())
+			if (!seat)
 				continue;
-
-			vector point = seat.GetPosition() + up * 0.7;
-			float distanceSq = vector.DistanceSq(point, entry);
-			if (distanceSq < nearest && vector.DistanceSq(m_vHead, point) <= 9)
-			{
-				nearest = distanceSq;
-				via = point;
-			}
+			BaseCompartmentManagerComponent manager = seat.GetManager();
+			if (manager && !m_aManagers.Contains(manager))
+				m_aManagers.Insert(manager);
 		}
-		return nearest < 9 && Air(m_vHead, via) && Air(via, entry);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void SurveyPorts()
+	//! The nearest entry improves clarity, but missing entry coordinates
+	//! or a blocked line from a distant seat cannot silence an open cabin.
+	protected bool OpenExits()
 	{
-		m_bRoofPort = false;
-		m_bOpenExit = false;
-		if (m_aLowDoors)
-			m_aLowDoors.Clear();
-		bool enclosed = !m_bOverhead && m_iClear < 4;
-		if (!enclosed && !m_iDoors)
-			return;
-
-		BaseCompartmentManagerComponent manager = BaseCompartmentManagerComponent.Cast(m_Vehicle.FindComponent(BaseCompartmentManagerComponent));
-		if (!manager)
-			return;
-
-		vector up = m_Vehicle.GetTransformAxis(1);
-		if (enclosed)
+		m_aEntries.Clear();
+		bool opened;
+		foreach (BaseCompartmentManagerComponent manager : m_aManagers)
 		{
-			if (!m_aSeats)
-				m_aSeats = {};
-			m_aSeats.Clear();
-			manager.GetCompartments(m_aSeats);
-			m_bRoofPort = OpenRoofPort(up);
-		}
-		if (!m_iDoors || m_Seat.GetManager() != manager)
-			return;
-
-		if (!m_aDoorIndices)
-			m_aDoorIndices = {};
-		m_aDoorIndices.Clear();
-		m_Seat.GetAvailableDoorIndices(m_aDoorIndices);
-		foreach (int index : m_aDoorIndices)
-		{
-			if (index < 0 || index >= 24 || !(m_iDoors & (1 << index)))
-				continue;
-
-			if (m_iClear > 0 || m_bOverhead)
+			int doors = Open(manager);
+			for (int i = 0; doors; i++)
 			{
-				m_bOpenExit = true;
-				return;
+				if (doors & 1)
+				{
+					opened = true;
+					CompartmentDoorInfo door = manager.GetDoorInfo(i);
+					PointInfo entry = door.GetEntryPointInfo();
+					if (entry)
+						m_aEntries.Insert(entry.GetWorldTransformAxis(3) + m_Vehicle.GetTransformAxis(1) * 0.7);
+				}
+				doors = doors >> 1;
 			}
-
-			CompartmentDoorInfo door = manager.GetDoorInfo(index);
-			if (!door || !door.GetEntryPointInfo())
-				continue;
-
-			vector entry = door.GetEntryPointInfo().GetWorldTransformAxis(3) + up * 0.7;
-			if (vector.Dot(m_vHead - entry, up) < 0.25 || !ReachesDoor(entry, up))
-				continue;
-
-			if (!m_aLowDoors)
-				m_aLowDoors = {};
-			m_aLowDoors.Insert(m_Vehicle.CoordToLocal(entry));
 		}
+		return opened;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -255,10 +226,12 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 
 		m_fChecked = now;
 		vector local = m_Vehicle.CoordToLocal(m_vHead);
-		int doors = Doors(m_Seat, m_Vehicle);
-		if (doors != m_iDoors)
+		if (now >= m_fNextSurvey || !m_aManagers)
+			CollectManagers();
+		bool open = OpenExits();
+		if (open != m_bOpenExit)
 		{
-			m_iDoors = doors;
+			m_bOpenExit = open;
 			m_fSwingUntil = now + 1800;
 		}
 		else if (now < m_fNextSurvey && vector.DistanceSq(local, m_vSeatPoint) < 0.04)
@@ -320,7 +293,7 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 		else if (!m_iPanel && armor >= 2)
 			m_iPanel = ARMOR;
 
-		SurveyPorts();
+		m_bRoofPort = !m_bOpenExit && !m_bOverhead && m_iClear < 4 && OpenRoofPort(m_Vehicle.GetTransformAxis(1));
 		if (m_vOpening.LengthSq() > 0.01)
 			m_vOpening.Normalize();
 	}
@@ -370,38 +343,22 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	protected float Across(vector other, float metres, float radius, float now, inout bool muffled, inout bool throughPanel)
 	{
 		Survey(now);
-		// Require an exit as well as a clear line. A single long trace
-		// can slip between plates or end inside a large vehicle.
-		if (m_iClear == 0 && !m_bOverhead)
+		// At a real door everyone can hear the caller, even across the
+		// hull. A second vehicle can still filter the other endpoint.
+		if (m_bOpenExit)
 		{
-			float gain = Indirect(metres, radius);
-			bool viaDoor;
-			bool atDoor;
-			// A solid panel strips the consonants. A real opening bypasses
-			// this layer, but cannot clear a panel crossed at the other end.
-			if (m_aLowDoors && !m_aLowDoors.IsEmpty())
+			foreach (vector entry : m_aEntries)
 			{
-				// Use the distance via the opening, so an order at the
-				// door carries better than one across the opposite plate.
-				vector outside = m_Vehicle.CoordToLocal(other);
-				foreach (vector entry : m_aLowDoors)
-				{
-					float path = vector.Distance(m_vSeatPoint, entry) + vector.Distance(entry, outside);
-					float opening = Through(0.18, path, radius * 0.20) / Math.Max(1, path * 0.5);
-					if (opening <= gain)
-						continue;
-
-					gain = opening;
-					viaDoor = true;
-					atDoor = vector.DistanceSq(entry, outside) <= 4;
-				}
+				if (vector.DistanceSq(entry, other) <= 4)
+					return Through(0.60, metres, Math.Max(6, radius * 0.75));
 			}
-			if (!atDoor)
-				muffled = true;
-			if (!viaDoor && SolidPanel())
+		}
+		else if (!m_iClear && !m_bOverhead)
+		{
+			muffled = true;
+			if (SolidPanel())
 				throughPanel = true;
-
-			return gain;
+			return Indirect(metres, radius);
 		}
 
 		vector delta = other - m_vHead;
@@ -427,8 +384,7 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 				if (m_iClear >= 4 && m_bOverhead)
 					return 1;
 
-				// Only an open physical exit and a clear head-to-head path
-				// bypass the cabin filter. Never undo the other endpoint.
+				// A broken window alone keeps the lighter cabin sound.
 				if (!m_bOpenExit)
 					muffled = true;
 				float opening = 0.28 + 0.08 * paths + 0.24 * width;
@@ -436,9 +392,13 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 			}
 		}
 
-		// Keep the thick sound on the far side while the panel carries
-		// more than the gap. Brighten at the jamb before the path clears.
+		// Every seat gets a useful voice through any real opening.
+		// Keep the profile, distance, direction and engine masking.
 		muffled = true;
+		if (m_bOpenExit)
+			return Through(0.45, metres, Math.Max(6, radius * 0.45));
+
+		// For a broken pane, follow the stronger of the two paths.
 		float reach = Math.Max(4, radius * (0.18 + 0.32 * width) * bend);
 		float corner = Through((0.14 + 0.31 * Math.Sqrt(width)) * bend, metres, reach);
 		float panel = Indirect(metres, radius);
