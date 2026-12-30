@@ -15,7 +15,6 @@ class GRAY_LeadLedge
 	protected float m_fBack;
 	protected float m_fLeft;
 	protected float m_fRight;
-	vector Tip;
 	vector Upper;
 	vector Lower;
 	float Prefix;
@@ -120,7 +119,7 @@ class GRAY_LeadLedge
 	//------------------------------------------------------------------------------------------------
 	//! Unfold the three faces along the edge. Sliding the two contact points
 	//! by distance on that strip gives the shortest route at any pull angle.
-	float Route(vector tip, vector end)
+	float Route(vector end)
 	{
 		Prefix = 0;
 		Under = false;
@@ -128,29 +127,26 @@ class GRAY_LeadLedge
 		if (y >= m_fTop)
 			return 0;
 		float x = vector.Dot(end, m_vOut);
-		float a = vector.Dot(tip, m_vOut);
-		float h = vector.Dot(tip, m_vNormal);
-		float fraction = Math.Clamp((h - m_fTop) / Math.Max(0.0001, h - y), 0, 1);
-		if (a + (x - a) * fraction >= m_fEdge && x >= m_fEdge)
+		// Socket is the origin of this measured support frame.
+		float fraction = Math.Clamp(-m_fTop / Math.Max(0.0001, -y), 0, 1);
+		if (x * fraction >= m_fEdge && x >= m_fEdge)
 			return 0;
-		Tip = tip;
-		float b = Math.Max(a, m_fEdge);
+		float b = Math.Max(0, m_fEdge);
 		float low = m_fTop;
 		if (x < b)
 		{
 			low = Math.Max(y, m_fBottom);
 			Under = true;
 		}
-		float up = Math.Sqrt((h - m_fTop) * (h - m_fTop) + (b - a) * (b - a));
+		float up = Math.Sqrt(m_fTop * m_fTop + b * b);
 		float drop = m_fTop - low;
 		float away = Math.Sqrt((low - y) * (low - y) + (x - b) * (x - b));
-		float side = vector.Dot(tip, m_vSide);
-		float slope = (vector.Dot(end, m_vSide) - side) / Math.Max(0.0001, up + drop + away);
-		float first = Math.Clamp(side + slope * up, m_fLeft, m_fRight);
-		float last = Math.Clamp(side + slope * (up + drop), m_fLeft, m_fRight);
+		float slope = vector.Dot(end, m_vSide) / Math.Max(0.0001, up + drop + away);
+		float first = Math.Clamp(slope * up, m_fLeft, m_fRight);
+		float last = Math.Clamp(slope * (up + drop), m_fLeft, m_fRight);
 		Upper = m_vOut * b + m_vNormal * m_fTop + m_vSide * first;
 		Lower = m_vOut * b + m_vNormal * low + m_vSide * last;
-		Prefix = tip.Length() + vector.Distance(tip, Upper) + vector.Distance(Upper, Lower);
+		Prefix = Upper.Length() + vector.Distance(Upper, Lower);
 		return Math.Max(0, Prefix + vector.Distance(Lower, end) - end.Length());
 	}
 

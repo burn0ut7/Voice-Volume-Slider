@@ -34,14 +34,13 @@ class GRAY_LeadWinding : GRAY_LeadTube
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Wind(GRAY_LeadTurn turn, vector root[4], vector exit, float first, float last, GRAY_LeadCover cover)
+	void Wind(GRAY_LeadTurn turn, vector root[4], vector normal, float first, float last, GRAY_LeadCover cover)
 	{
 		int from;
 		if (first == 0 && turn.Before > 0.001)
 		{
 			m_aPoints[0] = vector.Zero;
-			m_aPoints[1] = exit;
-			from = 2;
+			from = EXTRA + 1;
 		}
 		for (int i = from; i <= LAST; i++)
 		{
@@ -53,6 +52,21 @@ class GRAY_LeadWinding : GRAY_LeadTube
 		// A recessed feed can lie slightly inside the shaft's clearance radius.
 		if (first == 0)
 			m_aPoints[0] = vector.Zero;
+		if (from)
+		{
+			// The winding is taut. Only shape the approach before contact.
+			vector tangent = m_aPoints[from];
+			float distance = tangent.Length();
+			float reach = Math.Min(0.045, distance * 0.9);
+			for (int k = 1; k < from; k++)
+			{
+				float u = k * (1.0 / (from - 1));
+				vector p = tangent * (u * u * reach / Math.Max(distance, 0.0001));
+				m_aPoints[k] = GRAY_LeadFlex.CurvePoint(p, vector.Zero, normal, reach);
+				if (cover)
+					m_aPoints[k] = cover.Project(m_aPoints[k]);
+			}
+		}
 		Draw(null);
 	}
 }
@@ -65,18 +79,12 @@ class GRAY_LeadWrap
 	protected ref GRAY_LeadTurn m_Turn = new GRAY_LeadTurn();
 	protected vector m_vEnd;
 	protected vector m_vStart;
+	protected vector m_vNormal;
 	protected vector m_vState;
 	protected vector m_aFrame[4];
-	protected vector m_vExit;
 	vector Pivot;
 	float Prefix;
 	float Length;
-
-	//------------------------------------------------------------------------------------------------
-	vector Exit()
-	{
-		return m_vExit;
-	}
 
 	//------------------------------------------------------------------------------------------------
 	int Intervals()
@@ -99,12 +107,13 @@ class GRAY_LeadWrap
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool Update(IEntity root, vector state, vector end, vector exit, float radius, bool coiled, GRAY_LeadCover cover)
+	bool Update(IEntity root, vector state, vector end, vector normal, float radius, bool coiled, GRAY_LeadCover cover)
 	{
 		vector frame[4];
 		root.GetWorldTransform(frame);
 		vector worldEnd = end.Multiply4(frame);
-		if (Prefix > 0 && state == m_vState && vector.DistanceSq(m_vStart, frame[3]) < 0.000004 && vector.DistanceSq(m_vEnd, worldEnd) < 0.000016)
+		if (Prefix > 0 && state == m_vState && vector.DistanceSq(normal, m_vNormal) < 0.0004
+			&& vector.DistanceSq(m_vStart, frame[3]) < 0.000004 && vector.DistanceSq(m_vEnd, worldEnd) < 0.000016)
 			return true;
 		m_Turn.Read(state, frame[3], worldEnd);
 		if (m_Turn.Angle <= 0)
@@ -114,6 +123,7 @@ class GRAY_LeadWrap
 		}
 
 		m_vState = state;
+		m_vNormal = normal;
 		m_vStart = frame[3];
 		m_vEnd = worldEnd;
 		Pivot = (m_Turn.OnPost(1) - frame[3]).InvMultiply3(frame);
@@ -125,7 +135,6 @@ class GRAY_LeadWrap
 		if (coiled)
 		{
 			Math3D.MatrixCopy(frame, m_aFrame);
-			m_vExit = exit;
 			return true;
 		}
 		int count = Math.ClampInt(Math.Ceil(m_Turn.Angle / (1.25 * Math.PI2)), 1, 8);
@@ -145,7 +154,7 @@ class GRAY_LeadWrap
 			m_Parts.Insert(section);
 		}
 		for (int i = 0; i < count; i++)
-			m_Parts[i].Wind(m_Turn, frame, exit, i * 1.0 / count, (i + 1.0) / count, cover);
+			m_Parts[i].Wind(m_Turn, frame, normal, i * 1.0 / count, (i + 1.0) / count, cover);
 		return true;
 	}
 }

@@ -48,7 +48,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		for (int i = 0; i <= END; i++)
 		{
 			m_aArcId[i] = anim.GetBoneIndex("i_arc_" + i.ToString());
-			if (!anim.GetBoneMatrix(m_aArcId[i], transform))
+			if (m_aArcId[i] == -1 || !anim.GetBoneMatrix(m_aArcId[i], transform))
 				return false;
 			m_aBind[i] = transform[3][2];
 			if (i >= TAIL && i <= END - TAIL)
@@ -58,7 +58,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 					return false;
 			}
 		}
-		return true;
+		return m_aBind[END] > 0.01;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -124,8 +124,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		if (!wrapped)
 			sag = path.Sag;
 		int last = span.Contacts() + 1;
-		vector a = span.Point(0) - origin;
-		Add(a);
+		vector a = vector.Zero;
 		for (int j = 1; j <= last; j++)
 		{
 			vector b = span.Point(j) - origin;
@@ -162,29 +161,23 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		m_bSupported = path.Span && path.Span.Ready() && (path.Supported || path.Span.Contacts());
 		if (path.Ledge && path.Ledge.Prefix > 0)
 		{
-			Add(path.Ledge.Tip);
 			Add(path.Ledge.Upper);
 			Add(path.Ledge.Lower);
 		}
 		else if (m_bSupported)
 			Supported(path, wrap != null);
-		else if (wrap)
-			Add(wrap.Exit());
 		if (wrap)
 		{
 			int intervals = wrap.Intervals();
 			for (int n = 0; n <= intervals; n++)
 				Add(wrap.TurnPoint(n * 1.0 / intervals));
 		}
-		int free = RINGS;
+		int free = FREE + 1;
 		if (!wrap && m_bSupported)
 			free = 0;
 		for (int i = 0; i < free; i++)
 		{
 			vector nextPoint = path.Sample(i);
-			// Keep the last centimetre aligned with the receiver's ferrule.
-			if (i == LAST - 1)
-				nextPoint = vector.Lerp(path.End, path.Nodes[GRAY_LeadPath.LINKS], 0.62);
 			vector corner;
 			if (path.Ledge && path.Ledge.Corner(m_aLine[m_iLast], nextPoint, corner))
 				Add(corner);
@@ -230,6 +223,37 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 			m_aClearance[guide] = m_aClearance[guide] + offset;
 			m_aClearance[guide + 1] = m_aClearance[guide + 1] + offset;
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Six native joints per uncoiled end. Concentrate a few near each
+	// ferrule and turn their rings along the load-dependent centreline.
+	protected float Run(float unit, float length)
+	{
+		return length * unit * (0.47 + 0.53 * unit * unit);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FlexTip(GRAY_LeadPath path, vector pin, vector normal, float reach, inout vector point, inout vector axis)
+	{
+		if (normal == vector.Zero || vector.DistanceSq(point, pin) >= reach * reach)
+			return;
+
+		vector curved = GRAY_LeadFlex.CurvePoint(point, pin, normal, reach);
+		vector next = GRAY_LeadFlex.CurvePoint(point + axis * 0.0005, pin, normal, reach);
+		if (m_bSupported)
+		{
+			// The swept coil has more clearance than the bare tail.
+			// Keep the thinner jacket inside that same tested envelope.
+			vector offset = curved - point;
+			if (offset.LengthSq() > 0.000225)
+				offset = offset.Normalized() * 0.015;
+			point += path.Span.GuideOffset(path.Contacts.Origin + point, offset);
+		}
+		else
+			point = curved;
+		if (vector.DistanceSq(next, curved) > 0.000000001)
+			axis = (next - curved).Normalized();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -295,13 +319,15 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		vector previous, up;
 		vector mat[4];
 		int k = 1;
+		float fromBoot = Math.Min(lead, path.FlexLength());
+		float fromHand = Math.Min(m_fTail, path.FlexLength());
 		for (int i = 0; i <= END; i++)
 		{
 			float s = lead + (i - TAIL) * spacing;
 			if (i < TAIL)
-				s = i * (lead / TAIL);
+				s = Run(i * (1.0 / TAIL), lead);
 			else if (i > END - TAIL)
-				s = length - (END - i) * (m_fTail / TAIL);
+				s = length - Run((END - i) * (1.0 / TAIL), m_fTail);
 			while (k < m_iLast && m_aArc[k] < s)
 				k++;
 			float f = (s - m_aArc[k - 1]) / (m_aArc[k] - m_aArc[k - 1]);
@@ -309,6 +335,14 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 			if (m_bSupported && m_aClearance[i] != vector.Zero)
 				p += path.Span.GuideOffset(path.Contacts.Origin + p, m_aClearance[i]);
 			vector axis = vector.Lerp(m_aDir[k - 1], m_aDir[k], f).Normalized();
+			if (i == 0 && path.SocketAxis != vector.Zero)
+				axis = path.SocketAxis;
+			else if (i == END && path.EndAxis != vector.Zero)
+				axis = -path.EndAxis;
+			else if (i < TAIL)
+				FlexTip(path, vector.Zero, path.SocketAxis, fromBoot, p, axis);
+			else if (i > END - TAIL)
+				FlexTip(path, path.End, path.EndAxis, fromHand, p, axis);
 			// Rotate the ring through the shortest turn from the last
 			// tangent. A projection alone can flip near a right angle.
 			float align = 1 + vector.Dot(previous, axis);

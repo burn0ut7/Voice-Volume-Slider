@@ -1,5 +1,5 @@
 //! Short, non-interactive cable in its mount's coordinate system. Endpoints are always pinned.
-//! The two short tails are outside the solver so strain relief stays aligned with the plugs.
+//! Pin the boot tips. Gravity, contact and tension act on both adjacent links.
 class GRAY_LeadPath
 {
 	static const int LINKS = 12;
@@ -13,10 +13,12 @@ class GRAY_LeadPath
 	ref GRAY_LeadSpan Span;
 	bool Supported;
 	bool Seated;
+	bool Collar;
 	vector Sag;
 	vector DrawnSag;
 	protected vector m_vSagSpeed;
 	ref GRAY_LeadCover Cover;
+	ref GRAY_LeadCase Receiver;
 	ref GRAY_LeadCuff Cuff;
 	GRAY_LeadWebbing Webbing;
 	ref GRAY_LeadTorso Torso;
@@ -43,7 +45,9 @@ class GRAY_LeadPath
 	protected bool m_bHookChecked;
 	protected vector m_vHookNormal;
 	protected vector m_vHookPoint;
-	protected float m_fHookExit = 0.038;
+	vector PlugAxis;
+	vector SocketAxis;
+	vector EndAxis;
 
 	//------------------------------------------------------------------------------------------------
 	GRAY_LeadWrap Winding()
@@ -68,7 +72,7 @@ class GRAY_LeadPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float Route(IEntity visual, vector state, vector end, vector exit, float radius, bool coiled = false, GRAY_LeadTurn near = null)
+	float Route(IEntity visual, vector state, vector end, vector normal, float radius, bool coiled = false, GRAY_LeadTurn near = null)
 	{
 		m_fClearance = 0;
 		if (near)
@@ -85,7 +89,7 @@ class GRAY_LeadPath
 		{
 			if (!m_Wrap)
 				m_Wrap = new GRAY_LeadWrap();
-			if (m_Wrap.Update(visual, state, end, exit, radius, coiled, Cover))
+			if (m_Wrap.Update(visual, state, end, normal, radius, coiled, Cover))
 				return m_Wrap.Length;
 		}
 		ClearRoute();
@@ -117,13 +121,11 @@ class GRAY_LeadPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The short straight section below a handset is flexible. Measure
-	//! its clearance once at the cradle. A console can be closer than
-	//! the nominal tangent, even though the socket itself is clear.
-	float HookExit(IEntity mount, vector origin, vector tip, vector down)
+	//! The hook can be just above the console. Fit its actual support once.
+	void FitHook(IEntity mount, vector origin, vector tip, vector down)
 	{
 		if (m_bHookChecked)
-			return m_fHookExit;
+			return;
 		m_bHookChecked = true;
 		TraceSphere probe = new TraceSphere();
 		probe.Radius = GRAY_LeadSpan.RADIUS;
@@ -135,18 +137,15 @@ class GRAY_LeadPath
 		// The resting loop travels with the host. Do not bake a passing
 		// character into its pose.
 		if (hit < 0 || hit >= 1 || !probe.TraceEnt || probe.TraceEnt.GetRootParent() != mount.GetRootParent())
-			return m_fHookExit;
+			return;
 		vector frame[4];
 		mount.GetWorldTransform(frame);
 		vector normal = probe.TraceNorm.InvMultiply3(frame);
 		float slope = -vector.Dot(down, normal);
 		if (slope < 0.15)
-			return m_fHookExit;
+			return;
 		m_vHookNormal = normal;
 		m_vHookPoint = mount.CoordToLocal(probe.ContactPoint) - origin;
-		// Leave the same space as a full span sweep plus its contact skin.
-		m_fHookExit = Math.Clamp(hit * 0.16 - GRAY_LeadSpan.SKIN / slope, 0, m_fHookExit);
-		return m_fHookExit;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -200,6 +199,14 @@ class GRAY_LeadPath
 	{
 		float u = 1 - t;
 		return a * (u * u * u) + b * (3 * u * u * t) + c * (3 * u * t * t) + d * (t * t * t);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The length over which the jacket yields to the free chain. Its end
+	//! tangent follows the connector. There is no fixed straight section.
+	float FlexLength()
+	{
+		return 0.094 - 0.049 * m_fTension;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -295,6 +302,26 @@ class GRAY_LeadPath
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Only stop a free link if it would double back through the ferrule.
+	//! The tangent is determined by the pull, with no extra pinned length.
+	protected vector ClearBoot(vector point, vector tip, vector normal)
+	{
+		vector offset = point - tip;
+		float through = vector.Dot(offset, normal);
+		if (through >= 0)
+			return point;
+
+		vector along = offset - normal * through;
+		if (along.LengthSq() < 0.00000001)
+		{
+			along = normal * vector.Up;
+			if (along.LengthSq() < 0.0001)
+				along = normal * "1 0 0";
+		}
+		return tip + along.Normalized() * offset.Length();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Alternating sweep direction prevents a persistent bias towards one end.
 	protected void Solve(float segment, vector gravity, float allowance = 0)
 	{
@@ -306,7 +333,8 @@ class GRAY_LeadPath
 		float retention = 0.96 - spring * 0.95;
 		if (Seated)
 		{
-			pull *= 2;
+			if (!Collar)
+				pull *= 2;
 			retention -= 0.13;
 		}
 		if (Cuff)
@@ -314,11 +342,28 @@ class GRAY_LeadPath
 			spring = Math.Max(spring, 0.004);
 			retention -= 0.058;
 		}
+		// Bending moment from the moulded sleeve, applied only at the two
+		// adjacent free particles. A pull shortens the bend and wins over
+		// the small restoring force. Neither particle has a prescribed pose.
+		float elastic = Math.Min(0.00084, segment * 0.026) * (1 - 0.68 * m_fTension);
+		// A short headset drop has less hanging mass per link. Spread the
+		// bending moment over the next link too so the slack rounds the
+		// chest plug instead of folding immediately behind its tip.
+		if (Collar)
+			elastic = segment * 0.17 * (1 - 0.8 * m_fTension);
 		vector chord = (Nodes[LINKS] - Nodes[0]) / LINKS;
 		for (int i = 1; i < LINKS; i++)
 		{
 			vector point = Nodes[i];
 			vector drift = (point - m_aBefore[i]) * retention;
+			if (i == 1)
+				drift += PlugAxis * elastic;
+			else if (i == LINKS - 1)
+				drift += EndAxis * elastic;
+			else if (Collar && i == 2)
+				drift += PlugAxis * (elastic * 0.3);
+			else if (Collar && i == LINKS - 2)
+				drift += EndAxis * (elastic * 0.3);
 			Nodes[i] = point + drift + pull + (Nodes[0] + chord * (i * 1.0) - point) * spring;
 			m_aBefore[i] = point;
 		}
@@ -345,6 +390,23 @@ class GRAY_LeadPath
 					Nodes[k + 1] = Nodes[k + 1] - offset * 0.5;
 				}
 			}
+		}
+
+		// A slack loop can fold back over a single link as its plug
+		// swings past. Spread the legs of a tight turn before collision
+		// projection, without moving either connector.
+		float widthLimitSq = 2 * segment * segment;
+		for (int link = 0; link < LINKS - 1; link++)
+		{
+			vector across = Nodes[link + 2] - Nodes[link];
+			float widthSq = across.LengthSq();
+			if (widthSq >= widthLimitSq || widthSq < 0.000000001)
+				continue;
+			vector spread = across * (0.45 * (Math.Sqrt(widthLimitSq / widthSq) - 1));
+			if (link > 0)
+				Nodes[link] = Nodes[link] - spread;
+			if (link + 2 < LINKS)
+				Nodes[link + 2] = Nodes[link + 2] + spread;
 		}
 
 		// A soft three-point bend constraint at ordinary curvature, stiffer at a
@@ -376,7 +438,7 @@ class GRAY_LeadPath
 				}
 			}
 			vector previous = m_aBefore[n];
-			if (project || m_fClearance > 0 || Cover || Ledge || Cuff || Webbing || Torso)
+			if (project || m_fClearance > 0 || Cover || Ledge || Cuff || Webbing || Torso || Receiver || n == 1 || n == LINKS - 1)
 			{
 				vector support = fixedPoint;
 				if (project)
@@ -393,6 +455,12 @@ class GRAY_LeadPath
 					support = Webbing.Project(support);
 				if (Cuff)
 					support = Cuff.Project(support);
+				if (Receiver)
+					support = Receiver.Project(support);
+				if (n == 1)
+					support = ClearBoot(support, Nodes[0], PlugAxis);
+				else if (n == LINKS - 1)
+					support = ClearBoot(support, Nodes[LINKS], EndAxis);
 				if (vector.DistanceSq(support, fixedPoint) > 0.000000001)
 				{
 					// Remove inward velocity, retain tangential sliding with mild friction.
@@ -469,46 +537,54 @@ class GRAY_LeadPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool Advance(vector start, vector end, vector exitA, vector exitB, vector gravity, float rest, float dt, float travel = 1.33)
+	bool Advance(vector start, vector end, vector plugNormal, vector endNormal, vector gravity, float rest, float dt, float travel = 1.33)
 	{
+		// A ledge or a winding moves the free-chain origin. The real
+		// connector still sets the tangent before the first contact.
+		vector socket = plugNormal;
 		float prefix;
 		if (Span && Contacts && Contacts.Mount())
 		{
 			vector origin = Contacts.Origin;
-			vector first = end + exitB;
+			vector first = end;
 			if (m_Wrap)
 				first = m_Wrap.TurnPoint(0);
-			if (Span.Update(Contacts.Mount(), origin + start + exitA, origin + first))
+			if (Span.Update(Contacts.Mount(), origin + start, origin + first))
 				Wake();
 			if (!Span.Ready())
 				return false;
 			if (Span.Contacts())
-				prefix = Math.Max(0, Span.Length - vector.Distance(start + exitA, first));
+				prefix = Math.Max(0, Span.Length - vector.Distance(start, first));
 		}
 		if (m_Wrap)
 		{
 			prefix += m_Wrap.Prefix;
 			// Keep paying for the desk rim on the way to the first tangent.
 			if (Ledge)
-				prefix += Ledge.Route(exitA, m_Wrap.TurnPoint(0));
+				prefix += Ledge.Route(m_Wrap.TurnPoint(0));
 			start = m_Wrap.Pivot;
-			exitA = (end - start).Normalized() * 0.022;
+			plugNormal = vector.Zero;
 		}
 		else if (Ledge)
 		{
-			Ledge.Route(exitA, end);
+			Ledge.Route(end);
 			prefix = Ledge.Prefix;
 			if (prefix > 0)
 			{
 				start = Ledge.Lower;
-				exitA = (end - start).Normalized() * Math.Min(0.018, vector.Distance(start, end) * 0.5);
+				plugNormal = vector.Zero;
 			}
 		}
-		vector a = start + exitA;
-		vector b = end + exitB;
+		vector a = start;
+		vector b = end;
 		float shift = Math.Max(vector.DistanceSq(a, Nodes[0]), vector.DistanceSq(b, Nodes[LINKS]));
-		bool moved = shift > 0.000004 || vector.DistanceSq(start, Start) > 0.000004 || vector.DistanceSq(end, End) > 0.000004;
-		if (Supported && (shift > 0.00000009 || vector.DistanceSq(end, End) > 0.00000009))
+		float turn = Math.Max(vector.DistanceSq(plugNormal, PlugAxis), vector.DistanceSq(endNormal, EndAxis));
+		if (m_Wrap || Ledge)
+			turn = Math.Max(turn, vector.DistanceSq(socket, SocketAxis));
+		bool moved = shift > 0.000004 || turn > 0.0025;
+		if (Collar || (Contacts && Contacts.Close))
+			moved = shift > 0.00000064 || turn > 0.0004;
+		if (Supported && shift > 0.00000009)
 			moved = true;
 		moved = moved || (Torso && Torso.Moved) || vector.DistanceSq(m_vForce, gravity) > 0.0625 || Math.AbsFloat(m_fRest - rest) > 0.002;
 		if (m_bAsleep && !moved)
@@ -525,6 +601,9 @@ class GRAY_LeadPath
 
 		Start = start;
 		End = end;
+		SocketAxis = socket;
+		PlugAxis = plugNormal;
+		EndAxis = endNormal;
 		float length = Extension(vector.Distance(a, b) + prefix, rest, travel) - prefix;
 		if (Span && !m_Wrap && (Span.Contacts() || m_fTension > 0.22))
 			return SettleBow(a, b, gravity, dt, moved);
@@ -630,40 +709,81 @@ class GRAY_LeadPath
 	//! Half-step Catmull-Rom samples keep the visual smoother than the simulated chain.
 	vector Sample(int index)
 	{
-		vector point = SampleFree(index);
-		if (Torso && index > 0 && index < LINKS * 2 + 2)
+		if (index <= 0)
+			return Start;
+		if (index >= LINKS * 2)
+			return End;
+
+		int i = index / 2;
+		vector point = Nodes[i];
+		if (index & 1)
+		{
+			// Extrapolate the free link at each end for a continuous tangent.
+			vector a = Start * 2 - Nodes[1];
+			vector b = End * 2 - Nodes[LINKS - 1];
+			if (i > 0)
+				a = Nodes[i - 1];
+			if (i < LINKS - 1)
+				b = Nodes[i + 2];
+			point = (Nodes[i] + Nodes[i + 1]) * 0.5625 - (a + b) * 0.0625;
+		}
+		if (Torso)
 			point = Torso.Project(point);
-		if (Contacts && Contacts.Active() && index > 0 && index < LINKS * 2 + 2 && (m_fTension > 0.2 || !(index & 1) || index == 1 || index == LINKS * 2 + 1))
+		if (Contacts && Contacts.Active() && (m_fTension > 0.2 || (index & 1) || i == 1 || i == LINKS - 1))
 			point = Contacts.Project(point);
-		if (Ledge && index > 0 && index < LINKS * 2 + 2)
+		if (Ledge)
 			point = Ledge.Project(point);
-		if (m_fClearance > 0 && index > 0 && index < LINKS * 2 + 2)
+		if (m_fClearance > 0)
 			point = Outside(point);
-		if (Cover && index > 0 && index < LINKS * 2 + 2)
+		if (Cover)
 			point = Cover.Project(point);
 		return point;
 	}
+}
+
+// Continuous strain relief between solved particles. The displacement is
+// zero at the pin, starts tangent to its axis, and fades to zero with zero
+// slope at the free end. Every sample follows the current cord and load.
+class GRAY_LeadFlex
+{
+	static vector CurvePoint(vector point, vector pin, vector normal, float reach, float arc = 0)
+	{
+		vector d = point - pin;
+		float sq = d.LengthSq();
+		if (normal == vector.Zero || arc >= reach || sq >= reach * reach || sq < 0.0000000001)
+			return point;
+		float s = Math.Sqrt(sq);
+		float t = Math.Max(s, arc) / reach;
+		float w = (1 - t) * (1 - t) * (1 + t);
+		return point + (normal * s - d) * w;
+	}
 
 	//------------------------------------------------------------------------------------------------
-	protected vector SampleFree(int index)
+	static void End(inout vector points[], int last, bool reverse, vector normal, float reach)
 	{
-		if (index <= 0)
-			return Start;
-		if (index >= LINKS * 2 + 2)
-			return End;
-		if (index == 1)
-			return Nodes[0] * 0.64 + (Start + Nodes[1]) * 0.18;
-		if (index == LINKS * 2 + 1)
-			return Nodes[LINKS] * 0.64 + (End + Nodes[LINKS - 1]) * 0.18;
-		int i = (index - 1) / 2;
-		if (index & 1)
-			return Nodes[i];
-		vector a = Start;
-		vector b = End;
-		if (i > 0)
-			a = Nodes[i - 1];
-		if (i + 2 <= LINKS)
-			b = Nodes[i + 2];
-		return (Nodes[i] + Nodes[i + 1]) * 0.5625 - (a + b) * 0.0625;
+		if (normal == vector.Zero)
+			return;
+		int index = 0;
+		int step = 1;
+		if (reverse)
+		{
+			index = last;
+			step = -1;
+		}
+		// Fall off along the unbent jacket. A slack loop can pass close
+		// to the socket again without inheriting a second bend.
+		vector pin = points[index];
+		vector previous = pin;
+		float arc;
+		for (int i = 1; i < last / 2; i++)
+		{
+			index += step;
+			vector point = points[index];
+			arc += vector.Distance(point, previous);
+			if (arc >= reach)
+				break;
+			points[index] = CurvePoint(point, pin, normal, reach, arc);
+			previous = point;
+		}
 	}
 }

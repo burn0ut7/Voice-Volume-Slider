@@ -403,6 +403,6 @@ class GRAY_LeadTether
 				Length += Math.Max(0, m_Span.Length - vector.Distance(start, first));
 		}
 		if (m_Ledge && m_Source)
-			Length += m_Ledge.Route("0 0 0.042", m_Source.CoordToLocal(first) - m_Source.CoordToLocal(start));
+			Length += m_Ledge.Route(m_Source.CoordToLocal(first) - m_Source.CoordToLocal(start));
 	}
 }

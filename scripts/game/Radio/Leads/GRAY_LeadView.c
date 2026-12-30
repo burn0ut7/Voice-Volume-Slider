@@ -67,6 +67,7 @@ class GRAY_LeadView : GenericEntity
 	protected int m_iService;
 	protected vector m_aSocket[4];
 	protected vector m_vPlugTail;
+	protected vector m_vPlugAxis = "0 0 1";
 	protected vector m_vRoot;
 	protected vector m_vDirection;
 	protected vector m_vGrip;
@@ -221,6 +222,7 @@ class GRAY_LeadView : GenericEntity
 			if (!GRAY_LeadOutlet.Bone(m_Plug, "i_cable", pin))
 				return false;
 			m_vPlugTail = pin[3];
+			m_vPlugAxis = pin[2].Normalized();
 		}
 		if (phone)
 		{
@@ -286,22 +288,17 @@ class GRAY_LeadView : GenericEntity
 		local[3] = cradle[3] - m_vRoot;
 		m_Phone.SetLocalTransform(local);
 		m_Path.End = local[3] + m_vPhoneTail.Multiply3(cradle);
-		m_Path.Nodes[0] = PlugExit();
-		float stem = m_Path.HookExit(mount, m_vRoot, m_vRoot + m_Path.End, -cradle[1]);
-		m_Path.Nodes[GRAY_LeadPath.LINKS] = m_Path.End - cradle[1] * stem;
+		m_Path.Nodes[0] = vector.Zero;
+		m_Path.Nodes[GRAY_LeadPath.LINKS] = m_Path.End;
+		m_Path.SocketAxis = m_vPlugAxis.Multiply3(socket);
+		m_Path.PlugAxis = m_Path.SocketAxis;
+		m_Path.EndAxis = -cradle[1];
+		m_Path.FitHook(mount, m_vRoot, m_vRoot + m_Path.End, m_Path.EndAxis);
 		m_Path.Park(socket, 0, m_fReach > 2.5);
 		m_Skin.Draw(m_Path);
 		m_bParked = true;
 		m_bPlaced = true;
 		return true;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected vector PlugExit(bool underside = false)
-	{
-		if (underside || (m_Phone && m_fReach > 0))
-			return m_aSocket[2] * 0.018;
-		return m_aSocket[2] * 0.042;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -388,7 +385,8 @@ class GRAY_LeadView : GenericEntity
 		if (vector.Dot(start - head[3], side) < 0)
 			side = -side;
 		end = head[3] + head[1] * 0.068 + side * 0.089;
-		exit = side * 0.019 - head[1] * 0.045;
+		// An absent visual gives us an attachment point but no ferrule.
+		exit = vector.Zero;
 		vector arm[4];
 		string bone = "LeftArm";
 		if (vector.Dot(side, head[0]) < 0)
@@ -407,14 +405,17 @@ class GRAY_LeadView : GenericEntity
 			if (GRAY_LeadOutlet.SocketOn(m_Device, "i_antenna", m_Mount, pin) || GRAY_LeadOutlet.SocketOn(m_Device, "i_rf", m_Mount, pin))
 			{
 				end = pin[3];
-				exit = pin[1] * 0.052;
+				exit = pin[1];
 				return true;
 			}
 			GRAY_RadioSocketComponent socket = GRAY_RadioSocketComponent.Cast(m_Device.FindComponent(GRAY_RadioSocketComponent));
 			if (socket && socket.Part())
 			{
-				end = m_Mount.CoordToLocal(socket.Part().GetOrigin());
-				exit = "0 0.052 0";
+				vector frame[4];
+				socket.Part().GetWorldTransform(pin);
+				m_Mount.GetWorldTransform(frame);
+				end = (pin[3] - frame[3]).InvMultiply3(frame);
+				exit = pin[1].InvMultiply3(frame).Normalized();
 				return true;
 			}
 		}
@@ -426,7 +427,7 @@ class GRAY_LeadView : GenericEntity
 		// the settled span asleep until the carrier actually shifts position.
 		if (m_Path.Sleeping() && vector.DistanceSq(end, m_vRoot + m_Path.End) < 0.000064)
 			return false;
-		exit = pin[0] * 0.055 + pin[1] * 0.035;
+		exit = vector.Zero;
 		return true;
 	}
 
@@ -522,9 +523,9 @@ class GRAY_LeadView : GenericEntity
 	//! Use one distance for the receiver and the cable. Unwind a post
 	//! first, then retrace the saved bends inside the vehicle. Only the
 	//! last part of the movement leaves this line to mate with the clip.
-	protected void Retract(vector start, vector cradle[4], vector phone[4], float f, float parked, inout float stem)
+	protected void Retract(vector start, vector cradle[4], vector phone[4], float f)
 	{
-		vector home = cradle[3] + m_vPhoneTail.Multiply3(cradle) - cradle[1] * parked;
+		vector home = cradle[3] + m_vPhoneTail.Multiply3(cradle);
 		vector at;
 		float paid;
 		float inside;
@@ -539,11 +540,6 @@ class GRAY_LeadView : GenericEntity
 			paid = (inside + m_Recoil.Length - straight) * f;
 			m_fReel = Math.Clamp((paid - inside + straight) / m_Recoil.Length, 0, 1);
 			at = m_Mount.CoordToLocal(m_Recoil.Point(m_Mount.CoordToParent(start), m_vReelEnd, m_fReel));
-			// The winding ends at the receiver socket. The cabin path ends at
-			// the flexible part beyond its boot. Restore the straight tail
-			// smoothly after clearing the post, without moving the socket twice.
-			float unfold = Math.Clamp((inside - paid) / Math.Max(0.001, Math.Min(inside, 0.16)), 0, 1);
-			stem *= unfold * unfold * (3 - 2 * unfold);
 		}
 		else
 			paid = inside * f;
@@ -556,7 +552,7 @@ class GRAY_LeadView : GenericEntity
 		}
 		float seat = Math.Clamp(1 - paid / Math.Max(0.001, Math.Min(inside, 0.30)), 0, 1);
 		at += (home - start) * (seat * seat * (3 - 2 * seat));
-		phone[3] = at - m_vPhoneTail.Multiply3(phone) + phone[1] * stem;
+		phone[3] = at - m_vPhoneTail.Multiply3(phone);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -606,9 +602,8 @@ class GRAY_LeadView : GenericEntity
 			phone[3] = m_aSocket[3] - phone[0] * 0.097 + phone[1] * 0.072 + phone[2] * 0.057;
 		}
 
-		float stem = 0.038;
 		if (m_bHull || (!m_bDesk && m_Port && m_Port.Cradle))
-			stem = m_Path.HookExit(m_Mount, start, phone[3] + m_vPhoneTail.Multiply3(phone), -phone[1]);
+			m_Path.FitHook(m_Mount, start, phone[3] + m_vPhoneTail.Multiply3(phone), -phone[1]);
 
 		// Desk changes commit in PassTo. A terminal can disappear a frame
 		// earlier, while the arm and the last turn still belong to its holder.
@@ -696,8 +691,6 @@ class GRAY_LeadView : GenericEntity
 			if (held && m_Arm && m_bDesk && m_fGrip < 1 && m_fPass >= 1)
 				phase = m_Arm.Approach(m_Mount, phone[3], m_aHand, phase);
 			float f = phase * phase * (3 - 2 * phase);
-			float parked = stem;
-			stem = Math.Lerp(parked, 0.038, f);
 			vector cradle[4];
 			Math3D.MatrixCopy(phone, cradle);
 			Blend(cradle, m_aHand, f, phone);
@@ -709,17 +702,16 @@ class GRAY_LeadView : GenericEntity
 				// This path starts at the cradle. The cable starts at the plug.
 				if (held)
 				{
-					vector cable = m_vPhoneTail - vector.Up * 0.038;
-					vector rest = cradle[3] + m_vPhoneTail.Multiply3(cradle) - cradle[1] * parked;
-					m_Carry.Update(m_Mount, rest, m_aHand[3] + cable.Multiply3(m_aHand));
+					vector rest = cradle[3] + m_vPhoneTail.Multiply3(cradle);
+					m_Carry.Update(m_Mount, rest, m_aHand[3] + m_vPhoneTail.Multiply3(m_aHand));
 				}
 				if (held && !m_Carry.Ready())
 					return false;
-				phone[3] = m_Carry.At(f) - m_vPhoneTail.Multiply3(phone) + phone[1] * stem;
+				phone[3] = m_Carry.At(f) - m_vPhoneTail.Multiply3(phone);
 			}
 			if (m_Recoil || m_ReturnPath)
 			{
-				Retract(start, cradle, phone, f, parked, stem);
+				Retract(start, cradle, phone, f);
 				if (!held)
 					m_fResume = f;
 				else if (m_ReturnPath)
@@ -728,14 +720,16 @@ class GRAY_LeadView : GenericEntity
 					// it lands. Retrace the same bends, blending only the
 					// change in hand position since the release.
 					float part = Math.Clamp((f - m_fResume) / Math.Max(0.0001, 1 - m_fResume), 0, 1);
-					vector now = m_aHand[3] + (m_vPhoneTail - vector.Up * 0.038).Multiply3(m_aHand);
+					vector now = m_aHand[3] + m_vPhoneTail.Multiply3(m_aHand);
 					vector prior = m_ReturnPath.Point(m_ReturnPath.Contacts() + 1);
 					phone[3] = phone[3] + (now - prior) * (part * part * (3 - 2 * part));
 				}
 			}
 		}
 		end = phone[3] + m_vPhoneTail.Multiply3(phone);
-		exit = -phone[1] * stem;
+		// On the H-250 i_cable is a location marker with identity rotation.
+		// Its actual moulded sleeve runs down the receiver's local -Y.
+		exit = -phone[1];
 
 		return true;
 	}
@@ -900,6 +894,7 @@ class GRAY_LeadView : GenericEntity
 			stroke = 0.022;
 		GRAY_PlugMotion.Pose(m_aSocket, m_fWithdrawal, true, plug, stroke);
 		vector start = plug[3] + m_vPlugTail.Multiply3(plug);
+		vector outlet = m_vPlugAxis.Multiply3(plug);
 		vector end, exit;
 		vector phone[4];
 		bool held;
@@ -987,7 +982,6 @@ class GRAY_LeadView : GenericEntity
 			}
 			m_bPlaced = true;
 		}
-		vector tail = PlugExit(underside);
 		vector state;
 		bool exterior = m_bDesk || !m_sContext.IsEmpty() || m_iService == GRAY_ELead.FEED;
 		if (exterior && (!m_Phone || m_fGrip > 0.1) && m_Body)
@@ -1011,7 +1005,7 @@ class GRAY_LeadView : GenericEntity
 		float radius = 0.0048;
 		if (m_Phone)
 			radius = 0.00355;
-		float span = m_Path.Route(this, state, end - start, tail, radius, m_Phone != null, near);
+		float span = m_Path.Route(this, state, end - start, outlet, radius, m_Phone != null, near);
 		if (m_iService == GRAY_ELead.FEED)
 		{
 			rest = Math.Min(m_fReach - 0.15, Math.Max(1.6, span + 0.62));
@@ -1027,7 +1021,7 @@ class GRAY_LeadView : GenericEntity
 			m_bParked = false;
 			m_Path.Wake();
 		}
-		bool draw = m_Path.Advance(vector.Zero, end - start, tail, exit, Force(dt), rest, dt, travel);
+		bool draw = m_Path.Advance(vector.Zero, end - start, outlet, exit, Force(dt), rest, dt, travel);
 		if (m_Phone)
 		{
 			if (m_Path.Span && !m_Path.Span.Ready())

@@ -97,6 +97,7 @@ class GRAY_WearView : GenericEntity
 	protected ref GRAY_WearTube m_Lower;
 	protected vector m_vLastSocket;
 	protected ref GRAY_WearSkin m_Upper;
+	protected ref GRAY_LeadPath m_CollarPath;
 	protected GRAY_CollarView m_Collar;
 	protected ref GRAY_LeadPath m_Path;
 	protected vector m_vEar;
@@ -165,15 +166,14 @@ class GRAY_WearView : GenericEntity
 					m_Camera.GetThirdPersonSwitchInvoker().Insert(Perspective);
 			}
 			m_Headset.Bind(body, this, fit, m_HeadSlot, prefab, twin);
-			m_Collar = GRAY_CollarView.Cast(GetGame().SpawnEntity(GRAY_CollarView, GetWorld()));
-			if (!m_Collar)
+			m_CollarPath = new GRAY_LeadPath();
+			m_CollarPath.Seated = true;
+			m_CollarPath.Collar = true;
+			vector camera[4];
+			GetWorld().GetCurrentCamera(camera);
+			m_bClose = vector.DistanceSq(camera[3], body.GetOrigin()) < GRAY_LeadView.FULL_DISTANCE_SQ;
+			if (!RebuildCollar(m_bClose))
 				return false;
-			AddChild(m_Collar, -1, EAddChildFlags.AUTO_TRANSFORM);
-			m_Collar.SetLocalTransform(frame);
-			m_Upper = new GRAY_WearSkin();
-			if (!m_Upper.Bind(m_Collar))
-				return false;
-			m_Collar.Track(this);
 		}
 
 		if (portable)
@@ -198,6 +198,39 @@ class GRAY_WearView : GenericEntity
 			}
 		}
 		SetFlags(EntityFlags.ACTIVE);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A change in ring count needs a matching skeleton and bind box.
+	// Fit the replacement before retiring the current visible rig. Carry
+	// the particles and their velocities through the change untouched.
+	protected bool RebuildCollar(bool close)
+	{
+		GRAY_CollarView next = GRAY_CollarView.Cast(GetGame().SpawnEntity(GRAY_CollarView, GetWorld()));
+		if (!next)
+			return false;
+		AddChild(next, -1, EAddChildFlags.AUTO_TRANSFORM);
+		GRAY_WearSkin skin = new GRAY_WearSkin();
+		if (next.GetParent() != this || !skin.BindCollar(next, close))
+		{
+			delete next;
+			return false;
+		}
+		if (m_vEar != vector.Zero)
+			skin.Draw(m_CollarPath);
+		if (m_Collar)
+		{
+			m_Collar.FollowHead(false);
+			delete m_Collar;
+		}
+		m_Collar = next;
+		m_Upper = skin;
+		m_Collar.Track(this);
+		if (m_bFirst)
+			m_Collar.FollowHead(false);
+		if (close)
+			m_Collar.Interval = GRAY_LeadPath.STEP;
 		return true;
 	}
 
@@ -361,11 +394,11 @@ class GRAY_WearView : GenericEntity
 	{
 		if (!m_Body || m_bFirst)
 			return false;
-		return Collar(true);
+		return Collar(true, false, dt);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool Collar(bool third = false, bool first = false)
+	protected bool Collar(bool third = false, bool first = false, float dt = GRAY_LeadPath.STEP)
 	{
 		vector ear, direction, join, entry;
 		if (!m_Headset.Upper(m_Body, this, ear, direction, join, entry))
@@ -378,24 +411,37 @@ class GRAY_WearView : GenericEntity
 		}
 		if (!third || m_bFirst)
 			FirstPerson(first);
+		// Use the same free links up to the ear. Only the first person
+		// view tucks the hidden end under the strap to clear the camera.
+		if (first && m_vEar != vector.Zero)
+			return false;
+		bool seed = m_vEar == vector.Zero;
+		if (seed)
+			m_CollarPath.Reset();
 		if (first)
 		{
-			if (m_vEar == vector.Zero)
-			{
-				m_Headset.Tuck(m_Upper);
-				m_vEar = ear;
-			}
-			return false;
+			ear = "-0.109 0.275 0.061";
+			direction = vector.Zero;
 		}
-
 		float tolerance = 0.000016;
 		if (m_bClose)
 			tolerance = 0.00000064;
-		if (vector.DistanceSq(ear, m_vEar) < tolerance)
+		if (!seed && m_CollarPath.Sleeping() && vector.DistanceSq(ear, m_vEar) < tolerance
+			&& vector.DistanceSq(direction, m_CollarPath.PlugAxis) < 0.0004
+			&& vector.DistanceSq(entry, m_CollarPath.EndAxis) < 0.0004
+			&& vector.DistanceSq(join, m_CollarPath.End) < tolerance)
 			return false;
-		m_Upper.Drape(ear, ear + direction * 0.093, join + entry, join);
+
+		vector frame[4];
+		GetWorldTransform(frame);
+		float rest = 0.25;
+		if (first)
+			rest = vector.Distance(ear, join) + 0.018;
+		if (!m_CollarPath.Advance(ear, join, direction, entry, Vector(0, -9.81, 0).InvMultiply3(frame), rest, dt, 0.26))
+			return false;
+		m_Upper.Draw(m_CollarPath);
 		m_vEar = ear;
-		return true;
+		return !first;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -433,17 +479,15 @@ class GRAY_WearView : GenericEntity
 			return;
 		vector point, exit, start, tail;
 		Receiver(point, exit);
-		m_Set.Point(this, dt, start, tail);
+		m_Set.Point(this, dt, start, tail, m_Path);
 		SetControl(m_Set.Seated());
 		m_vLastSocket = start;
-		m_Lower.Guide(m_Set.PanelSide, m_Set.SideJack, start, tail);
-		m_Lower.SwitchTurn(point, exit);
 		vector frame[4];
 		GetWorldTransform(frame);
-		float rest = 0.22;
+		float rest = 0.32;
 		if (m_bHand)
 		{
-			rest = 0.422;
+			rest = 0.522;
 			if (m_Path.Cuff && !m_Path.Cuff.Fit(m_Body, this))
 				m_Path.Cuff = null;
 		}
@@ -488,11 +532,14 @@ class GRAY_WearView : GenericEntity
 	{
 		bool nearChanged = close != m_bClose;
 		m_bClose = close;
-		if (m_Collar && nearChanged)
+		if (m_Collar && m_Upper.Detailed() != close)
 		{
-			m_Collar.Interval = 0.068;
-			if (close)
-				m_Collar.Interval = GRAY_LeadPath.STEP;
+			// Keep the detailed rig until six metres on the way out.
+			// Sway at the five metre threshold must not churn entities.
+			vector camera[4];
+			GetWorld().GetCurrentCamera(camera);
+			if (close || vector.DistanceSq(camera[3], m_Body.GetOrigin()) >= 36)
+				RebuildCollar(close);
 		}
 		// Seed a new or refitted collar once. Its visibility callback owns
 		// subsequent posing. Only a camera inside the head can hide the
@@ -545,7 +592,7 @@ class GRAY_WearView : GenericEntity
 			vector start, tail;
 			m_Set.Point(this, 0, start, tail);
 			float moved = vector.DistanceSq(start, m_vLastSocket);
-			if (moved > 0.0003)
+			if (moved > 0.0003 || vector.DistanceSq(tail, m_Path.PlugAxis) > 0.0025)
 				Wake();
 			else if (moved > 0.000009)
 				Step(0);

@@ -1,7 +1,9 @@
 //! Geometry is client-local and carries no collision or replication components.
 class GRAY_LeadSkin
 {
-	static const int LAST = GRAY_LeadPath.LINKS * 2 + 2;
+	static const int FREE = GRAY_LeadPath.LINKS * 2;
+	static const int EXTRA = 4;
+	static const int LAST = FREE + EXTRA * 2;
 	static const int RINGS = LAST + 1;
 	protected IEntity m_Visual;
 	protected vector m_aPoints[RINGS];
@@ -9,8 +11,32 @@ class GRAY_LeadSkin
 	//------------------------------------------------------------------------------------------------
 	protected void Prepare(GRAY_LeadPath path)
 	{
-		for (int i = 0; i < RINGS; i++)
-			m_aPoints[i] = path.Sample(i);
+		for (int i = 1; i < FREE; i++)
+			m_aPoints[i + EXTRA] = path.Sample(i);
+		m_aPoints[0] = path.Start;
+		m_aPoints[LAST] = path.End;
+		Tip(false, path.PlugAxis, path.FlexLength());
+		Tip(true, path.EndAxis, path.FlexLength());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Tip(bool reverse, vector normal, float reach)
+	{
+		int base;
+		int sign = 1;
+		if (reverse)
+		{
+			base = LAST;
+			sign = -1;
+		}
+		vector pin = m_aPoints[base];
+		vector first = m_aPoints[base + (EXTRA + 1) * sign];
+		for (int i = 1; i <= EXTRA; i++)
+		{
+			float t = i * (1.0 / (EXTRA + 1));
+			m_aPoints[base + i * sign] = vector.Lerp(pin, first, t * t);
+		}
+		GRAY_LeadFlex.End(m_aPoints, LAST, reverse, normal, reach);
 	}
 
 	//------------------------------------------------------------------------------------------------

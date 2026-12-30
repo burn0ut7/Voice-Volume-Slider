@@ -88,7 +88,7 @@ class GRAY_WornHeadset
 		Math3D.AnglesToMatrix("180 0 0", local);
 		local[3] = "0 0.048 -0.006";
 		m_vCable = "0.100 -0.006 0.012";
-		m_vOut = "0.1 -0.968 0.23";
+		m_vOut = vector.Zero;
 		if (m_Cups)
 		{
 			m_Cups.SetLocalTransform(local);
@@ -97,7 +97,7 @@ class GRAY_WornHeadset
 			if (GRAY_LeadOutlet.Bone(m_Cups, "i_cable", pin))
 			{
 				m_vModelAxis = pin[2];
-				m_vModelPin = pin[3] - pin[2] * 0.0016;
+				m_vModelPin = pin[3];
 				m_vCable = local[3] + m_vModelPin.Multiply3(local);
 				m_vOut = pin[2].Multiply3(local);
 			}
@@ -133,11 +133,11 @@ class GRAY_WornHeadset
 		// The listen-only splice is tucked inside the webbing. Neither visible
 		// tail ends in mid-air when the camera hides the ear section.
 		m_vUpper = Vector(-0.124, 0.216, 0.064 + padding * 0.48);
-		m_vEntry = "0.008 0.057 0.113";
+		m_vEntry = vector.Zero;
 		m_vLower = m_vUpper;
-		m_vExit = "0.006 -0.032 0.133";
+		m_vExit = vector.Zero;
 		m_vSpare = m_vUpper;
-		m_vSpareExit = "0.062 -0.032 0.114";
+		m_vSpareExit = vector.Zero;
 		if (fit & GRAY_AudioLead.LISTEN_ONLY)
 			return;
 		ResourceName key = BUTTON;
@@ -155,8 +155,8 @@ class GRAY_WornHeadset
 			m_Key = m_Button.GetAnimation().GetBoneIndex("i_key");
 		if (GRAY_LeadOutlet.Bone(m_Button, "i_radio", pin))
 		{
-			m_vLower = local[3] + (pin[3] - pin[2] * 0.001).Multiply3(local);
-			m_vExit = pin[2].Multiply3(local) * 0.03;
+			m_vLower = local[3] + pin[3].Multiply3(local);
+			m_vExit = pin[2].Multiply3(local);
 		}
 		if (twin)
 		{
@@ -166,20 +166,17 @@ class GRAY_WornHeadset
 				m_SecondKey = m_Button.GetAnimation().GetBoneIndex("i_key_b");
 			if (GRAY_LeadOutlet.Bone(m_Button, "i_radio_b", pin))
 			{
-				m_vSpare = local[3] + (pin[3] - pin[2] * 0.001).Multiply3(local);
-				m_vSpareExit = pin[2].Multiply3(local) * 0.03;
+				m_vSpare = local[3] + pin[3].Multiply3(local);
+				m_vSpareExit = pin[2].Multiply3(local);
 			}
 		}
 		if (!GRAY_LeadOutlet.Bone(m_Button, "i_headset", pin))
 			return;
 		m_vUpper = local[3] + pin[3].Multiply3(local);
-		m_vEntry = pin[2].Multiply3(local) * 0.078;
+		m_vEntry = pin[2].Multiply3(local);
 		// Both leads on the R-148 terminate in captive glands at the same end.
 		if (m_bR148)
-		{
-			m_vUpper -= pin[2].Multiply3(local) * 0.001;
 			return;
-		}
 		m_Tip = GRAY_LeadOutlet.Part(m_Button, TIP);
 		if (!m_Tip)
 			return;
@@ -189,8 +186,8 @@ class GRAY_WornHeadset
 		m_Tip.SetLocalTransform(plug);
 		if (GRAY_LeadOutlet.Bone(m_Tip, "i_cable", pin))
 		{
-			m_vUpper += (pin[3] - pin[2] * 0.001).Multiply3(local);
-			m_vEntry = pin[2].Multiply3(local) * 0.078;
+			m_vUpper += pin[3].Multiply3(local);
+			m_vEntry = pin[2].Multiply3(local);
 		}
 	}
 
@@ -254,15 +251,6 @@ class GRAY_WornHeadset
 		}
 		point = m_vLower;
 		exit = m_vExit;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A short return under the shoulder strap keeps the PTT jack
-	//! visibly occupied without running the head cable through the camera.
-	void Tuck(GRAY_WearSkin collar)
-	{
-		vector end = "-0.109 0.275 0.061";
-		collar.Drape(end, end + "0 0.057 0.061", m_vUpper + m_vEntry * 0.74, m_vUpper);
 	}
 
 	//------------------------------------------------------------------------------------------------

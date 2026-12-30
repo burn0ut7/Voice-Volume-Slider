@@ -40,16 +40,14 @@ class GRAY_WornRadio
 	protected IEntity m_Antenna;
 	protected vector m_aFace[4];
 	protected vector m_vTail;
+	protected vector m_vAxis;
 	protected bool m_bDirect;
 	ref GRAY_LeadWebbing Webbing;
-	vector PanelSide;
-	bool SideJack;
 	bool Second;
 	protected bool m_bSocket;
 	protected float m_fTravel;
 	protected bool m_bPull;
 	protected bool m_bCaptive;
-	protected vector m_vAcross;
 	protected ResourceName m_sPlug;
 	protected ResourceName m_sPrefab;
 
@@ -186,11 +184,6 @@ class GRAY_WornRadio
 		vector low, high;
 		m_Shell.GetBounds(low, high);
 		float width = high[0] - low[0];
-		float across = Math.Max(0.046, high[0] - m_aFace[3][0] + 0.014);
-		if (Second)
-			across = -Math.Max(0.046, m_aFace[3][0] - low[0] + 0.014);
-		float forward = Math.Max(0.046, high[2] - m_aFace[3][2] + 0.028);
-		m_vAcross = Vector(across, 0, forward) * (1.0 / 0.078);
 		float scale = Math.Clamp(width / 0.072, 0.92, 2.09);
 		float padding = GRAY_WornHeadset.Padding(mount.GetParent());
 		pose[3] = Webbing.Mount(scale, padding);
@@ -240,6 +233,7 @@ class GRAY_WornRadio
 			parent = m_Shell;
 		}
 		m_vTail = vector.Zero;
+		m_vAxis = "0 0 1";
 		if (!parent || !m_bSocket || m_sPlug.IsEmpty())
 			return;
 		m_Plug = GRAY_LeadOutlet.Part(parent, m_sPlug);
@@ -247,7 +241,10 @@ class GRAY_WornRadio
 			return;
 		vector pin[4];
 		if (GRAY_LeadOutlet.Bone(m_Plug, "i_cable", pin))
-			m_vTail = pin[3] - pin[2] * 0.001;
+		{
+			m_vTail = pin[3];
+			m_vAxis = pin[2].Normalized();
+		}
 		if (insert && !m_bCaptive)
 			m_fTravel = 1;
 		vector entry[4];
@@ -277,22 +274,22 @@ class GRAY_WornRadio
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Point(IEntity mount, float dt, out vector start, out vector exit)
+	void Point(IEntity mount, float dt, out vector start, out vector exit, GRAY_LeadPath path = null)
 	{
 		// A hidden pack or third party radio without a declared socket routes under the webbing.
-		PanelSide = vector.Zero;
 		start = "-0.158 0.001 0.087";
-		exit = "-0.032 0.010 0.007";
+		exit = vector.Zero;
 		if (Second)
-		{
 			start[0] = -start[0];
-			exit[0] = -exit[0];
-		}
 		IEntity item = m_Shell;
 		if (m_bDirect)
 			item = m_Radio;
 		if (!m_bSocket || !item || item.IsDeleted())
+		{
+			if (path)
+				path.Receiver = null;
 			return;
+		}
 		vector pose[4], face[4];
 		if (m_bDirect)
 		{
@@ -306,34 +303,31 @@ class GRAY_WornRadio
 		else
 			item.GetLocalTransform(pose);
 
-		Math3D.MatrixMultiply4(pose, m_aFace, face);
-		SideJack = Math.AbsFloat(m_aFace[2][1]) < 0.25;
-		if (SideJack)
-			PanelSide = -pose[1];
-		else if (m_aFace[2][1] > 0.9)
+		// Sample the moving plug itself, including its locking rotation.
+		// A captive gland or a stationary socket has no extra transform.
+		if (m_Plug && (m_bPull || m_fTravel > 0))
 		{
-			// An upright set in webbing pays out over the front lip. In hand
-			// use the nearest outside edge, leaving the keypad free.
-			PanelSide = m_vAcross.Multiply3(pose);
-			if (m_bDirect)
-			{
-				PanelSide = -pose[0];
-				if (m_aFace[3][0] > 0.003)
-					PanelSide = pose[0];
-			}
+			if (m_bPull)
+				m_fTravel = Math.Min(1, m_fTravel + dt / GRAY_PlugMotion.REMOVE);
+			else
+				m_fTravel = Math.Max(0, m_fTravel - dt / GRAY_PlugMotion.INSERT);
+			vector plug[4];
+			GRAY_PlugMotion.Pose(m_aFace, m_fTravel, GRAY_LeadOutlet.Locking(m_sPlug), plug);
+			m_Plug.SetLocalTransform(plug);
+			Math3D.MatrixMultiply4(pose, plug, face);
+		}
+		else
+			Math3D.MatrixMultiply4(pose, m_aFace, face);
+		// The bound case is a contact surface. The first free link can move
+		// in any clear direction as the set rotates or leaves its pocket.
+		if (path)
+		{
+			if (!path.Receiver)
+				path.Receiver = new GRAY_LeadCase();
+			path.Receiver.Place(item, pose, 0.003, false);
 		}
 		start = face[3] + m_vTail.Multiply3(face);
-		exit = face[2] * 0.026;
-		if (!m_Plug || (!m_bPull && m_fTravel <= 0))
-			return;
-		if (m_bPull)
-			m_fTravel = Math.Min(1, m_fTravel + dt / GRAY_PlugMotion.REMOVE);
-		else
-			m_fTravel = Math.Max(0, m_fTravel - dt / GRAY_PlugMotion.INSERT);
-		vector plug[4];
-		float travel = GRAY_PlugMotion.Pose(m_aFace, m_fTravel, GRAY_LeadOutlet.Locking(m_sPlug), plug);
-		m_Plug.SetLocalTransform(plug);
-		start += face[2] * travel;
+		exit = m_vAxis.Multiply3(face).Normalized();
 	}
 
 	//------------------------------------------------------------------------------------------------
