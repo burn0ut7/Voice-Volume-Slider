@@ -174,14 +174,6 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool GRAY_CanReachHandset(IEntity mount, UserActionContext point)
-	{
-		SCR_PlayerController controller = SCR_PlayerController.Cast(this);
-		IEntity body = GetControlledEntity();
-		return body && controller.GRAY_ReachableJack(mount, body, point);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	bool GRAY_SeatedAtRack()
 	{
 		return m_GRAYSeat && !m_GRAYOutside && m_GRAYSeat.GetOccupant() == GetControlledEntity();
@@ -338,12 +330,8 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 	[Attribute("0", UIWidgets.CheckBox, "Only at the current seat's gray_audio_ outlet")]
 	protected bool m_bSeatJack;
 
-	[Attribute("", UIWidgets.EditBox, "Fixed opening for this exterior pickup. Leave empty on a dedicated exterior phone")]
-	protected string m_sPassage;
-	protected GRAY_CabinRoute m_Passage;
-	protected IEntity m_ReachUser;
-	protected float m_fReachUntil;
-	protected bool m_bReach;
+	[Attribute("0", UIWidgets.CheckBox, "Route the rack handset through the nearest open bay")]
+	protected bool m_bThroughBay;
 	protected GRAY_VehicleComms m_Equipment;
 
 	//------------------------------------------------------------------------------------------------
@@ -351,24 +339,16 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 	{
 		super.Init(pOwnerEntity, pManagerComponent);
 		m_Equipment = GRAY_VehicleComms.Cast(pOwnerEntity.FindComponent(GRAY_VehicleComms));
-		m_Passage = GRAY_CabinRoute.Find(pOwnerEntity, m_sPassage);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Each action belongs to exactly one opening. A closer, still-shut door
-	// cannot steal a pickup or transfer an existing cord when the user moves.
 	protected override UserActionContext NearestPoint(IEntity user)
 	{
-		if (m_sPassage.IsEmpty())
+		if (!m_bThroughBay)
 			return super.NearestPoint(user);
-		if (!m_Passage || !user || !m_Passage.Ready(GetOwner()))
+		if (!user || !m_Equipment)
 			return null;
-		ActionsManagerComponent actions = GetActionsManager();
-		if (!actions)
-			return null;
-		UserActionContext point = actions.GetContext(m_sPassage);
-		if (!point || vector.DistanceSqXZ(point.GetOrigin(), user.GetOrigin()) > 2.56)
-			return null;
+		string tether;
 		if (m_Equipment.Holding(user, m_bRack))
 		{
 			SCR_VoNComponent mic = GRAY_AudioLead.Wearer(user);
@@ -378,25 +358,11 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			if (!radio)
 				return null;
 			GRAY_VehicleEndpoint port = GRAY_VehicleEndpoint.From(radio.GetTransceiver(0));
-			if (!port || port.Outlet() != m_sPassage)
+			if (!port || port.Outlet().IsEmpty())
 				return null;
+			tether = port.Outlet();
 		}
-		// A neighboring vehicle can obstruct the reach even through an open
-		// door. Only the local prompt uses a short cache. Pickup rechecks it.
-		else if (user == SCR_PlayerController.GetLocalControlledEntity())
-		{
-			float now = user.GetWorld().GetWorldTime();
-			if (user != m_ReachUser || now >= m_fReachUntil)
-			{
-				m_ReachUser = user;
-				m_fReachUntil = now + 100;
-				SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-				m_bReach = pc && pc.GRAY_CanReachHandset(GetOwner(), point);
-			}
-			if (!m_bReach)
-				return null;
-		}
-		return point;
+		return GRAY_CabinRoute.Nearby(GetOwner(), SCR_ChimeraCharacter.Cast(user), GetActionsManager(), tether);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -440,16 +406,16 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			return false;
 		if (!m_Station || !m_Equipment || (m_bRack && !m_Equipment.RackHandset) || GRAY_SpectatorVoice.Active(user))
 			return false;
-		if (user == SCR_PlayerController.GetLocalControlledEntity() && (GRAY_FixedPanel.WheelOpen() || GRAY_ASIPView.LensFor(user)))
+		if (user == SCR_PlayerController.GetLocalControlledEntity() && (GRAY_FixedPanel.WheelOpen() || GRAY_ASIPView.Viewing(user)))
 			return false;
 		bool returning = m_Equipment.Holding(user, m_bRack);
 		if (m_Equipment.Holding(user, !m_bRack))
 			return false;
 		if (!m_bCabin)
 		{
-			if (m_sPassage.IsEmpty() && (m_Equipment.ExteriorPhone.IsEmpty() || GetContextIndex(m_Equipment.ExteriorPhone) < 0))
+			if (!m_bThroughBay && (m_Equipment.ExteriorPhone.IsEmpty() || GetContextIndex(m_Equipment.ExteriorPhone) < 0))
 				return false;
-			return super.CanBeShownScript(user) && (m_sPassage.IsEmpty() || NearestPoint(user) != null);
+			return super.CanBeShownScript(user) && (!m_bThroughBay || NearestPoint(user) != null);
 		}
 		if (user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(m_Station.GetOwner()))
 			return false;

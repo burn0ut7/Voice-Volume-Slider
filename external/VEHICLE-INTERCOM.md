@@ -5,11 +5,15 @@
 1. Enter a driver, pilot, gunner or designated crew seat. The station connects your current headset once. If you have no headset it supplies a temporary crew lead. An intercom takes precedence over a direct rack patch.
 2. A passenger starts unplugged. Look at the installed station and click its audio jack to join. Click the plug to disconnect. A manual disconnect sticks until you connect again or take a new seat. A saved personal kit becomes available again when you leave the station.
 3. Hold **T** for local speech. By default the intercom carries it to connected crew as well. Hold **Caps Lock** for the selected transmit line. Use **G** for the existing radio wheel. In FFCS **PTT** mode, T stays local and Caps Lock keys the WORK selection. Grabbing a handset, connecting a lead or turning a control never starts your microphone. These are the default bindings.
-4. Look at the handset, the face of your station or an open vehicle doorway. Use **F** to grab or return the handset. Check the brief connection message on pickup. A held handset has its own push-to-talk switch and does not require a headset.
+4. Look at the handset or the face of your station. On a Humvee, aim at the rack handset through an open doorway. Use **F** to grab or return the handset. Check the brief connection message on pickup. A held handset has its own push-to-talk switch and does not require a headset.
 
-## Lean in to a panel
+## Inspect from a seat or lean in
 
-Look at the Humvee rack and use **Lean in to radio** (default **F**). From a passenger seat you can operate it without changing seats or plugging in. Outside, stand beside an open doorway within 2.05 m of the receiver. Moving out of reach ends the close-up. The server must allow exterior rack access.
+**Hold R** (the standard Inspect binding) from a seat to bring up a private 3D radio. Hold R again to dismiss it. Stow any held gadget first. This works with an issued vehicle radio even when the vehicle has no modeled rack. Only you see the copy. Changes still affect the actual equipment.
+
+In private inspection the model stays centred through freelook and zoom. Move the dot with the mouse or right stick. Physical lean keeps the dot centred and moves the view. Click or scroll on a control to operate it. Use **Ctrl + scroll** in either direction to cycle through the radio, crew box, master control, loudspeaker and additional radio channels available at your seat. Missing equipment is skipped.
+
+For a physical close-up, look at the Humvee rack and use **Lean in to radio** (default **F**). From a passenger seat you can operate it without changing seats or plugging in. Outside, stand roughly half a metre to a metre outside an open front or rear doorway and aim at the rack. Moving out of reach ends the close-up. The server must allow exterior rack access.
 
 Aim the centre of the view at **FREQ** on the standard shelf. Left-click steps the primary frequency up and right-click steps it down. The wheel works in both directions. Use the same clicks on the function selector for on and off. A fitted [ASIP](RT1523.md) keeps its own keypad and selector behavior.
 
@@ -179,7 +183,7 @@ Start with [the component table](VOICE-ROUTING.md#vehicle-communications). Use t
 | `ExteriorSocket` | Name an actual exterior headset socket. A door action cannot substitute for one. |
 | `ExteriorPhone`, `ExteriorCradle` | Reserve a dedicated, verified infantry telephone position. This is an opt-in integration point. No stock stern handset is supplied. |
 
-Use `GRAY_CabinHandsetAction` for take and return. Set `m_bCabin` for a seated action, `m_bRack` for a radio handset, and `m_sPassage` for a particular open-door reach. Allow only the intended exterior service. A vehicle with two bare field telephone binding posts would still need a compatible field instrument. The [LAV-25 rear component illustration](https://www.scribd.com/document/674891130/Armored-Car-a-History-of-American-Wheeled-Combat-Vehicles) identifies those posts. It does not establish the presence of a loose receiver.
+Use `GRAY_CabinHandsetAction` for take and return. Set `m_bCabin` for a seated action, `m_bRack` for a radio handset, and `m_bThroughBay` to select an open passage automatically while keeping the action on the handset. Allow only the intended exterior service. A vehicle with two bare field telephone binding posts would still need a compatible field instrument. The [LAV-25 rear component illustration](https://www.scribd.com/document/674891130/Armored-Car-a-History-of-American-Wheeled-Combat-Vehicles) identifies those posts. It does not establish the presence of a loose receiver.
 
 For a seat with its own pickup position, give the native action context the name `gray_audio_` followed by the exact compartment name. For example, `gray_audio_PilotCompartment` belongs to the driver. Set `m_bCabin` and `m_bSeatJack` on the handset action. A fixed position gives the station its rear mounting plane with local Y up and positive Z facing the operator. An explicit equipment outlet takes precedence. For a moving LAV station the turret owns the context on the same animated joint as the panel. The server checks the occupant, compartment, vehicle and action owner again on use.
 

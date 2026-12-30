@@ -60,6 +60,54 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	protected ref GRAY_CrewDials m_Dials;
 	protected ref TraceParam m_Sight;
 	protected bool m_bMaster;
+	protected bool m_bPrivate;
+	protected int m_iBox;
+
+	//------------------------------------------------------------------------------------------------
+	//! Resolve the seat endpoint even on profiles without a physical mount.
+	static BaseRadioComponent CrewEndpoint(IEntity actor, bool master)
+	{
+		if (!actor || !GRAY_CrewMount.Supported(GRAY_CrewBox.Model(actor)) || (master && !GRAY_CrewBox.HasMaster(actor)))
+			return null;
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(actor);
+		if (!mic)
+			return null;
+		BaseRadioComponent endpoint = mic.GRAY_ResolveVehicleRadio(false, actor);
+		if (!endpoint || !GRAY_AudioLead.Eligible(actor, endpoint))
+			return null;
+		return endpoint;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_FixedPanel CopyControls(IEntity model, IEntity car, IEntity actor, bool master)
+	{
+		BaseRadioComponent endpoint = CrewEndpoint(actor, master);
+		if (!endpoint)
+			return null;
+		GRAY_FixedPanel copy = BasePlate(model, car, endpoint, actor, false);
+		copy.m_bPrivate = true;
+		copy.m_bMaster = master;
+		copy.m_iBox = GRAY_CrewBox.Model(actor);
+		copy.m_Dials = new GRAY_CrewDials(model);
+		if (master)
+		{
+			copy.m_vCentre = "0 0 0.024";
+			copy.m_Dials.InstallMaster(copy, actor);
+		}
+		else
+		{
+			copy.m_vCentre = "0 0 0.039";
+			copy.m_Dials.Install(copy, actor, copy.m_iBox);
+		}
+		return copy;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected int Buttons(InputManager input)
+	{
+		// Ctrl belongs to system selection. Mounted panels never wrist-turn.
+		return super.Buttons(input) & ~(128 | 1024);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	bool CrewControls()
@@ -82,6 +130,9 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	//------------------------------------------------------------------------------------------------
 	bool CanLean(IEntity user)
 	{
+		if (m_bPrivate)
+			return m_Jack.Endpoint && m_Jack.Wearer == user && CompartmentAccessComponent.GetVehicleIn(user) == m_Jack.Station
+				&& m_iBox == GRAY_CrewBox.Model(user) && CrewEndpoint(user, m_bMaster) == m_Jack.Endpoint;
 		return m_Dials && s_Nearby.Contains(this) && m_Jack.Wearer == user && m_Jack.Available(user)
 			&& CompartmentAccessComponent.GetVehicleIn(user) == m_Jack.Station;
 	}
@@ -100,16 +151,16 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	//------------------------------------------------------------------------------------------------
 	void RefreshPlate()
 	{
+		if (m_Dials)
+			m_Dials.Read();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void EndLean()
 	{
-		if (s_Active == this)
-		{
-			s_Active = null;
-			Close();
-		}
+		Close();
+		if (m_bPrivate && m_Dials)
+			m_Dials.ReleaseDials();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -269,7 +320,7 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	//------------------------------------------------------------------------------------------------
 	static bool Nearby()
 	{
-		return !s_Nearby.IsEmpty() || s_Active || GRAY_ASIPView.FocusedPanel();
+		return !s_Nearby.IsEmpty() || s_Active;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -320,10 +371,9 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		float depth = vector.Dot(toward, eye[2]);
 		if (depth < 0.05 || depth > 1.65 || depth >= best || toward.LengthSq() - depth * depth > m_fRadius * m_fRadius)
 			return best;
-		bool leaning = GRAY_ASIPView.FocusedPanel() == this;
-		if ((!leaning && vector.DistanceSq(point, user.GetOrigin()) > 4.0) || vector.Dot(owner.CoordToParent(m_vOut) - owner.GetOrigin(), toward) >= 0)
+		if (vector.DistanceSq(point, user.GetOrigin()) > 4.0 || vector.Dot(owner.CoordToParent(m_vOut) - owner.GetOrigin(), toward) >= 0)
 			return best;
-		if (!leaning && !m_Jack.Available(user))
+		if (!m_Jack.Available(user))
 			return best;
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		if (!workspace)
@@ -398,10 +448,6 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		{
 			vector eye[4];
 			user.GetWorld().GetCurrentCamera(eye);
-			GRAY_FixedPanel fixed = GRAY_ASIPView.FocusedPanel();
-			GRAY_ASIPFocus lens = GRAY_ASIPView.LensFor(user);
-			if (fixed && lens && lens.Settled() && fixed.CanLean(user) && fixed.Aim(user, eye, dt, 1.66) < 1.66)
-				choice = fixed;
 			float best = 1.66;
 			if (!GRAY_ASIPView.Current())
 			{

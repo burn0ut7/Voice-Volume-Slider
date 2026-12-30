@@ -153,8 +153,8 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 	{
 		int keys = super.Buttons(input);
 		// Wrist rotation applies only to a free model, never a bolted rack.
-		if (m_bFixed)
-			keys &= ~1024;
+		if (m_bFixed || GRAY_ASIPView.Viewing(SCR_PlayerController.GetLocalControlledEntity()))
+			keys &= ~(128 | 1024);
 		return keys;
 	}
 

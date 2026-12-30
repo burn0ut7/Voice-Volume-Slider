@@ -1,5 +1,4 @@
-//! A door is a reach action. Only the installed radio supplies the plug.
-//! The action selects a latch. It never supplies a cable contact.
+//! The rack owns the interaction. Doorways only constrain reach and cable routing.
 [BaseContainerProps()]
 class GRAY_CabinRoute
 {
@@ -24,6 +23,50 @@ class GRAY_CabinRoute
 			}
 		}
 		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+//! Pick one open passage. A handset already in use stays on its own route.
+	static UserActionContext Nearby(IEntity car, SCR_ChimeraCharacter actor, ActionsManagerComponent actions, string tether = "")
+	{
+		if (!car || !actor || !actions)
+			return null;
+		GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(car.FindComponent(GRAY_VehicleComms));
+		if (!fit || !fit.HandsetDoors)
+			return null;
+		UserActionContext best;
+		float limit = 1.12 * 1.12;
+		foreach (GRAY_CabinRoute route : fit.HandsetDoors)
+		{
+			if (!route || (!tether.IsEmpty() && route.Context != tether))
+				continue;
+			UserActionContext point = actions.GetContext(route.Context);
+			if (!point)
+				continue;
+			float distance = vector.DistanceSq(actor.EyePosition(), point.GetOrigin());
+			if (distance >= limit || !route.Ready(car) || !ClearBay(car, actor, point))
+				continue;
+			best = point;
+			limit = distance;
+		}
+		return best;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool ClearBay(IEntity car, SCR_ChimeraCharacter actor, UserActionContext point)
+	{
+		TraceParam ray = new TraceParam();
+		ray.Flags = TraceFlags.WORLD | TraceFlags.ENTS;
+		ray.LayerMask = EPhysicsLayerDefs.Projectile;
+		ray.Exclude = actor;
+		ray.Start = actor.EyePosition();
+		ray.End = point.GetOrigin();
+		if (car.GetWorld().TraceMove(ray, null) >= 1)
+			return true;
+		// A hinged door is a child of the hull. Accept only the last
+		// hand-width at the verified open latch.
+		return ray.TraceEnt && (ray.TraceEnt == car || ray.TraceEnt.GetRootParent() == car)
+			&& vector.DistanceSq(ray.ContactPoint, ray.End) < 0.01;
 	}
 
 	//------------------------------------------------------------------------------------------------

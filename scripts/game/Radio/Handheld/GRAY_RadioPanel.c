@@ -43,6 +43,12 @@ class GRAY_RadioPanel
 	protected vector m_CaseMin;
 	protected vector m_CaseMax;
 	protected vector m_Cursor;
+	protected bool m_bPrivatePointer;
+
+	void EnablePrivatePointer()
+	{
+		m_bPrivatePointer = true;
+	}
 	protected vector m_Anchor;
 	protected vector m_LastTouch;
 	protected float m_fWidth;
@@ -1029,7 +1035,21 @@ class GRAY_RadioPanel
 			|| input.GetActionValue("FreelookGamepadUp") > 0.2 || input.GetActionValue("FreelookGamepadDown") > 0.2
 			|| input.GetActionValue("FreelookGamepadLeft") > 0.2 || input.GetActionValue("FreelookGamepadRight") > 0.2))
 			m_bSnapped = false;
-		if (!m_bSnapped)
+		vector cursorDelta;
+		if (m_bPrivatePointer)
+		{
+			if (pad)
+			{
+				input.ActivateAction("GRAY_PanelStickX");
+				input.ActivateAction("GRAY_PanelStickY");
+				vector stick = Vector(input.GetActionValue("GRAY_PanelStickX"), -input.GetActionValue("GRAY_PanelStickY"), 0);
+				if (stick.LengthSq() > 0.04)
+					cursorDelta = stick * (stick.Length() * dt * height);
+			}
+			else
+				cursorDelta = Vector(input.GetActionValue("GRAY_PanelMouseX"), input.GetActionValue("GRAY_PanelMouseY"), 0) * m_fScale;
+		}
+		else if (!m_bSnapped)
 			m_Cursor = Vector(width / 2, height / 2, 0);
 		if (!m_bReady)
 		{
@@ -1038,7 +1058,7 @@ class GRAY_RadioPanel
 			Point(vector.Zero);
 		}
 		else
-			Process(buttons, vector.Zero, wheel, dt, pad);
+			Process(buttons, cursorDelta, wheel, dt, pad);
 
 		m_Canvas.SetVisible(!m_bHidePointer);
 		if (m_bHidePointer)

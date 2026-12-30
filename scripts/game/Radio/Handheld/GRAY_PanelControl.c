@@ -28,11 +28,16 @@ class GRAY_PanelProjection
 		m_bSampled = false;
 		m_Owner = null;
 		m_Middle = Vector(width / 2, height / 2, 0);
-		vector samplePoint = m_Camera[3] + m_Camera[2] * 16;
-		vector right = workspace.ProjWorldToScreenNative(samplePoint + m_Camera[0] * 4, world);
-		vector left = workspace.ProjWorldToScreenNative(samplePoint - m_Camera[0] * 4, world);
-		m_fFocal = (right[0] - left[0]) * 2;
+		m_fFocal = FocalLength(workspace, world, m_Camera);
 		Use(handset);
+	}
+
+	static float FocalLength(WorkspaceWidget workspace, BaseWorld world, vector camera[4])
+	{
+		vector samplePoint = camera[3] + camera[2] * 16;
+		vector right = workspace.ProjWorldToScreenNative(samplePoint + camera[0] * 4, world);
+		vector left = workspace.ProjWorldToScreenNative(samplePoint - camera[0] * 4, world);
+		return (right[0] - left[0]) * 2;
 	}
 
 	void Use(IEntity owner)
@@ -66,6 +71,14 @@ class GRAY_PanelProjection
 		}
 		model[3] = model[3] + m_Shift;
 		Math3D.MatrixInvMultiply4(camera, model, m_Local);
+		// Use model units for the face. Private views scale depth separately
+		// to preserve perspective through zoom.
+		float scale = m_Local[0].Length();
+		if (scale > 0 && Math.AbsFloat(scale - 1) > 0.001)
+		{
+			for (int i; i < 4; i++)
+				m_Local[i] = m_Local[i] / scale;
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -77,8 +90,9 @@ class GRAY_PanelProjection
 		vector ray = Vector(delta[0], -delta[1], 1);
 		for (int i; i < 3; i++)
 		{
-			origin[i] = -vector.Dot(m_Local[3], m_Local[i]);
-			direction[i] = vector.Dot(ray, m_Local[i]);
+			float lengthSq = m_Local[i].LengthSq();
+			origin[i] = -vector.Dot(m_Local[3], m_Local[i]) / lengthSq;
+			direction[i] = vector.Dot(ray, m_Local[i]) / lengthSq;
 		}
 	}
 

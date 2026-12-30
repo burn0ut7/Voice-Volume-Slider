@@ -1055,9 +1055,8 @@ modded class SCR_PlayerController
 				return;
 			if (rack && hardware.HandsetDoors && !hardware.HandsetDoors.IsEmpty())
 			{
-				GRAY_CabinRoute route = GRAY_CabinRoute.Find(station.GetOwner(), point.GetContextName());
-				SCR_PlayerController receiver = SCR_PlayerController.Cast(this);
-				if (!route || !route.Ready(station.GetOwner()) || !receiver.GRAY_CanReachHandset(station.GetOwner(), point))
+				ActionsManagerComponent actions = ActionsManagerComponent.Cast(station.GetOwner().FindComponent(ActionsManagerComponent));
+				if (GRAY_CabinRoute.Nearby(station.GetOwner(), SCR_ChimeraCharacter.Cast(user), actions, point.GetContextName()) != point)
 					return;
 			}
 			else if (hardware.ExteriorPhone.IsEmpty() || point.GetContextName() != hardware.ExteriorPhone)

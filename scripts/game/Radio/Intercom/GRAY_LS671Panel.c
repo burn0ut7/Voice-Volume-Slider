@@ -28,6 +28,39 @@ class GRAY_LS671Panel : GRAY_FixedPanel
 	protected float m_fLast;
 
 	//------------------------------------------------------------------------------------------------
+	static GRAY_LS671Panel CopySpeaker(IEntity model, IEntity actor, GRAY_VehicleStation station)
+	{
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(actor);
+		if (!mic || !station || !station.Loudspeaker)
+			return null;
+		BaseRadioComponent endpoint = mic.GRAY_ResolveVehicleRadio(true, actor);
+		if (!endpoint)
+			return null;
+		GRAY_LS671Panel copy = Install(model, station.Loudspeaker);
+		if (copy)
+		{
+			copy.m_Jack.Endpoint = endpoint;
+			copy.m_Jack.Wearer = actor;
+		}
+		return copy;
+	}
+
+	override bool CanLean(IEntity user)
+	{
+		return m_Kit && m_Jack.Wearer == user && m_Jack.Available(user) && GRAY_LS671.Installation(user) == GRAY_VehicleStation.Resolve(m_Jack.Station);
+	}
+
+	override void RefreshPlate()
+	{
+		Sync();
+	}
+
+	override void EndLean()
+	{
+		super.EndLean();
+		GetGame().GetCallqueue().Remove(Advance);
+	}
+
 	static GRAY_LS671Panel Install(IEntity speaker, GRAY_VehicleComms fit)
 	{
 		vector lever[4], knob[4];

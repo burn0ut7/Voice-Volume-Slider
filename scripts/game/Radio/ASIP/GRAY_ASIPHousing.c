@@ -262,7 +262,7 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		vector eye = body.EyePosition();
 		vector at = panel.CoordToParent("0 0 0.044");
 		vector localEye = panel.CoordToLocal(eye);
-		if (vector.DistanceSq(eye, at) > 2.05 * 2.05 || localEye[2] < -0.25)
+		if (vector.DistanceSq(eye, at) > 2.65 * 2.65 || localEye[2] < -0.25)
 			return false;
 		if (!trace)
 			return true;
@@ -276,7 +276,7 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		if (body.GetWorld().TraceMove(ray, null) >= 1 || ray.TraceEnt == panel || (ray.TraceEnt && ray.TraceEnt.GetParent() == panel))
 			return true;
 		IEntity car = panel.GetParent();
-		return GRAY_ShelfPanel.OpenBay(car, body, ActionsManagerComponent.Cast(car.FindComponent(ActionsManagerComponent)));
+		return GRAY_CabinRoute.Nearby(car, body, ActionsManagerComponent.Cast(car.FindComponent(ActionsManagerComponent))) != null;
 	}
 
 	override bool Authorized(SCR_PlayerController pc)

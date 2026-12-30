@@ -145,24 +145,6 @@ class GRAY_ASIPInspectAction : ScriptedUserAction
 //! Resolve the actual fitted panel on demand so an empty bay has no action.
 class GRAY_ASIPRackAction : ScriptedUserAction
 {
-	protected GRAY_ASIPHousing m_Rack;
-
-	protected GRAY_ASIPConsole Resolve(IEntity user)
-	{
-		IEntity car = GetOwner();
-		if (!car || !user)
-			return null;
-		if (!m_Rack || !m_Rack.GetOwner() || m_Rack.GetOwner().GetParent() != car)
-		{
-			m_Rack = GRAY_ASIPHousing.Station(car, 1);
-			if (!m_Rack)
-				m_Rack = GRAY_ASIPHousing.Station(car, 0);
-		}
-		if (m_Rack)
-			return m_Rack.Source(SCR_ChimeraCharacter.Cast(user), true);
-		return null;
-	}
-
 	override bool HasLocalEffectOnlyScript()
 	{
 		return true;
@@ -170,7 +152,7 @@ class GRAY_ASIPRackAction : ScriptedUserAction
 
 	override bool CanBeShownScript(IEntity user)
 	{
-		return !GRAY_ASIPView.Current() && (Resolve(user) || (!m_Rack && GRAY_ShelfPanel.Reachable(GetOwner(), user)));
+		return !GRAY_ASIPView.Current() && (GRAY_ShelfPanel.Reachable(GetOwner(), user) || GRAY_ASIPView.Receiver(GetOwner(), SCR_ChimeraCharacter.Cast(user)));
 	}
 
 	override bool CanBePerformedScript(IEntity user)
@@ -182,12 +164,12 @@ class GRAY_ASIPRackAction : ScriptedUserAction
 	{
 		if (SCR_PlayerController.GetLocalControlledEntity() != user)
 			return false;
-		GRAY_ASIPConsole radio = Resolve(user);
+		GRAY_ASIPConsole radio = GRAY_ASIPView.Receiver(GetOwner(), SCR_ChimeraCharacter.Cast(user));
 		if (radio)
 			return GRAY_ASIPView.Inspect(radio);
-		if (m_Rack || !GRAY_ShelfPanel.Reachable(GetOwner(), user))
+		if (!GRAY_ShelfPanel.Reachable(GetOwner(), user))
 			return false;
-		return GRAY_ASIPView.Lean(GRAY_ShelfPanel.Create(GetOwner()));
+		return GRAY_ASIPView.Lean(GRAY_ShelfPanel.Installed(GetOwner()));
 	}
 
 	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
@@ -197,14 +179,14 @@ class GRAY_ASIPRackAction : ScriptedUserAction
 }
 
 // The stock collector may select a door behind the close-up. Consume the
-// next interaction at its existing input listener only for this local lean.
+// next interaction at its existing listener only while operating a panel.
 // Sending UP through the original callback also releases the opening press.
 modded class SCR_InteractionHandlerComponent
 {
 	override void ActionPerform(float value, EActionTrigger reason)
 	{
 		PlayerController pc = GetGame().GetPlayerController();
-		if (reason == EActionTrigger.DOWN && pc && pc.FindComponent(SCR_InteractionHandlerComponent) == this && GRAY_ASIPView.LensFor(pc.GetControlledEntity()))
+		if (reason == EActionTrigger.DOWN && pc && pc.FindComponent(SCR_InteractionHandlerComponent) == this && GRAY_ASIPView.Viewing(pc.GetControlledEntity()))
 		{
 			super.ActionPerform(0, EActionTrigger.UP);
 			GRAY_ASIPView.Current().Back();

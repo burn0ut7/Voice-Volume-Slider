@@ -129,59 +129,23 @@ Vehicle {
     GRAY_CabinHandsetAction "{90549AE5C0000104}" {
      "Sort Priority" 24
      ParentContextList {
-      "door_l01" "gray_pass_l01"
+      "gray_rack_phone"
      }
-     m_sPassage "gray_pass_l01"
+     m_bThroughBay 1
      m_bRack 1
-     VisibilityRange 2.35
+     VisibilityRange 3.2
      UIInfo UIInfo "{90549AE5C0000105}" {
-      Name "#VVS-TakeRackPhone"
-     }
-    }
-    GRAY_CabinHandsetAction "{90549AE5C0000204}" {
-     "Sort Priority" 24
-     ParentContextList {
-      "door_r01" "gray_pass_r01"
-     }
-     m_sPassage "gray_pass_r01"
-     m_bRack 1
-     VisibilityRange 2.35
-     UIInfo UIInfo "{90549AE5C0000205}" {
-      Name "#VVS-TakeRackPhone"
-     }
-    }
-    GRAY_CabinHandsetAction "{90549AE5C0000304}" {
-     "Sort Priority" 24
-     ParentContextList {
-      "door_l02" "gray_pass_l02"
-     }
-     m_sPassage "gray_pass_l02"
-     m_bRack 1
-     VisibilityRange 2.35
-     UIInfo UIInfo "{90549AE5C0000305}" {
-      Name "#VVS-TakeRackPhone"
-     }
-    }
-    GRAY_CabinHandsetAction "{90549AE5C0000404}" {
-     "Sort Priority" 24
-     ParentContextList {
-      "door_r02" "gray_pass_r02"
-     }
-     m_sPassage "gray_pass_r02"
-     m_bRack 1
-     VisibilityRange 2.35
-     UIInfo UIInfo "{90549AE5C0000405}" {
       Name "#VVS-TakeRackPhone"
      }
     }
     GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
      "Sort Priority" 23
      ParentContextList {
-      "gray_rack_phone" "door_l01_int" "door_r01_int" "door_l02_int" "door_r02_int"
+      "gray_rack_phone"
      }
      m_bRack 1
      m_bCabin 1
-     VisibilityRange 2.1
+     VisibilityRange 5
      UIInfo UIInfo "{AC3024E65C3A81C3}" {
       Name "#VVS-TakeRackPhone"
      }

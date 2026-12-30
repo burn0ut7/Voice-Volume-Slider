@@ -1,5 +1,5 @@
-//! A physical rack uses the real model. A hidden or stowed set uses
-//! a local mesh in the current world. Neither path spawns another radio.
+//! F moves the camera to installed hardware. Inspect uses private meshes.
+//! Both views operate the same equipment and never spawn a second radio.
 class GRAY_ASIPViewClass : GenericEntityClass
 {
 }
@@ -15,13 +15,11 @@ class GRAY_ASIPView : GenericEntity
 	protected ref GRAY_ASIPLCD m_LCD;
 	protected GRAY_ASIPHousing m_Physical;
 	protected ref GRAY_ASIPFocus m_Lens;
-	protected ref GRAY_FixedPanel m_Fixed;
+	protected ref GRAY_PrivatePanelPose m_Pose;
 
-	static GRAY_FixedPanel FocusedPanel()
+	static bool Viewing(IEntity actor)
 	{
-		if (s_Active)
-			return s_Active.m_Fixed;
-		return null;
+		return s_Active && s_Active.m_Operator == actor && (s_Active.m_Lens || s_Active.m_Pose);
 	}
 
 	static bool Lean(GRAY_FixedPanel panel)
@@ -49,6 +47,148 @@ class GRAY_ASIPView : GenericEntity
 		s_Active = view;
 		return true;
 	}
+
+	protected ref GRAY_FixedPanel m_Fixed;
+
+	protected static const int RADIO_PAGE = 0;
+	protected static const int CREW_PAGE = 1;
+	protected static const int MASTER_PAGE = 2;
+	protected static const int SPEAKER_PAGE = 3;
+	protected static const int SECOND_DIAL = 4;
+	protected static const int SECOND_RACK = 5;
+	protected static const int PAGE_COUNT = 6;
+	protected int m_iPage;
+	protected int m_iScroll;
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_ASIPConsole Receiver(IEntity car, SCR_ChimeraCharacter actor)
+	{
+		GRAY_ASIPHousing rack = GRAY_ASIPHousing.Station(car, 1);
+		if (!rack)
+			rack = GRAY_ASIPHousing.Station(car, 0);
+		if (rack)
+			return rack.Source(actor, true);
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool Available(IEntity car, SCR_ChimeraCharacter actor, int page)
+	{
+		if (!car || !actor)
+			return false;
+		if (page == RADIO_PAGE || page == SECOND_DIAL || page == SECOND_RACK)
+			return GRAY_ShelfPanel.SeatRadio(car, actor, page == SECOND_RACK, page == SECOND_DIAL) != null;
+		if (CompartmentAccessComponent.GetVehicleIn(actor) != car)
+			return false;
+		if (page == SPEAKER_PAGE)
+			return GRAY_LS671.Installation(actor) != null;
+		return GRAY_FixedPanel.CrewEndpoint(actor, page == MASTER_PAGE) != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool Systems(IEntity car, int page = RADIO_PAGE)
+	{
+		SCR_ChimeraCharacter actor = SCR_ChimeraCharacter.Cast(SCR_PlayerController.GetLocalControlledEntity());
+		if (!actor || !car || CompartmentAccessComponent.GetVehicleIn(actor) != car || s_Active || GetGame().GetMenuManager().GetTopMenu())
+			return false;
+		if (page == RADIO_PAGE && !Available(car, actor, page))
+			page = CREW_PAGE;
+		if (page == RADIO_PAGE || page == SECOND_RACK)
+		{
+			GRAY_ASIPConsole receiver = GRAY_ASIPHousing.CrewRadio(actor, page == SECOND_RACK);
+			if (receiver)
+			{
+				if (!Inspect(receiver, true))
+					return false;
+				s_Active.m_iPage = page;
+				return true;
+			}
+		}
+		if (!Available(car, actor, page))
+			return false;
+		GRAY_ASIPView view = GRAY_ASIPView.Cast(GetGame().SpawnEntity(GRAY_ASIPView, actor.GetWorld()));
+		if (!view)
+			return false;
+		if (!view.ConnectPanel(car, actor, page))
+		{
+			view.Exit();
+			return false;
+		}
+		s_Active = view;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool ConnectPanel(IEntity car, SCR_ChimeraCharacter actor, int page)
+	{
+		m_Operator = actor;
+		m_Controls = actor.GetCharacterController();
+		m_Frame = CompartmentAccessComponent.GetVehicleIn(actor);
+		if (!m_Frame)
+			m_Frame = actor;
+		m_iPage = page;
+		ResourceName mesh = RADIO;
+		int box = GRAY_CrewBox.Model(actor);
+		if (page == CREW_PAGE)
+			mesh = GRAY_CrewMount.Mesh(box);
+		else if (page == MASTER_PAGE)
+			mesh = GRAY_CrewMount.MASTER;
+		else if (page == SPEAKER_PAGE)
+			mesh = GRAY_LS671Panel.MODEL;
+		m_Model = Part(mesh);
+		if (!m_Model)
+			return false;
+		if (mesh == RADIO)
+		{
+			int slot = page == SECOND_RACK;
+			int dial = page == SECOND_DIAL;
+			BaseRadioComponent radio = GRAY_ShelfPanel.SeatRadio(car, actor, slot, dial);
+			if (!radio)
+				return false;
+			m_Fixed = GRAY_ShelfPanel.Create(car, m_Model, radio, slot, dial);
+		}
+		else if (page == SPEAKER_PAGE)
+			m_Fixed = GRAY_LS671Panel.CopySpeaker(m_Model, actor, GRAY_VehicleStation.Resolve(car));
+		else
+			m_Fixed = GRAY_FixedPanel.CopyControls(m_Model, car, actor, page == MASTER_PAGE);
+		if (!m_Fixed)
+			return false;
+		m_Fixed.EnablePrivatePointer();
+		m_Pose = new GRAY_PrivatePanelPose();
+		float extent = 0.121;
+		if (mesh == RADIO)
+			extent = 0.076;
+		else if (page == MASTER_PAGE)
+			extent = 0.173;
+		if (!m_Pose.Open(m_Model, m_Frame, m_Fixed.Centre(), extent) || !ValidOperator())
+			return false;
+		StartView();
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Cycle(int direction)
+	{
+		if (!m_Operator || !m_Frame || CompartmentAccessComponent.GetVehicleIn(m_Operator) != m_Frame)
+			return;
+		for (int i = 1; i < PAGE_COUNT; i++)
+		{
+			int next = (m_iPage + PAGE_COUNT + direction * i) % PAGE_COUNT;
+			if (!Available(m_Frame, m_Operator, next))
+				continue;
+			IEntity car = m_Frame;
+			CharacterControllerComponent controls = m_Controls;
+			bool ownLook = m_bOwnLook;
+			m_bOwnLook = false;
+			Exit();
+			if (Systems(car, next))
+				s_Active.m_bOwnLook = ownLook || s_Active.m_bOwnLook;
+			else if (ownLook && controls && controls.IsFreeLookForced())
+				controls.SetForcedFreeLook(false);
+			return;
+		}
+	}
+
 	protected GRAY_ASIPConsole m_Console;
 	protected SCR_ChimeraCharacter m_Operator;
 	protected CharacterControllerComponent m_Controls;
@@ -79,7 +219,7 @@ class GRAY_ASIPView : GenericEntity
 		return null;
 	}
 
-	static bool Inspect(GRAY_ASIPConsole console)
+	static bool Inspect(GRAY_ASIPConsole console, bool personal = false)
 	{
 		if (!console || (!console.Dial() && !GRAY_ASIPHousing.Cast(console)) || System.IsConsoleApp())
 			return false;
@@ -98,7 +238,7 @@ class GRAY_ASIPView : GenericEntity
 		GRAY_ASIPView view = GRAY_ASIPView.Cast(GetGame().SpawnEntity(GRAY_ASIPView, actor.GetWorld()));
 		if (!view)
 			return false;
-		if (!view.Connect(console, actor))
+		if (!view.Connect(console, actor, personal))
 		{
 			view.Exit();
 			return false;
@@ -114,7 +254,7 @@ class GRAY_ASIPView : GenericEntity
 		if (!GRAY_RadioSpeaker.Alive(m_Operator) || m_Controls.IsUnconscious() || m_Controls.GetInspect() || GRAY_SpectatorVoice.Active(m_Operator))
 			return false;
 		if (m_Fixed)
-			return m_Lens && m_Lens.Active() && m_Fixed.CanLean(m_Operator);
+			return ((m_Lens && m_Lens.Active()) || (m_Pose && m_Pose.Active())) && m_Fixed.CanLean(m_Operator);
 		if (m_Lens && (!m_Physical || !m_Lens.Active() || !m_Mount))
 			return false;
 		if (m_Physical)
@@ -143,7 +283,7 @@ class GRAY_ASIPView : GenericEntity
 		return obj;
 	}
 
-	protected bool Connect(GRAY_ASIPConsole console, SCR_ChimeraCharacter actor)
+	protected bool Connect(GRAY_ASIPConsole console, SCR_ChimeraCharacter actor, bool personal)
 	{
 		m_Console = console;
 		m_Operator = actor;
@@ -158,7 +298,7 @@ class GRAY_ASIPView : GenericEntity
 			m_Frame = actor;
 		if (!ValidOperator())
 			return false;
-		if (m_Physical)
+		if (m_Physical && !personal)
 		{
 			m_Model = m_Physical.GetOwner();
 			m_Mount = m_Physical.Adapter();
@@ -180,10 +320,16 @@ class GRAY_ASIPView : GenericEntity
 			return false;
 		// A rack owns its one render target for all viewing angles. Never
 		// replace it when leaning closer or unbind it on the way back out.
-		if (m_Physical)
+		if (m_Lens)
 			m_Physical.RefreshGlass();
 		else
 		{
+			if (personal)
+			{
+				m_Pose = new GRAY_PrivatePanelPose();
+				if (!m_Pose.Open(m_Model, m_Frame, "0 -0.005 0.014", 0.076))
+					return false;
+			}
 			m_LCD = new GRAY_ASIPLCD();
 			if (!m_LCD.Open(m_Model))
 				return false;
@@ -192,6 +338,8 @@ class GRAY_ASIPView : GenericEntity
 		target.Console = m_Console;
 		m_Face = new GRAY_ASIPPanel(target);
 		m_Face.Bind(m_Console, m_Mount, m_Lens != null, m_Audio);
+		if (m_Pose)
+			m_Face.EnablePrivatePointer();
 
 		// Capture the direction once. A turning hull carries the set with it,
 		// but turning the head leaves the face still under the centre sight.
@@ -210,7 +358,7 @@ class GRAY_ASIPView : GenericEntity
 			m_bOwnLook = true;
 			m_Controls.SetForcedFreeLook(true);
 		}
-		if (!m_Lens)
+		if (!m_Lens && !m_Pose)
 			Place(true);
 		if (m_LCD)
 			m_LCD.Paint(m_Console);
@@ -307,6 +455,30 @@ class GRAY_ASIPView : GenericEntity
 			actions.SetActionValue("CharacterTurnRight", 0);
 			actions.SetActionValue("CharacterTurnUp", 0);
 		}
+		if (m_Pose)
+		{
+			InputManager input = GetGame().GetInputManager();
+			input.ActivateAction("GRAY_SystemModifier");
+			float wheel = actions.GetActionValue("MouseWheel");
+			if (!wheel)
+				wheel = input.GetActionValue("MouseWheel");
+			if (wheel)
+			{
+				actions.SetActionValue("WeaponOpticsZoomIn", 0);
+				actions.SetActionValue("WeaponOpticsZoomOut", 0);
+				actions.SetActionValue("CharacterSpeedAnalog", 0);
+				if (input.GetActionValue("GRAY_SystemModifier") > 0.5)
+				{
+					actions.SetActionValue("MouseWheel", 0);
+					m_iScroll = 1;
+					if (wheel > 0)
+						m_iScroll = -1;
+					return true;
+				}
+			}
+		}
+		if (m_Fixed && (!m_Lens || m_Lens.Settled()))
+			m_Fixed.ReadPointer(actions);
 		if (m_Face && (!m_Lens || m_Lens.Settled()))
 			m_Face.ReadPointer(actions);
 		return true;
@@ -316,7 +488,7 @@ class GRAY_ASIPView : GenericEntity
 	{
 		if (m_bClose)
 			return;
-		if ((!m_Console && !m_Fixed) || !m_Model || !m_Operator || !m_Frame || !m_Controls || (m_Lens && ((!m_Mount && !m_Fixed) || !m_Lens.Active())) || GetGame().GetMenuManager().GetTopMenu())
+		if ((!m_Console && !m_Fixed) || !m_Model || !m_Operator || !m_Frame || !m_Controls || (m_Pose && !m_Pose.Active()) || (m_Lens && ((!m_Mount && !m_Fixed) || !m_Lens.Active())) || GetGame().GetMenuManager().GetTopMenu())
 		{
 			Exit();
 			return;
@@ -353,9 +525,18 @@ class GRAY_ASIPView : GenericEntity
 			if (m_Lens.Returning())
 				return;
 		}
+		if (m_iScroll)
+		{
+			int direction = m_iScroll;
+			m_iScroll = 0;
+			Cycle(direction);
+			if (m_bClose)
+				return;
+		}
 		if (m_Fixed)
 		{
 			m_Fixed.RefreshPlate();
+			m_Fixed.Update(timeSlice, (!m_Lens || m_Lens.Settled()) && !GRAY_FixedPanel.WheelOpen());
 			return;
 		}
 		if (m_Aerial && m_Console.Bent() != m_bCurved)
@@ -367,17 +548,24 @@ class GRAY_ASIPView : GenericEntity
 
 	override protected void EOnPostFrame(IEntity owner, float timeSlice)
 	{
-		if (m_bClose || !m_Console || !m_Frame || !m_Model || !m_Face)
+		if (m_bClose || !m_Frame || !m_Model)
 			return;
-		if (!m_Lens)
+		if (m_Lens && !m_Lens.Settled())
+			return;
+		if (m_Pose)
+			m_Pose.Place(m_Mount, m_Audio);
+		else if (!m_Lens)
 			Place(false);
-		else if (!m_Lens.Settled())
+		if (m_Fixed)
+		{
+			m_Fixed.PostFrame(timeSlice, vector.Zero);
+			return;
+		}
+		if (!m_Face || !m_Console)
 			return;
 		m_Face.PostFrame(timeSlice, vector.Zero);
 	}
 
-	// Ease back on a deliberate close only. A lost radio, owner or
-	// permission must still release the camera and input immediately.
 	void Back()
 	{
 		if (!m_Lens || !m_Lens.Active())
@@ -388,12 +576,15 @@ class GRAY_ASIPView : GenericEntity
 		if (!m_Lens.Returning())
 		{
 			m_Lens.Back();
+			if (m_Fixed)
+				m_Fixed.Close();
 			if (m_Console)
 				m_Console.EndHold();
 			if (m_Face)
 				m_Face.Finish();
 		}
 	}
+
 
 	void Exit()
 	{
@@ -426,6 +617,9 @@ class GRAY_ASIPView : GenericEntity
 		}
 		else
 		{
+			if (m_Pose)
+				m_Pose.Close();
+			m_Pose = null;
 			if (m_Audio)
 				delete m_Audio;
 			if (m_Mount)
@@ -469,6 +663,14 @@ modded class SCR_CharacterControllerComponent
 		if (GetInspect() || GetGame().GetMenuManager().GetTopMenu())
 			return false;
 
+		IEntity car = CompartmentAccessComponent.GetVehicleIn(owner);
+		if (car)
+		{
+			if (IsGadgetInHands() || GRAY_FixedPanel.WheelOpen())
+				return false;
+			return GRAY_ASIPView.Systems(car);
+		}
+
 		SCR_InteractionHandlerComponent handler = SCR_InteractionHandlerComponent.Cast(GetGame().GetPlayerController().FindComponent(SCR_InteractionHandlerComponent));
 		if (handler)
 		{
@@ -479,14 +681,6 @@ modded class SCR_CharacterControllerComponent
 			GRAY_ASIPInspectAction loose = GRAY_ASIPInspectAction.Cast(selected);
 			if (loose)
 				return loose.Focus(owner);
-		}
-		if (!CompartmentAccessComponent.GetVehicleIn(owner))
-			return false;
-		for (int i = 1; i >= 0; i--)
-		{
-			GRAY_ASIPConsole panel = GRAY_ASIPHousing.CrewRadio(owner, i);
-			if (panel)
-				return GRAY_ASIPView.Inspect(panel);
 		}
 		return false;
 	}

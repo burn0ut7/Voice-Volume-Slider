@@ -135,7 +135,7 @@ class GRAY_LS671
 	static bool Change(IEntity body, int control, int value, int steps = 0)
 	{
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (!pc || !body || body != pc.GetControlledEntity() || !Valid(control, value) || !Available(body))
+		if (!pc || !body || body != pc.GetControlledEntity() || !Valid(control, value) || !Installation(body))
 			return false;
 		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
 		if (!mic)
@@ -165,7 +165,7 @@ modded class SCR_PlayerController
 	{
 		if (!m_GRAYRack || m_GRAYOutside || !m_GRAYStation || !m_GRAYStation.Loudspeaker || !m_GRAYSeat
 			|| m_GRAYSeat.GetOccupant() != body || box != GRAY_SpeakerReceiver.DeviceId(m_GRAYRack.GetOwner())
-			|| !GRAY_LS671.Available(body) || GRAY_SpectatorVoice.Active(body))
+			|| GRAY_LS671.Installation(body) != m_GRAYStation || GRAY_SpectatorVoice.Active(body))
 			return;
 		ChimeraCharacter soldier = ChimeraCharacter.Cast(body);
 		if (!soldier || !soldier.GetCharacterController() || soldier.GetCharacterController().GetLifeState() != ECharacterLifeState.ALIVE)
