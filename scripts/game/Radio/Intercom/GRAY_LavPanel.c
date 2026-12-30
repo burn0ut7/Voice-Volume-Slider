@@ -23,6 +23,19 @@ class GRAY_LavPanel
 	protected static ref array<GRAY_LavPanel> s_Fitted = {};
 	protected BaseCompartmentSlot m_Seat;
 	IEntity Plate;
+	// Both hit targets share the same skeleton. The seat drives it while
+	// occupied, including for observers who can also reach the rear face.
+	GRAY_CrewDials SeatedDials;
+
+	static GRAY_LavPanel ForPlate(IEntity plate)
+	{
+		foreach (GRAY_LavPanel face : s_Fitted)
+		{
+			if (face && face.Plate == plate)
+				return face;
+		}
+		return null;
+	}
 	bool FullCase;
 
 	// Weak registry. The port and the exterior sight share the same rear

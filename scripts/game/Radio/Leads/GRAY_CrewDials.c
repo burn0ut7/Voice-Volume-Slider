@@ -11,11 +11,16 @@ class GRAY_CrewDials : GRAY_PanelTarget
 	protected float m_fLast;
 	protected bool m_bOverride;
 	protected GRAY_VehicleComms m_Rear;
+	protected GRAY_LavPanel m_Face;
+	protected bool m_bFollowing;
 
 	void InstallLav(GRAY_RadioPanel panel, IEntity body, IEntity car)
 	{
+		m_Face = GRAY_LavPanel.ForPlate(Owner);
 		if (!body)
 			m_Rear = GRAY_VehicleComms.Cast(car.FindComponent(GRAY_VehicleComms));
+		else if (m_Face)
+			m_Face.SeatedDials = this;
 		Install(panel, body, GRAY_ECrewModel.C2298);
 	}
 
@@ -128,6 +133,20 @@ class GRAY_CrewDials : GRAY_PanelTarget
 	{
 		if ((!m_Body && !m_Rear) || !Owner)
 			return;
+		if (m_Rear && m_Face && m_Face.SeatedDials)
+		{
+			m_bFollowing = true;
+			return;
+		}
+		// On handoff, take the current switches without replaying movement
+		// that already happened while the other user was operating the box.
+		if (m_bFollowing)
+		{
+			m_bFollowing = false;
+			snap = true;
+			for (int slot; slot < 4; slot++)
+				m_aDetent[slot] = -1;
+		}
 		// Resolve the current occupant's hardware once for these four controls.
 		// Seat changes and handoffs take effect on the next read.
 		int settings;
@@ -171,10 +190,14 @@ class GRAY_CrewDials : GRAY_PanelTarget
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Advance()
+	// The lean camera may refresh more often than the parked animation
+	// timer. Advance against one clock so each interval is consumed once.
+	void Advance()
 	{
+		if (!m_bMoving)
+			return;
 		m_bMoving = false;
-		if (Owner && (m_Body || m_Rear))
+		if (Owner && (m_Body || m_Rear) && (!m_Face || !m_Face.SeatedDials || m_Face.SeatedDials == this))
 		{
 			float now = Owner.GetWorld().GetWorldTime();
 			float dt = (now - m_fLast) * 0.001;
@@ -243,6 +266,9 @@ class GRAY_CrewDials : GRAY_PanelTarget
 		OverrideUp();
 		GetGame().GetCallqueue().Remove(Advance);
 		m_bMoving = false;
+		if (m_Face && m_Face.SeatedDials == this)
+			m_Face.SeatedDials = null;
+		m_Face = null;
 		m_Body = null;
 		m_Rear = null;
 	}

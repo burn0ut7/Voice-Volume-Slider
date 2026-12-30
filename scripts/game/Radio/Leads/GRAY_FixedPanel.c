@@ -173,6 +173,14 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	override void Animate(float dt)
+	{
+		if (m_Dials)
+			m_Dials.Advance();
+		else
+			super.Animate(dt);
+	}
+
 	void RefreshPlate()
 	{
 		if (m_Dials)
