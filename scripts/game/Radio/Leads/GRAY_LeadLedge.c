@@ -1,6 +1,6 @@
 //! The thin top and the deeper rail below it can be different collision
-//! shapes. Cache the edge beside the socket, in rack axes, at attachment.
-//! The tether and the local spring both use this same route.
+//! shapes. Cache the support in rack axes. An active span follows its
+//! own contacts, including the edge on the far side of the radio.
 class GRAY_LeadLedge
 {
 	protected IEntity m_Support;
@@ -117,12 +117,44 @@ class GRAY_LeadLedge
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A first observation can arrive after a caller has gone prone.
+	//! Intersect the pull with the measured rim. This is only an initial
+	//! contact candidate. The span validates both legs and can slide it
+	//! or remove it on the very first solve.
+	bool Rim(vector end, out vector bend)
+	{
+		if (vector.Dot(end, m_vNormal) >= m_fTop || m_fEdge <= 0 || m_fBack >= 0 || m_fLeft >= 0 || m_fRight <= 0)
+			return false;
+		float x = vector.Dot(end, m_vOut);
+		float z = vector.Dot(end, m_vSide);
+		float f = 1;
+		float padding = GRAY_LeadSpan.RADIUS + GRAY_LeadSpan.SKIN;
+		if (x > m_fEdge)
+			f = m_fEdge / x;
+		else if (x < m_fBack - padding)
+			f = (m_fBack - padding) / x;
+		if (z > m_fRight + padding)
+			f = Math.Min(f, (m_fRight + padding) / z);
+		else if (z < m_fLeft - padding)
+			f = Math.Min(f, (m_fLeft - padding) / z);
+		if (f >= 1 || vector.Dot(end, m_vNormal) * f >= m_fTop)
+			return false;
+		bend = (m_vOut * x + m_vSide * z) * f + m_vNormal * m_fTop;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Unfold the three faces along the edge. Sliding the two contact points
 	//! by distance on that strip gives the shortest route at any pull angle.
-	float Route(vector end)
+	float Route(vector end, bool fullSpan)
 	{
 		Prefix = 0;
 		Under = false;
+		// A tracked lead starts at the actual plug. A second prefix
+		// here would move the whole line to the socket-side apron as
+		// soon as the hand dipped below the height of the table.
+		if (fullSpan)
+			return 0;
 		float y = vector.Dot(end, m_vNormal);
 		if (y >= m_fTop)
 			return 0;

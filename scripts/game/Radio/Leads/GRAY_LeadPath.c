@@ -555,7 +555,7 @@ class GRAY_LeadPath
 		vector freeStart = start;
 		if (Ledge)
 		{
-			prefix = Ledge.Route(first);
+			prefix = Ledge.Route(first, Span != null);
 			if (Ledge.Prefix > 0)
 			{
 				freeStart = Ledge.Lower;

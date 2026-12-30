@@ -1080,11 +1080,11 @@ class GRAY_LeadView : GenericEntity
 			m_bParked = false;
 			m_Path.Wake();
 		}
-		// Start checking the free run once the desk phone clears its cradle.
+		// Keep the bend acquired on lift as the handset passes behind the set.
 		// Parked receivers and body-worn patches need no extra queries.
 		if (m_bDesk)
 		{
-			bool track = (held && m_fGrip >= 1) || m_ReturnPath != null;
+			bool track = (held && m_fGrip > 0) || m_ReturnPath != null;
 			if (m_bWired)
 				track = m_Body && !m_Path.Winding() && !MovingPlug();
 			if (track && !m_Path.Span)

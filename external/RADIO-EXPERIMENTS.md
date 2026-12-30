@@ -980,6 +980,16 @@ The nine-seat LAV test used real seats, scripted crew and the same controlled mo
 
 The final four-seat test recorded 600 advances in 2.50 s at 1.39 m, 120 in 2.71 s at 7.04 m and none at 14.97 or 30.06 m. Facing away at 1.39 m also stopped all advances, probes, mesh updates and collar reads. The four wearers made 24 camera checks in 3.99 s at 30.06 m. Moving back to 1.39 m restored all four, with 528 advances in 2.20 s. These are local script and native-call timings with scripted occupants. They do not measure GPU time, remote voice traffic or a nine-client mission.
 
+### Desk handset and rack clearance
+
+30 December 2026 UTC. BenchMotion, standalone RT-1523 on its mounting plate. Take the handset from behind the set, crouch, go prone and stand again. Repeat from the front and both sides, then start crouched at the back. Return the handset after each run.
+
+**Realism — partial.** The former route moved to the edge beside the socket as the hand dropped below the tabletop. In the rear reproduction the largest displacement among 25 samples along the line in one update was 408.6 mm. The handset end moved at most 8 mm per update. With a continuous span from the plug, the largest sample displacement through the rear stance cycle was 15.2 mm. All five runs returned to the cradle.
+
+Across 12,734 recorded updates, the instrumented client read the coil guide joints and sampled between them. No sample entered the combined radio and mount envelope, tabletop or apron after allowing for the winding and jacket. The smallest estimated margins were 1.2 mm at the case and 10.1 mm at the table. These are measurements against simple collision volumes in this scene. Different props and obstructions can give different results.
+
+**Performance — partial.** The rack adds one cached box to the existing segment tests. A first observation from below can also probe for a support. There is no extra recurring timer or visibility ray. Timed in isolated Play with the real rack as the origin, 1,104 client steps at 16 angles took 27 ms total. Another 208 coarse reach steps, 656 low-start steps and 516 steps pulling the end under the table and back also cleared. All 2,484 steps produced a valid route. These timings cover the span solver only. Remote interpolation and other tables remain unverified.
+
 ### Wire frame usage
 
 30 December 2026 UTC. The [crew visibility tests](#crew-visibility-and-moving-contacts) below describe the first pass. The following tests cover the subsequent changes to sampling, contact recovery and skinning.

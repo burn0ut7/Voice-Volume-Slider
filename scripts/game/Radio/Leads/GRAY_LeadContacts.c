@@ -158,13 +158,13 @@ class GRAY_LeadCase
 	protected bool m_bSupported;
 
 	//------------------------------------------------------------------------------------------------
-	void Place(IEntity radio, vector local[4], float radius, bool includeBase)
+	static bool Bounds(IEntity radio, bool includeBase, out vector lo, out vector hi)
 	{
-		vector lo, hi;
 		radio.GetBounds(lo, hi);
-		m_bSupported = false;
+		bool supported;
 		// The set, amplifier and its feet share a model origin. Cache the
-		// bottom of the assembly once. The shelf can extend past its sides.
+		// base once. Only the standalone set includes its full mounting
+		// plate. A vehicle shelf can extend past the radio into the cab.
 		if (includeBase)
 		{
 			for (IEntity part = radio.GetChildren(); part; part = part.GetSibling())
@@ -179,10 +179,26 @@ class GRAY_LeadCase
 				if (low[1] < lo[1])
 				{
 					lo[1] = low[1];
-					m_bSupported = true;
+					supported = true;
+					if (radio.FindComponent(GRAY_HandsetRack))
+					{
+						for (int i = 0; i < 3; i++)
+						{
+							lo[i] = Math.Min(lo[i], low[i]);
+							hi[i] = Math.Max(hi[i], high[i]);
+						}
+					}
 				}
 			}
 		}
+		return supported;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Place(IEntity radio, vector local[4], float radius, bool includeBase)
+	{
+		vector lo, hi;
+		m_bSupported = Bounds(radio, includeBase, lo, hi);
 		Math3D.MatrixCopy(local, m_aFrame);
 		m_aFrame[3] = ((lo + hi) * 0.5).Multiply4(local);
 		m_vHalf = (hi - lo) * 0.5 + Vector(radius, radius, radius);

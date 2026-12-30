@@ -104,8 +104,6 @@ class GRAY_LeadTether
 	protected bool m_bVisual;
 	protected bool m_bSeeded;
 	protected vector m_vReported;
-	protected bool m_bFixedRack;
-	protected ref GRAY_LeadLedge m_Ledge;
 	protected ref GRAY_LeadSpan m_Span;
 	float Length;
 
@@ -122,7 +120,6 @@ class GRAY_LeadTether
 	{
 		m_Source = mount;
 		m_bVisual = visual;
-		m_bFixedRack = !visual && mount && mount.FindComponent(GRAY_HandsetRack) != null;
 		m_fBarrel = barrel;
 		if (!visual && barrel <= 0 && mount)
 			m_Span = new GRAY_LeadSpan(wearer, true);
@@ -331,11 +328,6 @@ class GRAY_LeadTether
 	//! when the holder is standing still. Do not repeat the post search.
 	float Measure(BaseWorld world, vector start, vector end)
 	{
-		if (m_bFixedRack && m_Source && (!m_bSampled || (m_Ledge && m_Ledge.Changed(m_Source))))
-		{
-			m_Ledge = GRAY_LeadLedge.Find(m_Source, m_Source.CoordToLocal(start));
-			m_bSampled = false;
-		}
 		if (m_Turn && !m_bSeeded && (!m_Post || vector.DistanceSq(m_Post.GetOrigin(), m_vPostOrigin) > 0.0001))
 		{
 			m_Turn = null;
@@ -409,16 +401,6 @@ class GRAY_LeadTether
 			return;
 		vector root = m_Source.CoordToLocal(start);
 		vector target = m_Source.CoordToLocal(first);
-		if (m_Ledge)
-		{
-			Length += m_Ledge.Route(target - root);
-			if (m_Ledge.Prefix > 0)
-			{
-				if (m_Ledge.Under)
-					target = root + m_Ledge.Project(target - root);
-				root += m_Ledge.Lower;
-			}
-		}
 		m_Span.Update(m_Source, root, target);
 		if (m_Span.Contacts())
 			Length += Math.Max(0, m_Span.Length - vector.Distance(root, target));

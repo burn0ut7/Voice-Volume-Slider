@@ -13,6 +13,9 @@ class GRAY_LeadPanel
 	//------------------------------------------------------------------------------------------------
 	bool Place(vector mount[4])
 	{
+		// An explicit case is already fixed in the local frame.
+		if (Collider == -1)
+			return true;
 		if (!Owner)
 			return false;
 		Physics body = Owner.GetPhysics();
@@ -92,6 +95,7 @@ class GRAY_LeadSpan
 	protected TraceParam m_Hit;
 	protected ref array<ref GRAY_LeadPanel> m_aPanels;
 	protected bool m_bChecked;
+	protected bool m_bRack;
 	GRAY_LeadSleeve Sleeve;
 	protected vector m_vPanelNormal;
 	protected float m_fSample;
@@ -218,6 +222,31 @@ class GRAY_LeadSpan
 			if (!m_aPanels)
 				m_aPanels = {};
 			m_aPanels.Insert(panel);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The radio case and amplifier are mesh-only rack parts. Use
+	// the same local enclosure as the loose lead on both peers.
+	protected void FitRack(IEntity mount, vector a, vector b)
+	{
+		m_bRack = true;
+		vector lo, hi;
+		GRAY_LeadCase.Bounds(mount, true, lo, hi);
+		GRAY_LeadPanel box = new GRAY_LeadPanel();
+		box.Collider = -1;
+		Math3D.MatrixIdentity4(box.Frame);
+		box.Frame[3] = (lo + hi) * 0.5;
+		// Leave room for the chord between skin rings at an edge.
+		box.Half = (hi - lo) * 0.5 + Vector(SKIN, SKIN, SKIN);
+		box.Bound = box.Half.Length();
+		m_aPanels = {box};
+		if (!m_bValid && !m_bPickup && b[1] < a[1])
+		{
+			GRAY_LeadLedge ledge = GRAY_LeadLedge.Find(mount, a);
+			vector bend;
+			if (ledge && ledge.Rim(b - a, bend))
+				Pickup(a + bend);
 		}
 	}
 
@@ -1030,7 +1059,15 @@ class GRAY_LeadSpan
 			// along each clear leg. A single rotating probe would leave
 			// an entire loop hanging above a prone character for seconds.
 			float travel = Math.Max(m_fTakeUp, m_fSlide);
-			if (distance < 0.001 || ((fresh || distance <= travel || (distance < 0.06 && vector.Distance(a, p) + vector.Distance(b, p) - chord.Length() < 0.003)) && Allowed(a, p, b, goal, r)))
+			// Lifting off a tabletop can save only millimetres of length
+			// while moving the bend several centimetres across the screen.
+			// Pay that distance back over successive updates, even after rest.
+			if (m_bRack)
+				travel = Math.Min(travel, Math.Max(m_fSlide, 0.018));
+			bool release = fresh || distance <= travel;
+			if (!m_bRack && !release && distance < 0.06)
+				release = vector.Distance(a, p) + vector.Distance(b, p) - chord.Length() < 0.003;
+			if (distance < 0.001 || (release && Allowed(a, p, b, goal, r)))
 			{
 				Remove(index);
 				m_bLoose = true;
@@ -1747,6 +1784,8 @@ class GRAY_LeadSpan
 		if (m_bValid && !m_bRejected && move < 0.000009 && now < m_fRefresh && !(Sleeve && Sleeve.Moved) && (!m_iBound || !Shifted(mount)))
 			return false;
 		mount.GetWorldTransform(m_aFrame);
+		if (!m_bChecked && mount.FindComponent(GRAY_HandsetRack))
+			FitRack(mount, a, b);
 		Refresh(mount);
 		m_bDirty = Sleeve && Sleeve.Moved;
 		// Allow sliding to keep pace with a moving hand at lower display
