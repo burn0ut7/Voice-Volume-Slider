@@ -2,27 +2,34 @@
 
 **Controlled playtest only.** Start with three humans on the same build. A and B transmit in turn. C listens independently and writes down what arrived. Rotate roles and swap hardware before scoring a failure. Stop immediately on unauthorized audio, stuck transmission, repeatable loss of a normal call or recurring hitches.
 
-## New features to test on dev
+## Changes since Sunday, December 27, 2026 at 7 p.m. Eastern
 
-Compare against [dev before consolidation](https://github.com/burn0ut7/Voice-Volume-Slider/tree/d388f2d). The full [run sheet](Playtest.csv) also covers regression tests for older voice, accessibility and spectator features.
+[26b679a](https://github.com/burn0ut7/Voice-Volume-Slider/tree/26b679a) was the last commit before the cutoff. This list covers new or revised behavior through 1850c56 across merged branches. The [full regression sheet](Playtest.csv) also covers earlier features. Basic half duplex, FM capture and the original PRC-148 and PRC-152 were already present.
 
-| World | Feature | Test |
+| Where | New or changed | What to test |
 |---|---|---|
-| MP Test | Direct voice obstruction | Speak at the same distance with vehicle doors open and closed. Check recovery after exit. |
-| MP Test | Stock radio hardware | Compare PRC-68, PRC-77, R-148, R-107M and RF-10 power and antenna options on matched pairs. |
-| MP Test | FR50 and PRC-343 | Change channels and volume. Remove and reseat the 343 switch pack during a call. |
-| MP Test | PRC-148 and PRC-152 | Program presets, swap antennas and try the 152 GPS. Confirm actual reception at the other set. |
-| MP Test | RT-1523F and ASIP racks | Test removable sets, panel controls, whisper, squelch, power loss and control handoff. |
-| MP Test | Headsets, handsets and cables | Connect CT3 and H161. Change grip angle, turn with the PRC-148, wrap a cord around a post and pull to breakaway. |
-| MP Test | Crew panels and loudspeakers | Compare crew, passenger and exterior access. Check independent rack and intercom levels, LS-671 and bystander audio. |
-| MP Test | Interference and duplex | Key two transmitters on one net, reverse order and try adjacent channels. Check capture and recovery. |
-| MP Test | RC-292 and field retransmission | Test 46 to 58 MHz and reverse. Break one link. Isolate the other site first. |
-| MP Test | Milky Way and ATAK | Rotate the device, type, share a marker and verify it on another device. |
-| MP Test | V60 phone services | Call another SIM, join dispatch 200 and listen on 210. Verify the post stays receive-only. |
-| Both | MPU5 mesh | Match network settings, separate talk groups and switch a ridge relay off and on. |
-| Everon | Terrain and antenna effects | Repeat a call on a crest, reverse slope, shoreline and inside a vehicle. Compare handheld, mast and rack. |
-| Everon | Mobile coverage | Drive out of coverage and return. Check reacquisition, first words and call cleanup. |
-| Both | Diagnostics and load | Compare delivered speech, path readouts, frame spikes and host reports in the same time window. |
+| MP Test | Simultaneous headset calls | Put two callers on opposite ears at different levels. Mute or retune one without changing the other. |
+| MP Test | Voice boost and HUD | Restart above 100% voice volume. Check saved gain, active transmit channel, preset name and hidden muted rows. |
+| MP Test | Held proximity PTT | Keep talking while disconnecting a headset or leaving intercom. Release and check for stuck speech. |
+| MP Test | Direct speech and speakers | Compare open and closed doors. Put speaker and listener in separate vehicles and check both hulls. |
+| MP Test | Handheld interaction | Rotate and inspect PRC-148 and PRC-152. Check control highlights, buttons, knob movement and melee swings. |
+| MP Test | Issued presets and PRC-152 menus | Check named starting channels. Preview a preset, cancel it, recall by number and try manual tuning. |
+| MP Test | PRC-343 | Change channel blocks, remove the switch pack and refit it. Confirm audio returns. |
+| MP Test | FR50 | Test channel, volume, call tone, monitor and PTT with a second handset. |
+| MP Test | RT-1523F ASIP | Operate a loose set and a fitted rack. Check shared controls, power, indicators, whisper and squelch. |
+| MP Test | Headsets and plugs | Fit CT3 and H161. Unplug one radio and move the PRC-148 through inspection poses. Check plug alignment. |
+| MP Test | Handsets and cords | Grab from different angles, pass and return. Walk around a post or moving door, then pull to breakaway. |
+| MP Test | Crew stations | Compare US and Soviet seats, exterior access through doors, AM-1780, LS-671, handset versus headset trim and crew indicators. |
+| MP Test | Field retransmission | Connect both RC-292 feeds. Call 46 to 58 MHz and back. Unplug one leg and check that forwarding stops. |
+| MP Test | Milky Way and ATAK | Rotate, type, link a radio, send a message and verify map markers, drawings and team updates on another device. |
+| MP Test | V60 handset | Call another SIM, reject and redial. Try contacts, alerts, camera, album and games. |
+| MP Test | V60 services | Join dispatch 200. Dial listening post 210 and confirm speech cannot go back over the monitored radio. |
+| Both | MPU5 mesh | Test selected and monitored groups. On Everon, switch an issued ridge relay off and back on between obstructed peers. |
+| Everon | Moving signals and antenna positions | Repeat one route over a crest and along water. Compare fitted vehicle antennas with a carried radio. Watch for sudden dropouts. |
+| Everon | Cell coverage | Leave coverage during a call, return and redial. Check for stuck or duplicate calls. |
+| GC Lobby | Spectator routing | Check CH 1–4, overlapping calls, pauses and retained ear and volume settings. |
+| Unit pack | Moved stock radios | Verify recognized radio profiles on relocated prefabs rather than a generic fallback. |
+| Server | Diagnostics and performance | Compare first-word loss, signal display, mesh and service reports, and frame spikes during crew boarding and moving cables. |
 
 ## What stays separate
 
