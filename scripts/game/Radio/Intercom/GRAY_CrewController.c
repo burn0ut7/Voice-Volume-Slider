@@ -52,6 +52,9 @@ modded class SCR_PlayerController
 		GRAY_VehicleEndpoint panel = GRAY_CurrentBox(body, GRAY_ECrewControl.JACK, value);
 		if (!panel)
 			return false;
+		GRAY_VehicleComms fit = m_GRAYStation.Cabin;
+		if (fit && fit.PhoneAt(m_GRAYSeat) && value != fit.FreeJack())
+			return false;
 		panel.SetCrewSettings(GRAY_CrewBox.Set(panel.CrewSettings(), GRAY_ECrewControl.JACK, value));
 		return true;
 	}
@@ -190,7 +193,9 @@ modded class SCR_PlayerController
 					// Mirror the physical selector. Only this receiver uses the radio socket.
 					model = GRAY_ECrewModel.C2298;
 					settings = m_GRAYStation.Cabin.RearSettings();
-					if (m_GRAYRack && m_GRAYStation.AllowsExternalRack())
+					if (m_GRAYStation.Cabin.ExteriorBox())
+						settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.JACK, m_GRAYStation.Cabin.FreeJack());
+					else if (m_GRAYRack && m_GRAYStation.AllowsExternalRack())
 						settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.JACK, 1);
 					panel.SetCrewSettings(settings);
 				}

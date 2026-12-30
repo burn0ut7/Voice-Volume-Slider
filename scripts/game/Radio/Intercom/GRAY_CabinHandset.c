@@ -7,16 +7,167 @@ modded class GRAY_VehicleComms
 
 	[RplProp(onRplName: "RackPhoneChanged")]
 	protected ref array<RplId> m_RackBorrowers = {};
-	[RplProp()]
+	[RplProp(onRplName: "CrewPhoneChanged")]
 	protected RplId m_CrewBorrower = RplId.Invalid();
 
 	protected ref GRAY_ParkedHandset m_Parked;
+	protected bool m_bRackCradle;
+
+	[Attribute("", UIWidgets.EditBox, "Fixed C-2298 compartment where the shared handset rests. Empty leaves it uninstalled.")]
+	string HandsetSeat;
+
+	[Attribute("0", UIWidgets.ComboBox, "Initial handset socket viewed from the front", "", ParamEnumArray.FromEnum(GRAY_EPhonePort))]
+	int HandsetPort;
+
+	[Attribute("-0.14 -0.02 0.085", UIWidgets.Coords, "Resting handset offset in metres from the crew panel, in panel axes")]
+	vector HandsetRest;
+
+	[RplProp(onRplName: "CrewPhoneChanged")]
+	protected bool m_bSwapPhone;
+
+	protected BaseCompartmentSlot m_PhoneSeat;
+	protected ref GRAY_LavPanel m_PhoneBox;
+	protected GRAY_LeadView m_CrewRest;
+	protected float m_fRestAfter;
+
+	bool HasPhoneBox()
+	{
+		return Intercom && CrewBox == GRAY_ECrewModel.C2298 && !HandsetSeat.IsEmpty()
+			&& (!CrewControlSeats || CrewControlSeats.IsEmpty() || CrewControlSeats.Contains(HandsetSeat));
+	}
+
+	bool PhoneAt(BaseCompartmentSlot seat)
+	{
+		return seat && HasPhoneBox() && seat.GetCompartmentName() == HandsetSeat && seat == PhoneSeat();
+	}
+
+	// Resolve the authored fixed station once on each peer. Only clients
+	// near the vehicle need to build the case or its cord.
+	protected BaseCompartmentSlot PhoneSeat()
+	{
+		if (m_PhoneSeat && m_PhoneSeat.GetCompartmentName() == HandsetSeat)
+			return m_PhoneSeat;
+		IEntity car = GetOwner();
+		BaseCompartmentManagerComponent mgr = BaseCompartmentManagerComponent.Cast(car.FindComponent(BaseCompartmentManagerComponent));
+		if (!mgr)
+			return null;
+		array<BaseCompartmentSlot> seats = {};
+		mgr.GetCompartments(seats);
+		foreach (BaseCompartmentSlot seat : seats)
+		{
+			if (!seat || seat.GetOwner() != car || seat.GetCompartmentName() != HandsetSeat)
+				continue;
+			GRAY_LeadOutlet outlet = GRAY_LeadOutlet.Find(car, GRAY_ELead.HEADSET, seat);
+			if (outlet && (outlet.Receiver != GRAY_CrewMount.LEGACY || !outlet.Socket || !outlet.Socket.GetBoneName().IsEmpty()))
+				return null;
+			m_PhoneSeat = seat;
+			return seat;
+		}
+		return null;
+	}
+
+	bool ExteriorBox()
+	{
+		return HasPhoneBox() && ExteriorPhone == "gray_audio_" + HandsetSeat && PhoneSeat() != null;
+	}
+
+	bool IsBoxPhone(string context)
+	{
+		return context == ExteriorPhone && (ExteriorBox() || GRAY_LavPanel.DoorPhone(GetOwner(), context));
+	}
+
+	// The endpoint stores the wearable jack, opposite the handset.
+	int FreeJack()
+	{
+		if ((HandsetPort == GRAY_EPhonePort.RIGHT_J802) != m_bSwapPhone)
+			return 1;
+		return 0;
+	}
+
+	void MoveInstalledPhone(int free)
+	{
+		if (!Replication.IsServer() || free == FreeJack())
+			return;
+		m_bSwapPhone = !m_bSwapPhone;
+		CrewPhoneChanged();
+		Replication.BumpMe();
+	}
+
+	protected void CrewPhoneChanged()
+	{
+		if (m_CrewBorrower.IsValid())
+			m_fRestAfter = 0;
+		else if (GetOwner())
+			m_fRestAfter = GetOwner().GetWorld().GetWorldTime() + 460;
+		if (m_CrewRest)
+		{
+			m_CrewRest.Release();
+			delete m_CrewRest;
+		}
+	}
+
+	protected void DropPhoneBox()
+	{
+		if (m_CrewRest)
+			CrewPhoneChanged();
+		m_PhoneBox = null;
+	}
+
+	bool PhonePose(out vector socket[4], out vector cradle[4])
+	{
+		IEntity car = GetOwner();
+		if (!m_PhoneBox || !m_PhoneBox.Plate)
+		{
+			BaseCompartmentSlot seat = PhoneSeat();
+			vector site[4];
+			if (!seat || !GRAY_CrewMount.Location(car, seat, site))
+				return false;
+			GRAY_LeadOutlet outlet = GRAY_LeadOutlet.Find(car, GRAY_ELead.HEADSET, seat);
+			bool full = outlet || !GRAY_LavPanel.BuiltIn(car, seat);
+			if (full && !outlet && GRAY_CrewMount.Sloped(car, seat, -1))
+				GRAY_CrewMount.RaiseOnTray(site);
+			m_PhoneBox = GRAY_LavPanel.Fit(seat, -1, site, full);
+		}
+		if (!m_PhoneBox || !m_PhoneBox.Plate)
+			return false;
+		vector radJack[4], intJack[4];
+		if (m_PhoneBox.FullCase)
+		{
+			if (!GRAY_LeadOutlet.Bone(m_PhoneBox.Plate, "i_headset", radJack) || !GRAY_LeadOutlet.Bone(m_PhoneBox.Plate, "i_intercom", intJack))
+				return false;
+		}
+		else
+			GRAY_LavPanel.Jacks(radJack, intJack);
+		m_PhoneBox.Plate.GetLocalTransform(cradle);
+		if (FreeJack())
+			Math3D.MatrixMultiply4(cradle, radJack, socket);
+		else
+			Math3D.MatrixMultiply4(cradle, intJack, socket);
+		cradle[3] = cradle[3] + HandsetRest.Multiply3(cradle);
+		return true;
+	}
+
+	protected void CheckPhoneBox()
+	{
+		if (m_CrewRest || m_CrewBorrower.IsValid() || GetOwner().GetWorld().GetWorldTime() < m_fRestAfter)
+			return;
+		vector socket[4], cradle[4];
+		if (!PhonePose(socket, cradle))
+			return;
+		IEntity car = GetOwner();
+		m_CrewRest = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, car.GetWorld()));
+		if (m_CrewRest && !m_CrewRest.ParkAt(car, socket, cradle, GRAY_ELead.HEADSET))
+			CrewPhoneChanged();
+	}
 
 	//------------------------------------------------------------------------------------------------
 	override protected void OnPostInit(IEntity owner)
 	{
 		super.OnPostInit(owner);
-		if (GetGame().InPlayMode() && !System.IsConsoleApp() && Rack && Vehicle.Cast(owner) && GRAY_HullPhone.Managed(owner, true))
+		if (!GetGame().InPlayMode() || System.IsConsoleApp() || !Vehicle.Cast(owner))
+			return;
+		m_bRackCradle = Rack && GRAY_HullPhone.Managed(owner, true);
+		if (HasPhoneBox() || m_bRackCradle)
 			GetGame().GetCallqueue().CallLater(CheckCradle, 120);
 	}
 
@@ -39,7 +190,14 @@ modded class GRAY_VehicleComms
 		mount.GetWorld().GetCurrentCamera(camera);
 		float distance = vector.DistanceSq(camera[3], mount.GetOrigin());
 		int interval = 350;
-		if (distance >= 324 || (!m_Parked && distance > 225) || !GRAY_Features.Enabled(GRAY_Features.VEHICLE_RACKS))
+		if (HasPhoneBox())
+		{
+			if (distance >= 324 || !GRAY_Features.Enabled(GRAY_Features.VEHICLE_INTERCOM))
+				DropPhoneBox();
+			else if (distance <= 225 || m_PhoneBox)
+				CheckPhoneBox();
+		}
+		if (distance >= 324 || (!m_Parked && distance > 225) || !m_bRackCradle || !GRAY_Features.Enabled(GRAY_Features.VEHICLE_RACKS))
 		{
 			DropCradle();
 			interval = 850;
@@ -86,6 +244,7 @@ modded class GRAY_VehicleComms
 		GetGame().GetCallqueue().Remove(CheckCradle);
 		GetGame().GetCallqueue().Remove(RestRackPhone);
 		DropCradle();
+		DropPhoneBox();
 		super.OnDelete(owner);
 	}
 
@@ -140,7 +299,10 @@ modded class GRAY_VehicleComms
 			RackPhoneChanged();
 		}
 		else
+		{
 			m_CrewBorrower = id;
+			CrewPhoneChanged();
+		}
 		Replication.BumpMe();
 		return true;
 	}
@@ -156,7 +318,10 @@ modded class GRAY_VehicleComms
 			RackPhoneChanged();
 		}
 		else if (!rack && m_CrewBorrower == wearer)
+		{
 			m_CrewBorrower = RplId.Invalid();
+			CrewPhoneChanged();
+		}
 		else
 			return;
 		Replication.BumpMe();
@@ -248,7 +413,12 @@ modded class SCR_PlayerController
 			// for the phone. A free J802 keys both crew and radio.
 			SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
 			if (mic && !mic.GRAY_PluggedInto(m_GRAYHeadset))
-				GRAY_CrewBox.SetJack(body, 1);
+			{
+				int free = 1;
+				if (hardware.PhoneAt(m_GRAYSeat))
+					free = hardware.FreeJack();
+				GRAY_CrewBox.SetJack(body, free);
+			}
 		}
 		return true;
 	}
@@ -277,6 +447,8 @@ modded class SCR_PlayerController
 			if (GRAY_CrewBox.Value(panel.CrewSettings(), GRAY_ECrewControl.JACK) == next)
 				return -1;
 			panel.SetCrewSettings(GRAY_CrewBox.Set(panel.CrewSettings(), GRAY_ECrewControl.JACK, next));
+			if (hardware.PhoneAt(m_GRAYSeat))
+				hardware.MoveInstalledPhone(next);
 		}
 		else
 		{
@@ -426,7 +598,7 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			return false;
 		if (!m_bCabin)
 		{
-			if (!m_bRack && m_Equipment.ExteriorPhone == GRAY_LavPanel.CONTEXT && GetContextIndex(GRAY_LavPanel.CONTEXT) >= 0)
+			if (!m_bRack && GRAY_LavPanel.DoorPhone(GetOwner(), m_Equipment.ExteriorPhone) && GetContextIndex(GRAY_LavPanel.CONTEXT) >= 0)
 				return GRAY_LavPanel.Reach(GetOwner(), user);
 			if (m_bThroughBay && m_bRack)
 				return !CompartmentAccessComponent.GetVehicleIn(user) && m_Station.AllowsExternalRack() && !UsingHeadset(user) && NearestPoint(user) != null;

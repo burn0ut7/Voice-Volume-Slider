@@ -5,6 +5,11 @@ class GRAY_LavPanel
 	static const string REAR = "Passenger_l03";
 	static const string CONTEXT = "gray_audio_Passenger_l03";
 
+	static bool DoorPhone(IEntity car, string context)
+	{
+		return context == CONTEXT && car && car.GetPrefabData() && car.GetPrefabData().GetPrefabName().Contains("/LAV25/");
+	}
+
 	static bool BuiltIn(IEntity car, BaseCompartmentSlot seat)
 	{
 		if (!car || !seat || !car.GetPrefabData() || !car.GetPrefabData().GetPrefabName().Contains("/LAV25/"))
@@ -17,22 +22,27 @@ class GRAY_LavPanel
 	protected static ref array<GRAY_LavPanel> s_Fitted = {};
 	protected BaseCompartmentSlot m_Seat;
 	IEntity Plate;
+	bool FullCase;
 
 	// Weak registry. The port and the exterior sight share the same rear
 	// face. Whichever is released last removes the presentation.
-	static GRAY_LavPanel Fit(BaseCompartmentSlot seat, TNodeId node, vector site[4])
+	static GRAY_LavPanel Fit(BaseCompartmentSlot seat, TNodeId node, vector site[4], bool full = false)
 	{
 		foreach (GRAY_LavPanel mounted : s_Fitted)
 		{
 			if (mounted && mounted.m_Seat == seat && mounted.Plate)
 				return mounted;
 		}
-		IEntity plate = GRAY_LeadOutlet.Part(seat.GetOwner(), FACE, node);
+		ResourceName mesh = FACE;
+		if (full)
+			mesh = GRAY_CrewMount.LEGACY;
+		IEntity plate = GRAY_LeadOutlet.Part(seat.GetOwner(), mesh, node);
 		if (!plate)
 			return null;
 		plate.SetLocalTransform(site);
 		GRAY_LavPanel fit = new GRAY_LavPanel();
 		fit.Plate = plate;
+		fit.FullCase = full;
 		fit.m_Seat = seat;
 		s_Fitted.Insert(fit);
 		return fit;

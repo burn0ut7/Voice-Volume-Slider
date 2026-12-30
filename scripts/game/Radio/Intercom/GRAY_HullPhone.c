@@ -1,3 +1,9 @@
+enum GRAY_EPhonePort
+{
+	LEFT_J803,
+	RIGHT_J802
+}
+
 modded class GRAY_VehicleComms
 {
 	[Attribute("0", UIWidgets.CheckBox, "A physical H-250 handset is installed on this rack")]
@@ -41,13 +47,15 @@ class GRAY_HullPhone
 		GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
 		if (!fit || context != fit.ExteriorPhone)
 			return false;
+		if (fit.ExteriorBox())
+			return fit.PhonePose(socket, cradle);
 		ActionsManagerComponent actions = ActionsManagerComponent.Cast(mount.FindComponent(ActionsManagerComponent));
 		if (!actions)
 			return false;
 		UserActionContext point = actions.GetContext(context);
 		if (!point || !point.GetTransformationModel(socket))
 			return false;
-		if (context == GRAY_LavPanel.CONTEXT)
+		if (GRAY_LavPanel.DoorPhone(mount, context))
 		{
 			vector pointOnBox = socket[3];
 			vector jack[4], other[4];

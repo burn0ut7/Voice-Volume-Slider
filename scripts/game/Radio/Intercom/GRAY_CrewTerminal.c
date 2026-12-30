@@ -57,9 +57,11 @@ modded class GRAY_VehicleStation
 	int Settings(BaseCompartmentSlot seat)
 	{
 		int settings;
-		if (seat && m_mBoxes && m_mBoxes.Find(seat, settings))
-			return settings;
-		return GRAY_CrewBox.Defaults(ModelForSeat(seat));
+		if (!seat || !m_mBoxes || !m_mBoxes.Find(seat, settings))
+			settings = GRAY_CrewBox.Defaults(ModelForSeat(seat));
+		if (Cabin && Cabin.PhoneAt(seat))
+			settings = GRAY_CrewBox.Set(settings, GRAY_ECrewControl.JACK, Cabin.FreeJack());
+		return settings;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -75,7 +77,7 @@ modded class GRAY_VehicleStation
 		if (ModelForSeat(seat) == GRAY_ECrewModel.R124_A1)
 			m_iCommonLevel = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME);
 		m_mBoxes.Set(seat, settings);
-		if (Cabin && seat.GetCompartmentName() == GRAY_LavPanel.REAR && GRAY_LavPanel.BuiltIn(seat.GetVehicle(), seat))
+		if (Cabin && Cabin.IsBoxPhone(GRAY_CrewMount.SeatContext(seat)))
 			Cabin.ShowRearSettings(settings);
 	}
 

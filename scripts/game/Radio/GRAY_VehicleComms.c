@@ -1064,7 +1064,7 @@ modded class SCR_PlayerController
 			}
 			else if (hardware.ExteriorPhone.IsEmpty() || point.GetContextName() != hardware.ExteriorPhone)
 				return;
-			if (!rack && point.GetContextName() == GRAY_LavPanel.CONTEXT && !GRAY_LavPanel.Reach(station.GetOwner(), body))
+			if (!rack && GRAY_LavPanel.DoorPhone(station.GetOwner(), point.GetContextName()) && !GRAY_LavPanel.Reach(station.GetOwner(), body))
 				return;
 			if (m_GRAYStation == station && m_iGRAYHand)
 				return;
@@ -1319,8 +1319,7 @@ modded class SCR_PlayerController
 	protected bool GRAY_RearHandset()
 	{
 		return m_GRAYOutside && m_iGRAYHand == GRAY_ECabinPhone.INTERCOM && m_GRAYExternalIC
-			&& m_GRAYExternalIC.GetContextName() == GRAY_LavPanel.CONTEXT && m_GRAYStation && m_GRAYStation.Cabin
-			&& m_GRAYStation.Cabin.ExteriorPhone == GRAY_LavPanel.CONTEXT;
+			&& m_GRAYStation && m_GRAYStation.Cabin && m_GRAYStation.Cabin.IsBoxPhone(m_GRAYExternalIC.GetContextName());
 	}
 
 	bool GRAY_OnRackCable(IEntity body)
@@ -1456,7 +1455,7 @@ modded class SCR_PlayerController
 		vector start = point.GetOrigin();
 		float limit = m_GRAYStation.CableLength;
 		IEntity mount = m_GRAYStation.GetOwner();
-		bool rear = !rack && point.GetContextName() == GRAY_LavPanel.CONTEXT;
+		bool rear = !rack && GRAY_LavPanel.DoorPhone(mount, point.GetContextName());
 		if (rear && !GRAY_LavPanel.Open(mount))
 			return false;
 		GRAY_CabinRoute route = GRAY_CabinRoute.Find(mount, point.GetContextName());

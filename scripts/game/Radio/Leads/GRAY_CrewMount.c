@@ -105,6 +105,11 @@ class GRAY_CrewMount
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static void RaiseOnTray(inout vector site[4])
+	{
+		site[3] = site[3] + site[1] * 0.00414 + site[2] * 0.00167;
+	}
+
 	static bool Sloped(IEntity mount, BaseCompartmentSlot seat, TNodeId node)
 	{
 		if (!mount.GetPrefabData())

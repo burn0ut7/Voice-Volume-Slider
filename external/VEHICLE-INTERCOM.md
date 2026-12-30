@@ -39,7 +39,7 @@ Listen at the LS-671 speaker. Nobody plugs in automatically. **T** is normal dir
 
 Aim at the handset for **Grab rack handset** or **Return handset**. Aim at the radio face for **Lean in to radio**. Doorways only determine reach.
 
-**Moving a C-2298 handset.** With no headset in the box, the phone takes J802 first. Turning **MONITOR** between **INT ONLY** and **ALL** is the quickest way to change whom you call. Click the **handset plug** to move it between J802 and J803. Clicking an empty socket connects your headset instead. If a headset occupies the destination, unplug it first.
+**Moving a C-2298 handset.** The LAV rear doorway handset starts in the left socket (J803 INT). At stations without a configured handset, the phone takes J802 first when no headset is attached. Turning **MONITOR** between **INT ONLY** and **ALL** is the quickest way to change whom you call. Click the **handset plug** to move it between J802 and J803. Clicking an empty socket connects your headset instead. If a headset occupies the destination, unplug it first.
 
 During a plug move, the handset falls silent until the new contacts meet. Local speech and any separate lead keep their own paths. Watch the H-250 message for the acknowledged transmit line. A spare detent or unavailable set grants no new transmitter. A wheel or shortcut choice during the move stays selected when the new plug seats. Turning up the volume or adding a monitor line also leaves that choice alone.
 
@@ -192,6 +192,18 @@ Start with [the component table](VOICE-ROUTING.md#vehicle-communications). Use t
 | `ExteriorPhone`, `ExteriorCradle` | Reserve a dedicated, verified infantry telephone position. This is an opt-in integration point. No stock stern handset is supplied. |
 
 Use `GRAY_CabinHandsetAction` for take and return. Set `m_bCabin` for a seated action, `m_bRack` for a radio handset, and `m_bThroughBay` to select an open passage automatically while keeping the action on the handset. Allow only the intended exterior service. A vehicle with two bare field telephone binding posts would still need a compatible field instrument. The [LAV-25 rear component illustration](https://www.scribd.com/document/674891130/Armored-Car-a-History-of-American-Wheeled-Combat-Vehicles) identifies those posts. It does not establish the presence of a loose receiver.
+
+### Preconnected intercom handset
+
+On `GRAY_VehicleComms`, set **Handset Seat** to the exact compartment name of a fixed C-2298 station. The shared phone rests there even when the seat is empty. Leave the field empty to keep the existing pickup behavior. A moving turret or a bare audio outlet cannot serve as the resting box.
+
+| Field | LAV rear example | Meaning |
+| --- | --- | --- |
+| Handset Seat | `Passenger_l03` | Home of the vehicle’s single shared intercom receiver. Include this seat in Crew Control Seats if that list is set. |
+| Handset Port | `LEFT_J803` | Facing the panel, left keys intercom. Right (`RIGHT_J802`) keys the selector’s circuit. The opposite jack is free for a headset. |
+| Handset Rest | `-0.165 0.035 0.085` | Receiver origin in metres in panel axes. Positive X goes toward the viewer’s left, Y up and Z out. |
+
+Use the seat action context below or a fixed headset outlet with the full C-2298 receiver. For access on foot, enable External Intercom, set Exterior Phone to the same seat context (for example `gray_audio_Passenger_l03`) and add the exterior handset action at that point. Keep any vehicle-specific access checks on the vehicle. The LAV requires the left rear door to be open. Its fitted face and the full box both use their own socket locations. Moving the plug while holding the handset at its home station changes where it returns for that vehicle’s lifetime. Other seats retain their existing borrowing rules.
 
 For a seat with its own pickup position, give the native action context the name `gray_audio_` followed by the exact compartment name. For example, `gray_audio_PilotCompartment` belongs to the driver. Set `m_bCabin` and `m_bSeatJack` on the handset action. A fixed position gives the station its rear mounting plane with local Y up and positive Z facing the operator. `CrewPromptDrop` sets how far below that plane’s origin the action sits along local Y, in metres. It defaults to zero. The LAV uses 0.08 m for fixed stations and positions the turret prompts separately. An explicit equipment outlet takes precedence. For a moving LAV station the turret owns the context on the same animated joint as the panel. The server checks the occupant, compartment, vehicle and action owner again on use.
 

@@ -269,13 +269,13 @@ class GRAY_LeadView : GenericEntity
 	//------------------------------------------------------------------------------------------------
 	//! Build a parked hook once. The owner controls visibility and lifetime.
 	//! After fitting, the resting lead needs no further work.
-	bool ParkAt(IEntity mount, vector socket[4], vector cradle[4])
+	bool ParkAt(IEntity mount, vector socket[4], vector cradle[4], int service = GRAY_ELead.RACK)
 	{
 		if (!mount || m_Mount)
 			return false;
 		m_Host = mount;
 		m_Mount = mount;
-		m_iService = GRAY_ELead.RACK;
+		m_iService = service;
 		Math3D.MatrixCopy(socket, m_aSocket);
 		mount.AddChild(this, -1, EAddChildFlags.AUTO_TRANSFORM);
 		if (GetParent() != mount || !Hardware(true))

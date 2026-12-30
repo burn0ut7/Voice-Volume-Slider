@@ -249,7 +249,11 @@ class GRAY_CrewBox
 		if (!station && body)
 		{
 			GRAY_VehicleEndpoint phone = Panel(body);
-			if (phone && phone.Outlet() == GRAY_LavPanel.CONTEXT)
+			SCR_VoNComponent voice = GRAY_AudioLead.Wearer(body);
+			GRAY_VehicleStation outsideStation;
+			if (voice)
+				outsideStation = voice.GRAY_ExternalStation();
+			if (phone && outsideStation && outsideStation.Cabin && outsideStation.Cabin.IsBoxPhone(phone.Outlet()))
 				return GRAY_ECrewModel.C2298;
 		}
 		if (!station || !station.AllowsIntercom() || (cargo && !station.PassengerIntercom))

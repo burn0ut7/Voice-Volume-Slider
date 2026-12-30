@@ -23,6 +23,7 @@ class GRAY_CabinPort
 	protected bool m_bOther;
 	protected bool m_bMobile;
 	protected ref GRAY_LavPanel m_LavFace;
+	protected GRAY_VehicleComms m_PhoneHome;
 	protected bool m_bLocal;
 	protected bool m_bSocketsOnly;
 	protected bool m_bRemote;
@@ -89,7 +90,14 @@ class GRAY_CabinPort
 		IEntity support = m_Mount;
 		if (m_Node != -1)
 			support = m_Seat.GetOwner();
-		m_Equipment = GRAY_LeadOutlet.Part(support, mesh, m_Node);
+		if (m_PhoneHome && model == GRAY_ECrewModel.C2298)
+		{
+			m_LavFace = GRAY_LavPanel.Fit(m_Seat, m_Node, site, true);
+			if (m_LavFace)
+				m_Equipment = m_LavFace.Plate;
+		}
+		else
+			m_Equipment = GRAY_LeadOutlet.Part(support, mesh, m_Node);
 		if (!m_Equipment)
 			return false;
 		m_Equipment.SetLocalTransform(site);
@@ -108,6 +116,9 @@ class GRAY_CabinPort
 	protected bool FitCrew()
 	{
 		m_iStation = GRAY_CrewBox.Model(m_Body);
+		GRAY_VehicleComms kit = GRAY_VehicleComms.Cast(m_Mount.FindComponent(GRAY_VehicleComms));
+		if (kit && kit.PhoneAt(m_Seat))
+			m_PhoneHome = kit;
 		m_iModel = GRAY_CrewMount.Supported(m_iStation);
 		if (m_iModel == GRAY_ECrewModel.FFCS)
 			m_Shelf = GRAY_VehicleComms.Cast(m_Mount.FindComponent(GRAY_VehicleComms));
@@ -156,7 +167,7 @@ class GRAY_CabinPort
 			if (m_Tray)
 				m_Tray.SetLocalTransform(m_aLocation);
 			if (m_iModel == GRAY_ECrewModel.C2298)
-				m_aLocation[3] = m_aLocation[3] + m_aLocation[1] * 0.00414 + m_aLocation[2] * 0.00167;
+				GRAY_CrewMount.RaiseOnTray(m_aLocation);
 		}
 		return FitPanel(m_aLocation, m_iModel);
 	}
@@ -254,7 +265,7 @@ class GRAY_CabinPort
 				m_Case.SpeakerPanel.Seat(body, radio);
 			if (m_iModel)
 			{
-				m_Panel.Crew(m_iModel, m_LavFace != null);
+				m_Panel.Crew(m_iModel, m_LavFace && !m_LavFace.FullCase);
 				FitMaster(radio);
 			}
 		}
@@ -373,7 +384,10 @@ class GRAY_CabinPort
 			if (m_bLocal && (m_iService == GRAY_ELead.HEADSET || !Separate()))
 			{
 				bool held = m_Terminal.Handset() == GRAY_EHandsetPose.HELD;
-				m_Panel.Handset(held, m_bOther, MoveAction(held));
+				if (!held && m_PhoneHome)
+					m_Panel.Handset(true, m_PhoneHome.FreeJack() == 1);
+				else
+					m_Panel.Handset(held, m_bOther, MoveAction(held));
 			}
 		}
 	}

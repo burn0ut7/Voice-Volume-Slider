@@ -9,6 +9,9 @@ Vehicle {
    ExteriorPhone "gray_audio_Passenger_l03"
    IntercomSet 1
    CrewBox 1
+   HandsetSeat "Passenger_l03"
+   HandsetPort 0
+   HandsetRest -0.165 0.035 0.085
    CrewPromptDrop 0.08
    MasterControl 1
    AdditionalCrewSeats {
