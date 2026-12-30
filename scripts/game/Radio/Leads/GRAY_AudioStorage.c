@@ -6,20 +6,6 @@ class GRAY_AudioSlot : SCR_EquipmentStorageSlot
 {
 	[Attribute("", UIWidgets.ResourceNamePicker, "Factory equipment", "et")]
 	ResourceName Stock;
-
-	override void OnAttachedEntity(IEntity entity)
-	{
-		super.OnAttachedEntity(entity);
-		if (entity)
-			entity.ClearFlags(EntityFlags.VISIBLE);
-	}
-
-	override void OnDetachedEntity(IEntity entity)
-	{
-		if (entity && !entity.IsDeleted())
-			entity.SetFlags(EntityFlags.VISIBLE);
-		super.OnDetachedEntity(entity);
-	}
 }
 
 class GRAY_AudioStorageClass : SCR_EquipmentStorageComponentClass {}
@@ -28,6 +14,24 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 {
 	[Attribute("", UIWidgets.EditBox, "Individual crew stations in slot order. Empty for shared rack sockets.")]
 	ref array<string> Stations;
+
+	// The stored item sits at the vehicle origin. Only the fitted view
+	// should render until inventory hands the device to another slot.
+	protected override void OnAddedToSlot(IEntity item, int slotID)
+	{
+		super.OnAddedToSlot(item, slotID);
+		InventoryItemComponent device = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
+		if (device)
+			device.HideOwner();
+	}
+
+	override void OnRemovedFromSlot(IEntity item, int slotID)
+	{
+		super.OnRemovedFromSlot(item, slotID);
+		InventoryItemComponent device = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
+		if (device)
+			device.ShowOwner();
+	}
 
 	override protected void OnPostInit(IEntity owner)
 	{
