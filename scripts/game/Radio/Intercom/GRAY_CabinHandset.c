@@ -748,7 +748,21 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 				return null;
 			tether = port.Outlet();
 		}
-		return GRAY_CabinRoute.Nearby(GetOwner(), SCR_ChimeraCharacter.Cast(user), GetActionsManager(), tether);
+		UserActionContext point = GRAY_CabinRoute.Nearby(GetOwner(), SCR_ChimeraCharacter.Cast(user), GetActionsManager(), tether);
+		if (!point || user != SCR_PlayerController.GetLocalControlledEntity())
+			return point;
+		GRAY_CabinRoute route = GRAY_CabinRoute.Find(GetOwner(), point.GetContextName());
+		if (!route || route.OverheadReach <= 0)
+			return point;
+
+		// The roof ring is only a discovery volume. Aim at the actual phone.
+		vector camera[4];
+		user.GetWorld().GetCurrentCamera(camera);
+		vector delta = point.GetOrigin() - camera[3];
+		float depth = vector.Dot(delta, camera[2]);
+		if (depth <= 0 || (delta - camera[2] * depth).LengthSq() > 0.12 * 0.12)
+			return null;
+		return point;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -869,5 +883,42 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 		SCR_PlayerController pc = SCR_PlayerController.Cast(players.GetPlayerController(players.GetPlayerIdFromControlledEntity(user)));
 		if (pc && pc.GetControlledEntity() == user)
 			pc.GRAY_UseCabinPhone(m_Station, m_bRack);
+	}
+
+	bool TargetingRoof(IEntity user)
+	{
+		UserActionContext point = NearestPoint(user);
+		return point && point.GetContextName() == "gray_rack_phone" && CanBePerformedScript(user);
+	}
+}
+
+// The turret has a separate actions manager. Its broad entry context wins
+// even when the reticle is on the exposed H-250 below the ring.
+modded class SCR_TurretGetInUserAction
+{
+	override bool CanBeShownScript(IEntity user)
+	{
+		if (!super.CanBeShownScript(user))
+			return false;
+		if (!user || user != SCR_PlayerController.GetLocalControlledEntity() || !GetOwner())
+			return true;
+		IEntity car = GetOwner().GetRootParent();
+		if (!car || !GRAY_CabinRoute.Find(car, "gray_rack_phone"))
+			return true;
+		ActionsManagerComponent manager = ActionsManagerComponent.Cast(car.FindComponent(ActionsManagerComponent));
+		if (!manager)
+			return true;
+		UserActionContext phone = manager.GetContext("gray_roof_reach");
+		if (!phone)
+			return true;
+		array<BaseUserAction> actions = {};
+		phone.GetActionsList(actions);
+		foreach (BaseUserAction action : actions)
+		{
+			GRAY_CabinHandsetAction grab = GRAY_CabinHandsetAction.Cast(action);
+			if (grab && grab.TargetingRoof(user))
+				return false;
+		}
+		return true;
 	}
 }

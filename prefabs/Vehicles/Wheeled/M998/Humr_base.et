@@ -90,6 +90,11 @@ Vehicle {
      Context "gray_pass_r02"
      Door 3
     }
+    GRAY_CabinRoute "{90549AE5C0000500}" {
+     Context "gray_rack_phone"
+     Door -1
+     OverheadReach 2.8
+    }
    }
    ExternalRack 1
    CableLength 3.65
@@ -104,6 +109,16 @@ Vehicle {
       Offset 0.06 1.262 0.245
      }
      Radius 0.17
+     Omnidirectional 1
+    }
+    UserActionContext "{90549AE5C0000501}" {
+     UIInfo SCR_ActionContextUIInfo "{90549AE5C0000502}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_roof_reach"
+     Position PointInfo "{90549AE5C0000503}" {
+      Offset 0.05 2.03 -0.27
+     }
+     Radius 0.41
      Omnidirectional 1
     }
     UserActionContext "{90549AE5C0000101}" {
@@ -153,7 +168,8 @@ Vehicle {
      Position PointInfo "{81C602902C73419A}" {
       Offset 0.146 1.02233 0.18206
      }
-     Radius 0.115
+     Radius 0.15
+     Omnidirectional 1
     }
    }
    additionalActions {
@@ -171,6 +187,7 @@ Vehicle {
      "Sort Priority" 24
      ParentContextList {
       "gray_rack_phone"
+      "gray_roof_reach"
      }
      m_bThroughBay 1
      m_bRack 1

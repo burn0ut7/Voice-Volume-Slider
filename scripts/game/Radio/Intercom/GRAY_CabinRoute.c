@@ -8,6 +8,9 @@ class GRAY_CabinRoute
 	[Attribute("-1", UIWidgets.EditBox, "Native compartment door index. Use -1 for an open bay")]
 	int Door;
 
+	[Attribute("0", UIWidgets.EditBox, "Maximum eye distance down through an open roof to the receiver, in metres. Zero uses doorway reach.")]
+	float OverheadReach;
+
 	//------------------------------------------------------------------------------------------------
 	static GRAY_CabinRoute Find(IEntity mount, string context)
 	{
@@ -35,7 +38,8 @@ class GRAY_CabinRoute
 		if (!fit || !fit.HandsetDoors)
 			return null;
 		UserActionContext best;
-		float limit = 1.12 * 1.12;
+		float limit = float.MAX;
+		vector eye = actor.EyePosition();
 		foreach (GRAY_CabinRoute route : fit.HandsetDoors)
 		{
 			if (!route || (!tether.IsEmpty() && route.Context != tether))
@@ -43,7 +47,19 @@ class GRAY_CabinRoute
 			UserActionContext point = actions.GetContext(route.Context);
 			if (!point)
 				continue;
-			float distance = vector.DistanceSq(actor.EyePosition(), point.GetOrigin());
+			float distance = vector.DistanceSq(eye, point.GetOrigin());
+			if (route.OverheadReach > 0)
+			{
+				// Test the actual receiver from above the cabin. Solid roofs
+				// and obstructions must pass the same trace as any doorway.
+				if (distance > route.OverheadReach * route.OverheadReach)
+					continue;
+				vector offset = car.CoordToLocal(eye) - car.CoordToLocal(point.GetOrigin());
+				if (offset[1] < 0.9 || Math.AbsFloat(offset[0]) > 0.85 || Math.AbsFloat(offset[2]) > 1.35)
+					continue;
+			}
+			else if (distance >= 1.12 * 1.12)
+				continue;
 			if (distance >= limit || !route.Ready(car) || !ClearBay(car, actor, point))
 				continue;
 			best = point;
