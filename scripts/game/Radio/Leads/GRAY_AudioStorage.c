@@ -23,9 +23,11 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 		InventoryItemComponent device = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
 		if (device)
 			device.HideOwner();
+		GRAY_VehicleComms cabin = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
+		if (cabin)
+			cabin.SocketChanged(slotID, false);
 		if (Shared() && Replication.IsServer())
 		{
-			GRAY_VehicleComms cabin = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
 			bool phone = Phone(item);
 			if (cabin && cabin.RackPort(phone) < 0)
 				cabin.RackDevice(phone, slotID);
@@ -38,9 +40,11 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 		InventoryItemComponent device = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
 		if (device)
 			device.ShowOwner();
+		GRAY_VehicleComms cabin = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
+		if (cabin)
+			cabin.SocketChanged(slotID, true);
 		if (Shared() && Replication.IsServer())
 		{
-			GRAY_VehicleComms cabin = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
 			bool phone = Phone(item);
 			if (cabin && cabin.RackPort(phone) == slotID)
 				cabin.RackDevice(phone, FindDevice(phone, slotID));

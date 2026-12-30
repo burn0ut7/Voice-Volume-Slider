@@ -555,8 +555,54 @@ modded class GRAY_VehicleComms
 		}
 	}
 
+	// A local slot event wakes the parked view on the next game tick.
+	// Wait until inventory callbacks have finished, including crew auto-wear.
+	void SocketChanged(int port, bool unplug)
+	{
+		if (m_Standby || m_Parked || m_CrewView)
+			GetGame().GetCallqueue().Call(UpdateSocket, port, unplug);
+	}
+
+	protected void UpdateSocket(int port, bool unplug)
+	{
+		IEntity car = GetOwner();
+		if (!car || car.IsDeleted())
+			return;
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(car);
+		if (!ports || port < 0 || port >= ports.GetSlotsCount())
+			return;
+		if (unplug && ports.Installed(port))
+			return;
+		if (!unplug)
+			CheckCradle();
+		if (ports.Shared())
+		{
+			if (m_Parked)
+				m_Parked.MovePlug(port, unplug);
+		}
+		else if (port == m_iPhoneSource && m_CrewView)
+		{
+			if (m_CrewView.MoveSocket(unplug, m_PhoneBox) && unplug)
+				m_CrewView = null;
+		}
+		else if (m_Standby)
+		{
+			foreach (GRAY_StandbySet rest : m_Standby)
+			{
+				if (ports.Port(rest.Seat, rest.Jack) == port)
+				{
+					rest.MovePlug(unplug);
+					break;
+				}
+			}
+		}
+		if (unplug)
+			CheckCradle();
+	}
+
 	protected void CheckCradle()
 	{
+		GetGame().GetCallqueue().Remove(CheckCradle);
 		IEntity mount = GetOwner();
 		if (!mount || mount.IsDeleted())
 			return;
@@ -630,6 +676,7 @@ modded class GRAY_VehicleComms
 	override void OnDelete(IEntity owner)
 	{
 		GetGame().GetCallqueue().Remove(CheckCradle);
+		GetGame().GetCallqueue().Remove(UpdateSocket);
 		RestKits(false);
 		DropCradle();
 		DropPhoneBox();

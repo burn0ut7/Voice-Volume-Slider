@@ -3,6 +3,7 @@
 //! as the spring changes pitch. All skinning and mesh LODs are native.
 class GRAY_LeadCoil : GRAY_LeadSkin
 {
+	vector ParkedStart;
 	protected static const ResourceName COIL = "{FA18D3C3201245F6}Assets/Items/Equipment/Radios/RT1523/Cord_H250.xob";
 	protected static const ResourceName LONG_COIL = "{E878BE6ED4334624}Assets/Items/Equipment/Radios/RT1523/Cord_H250_Long.xob";
 	// The long vehicle spring has two turns per pair of guides. Its pose
@@ -174,7 +175,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	override protected void Prepare(GRAY_LeadPath path)
 	{
 		m_iLast = 0;
-		m_aLine[0] = vector.Zero;
+		m_aLine[0] = ParkedStart;
 		GRAY_LeadWrap wrap = path.Winding();
 		// The free chain takes over only when the last support clears.
 		m_bSupported = path.CableSpan && path.CableSpan.Ready() && (path.Supported || path.CableSpan.Contacts());
@@ -407,7 +408,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 			else if (i == END && path.EndAxis != vector.Zero)
 				axis = -path.EndAxis;
 			else if (i < TAIL)
-				FlexTip(path, vector.Zero, path.SocketAxis, fromBoot, p, axis);
+				FlexTip(path, ParkedStart, path.SocketAxis, fromBoot, p, axis);
 			else if (i > END - TAIL)
 				FlexTip(path, path.End, path.EndAxis, fromHand, p, axis);
 			// Rotate the ring through the shortest turn from the last

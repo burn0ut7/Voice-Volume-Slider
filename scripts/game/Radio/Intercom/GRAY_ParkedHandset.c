@@ -33,6 +33,17 @@ class GRAY_ParkedHandset
 		return ports && ports.Shared() && ports.PhonePort() != m_Port;
 	}
 
+	void MovePlug(int port, bool unplug)
+	{
+		if (m_Port == port && m_View)
+		{
+			if (m_View.MoveSocket(unplug) && unplug)
+				m_View = null;
+		}
+		else if (m_Spares && m_Spares.IsIndexValid(port))
+			m_Spares[port].MovePlug(unplug);
+	}
+
 	void ClearPhone()
 	{
 		if (m_View && !m_View.InUse())

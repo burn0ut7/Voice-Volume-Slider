@@ -2,6 +2,90 @@
 // and the existing lead skin are reused even when the turret turns.
 modded class GRAY_LeadView
 {
+	// Only inventory transfers animate parked equipment. Streaming a vehicle,
+	// borrowing a receiver and putting on an installed set leave the plug seated.
+	protected float m_fSocketTime;
+	protected float m_fSocketTravel;
+	protected bool m_bSocketOut;
+	protected ref GRAY_LavPanel m_RemovedFace;
+
+	override void Release()
+	{
+		GetGame().GetCallqueue().Remove(StrokeSocket);
+		super.Release();
+	}
+
+	bool MoveSocket(bool unplug, GRAY_LavPanel face = null)
+	{
+		if (!AtRest() || !m_Plug || !m_Mount || !m_Skin)
+			return false;
+		GetGame().GetCallqueue().Remove(StrokeSocket);
+		if (unplug)
+			m_RemovedFace = face;
+		else
+			m_fSocketTravel = 1;
+		m_bSocketOut = unplug;
+		m_fSocketTime = GetWorld().GetWorldTime();
+		GetGame().GetCallqueue().CallLater(StrokeSocket, 16, true);
+		StrokeSocket();
+		return true;
+	}
+
+	protected void StrokeSocket()
+	{
+		if (!m_Mount || !m_Plug || !m_Skin || !AtRest())
+		{
+			GetGame().GetCallqueue().Remove(StrokeSocket);
+			if (m_bSocketOut)
+				GetGame().GetCallqueue().Call(FinishReturn, this);
+			return;
+		}
+		float now = GetWorld().GetWorldTime();
+		float dt = (now - m_fSocketTime) * 0.001;
+		m_fSocketTime = now;
+		if (m_bSocketOut)
+			m_fSocketTravel = Math.Min(1, m_fSocketTravel + dt / GRAY_PlugMotion.REMOVE);
+		else
+			m_fSocketTravel = Math.Max(0, m_fSocketTravel - dt / GRAY_PlugMotion.INSERT);
+
+		vector plug[4];
+		float stroke = 0.054;
+		if (m_aSocket[2][1] < -0.75)
+			stroke = 0.022;
+		GRAY_PlugMotion.Pose(m_aSocket, m_fSocketTravel, true, plug, stroke);
+		plug[3] = plug[3] - m_vRoot;
+		m_Plug.SetLocalTransform(plug);
+		vector offset = plug[3] + m_vPlugTail.Multiply3(plug);
+		if (m_fSocketTravel == 0)
+			offset = vector.Zero;
+		m_Path.SocketKey = plug[0];
+		GRAY_LeadCoil coil = GRAY_LeadCoil.Cast(m_Skin);
+		if (coil)
+			coil.ParkedStart = offset;
+
+		// Displace the first few links for this draw only. The receiver and
+		// the saved resting curve stay put, even on a moving turret.
+		vector saved[4];
+		for (int i; i < 4; i++)
+		{
+			saved[i] = m_Path.Nodes[i];
+			m_Path.Nodes[i] = saved[i] + offset * (1 - GRAY_PlugMotion.Ease(i * 0.25));
+		}
+		m_Path.Start = offset;
+		m_Skin.Draw(m_Path);
+		m_Path.Start = vector.Zero;
+		for (int j; j < 4; j++)
+			m_Path.Nodes[j] = saved[j];
+		if (coil)
+			coil.ParkedStart = vector.Zero;
+		if ((m_bSocketOut && m_fSocketTravel >= 1) || (!m_bSocketOut && m_fSocketTravel <= 0))
+		{
+			GetGame().GetCallqueue().Remove(StrokeSocket);
+			if (m_bSocketOut)
+				GetGame().GetCallqueue().Call(FinishReturn, this);
+		}
+	}
+
 	bool RestHeadset(IEntity plate, vector jack[4], ResourceName model, bool other = false)
 	{
 		m_Host = plate;
@@ -11,6 +95,7 @@ modded class GRAY_LeadView
 		if (GetParent() != plate || !Hardware(false))
 			return false;
 		vector pose[4];
+		Math3D.MatrixCopy(jack, m_aSocket);
 		m_vRoot = jack[3] + m_vPlugTail.Multiply3(jack);
 		Math3D.MatrixIdentity4(pose);
 		pose[3] = m_vRoot;
@@ -43,6 +128,7 @@ modded class GRAY_LeadView
 			m_Path.Nodes[i] = m_Path.End * t - Vector(0, 0.15 * Math.Sin(t * Math.PI), 0);
 		}
 		m_Skin.Draw(m_Path);
+		m_bParked = true;
 		return true;
 	}
 }
@@ -54,6 +140,18 @@ class GRAY_StandbySet
 	protected IEntity m_Item;
 	protected ref GRAY_LavPanel m_Face;
 	protected GRAY_LeadView m_View;
+
+	bool MovePlug(bool unplug)
+	{
+		if (!m_View || !m_View.MoveSocket(unplug, m_Face))
+			return false;
+		if (unplug)
+		{
+			m_View = null;
+			Clear();
+		}
+		return true;
+	}
 
 	void Clear()
 	{
