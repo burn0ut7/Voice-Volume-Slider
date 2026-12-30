@@ -104,7 +104,6 @@ class GRAY_LeadView : GenericEntity
 	protected bool m_bHull;
 	protected bool m_bReturning;
 	protected bool m_bInstalled;
-	protected float m_fReturnStall;
 	protected GRAY_VehicleComms m_Hook;
 	protected vector m_aCradle[4];
 	protected float m_fWithdrawal;
@@ -184,7 +183,6 @@ class GRAY_LeadView : GenericEntity
 			m_bPlaced = false;
 			m_bSocketCurrent = false;
 			m_bVelocity = false;
-			m_fReturnStall = 0;
 			m_Recoil = null;
 			m_Path.Wake();
 			if (m_Rack)
@@ -1233,13 +1231,16 @@ class GRAY_LeadView : GenericEntity
 				m_Path.Wake();
 			m_Path.Cuff = sleeve;
 		}
+		// Rendering a released phone cannot delay its motion or extend its lease.
+		if (m_Phone && m_Path.CableSpan)
+			m_Path.CableSpan.Returning = m_bReturning;
 		bool draw = m_Path.Advance(vector.Zero, end - start, outlet, exit, Force(dt), rest, dt, travel);
 		if (m_Phone)
 		{
 			// Wrist animation and the validated carry path have already advanced.
 			// Retrying one rejected coil sample forever leaves the hand empty.
 			bool blocked = m_Path.CableSpan && !m_Path.CableSpan.Ready();
-			if (blocked && !held)
+			if (blocked && !held && !m_bReturning)
 			{
 				m_fGrip = beforeGrip;
 				m_fPass = beforePass;
@@ -1370,14 +1371,8 @@ class GRAY_LeadView : GenericEntity
 			}
 			if (!m_Path.Contacts.Close && !Sample(timeSlice, 2 * GRAY_LeadPath.STEP))
 				return;
-			float before = m_fGrip;
 			Step(timeSlice);
-			// A blocked final span must not leave a detached hand in the air.
-			if (m_fGrip < before || m_Patch)
-				m_fReturnStall = 0;
-			else
-				m_fReturnStall += timeSlice;
-			if ((m_fGrip <= 0 && !m_Patch) || m_fReturnStall >= 0.18)
+			if (m_fGrip <= 0 && !m_Patch)
 				Land();
 			return;
 		}

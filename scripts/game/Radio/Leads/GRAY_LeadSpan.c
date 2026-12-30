@@ -130,6 +130,7 @@ class GRAY_LeadSpan
 	protected float m_fContactUntil;
 	// Other clients have the endpoints, but may never have seen the pickup.
 	bool Observer;
+	bool Returning;
 	protected float m_fNextProbe;
 	protected bool m_bMeasure;
 	protected bool m_bValid;
@@ -1809,7 +1810,7 @@ class GRAY_LeadSpan
 		// The skin pins the last leg to the moving wrist between contact probes.
 		if (Observer && m_bValid && !m_bReeling && now < m_fNextProbe && move < 0.0225)
 			return false;
-		if (m_bRejected && now < m_fRetry && !(Sleeve && Sleeve.Moved) && vector.DistanceSq(b, m_vAttempt) < 0.000225)
+		if (m_bRejected && !Returning && now < m_fRetry && !(Sleeve && Sleeve.Moved) && vector.DistanceSq(b, m_vAttempt) < 0.000225)
 			return false;
 		if (m_bValid && !m_bRejected && move < 0.000009 && now < m_fRefresh && !(Sleeve && Sleeve.Moved) && (!m_iBound || !Shifted(mount)))
 			return false;
@@ -1857,10 +1858,11 @@ class GRAY_LeadSpan
 				m_aPoint[i] = m_aSafe[i];
 				m_aSupport[i] = m_aPrevious[i];
 			}
-			if (Observer)
+			if (Observer || (Returning && !m_bMeasure))
 			{
-				// Keep the last bends, or the pickup through the opening on a
-				// late join. Never charge an approximate route against reach.
+				// A released receiver is already retracing its saved route.
+				// Retain those bends and pin the final leg to the moving tail
+				// if a probe at the clip fails. Never use this to grant reach.
 				m_aPoint[0] = a;
 				m_aPoint[m_iLast] = b;
 				if (!m_bValid && m_bPickup && vector.DistanceSq(a, b) > vector.DistanceSq(a, m_vPickup))
