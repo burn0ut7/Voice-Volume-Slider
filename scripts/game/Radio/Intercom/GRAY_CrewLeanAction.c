@@ -7,7 +7,7 @@ class GRAY_CrewLeanAction : ScriptedUserAction
 
 	protected GRAY_FixedPanel Resolve(IEntity user)
 	{
-		if (!user || user != SCR_PlayerController.GetLocalControlledEntity() || GRAY_ASIPView.Current())
+		if (!user || user != SCR_PlayerController.GetLocalControlledEntity() || GRAY_ASIPView.Current() || GRAY_FixedPanel.OnCrewDial(GetOwner()))
 			return null;
 		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(user.FindComponent(CompartmentAccessComponent));
 		if (!access)

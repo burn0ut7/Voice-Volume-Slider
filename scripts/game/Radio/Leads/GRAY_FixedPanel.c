@@ -251,6 +251,9 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		target.Station = car;
 		GRAY_FixedPanel panel = new GRAY_FixedPanel(target);
 		panel.m_Jack = target;
+		// The hull sits high above a standing player's feet. Reach still
+		// checks the doorway and eye position before allowing input.
+		panel.m_fSightRange = 2.35;
 		panel.m_vCentre = "0 -0.008 0.003";
 		panel.m_vOut = "0 0 1";
 		panel.m_Highlight.Quiet = true;
@@ -363,6 +366,15 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Keep the native action list available beside the ports. Only a
+	// direct dial hit takes the wheel away from the list.
+	static bool OnCrewDial(IEntity owner)
+	{
+		return owner && s_Active && s_Active.m_Dials && s_Active.m_Focus
+			&& s_Active.m_Focus.Kind == GRAY_EPanelPart.KNOB
+			&& (AtSocket(owner) || AtSocket(owner.GetRootParent()));
+	}
+
 	static bool AtSocket(IEntity station)
 	{
 		return s_Active && s_Active.m_Focus && s_Active.m_Jack.Station == station;
@@ -449,7 +461,19 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		}
 		float wheel;
 		if (m_Focus.Kind == GRAY_EPanelPart.KNOB)
+		{
 			wheel = am.GetActionValue("MouseWheel");
+			if (m_Dials)
+			{
+				if (!wheel)
+					wheel = GetGame().GetInputManager().GetActionValue("MouseWheel");
+				if (wheel)
+				{
+					am.SetActionValue("MouseWheel", 0);
+					am.SetActionValue("CharacterSpeedAnalog", 0);
+				}
+			}
+		}
 		Process(buttons, vector.Zero, wheel, dt);
 		Draw();
 		return true;

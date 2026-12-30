@@ -30,7 +30,7 @@ class GRAY_CrewMount
 
 	//------------------------------------------------------------------------------------------------
 	//! Fixed stations and remote outlets share their mounting plane with the native
-	//! handset pickup. No duplicate offsets or surface trace on fitting.
+	//! handset pickup. The prompt can sit below the mounting point near the connectors.
 	static string SeatContext(notnull BaseCompartmentSlot seat)
 	{
 		// The M151 gun mount replaces both bench places. Its operator
@@ -196,6 +196,9 @@ class GRAY_CrewMount
 					else
 						GRAY_LeadOutlet.Face(origin, "0 1 0", pose);
 				}
+				GRAY_VehicleComms kit = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
+				if (kit)
+					pose[3] = pose[3] + pose[1] * kit.CrewPromptDrop;
 				return true;
 			}
 		}

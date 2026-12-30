@@ -52,6 +52,8 @@ class GRAY_HullPhone
 			vector pointOnBox = socket[3];
 			vector jack[4], other[4];
 			GRAY_LeadOutlet.Face(pointOnBox, "0.8199 -0.5727 0", cradle);
+			pointOnBox = pointOnBox + cradle[1] * fit.CrewPromptDrop;
+			cradle[3] = pointOnBox;
 			GRAY_LavPanel.Jacks(jack, other);
 			Math3D.MatrixMultiply4(cradle, jack, socket);
 			cradle[3] = pointOnBox + "0.08 -0.14 0.08";

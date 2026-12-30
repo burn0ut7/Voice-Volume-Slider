@@ -419,7 +419,7 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			return false;
 		if (!m_Station || !m_Equipment || (m_bRack && !m_Equipment.RackHandset) || GRAY_SpectatorVoice.Active(user))
 			return false;
-		if (user == SCR_PlayerController.GetLocalControlledEntity() && (GRAY_FixedPanel.WheelOpen() || GRAY_ASIPView.Viewing(user)))
+		if (user == SCR_PlayerController.GetLocalControlledEntity() && (GRAY_FixedPanel.WheelOpen() || GRAY_ASIPView.Viewing(user) || GRAY_FixedPanel.OnCrewDial(m_Station.GetOwner())))
 			return false;
 		bool returning = m_Equipment.Holding(user, m_bRack);
 		if (m_Equipment.Holding(user, !m_bRack))

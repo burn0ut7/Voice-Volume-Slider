@@ -9,6 +9,7 @@ Vehicle {
    ExteriorPhone "gray_audio_Passenger_l03"
    IntercomSet 1
    CrewBox 1
+   CrewPromptDrop 0.08
    MasterControl 1
    AdditionalCrewSeats {
     "Commander"
@@ -26,7 +27,7 @@ Vehicle {
      }
      ContextName "gray_audio_PilotCompartment"
      Position PointInfo "{A16C3520A6D60103}" {
-      Offset -0.70371 1.22297 1.21258
+      Offset -0.70371 1.22297 1.13258
       Angles 90 180 0
      }
      Radius 0.17
@@ -37,7 +38,7 @@ Vehicle {
      }
      ContextName "gray_audio_Passenger_l01"
      Position PointInfo "{A16C3520A6D60203}" {
-      Offset -0.989442 1.541 -1.453
+      Offset -0.989442 1.461 -1.453
       Angles 0 90 0
      }
      Radius 0.17
@@ -47,7 +48,7 @@ Vehicle {
      }
      ContextName "gray_audio_Passenger_r01"
      Position PointInfo "{A16C3520A6D60303}" {
-      Offset 0.989442 1.541 -1.453
+      Offset 0.989442 1.461 -1.453
       Angles 0 -90 0
      }
      Radius 0.17
@@ -57,7 +58,7 @@ Vehicle {
      }
      ContextName "gray_audio_Passenger_r02"
      Position PointInfo "{A16C3520A6D60403}" {
-      Offset 0.909172 1.656 -1.765
+      Offset 0.909172 1.576 -1.765
       Angles 0 -90 0
      }
      Radius 0.17
@@ -67,7 +68,7 @@ Vehicle {
      }
      ContextName "gray_audio_Passenger_l03"
      Position PointInfo "{A16C3520A6D60503}" {
-      Offset -0.8071 1.74878 -2.731
+      Offset -0.85292 1.68319 -2.731
       Angles -34.92 90 0
      }
      Radius 0.255
@@ -78,7 +79,7 @@ Vehicle {
      }
      ContextName "gray_audio_Passenger_r03"
      Position PointInfo "{A16C3520A6D60603}" {
-      Offset 0.876366 1.703 -2.212
+      Offset 0.876366 1.623 -2.212
       Angles 0 -90 0
      }
      Radius 0.17
@@ -88,7 +89,7 @@ Vehicle {
      }
      ContextName "gray_audio_passenger_l02"
      Position PointInfo "{A16C3520A6D60703}" {
-      Offset -0.909172 1.656 -1.734
+      Offset -0.909172 1.576 -1.734
       Angles 0 90 0
      }
      Radius 0.17

@@ -9,7 +9,7 @@ Turret {
      ContextName "gray_master"
      Position PointInfo "{CE34AF13264D0019}" {
       PivotID "commander_idle"
-      Offset 0.326 0.743 0.0439
+      Offset 0.36157 0.66037 0.0439
      }
      Radius 0.12
      Omnidirectional 1
@@ -20,7 +20,7 @@ Turret {
      ContextName "gray_audio_TurretCompartment"
      Position PointInfo "{A16C3520A6D60803}" {
       PivotID "gunner_idle"
-      Offset -0.25942 0.94702 0.28293
+      Offset -0.28951 0.87290 0.28293
      }
      Radius 0.17
     }
@@ -30,7 +30,7 @@ Turret {
      ContextName "gray_audio_Commander"
      Position PointInfo "{A16C3520A6D60903}" {
       PivotID "commander_idle"
-      Offset 0.34736 0.72703 0.34618
+      Offset 0.37898 0.65354 0.34618
      }
      Radius 0.17
     }

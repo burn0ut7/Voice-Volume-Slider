@@ -54,6 +54,9 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("", UIWidgets.Auto, "Full crew panels at these seat names. Other seats get a shared type of audio socket. Empty fits every seat.")]
 	ref array<string> CrewControlSeats;
 
+	[Attribute("0", UIWidgets.EditBox, "Distance below the mounting point for fixed crew action prompts, in panel metres")]
+	float CrewPromptDrop;
+
 	[Attribute("", UIWidgets.Auto, "Seats with physical access to the rack handset. Empty allows every rack seat.")]
 	ref array<string> RackHandsetSeats;
 
