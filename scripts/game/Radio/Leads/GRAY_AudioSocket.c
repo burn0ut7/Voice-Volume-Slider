@@ -12,8 +12,20 @@ class GRAY_AudioSocket
 	[Attribute("0 1 0", UIWidgets.Coords, "Out from socket")]
 	vector Direction;
 
+	[Attribute("0 0 0", UIWidgets.Coords, "Optional plug local Y in radio coordinates at the locked detent")]
+	vector KeyUp;
+
 	[Attribute("", UIWidgets.ResourceNamePicker, "Optional plug with an i_cable tail and +Z pointing away from the set", "xob")]
 	ResourceName Plug;
+
+	[Attribute("", UIWidgets.EditBox, "Optional tethered cover joint")]
+	string CapJoint;
+
+	[Attribute("0 0 0", UIWidgets.Coords, "Arm from tether anchor to cover joint in bind axes (metres)")]
+	vector CapArm;
+
+	[Attribute("0", UIWidgets.EditBox, "Open angle about the cover joint's local Z (degrees)")]
+	float CapSwing;
 
 	//------------------------------------------------------------------------------------------------
 	bool Pose(IEntity item, out vector face[4])
@@ -22,7 +34,14 @@ class GRAY_AudioSocket
 			return GRAY_LeadOutlet.Bone(item, Joint, face);
 		if (Direction.LengthSq() < 0.01)
 			return false;
-		GRAY_LeadOutlet.Face(Offset, Direction, face);
+		vector axis = Direction.Normalized();
+		if ((axis * KeyUp).LengthSq() > 0.0001)
+		{
+			Math3D.DirectionAndUpMatrix(axis, KeyUp.Normalized(), face);
+			face[3] = Offset;
+		}
+		else
+			GRAY_LeadOutlet.Face(Offset, Direction, face);
 		return true;
 	}
 }
@@ -36,6 +55,9 @@ class GRAY_WornRadio
 	protected IEntity m_Radio;
 	protected IEntity m_Shell;
 	protected IEntity m_Plug;
+	protected ref GRAY_AudioSocket m_Cover;
+	protected TNodeId m_CapBone = -1;
+	protected float m_fOpen;
 	protected IEntity m_Pocket;
 	protected IEntity m_Antenna;
 	protected vector m_aFace[4];
@@ -56,6 +78,8 @@ class GRAY_WornRadio
 	{
 		if (jack)
 		{
+			if (!jack.CapJoint.IsEmpty())
+				m_Cover = jack;
 			m_sPlug = jack.Plug;
 			return jack.Pose(item, m_aFace);
 		}
@@ -220,6 +244,37 @@ class GRAY_WornRadio
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Rotate about the tether anchor, not the cap centre. The last part
+	// of withdrawal leaves room for the cap to swing across the jack.
+	protected void Cover(float open)
+	{
+		if (m_CapBone == -1 || open == m_fOpen || !m_Plug)
+			return;
+		IEntity item = m_Plug.GetParent();
+		if (!item || !item.GetAnimation())
+			return;
+		float angle = open * m_Cover.CapSwing * Math.DEG2RAD;
+		float c = Math.Cos(angle);
+		float s = Math.Sin(angle);
+		vector delta[4];
+		delta[0] = Vector(c, s, 0);
+		delta[1] = Vector(-s, c, 0);
+		delta[2] = "0 0 1";
+		delta[3] = m_Cover.CapArm.Multiply3(delta) - m_Cover.CapArm;
+		item.GetAnimation().SetBoneMatrix(item, m_CapBone, delta);
+		m_fOpen = open;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void PlacePlug(out vector pose[4])
+	{
+		if (m_CapBone != -1)
+			Cover(GRAY_PlugMotion.Ease((1 - m_fTravel) / 0.28));
+		GRAY_PlugMotion.Pose(m_aFace, m_fTravel, GRAY_LeadOutlet.Locking(m_sPlug), pose);
+		m_Plug.SetLocalTransform(pose);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Present(IEntity mount, bool direct, bool insert)
 	{
 		Release();
@@ -247,9 +302,21 @@ class GRAY_WornRadio
 		}
 		if (insert && !m_bCaptive)
 			m_fTravel = 1;
+		if (m_Cover && parent.GetAnimation())
+			m_CapBone = parent.GetAnimation().GetBoneIndex(m_Cover.CapJoint);
 		vector entry[4];
-		GRAY_PlugMotion.Pose(m_aFace, m_fTravel, GRAY_LeadOutlet.Locking(m_sPlug), entry);
-		m_Plug.SetLocalTransform(entry);
+		PlacePlug(entry);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Sample the native child after the hand animation, including the
+	// locking motion. The plug and its tail share this transform.
+	bool Tip(IEntity mount, out vector tip)
+	{
+		if (!m_bDirect || !m_Plug || m_Plug.IsDeleted())
+			return false;
+		tip = mount.CoordToLocal(m_Plug.CoordToParent(m_vTail));
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -312,8 +379,7 @@ class GRAY_WornRadio
 			else
 				m_fTravel = Math.Max(0, m_fTravel - dt / GRAY_PlugMotion.INSERT);
 			vector plug[4];
-			GRAY_PlugMotion.Pose(m_aFace, m_fTravel, GRAY_LeadOutlet.Locking(m_sPlug), plug);
-			m_Plug.SetLocalTransform(plug);
+			PlacePlug(plug);
 			Math3D.MatrixMultiply4(pose, plug, face);
 		}
 		else
@@ -333,6 +399,9 @@ class GRAY_WornRadio
 	//------------------------------------------------------------------------------------------------
 	void Release()
 	{
+		Cover(0);
+		m_CapBone = -1;
+		m_fOpen = 0;
 		if (m_Plug)
 			delete m_Plug;
 		if (m_Antenna)

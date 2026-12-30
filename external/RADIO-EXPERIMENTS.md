@@ -1202,6 +1202,12 @@ The final four-seat test recorded 600 advances in 2.50 s at 1.39 m, 120 in 2.71 
 
 **Performance — partial.** The 120 Hz sway replay made 120 span sweeps over five seconds including warmup. The test forced a refresh every five steps. A separate four-second reproduction with the overlapping probe made 403 sweeps in the same refresh regime. These count attempts to resolve the incoming leg, not individual engine ray calls or total frame time. The moving coil updates its tangent after 0.3 mm of hand travel. The checks for an unwrapped cord are unchanged.
 
+### Held radio connection
+
+**Realism — partial.** In local Workbench Play a CT-3 connected to the PRC-148. A private probe compared the first rendered ring against the plug's live `i_cable` and the last ring against the chest switch after animation. During pickup the previous gap reached 120 mm. During a four-second pitch sweep (±0.5 radians at 6 radians/s) 542 of 954 frames exceeded 2 mm, peaking at 63.63 mm. Following the animated plug reduced peak error to 0.149 mm on pickup and 0.150 mm over 941 frames of the same sweep. Clicking the socket in inspection removed and reconnected the plug. Repeated inspection turns peaked at 0.153 mm over 1,951 frames, with the chest end within 0.006 mm. In the open position the cap joint measured (−46.85, 201.21, −6.55) mm in radio space. Closing returned it to (−17.30, 209.00, −6.55) mm. Remote observation and other character rigs remain open.
+
+**Performance — partial.** Three batches of 1,500 calls on one raised radio measured 0–1 ms total for checking a stationary tip, 8–9 ms for alternating 3 mm movements with a partial update and 35–44 ms for rebuilding all 45 rings. These are script and bone submission times using a millisecond timer, excluding solver, GPU and frame scheduling costs. A separate 386-frame stowed sample recorded zero steps and zero draws of the lower cable.
+
 ### Desk handset and rack clearance
 
 30 December 2026 UTC. BenchMotion, standalone RT-1523 on its mounting plate. Take the handset from behind the set, crouch, go prone and stand again. Repeat from the front and both sides, then start crouched at the back. Return the handset after each run.

@@ -64,7 +64,11 @@ GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
    m_eAnimVariable ANPRC68
    m_GRAYRadioKit GRAY_RadioKit "{AC148100FDFE0012}" {
     Audio GRAY_AudioSocket "{AC148100FDFE08B8}" {
-     Offset -0.01730 0.2212 -0.00655
+     Offset -0.01730 0.22089 -0.00655
+     KeyUp -0.38268343 0 -0.92387953
+     CapJoint "i_audiocap"
+     CapArm 0.01409 0.00650 0
+     CapSwing 160
      Plug "{6CE32104C4844AD6}Assets/Items/Equipment/Radios/RT1523/Plug_U229.xob"
     }
     Model FM_25_KHZ

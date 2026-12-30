@@ -493,6 +493,8 @@ class GRAY_WearView : GenericEntity
 		}
 		if (m_Path.Advance(start, point, tail, exit, Vector(0, -9.81, 0).InvMultiply3(frame), rest, dt, 0.42))
 			m_Lower.Draw(m_Path);
+		else if (m_bHand)
+			m_Lower.Pin(start);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -587,6 +589,8 @@ class GRAY_WearView : GenericEntity
 			Animate(false);
 			Step(GRAY_PlugMotion.INSERT);
 		}
+		else if (nearChanged && close && hand)
+			Wake();
 		else if (m_bDirect && !m_bActive)
 		{
 			vector start, tail;
@@ -608,12 +612,30 @@ class GRAY_WearView : GenericEntity
 			return;
 		}
 		m_fSample += timeSlice;
-		if (m_fSample < GRAY_LeadPath.STEP)
+		// The hand can turn long after the lift has settled. Sample the
+		// plug at render rate, even while the chain sleeps. Large moves
+		// go straight to Advance, which owns the fixed physics clock.
+		vector tip;
+		bool tracking = m_bHand && m_Set.Tip(this, tip);
+		if (tracking)
+		{
+			float shift = vector.DistanceSq(tip, m_Path.Start);
+			if (shift > 0.000004)
+				m_fSettle = 0.32;
+			bool quiet = !m_Set.Moving() && (m_fSettle <= 0 || (m_Path.Sleeping() && shift <= 0.000004));
+			if (quiet || (m_fSample < GRAY_LeadPath.STEP && shift < 0.000225))
+			{
+				m_Lower.Pin(tip);
+				m_fSample = Math.Min(m_fSample, GRAY_LeadPath.STEP);
+				return;
+			}
+		}
+		else if (m_fSample < GRAY_LeadPath.STEP)
 			return;
 		m_fSettle -= m_fSample;
 		Step(m_fSample);
 		m_fSample = 0;
-		if (!m_Set.Moving() && (m_fSettle <= 0 || m_Path.Sleeping()))
+		if (!tracking && !m_Set.Moving() && (m_fSettle <= 0 || m_Path.Sleeping()))
 			Animate(false);
 	}
 

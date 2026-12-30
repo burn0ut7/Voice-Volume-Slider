@@ -169,7 +169,7 @@ class GRAY_WearSkin : GRAY_LeadSkin
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void PoseRings()
+	protected void PoseRings(int through = FINAL)
 	{
 		Animation anim = m_Visual.GetAnimation();
 		vector right = "1 0 0";
@@ -178,7 +178,7 @@ class GRAY_WearSkin : GRAY_LeadSkin
 		vector next = point;
 		float gauge = m_fInverse * m_fGauge;
 		vector delta[4], up;
-		for (int i = 0; i <= m_iEnd; i++)
+		for (int i = 0; i <= m_iEnd && i <= through; i++)
 		{
 			if (i < m_iEnd)
 				next = (m_aRun[i + 1] - m_aBase[3]).InvMultiply3(m_aBase) * m_fInverse;
@@ -213,6 +213,25 @@ class GRAY_WearTube : GRAY_WearSkin
 	{
 		// The last twelve simulated links contain the smooth curve.
 		return !m_bPosed || InSight(frame, m_aSpline, NECK + 2, 2);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Between solver ticks carry the boot and ease the displacement
+	// out over the first three links. Leave the far end, contact nodes
+	// and velocity history untouched. Draw rebuilds from the next solve.
+	void Pin(vector tip)
+	{
+		if (!m_bPosed)
+			return;
+		vector shift = tip - m_aRun[0];
+		if (shift.LengthSq() < 0.0000000225)
+			return;
+		for (int i = 0; i < 14; i++)
+		{
+			float t = i * (1.0 / 14);
+			m_aRun[i] = m_aRun[i] + shift * ((1 - t) * (1 - t) * (1 + 2 * t));
+		}
+		PoseRings(14);
 	}
 
 	//------------------------------------------------------------------------------------------------
