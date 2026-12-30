@@ -112,8 +112,13 @@ class GRAY_LeadWrap
 		vector frame[4];
 		root.GetWorldTransform(frame);
 		vector worldEnd = end.Multiply4(frame);
+		// The coil is already skinned each time it moves. Keep the
+		// analytic tangent within the same submillimetre tolerance.
+		float tolerance = 0.000016;
+		if (coiled)
+			tolerance = 0.00000009;
 		if (Prefix > 0 && state == m_vState && vector.DistanceSq(normal, m_vNormal) < 0.0004
-			&& vector.DistanceSq(m_vStart, frame[3]) < 0.000004 && vector.DistanceSq(m_vEnd, worldEnd) < 0.000016)
+			&& vector.DistanceSq(m_vStart, frame[3]) < 0.000004 && vector.DistanceSq(m_vEnd, worldEnd) < tolerance)
 			return true;
 		m_Turn.Read(state, frame[3], worldEnd);
 		if (m_Turn.Angle <= 0)

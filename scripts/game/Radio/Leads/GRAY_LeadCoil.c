@@ -138,7 +138,11 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		vector sag;
 		if (!wrapped)
 			sag = path.Sag;
-		int last = span.Contacts() + 1;
+		// The winding supplies its own entry tangent. A cached span end
+		// beside it would add a short, sometimes backwards, extra link.
+		int last = span.Contacts();
+		if (!wrapped)
+			last++;
 		vector a = m_aLine[m_iLast];
 		for (int j = 1; j <= last; j++)
 		{

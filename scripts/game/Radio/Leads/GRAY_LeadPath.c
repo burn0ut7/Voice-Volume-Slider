@@ -571,6 +571,11 @@ class GRAY_LeadPath
 		}
 		if (Span && Contacts && Contacts.Mount())
 		{
+			// Check the incoming leg just clear of the cylinder. The full
+			// width sweep would otherwise rediscover the winding as a new
+			// obstacle. Only the query moves, never the rendered tangent.
+			if (m_Wrap)
+				first = Outside(first, GRAY_LeadSpan.RADIUS + GRAY_LeadSpan.SKIN - GRAY_LeadTether.WRAP_MARGIN);
 			vector origin = Contacts.Origin;
 			if (Span.Update(Contacts.Mount(), origin + freeStart, origin + first))
 				Wake();

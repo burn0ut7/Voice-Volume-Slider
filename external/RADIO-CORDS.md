@@ -35,6 +35,8 @@ The server checks reach on the existing 250 ms station tick. For a handset it es
 
 A nearby client probes the moving span before drawing it and predicts the same turn between server samples. A compact turn hint lets a late observer recover complete turns. Bone transforms, contact points and individual spring turns stay local. A blocked line is a candidate for wrapping. It has to fit an upright round support and cross the tangent before it consumes winding length.
 
+The wrap owns the bend around the post. The incoming collision check ends a few millimetres outside the tangent so its width cannot create a second bend on the same surface. The visible coil meets the real tangent directly. See the [winding tests](RADIO-EXPERIMENTS.md#stability-at-a-wound-post).
+
 The model tracks **one wound post or mast at a time**. It can combine that wrap with the desk edge or local contact bends. [A flexible span](../scripts/game/Radio/Leads/GRAY_LeadSpan.c) has room for fourteen contact points between its ends. A moving player or prop can carry a bend and increase the length on both sides. The bend can slide, or fall away when the surface moves clear. The server uses the supported length for release even when no client is drawing the cord. Collisions depend on available physics shapes. Clothing and glass can have different shapes from their visible surfaces. There are no cable knots, friction between cables or forces pushing other players. A rifle or carried object can keep a bend on screen after the server has cleared it. The visible route and the server’s length can briefly diverge, especially during a stance change.
 
 ## Motion, contact and stretch

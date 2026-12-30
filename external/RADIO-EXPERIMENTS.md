@@ -1194,6 +1194,14 @@ The nine-seat LAV test used real seats, scripted crew and the same controlled mo
 
 The final four-seat test recorded 600 advances in 2.50 s at 1.39 m, 120 in 2.71 s at 7.04 m and none at 14.97 or 30.06 m. Facing away at 1.39 m also stopped all advances, probes, mesh updates and collar reads. The four wearers made 24 camera checks in 3.99 s at 30.06 m. Moving back to 1.39 m restored all four, with 528 advances in 2.20 s. These are local script and native-call timings with scripted occupants. They do not measure GPU time, remote voice traffic or a nine-client mission.
 
+### Stability at a wound post
+
+30 December 2026 UTC. In BenchMotion, take the desk handset out to the right of the white post, walk around the far side and stop facing it. The hand stayed nearly stationary while the incoming leg of the coil snapped up and down. On one frame the worst guide moved 101.9 mm as the hand moved 0.72 mm. The width probe kept discovering the post that already owned the winding. Increasing the visual radius by 4 mm stopped that but also lifted the cord off the surface.
+
+**Realism — passed in this scene.** Move only the probe clear of the winding. Use the actual tangent once when joining to the coil. The second live run had 600 updates with no extra contacts or jumps over 3 mm beyond hand travel. Peak guide motion was 0.65 mm or less. After a one-second warmup, replay four seconds of hand sway at 30, 60, 120 and 200 Hz. Peak excess motion stayed below 0.4 mm. Faster sweeps in both directions at 120 Hz stayed below 0.8 mm. A full extra turn stayed attached. The stationary replay showed no drift. Raked, tapered and irregular supports still depend on the cylinder estimate.
+
+**Performance — partial.** The 120 Hz sway replay made 120 span sweeps over five seconds including warmup. The test forced a refresh every five steps. A separate four-second reproduction with the overlapping probe made 403 sweeps in the same refresh regime. These count attempts to resolve the incoming leg, not individual engine ray calls or total frame time. The moving coil updates its tangent after 0.3 mm of hand travel. The checks for an unwrapped cord are unchanged.
+
 ### Desk handset and rack clearance
 
 30 December 2026 UTC. BenchMotion, standalone RT-1523 on its mounting plate. Take the handset from behind the set, crouch, go prone and stand again. Repeat from the front and both sides, then start crouched at the back. Return the handset after each run.

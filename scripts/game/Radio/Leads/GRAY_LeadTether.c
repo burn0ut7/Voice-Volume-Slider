@@ -89,6 +89,8 @@ class GRAY_LeadTurn
 //! Nearby clients reuse the same contact geometry with the animated endpoints. Use physical post colliders, never a world entity scan.
 class GRAY_LeadTether
 {
+	static const float WRAP_MARGIN = 0.018;
+	protected static const float PAYOUT_MARGIN = 0.007;
 	protected ref GRAY_LeadTurn m_Turn;
 	protected ref TraceSphere m_Test;
 	protected ref array<IEntity> m_Ignore;
@@ -275,9 +277,9 @@ class GRAY_LeadTether
 		}
 		if (radius < 0.012 || radius > 0.52 || half[axis] < radius * 2)
 			return;
-		float margin = 0.007;
+		float margin = PAYOUT_MARGIN;
 		if (m_bVisual)
-			margin = 0.018;
+			margin = WRAP_MARGIN;
 		Pin(post, center, radius * 1.016 + margin, start, end, from);
 	}
 
@@ -304,7 +306,7 @@ class GRAY_LeadTether
 				{
 					m_Turn = known;
 					if (m_fBarrel <= 0)
-						m_Turn.Radius += 0.011;
+						m_Turn.Radius += WRAP_MARGIN - PAYOUT_MARGIN;
 					m_bSeeded = true;
 					m_Post = null;
 					m_fLow = -100000;
