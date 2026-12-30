@@ -24,6 +24,7 @@ class GRAY_CabinPort
 	protected bool m_bMobile;
 	protected ref GRAY_LavPanel m_LavFace;
 	protected bool m_bLocal;
+	protected bool m_bSocketsOnly;
 	protected bool m_bRemote;
 	protected GRAY_VehicleComms m_Shelf;
 	protected GRAY_CabinPort m_PhonePanel;
@@ -114,12 +115,27 @@ class GRAY_CabinPort
 			return false;
 		if (!Definition && m_iModel == GRAY_ECrewModel.C2298 && GRAY_LavPanel.BuiltIn(m_Mount, m_Seat))
 		{
+			GRAY_LavPanel.Jacks(m_aFace, m_aOther);
+			Math3D.MatrixCopy(m_aFace, m_aPhone);
+			if (!m_bLocal && m_Seat.GetCompartmentName() != GRAY_LavPanel.REAR)
+			{
+				// The stock case is visible to observers. Keep just the moving
+				// socket frame for both plugs, without a face or control panel.
+				IEntity parent = m_Seat.GetOwner();
+				m_Equipment = GetGame().SpawnEntity(GenericEntity, parent.GetWorld());
+				if (!m_Equipment)
+					return false;
+				parent.AddChild(m_Equipment, m_Node, EAddChildFlags.AUTO_TRANSFORM);
+				if (m_Equipment.GetParent() != parent)
+					return false;
+				m_Equipment.SetLocalTransform(m_aLocation);
+				m_bSocketsOnly = true;
+				return true;
+			}
 			m_LavFace = GRAY_LavPanel.Fit(m_Seat, m_Node, m_aLocation);
 			if (!m_LavFace)
 				return false;
 			m_Equipment = m_LavFace.Plate;
-			GRAY_LavPanel.Jacks(m_aFace, m_aOther);
-			Math3D.MatrixCopy(m_aFace, m_aPhone);
 			return m_Equipment != null;
 		}
 		if (Definition && Definition.Receiver.IsEmpty())
@@ -211,6 +227,7 @@ class GRAY_CabinPort
 		m_Mount = mount;
 		m_Seat = seat;
 		m_Body = body;
+		m_bLocal = body == SCR_PlayerController.GetLocalControlledEntity();
 		m_Terminal = terminal;
 		m_iService = service;
 		Definition = GRAY_LeadOutlet.Find(mount, service, seat);
@@ -227,8 +244,7 @@ class GRAY_CabinPort
 		else if (!FitRack(intercom))
 			return false;
 
-		m_bLocal = body == SCR_PlayerController.GetLocalControlledEntity();
-		if (m_bLocal || m_iModel)
+		if (!m_bSocketsOnly && (m_bLocal || m_iModel))
 		{
 			BaseRadioComponent radio = BaseRadioComponent.Cast(terminal.GetOwner().FindComponent(BaseRadioComponent));
 			if (!radio)
