@@ -429,7 +429,24 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		foreach (GRAY_PanelControl part : m_aParts)
 			part.Project(part.Target.Owner, m_Projection, 0, true, m_fWidth, m_fHeight);
 		GRAY_PanelControl focus = HitAt(m_Cursor);
-		if (!focus || !focus.Enabled || !Clear(user, eye[3], focus.Target.Owner.CoordToParent(focus.Center)))
+		if (!focus || !focus.Enabled)
+		{
+			// The reticle belongs to the face, even over labels and gaps.
+			// A nearby F action can stay available without owning the dot.
+			if (!m_Dials)
+				return best;
+			vector low, high;
+			owner.GetBounds(low, high);
+			vector margin = "0.012 0.015 0.008";
+			vector start = owner.CoordToLocal(eye[3]);
+			vector end = owner.CoordToLocal(eye[3] + eye[2] * m_fSightRange);
+			float t = Math3D.IntersectionRayBox(start, end, low - margin, high + margin);
+			if (t < 0 || t > 1 || !Clear(user, eye[3], owner.CoordToParent(vector.Lerp(start, end, t))))
+				return best;
+			m_Focus = null;
+			return depth;
+		}
+		if (!Clear(user, eye[3], focus.Target.Owner.CoordToParent(focus.Center)))
 			return best;
 		m_Focus = focus;
 		return depth;
@@ -459,8 +476,15 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 			m_iButtons = buttons;
 			m_bReady = true;
 		}
+		if (!m_Focus && !m_Captured)
+		{
+			// Never convert a held mouse button into a new panel click.
+			m_iButtons = buttons;
+			Draw(true);
+			return false;
+		}
 		float wheel;
-		if (m_Focus.Kind == GRAY_EPanelPart.KNOB)
+		if (m_Focus && m_Focus.Kind == GRAY_EPanelPart.KNOB)
 		{
 			wheel = am.GetActionValue("MouseWheel");
 			if (m_Dials)
@@ -505,17 +529,28 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 			float best = float.MAX;
 			if (!GRAY_ASIPView.Current())
 			{
+				GRAY_FixedPanel face;
+				float faceDepth = float.MAX;
 				foreach (GRAY_FixedPanel panel : s_Nearby)
 				{
 					if (!panel)
 						continue;
 					float depth = panel.Aim(user, eye, dt, best);
-					if (depth < best)
+					if (depth >= best)
+						continue;
+					if (panel.m_Focus)
 					{
 						best = depth;
 						choice = panel;
 					}
+					else if (depth < faceDepth)
+					{
+						faceDepth = depth;
+						face = panel;
+					}
 				}
+				if (!choice)
+					choice = face;
 			}
 		}
 		if (s_Active && choice != s_Active)

@@ -392,7 +392,7 @@ class GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Draw()
+	protected void Draw(bool steadyDot = false)
 	{
 		m_aDraw.Clear();
 		GRAY_PanelControl part = m_Focus;
@@ -429,7 +429,7 @@ class GRAY_RadioPanel
 		float radius = 1.65;
 		m_Shadow.m_iColor = 0x68171919;
 		m_Dot.m_iColor = 0xA4FFFEF2;
-		if (part && part.Visible)
+		if (steadyDot || (part && part.Visible))
 		{
 			radius = 2.35;
 			m_Shadow.m_iColor = 0xA8171919;
