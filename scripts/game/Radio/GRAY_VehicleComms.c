@@ -1491,7 +1491,7 @@ modded class SCR_PlayerController
 			if (route)
 				tether.Pickup(point.GetOrigin());
 			else if (rear)
-				tether.Pickup(mount.CoordToParent("-0.29 1.42 -2.69"));
+				tether.Pickup(mount.CoordToParent(GRAY_LavPanel.PASSAGE));
 			if (rack)
 				m_GRAYExternalRackLead = tether;
 			else

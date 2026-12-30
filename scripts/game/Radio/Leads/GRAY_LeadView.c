@@ -355,7 +355,17 @@ class GRAY_LeadView : GenericEntity
 			}
 			m_bHull = GRAY_HullPhone.Pose(m_Mount, m_sContext, m_aSocket, m_aCradle);
 			if (m_bHull)
+			{
+				// Sweep the handset tail from its cradle through the opening.
+				// A straight pose blend can trap the first cable link in the jamb.
+				if (!m_bWired)
+				{
+					m_Carry = new GRAY_LeadSpan(m_Body);
+					if (GRAY_LavPanel.DoorPhone(m_Mount, m_sContext))
+						m_Carry.Pickup(GRAY_LavPanel.PASSAGE);
+				}
 				return true;
+			}
 			vector point = m_Mount.CoordToLocal(manager.GetContext(m_sContext).GetOrigin());
 			vector outwards = "1 0 0";
 			if (point[0] < 0)

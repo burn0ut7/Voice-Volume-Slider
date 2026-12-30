@@ -101,7 +101,7 @@ Vehicle {
      }
      ContextName "gray_handset_left"
      Position PointInfo "{A16C3520A6DB0103}" {
-      Offset -0.681 1.585 -2.821
+      Offset -0.665 1.585 -2.775
      }
      Radius 0.105
      Omnidirectional 1

@@ -2,6 +2,7 @@
 //! controls. Both observers use the same thin moving face over the stock rim.
 class GRAY_LavPanel
 {
+	static const vector PASSAGE = "-0.29 1.42 -2.69";
 	static const string REAR = "Passenger_l03";
 	static const string CONTEXT = "gray_audio_Passenger_l03";
 
@@ -106,7 +107,7 @@ class GRAY_LavPanel
 		ray.Start = actor.EyePosition();
 		// The plate sits around the corner of the jamb. Reach through
 		// the opening, then across to the selector.
-		ray.End = car.CoordToParent("-0.29 1.42 -2.69");
+		ray.End = car.CoordToParent(PASSAGE);
 		if (car.GetWorld().TraceMove(ray, null) < 1)
 			return false;
 		ray.Start = ray.End;
