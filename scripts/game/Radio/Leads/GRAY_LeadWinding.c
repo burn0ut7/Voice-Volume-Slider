@@ -132,11 +132,9 @@ class GRAY_LeadWrap
 		if (cover)
 			Pivot = cover.Project(Pivot);
 
+		Math3D.MatrixCopy(frame, m_aFrame);
 		if (coiled)
-		{
-			Math3D.MatrixCopy(frame, m_aFrame);
 			return true;
-		}
 		int count = Math.ClampInt(Math.Ceil(m_Turn.Angle / (1.25 * Math.PI2)), 1, 8);
 		while (m_Parts.Count() > count)
 		{

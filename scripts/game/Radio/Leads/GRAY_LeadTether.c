@@ -124,7 +124,7 @@ class GRAY_LeadTether
 		m_bVisual = visual;
 		m_bFixedRack = !visual && mount && mount.FindComponent(GRAY_HandsetRack) != null;
 		m_fBarrel = barrel;
-		if (!visual && !m_bFixedRack && barrel <= 0 && mount)
+		if (!visual && barrel <= 0 && mount)
 			m_Span = new GRAY_LeadSpan(wearer, true);
 		m_Test = new TraceSphere();
 		m_Test.Flags = TraceFlags.ENTS;
@@ -243,7 +243,11 @@ class GRAY_LeadTether
 			return;
 		Physics physics = post.GetPhysics();
 		int index = m_Test.ColliderIndex;
+		// Moving shapes keep their contacts in the span. A static turn
+		// hint has no owner transform and would stay behind in midair.
 		if (!physics || index < 0 || index >= physics.GetNumGeoms())
+			return;
+		if (m_fBarrel <= 0 && (physics.IsDynamic() || physics.IsKinematic()))
 			return;
 
 		vector lo, hi, frame[4];
@@ -385,7 +389,6 @@ class GRAY_LeadTether
 	}
 
 	//------------------------------------------------------------------------------------------------
-
 	protected void SupportedLength(vector start, vector end)
 	{
 		vector first = end;
@@ -393,16 +396,31 @@ class GRAY_LeadTether
 		{
 			Length = m_Turn.Length;
 			first = m_Turn.OnPost(0);
+			// The cylinder already accounts for the contact itself. End
+			// the width check just outside its surface or a second bend
+			// can survive after the last turn has unwound.
+			vector outward = first - m_Turn.Center;
+			outward[1] = 0;
+			first += outward.Normalized() * 0.016;
 		}
 		else
 			Length = vector.Distance(start, end);
-		if (m_Span && m_Source)
+		if (!m_Span || !m_Source)
+			return;
+		vector root = m_Source.CoordToLocal(start);
+		vector target = m_Source.CoordToLocal(first);
+		if (m_Ledge)
 		{
-			m_Span.Update(m_Source, m_Source.CoordToLocal(start), m_Source.CoordToLocal(first));
-			if (m_Span.Contacts())
-				Length += Math.Max(0, m_Span.Length - vector.Distance(start, first));
+			Length += m_Ledge.Route(target - root);
+			if (m_Ledge.Prefix > 0)
+			{
+				if (m_Ledge.Under)
+					target = root + m_Ledge.Project(target - root);
+				root += m_Ledge.Lower;
+			}
 		}
-		if (m_Ledge && m_Source)
-			Length += m_Ledge.Route(m_Source.CoordToLocal(first) - m_Source.CoordToLocal(start));
+		m_Span.Update(m_Source, root, target);
+		if (m_Span.Contacts())
+			Length += Math.Max(0, m_Span.Length - vector.Distance(root, target));
 	}
 }

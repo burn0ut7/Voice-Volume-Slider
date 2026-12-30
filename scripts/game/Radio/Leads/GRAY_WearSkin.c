@@ -1,9 +1,47 @@
+//! Shared clamped cubic weights. The socket spacing and the number of
+//! rings are properties of the native rig and never change with tension.
+class GRAY_WearWeights
+{
+	static const int FINAL = 44;
+	static const int SPANS = GRAY_LeadPath.LINKS + 2;
+	// Parameter spacing for the jacket's 44 joints, mirrored at the far end.
+	// The clamped cubic barely moves in its first span. Spend more samples
+	// where the jacket turns, then ease into two samples per free link.
+	protected static const float KNOTS[15] = {0, 0.67, 0.86, 1.02, 1.16, 1.27, 1.37, 1.47, 1.58, 1.72, 1.90, 2.13, 2.42, 2.78, 3.21};
+	int Index[FINAL];
+	float A[FINAL], B[FINAL], C[FINAL], D[FINAL];
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_WearWeights()
+	{
+		float stride = (SPANS - 2 * KNOTS[14]) / (FINAL - 28);
+		for (int p = 0; p < FINAL; p++)
+		{
+			float x;
+			if (p <= 14)
+				x = KNOTS[p];
+			else if (p >= FINAL - 14)
+				x = SPANS - KNOTS[FINAL - p];
+			else
+				x = KNOTS[14] + (p - 14) * stride;
+			int index = x;
+			float a = x - index;
+			float b = 1 - a;
+			Index[p] = index;
+			A[p] = b * b * b / 6;
+			B[p] = (4 + a * a * (3 * a - 6)) / 6;
+			C[p] = (4 + b * b * (3 * b - 6)) / 6;
+			D[p] = a * a * a / 6;
+		}
+	}
+}
+
 //! Each cross-section follows one rigid joint. Keep a conservative bind box
 //! around the chest since the renderer uses it for culling at every pose.
 class GRAY_WearSkin : GRAY_LeadSkin
 {
 	protected static const ResourceName COLLAR = "{B76DB55BB2844C8A}Assets/Items/Equipment/Radios/CommsWear/Cord_Collar.xob";
-	protected static const int FINAL = 44;
+	protected static const int FINAL = GRAY_WearWeights.FINAL;
 	protected static const int NECK = GRAY_LeadPath.LINKS;
 	protected TNodeId m_aJoint[FINAL + 1];
 	protected vector m_aRun[FINAL + 1];
@@ -13,11 +51,8 @@ class GRAY_WearSkin : GRAY_LeadSkin
 	protected float m_fPitch;
 	protected int m_iEnd;
 	protected static const ResourceName PATCH = "{51201586C8E64F5A}Assets/Items/Equipment/Radios/CommsWear/Cord_Patch.xob";
-	protected static const int SPANS = GRAY_LeadPath.LINKS + 2;
-	// Parameter spacing for the jacket's 44 joints, mirrored at the far end.
-	// The clamped cubic barely moves in its first span. Spend more samples
-	// where the jacket turns, then ease into two samples per free link.
-	protected static const float KNOTS[15] = {0, 0.67, 0.86, 1.02, 1.16, 1.27, 1.37, 1.47, 1.58, 1.72, 1.90, 2.13, 2.42, 2.78, 3.21};
+	protected static const int SPANS = GRAY_WearWeights.SPANS;
+	protected static ref GRAY_WearWeights s_Weights;
 	protected vector m_aSpline[SPANS + 3];
 
 	//------------------------------------------------------------------------------------------------
@@ -33,6 +68,8 @@ class GRAY_WearSkin : GRAY_LeadSkin
 		if (!anim)
 			return false;
 		m_iEnd = end;
+		if (end == FINAL && !s_Weights)
+			s_Weights = new GRAY_WearWeights();
 		for (int i = 0; i <= end; i++)
 		{
 			m_aJoint[i] = anim.GetBoneIndex("i_run_" + i.ToString());
@@ -80,22 +117,12 @@ class GRAY_WearSkin : GRAY_LeadSkin
 		for (int k = 0; k <= GRAY_LeadPath.LINKS; k++)
 			m_aSpline[k + 2] = path.Nodes[k];
 
-		float stride = (SPANS - 2 * KNOTS[14]) / (FINAL - 28);
+		GRAY_WearWeights weights = s_Weights;
 		for (int p = 0; p < FINAL; p++)
 		{
-			float x;
-			if (p <= 14)
-				x = KNOTS[p];
-			else if (p >= FINAL - 14)
-				x = SPANS - KNOTS[FINAL - p];
-			else
-				x = KNOTS[14] + (p - 14) * stride;
-			int index = x;
-			float a = x - index;
-			float b = 1 - a;
-			vector left = m_aSpline[index] * (b * b * b) + m_aSpline[index + 1] * (4 + a * a * (3 * a - 6));
-			vector right = m_aSpline[index + 3] * (a * a * a) + m_aSpline[index + 2] * (4 + b * b * (3 * b - 6));
-			m_aRun[p] = (left + right) * (1.0 / 6);
+			int index = weights.Index[p];
+			m_aRun[p] = m_aSpline[index] * weights.A[p] + m_aSpline[index + 1] * weights.B[p]
+				+ m_aSpline[index + 2] * weights.C[p] + m_aSpline[index + 3] * weights.D[p];
 		}
 		m_aRun[FINAL] = path.End;
 		// The solver already constrains the control points. Reprojecting
@@ -180,6 +207,13 @@ class GRAY_WearTube : GRAY_WearSkin
 	protected bool m_bPosed;
 	protected vector m_vLastPlug;
 	protected vector m_vLastEnd;
+
+	//------------------------------------------------------------------------------------------------
+	override bool InView(IEntity frame)
+	{
+		// The last twelve simulated links contain the smooth curve.
+		return !m_bPosed || InSight(frame, m_aSpline, NECK + 2, 2);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	bool Rendered()

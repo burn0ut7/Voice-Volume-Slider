@@ -980,6 +980,73 @@ The nine-seat LAV test used real seats, scripted crew and the same controlled mo
 
 The final four-seat test recorded 600 advances in 2.50 s at 1.39 m, 120 in 2.71 s at 7.04 m and none at 14.97 or 30.06 m. Facing away at 1.39 m also stopped all advances, probes, mesh updates and collar reads. The four wearers made 24 camera checks in 3.99 s at 30.06 m. Moving back to 1.39 m restored all four, with 528 advances in 2.20 s. These are local script and native-call timings with scripted occupants. They do not measure GPU time, remote voice traffic or a nine-client mission.
 
+### Wire frame usage
+
+30 December 2026 UTC. The [crew visibility tests](#crew-visibility-and-moving-contacts) below describe the first pass. The following tests cover the subsequent changes to sampling, contact recovery and skinning.
+
+**Performance — partial.** In the Workbench frame statistics, one moving sample showed 252.5 µs for GRAY_LeadView, 79.0 µs for GRAY_LeadPath, 64.7 µs for GRAY_LeadSpan and 46.6 µs for GRAY_LeadCoil. Step, Advance and Sweep call into one another. Adding those times would count some work twice. The lab also had per-frame clearance samplers. Those were disabled for the timing runs.
+
+A fixed-pose comparison averaged 125.9 µs to draw the supported coil. Writing its 106 joint transforms alone took 6.5 µs. Carrying the previous orientation along the curve with periodic normalization reduced the draw to 111.7 µs in that test. The solver now also compares the cleared curve to the last mesh it actually sent. Changes in shape or distance along the cable of 0.3 mm or more cause an update. Changes to the connector axes or flexible length can trigger one sooner. This preserves the full coil and prevents small changes accumulating unnoticed.
+
+With a crew patch and a raised phone on the same local wearer, repeatedly reverse direction in the driver's seat. Run 6.2 seconds each at 60, 144, uncapped, 144 and 60 callbacks per second. The harness paces the wire callbacks, leaving game rendering uncapped. Sum the two views' post-frame times and station checks, then divide by the number of handset frames. The baseline includes the first visibility pass. The timer resolves whole milliseconds, so these are aggregate script estimates on one machine.
+
+| Callback rate | Earlier µs/frame | Updated µs/frame | Earlier span probes/s | Updated span probes/s | Earlier coil rebuilds/s | Updated coil rebuilds/s |
+|---|---:|---:|---:|---:|---:|---:|
+| 60 | 543 | 520 | 954 | 990 | 60 | 57 |
+| 144 | 409 | 337 | 2,244 | 1,906 | 143 | 112 |
+| Uncapped | 415 | 338 | 3,275 | 2,876 | 197 | 160 |
+
+The 144 Hz sample saved about 18% of the measured script time. At 60 Hz the difference was small, probe count rose and one span update was unable to publish a clear route. The previous valid route stays in use until a retry succeeds. A span probe can include a ray and sphere sweep. Contact paths varied between runs and the uncapped rate changed from 197 to 191 Hz. These results do not establish a change in game FPS or GPU time.
+
+With four seated crew in view, 320 solves, 566 span probes and 320 mesh updates ran in 1.33 seconds. Looking away for 1.34 seconds left 56 ordinary station checks and zero wire callbacks, solves, probes or mesh updates. At 31.36 m only eight range checks ran over 1.32 seconds. The median of six batches of 300 forced updates for all four moving headsets was 0.288 ms per group update, close to the earlier 0.30 ms. Three settled batches took 0.013–0.017 ms per group update with no solves or draws. Sleeping and culling made the largest difference for the crew.
+
+**Realism — partial.** A fixed 60 Hz limit missed fast hand movement. The final version permits early handset samples based on the last measured wrist clearance. It reuses the existing contact data without an extra cast. In a separate clearance pass, 2,962 headset samples and 2,964 coil samples stayed outside the hand and sleeve margins. For 900 handset updates the median was 12 span probes, the 95th percentile was 20 and the maximum was 61. All 12 turns back into view restored a valid visible route in 3–91 ms. One turn needed retries.
+
+In the final crossing tests, 12 moving soldiers and 12 moving props (six barrels and six crates) crossed a 2.40 m lead and moved back. Both the visual and server paths cleared and returned to the original length in all 24 runs. The earlier rifle contact discrepancy below remains a limitation for more complex wraps.
+
+In the desk test a soldier crossed between a stationary caller and the radio. Measured reach increased from 1.65 to 2.22 m before automatic release. The lead reeled back and the handset returned to the cradle. The 255 samples recorded no rejected route.
+
+### Crew visibility and moving contacts
+
+First pass on 30 December 2026 UTC, before the [frame usage changes](#wire-frame-usage). The private BenchMotion world used the Slider scripts with counters in a separate addon. The client runs the visibility check when the station already samples nearby wearers. It adds no timer or line-of-sight ray. If any part of the run is in view, the whole cord stays eligible for simulation. The server still measures reach independently.
+
+**Performance — partial.** Animate four M1025 headset leads, look through the left window, then look back at the leads. Repeat from 31 m. These are counts over each interval, including all four leads.
+
+| View | Time | Solves | Contact probes | Mesh updates |
+|---|---:|---:|---:|---:|
+| Left window, previous code | 1.24 s | 150 | 258 | 150 |
+| Left window, updated code | 1.33 s | 0 | 0 | 0 |
+| All four leads in view | 1.28 s | 308 | 505 | 308 |
+| Outside at 31.36 m | 1.26 s | 0 | 0 | 0 |
+
+The hidden patches stopped their frame callbacks. At 31.36 m all views had retired and the four wearers made eight range checks. With a raised phone hidden for 1.08 s, 224 callbacks maintained the grip with no sleeve tracking, span solves, cable probes or skin writes. Lifting, exchanging and returning a handset, moving a plug and winding a lead outside the vehicle remain active while looking away.
+
+The camera test took 1–23 ms for 10,000 decisions on one lead, or about 0.1–2.3 µs each depending on the view. Six batches of 300 forced updates with four moving patches took 86–95 ms each, a median of 0.30 ms per update for all four together. Three settled batches took 6 ms each without probes or skin writes. These are script timings on one PC. GPU cost, network latency and scaling across occupied vehicles remain open.
+
+**Visibility — partial.** Sweep through 24 headings and five elevations from inside and outside the cab. Compare the decision to spheres at actual skinned joints. For four patches the engine marked 647 of 960 cases as rendered. The combined test kept 132, including all 117 with a visible joint. In another 240 views with a raised handset and a single patch, it kept 55 handset cords and 39 patches, including all 47 and 27 respectively with visible joints. An opaque dashboard can still hide a cord inside the field of view.
+
+**Looking back.** During steering, alternate between an outward view for 252–438 ms and the handset view for 347–426 ms. Time the first update with the handset visible and a valid route. Of 98 turns back, 98 reached that state before the test switched views. Median time among those was 52 ms, the 95th percentile was 90 ms and the maximum was 93 ms. This includes the wait for the next station check. It does not measure the display pipeline.
+
+**Contact — partial.** Raise the receiver and steer in both directions with a patch still fitted. The wearer is excluded from the world casts, so two capsules follow elbow, wrist and knuckles. These approximate the sleeve and palm. For each of the two cables, 1,750 centreline samples across 5 steering reversals showed no clearance violations at thresholds of 69 mm from the forearm axis and 56 mm from the hand axis.
+
+**Recovery — partial.** Replay routes 0.05–1 s out of date while steering. In the first comparison the original solver accepted 3,037 of 3,188. Pulling a trapped tangent back along the two neighbouring legs kept all 3,037 and recovered 138 more. Up to eight attempts at a frozen pose cost 151,908 segment checks in total, versus 69,834 without recovery. This deliberately concentrates failures. In play the solver keeps its budget of 280 checks per attempt and spreads retries over later samples. A check can include a ray and a sphere sweep. A failed solve retains the previous valid route.
+
+A further paired test compared the single-bend repair with a version that also checks the neighbouring bend and can move a trapped pair together. Both paths had up to eight attempts in the lab.
+
+| Frozen input | Pairs | Both cleared | New only | Previous only | Neither | Previous checks | New checks |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Recent routes | 3,319 | 3,266 | 45 | 0 | 8 | 196,758 | 122,204 |
+| Spoke between two bends | 200 | 34 | 166 | 0 | 0 | 375,995 | 32,101 |
+| Incoming section against the wheel | 181 | 109 | 68 | 0 | 4 | 106,731 | 31,956 |
+
+The last two rows reuse measured stuck shapes as the arm and wheel turn. These counts concentrate on contact failures. A longer route may still be valid. The recent-route comparison produced 2 increases over 5 cm, the largest 14 cm. The solver kept the last clear route when both versions failed.
+
+**Moving supports — partial.** The private GrayWireCatchLab sampled the visible path every 50 ms and the server path every fifth sample. A moving prop and a soldier each crossed a 2.40 m lead in 12 trials. Both paths returned to their initial length. In 12 separate trials the free end circled an equipped soldier through 310°. Moving the soldier 0.70 m sideways with fixed endpoints lengthened both arms of the cord in all 12 runs. The rendered route reached 4.15–4.78 m and the server measured 4.21–4.79 m. Unwinding recovered the 0.47 m direct span in all 12.
+
+These trials continued past normal release to test unwinding. In two of 12 additional chest-height trials, a rifle retained a visual contact after the server had cleared it. The resulting length difference could briefly exceed a metre. Crouching and going prone cleared all 12 on both sides. The cord exerts no force on the soldier or prop.
+
+**Door and desk checks.** With an occupied Humvee and the left door open, replay 28 recorded handset positions 18 times. Both solvers accepted all 504 samples. During a desk call a soldier crossing the cord increased the server length from 1.78 m to 2.28 m. After release the visible route shortened from 2.21 m to 0.15 m before the handset settled.
+
 ### Flexible cable ends
 
 30 December 2026 UTC. Cold start in a separate Workbench project using the production [connector and cord code](RADIO-CORDS.md#motion-contact-and-stretch). The private fixture drove real attachments and sampled the resulting centreline. The measurements below are single-machine script timings. They exclude GPU cost, networking and live microphone audio.

@@ -83,14 +83,14 @@ class GRAY_LeadLedge
 			best = score;
 			m_vOut = outward;
 			m_vSide = m_vNormal * outward;
-			m_fEdge = d + 0.014;
+			m_fEdge = d + GRAY_LeadSpan.RADIUS + GRAY_LeadSpan.SKIN;
 			m_fBack = d - 2 * w - 0.014;
 			float side = vector.Dot(surface.Center, m_vSide);
 			m_fLeft = side - h;
 			m_fRight = side + h;
 		}
 		float plane = vector.Dot(surface.Center, m_vNormal);
-		m_fTop = plane + 0.017;
+		m_fTop = plane + GRAY_LeadSpan.RADIUS + GRAY_LeadSpan.SKIN;
 		m_fBottom = plane - 0.042;
 		Physics physics = m_Support.GetPhysics();
 		if (!physics)
@@ -112,7 +112,7 @@ class GRAY_LeadLedge
 			vector center = ((lo + hi) * 0.5).Multiply4(basis) - frame[3];
 			float depth = vector.Dot(center, vertical);
 			if (Math.AbsFloat(depth + thickness - plane) < 0.046)
-				m_fBottom = Math.Min(m_fBottom, depth - thickness - 0.017);
+				m_fBottom = Math.Min(m_fBottom, depth - thickness - GRAY_LeadSpan.RADIUS - GRAY_LeadSpan.SKIN);
 		}
 	}
 
@@ -135,7 +135,9 @@ class GRAY_LeadLedge
 		float low = m_fTop;
 		if (x < b)
 		{
-			low = Math.Max(y, m_fBottom);
+			// Inside the apron a pinned hand can momentarily be above
+			// the underside. The flexible part must still clear the rail.
+			low = m_fBottom;
 			Under = true;
 		}
 		float up = Math.Sqrt(m_fTop * m_fTop + b * b);

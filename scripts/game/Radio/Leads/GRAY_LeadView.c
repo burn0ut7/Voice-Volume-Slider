@@ -78,10 +78,14 @@ class GRAY_LeadView : GenericEntity
 	protected bool m_bVelocity;
 	protected bool m_bGround;
 	protected bool m_bRunning;
+	protected bool m_bOutOfView;
+	protected bool m_bWatchWrist;
 	protected float m_fSampleTime;
 	protected float m_fSampleCredit;
+	protected float m_fHeldTime;
 	protected GRAY_WearTube m_Harness;
 	protected bool m_bPlaced;
+	protected bool m_bSocketCurrent;
 	protected bool m_bParked;
 	protected float m_fGrip;
 	protected float m_fReach;
@@ -239,6 +243,7 @@ class GRAY_LeadView : GenericEntity
 			}
 			GRAY_LeadCoil coil = new GRAY_LeadCoil();
 			coil.Extended = m_fReach > 2.5;
+			coil.Seated = m_Seat != null;
 			m_Skin = coil;
 		}
 		else if (m_Seat && m_Wearer)
@@ -474,11 +479,15 @@ class GRAY_LeadView : GenericEntity
 			m_Lowering.Clear();
 		m_Lowering = m_Arm;
 		m_Arm = null;
+		m_bOutOfView = false;
+		m_bWatchWrist = false;
 		if (m_Body && body && m_fGrip > 0)
 		{
 			Math3D.MatrixCopy(m_aHand, m_aLastGrip);
 			m_fPass = 0;
 		}
+		if (m_bDesk && !body && m_fGrip >= 1)
+			KeepPath();
 		m_Recoil = null;
 		if (!body && m_fGrip >= 1 && m_Contact && m_Path.Winding())
 		{
@@ -499,7 +508,7 @@ class GRAY_LeadView : GenericEntity
 				m_Wearer.GRAY_MountedPlug(this);
 		}
 		m_Path.Contacts.Ignore(body);
-		if (m_Path.Span && !m_bReturning)
+		if (m_Path.Span && !m_bReturning && (body || !m_ReturnPath))
 			m_Path.Span.Ignore(body);
 		m_Contact = null;
 		m_Path.Wake();
@@ -572,6 +581,20 @@ class GRAY_LeadView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool Holding()
+	{
+		if (!m_Body || (!m_bDesk && !Raised()))
+			return false;
+		if (m_iService == GRAY_ELead.RACK && m_OtherRack && m_OtherRack.Raised())
+			return false;
+		// The engine may still be slinging a rifle. Wait for the hand
+		// before lifting the phone or applying an additive arm pose.
+		if (!m_Controller)
+			m_Controller = CharacterControllerComponent.Cast(m_Body.FindComponent(CharacterControllerComponent));
+		return m_Controller && !m_Controller.GetCurrentItemInHands() && !m_Controller.IsGadgetInHands() && m_Body.GetAnimation() != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void YieldGrip()
 	{
 		if (m_Arm)
@@ -610,17 +633,7 @@ class GRAY_LeadView : GenericEntity
 		// A loose set has no cradle to sweep from. The live cable still
 		// checks the path from its real socket to the lifting hand.
 		bool loose = m_Cabin && (!m_Port || !m_Port.Cradle);
-		held = m_Body && (m_bDesk || Raised());
-		if (held && m_iService == GRAY_ELead.RACK && m_OtherRack && m_OtherRack.Raised())
-			held = false;
-		if (held)
-		{
-			// The engine may still be slinging a rifle. Wait for the hand
-			// before lifting the phone or applying an additive arm pose.
-			if (!m_Controller)
-				m_Controller = CharacterControllerComponent.Cast(m_Body.FindComponent(CharacterControllerComponent));
-			held = m_Controller && !m_Controller.GetCurrentItemInHands() && !m_Controller.IsGadgetInHands() && m_Body.GetAnimation() != null;
-		}
+		held = Holding();
 		// A seated set can keep its endpoint and just change handset
 		// pose. Use the same path capture as an external loan ending.
 		if (!held && m_fGrip == 1)
@@ -855,9 +868,43 @@ class GRAY_LeadView : GenericEntity
 		m_Path.Wake();
 	}
 
+	//------------------------------------------------------------------------------------------------
 	protected void Step(float dt)
 	{
 		bool moving = MovingPlug();
+		float frame = dt;
+		bool attached = !moving && m_Seat && m_Arm && m_fGrip == 1 && m_fPass >= 1 && m_Phone
+			&& !m_bReturning && !m_Lowering && !m_Carry && !m_ReturnPath && !m_Recoil
+			&& m_Phone.GetParent() == m_Body && Holding();
+		if (attached)
+		{
+			// Always animate the hand. Only the flexible lead runs on the
+			// cable clock. The receiver is already a child of the wrist.
+			m_Arm.Pose(frame);
+			if (m_bOutOfView)
+				return;
+			if (m_bRunning && !Sample(dt, GRAY_LeadPath.STEP))
+			{
+				// A fast turn can move the steering hand through the cable
+				// before the next regular tick. Spend only the elapsed time.
+				if (!m_Path.Span || !m_Path.Span.Sleeve || !m_Path.Span.Sleeve.Closing())
+					return;
+				dt = m_fSampleTime;
+				m_fSampleTime = 0;
+				m_fSampleCredit = 0;
+			}
+			if (!m_Arm.SocketPose(m_Mount, m_aHand))
+				return;
+			dt += m_fHeldTime;
+			if (dt < 0.09 && m_bRunning && m_Path.Sleeping() && m_Path.Span
+				&& vector.DistanceSq(m_aHand[3] + m_vPhoneTail.Multiply3(m_aHand) - m_vRoot, m_Path.End) < 0.00000009
+				&& vector.DistanceSq(-m_aHand[1], m_Path.EndAxis) < 0.0004 && m_Path.Span.Resting())
+			{
+				m_fHeldTime = dt;
+				return;
+			}
+		}
+		m_fHeldTime = 0;
 		if (m_Patch)
 		{
 			float strokeTime = dt;
@@ -870,12 +917,15 @@ class GRAY_LeadView : GenericEntity
 			}
 			m_Path.Wake();
 		}
-		else if (m_Cabin && m_Host == m_Mount)
+		else if (m_Cabin && m_Host == m_Mount && !m_bSocketCurrent)
 		{
 			GRAY_CabinPort port = m_Cabin;
 			if (m_Phone)
 				port = m_Cabin.PhoneSource();
 			port.Socket(m_bWired, m_aSocket, m_bAlternate);
+			// The station updates direct, rigid children on Check. Keep
+			// sampling any animated pivot or independently moving case.
+			m_bSocketCurrent = m_Housing && m_Housing.GetParent() == m_Mount && m_Housing.GetPivot() == -1;
 		}
 		if (moving && !m_Phone)
 		{
@@ -886,13 +936,16 @@ class GRAY_LeadView : GenericEntity
 			m_Path.Wake();
 		}
 		vector plug[4];
-		// A down-facing station jack is above the console. The collar
-		// clears the pins on a shorter stroke before the lead bends away.
-		bool underside = m_Cabin && (m_iService == GRAY_ELead.HEADSET || m_Phone) && m_aSocket[2][1] < -0.75;
-		float stroke = 0.054;
-		if (underside)
-			stroke = 0.022;
-		GRAY_PlugMotion.Pose(m_aSocket, m_fWithdrawal, true, plug, stroke);
+		if (m_fWithdrawal == 0)
+			Math3D.MatrixCopy(m_aSocket, plug);
+		else
+		{
+			// The underside jack has less room above the console.
+			float stroke = 0.054;
+			if (m_Cabin && (m_iService == GRAY_ELead.HEADSET || m_Phone) && m_aSocket[2][1] < -0.75)
+				stroke = 0.022;
+			GRAY_PlugMotion.Pose(m_aSocket, m_fWithdrawal, true, plug, stroke);
+		}
 		vector start = plug[3] + m_vPlugTail.Multiply3(plug);
 		vector outlet = m_vPlugAxis.Multiply3(plug);
 		vector end, exit;
@@ -919,7 +972,13 @@ class GRAY_LeadView : GenericEntity
 				BindHandsetKey(true);
 				m_vPhoneUp = vector.Zero;
 			}
-			if (!Handset(dt, start, end, exit, phone, held))
+			if (attached)
+			{
+				held = true;
+				end = m_aHand[3] + m_vPhoneTail.Multiply3(m_aHand);
+				exit = -m_aHand[1];
+			}
+			else if (!Handset(frame, start, end, exit, phone, held))
 			{
 				m_fGrip = beforeGrip;
 				m_fPass = beforePass;
@@ -1021,6 +1080,42 @@ class GRAY_LeadView : GenericEntity
 			m_bParked = false;
 			m_Path.Wake();
 		}
+		// Start checking the free run once the desk phone clears its cradle.
+		// Parked receivers and body-worn patches need no extra queries.
+		if (m_bDesk)
+		{
+			bool track = (held && m_fGrip >= 1) || m_ReturnPath != null;
+			if (m_bWired)
+				track = m_Body && !m_Path.Winding() && !MovingPlug();
+			if (track && !m_Path.Span)
+				m_Path.Span = new GRAY_LeadSpan(m_Body);
+			else if (!track && m_Path.Span)
+			{
+				m_Path.Span = null;
+				m_Path.Reset();
+			}
+		}
+		if (m_Phone && (held || m_Path.Cuff))
+		{
+			GRAY_LeadSleeve sleeve = GRAY_LeadSleeve.Cast(m_Path.Cuff);
+			if (m_Body && (held || m_fGrip > 0))
+			{
+				if (!sleeve)
+				{
+					sleeve = new GRAY_LeadSleeve();
+					sleeve.Seated = m_Seat != null;
+				}
+				if (!sleeve.Track(m_Body, m_Mount, start))
+					sleeve = null;
+			}
+			else
+				sleeve = null;
+			if (m_Path.Span)
+				m_Path.Span.Sleeve = sleeve;
+			if (m_Path.Cuff != sleeve || (sleeve && sleeve.Moved))
+				m_Path.Wake();
+			m_Path.Cuff = sleeve;
+		}
 		bool draw = m_Path.Advance(vector.Zero, end - start, outlet, exit, Force(dt), rest, dt, travel);
 		if (m_Phone)
 		{
@@ -1030,7 +1125,8 @@ class GRAY_LeadView : GenericEntity
 				m_fPass = beforePass;
 				return;
 			}
-			PlacePhone(start, phone, held);
+			if (!attached)
+				PlacePhone(start, phone, held);
 		}
 		bool hook = m_bHull || ((m_Cabin || m_Rack || m_bReturning) && m_Port && m_Port.Cradle);
 		if (m_Phone && hook && m_fGrip < 0.34 && !m_Recoil)
@@ -1051,6 +1147,7 @@ class GRAY_LeadView : GenericEntity
 		m_bRunning = active;
 		m_fSampleTime = 0;
 		m_fSampleCredit = 0;
+		m_fHeldTime = 0;
 		if (active)
 			SetEventMask(EntityEvent.POSTFRAME);
 		else
@@ -1062,10 +1159,43 @@ class GRAY_LeadView : GenericEntity
 	{
 		if (m_bParked && !Raised() && !m_Arm && !m_Lowering)
 			return;
-		if (m_Harness && m_bPlaced && !MovingPlug() && !m_Harness.Rendered())
+		m_Path.Contacts.Close = close;
+		m_bSocketCurrent = false;
+		if (m_Cabin && m_Phone)
+			CheckPhoneJack();
+
+		// Reuse the station check. A lift, exchange, plug movement
+		// or return always runs through to its final pose.
+		if (m_Seat && (m_Harness || m_Phone))
 		{
-			Run(false);
-			return;
+			bool held = m_Arm && m_fGrip >= 1 && m_fPass >= 1 && !m_Lowering && Raised()
+				&& m_Phone && m_Phone.GetParent() == m_Body;
+			bool hidden = m_bPlaced && (m_Harness || held) && !MovingPlug() && !m_Skin.InView(this);
+			if (hidden != m_bOutOfView)
+			{
+				m_bOutOfView = hidden;
+				m_fHeldTime = 0;
+				// Never treat velocity accumulated offscreen as a one-frame impulse.
+				m_bVelocity = false;
+				m_vAcceleration = vector.Zero;
+				if (held && !hidden)
+				{
+					m_fSampleTime = 0;
+					m_fSampleCredit = GRAY_LeadPath.STEP;
+				}
+				// Advance compares current pins, force and contacts to
+				// the saved pose. A camera turn alone costs no redraw.
+			}
+			// A resting lead may still touch a moving hand. Only the
+			// local, visible patch needs to catch a fast steering motion
+			// between station samples.
+			m_bWatchWrist = !hidden && close && m_Harness && m_Path.Torso
+				&& m_Body == SCR_PlayerController.GetLocalControlledEntity();
+			if (hidden && m_Harness)
+			{
+				Run(false);
+				return;
+			}
 		}
 		if (m_vTurn != turn)
 		{
@@ -1073,9 +1203,6 @@ class GRAY_LeadView : GenericEntity
 			m_bGround = false;
 			m_Path.Wake();
 		}
-		m_Path.Contacts.Close = close;
-		if (m_Cabin && m_Phone)
-			CheckPhoneJack();
 		if (m_Path.Ledge && m_Path.Ledge.Changed(m_Mount))
 		{
 			m_Path.Ledge = GRAY_LeadLedge.Find(m_Mount, m_vRoot);
@@ -1083,14 +1210,14 @@ class GRAY_LeadView : GenericEntity
 		}
 		if (m_Path.Contacts.Changed())
 			m_Path.Wake();
-		if (!m_bRunning)
+		if (!m_bRunning || (m_bWatchWrist && m_Path.Sleeping()))
 		{
 			float elapsed = 0.09;
 			if (close)
 				elapsed = GRAY_LeadPath.STEP;
 			Step(elapsed);
 		}
-		Run(close && (MovingPlug() || m_Arm || m_Lowering || !m_Path.Sleeping()));
+		Run(close && (MovingPlug() || m_Arm || m_Lowering || m_bWatchWrist || !m_Path.Sleeping()));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1140,9 +1267,12 @@ class GRAY_LeadView : GenericEntity
 			}
 			if (!Sample(timeSlice, GRAY_LeadPath.STEP))
 				return;
+			if (m_bWatchWrist && m_Path.Sleeping() && !MovingPlug()
+				&& (!m_Path.Torso || !m_Path.Torso.WristMoved()))
+				return;
 		}
 		Step(timeSlice);
-		if (!MovingPlug() && !m_Arm && !m_Lowering && m_Path.Sleeping())
+		if (!m_bWatchWrist && !MovingPlug() && !m_Arm && !m_Lowering && m_Path.Sleeping())
 			Run(false);
 	}
 
@@ -1150,6 +1280,8 @@ class GRAY_LeadView : GenericEntity
 	protected void KeepPath()
 	{
 		if (m_ReturnPath || m_Carry || !m_Path.Span || m_fGrip < 1 || m_Path.Span.Length <= 0.001)
+			return;
+		if (m_bDesk && !m_Path.Span.Contacts())
 			return;
 		m_ReturnPath = m_Path.Span;
 		m_Path.Span = new GRAY_LeadSpan(m_Body);

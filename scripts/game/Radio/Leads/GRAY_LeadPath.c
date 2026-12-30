@@ -24,6 +24,7 @@ class GRAY_LeadPath
 	ref GRAY_LeadTorso Torso;
 	ref GRAY_LeadLedge Ledge;
 	protected ref GRAY_LeadWrap m_Wrap;
+	protected bool m_bCoiled = true;
 	protected vector m_aBefore[COUNT];
 	protected float m_fRemainder;
 	protected float m_fStill;
@@ -74,6 +75,7 @@ class GRAY_LeadPath
 	//------------------------------------------------------------------------------------------------
 	float Route(IEntity visual, vector state, vector end, vector normal, float radius, bool coiled = false, GRAY_LeadTurn near = null)
 	{
+		m_bCoiled = coiled;
 		m_fClearance = 0;
 		if (near)
 		{
@@ -438,6 +440,7 @@ class GRAY_LeadPath
 				}
 			}
 			vector previous = m_aBefore[n];
+			bool pressed;
 			if (project || m_fClearance > 0 || Cover || Ledge || Cuff || Webbing || Torso || Receiver || n == 1 || n == LINKS - 1)
 			{
 				vector support = fixedPoint;
@@ -450,7 +453,11 @@ class GRAY_LeadPath
 				if (Cover)
 					support = Cover.Project(support);
 				if (Torso)
-					support = Torso.Project(support);
+				{
+					vector clear = Torso.Project(support);
+					pressed = Torso.Moved && vector.DistanceSq(clear, support) > 0.000001;
+					support = clear;
+				}
 				if (Webbing)
 					support = Webbing.Project(support);
 				if (Cuff)
@@ -473,10 +480,9 @@ class GRAY_LeadPath
 					fixedPoint = support;
 				}
 			}
-			// A new patch against a sleeve, or the loss of that support,
-			// can move the entire bend in one step. Let the slack settle
-			// across several steps. Never filter either plug or a pull on it.
-			if (allowance > 0 && vector.DistanceSq(fixedPoint, previous) > allowance * allowance)
+			// Ease slack over several steps. A moving sleeve must be
+			// able to push the cord its full distance in the current tick.
+			if (!pressed && allowance > 0 && vector.DistanceSq(fixedPoint, previous) > allowance * allowance)
 			{
 				fixedPoint = previous + (fixedPoint - previous).Normalized() * allowance;
 				m_aBefore[n] = vector.Lerp(previous, fixedPoint, 0.65);
@@ -543,40 +549,46 @@ class GRAY_LeadPath
 		// connector still sets the tangent before the first contact.
 		vector socket = plugNormal;
 		float prefix;
+		vector first = end;
+		if (m_Wrap)
+			first = m_Wrap.TurnPoint(0);
+		vector freeStart = start;
+		if (Ledge)
+		{
+			prefix = Ledge.Route(first);
+			if (Ledge.Prefix > 0)
+			{
+				freeStart = Ledge.Lower;
+				if (Ledge.Under)
+					first = Ledge.Project(first);
+				if (!m_Wrap)
+				{
+					prefix = Ledge.Prefix;
+					start = freeStart;
+					plugNormal = vector.Zero;
+				}
+			}
+		}
 		if (Span && Contacts && Contacts.Mount())
 		{
 			vector origin = Contacts.Origin;
-			vector first = end;
-			if (m_Wrap)
-				first = m_Wrap.TurnPoint(0);
-			if (Span.Update(Contacts.Mount(), origin + start, origin + first))
+			if (Span.Update(Contacts.Mount(), origin + freeStart, origin + first))
 				Wake();
 			if (!Span.Ready())
 				return false;
 			if (Span.Contacts())
-				prefix = Math.Max(0, Span.Length - vector.Distance(start, first));
+				prefix += Math.Max(0, Span.Length - vector.Distance(freeStart, first));
 		}
 		if (m_Wrap)
 		{
 			prefix += m_Wrap.Prefix;
-			// Keep paying for the desk rim on the way to the first tangent.
-			if (Ledge)
-				prefix += Ledge.Route(m_Wrap.TurnPoint(0));
 			start = m_Wrap.Pivot;
 			plugNormal = vector.Zero;
 		}
-		else if (Ledge)
-		{
-			Ledge.Route(end);
-			prefix = Ledge.Prefix;
-			if (prefix > 0)
-			{
-				start = Ledge.Lower;
-				plugNormal = vector.Zero;
-			}
-		}
 		vector a = start;
 		vector b = end;
+		if (Ledge && Ledge.Under && !m_Wrap)
+			b = first;
 		float shift = Math.Max(vector.DistanceSq(a, Nodes[0]), vector.DistanceSq(b, Nodes[LINKS]));
 		float turn = Math.Max(vector.DistanceSq(plugNormal, PlugAxis), vector.DistanceSq(endNormal, EndAxis));
 		if (m_Wrap || Ledge)
@@ -605,7 +617,7 @@ class GRAY_LeadPath
 		PlugAxis = plugNormal;
 		EndAxis = endNormal;
 		float length = Extension(vector.Distance(a, b) + prefix, rest, travel) - prefix;
-		if (Span && !m_Wrap && (Span.Contacts() || m_fTension > 0.22))
+		if (Span && !m_Wrap && (Span.Contacts() || (m_bCoiled && m_fTension > 0.22)))
 			return SettleBow(a, b, gravity, dt, moved);
 		bool releasing = Supported && !m_Wrap && shift < 0.04 && dt <= 0.18;
 		Supported = false;
@@ -649,6 +661,16 @@ class GRAY_LeadPath
 
 		m_fRemainder = Math.Min(m_fRemainder + dt, STEP * 3);
 		int steps = m_fRemainder / STEP;
+		// Carry a contact between fixed ticks without advancing time.
+		if (!steps && Torso && Torso.Moved)
+		{
+			for (int link = 1; link < LINKS; link++)
+			{
+				vector free = Torso.Project(Nodes[link]);
+				m_aBefore[link] = m_aBefore[link] + (free - Nodes[link]);
+				Nodes[link] = free;
+			}
+		}
 		if (!steps && !moved)
 			return false;
 		if (steps && Contacts)
@@ -727,6 +749,8 @@ class GRAY_LeadPath
 				b = Nodes[i + 2];
 			point = (Nodes[i] + Nodes[i + 1]) * 0.5625 - (a + b) * 0.0625;
 		}
+		if (m_bCoiled && Cuff)
+			point = Cuff.Project(point);
 		if (Torso)
 			point = Torso.Project(point);
 		if (Contacts && Contacts.Active() && (m_fTension > 0.2 || (index & 1) || i == 1 || i == LINKS - 1))

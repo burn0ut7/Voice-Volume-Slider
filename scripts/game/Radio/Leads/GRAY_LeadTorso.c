@@ -2,7 +2,11 @@
 //! around the torso, under a steering arm or outside a sleeve resting on the lap.
 class GRAY_LeadTorso
 {
+	protected ref GRAY_LeadArm m_Arm = new GRAY_LeadArm();
 	protected vector m_aSpine[4];
+	protected vector m_vPalm;
+	protected float m_fHand;
+	protected float m_fTravel;
 	protected vector m_vElbow;
 	protected vector m_vSleeve;
 	protected float m_fSpan;
@@ -15,6 +19,12 @@ class GRAY_LeadTorso
 	bool Moved;
 
 	//------------------------------------------------------------------------------------------------
+	bool WristMoved()
+	{
+		return m_bElbow && m_Arm.WristMoved();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Fit(vector pose[4], vector start, float padding, IEntity body, IEntity mount)
 	{
 		Math3D.MatrixCopy(pose, m_aSpine);
@@ -25,44 +35,66 @@ class GRAY_LeadTorso
 			m_fFront = 0.247 + padding;
 		vector socket = (-m_aSpine[3]).InvMultiply3(m_aSpine);
 		m_fSide = 1;
-		string bone = "RightForeArm";
-		string end = "RightHand";
 		if (socket[0] < 0)
-		{
 			m_fSide = -1;
-			bone = "LeftForeArm";
-			end = "LeftHand";
-		}
-		// A low dashboard lead hangs below the driver's reach. A short
-		// overhead lead can fall directly onto a raised arm at the controls.
-		bool forward = socket[2] >= 0.09;
-		bool nearArm = !forward || (socket[1] > 0.045 && socket[2] < 0.52);
-		vector elbow[4], wrist[4];
-		bool found = nearArm && GRAY_LeadOutlet.SocketOn(body, bone, mount, elbow)
-			&& GRAY_LeadOutlet.SocketOn(body, end, mount, wrist);
-		bool over = found && forward && socket[1] > elbow[3][1] + 0.025;
+
+		// A dashboard lead can touch the wrist well below the shoulder.
+		// Check the animated arm on the jack side, including the palm.
+		vector elbow, wrist, knuckle;
+		bool found = m_Arm.Read(body, mount, m_fSide < 0, elbow, wrist, knuckle);
+		bool over = found && socket[2] >= 0.09 && socket[1] > 0.05 && socket[1] > elbow[1] + 0.025;
 		Moved = found != m_bElbow || over != m_bOver;
 		m_bElbow = found;
 		m_bOver = over;
 		if (!found)
 			return;
-		// Keep the fitted arm until it moves a centimetre. Steering can wake
-		// an otherwise stationary patch, even when its two ends stay pinned.
-		if (!Moved && vector.DistanceSq(elbow[3], m_vElbow) < 0.0001
-			&& vector.DistanceSq(wrist[3], m_vElbow + m_vSleeve) < 0.0001)
+		// Keep the fitted pose for sub-centimetre changes. On a fast
+		// turn cover some travel between samples, then ease the extra
+		// margin away as the steering hand stops.
+		vector grip = m_vElbow + m_vSleeve;
+		float travel = Math.Max(vector.DistanceSq(wrist, grip), vector.DistanceSq(knuckle, grip + m_vPalm));
+		travel = Math.Max(travel, vector.DistanceSq(elbow, m_vElbow));
+		if (!Moved && travel < 0.0001)
+		{
+			if (m_fTravel > 0)
+			{
+				m_fTravel = Math.Max(0, m_fTravel - 0.003);
+				Moved = true;
+			}
 			return;
+		}
+		m_fTravel = 0;
+		if (!Moved)
+			m_fTravel = Math.Min(0.016, Math.Sqrt(travel) * 0.58);
 		Moved = true;
-		m_vElbow = elbow[3];
-		m_vSleeve = wrist[3] - m_vElbow;
-		m_fSpan = 1 / Math.Max(0.001, m_vSleeve.LengthSq() - m_vSleeve[1] * m_vSleeve[1]);
+		m_vElbow = elbow;
+		m_vSleeve = wrist - elbow;
+		m_vPalm = knuckle - wrist;
+		m_fHand = 1 / Math.Max(0.0001, m_vPalm.LengthSq());
+		m_fSpan = 1 / Math.Max(0.001, m_vSleeve.LengthSq());
 		// A horizontal or lowered hand leaves no space between sleeve and
 		// seat. Route around the forearm on that side, with hysteresis.
 		if (m_bOver)
 			m_vOutside = vector.Up;
-		else if (m_vSleeve[1] < -0.045 || (m_vOutside != vector.Zero && m_vSleeve[1] < 0.01))
+		else if (socket[2] < 0.09 && (m_vSleeve[1] < -0.045 || (m_vOutside != vector.Zero && m_vSleeve[1] < 0.01)))
 			m_vOutside = Vector(m_vSleeve[2], 0, -m_vSleeve[0]).Normalized() * m_fSide;
 		else
 			m_vOutside = vector.Zero;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// At the side of a moving sleeve a purely vertical projection can
+	// kick a whole link below the arm in one step. Slide away from the
+	// bone, favouring the established side on close contact.
+	protected vector Slide(vector delta, float radius, vector side)
+	{
+		float gap = radius * radius - delta.LengthSq();
+		if (gap <= 0)
+			return vector.Zero;
+		vector normal = delta + side * Math.Max(radius * 0.3, radius * 0.25 - vector.Dot(delta, side));
+		normal.Normalize();
+		float offset = vector.Dot(normal, delta);
+		return normal * (Math.Sqrt(offset * offset + gap) - offset);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -90,28 +122,21 @@ class GRAY_LeadTorso
 			p[2] = GRAY_LeadWebbing.Forward(p, m_fFront);
 		if (m_bElbow && p[0] * m_fSide > -0.023)
 		{
-			vector arm = p - m_vElbow;
-			float t = Math.Clamp((arm[0] * m_vSleeve[0] + arm[2] * m_vSleeve[2]) * m_fSpan, 0, 1);
-			arm -= m_vSleeve * t;
-			// Retain the side of contact. A radial correction can abruptly
-			// flip the cord from below a steering arm to above it.
 			vector axis = m_vOutside;
 			if (axis == vector.Zero)
-			{
 				axis = "0 -1 0";
-				// A taut span can run from behind the elbow to part way
-				// down the forearm between two adjacent nodes. Ease it
-				// below the elbow early to keep that chord clear.
-				if (t == 0 && arm[2] < 0)
-					arm[2] = arm[2] * 0.55;
-			}
-			float away = vector.Dot(arm, axis);
-			float radius = 0.104;
+			vector arm = p - m_vElbow;
+			float t = Math.Clamp(vector.Dot(arm, m_vSleeve) * m_fSpan, 0, 1);
+			float radius = 0.110;
 			if (m_bOver)
-				radius = 0.091 - t * 0.026;
-			float r2 = radius * radius - (arm - axis * away).LengthSq();
-			if (r2 > 0 && away > -0.16 && away < radius)
-				p += axis * Math.Max(0, Math.Sqrt(r2) - away);
+				radius = 0.091 - t * 0.021;
+			p += Slide(arm - m_vSleeve * t, radius + m_fTravel, axis);
+			arm = p - m_vElbow - m_vSleeve;
+			if (arm.LengthSq() < 0.053)
+			{
+				t = Math.Clamp(vector.Dot(arm, m_vPalm) * m_fHand, 0, 1);
+				p += Slide(arm - m_vPalm * t, 0.085 + 1.4 * m_fTravel, axis);
+			}
 		}
 		return p.Multiply4(m_aSpine);
 	}

@@ -66,6 +66,49 @@ class GRAY_LeadSkin
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Native render flags use the undeformed mesh bounds. In a cab those
+	//! can surround the camera even when the entire run is behind it.
+	//! Check the last drawn line on the station check, never per bone.
+	protected bool InSight(IEntity frame, vector points[], int last, int first = 0)
+	{
+		if (!m_Visual || !m_Visual.IsRendered())
+			return false;
+		CameraBase eye = GetGame().GetCameraManager().CurrentCamera();
+		if (!eye || last <= first)
+			return true;
+		vector prev = frame.CoordToParent(points[first]);
+		for (int i = first + 1; i <= last; i++)
+		{
+			vector next = frame.CoordToParent(points[i]);
+			float half = vector.Distance(prev, next) * 0.5;
+			if (eye.IsSphereVisible((prev + next) * 0.5, half + 0.026))
+			{
+				// A long, taut line can surround the eye with its
+				// bounding sphere even when the line is behind us.
+				if (half <= 0.065)
+					return true;
+				int pieces = Math.Min(8, Math.Ceil(half * 20));
+				vector step = (next - prev) / pieces;
+				vector centre = prev + step * 0.5;
+				for (int j = 0; j < pieces; j++)
+				{
+					if (eye.IsSphereVisible(centre, half / pieces + 0.026))
+						return true;
+					centre += step;
+				}
+			}
+			prev = next;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool InView(IEntity frame)
+	{
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Draw(GRAY_LeadPath path)
 	{
 	}
@@ -193,6 +236,48 @@ class GRAY_LeadTube : GRAY_LeadMesh
 		if (!s_Pattern)
 			s_Pattern = new GRAY_LeadPattern();
 		m_Mesh.UpdateIndices(0, s_Pattern.Tube);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Give each support a whole ring. Sampling only at regular intervals
+	// would cut the corner as a moving contact passes between rings.
+	override protected void Prepare(GRAY_LeadPath path)
+	{
+		if (!path.Supported || !path.Span || !path.Contacts)
+		{
+			super.Prepare(path);
+			return;
+		}
+		GRAY_LeadSpan span = path.Span;
+		vector origin = path.Contacts.Origin;
+		m_aPoints[0] = vector.Zero;
+		int start = 0;
+		if (path.Ledge && path.Ledge.Prefix > 0)
+		{
+			m_aPoints[++start] = path.Ledge.Upper;
+			if (path.Ledge.Upper != path.Ledge.Lower)
+				m_aPoints[++start] = path.Ledge.Lower;
+		}
+
+		int legs = span.Contacts() + 1;
+		int free = LAST - start - legs;
+		int from = start;
+		for (int i = 1; i <= legs; i++)
+		{
+			int to = start + i + Math.Round(free * span.Paid(i) / Math.Max(0.0001, span.Length));
+			vector end = span.Point(i) - origin;
+			if (i == legs)
+			{
+				to = LAST;
+				end = path.Nodes[GRAY_LeadPath.LINKS];
+			}
+			for (int j = from + 1; j <= to; j++)
+				m_aPoints[j] = vector.Lerp(m_aPoints[from], end, (j - from) * 1.0 / (to - from));
+			from = to;
+		}
+		GRAY_LeadFlex.End(m_aPoints, LAST, false, path.SocketAxis, path.FlexLength());
+		GRAY_LeadFlex.End(m_aPoints, LAST, true, path.EndAxis, path.FlexLength());
+		path.DrawnSag = span.At(0.5) - origin - (path.Nodes[0] + path.Nodes[GRAY_LeadPath.LINKS]) * 0.5;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -9,6 +9,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	// uses the same 106 animated joints as the shorter field cord.
 	protected static const int BAYS = 46;
 	bool Extended;
+	bool Seated;
 	protected static const int TAIL = 6;
 	protected static const int END = BAYS + TAIL * 2;
 	protected static const int LIMIT = 232;
@@ -26,6 +27,12 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	protected float m_fRadius;
 	protected float m_fTail;
 	protected float m_fPitch;
+	protected vector m_aDrawn[FREE + 1];
+	protected float m_aDrawnArc[FREE + 1];
+	protected int m_iDrawn;
+	protected vector m_vDrawnEnd;
+	protected vector m_vDrawnPlug;
+	protected float m_fDrawnFlex;
 
 	//------------------------------------------------------------------------------------------------
 	override bool Bind(IEntity model)
@@ -39,6 +46,8 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		if (!super.Bind(GetGame().SpawnEntity(GenericEntity, model.GetWorld())))
 			return false;
 		model.AddChild(m_Visual, -1, EAddChildFlags.AUTO_TRANSFORM);
+		if (Seated)
+			m_Visual.SetFlags(EntityFlags.SET_RENDERED);
 		m_Visual.SetObject(res.GetResource().ToMeshObject(), "");
 		Animation anim = m_Visual.GetAnimation();
 		if (!anim)
@@ -59,6 +68,12 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 			}
 		}
 		return m_aBind[END] > 0.01;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool InView(IEntity frame)
+	{
+		return InSight(frame, m_aLine, m_iLast);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -124,7 +139,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		if (!wrapped)
 			sag = path.Sag;
 		int last = span.Contacts() + 1;
-		vector a = vector.Zero;
+		vector a = m_aLine[m_iLast];
 		for (int j = 1; j <= last; j++)
 		{
 			vector b = span.Point(j) - origin;
@@ -151,7 +166,6 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	}
 
 	//------------------------------------------------------------------------------------------------
-
 	override protected void Prepare(GRAY_LeadPath path)
 	{
 		m_iLast = 0;
@@ -164,7 +178,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 			Add(path.Ledge.Upper);
 			Add(path.Ledge.Lower);
 		}
-		else if (m_bSupported)
+		if (m_bSupported)
 			Supported(path, wrap != null);
 		if (wrap)
 		{
@@ -203,8 +217,6 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	// bend. The offset tends to zero as a guide passes the contact.
 	protected void GuideClearance(float lead, float spacing)
 	{
-		for (int i = TAIL; i <= END - TAIL; i++)
-			m_aClearance[i] = vector.Zero;
 		if (spacing < 0.004)
 			return;
 		for (int j = 1; j < m_iLast; j++)
@@ -257,10 +269,46 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A moving sleeve may change which side of a segment is safe without
+	// actually changing the curve. Compare the cleared line against the
+	// last published mesh, so a slow drift cannot build up unseen.
+	protected bool Reuse(GRAY_LeadPath path)
+	{
+		if (!m_bSupported || m_iLast > FREE)
+		{
+			m_iDrawn = 0;
+			return false;
+		}
+		float flex = path.FlexLength();
+		if (m_iLast == m_iDrawn && Math.AbsFloat(flex - m_fDrawnFlex) < 0.00025
+			&& vector.DistanceSq(path.SocketAxis, m_vDrawnPlug) < 0.0001 && vector.DistanceSq(path.EndAxis, m_vDrawnEnd) < 0.0001)
+		{
+			int i;
+			for (i = 1; i <= m_iLast; i++)
+			{
+				if (vector.DistanceSq(m_aLine[i], m_aDrawn[i]) >= 0.00000009 || Math.AbsFloat(m_aArc[i] - m_aDrawnArc[i]) >= 0.0003)
+					break;
+			}
+			if (i > m_iLast)
+				return true;
+		}
+		m_iDrawn = m_iLast;
+		m_vDrawnPlug = path.SocketAxis;
+		m_vDrawnEnd = path.EndAxis;
+		m_fDrawnFlex = flex;
+		for (int j = 1; j <= m_iLast; j++)
+		{
+			m_aDrawn[j] = m_aLine[j];
+			m_aDrawnArc[j] = m_aArc[j];
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void Draw(GRAY_LeadPath path)
 	{
 		Prepare(path);
-		if (m_iLast < 1)
+		if (m_iLast < 1 || (Seated && Reuse(path)))
 			return;
 		float length = m_aArc[m_iLast];
 		float turns = BAYS;
@@ -319,6 +367,11 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		vector previous, up;
 		vector mat[4];
 		int k = 1;
+		float inverse = 1 / scale;
+		inner *= inverse;
+		innerDepth *= inverse;
+		outer *= inverse;
+		outerDepth *= inverse;
 		float fromBoot = Math.Min(lead, path.FlexLength());
 		float fromHand = Math.Min(m_fTail, path.FlexLength());
 		for (int i = 0; i <= END; i++)
@@ -333,7 +386,10 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 			float f = (s - m_aArc[k - 1]) / (m_aArc[k] - m_aArc[k - 1]);
 			vector p = vector.Lerp(m_aLine[k - 1], m_aLine[k], f);
 			if (m_bSupported && m_aClearance[i] != vector.Zero)
+			{
 				p += path.Span.GuideOffset(path.Contacts.Origin + p, m_aClearance[i]);
+				m_aClearance[i] = vector.Zero;
+			}
 			vector axis = vector.Lerp(m_aDir[k - 1], m_aDir[k], f).Normalized();
 			if (i == 0 && path.SocketAxis != vector.Zero)
 				axis = path.SocketAxis;
@@ -345,28 +401,44 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 				FlexTip(path, path.End, path.EndAxis, fromHand, p, axis);
 			// Rotate the ring through the shortest turn from the last
 			// tangent. A projection alone can flip near a right angle.
-			float align = 1 + vector.Dot(previous, axis);
-			if (i && align > 0.001)
-				right -= (previous + axis) * (vector.Dot(right, axis) / align);
-			Frame(axis, right, up);
+			// Parallel transport preserves length. Rebuild the frame every
+			// eight rings and at sharp folds to bound floating-point drift.
+			if (i == 0)
+			{
+				Frame(axis, right, up);
+				axis = axis.InvMultiply3(basis);
+				right = right.InvMultiply3(basis);
+				up = up.InvMultiply3(basis);
+			}
+			else
+			{
+				axis = axis.InvMultiply3(basis);
+				float align = 1 + vector.Dot(previous, axis);
+				if (align > 0.001)
+					right -= (previous + axis) * (vector.Dot(right, axis) / align);
+				if ((i & 7) == 0 || align < 0.1)
+					Frame(axis, right, up);
+				else
+					up = axis * right;
+			}
 			previous = axis;
-			vector x = right.InvMultiply3(basis) / scale;
-			vector y = up.InvMultiply3(basis) / scale;
-			vector z = axis.InvMultiply3(basis) / scale;
-			mat[3] = (p - origin).InvMultiply3(basis) / scale - Vector(0, 0, m_aBind[i]);
+			mat[3] = (p - origin).InvMultiply3(basis) * inverse - Vector(0, 0, m_aBind[i]);
 			if (i >= TAIL && i <= END - TAIL)
 			{
-				mat[0] = x * inner;
-				mat[1] = y * inner;
-				mat[2] = z * innerDepth;
+				mat[0] = right * inner;
+				mat[1] = up * inner;
+				mat[2] = axis * innerDepth;
 				anim.SetBoneMatrix(m_Visual, m_aWallId[i], mat);
-				x *= outer;
-				y *= outer;
-				z *= outerDepth;
+				mat[0] = right * outer;
+				mat[1] = up * outer;
+				mat[2] = axis * outerDepth;
 			}
-			mat[0] = x;
-			mat[1] = y;
-			mat[2] = z;
+			else
+			{
+				mat[0] = right * inverse;
+				mat[1] = up * inverse;
+				mat[2] = axis * inverse;
+			}
 			anim.SetBoneMatrix(m_Visual, m_aArcId[i], mat);
 		}
 		m_Visual.Update();
