@@ -31,8 +31,16 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 	{
 		if (!body)
 			return false;
-		CharacterControllerComponent controller = CharacterControllerComponent.Cast(body.FindComponent(CharacterControllerComponent));
-		if (!controller || controller.IsGadgetInHands())
+		return CanCarry(CharacterControllerComponent.Cast(body.FindComponent(CharacterControllerComponent)), true);
+	}
+
+	// Pickup may start with a raised weapon. The left arm takes the phone
+	// only after the weapon has lowered and no other item needs that hand.
+	static bool CanCarry(CharacterControllerComponent controller, bool lowering = false)
+	{
+		if (!controller || controller.IsGadgetInHands() || controller.IsReloading())
+			return false;
+		if (!lowering && (controller.IsWeaponRaised() || controller.IsWeaponADS()))
 			return false;
 		IEntity held = controller.GetCurrentItemInHands();
 		if (!held)
@@ -53,8 +61,10 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 		if (!CanTake(body))
 			return;
 		CharacterControllerComponent controller = CharacterControllerComponent.Cast(body.FindComponent(CharacterControllerComponent));
-		if (controller.GetCurrentItemInHands())
-			controller.TryEquipRightHandItem(null, EEquipItemType.EEquipTypeUnarmedDeliberate);
+		if (!controller.GetCurrentItemInHands())
+			return;
+		controller.SetWeaponADS(false);
+		controller.SetWeaponRaised(false);
 	}
 
 	//------------------------------------------------------------------------------------------------

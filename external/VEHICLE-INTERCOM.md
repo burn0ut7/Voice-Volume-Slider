@@ -5,7 +5,7 @@
 1. Enter a driver, pilot, gunner or designated crew seat. The station connects your current headset once. If you have no headset it supplies a temporary crew lead. An intercom takes precedence over a direct rack patch.
 2. A passenger starts unplugged. Look at the installed station and click its audio jack to join. Click the plug to disconnect. A manual disconnect sticks until you connect again or take a new seat. A saved personal kit becomes available again when you leave the station.
 3. Hold **T** for local speech. By default the intercom carries it to connected crew as well. Hold **Caps Lock** for the selected transmit line. Use **G** for the existing radio wheel. In FFCS **PTT** mode, T stays local and Caps Lock keys the WORK selection. Grabbing a handset, connecting a lead or turning a control never starts your microphone. These are the default bindings.
-4. Look at the handset or the face of your station. On a Humvee, aim at the rack handset through an open doorway. Use **F** to grab or return the handset. Check the brief connection message on pickup. A held handset has its own push-to-talk switch and does not require a headset.
+4. Look at the handset or the face of your station. On a Humvee, aim at the rack handset through an open doorway. Use **F** to grab or return the handset. The receiver goes in your left hand and your weapon stays equipped at low ready. Raising the weapon, reloading or taking another gadget returns the receiver. Check the brief connection message on pickup. A held handset has its own push-to-talk switch and does not require a headset.
 
 ## Inspect from a seat or lean in
 

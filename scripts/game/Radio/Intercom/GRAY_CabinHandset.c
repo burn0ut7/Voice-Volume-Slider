@@ -159,18 +159,14 @@ modded class SCR_PlayerController
 	protected float m_fGRAYHandFreeBy;
 
 	//------------------------------------------------------------------------------------------------
-	//! The owner needs time to holster a weapon. Drawing another item later
-	//! releases the receiver so that it cannot keep a silent grip on the line.
+	//! Allow time for the owner's lowered stance to reach the server.
 	protected bool GRAY_PhoneHandFree(ChimeraCharacter wearer)
 	{
-		if (m_fGRAYHandFreeBy)
-		{
-			if (wearer.GetWorld().GetWorldTime() < m_fGRAYHandFreeBy)
-				return true;
-			m_fGRAYHandFreeBy = 0;
-		}
 		CharacterControllerComponent hands = wearer.GetCharacterController();
-		return !hands.GetCurrentItemInHands() && !hands.IsGadgetInHands();
+		bool lowering = m_fGRAYHandFreeBy > wearer.GetWorld().GetWorldTime();
+		if (!hands.IsWeaponRaised() && !hands.IsWeaponADS())
+			m_fGRAYHandFreeBy = 0;
+		return GRAY_HandsetRack.CanCarry(hands, lowering);
 	}
 
 	//------------------------------------------------------------------------------------------------

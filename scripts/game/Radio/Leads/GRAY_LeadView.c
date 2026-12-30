@@ -588,11 +588,9 @@ class GRAY_LeadView : GenericEntity
 			return false;
 		if (m_iService == GRAY_ELead.RACK && m_OtherRack && m_OtherRack.Raised())
 			return false;
-		// The engine may still be slinging a rifle. Wait for the hand
-		// before lifting the phone or applying an additive arm pose.
 		if (!m_Controller)
 			m_Controller = CharacterControllerComponent.Cast(m_Body.FindComponent(CharacterControllerComponent));
-		return m_Controller && !m_Controller.GetCurrentItemInHands() && !m_Controller.IsGadgetInHands() && m_Body.GetAnimation() != null;
+		return GRAY_HandsetRack.CanCarry(m_Controller) && m_Body.GetAnimation() != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -659,12 +657,8 @@ class GRAY_LeadView : GenericEntity
 			}
 			if (m_fGrip <= 0 && !loose && !m_Carry && m_Path.CableSpan && m_Seat)
 				m_Carry = new GRAY_LeadSpan(m_Body);
-			float duration = 0.334;
-			if (m_fReach > 2.5)
-				duration = 0.49;
-			if (m_fPass >= 1)
-				duration = m_Arm.GripDuration(duration);
-			m_fGrip = Math.Min(1, m_fGrip + dt / duration);
+			// Match the wrist timing regardless of the cord length.
+			m_fGrip = Math.Min(1, m_fGrip + dt / m_Arm.GripDuration());
 		}
 		else
 		{

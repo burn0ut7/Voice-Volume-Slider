@@ -17,6 +17,7 @@ class GRAY_LeadGrip : GRAY_RadioPose
 	void GRAY_LeadGrip(IEntity body)
 	{
 		m_Prop = m_Hand.Bone;
+		m_fRaiseDuration = 0.22;
 		// Keep the grip rigid. Derive the required wrist from an earpiece
 		// position and the handset orientation in the character's head frame.
 		Math3D.AnglesToMatrix("-174.378 30.0385 76.9131", m_aMount);
@@ -65,16 +66,13 @@ class GRAY_LeadGrip : GRAY_RadioPose
 		Math3D.MatrixInvMultiply4(m_aMount, identity, inverse);
 		Math3D.MatrixMultiply4(phone, inverse, m_aPickup);
 		m_bReaching = true;
-		m_fRaiseDuration = 0.44;
 		m_fLift = 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float GripDuration(float duration)
+	float GripDuration()
 	{
-		if (m_bReaching)
-			return m_fRaiseDuration;
-		return duration;
+		return m_fRaiseDuration;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -199,7 +197,7 @@ class GRAY_LeadGrip : GRAY_RadioPose
 	void Pose(float dt)
 	{
 		if (m_fBlend >= 1 && m_fLift < 1)
-			m_fLift = Math.Min(1, m_fLift + dt / 0.54);
+			m_fLift = Math.Min(1, m_fLift + dt / 0.20);
 		Update(dt, true, vector.Zero, null);
 		if (m_bReaching)
 			Curl(Math.Clamp((m_fBlend - 0.68) / 0.32, 0, 1));

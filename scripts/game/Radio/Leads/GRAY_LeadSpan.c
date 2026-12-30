@@ -45,6 +45,10 @@ class GRAY_LeadPanel
 	//------------------------------------------------------------------------------------------------
 	float Intersect(vector a, vector b, float radius, float limit, out vector normal)
 	{
+		// A guide can finish its correction before the last panel.
+		// Skip zero-length segments before the native distance test.
+		if (vector.DistanceSq(a, b) < 0.0000000001)
+			return limit;
 		// Most panels on a vehicle are on the other side of the cab.
 		// Inflate the enclosing sphere by the box margin on all axes.
 		float reach = Bound + 1.733 * radius;

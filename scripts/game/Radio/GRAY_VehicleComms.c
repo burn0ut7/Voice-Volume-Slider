@@ -1124,7 +1124,7 @@ modded class SCR_PlayerController
 			return;
 		}
 
-		// Only a successful exterior pickup puts a long gun away.
+		// Lower the weapon only after a successful exterior pickup.
 		bool connected = (rack && m_GRAYExternalRack == point && m_GRAYRack) || (!rack && m_GRAYExternalIC == point && m_GRAYHeadset);
 		if (taking && !connected)
 		{
@@ -1136,7 +1136,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Stow a long gun only after a successful pickup. Leave held tools alone.
+	//! Keep the weapon equipped while freeing the support hand.
 	protected void GRAY_FreePhoneHand(IEntity body)
 	{
 		if (this == GetGame().GetPlayerController())
@@ -1146,8 +1146,8 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// The owner drives equipment changes. A delayed pickup must never put
-	// away the weapon of a newly spawned or newly controlled character.
+	// The owner drives equipment changes. A delayed pickup must never
+	// lower the weapon of a newly spawned or newly controlled character.
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
 	protected void RpcDo_GRAYTakeHandset(RplId wearer)
 	{
