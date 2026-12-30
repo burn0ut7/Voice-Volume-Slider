@@ -49,7 +49,7 @@ class GRAY_RadioPanel
 	{
 		m_Choices = menu;
 		m_bSnapped = false;
-		menu.Place(m_Cursor, m_fWidth, m_fHeight, m_fScale);
+		menu.Place(m_Cursor, m_fWidth, m_fHeight, m_fScale, TextWidget.Cast(m_Root.FindAnyWidget("ChoiceMeasure")));
 	}
 	protected bool m_bPrivatePointer;
 

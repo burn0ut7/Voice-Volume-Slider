@@ -3,6 +3,19 @@ FrameWidgetClass {
  "Ignore Cursor" 1
  "Z Order" 10
  {
+  TextWidgetClass "{75AE13215A4C0231}" {
+   Name "ChoiceMeasure"
+   Slot FrameWidgetSlot "{75AE13215A4C0232}" {
+    SizeX 1600
+    OffsetRight -1600
+    SizeY 100
+    OffsetBottom -100
+   }
+   "Ignore Cursor" 1
+   Opacity 0
+   Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+   "Font Size" 64
+  }
   CanvasWidgetClass "{AC148100FDFE0041}" {
    Name "Focus"
    Slot FrameWidgetSlot "{AC148100FDFE0042}" {

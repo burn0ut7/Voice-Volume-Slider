@@ -6,6 +6,7 @@ class GRAY_PanelChoices
 	protected vector m_Start;
 	protected float m_Row;
 	protected float m_Width;
+	protected float m_Pitch;
 	protected int m_Hover = -1;
 
 	void Add(string label)
@@ -18,12 +19,43 @@ class GRAY_PanelChoices
 		return m_Labels.Count();
 	}
 
-	void Place(vector dot, float width, float height, float scale)
+	void Place(vector dot, float width, float height, float scale, TextWidget measure)
 	{
-		m_Row = 34 * scale;
-		m_Width = 204 * scale;
-		m_Start = Vector(Math.Clamp(dot[0] - m_Row * 0.38, 0, width - m_Width),
-			Math.Clamp(dot[1] - m_Row * 0.5, 0, height - m_Row * Count()), 0);
+		m_Row = Math.Round(34 * scale);
+		m_Pitch = m_Row + Math.Max(2, Math.Round(3 * scale));
+		// Measure once at a known size. The dot sits in the left margin.
+		float longest;
+		if (measure)
+		{
+			measure.SetOpacity(0);
+			measure.SetExactFontSize(64);
+			foreach (string label : m_Labels)
+			{
+				float w, h;
+				measure.SetText(label);
+				measure.Update();
+				measure.GetTextSize(w, h);
+				longest = Math.Max(longest, GetGame().GetWorkspace().DPIUnscale(w));
+			}
+		}
+		if (!longest)
+			longest = 400;
+		m_Width = Math.Ceil(longest * m_Row * 0.55 / 64 + m_Row * 0.84);
+		float total = m_Pitch * (Count() - 1) + m_Row;
+		m_Start = Vector(Math.Clamp(dot[0] - m_Row * 0.27, 0, width - m_Width),
+			Math.Clamp(dot[1] - m_Row * 0.5, 0, height - total), 0);
+		Hover(dot);
+	}
+
+	protected void Hover(vector dot)
+	{
+		vector delta = dot - m_Start;
+		m_Hover = -1;
+		if (delta[0] < 0 || delta[0] >= m_Width || delta[1] < 0)
+			return;
+		int row = Math.Floor(delta[1] / m_Pitch);
+		if (row < Count() && delta[1] - row * m_Pitch < m_Row)
+			m_Hover = row;
 	}
 
 	bool Valid() { return true; }
@@ -31,10 +63,7 @@ class GRAY_PanelChoices
 
 	bool Update(vector dot, int pressed)
 	{
-		vector delta = dot - m_Start;
-		m_Hover = -1;
-		if (delta[0] >= 0 && delta[0] < m_Width && delta[1] >= 0 && delta[1] < m_Row * Count())
-			m_Hover = Math.Floor(delta[1] / m_Row);
+		Hover(dot);
 		if (!Valid() || (pressed & 2))
 			return false;
 		if (!(pressed & 1))
@@ -53,7 +82,7 @@ class GRAY_PanelChoices
 			row.m_iColor = 0xF2000000;
 			row.m_Vertices = {x,y,x+m_Width,y,x+m_Width,y+m_Row,x,y+m_Row};
 			TextDrawCommand caption = new TextDrawCommand();
-			caption.m_Position = Vector(x + m_Row * 0.82, y + m_Row * 0.18, 0);
+			caption.m_Position = Vector(x + m_Row * 0.56, y + m_Row * 0.18, 0);
 			caption.m_fSize = m_Row * 0.55;
 			caption.m_iColor = 0xFFFFFFFF;
 			caption.m_sText = label;
@@ -64,7 +93,7 @@ class GRAY_PanelChoices
 			}
 			commands.Insert(row);
 			commands.Insert(caption);
-			y += m_Row;
+			y += m_Pitch;
 		}
 	}
 }
