@@ -9,6 +9,12 @@ Vehicle {
    ExteriorPhone "gray_audio_Passenger_l03"
    IntercomSet 1
    CrewBox 1
+   CrewControlSeats {
+    "PilotCompartment"
+    "TurretCompartment"
+    "Commander"
+    "Passenger_l03"
+   }
    HandsetSeat "Passenger_l03"
    HandsetPort 0
    CrewPromptDrop 0.08
@@ -128,62 +134,12 @@ Vehicle {
      }
      VisibilityRange 5
     }
-    GRAY_CrewLeanAction "{CE34AF13264D0007}" {
-     "Sort Priority" 30
-     ParentContextList {
-      "gray_audio_Passenger_l01"
-     }
-     UIInfo SCR_ActionUIInfo "{CE34AF13264D0008}" {
-      Name "Lean in to intercom"
-     }
-     VisibilityRange 5
-    }
-    GRAY_CrewLeanAction "{CE34AF13264D0009}" {
-     "Sort Priority" 30
-     ParentContextList {
-      "gray_audio_Passenger_r01"
-     }
-     UIInfo SCR_ActionUIInfo "{CE34AF13264D000A}" {
-      Name "Lean in to intercom"
-     }
-     VisibilityRange 5
-    }
-    GRAY_CrewLeanAction "{CE34AF13264D000B}" {
-     "Sort Priority" 30
-     ParentContextList {
-      "gray_audio_Passenger_r02"
-     }
-     UIInfo SCR_ActionUIInfo "{CE34AF13264D000C}" {
-      Name "Lean in to intercom"
-     }
-     VisibilityRange 5
-    }
     GRAY_CrewLeanAction "{CE34AF13264D000D}" {
      "Sort Priority" 30
      ParentContextList {
       "gray_audio_Passenger_l03"
      }
      UIInfo SCR_ActionUIInfo "{CE34AF13264D000E}" {
-      Name "Lean in to intercom"
-     }
-     VisibilityRange 5
-    }
-    GRAY_CrewLeanAction "{CE34AF13264D000F}" {
-     "Sort Priority" 30
-     ParentContextList {
-      "gray_audio_Passenger_r03"
-     }
-     UIInfo SCR_ActionUIInfo "{CE34AF13264D0010}" {
-      Name "Lean in to intercom"
-     }
-     VisibilityRange 5
-    }
-    GRAY_CrewLeanAction "{CE34AF13264D0011}" {
-     "Sort Priority" 30
-     ParentContextList {
-      "gray_audio_passenger_l02"
-     }
-     UIInfo SCR_ActionUIInfo "{CE34AF13264D0012}" {
       Name "Lean in to intercom"
      }
      VisibilityRange 5
