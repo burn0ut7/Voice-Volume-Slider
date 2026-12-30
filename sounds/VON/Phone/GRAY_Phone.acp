@@ -1,0 +1,3652 @@
+AudioClass {
+ sounds {
+  SoundClass "139273" {
+   id 139273
+   name "V60_KEY_1"
+   version 5
+   tl 256 0
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "87058:65" {
+       id 87058
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "140297" {
+   id 140297
+   name "V60_KEY_2"
+   version 5
+   tl 256 232
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "88082:65" {
+       id 88082
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "141321" {
+   id 141321
+   name "V60_KEY_3"
+   version 5
+   tl 256 464
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "89106:65" {
+       id 89106
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "142345" {
+   id 142345
+   name "V60_KEY_4"
+   version 5
+   tl 256 696
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "90130:65" {
+       id 90130
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "143369" {
+   id 143369
+   name "V60_KEY_5"
+   version 5
+   tl 256 928
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "91154:65" {
+       id 91154
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "144393" {
+   id 144393
+   name "V60_KEY_6"
+   version 5
+   tl 256 1160
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "92178:65" {
+       id 92178
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "145417" {
+   id 145417
+   name "V60_KEY_7"
+   version 5
+   tl 256 1392
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "93202:65" {
+       id 93202
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "146441" {
+   id 146441
+   name "V60_KEY_8"
+   version 5
+   tl 256 1624
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "94226:65" {
+       id 94226
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "147465" {
+   id 147465
+   name "V60_KEY_9"
+   version 5
+   tl 256 1856
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "95250:65" {
+       id 95250
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "148489" {
+   id 148489
+   name "V60_KEY_STAR"
+   version 5
+   tl 256 2088
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "96274:65" {
+       id 96274
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "149513" {
+   id 149513
+   name "V60_KEY_0"
+   version 5
+   tl 256 2320
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "97298:65" {
+       id 97298
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "150537" {
+   id 150537
+   name "V60_KEY_HASH"
+   version 5
+   tl 256 2552
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "98322:65" {
+       id 98322
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "151561" {
+   id 151561
+   name "V60_CLICK"
+   version 5
+   tl 256 2784
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "99346:65" {
+       id 99346
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "152585" {
+   id 152585
+   name "V60_RINGBACK"
+   version 5
+   tl 256 3016
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "100370:65" {
+       id 100370
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "153609" {
+   id 153609
+   name "V60_RINGBACK_SPK"
+   version 5
+   tl 256 3248
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "101394:65" {
+       id 101394
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "154633" {
+   id 154633
+   name "V60_BUSY"
+   version 5
+   tl 256 3480
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "102418:65" {
+       id 102418
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "155657" {
+   id 155657
+   name "V60_BUSY_SPK"
+   version 5
+   tl 256 3712
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "103442:65" {
+       id 103442
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "156681" {
+   id 156681
+   name "V60_FAIL"
+   version 5
+   tl 256 3944
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "104466:65" {
+       id 104466
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "157705" {
+   id 157705
+   name "V60_FAIL_SPK"
+   version 5
+   tl 256 4176
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "105490:65" {
+       id 105490
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "158729" {
+   id 158729
+   name "V60_CONNECT"
+   version 5
+   tl 256 4408
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "106514:65" {
+       id 106514
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "159753" {
+   id 159753
+   name "V60_CONNECT_SPK"
+   version 5
+   tl 256 4640
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "107538:65" {
+       id 107538
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "160777" {
+   id 160777
+   name "V60_END"
+   version 5
+   tl 256 4872
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "108562:65" {
+       id 108562
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "161801" {
+   id 161801
+   name "V60_END_SPK"
+   version 5
+   tl 256 5104
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "109586:65" {
+       id 109586
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "162825" {
+   id 162825
+   name "V60_RING"
+   version 5
+   tl 256 5336
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "110610:65" {
+       id 110610
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "163849" {
+   id 163849
+   name "V60_RING_SOFT"
+   version 5
+   tl 256 5568
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "111634:65" {
+       id 111634
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "164873" {
+   id 164873
+   name "V60_RING_PREVIEW"
+   version 5
+   tl 256 5800
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "112658:65" {
+       id 112658
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "165897" {
+   id 165897
+   name "V60_DOUBLE"
+   version 5
+   tl 256 6032
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "113682:65" {
+       id 113682
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "166921" {
+   id 166921
+   name "V60_DOUBLE_SOFT"
+   version 5
+   tl 256 6264
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "114706:65" {
+       id 114706
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "167945" {
+   id 167945
+   name "V60_DOUBLE_PREVIEW"
+   version 5
+   tl 256 6496
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "115730:65" {
+       id 115730
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "168969" {
+   id 168969
+   name "V60_PULSE"
+   version 5
+   tl 256 6728
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "116754:65" {
+       id 116754
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "169993" {
+   id 169993
+   name "V60_PULSE_SOFT"
+   version 5
+   tl 256 6960
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "117778:65" {
+       id 117778
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "171017" {
+   id 171017
+   name "V60_PULSE_PREVIEW"
+   version 5
+   tl 256 7192
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "118802:65" {
+       id 118802
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "172041" {
+   id 172041
+   name "V60_SMS"
+   version 5
+   tl 256 7424
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "119826:65" {
+       id 119826
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "173065" {
+   id 173065
+   name "V60_SMS_SOFT"
+   version 5
+   tl 256 7656
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "120850:65" {
+       id 120850
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "174089" {
+   id 174089
+   name "V60_SMS_PREVIEW"
+   version 5
+   tl 256 7888
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "121874:65" {
+       id 121874
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "175113" {
+   id 175113
+   name "V60_BUZZ"
+   version 5
+   tl 256 8120
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "122898:65" {
+       id 122898
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "176137" {
+   id 176137
+   name "V60_CHIRP"
+   version 5
+   tl 256 8352
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "123922:65" {
+       id 123922
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "177161" {
+   id 177161
+   name "V60_CHIRP_SOFT"
+   version 5
+   tl 256 8584
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "124946:65" {
+       id 124946
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "178185" {
+   id 178185
+   name "V60_CHIRP_PREVIEW"
+   version 5
+   tl 256 8816
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "125970:65" {
+       id 125970
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "179209" {
+   id 179209
+   name "V60_PAGER"
+   version 5
+   tl 256 9048
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "126994:65" {
+       id 126994
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "180233" {
+   id 180233
+   name "V60_PAGER_SOFT"
+   version 5
+   tl 256 9280
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "128018:65" {
+       id 128018
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "181257" {
+   id 181257
+   name "V60_PAGER_PREVIEW"
+   version 5
+   tl 256 9512
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "129042:65" {
+       id 129042
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "182281" {
+   id 182281
+   name "V60_TRILL"
+   version 5
+   tl 256 9744
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "130066:65" {
+       id 130066
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "183305" {
+   id 183305
+   name "V60_TRILL_SOFT"
+   version 5
+   tl 256 9976
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "131090:65" {
+       id 131090
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "184329" {
+   id 184329
+   name "V60_TRILL_PREVIEW"
+   version 5
+   tl 256 10208
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "132114:65" {
+       id 132114
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "185353" {
+   id 185353
+   name "V60_ALARM"
+   version 5
+   tl 256 10440
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "133138:65" {
+       id 133138
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "186377" {
+   id 186377
+   name "V60_ALARM_SOFT"
+   version 5
+   tl 256 10672
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "134162:65" {
+       id 134162
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "187401" {
+   id 187401
+   name "V60_ALARM_PREVIEW"
+   version 5
+   tl 256 10904
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "135186:65" {
+       id 135186
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+  SoundClass "188425" {
+   id 188425
+   name "V60_BUZZ_NEAR"
+   version 5
+   tl 256 11136
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "136210:65" {
+       id 136210
+       port 65
+      }
+     }
+    }
+   }
+   outState 13323
+   outStatePort 77831
+  }
+ }
+ mixers {
+  MixerClass "13323" {
+   id 13323
+   name "OutputState"
+   version 4
+   tl 768 -768
+   res "{B764D803219C775E}Sounds/FinalMix.afm"
+   ins {
+    ConnectionsClass "con:77831" {
+     id 77831
+     links {
+      ConnectionClass "139273:65" {
+       id 139273
+       port 65
+      }
+      ConnectionClass "140297:65" {
+       id 140297
+       port 65
+      }
+      ConnectionClass "141321:65" {
+       id 141321
+       port 65
+      }
+      ConnectionClass "142345:65" {
+       id 142345
+       port 65
+      }
+      ConnectionClass "143369:65" {
+       id 143369
+       port 65
+      }
+      ConnectionClass "144393:65" {
+       id 144393
+       port 65
+      }
+      ConnectionClass "145417:65" {
+       id 145417
+       port 65
+      }
+      ConnectionClass "146441:65" {
+       id 146441
+       port 65
+      }
+      ConnectionClass "147465:65" {
+       id 147465
+       port 65
+      }
+      ConnectionClass "148489:65" {
+       id 148489
+       port 65
+      }
+      ConnectionClass "149513:65" {
+       id 149513
+       port 65
+      }
+      ConnectionClass "150537:65" {
+       id 150537
+       port 65
+      }
+      ConnectionClass "151561:65" {
+       id 151561
+       port 65
+      }
+      ConnectionClass "152585:65" {
+       id 152585
+       port 65
+      }
+      ConnectionClass "153609:65" {
+       id 153609
+       port 65
+      }
+      ConnectionClass "154633:65" {
+       id 154633
+       port 65
+      }
+      ConnectionClass "155657:65" {
+       id 155657
+       port 65
+      }
+      ConnectionClass "156681:65" {
+       id 156681
+       port 65
+      }
+      ConnectionClass "157705:65" {
+       id 157705
+       port 65
+      }
+      ConnectionClass "158729:65" {
+       id 158729
+       port 65
+      }
+      ConnectionClass "159753:65" {
+       id 159753
+       port 65
+      }
+      ConnectionClass "160777:65" {
+       id 160777
+       port 65
+      }
+      ConnectionClass "161801:65" {
+       id 161801
+       port 65
+      }
+      ConnectionClass "162825:65" {
+       id 162825
+       port 65
+      }
+      ConnectionClass "163849:65" {
+       id 163849
+       port 65
+      }
+      ConnectionClass "164873:65" {
+       id 164873
+       port 65
+      }
+      ConnectionClass "165897:65" {
+       id 165897
+       port 65
+      }
+      ConnectionClass "166921:65" {
+       id 166921
+       port 65
+      }
+      ConnectionClass "167945:65" {
+       id 167945
+       port 65
+      }
+      ConnectionClass "168969:65" {
+       id 168969
+       port 65
+      }
+      ConnectionClass "169993:65" {
+       id 169993
+       port 65
+      }
+      ConnectionClass "171017:65" {
+       id 171017
+       port 65
+      }
+      ConnectionClass "172041:65" {
+       id 172041
+       port 65
+      }
+      ConnectionClass "173065:65" {
+       id 173065
+       port 65
+      }
+      ConnectionClass "174089:65" {
+       id 174089
+       port 65
+      }
+      ConnectionClass "175113:65" {
+       id 175113
+       port 65
+      }
+      ConnectionClass "176137:65" {
+       id 176137
+       port 65
+      }
+      ConnectionClass "177161:65" {
+       id 177161
+       port 65
+      }
+      ConnectionClass "178185:65" {
+       id 178185
+       port 65
+      }
+      ConnectionClass "179209:65" {
+       id 179209
+       port 65
+      }
+      ConnectionClass "180233:65" {
+       id 180233
+       port 65
+      }
+      ConnectionClass "181257:65" {
+       id 181257
+       port 65
+      }
+      ConnectionClass "182281:65" {
+       id 182281
+       port 65
+      }
+      ConnectionClass "183305:65" {
+       id 183305
+       port 65
+      }
+      ConnectionClass "184329:65" {
+       id 184329
+       port 65
+      }
+      ConnectionClass "185353:65" {
+       id 185353
+       port 65
+      }
+      ConnectionClass "186377:65" {
+       id 186377
+       port 65
+      }
+      ConnectionClass "187401:65" {
+       id 187401
+       port 65
+      }
+      ConnectionClass "188425:65" {
+       id 188425
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    4096 0
+   }
+   path "{B764D803219C775E}Sounds/FinalMix.afm"
+   inputs {
+    "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb_OBSOLETE" "VON_Reverb_Small" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large" "WPN_TravelingProjectile" "Dialog_Delay_Exterior" "SFX_Reverb_InCabin" "VON_Reverb_Medium" "VON_Reverb_Large"
+   }
+  }
+ }
+ shaders {
+  ShaderClass "87058" {
+   id 87058
+   name "KEY_1"
+   version 5
+   tl 0 0
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "40964:65" {
+       id 40964
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "88082" {
+   id 88082
+   name "KEY_2"
+   version 5
+   tl 0 232
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "41988:65" {
+       id 41988
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "89106" {
+   id 89106
+   name "KEY_3"
+   version 5
+   tl 0 464
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "43012:65" {
+       id 43012
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "90130" {
+   id 90130
+   name "KEY_4"
+   version 5
+   tl 0 696
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "44036:65" {
+       id 44036
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "91154" {
+   id 91154
+   name "KEY_5"
+   version 5
+   tl 0 928
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "45060:65" {
+       id 45060
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "92178" {
+   id 92178
+   name "KEY_6"
+   version 5
+   tl 0 1160
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "46084:65" {
+       id 46084
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "93202" {
+   id 93202
+   name "KEY_7"
+   version 5
+   tl 0 1392
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "47108:65" {
+       id 47108
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "94226" {
+   id 94226
+   name "KEY_8"
+   version 5
+   tl 0 1624
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "48132:65" {
+       id 48132
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "95250" {
+   id 95250
+   name "KEY_9"
+   version 5
+   tl 0 1856
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "49156:65" {
+       id 49156
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "96274" {
+   id 96274
+   name "KEY_STAR"
+   version 5
+   tl 0 2088
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "50180:65" {
+       id 50180
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "97298" {
+   id 97298
+   name "KEY_0"
+   version 5
+   tl 0 2320
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "51204:65" {
+       id 51204
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "98322" {
+   id 98322
+   name "KEY_HASH"
+   version 5
+   tl 0 2552
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "52228:65" {
+       id 52228
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "99346" {
+   id 99346
+   name "CLICK"
+   version 5
+   tl 0 2784
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "53252:65" {
+       id 53252
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "100370" {
+   id 100370
+   name "RINGBACK"
+   version 5
+   tl 0 3016
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "54276:65" {
+       id 54276
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "101394" {
+   id 101394
+   name "RINGBACK_SPK"
+   version 5
+   tl 0 3248
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "22547:65" {
+       id 22547
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "55300:65" {
+       id 55300
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "102418" {
+   id 102418
+   name "BUSY"
+   version 5
+   tl 0 3480
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "56324:65" {
+       id 56324
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "103442" {
+   id 103442
+   name "BUSY_SPK"
+   version 5
+   tl 0 3712
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "22547:65" {
+       id 22547
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "57348:65" {
+       id 57348
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "104466" {
+   id 104466
+   name "FAIL"
+   version 5
+   tl 0 3944
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "58372:65" {
+       id 58372
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "105490" {
+   id 105490
+   name "FAIL_SPK"
+   version 5
+   tl 0 4176
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "22547:65" {
+       id 22547
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "59396:65" {
+       id 59396
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "106514" {
+   id 106514
+   name "CONNECT"
+   version 5
+   tl 0 4408
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "60420:65" {
+       id 60420
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "107538" {
+   id 107538
+   name "CONNECT_SPK"
+   version 5
+   tl 0 4640
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "22547:65" {
+       id 22547
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "61444:65" {
+       id 61444
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "108562" {
+   id 108562
+   name "END"
+   version 5
+   tl 0 4872
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "62468:65" {
+       id 62468
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "109586" {
+   id 109586
+   name "END_SPK"
+   version 5
+   tl 0 5104
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "22547:65" {
+       id 22547
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "63492:65" {
+       id 63492
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "110610" {
+   id 110610
+   name "RING"
+   version 5
+   tl 0 5336
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "19475:65" {
+       id 19475
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "64516:65" {
+       id 64516
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "111634" {
+   id 111634
+   name "RING_SOFT"
+   version 5
+   tl 0 5568
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "20499:65" {
+       id 20499
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "65540:65" {
+       id 65540
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "112658" {
+   id 112658
+   name "RING_PREVIEW"
+   version 5
+   tl 0 5800
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "66564:65" {
+       id 66564
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "113682" {
+   id 113682
+   name "DOUBLE"
+   version 5
+   tl 0 6032
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "19475:65" {
+       id 19475
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "67588:65" {
+       id 67588
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "114706" {
+   id 114706
+   name "DOUBLE_SOFT"
+   version 5
+   tl 0 6264
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "20499:65" {
+       id 20499
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "68612:65" {
+       id 68612
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "115730" {
+   id 115730
+   name "DOUBLE_PREVIEW"
+   version 5
+   tl 0 6496
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "69636:65" {
+       id 69636
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "116754" {
+   id 116754
+   name "PULSE"
+   version 5
+   tl 0 6728
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "19475:65" {
+       id 19475
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "70660:65" {
+       id 70660
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "117778" {
+   id 117778
+   name "PULSE_SOFT"
+   version 5
+   tl 0 6960
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "20499:65" {
+       id 20499
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "71684:65" {
+       id 71684
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "118802" {
+   id 118802
+   name "PULSE_PREVIEW"
+   version 5
+   tl 0 7192
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "72708:65" {
+       id 72708
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "119826" {
+   id 119826
+   name "SMS"
+   version 5
+   tl 0 7424
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "19475:65" {
+       id 19475
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "73732:65" {
+       id 73732
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "120850" {
+   id 120850
+   name "SMS_SOFT"
+   version 5
+   tl 0 7656
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "20499:65" {
+       id 20499
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "74756:65" {
+       id 74756
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "121874" {
+   id 121874
+   name "SMS_PREVIEW"
+   version 5
+   tl 0 7888
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "75780:65" {
+       id 75780
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "122898" {
+   id 122898
+   name "BUZZ"
+   version 5
+   tl 0 8120
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "76804:65" {
+       id 76804
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "123922" {
+   id 123922
+   name "CHIRP"
+   version 5
+   tl 0 8352
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "19475:65" {
+       id 19475
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "77828:65" {
+       id 77828
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "124946" {
+   id 124946
+   name "CHIRP_SOFT"
+   version 5
+   tl 0 8584
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "20499:65" {
+       id 20499
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "78852:65" {
+       id 78852
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "125970" {
+   id 125970
+   name "CHIRP_PREVIEW"
+   version 5
+   tl 0 8816
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "79876:65" {
+       id 79876
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "126994" {
+   id 126994
+   name "PAGER"
+   version 5
+   tl 0 9048
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "19475:65" {
+       id 19475
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "80900:65" {
+       id 80900
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "128018" {
+   id 128018
+   name "PAGER_SOFT"
+   version 5
+   tl 0 9280
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "20499:65" {
+       id 20499
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "81924:65" {
+       id 81924
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "129042" {
+   id 129042
+   name "PAGER_PREVIEW"
+   version 5
+   tl 0 9512
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "82948:65" {
+       id 82948
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "130066" {
+   id 130066
+   name "TRILL"
+   version 5
+   tl 0 9744
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "19475:65" {
+       id 19475
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "83972:65" {
+       id 83972
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "131090" {
+   id 131090
+   name "TRILL_SOFT"
+   version 5
+   tl 0 9976
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "20499:65" {
+       id 20499
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "84996:65" {
+       id 84996
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "132114" {
+   id 132114
+   name "TRILL_PREVIEW"
+   version 5
+   tl 0 10208
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "86020:65" {
+       id 86020
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "133138" {
+   id 133138
+   name "ALARM"
+   version 5
+   tl 0 10440
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "19475:65" {
+       id 19475
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "87044:65" {
+       id 87044
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "134162" {
+   id 134162
+   name "ALARM_SOFT"
+   version 5
+   tl 0 10672
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "20499:65" {
+       id 20499
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "88068:65" {
+       id 88068
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "135186" {
+   id 135186
+   name "ALARM_PREVIEW"
+   version 5
+   tl 0 10904
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "21523:65" {
+       id 21523
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "89092:65" {
+       id 89092
+       port 65
+      }
+     }
+    }
+   }
+  }
+  ShaderClass "136210" {
+   id 136210
+   name "BUZZ_NEAR"
+   version 5
+   tl 0 11136
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "38940:65" {
+       id 38940
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "23571:65" {
+       id 23571
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "90116:65" {
+       id 90116
+       port 65
+      }
+     }
+    }
+   }
+  }
+ }
+ spatialities {
+  SpatialityClass "38940" {
+   id 38940
+   name "Device"
+   version 5
+   tl -512 -624
+   spatialFactor 1
+  }
+ }
+ amplitudes {
+  AmplitudeClass "19475" {
+   id 19475
+   name "Loud"
+   version 5
+   tl -512 -404
+   curve "1/r"
+   innerRange 1.25
+   outerRange 22
+   slopeFactor 1
+  }
+  AmplitudeClass "20499" {
+   id 20499
+   name "Soft"
+   version 5
+   tl -512 -192
+   curve "1/r"
+   innerRange 0.8
+   outerRange 5
+   slopeFactor 1
+  }
+  AmplitudeClass "21523" {
+   id 21523
+   name "Keys and receiver"
+   version 5
+   tl -512 24
+   curve "1/r"
+   innerRange 0.35
+   outerRange 2.75
+   slopeFactor 1
+  }
+  AmplitudeClass "22547" {
+   id 22547
+   name "Speakerphone"
+   version 5
+   tl -512 236
+   curve "1/r"
+   innerRange 0.7
+   outerRange 8
+   slopeFactor 1
+  }
+  AmplitudeClass "23571" {
+   id 23571
+   name "Vibration"
+   version 5
+   tl -512 448
+   curve "1/r"
+   innerRange 0.45
+   outerRange 2
+   slopeFactor 1
+  }
+ }
+ banks_local {
+  BankLocalClass "40964" {
+   id 40964
+   name "KEY_1"
+   version 7
+   tl -512 0
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_1.wav" {
+     Filename "{C0D6F60A12B70101}sounds/VON/Phone/key_1.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "41988" {
+   id 41988
+   name "KEY_2"
+   version 7
+   tl -512 232
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_2.wav" {
+     Filename "{C0D6F60A12B70102}sounds/VON/Phone/key_2.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "43012" {
+   id 43012
+   name "KEY_3"
+   version 7
+   tl -512 464
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_3.wav" {
+     Filename "{C0D6F60A12B70103}sounds/VON/Phone/key_3.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "44036" {
+   id 44036
+   name "KEY_4"
+   version 7
+   tl -512 696
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_4.wav" {
+     Filename "{C0D6F60A12B70104}sounds/VON/Phone/key_4.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "45060" {
+   id 45060
+   name "KEY_5"
+   version 7
+   tl -512 928
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_5.wav" {
+     Filename "{C0D6F60A12B70105}sounds/VON/Phone/key_5.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "46084" {
+   id 46084
+   name "KEY_6"
+   version 7
+   tl -512 1160
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_6.wav" {
+     Filename "{C0D6F60A12B70106}sounds/VON/Phone/key_6.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "47108" {
+   id 47108
+   name "KEY_7"
+   version 7
+   tl -512 1392
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_7.wav" {
+     Filename "{C0D6F60A12B70107}sounds/VON/Phone/key_7.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "48132" {
+   id 48132
+   name "KEY_8"
+   version 7
+   tl -512 1624
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_8.wav" {
+     Filename "{C0D6F60A12B70108}sounds/VON/Phone/key_8.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "49156" {
+   id 49156
+   name "KEY_9"
+   version 7
+   tl -512 1856
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_9.wav" {
+     Filename "{C0D6F60A12B70109}sounds/VON/Phone/key_9.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "50180" {
+   id 50180
+   name "KEY_STAR"
+   version 7
+   tl -512 2088
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_star.wav" {
+     Filename "{C0D6F60A12B7010A}sounds/VON/Phone/key_star.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "51204" {
+   id 51204
+   name "KEY_0"
+   version 7
+   tl -512 2320
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_0.wav" {
+     Filename "{C0D6F60A12B7010B}sounds/VON/Phone/key_0.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "52228" {
+   id 52228
+   name "KEY_HASH"
+   version 7
+   tl -512 2552
+   Volume -5
+   Samples {
+    AudioBankSampleClass "key_hash.wav" {
+     Filename "{C0D6F60A12B7010C}sounds/VON/Phone/key_hash.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "53252" {
+   id 53252
+   name "CLICK"
+   version 7
+   tl -512 2784
+   Volume 0
+   Samples {
+    AudioBankSampleClass "click.wav" {
+     Filename "{C0D6F60A12B7010D}sounds/VON/Phone/click.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "54276" {
+   id 54276
+   name "RINGBACK"
+   version 7
+   tl -512 3016
+   Volume -18
+   Samples {
+    AudioBankSampleClass "ringback.wav" {
+     Filename "{C0D6F60A12B7010E}sounds/VON/Phone/ringback.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "55300" {
+   id 55300
+   name "RINGBACK_SPK"
+   version 7
+   tl -512 3248
+   Volume 0
+   Samples {
+    AudioBankSampleClass "ringback.wav" {
+     Filename "{C0D6F60A12B7010E}sounds/VON/Phone/ringback.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "56324" {
+   id 56324
+   name "BUSY"
+   version 7
+   tl -512 3480
+   Volume -18
+   Samples {
+    AudioBankSampleClass "busy.wav" {
+     Filename "{C0D6F60A12B7010F}sounds/VON/Phone/busy.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "57348" {
+   id 57348
+   name "BUSY_SPK"
+   version 7
+   tl -512 3712
+   Volume 0
+   Samples {
+    AudioBankSampleClass "busy.wav" {
+     Filename "{C0D6F60A12B7010F}sounds/VON/Phone/busy.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "58372" {
+   id 58372
+   name "FAIL"
+   version 7
+   tl -512 3944
+   Volume -18
+   Samples {
+    AudioBankSampleClass "fail.wav" {
+     Filename "{C0D6F60A12B70110}sounds/VON/Phone/fail.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "59396" {
+   id 59396
+   name "FAIL_SPK"
+   version 7
+   tl -512 4176
+   Volume 0
+   Samples {
+    AudioBankSampleClass "fail.wav" {
+     Filename "{C0D6F60A12B70110}sounds/VON/Phone/fail.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "60420" {
+   id 60420
+   name "CONNECT"
+   version 7
+   tl -512 4408
+   Volume -18
+   Samples {
+    AudioBankSampleClass "connect.wav" {
+     Filename "{C0D6F60A12B70111}sounds/VON/Phone/connect.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "61444" {
+   id 61444
+   name "CONNECT_SPK"
+   version 7
+   tl -512 4640
+   Volume 0
+   Samples {
+    AudioBankSampleClass "connect.wav" {
+     Filename "{C0D6F60A12B70111}sounds/VON/Phone/connect.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "62468" {
+   id 62468
+   name "END"
+   version 7
+   tl -512 4872
+   Volume -18
+   Samples {
+    AudioBankSampleClass "end.wav" {
+     Filename "{C0D6F60A12B70112}sounds/VON/Phone/end.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "63492" {
+   id 63492
+   name "END_SPK"
+   version 7
+   tl -512 5104
+   Volume 0
+   Samples {
+    AudioBankSampleClass "end.wav" {
+     Filename "{C0D6F60A12B70112}sounds/VON/Phone/end.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "64516" {
+   id 64516
+   name "RING"
+   version 7
+   tl -512 5336
+   Volume 0
+   Samples {
+    AudioBankSampleClass "ring.wav" {
+     Filename "{C0D6F60A12B70113}sounds/VON/Phone/ring.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "65540" {
+   id 65540
+   name "RING_SOFT"
+   version 7
+   tl -512 5568
+   Volume -12
+   Samples {
+    AudioBankSampleClass "ring.wav" {
+     Filename "{C0D6F60A12B70113}sounds/VON/Phone/ring.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "66564" {
+   id 66564
+   name "RING_PREVIEW"
+   version 7
+   tl -512 5800
+   Volume -6
+   Samples {
+    AudioBankSampleClass "ring.wav" {
+     Filename "{C0D6F60A12B70113}sounds/VON/Phone/ring.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "67588" {
+   id 67588
+   name "DOUBLE"
+   version 7
+   tl -512 6032
+   Volume 0
+   Samples {
+    AudioBankSampleClass "double.wav" {
+     Filename "{C0D6F60A12B70114}sounds/VON/Phone/double.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "68612" {
+   id 68612
+   name "DOUBLE_SOFT"
+   version 7
+   tl -512 6264
+   Volume -12
+   Samples {
+    AudioBankSampleClass "double.wav" {
+     Filename "{C0D6F60A12B70114}sounds/VON/Phone/double.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "69636" {
+   id 69636
+   name "DOUBLE_PREVIEW"
+   version 7
+   tl -512 6496
+   Volume -6
+   Samples {
+    AudioBankSampleClass "double.wav" {
+     Filename "{C0D6F60A12B70114}sounds/VON/Phone/double.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "70660" {
+   id 70660
+   name "PULSE"
+   version 7
+   tl -512 6728
+   Volume 0
+   Samples {
+    AudioBankSampleClass "pulse.wav" {
+     Filename "{C0D6F60A12B70115}sounds/VON/Phone/pulse.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "71684" {
+   id 71684
+   name "PULSE_SOFT"
+   version 7
+   tl -512 6960
+   Volume -12
+   Samples {
+    AudioBankSampleClass "pulse.wav" {
+     Filename "{C0D6F60A12B70115}sounds/VON/Phone/pulse.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "72708" {
+   id 72708
+   name "PULSE_PREVIEW"
+   version 7
+   tl -512 7192
+   Volume -6
+   Samples {
+    AudioBankSampleClass "pulse.wav" {
+     Filename "{C0D6F60A12B70115}sounds/VON/Phone/pulse.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "73732" {
+   id 73732
+   name "SMS"
+   version 7
+   tl -512 7424
+   Volume 0
+   Samples {
+    AudioBankSampleClass "sms.wav" {
+     Filename "{C0D6F60A12B70116}sounds/VON/Phone/sms.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "74756" {
+   id 74756
+   name "SMS_SOFT"
+   version 7
+   tl -512 7656
+   Volume -12
+   Samples {
+    AudioBankSampleClass "sms.wav" {
+     Filename "{C0D6F60A12B70116}sounds/VON/Phone/sms.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "75780" {
+   id 75780
+   name "SMS_PREVIEW"
+   version 7
+   tl -512 7888
+   Volume -6
+   Samples {
+    AudioBankSampleClass "sms.wav" {
+     Filename "{C0D6F60A12B70116}sounds/VON/Phone/sms.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "76804" {
+   id 76804
+   name "BUZZ"
+   version 7
+   tl -512 8120
+   Volume 0
+   Samples {
+    AudioBankSampleClass "buzz.wav" {
+     Filename "{C0D6F60A12B70117}sounds/VON/Phone/buzz.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "77828" {
+   id 77828
+   name "CHIRP"
+   version 7
+   tl -512 8352
+   Volume 0
+   Samples {
+    AudioBankSampleClass "chirp.wav" {
+     Filename "{C0D6F60A12B70118}sounds/VON/Phone/chirp.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "78852" {
+   id 78852
+   name "CHIRP_SOFT"
+   version 7
+   tl -512 8584
+   Volume -12
+   Samples {
+    AudioBankSampleClass "chirp.wav" {
+     Filename "{C0D6F60A12B70118}sounds/VON/Phone/chirp.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "79876" {
+   id 79876
+   name "CHIRP_PREVIEW"
+   version 7
+   tl -512 8816
+   Volume -6
+   Samples {
+    AudioBankSampleClass "chirp.wav" {
+     Filename "{C0D6F60A12B70118}sounds/VON/Phone/chirp.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "80900" {
+   id 80900
+   name "PAGER"
+   version 7
+   tl -512 9048
+   Volume 0
+   Samples {
+    AudioBankSampleClass "pager.wav" {
+     Filename "{C0D6F60A12B70119}sounds/VON/Phone/pager.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "81924" {
+   id 81924
+   name "PAGER_SOFT"
+   version 7
+   tl -512 9280
+   Volume -12
+   Samples {
+    AudioBankSampleClass "pager.wav" {
+     Filename "{C0D6F60A12B70119}sounds/VON/Phone/pager.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "82948" {
+   id 82948
+   name "PAGER_PREVIEW"
+   version 7
+   tl -512 9512
+   Volume -6
+   Samples {
+    AudioBankSampleClass "pager.wav" {
+     Filename "{C0D6F60A12B70119}sounds/VON/Phone/pager.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "83972" {
+   id 83972
+   name "TRILL"
+   version 7
+   tl -512 9744
+   Volume 0
+   Samples {
+    AudioBankSampleClass "trill.wav" {
+     Filename "{C0D6F60A12B7011A}sounds/VON/Phone/trill.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "84996" {
+   id 84996
+   name "TRILL_SOFT"
+   version 7
+   tl -512 9976
+   Volume -12
+   Samples {
+    AudioBankSampleClass "trill.wav" {
+     Filename "{C0D6F60A12B7011A}sounds/VON/Phone/trill.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "86020" {
+   id 86020
+   name "TRILL_PREVIEW"
+   version 7
+   tl -512 10208
+   Volume -6
+   Samples {
+    AudioBankSampleClass "trill.wav" {
+     Filename "{C0D6F60A12B7011A}sounds/VON/Phone/trill.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "87044" {
+   id 87044
+   name "ALARM"
+   version 7
+   tl -512 10440
+   Volume 0
+   Samples {
+    AudioBankSampleClass "alarm.wav" {
+     Filename "{C0D6F60A12B7011B}sounds/VON/Phone/alarm.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "88068" {
+   id 88068
+   name "ALARM_SOFT"
+   version 7
+   tl -512 10672
+   Volume -12
+   Samples {
+    AudioBankSampleClass "alarm.wav" {
+     Filename "{C0D6F60A12B7011B}sounds/VON/Phone/alarm.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "89092" {
+   id 89092
+   name "ALARM_PREVIEW"
+   version 7
+   tl -512 10904
+   Volume -6
+   Samples {
+    AudioBankSampleClass "alarm.wav" {
+     Filename "{C0D6F60A12B7011B}sounds/VON/Phone/alarm.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+  BankLocalClass "90116" {
+   id 90116
+   name "BUZZ_NEAR"
+   version 7
+   tl -512 11136
+   Volume -9
+   Samples {
+    AudioBankSampleClass "buzz.wav" {
+     Filename "{C0D6F60A12B70117}sounds/VON/Phone/buzz.wav"
+     Probability 100
+     Index 0
+     SampleMetadata ""
+    }
+   }
+  }
+ }
+ version 1
+}

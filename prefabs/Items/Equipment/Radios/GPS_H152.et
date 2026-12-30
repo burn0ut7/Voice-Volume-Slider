@@ -1,0 +1,51 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  GRAY_WhipComponent "{AC152100FDFE0024}" {
+   LengthCM 5.461
+   Positioning 1
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "PRC-152 GPS antenna"
+     Description "Receive antenna for the auxiliary socket on the AN/PRC-152."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.027
+     SizeSetupStrategy Manual
+     ItemVolume 18
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.01
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -8 -20 40
+      CameraDistanceToItem 0.45
+      FOV 10
+     }
+    }
+    CommonItemType "GRAY_H152_GPS"
+   }
+  }
+  MeshObject "{AC152100FDFE0022}" {
+   Object "{AC152100FDFE0004}Assets/Items/Equipment/Radios/H152/GPS_H152.xob"
+   InheritVisibility 1
+  }
+  RigidBody "{AC152100FDFE0023}" {
+   CenterOfMass 0 0.027 0
+   ModelGeometry 1
+   CCDRadius 0.006
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0.027 0
+     }
+     Radius 0.055
+    }
+   }
+  }
+ }
+}

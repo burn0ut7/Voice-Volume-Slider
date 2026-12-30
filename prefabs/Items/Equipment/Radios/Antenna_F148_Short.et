@@ -1,0 +1,50 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  GRAY_WhipComponent "{AC148100FDFE0024}" {
+   LengthCM 16.764
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "PRC-148 short antenna"
+     Description "6.6 inch antenna for the AN/PRC-148 JEM."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.045
+     SizeSetupStrategy Manual
+     ItemVolume 40
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.01
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -8 -20 40
+      CameraDistanceToItem 0.91
+      FOV 10
+     }
+    }
+    CommonItemType "GRAY_TNC_ANTENNA"
+   }
+  }
+  MeshObject "{AC148100FDFE0022}" {
+   Object "{AC148100FDFE0004}Assets/Items/Equipment/Radios/F148/Antenna_F148_Short.xob"
+   InheritVisibility 1
+  }
+  RigidBody "{AC148100FDFE0023}" {
+   CenterOfMass 0 0.08 0
+   ModelGeometry 1
+   CCDRadius 0.006
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0.08 0
+     }
+     Radius 0.1
+    }
+   }
+  }
+ }
+}

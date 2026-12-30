@@ -1,0 +1,16 @@
+GenericEntity : "{96B2F068C5E74D1A}prefabs/ASIP_Rack.et" {
+ ID "A515122750000012"
+ {
+  GenericEntity {
+   ID "A515122750000019"
+   components {
+    MeshObject "{A51512275000001A}" {
+     Object "{612BE4A12E361624}Assets/Items/Equipment/Radios/RT1523/Shelf_ASIP_Humr.xob"
+     InheritVisibility 1
+    }
+    Hierarchy "{A51512275000001B}" {
+    }
+   }
+  }
+ }
+}

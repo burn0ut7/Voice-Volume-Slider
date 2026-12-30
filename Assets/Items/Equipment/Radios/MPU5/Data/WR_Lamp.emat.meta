@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{6633EEBD910CE82E}Assets/Items/Equipment/Radios/MPU5/Data/WR_Lamp.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}

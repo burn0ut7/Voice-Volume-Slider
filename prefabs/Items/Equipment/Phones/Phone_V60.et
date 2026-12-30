@@ -1,0 +1,79 @@
+GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "GRAY_V60_NET"
+   "Turned on" 0
+   Transceivers {
+    RadioTransceiver "{C0D6F60A12B70011}" {
+     ChannelFrequency 900000
+     "Transmitting Range" 100000
+     "Min tunable frequency" 900000
+     "Max tunable frequency" 924975
+     "Frequency resolution" 25
+    }
+   }
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "Motovola V60"
+     Description "A pocket flip phone with voice calls, a phonebook and text messaging."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.109
+     SizeSetupStrategy Manual
+     ItemVolume 90
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.012
+    }
+    ItemAnimationAttributes ItemAnimationAttributes "{5A6C68D9F96BC9BE}" {
+     AnimationInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+     AnimationAttachments {
+      AnimationAttachmentInfo "{5A6C68D9E9C72006}" {
+       AnimGraph "{402BB5FA2891D687}Assets/Items/Equipment/workspaces/Radio_ANPRC68.agr"
+       AnimInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+       BindingName "Gadget"
+      }
+     }
+     AllowInspection 1
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -12 -22 0
+      CameraDistanceToItem 0.79
+      FOV 10
+     }
+     SCR_VONPreviewAttributes "{5D707E04FA36BFF5}" {
+      CameraDistanceToItem 0.254
+      FOV 35
+     }
+    }
+   }
+  }
+  MeshObject "{5A30BAE7673C63D1}" {
+   Object "{F146B630A3C5B241}Assets/Items/Equipment/Phones/V60/Phone_V60_Lite.xob"
+  }
+  RigidBody "{5A30BAE7673C63D3}" {
+   CenterOfMass 0 0.042 0
+   ModelGeometry 1
+   CCDRadius 0.009
+  }
+  GRAY_V60Component "{5A30BAE7673C63D4}" {
+   m_eAnimVariable ANPRC68
+   m_vGripOffset 0.014 0.049 0
+   m_vKeypad -0.012 -0.039 0.178
+   m_fPivot 0.08145
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0.042 0
+     }
+     Radius 0.062
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,7 @@
+MatPBRBasic {
+ SurfaceProperties "{D9FC388632D4ECC8}Common/Materials/Game/Fabric/fabric_1mm.gamemat"
+ BCRMap "{AC588D8C444369E4}Assets/Items/Equipment/Radios/RT1523/Data/Pouch_BCR.edds"
+ NMOMap "{9480361E9D343B7A}Assets/Items/Equipment/Radios/RT1523/Data/Pouch_NMO.edds"
+ RoughnessScale 1
+ NormalPower 1
+}

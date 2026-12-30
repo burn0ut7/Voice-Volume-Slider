@@ -1,0 +1,37 @@
+GenericEntity {
+ ID "4B78B49D71502072"
+ components {
+  BaseRadioComponent "{4B78B49D71502073}" {
+   "Encryption key" "GRAY_UNASSIGNED"
+   "Turned on" 0
+   Transceivers {
+    RadioTransceiver "{4B78B49D71502074}" {
+     ChannelFrequency 32000
+     "Transmitting Range" 1
+     "Min tunable frequency" 1
+     "Max tunable frequency" 2479000
+     "Frequency resolution" 1
+    }
+   }
+  }
+  GRAY_SpeakerReceiver "{4B78B49D71502075}" {
+  }
+  InventoryItemComponent "{4B78B49D71502078}" {
+   Attributes SCR_ItemAttributeCollection "{4B78B49D71502079}" {
+    CommonItemType "GRAY_SPEAKER_RECEIVER"
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0
+     SizeSetupStrategy Manual
+     ItemVolume 0
+    }
+   }
+  }
+  RplComponent "{4B78B49D71502076}" {
+   "Self Insert" 0
+   "Rpl State Override" Runtime
+   "Parent Node From Parent Entity" 0
+  }
+  Hierarchy "{4B78B49D71502077}" {
+  }
+ }
+}

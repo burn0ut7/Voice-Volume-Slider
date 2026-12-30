@@ -1,0 +1,70 @@
+GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "GRAY_MW_OFFLINE"
+   "Turned on" 0
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "Milky Way"
+     Description "Handheld field computer with a touch display, terrain map and ATAK tools."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.168
+     SizeSetupStrategy Manual
+     ItemVolume 84
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.0056
+    }
+    ItemAnimationAttributes ItemAnimationAttributes "{5A6C68D9F96BC9BE}" {
+     AnimationInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+     AnimationAttachments {
+      AnimationAttachmentInfo "{5A6C68D9E9C72006}" {
+       AnimGraph "{402BB5FA2891D687}Assets/Items/Equipment/workspaces/Radio_ANPRC68.agr"
+       AnimInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+       BindingName "Gadget"
+      }
+     }
+     AllowInspection 1
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -12 -22 0
+      CameraDistanceToItem 1.02
+      FOV 10
+     }
+     SCR_VONPreviewAttributes "{5D707E04FA36BFF5}" {
+      CameraDistanceToItem 0.254
+      FOV 35
+     }
+    }
+   }
+  }
+  MeshObject "{5A30BAE7673C63D1}" {
+   Object "{588B3110AFB8730F}Assets/Items/Equipment/Phones/MilkyWay/Phone_MilkyWay.xob"
+  }
+  RigidBody "{5A30BAE7673C63D3}" {
+   CenterOfMass 0 0.073 0
+   ModelGeometry 1
+   CCDRadius 0.0037
+  }
+  GRAY_MilkyWayComponent "{5A30BAE7673C63D4}" {
+   m_eAnimVariable ANPRC68
+   m_vGripOffset 0.024 0.031 -0.007
+   m_vKeypad -0.025 -0.032 0.143
+   m_fPivot 0.07315
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0.073 0
+     }
+     Radius 0.085
+    }
+   }
+  }
+ }
+}

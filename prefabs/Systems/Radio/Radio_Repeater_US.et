@@ -1,0 +1,62 @@
+GenericEntity : "{3F33BC0100000081}Prefabs/Systems/Radio/Radio_Repeater_US_Field.et" {
+ ID "3F33BC0100000020"
+ components {
+  GRAY_Retransmitter "{3F33BC0100000025}" {
+   m_bFieldCables 0
+  }
+ }
+ {
+  GenericEntity : "{4CC2C69DE1AEF103}Prefabs/Props/Core/DestructibleMultiPhase_Props_Base.et" {
+   ID "3F33BC0100000040"
+   components {
+    MeshObject "{5872F0EB7FA40561}" {
+     Object "{1415A07550CD8ECD}Assets/Props/Military/Antennas/Antenna_RC292_01/Antenna_RC292_01.xob"
+    }
+    RplComponent "{5624A88DC2D9928D}" {
+     Enabled 1
+     "Rpl State Override" Runtime
+    }
+    SCR_DestructionMultiPhaseComponent "{5624A88D86EFE8BA}" {
+     Enabled 1
+    }
+    RigidBody "{5872F0EB7DFB5A9D}" {
+     ResponseIndex "SmallDestructible"
+    }
+    Hierarchy "{3F33BC0100000041}" {
+    }
+    GRAY_GroundAntenna "{3F33BC0100000042}" {
+     Port A
+     LowKHz 20000
+     HighKHz 76000
+    }
+   }
+   coords -8 0 0
+  }
+  GenericEntity : "{4CC2C69DE1AEF103}Prefabs/Props/Core/DestructibleMultiPhase_Props_Base.et" {
+   ID "3F33BC0100000050"
+   components {
+    MeshObject "{5872F0EB7FA40561}" {
+     Object "{1415A07550CD8ECD}Assets/Props/Military/Antennas/Antenna_RC292_01/Antenna_RC292_01.xob"
+    }
+    RplComponent "{5624A88DC2D9928D}" {
+     Enabled 1
+     "Rpl State Override" Runtime
+    }
+    SCR_DestructionMultiPhaseComponent "{5624A88D86EFE8BA}" {
+     Enabled 1
+    }
+    RigidBody "{5872F0EB7DFB5A9D}" {
+     ResponseIndex "SmallDestructible"
+    }
+    Hierarchy "{3F33BC0100000051}" {
+    }
+    GRAY_GroundAntenna "{3F33BC0100000052}" {
+     Port B
+     LowKHz 20000
+     HighKHz 76000
+    }
+   }
+   coords 8 0 0
+  }
+ }
+}

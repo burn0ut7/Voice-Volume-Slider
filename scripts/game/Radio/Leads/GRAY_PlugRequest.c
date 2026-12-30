@@ -1,0 +1,264 @@
+//! Commands go through the player's controller. A changed highlight never redirects a pending gesture.
+modded class SCR_PlayerController
+{
+	protected float m_fGRAYNextPlug;
+
+	//------------------------------------------------------------------------------------------------
+	//! A click on the hardware belongs to its wearer. An installed exterior
+	//! socket has no personal endpoint until the station accepts this request.
+	void GRAY_RequestOutlet(IEntity mount, string context)
+	{
+		if (!mount || this != GetGame().GetPlayerController())
+			return;
+		IEntity body = GetControlledEntity();
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
+		if (!mic)
+			return;
+		RplId user = GRAY_SpeakerReceiver.DeviceId(body);
+		RplId device = GRAY_SpeakerReceiver.DeviceId(mount);
+		if (user == RplId.Invalid() || device == RplId.Invalid())
+			return;
+		if (Replication.IsServer())
+			RpcAsk_GRAYOutlet(user, device, context, mic.GRAY_AudioPort(), mic.GRAY_Headgear());
+		else
+			Rpc(RpcAsk_GRAYOutlet, user, device, context, mic.GRAY_AudioPort(), mic.GRAY_Headgear());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_GRAYOutlet(RplId wearer, RplId id, string context, RplId previous, int expected)
+	{
+		if (!Replication.IsServer() || !GRAY_CanPatch(wearer))
+			return;
+		IEntity mount = GRAY_SpeakerReceiver.Resolve(id);
+		IEntity body = GetControlledEntity();
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
+		if (!mount || !mic || mic.GRAY_AudioPort() != previous || mic.GRAY_Headgear() != expected
+			|| CompartmentAccessComponent.GetVehicleIn(body) || GRAY_SpectatorVoice.Active(body))
+			return;
+		GRAY_VehicleComms fitting = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
+		if (!fitting || fitting.ExteriorSocket.IsEmpty() || fitting.ExteriorSocket != context)
+			return;
+		GRAY_VehicleStation station = GRAY_VehicleStation.Resolve(mount);
+		ActionsManagerComponent am = ActionsManagerComponent.Cast(mount.FindComponent(ActionsManagerComponent));
+		if (!am || !station || station.Wrecked())
+			return;
+		UserActionContext point = am.GetContext(context);
+		if (!point || vector.DistanceSq(point.GetOrigin(), body.GetOrigin()) > 4.0)
+			return;
+		if (!GRAY_ReachableJack(mount, body, point))
+			return;
+		bool rack = station.AllowsExternalRack();
+		if (!rack && !station.AllowsExternalIntercom())
+			return;
+		if (m_GRAYStation)
+			GRAY_CheckStation();
+		if (mic.GRAY_AudioPort() != previous || mic.GRAY_Headgear() != expected)
+			return;
+		GRAY_ConnectOutside(station, point, rack, true);
+		if (previous == mic.GRAY_AudioPort() && expected == mic.GRAY_Headgear())
+		{
+			if (this == GetGame().GetPlayerController())
+				RpcDo_GRAYPlug(wearer, -2);
+			else
+				Rpc(RpcDo_GRAYPlug, wearer, -2);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The local sight test is presentation. Do a fresh trace from the actual
+	//! character at use time, including a player crouched behind a wall.
+	protected bool GRAY_ReachableJack(IEntity mount, IEntity body, UserActionContext point)
+	{
+		vector head[4], socket[4];
+		if (!GRAY_LeadOutlet.Bone(body, "Head", head))
+			return false;
+		TraceParam ray = new TraceParam();
+		ray.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
+		ray.LayerMask = EPhysicsLayerPresets.Projectile;
+		ray.Exclude = body;
+		ray.Start = body.CoordToParent(head[3]);
+		ray.End = point.GetOrigin();
+		if (mount.FindComponent(GRAY_HandsetRack) && GRAY_HandsetRack.UpperJack(mount, socket))
+			ray.End = mount.CoordToParent(socket[3]);
+		if (vector.DistanceSq(ray.Start, ray.End) > 3.24)
+			return false;
+		if (mount.GetWorld().TraceMove(ray, null) >= 1)
+			return true;
+		return ray.TraceEnt == mount && vector.DistanceSq(ray.ContactPoint, ray.End) < 0.0064;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool GRAY_CanPatch(RplId wearer)
+	{
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (now < m_fGRAYNextPlug)
+			return false;
+		m_fGRAYNextPlug = now + 160;
+		IEntity body = GetControlledEntity();
+		return body && wearer != RplId.Invalid() && GRAY_SpeakerReceiver.DeviceId(body) == wearer;
+	}
+
+
+	//------------------------------------------------------------------------------------------------
+	void GRAY_RequestPlug(BaseTransceiver dial, int action)
+	{
+		if (this != GetGame().GetPlayerController() || !dial)
+			return;
+		IEntity body = GetControlledEntity();
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
+		if (!mic || !GRAY_AudioLead.Eligible(body, dial.GetRadio()))
+			return;
+		RplId id = GRAY_SpeakerReceiver.DeviceId(dial.GetRadio().GetOwner());
+		RplId user = GRAY_SpeakerReceiver.DeviceId(body);
+		if (id == RplId.Invalid() || user == RplId.Invalid())
+			return;
+		if (Replication.IsServer())
+			RpcAsk_GRAYPlug(user, id, action, mic.GRAY_AudioPort(), mic.GRAY_Headgear());
+		else
+			Rpc(RpcAsk_GRAYPlug, user, id, action, mic.GRAY_AudioPort(), mic.GRAY_Headgear());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_GRAYPlug(RplId wearer, RplId id, int action, RplId previous, int expected)
+	{
+		if (!Replication.IsServer() || !GRAY_CanPatch(wearer))
+			return;
+		IEntity body = GetControlledEntity();
+
+		int result = GRAY_ChangePlug(body, id, action, previous, expected);
+		// A successful move is shown with its actual line when the circuit closes.
+		if (result >= GRAY_EPlugAction.PHONE_BOX)
+			return;
+		if (this == GetGame().GetPlayerController())
+			RpcDo_GRAYPlug(wearer, result);
+		else
+			Rpc(RpcDo_GRAYPlug, wearer, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Recheck the real inventory, assigned terminal and cable range at use time.
+	//! Plugging a physical socket must also work with its power switch off.
+	protected int GRAY_ChangePlug(IEntity body, RplId id, int action, RplId previous, int expected)
+	{
+		bool phone = action >= GRAY_EPlugAction.PHONE_BOX && action <= GRAY_EPlugAction.PHONE_INT;
+		if (!Replication.IsServer() || (!phone && (action < GRAY_EPlugAction.LEAD || action > GRAY_EPlugAction.INTERCOM)))
+			return -1;
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
+		if (!mic || !GRAY_RadioSpeaker.Alive(body) || body != GetControlledEntity())
+			return -1;
+		ChimeraCharacter user = ChimeraCharacter.Cast(body);
+		if (user.GetCharacterController().GetLifeState() != ECharacterLifeState.ALIVE)
+			return -1;
+		if (m_GRAYStation)
+			GRAY_CheckStation();
+		if (previous != mic.GRAY_AudioPort() || expected != mic.GRAY_Headgear())
+			return -1;
+
+		IEntity device = GRAY_SpeakerReceiver.Resolve(id);
+		if (!device)
+			return -1;
+		BaseRadioComponent radio = BaseRadioComponent.Cast(device.FindComponent(BaseRadioComponent));
+		if (!GRAY_AudioLead.Eligible(body, radio))
+			return -1;
+		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.Cast(device.FindComponent(GRAY_VehicleEndpoint));
+		if (terminal)
+		{
+			if (!m_GRAYStation || m_GRAYStation.Wrecked())
+				return -1;
+			if (terminal.m_bRack)
+			{
+				GRAY_RackUnit unit = terminal.RackUnit();
+				if (!terminal.Controls(unit) || !unit.RackPTT)
+					return -1;
+				if (id != previous && !unit.RackPTT.CanPlug(this))
+					return -2;
+			}
+			else if (radio != m_GRAYHeadset)
+				return -1;
+		}
+
+		if (phone)
+			return GRAY_MovePhone(body, mic, radio, action);
+
+		bool otherSocket;
+		bool alt = action == GRAY_EPlugAction.INTERCOM;
+		if (terminal && !terminal.m_bRack && terminal.Handset() == GRAY_EHandsetPose.HELD && (alt || action == GRAY_EPlugAction.LEAD))
+		{
+			if (GRAY_CrewBox.Model(body) != GRAY_ECrewModel.C2298 || alt != (GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) == 1))
+				return -1;
+		}
+		if (alt && (!terminal || terminal.m_bRack || GRAY_CrewBox.Model(body) != GRAY_ECrewModel.C2298))
+			return -1;
+		if (terminal && !terminal.m_bRack && GRAY_CrewBox.Model(body) == GRAY_ECrewModel.C2298 && (alt || action == GRAY_EPlugAction.LEAD))
+		{
+			int jack;
+			if (alt)
+				jack = 1;
+			otherSocket = GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) != jack;
+			if (otherSocket && !GRAY_CrewBox.SetJack(body, jack))
+				return -1;
+		}
+		if (action == GRAY_EPlugAction.LEAD && id != previous && mic.GRAY_PluggedInto(radio) && mic.GRAY_Kit)
+		{
+			mic.GRAY_Kit.ManualPlug(device, 0);
+			return 0;
+		}
+		int fit = expected;
+		if (action == GRAY_EPlugAction.LEAD || alt)
+		{
+			if (id == previous && !otherSocket)
+			{
+				radio = null;
+				fit = 0;
+			}
+			else if (!fit)
+			{
+				fit = GRAY_EHeadset.FIELD;
+				if (mic.GRAY_Kit)
+					fit = mic.GRAY_Kit.DefaultFit();
+				if (terminal && !terminal.m_bRack)
+					fit = GRAY_EHeadset.CREW;
+			}
+		}
+		else if (id != previous)
+			return -1;
+		else if (action == GRAY_EPlugAction.SWITCH)
+			fit = fit ^ GRAY_AudioLead.LISTEN_ONLY;
+		else
+			fit = fit ^ (GRAY_EHeadset.FIELD | GRAY_EHeadset.CREW);
+
+		if (mic.GRAY_Kit && action != GRAY_EPlugAction.SWITCH)
+			mic.GRAY_Kit.ManualPlug(device, fit);
+		GRAY_MovePlug(mic, radio, fit);
+		if (!fit && terminal && mic.GRAY_Kit)
+			mic.GRAY_Kit.RecheckKit();
+		return mic.GRAY_Headgear();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_GRAYPlug(RplId wearer, int result)
+	{
+		if (this != GetGame().GetPlayerController() || wearer != GRAY_SpeakerReceiver.DeviceId(GetControlledEntity()))
+			return;
+		GRAY_VoiceSliderDisplay hud = GRAY_VoiceSliderDisplay.GetInstance();
+		if (!hud)
+			return;
+		string title = "#VVS-AudioJack";
+		string value = "#VVS-Disconnected";
+		if (result > 0)
+		{
+			title = GRAY_AudioLead.Label(result);
+			value = "#VVS-PTTConnected";
+			if (result & GRAY_AudioLead.LISTEN_ONLY)
+				value = "#VVS-ListenOnly";
+		}
+		else if (result == -2)
+			value = "#VVS-JackBusy";
+		else if (result < 0)
+			value = "#VVS-Unavailable";
+		hud.ShowLevel(WidgetManager.Translate(title), 0, 0, WidgetManager.Translate(value));
+	}
+}

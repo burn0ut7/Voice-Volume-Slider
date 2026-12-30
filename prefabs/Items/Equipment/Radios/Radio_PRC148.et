@@ -1,0 +1,108 @@
+GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "chickenNuggets"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{AC148100FDFE0011}" {
+     ChannelFrequency 32000
+     "Transmitting Range" 10000
+     "Min tunable frequency" 30000
+     "Max tunable frequency" 512000
+     "Frequency resolution" 25
+    }
+   }
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "AN/PRC-148 JEM"
+     Description "Multiband handheld radio with 256 programmable FM presets and a removable antenna."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.83
+     SizeSetupStrategy Manual
+     ItemVolume 550
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.025
+    }
+    ItemAnimationAttributes ItemAnimationAttributes "{5A6C68D9F96BC9BE}" {
+     AnimationInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+     AnimationAttachments {
+      AnimationAttachmentInfo "{5A6C68D9E9C72006}" {
+       AnimGraph "{402BB5FA2891D687}Assets/Items/Equipment/workspaces/Radio_ANPRC68.agr"
+       AnimInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+       BindingName "Gadget"
+      }
+     }
+     AllowInspection 1
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -12 -22 0
+      CameraDistanceToItem 1.6
+      FOV 10
+     }
+     SCR_VONPreviewAttributes "{5D707E04FA36BFF5}" {
+      CameraOrbitAngles -12 -22 20
+      CameraDistanceToItem 0.55
+      FOV 35
+     }
+    }
+   }
+  }
+  MeshObject "{5A30BAE7673C63D1}" {
+   Object "{70816979D380612E}Assets/Items/Equipment/Radios/F148/Radio_F148.xob"
+  }
+  RigidBody "{5A30BAE7673C63D3}" {
+   CenterOfMass 0 0.1 0
+   ModelGeometry 1
+   CCDRadius 0.015
+  }
+  GRAY_PRC148Component "{5A30BAE7673C63D4}" {
+   m_eAnimVariable ANPRC68
+   m_GRAYRadioKit GRAY_RadioKit "{AC148100FDFE0012}" {
+    Audio GRAY_AudioSocket "{AC148100FDFE08B8}" {
+     Offset -0.01730 0.2212 -0.00655
+     Plug "{6CE32104C4844AD6}Assets/Items/Equipment/Radios/RT1523/Plug_U229.xob"
+    }
+    Model FM_25_KHZ
+    PowerMW 5000
+    LowMW 1000
+    Socket TNC
+    Antenna WHIP_CM
+    AntennaValue 33.274
+    FixedAntenna 1
+   }
+  }
+  SCR_MeleeWeaponProperties "{AC148100FDFE003B}" {
+  }
+  GRAY_RadioSocketComponent "{AC148100FDFE0025}" {
+  }
+  SCR_EquipmentStorageComponent "{AC148100FDFE0013}" {
+   StoragePurpose 0x40 0x1
+   UseVirtualInventoryReplication 0
+   InitialStorageSlots {
+    SCR_EquipmentStorageSlot Antenna {
+     Offset 0.01528 0.2047 -0.00822
+     Angles 0 0 0
+     Prefab "{AC148100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_F148_Whip.et"
+     AllowedItemTypes {
+      "GRAY_TNC_ANTENNA"
+     }
+    }
+   }
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0.1 0
+     }
+     Radius 0.115
+    }
+   }
+  }
+ }
+}

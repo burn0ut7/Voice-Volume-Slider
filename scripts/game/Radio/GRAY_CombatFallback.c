@@ -81,6 +81,11 @@ class GRAY_CombatFallback
 	{
 		if (!m_Body || !muzzle)
 			return;
+		// The muzzle callback reports firing even when the mic hears nothing.
+		// Suppressed projects publish their own sample and attenuated peak.
+		// Never fill a quiet shot with an estimated rifle report.
+		if (muzzle.IsMuzzleSuppressed())
+			return;
 		if (!source)
 			source = muzzle.GetOwner();
 		if (!source)
@@ -89,12 +94,6 @@ class GRAY_CombatFallback
 		int index = 25;
 		float radius = GRAY_RadioExposure.MAX_DISTANCE;
 		float strength = 0.87;
-		if (muzzle.IsMuzzleSuppressed())
-		{
-			index = 34;
-			radius = 18;
-			strength = 0.38;
-		}
 		if (distance >= radius)
 			return;
 		int step = Math.ClampInt(Math.Round(63 * strength * GRAY_RadioExposure.DistanceGain(distance, radius)), 1, 63);

@@ -1,0 +1,120 @@
+GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "chickenNuggets"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{A515152300010011}" {
+     ChannelFrequency 32000
+     "Transmitting Range" 10000
+     "Min tunable frequency" 30000
+     "Max tunable frequency" 87975
+     "Frequency resolution" 5
+    }
+   }
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "AN/PRC-119F"
+     Description "SINCGARS RT-1523F ASIP. Single-channel FM, 30 to 87.975 MHz. Removable manpack whip and vehicle mount."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 4.2
+     SizeSetupStrategy Manual
+     ItemVolume 2900
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.025
+    }
+    ItemAnimationAttributes ItemAnimationAttributes "{5A6C68D9F96BC9BE}" {
+     AnimationInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+     AnimationAttachments {
+      AnimationAttachmentInfo "{5A6C68D9E9C72006}" {
+       AnimGraph "{402BB5FA2891D687}Assets/Items/Equipment/workspaces/Radio_ANPRC68.agr"
+       AnimInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+       BindingName "Gadget"
+      }
+     }
+     AllowInspection 1
+    }
+    CommonItemType "GRAY_ASIP_SET"
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -12 -22 0
+      CameraDistanceToItem 2.1
+      FOV 10
+     }
+     SCR_VONPreviewAttributes "{5D707E04FA36BFF5}" {
+      CameraOrbitAngles -12 -22 20
+      CameraDistanceToItem 0.65
+      FOV 35
+     }
+    }
+   }
+  }
+  MeshObject "{5A30BAE7673C63D1}" {
+   Object "{AA10DBBF257CD5BE}Assets/Items/Equipment/Radios/RT1523/Radio_RT1523.xob"
+  }
+  RigidBody "{5A30BAE7673C63D3}" {
+   CenterOfMass 0 0 -0.10
+   ModelGeometry 1
+   CCDRadius 0.015
+  }
+  GRAY_RT1523Component "{5A30BAE7673C63D4}" {
+   m_eAnimVariable ANPRC68
+   m_fClothesOffsetStrength 0
+   m_vGripAngles 180 90 0
+   m_vGripOffset 0.031 0.163 -0.002
+   m_vKeypad -0.031 -0.024 0.251
+   m_fPivot 0.163
+   m_GRAYRadioKit GRAY_RadioKit "{A515152300010012}" {
+    Model RT_1523F
+    PowerMW 5000
+    LowMW 100
+    Output HANDSET
+    Antenna WHIP_CM
+    AntennaValue 104.9
+    FixedAntenna 1
+   }
+  }
+  GRAY_ASIPConsole "{A51515230001003B}" {
+  }
+  GRAY_ASIPSocketComponent "{A515152300010025}" {
+  }
+  SCR_EquipmentStorageComponent "{A515152300010013}" {
+   StoragePurpose 0x40 0x1
+   UseVirtualInventoryReplication 0
+   InitialStorageSlots {
+    SCR_EquipmentStorageSlot Antenna {
+     Offset 0.04601 0.01462 0.020
+     Angles 0 0 0
+     Prefab "{3BB62C8F363024F2}prefabs/Items/Equipment/Radios/Antenna_AS3683.et"
+     AllowedItemTypes {
+      "GRAY_ASIP_ANTENNA"
+     }
+    }
+   }
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0 0
+     }
+     Radius 0.15
+    }
+   }
+   additionalActions {
+    GRAY_ASIPInspectAction "{A515152310010001}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo SCR_ActionUIInfo "{A515152310010002}" {
+      Name "Operate RT-1523F"
+     }
+    }
+   }
+  }
+ }
+}

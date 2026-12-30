@@ -1,0 +1,18 @@
+GenericEntity : "{74E8ECD46CA32101}prefabs/Items/Equipment/Radios/Headset_CT3.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  GRAY_HeadsetItem "{74E8ECD46CA32103}" {
+   Style 2
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "#VVS-CrewKit"
+    }
+   }
+  }
+  MeshObject "{74E8ECD46CA32104}" {
+   Object "{55CFF30184A82269}Assets/Items/Equipment/Radios/CommsWear/Headset_H161.xob"
+  }
+ }
+}

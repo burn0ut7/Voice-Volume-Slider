@@ -39,11 +39,13 @@ modded class Gray_VoiceSlider
 			return false;
 
 		IEntity body = GetGame().GetPlayerManager().GetPlayerControlledEntity(id);
-		return GRAY_AudibleRoute(listener, body, receiver, frequency, now);
+		if (!GRAY_AudibleRoute(id, listener, body, receiver, frequency, now))
+			return false;
+		return GRAY_Passes(id, receiver, frequency, now) || pc.GRAY_PlayingRelay(id, receiver, frequency);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool GRAY_AudibleRoute(notnull IEntity listener, IEntity body, BaseTransceiver receiver, int frequency, float now)
+	protected bool GRAY_AudibleRoute(int id, notnull IEntity listener, IEntity body, BaseTransceiver receiver, int frequency, float now)
 	{
 		SCR_VoNComponent speaker;
 		if (body)
@@ -55,12 +57,33 @@ modded class Gray_VoiceSlider
 			// A vanished radio must not turn its existing row into direct speech.
 			if (frequency > 0 || !speaker || mix.DirectPercent() <= 0)
 				return false;
-			return GRAY_SpeakerGain.Audible(speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin()));
+			if (!GRAY_Features.Enabled(GRAY_Features.DIRECT_VOICE_ACOUSTICS))
+				return GRAY_SpeakerGain.Audible(speaker.GRAY_Gain(listener.GetOrigin(), body.GetOrigin()));
+			if (listener != m_Listener || !m_Speakers)
+				return false;
+
+			GRAY_SpeakerGain nearby = m_Speakers.Get(id);
+			return nearby && nearby.Body == body && nearby.Speaker == speaker
+				&& GRAY_SpeakerGain.Audible(nearby.Gain);
 		}
 
 		BaseRadioComponent radio = receiver.GetRadio();
-		if (!radio || !radio.IsPowered() || receiver.IsMuted() || receiver.GetFrequency() != frequency)
+		if (GRAY_DialInhibited(receiver) || !radio || !radio.IsPowered() || receiver.IsMuted() || receiver.GetFrequency() != frequency)
 			return false;
+
+		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(receiver);
+		if (terminal && !GRAY_ListeningLevel(receiver))
+			return false;
+
+		// Only an authorized observer following a radio gets a field row.
+		// A public loudspeaker or distant post must not disclose identity.
+		GRAY_SpeakerReceiver auxiliary = GRAY_SpeakerReceiver.From(receiver);
+		if (auxiliary)
+		{
+			GRAY_MonitorReceiver watch = GRAY_MonitorReceiver.Cast(auxiliary);
+			if (!watch || !watch.Watching() || !watch.Authorized(listener, false))
+				return false;
+		}
 
 		// The receiving key still identifies the channel outside body replication.
 		if (radio.GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
@@ -74,11 +97,17 @@ modded class Gray_VoiceSlider
 		if (!GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME))
 			return true;
 
-		// Match the stereo mixer's minimum across live dials. Do not use the
-		// previous idle dial's cached gain for the first packet of a new call.
+		// Marked headset calls bypass the shared return. A muted headset
+		// must neither hide a different caller nor silence clean chat.
+		GRAY_SpeakerGain source = m_Speakers.Get(id);
+		bool privateRoute = source && source.HasMarker() && !source.Spectator && radio.GetEncryptionKey() != GRAY_SpectatorVoice.KEY;
 		foreach (GRAY_TransceiverMix dial : m_Dials)
 		{
-			if (dial.Level <= 0 && (dial.Dial == receiver || dial.Active(now)))
+			if (dial.ListeningLevel(true) > 0)
+				continue;
+			if (dial.Dial == receiver)
+				return false;
+			if (!privateRoute && !dial.HeadsetOnly && !dial.External && dial.Active(now) && !GRAY_DialInhibited(dial.Dial))
 				return false;
 		}
 		return true;
@@ -96,6 +125,30 @@ modded class SCR_VonDisplay
 {
 	protected Gray_VoiceSlider m_GRAYListenerMix;
 	protected float m_GRAYNextRowCheck;
+	protected string m_GRAYTransmitName;
+
+	// A rename or preset change can leave both the transmitter and kHz unchanged.
+	override void OnCapture(BaseTransceiver transmitter)
+	{
+		string presetName;
+		GRAY_PresetRadioComponent presets = GRAY_PresetRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(transmitter));
+		if (presets)
+		{
+			int memory = presets.LiveChannel(transmitter.GetFrequency());
+			if (memory >= 0)
+				presetName = presets.ChannelName(memory);
+		}
+		GRAY_ChannelRadioComponent channels = GRAY_ChannelRadioComponent.Cast(GRAY_HandheldRadioComponent.FromDial(transmitter));
+		if (channels)
+			presetName = channels.NetLabel();
+		if (presetName != m_GRAYTransmitName)
+		{
+			m_GRAYTransmitName = presetName;
+			if (m_OutTransmission)
+				m_OutTransmission.m_bForceUpdate = true;
+		}
+		super.OnCapture(transmitter);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	// Check before allocation. Otherwise even a hidden talker occupies a slot
@@ -113,6 +166,17 @@ modded class SCR_VonDisplay
 			}
 			if (!m_GRAYListenerMix)
 				m_GRAYListenerMix = Gray_VoiceSlider.Cast(m_PlayerController.FindComponent(Gray_VoiceSlider));
+			// Native VoN can deliver a mouth packet and vehicle receiver packet
+			// for the same talker. Keep their one display row on the live line.
+			// The direct callback still reaches the mixer and ordinary listeners.
+			if (!receiver && m_GRAYListenerMix)
+			{
+				TransmissionData live = m_aTransmissionMap.Get(playerId);
+				if (live && live.m_bIsActive && !live.m_bIsSenderEditor && live.m_fActiveTimeout < 0.075
+					&& GRAY_VehicleEndpoint.From(live.m_RadioTransceiver)
+					&& m_GRAYListenerMix.GRAY_CanHear(playerId, live.m_RadioTransceiver, live.m_GRAYReceiveFrequency))
+					return;
+			}
 			if (m_GRAYListenerMix && !m_GRAYListenerMix.GRAY_CanHear(playerId, receiver, frequency))
 				return;
 		}
@@ -156,7 +220,16 @@ modded class SCR_VonDisplay
 	//------------------------------------------------------------------------------------------------
 	override protected bool UpdateTransmission(TransmissionData data, BaseTransceiver radioTransceiver, int frequency, bool IsReceiving)
 	{
-		bool shown = super.UpdateTransmission(data, radioTransceiver, frequency, IsReceiving);
+		// Stock rounds to 10 kHz and warns on every refresh below half
+		// a step. These positive sub-step IDs are logical channels.
+		const int DISPLAY_STEP_KHZ = 10;
+		bool channel = radioTransceiver && frequency > 0 && frequency < DISPLAY_STEP_KHZ / 2;
+		int display = frequency;
+		if (channel)
+			display = DISPLAY_STEP_KHZ;
+		bool shown = super.UpdateTransmission(data, radioTransceiver, display, IsReceiving);
+		if (shown && channel)
+			data.m_fFrequency = frequency;
 		// Native overflow rows return before storing the channel. Keep it for
 		// the eligibility check and promotion back into a full row.
 		if (shown && IsReceiving)
@@ -167,9 +240,16 @@ modded class SCR_VonDisplay
 		}
 		if (!shown || data.m_bIsAdditional || !data.m_Widgets)
 			return shown;
+		if (!IsReceiving && data == m_OutTransmission && !m_GRAYTransmitName.IsEmpty() && data.m_Widgets.m_wFrequency)
+		{
+			data.m_Widgets.m_wFrequency.SetText(m_GRAYTransmitName);
+			return shown;
+		}
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioTransceiver);
 		if (endpoint && !endpoint.m_bRack && data.m_Widgets.m_wFrequency)
 			data.m_Widgets.m_wFrequency.SetText(GRAY_VehicleEndpoint.ChannelName(frequency));
+		else if (channel && data.m_Widgets.m_wFrequency)
+			data.m_Widgets.m_wFrequency.SetText("CH " + frequency.ToString());
 		return shown;
 	}
 }

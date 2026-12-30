@@ -1,0 +1,7 @@
+GenericEntity : "{4B78B49D71502071}Prefabs/Radio_VoiceListener.et" {
+ ID "3F33BC0100000012"
+ components {
+  GRAY_RepeaterReceiver "{4B78B49D71502075}" {
+  }
+ }
+}

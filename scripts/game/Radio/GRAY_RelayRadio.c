@@ -169,6 +169,7 @@ class GRAY_RelayDispatch : GRAY_RelayBudget
 
 class GRAY_RelayMessage : ScriptedRadioMessage
 {
+	GRAY_MeshCall Mesh;
 	int Sender;
 	int A, B, C, D;
 	float SentAt;
@@ -180,16 +181,45 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 	{
 		if (!Replication.IsServer() || !receiver || !receiver.GetRadio() || receiver.IsMuted() || !receiver.GetRadio().IsPowered())
 			return;
+		if (Mesh)
+		{
+			int hops;
+			float margin;
+			if (!Mesh.Path(receiver, hops, margin))
+				return;
+		}
+		else if (GRAY_MeshReceiver.Routed(receiver, freq))
+			return;
 
 		IEntity root = receiver.GetRadio().GetOwner();
 		while (root && !ChimeraCharacter.Cast(root))
 			root = root.GetParent();
 		if (!root)
+		{
+			// Carried receivers stay on the ordinary fast path. Only an
+			// explicitly registered ground station can accept a report.
+			GRAY_Retransmitter site = GRAY_Retransmitter.ForRadio(receiver.GetRadio());
+			if (site)
+				site.Receive(this, receiver, freq);
 			return;
+		}
 
 		PlayerManager pm = GetGame().GetPlayerManager();
 		int id = pm.GetPlayerIdFromControlledEntity(root);
 		if (id <= 0 || id == Sender || Delivered.Contains(id))
+			return;
+
+		// The inventory return and its control panel describe the same receiver.
+		// A disconnected passenger's panel must never consume a public delivery.
+		GRAY_SpeakerReceiver bridge = GRAY_SpeakerReceiver.From(receiver);
+		if (bridge && bridge.Kind() == GRAY_SpeakerReceiver.HEADSET)
+		{
+			receiver = bridge.Headset(root, freq);
+			if (!receiver)
+				return;
+		}
+		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(receiver);
+		if (terminal && !terminal.ListeningMaster(receiver))
 			return;
 
 		SCR_PlayerController pc = SCR_PlayerController.Cast(pm.GetPlayerController(id));
@@ -198,6 +228,10 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 
 		// Native radio delivery identifies the receiving dial even with no VoN packets.
 		BaseRadioComponent radio = receiver.GetRadio();
+		// A private transport is not another piece of player equipment.
+		// Never send it probes, interference reports or hardware snapshots.
+		if (pc.GRAY_PrivateReturn(radio) && (Type() != GRAY_RelayMessage || !pc.GRAY_ReturnsSender(Sender, receiver, freq)))
+			return;
 		RplComponent node = RplComponent.Cast(radio.GetOwner().FindComponent(RplComponent));
 		if (!node || node.Id() == RplId.Invalid())
 			return;
@@ -208,10 +242,15 @@ class GRAY_RelayMessage : ScriptedRadioMessage
 			return;
 
 		Delivered.Insert(id);
+		Forward(pc, node.Id(), index, freq);
+	}
+
+	protected void Forward(SCR_PlayerController pc, RplId receiverId, int index, int freq)
+	{
 		if (pc.AdmitRelayReturn(SentAt, GRAY_RelayBatch.Count(A, B, C, D)))
 		{
 			Forwarded++;
-			pc.ForwardRelay(Sender, node.Id(), index, freq, A, B, C, D);
+			pc.ForwardRelay(Sender, receiverId, index, freq, A, B, C, D);
 		}
 	}
 }
@@ -414,14 +453,16 @@ modded class SCR_PlayerController
 
 		BaseTransceiver tx = radio.GetTransceiver(index);
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(tx);
-		if (endpoint && (!endpoint.m_bRack || !endpoint.Allowed(GetControlledEntity())))
+		if (endpoint && (!endpoint.m_bRack || !endpoint.Routes(tx, true) || !endpoint.Allowed(GetControlledEntity())))
 			return;
-		if (!tx)
+		if (!tx || GRAY_SpeakerReceiver.From(tx))
 			return;
 		if (!m_Admitted)
 			m_Admitted = new GRAY_RelayBudget();
 		if (!m_Admitted.Admit(now, GRAY_RelayBatch.Count(a, b, c, d)))
 		{
+			if (GRAY_RadioWindow.Active)
+				GRAY_RadioWindow.Active.Rejected++;
 			GRAY_VoiceLog.Warn("relay.limited", "Dropped effects at the sender limit of 16 batches or 32 effects per second.", GetPlayerId());
 			return;
 		}
@@ -429,6 +470,8 @@ modded class SCR_PlayerController
 		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();
 		if (!mode || !mode.GRAY_AdmitBackgroundBatch(now, m_Admitted))
 		{
+			if (GRAY_RadioWindow.Active)
+				GRAY_RadioWindow.Active.Rejected++;
 			GRAY_VoiceLog.Warn("relay.capacity", "Server background sound budget reached. Excess effects dropped before radio delivery.");
 			return;
 		}
@@ -446,6 +489,12 @@ modded class SCR_PlayerController
 			m_ServerMotorIndex = index;
 		}
 		GRAY_RelayMessage msg = new GRAY_RelayMessage();
+		if (GRAY_MeshReceiver.Device(tx))
+		{
+			msg.Mesh = GRAY_TransmitRoute(tx, now);
+			if (!msg.Mesh)
+				return;
+		}
 		msg.Sender = GetPlayerId();
 		msg.SentAt = now;
 		msg.A = a;
@@ -453,19 +502,38 @@ modded class SCR_PlayerController
 		msg.C = c;
 		msg.D = d;
 		msg.SetEncryptionKey(radio.GetEncryptionKey());
+		GRAY_RadioWindow window = GRAY_RadioWindow.Active;
+		int started;
+		if (window)
+			started = System.GetTickCount();
 		tx.BeginTransmission(msg);
+		if (window)
+		{
+			window.RelayMs += window.Measure(started);
+			window.Batches++;
+			window.Recipients += msg.Forwarded;
+		}
 		GRAY_VoiceLog.RelayTraffic(now, msg.Forwarded);
 	}
 
 	// Voice callbacks continue to drive the speech mix. Effect playback has
 	// its own short-lived routes created only on delivery of actual sounds.
-	void RelayReceive(int id, BaseTransceiver channel, int freq)
+	void RelayReceive(int id, BaseTransceiver channel, int freq, float quality = 0, GRAY_RepeatedSignal repeated = null)
 	{
-		if (!channel || !channel.GetRadio() || !channel.GetRadio().IsPowered() || channel.GetFrequency() != freq || channel.IsMuted() || this != GetGame().GetPlayerController() || id == GetPlayerId())
+		if (!channel || !channel.GetRadio() || !channel.GetRadio().IsPowered() || channel.GetFrequency() != freq || channel.IsMuted() || this != GetGame().GetPlayerController())
 			return;
+		if (id == GetPlayerId())
+		{
+			// Only an actual VoN callback on our private speaker is a
+			// return path. Never route the local microphone into the mix.
+			GRAY_SpeakerReceiver box = GRAY_SpeakerReceiver.From(channel);
+			if (!box || !box.BelongsTo(GetControlledEntity()) || m_GRAYListenerId == RplId.Invalid()
+				|| GRAY_SpeakerReceiver.DeviceId(channel.GetRadio().GetOwner()) != m_GRAYListenerId)
+				return;
+		}
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (slider)
-			slider.ReceiveFrequency(channel, id, channel.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY);
+			slider.GRAY_RadioPacket(id, channel, freq, quality, repeated);
 	}
 
 	protected GRAY_HeardRadio EffectRoute(int id, BaseTransceiver channel, int freq)
@@ -505,6 +573,8 @@ modded class SCR_PlayerController
 	{
 		if (!Replication.IsServer())
 			return;
+		if (GRAY_RadioWindow.Active && receiverId == m_GRAYListenerId)
+			GRAY_RadioWindow.Active.SpeakerRelays++;
 		if (this == GetGame().GetPlayerController())
 			RpcDo_Relay(id, receiverId, index, freq, a, b, c, d);
 		else
@@ -524,7 +594,9 @@ modded class SCR_PlayerController
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 		if (!slider)
 			return 1;
-		return slider.RadioLevel(channel) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01 * slider.PlayerPercent(sender) * 0.01;
+		if (slider.GRAY_DialInhibited(channel))
+			return 0;
+		return slider.GRAY_ListeningLevel(channel) * 0.1 * GRAY_ListenerSettings.Get().RadioPercent() * 0.01 * slider.PlayerPercent(sender) * 0.01;
 	}
 
 	[RplRpc(RplChannel.Unreliable, RplRcver.Owner)]
@@ -550,17 +622,64 @@ modded class SCR_PlayerController
 			return;
 		if (GRAY_IsVoiceBlocked(id))
 			return;
+		GRAY_RepeatedSignal repeated;
+		GRAY_RepeaterReceiver transport;
+		if (GRAY_RepeaterReceiver.Instances)
+			transport = GRAY_RepeaterReceiver.Cast(radio.GetOwner().FindComponent(GRAY_SpeakerReceiver));
+		if (transport)
+		{
+			repeated = transport.ResolveCall(this, id, channel, freq);
+			if (!repeated)
+				return;
+			channel = repeated.Dial;
+			freq = repeated.KHz;
+		}
 		float now = GetGame().GetWorld().GetWorldTime();
 		float receiveGain = RelayGain(channel, id);
+		if (GRAY_MeshReceiver.Routed(channel, freq) && !GRAY_MeshReceiver.Find(id, channel, freq, now))
+			return;
 		if (receiveGain <= 0)
 			return;
 		GRAY_HeardRadio route = EffectRoute(id, channel, freq);
 		if (!s_RelayCatalog)
 			s_RelayCatalog = new GRAY_EventCatalog();
 		Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
+		route.Output.Speaker = GRAY_SpeakerReceiver.From(channel);
+		GRAY_RadioField field;
 		if (slider)
-			route.Output.Ear = slider.RadioEar(route.Channel);
+		{
+			route.Output.SetEar(slider.RadioEar(channel));
+			field = slider.GRAY_RelayField();
+		}
+		if (!route.Output.Receiver.Tune(field, id, channel, route.Output.Speaker, GetControlledEntity(), now, repeated))
+		{
+			route.Output.Tick(now, false);
+			return;
+		}
 		route.Output.ApplyBatch(s_RelayCatalog, a, b, c, d, GetControlledEntity(), now, receiveGain);
+		if (!route.Output.BatchPlayed || route.Output.Speaker || !slider)
+			return;
+
+		// Refresh the native row for this player only. Do not inject a VoN
+		// packet, key the voice mixer or turn a public speaker into a radio HUD.
+		SCR_VoNComponent voice = SCR_VoNComponent.Cast(GetControlledEntity().FindComponent(SCR_VoNComponent));
+		if (!voice)
+			return;
+		SCR_VonDisplay display = voice.GetDisplay();
+		if (display)
+			display.OnReceive(id, false, channel, freq, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The effects receiver evaluates propagation separately during mic silence.
+	bool GRAY_PlayingRelay(int sender, BaseTransceiver dial, int frequency)
+	{
+		if (!dial || !m_Heard)
+			return false;
+		GRAY_HeardRadio route = m_Heard.Get(sender);
+		if (!route || route.Channel != dial || route.Frequency != frequency || route.Output.Speaker || !route.Output.Playing())
+			return false;
+		return !GRAY_MeshReceiver.Routed(dial, frequency) || GRAY_MeshReceiver.Find(sender, dial, frequency, GetGame().GetWorld().GetWorldTime()) != null;
 	}
 
 	protected void CheckRelay()
@@ -571,15 +690,22 @@ modded class SCR_PlayerController
 		for (int i = m_Heard.Count()-1; i >= 0; --i)
 		{
 			GRAY_HeardRadio route = m_Heard.GetElement(i);
-			bool active = listening && route.Audible();
+			bool active = listening && route.Audible() && !GRAY_IsVoiceBlocked(m_Heard.GetKey(i));
+			if (active && GRAY_MeshReceiver.Routed(route.Channel, route.Frequency))
+				active = GRAY_MeshReceiver.Find(m_Heard.GetKey(i), route.Channel, route.Frequency, now) != null;
+			if (active && route.Output.Speaker)
+			{
+				float leftGain, rightGain;
+				active = route.Output.Speaker.Channels(GetControlledEntity(), leftGain, rightGain);
+			}
 			float level;
 			if (active)
 				level = RelayGain(route.Channel, m_Heard.GetKey(i));
-			if (level > 0 && route.Output.HasMotor())
+			if (level > 0)
 			{
 				Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(FindComponent(Gray_VoiceSlider));
 				if (slider)
-					route.Output.CheckMotorMix(level, slider.RadioEar(route.Channel));
+					route.Output.CheckMix(s_RelayCatalog, GetControlledEntity(), now, level, slider.RadioEar(route.Channel));
 			}
 			route.Output.Tick(now, active && level > 0);
 			if (!active || !route.Output.Playing())
@@ -591,6 +717,11 @@ modded class SCR_PlayerController
 
 	override void OnControlledEntityChanged(IEntity from, IEntity to)
 	{
+		if (from != to && Replication.IsServer())
+		{
+			SCR_PlayerController controller = this;
+			controller.GRAY_ResetRetransmission();
+		}
 		if (m_Heard)
 		{
 			GetGame().GetCallqueue().Remove(CheckRelay);
@@ -614,9 +745,53 @@ modded class SCR_VoNComponent
 	//------------------------------------------------------------------------------------------------
 	override protected event void OnReceive(int playerId, bool isSenderEditor, BaseTransceiver receiver, int frequency, float quality)
 	{
-		super.OnReceive(playerId, isSenderEditor, receiver, frequency, quality);
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (pc && !receiver && !isSenderEditor && playerId > 0 && playerId != pc.GetPlayerId())
+		{
+			Gray_VoiceSlider slider = Gray_VoiceSlider.Cast(pc.FindComponent(Gray_VoiceSlider));
+			if (slider)
+				slider.GRAY_DirectPacket(playerId);
+		}
+		GRAY_RepeatedSignal repeated;
+		if (GRAY_RepeaterReceiver.Instances && pc && receiver && !isSenderEditor)
+		{
+			GRAY_RepeaterReceiver transport = GRAY_RepeaterReceiver.Cast(GRAY_SpeakerReceiver.From(receiver));
+			if (transport)
+			{
+				repeated = transport.ResolveCall(pc, playerId, receiver, frequency);
+				if (!repeated)
+				{
+					Gray_VoiceSlider listener = Gray_VoiceSlider.Cast(pc.FindComponent(Gray_VoiceSlider));
+					if (listener)
+						listener.GRAY_RejectReturn(playerId, receiver);
+					return;
+				}
+				receiver = repeated.Dial;
+				frequency = repeated.KHz;
+			}
+		}
+		// Native VoN needs a storage slot to find the listener. Present the
+		// corresponding vehicle dial to both the native HUD and our mixer.
 		if (pc && receiver && !isSenderEditor)
-			pc.RelayReceive(playerId, receiver, frequency);
+		{
+			GRAY_SpeakerReceiver bridge = GRAY_SpeakerReceiver.From(receiver);
+			if (bridge && bridge.Kind() == GRAY_SpeakerReceiver.HEADSET)
+			{
+				receiver = bridge.Headset(pc.GetControlledEntity(), frequency);
+				if (!receiver || playerId == pc.GetPlayerId())
+					return;
+				// An O/R call reaches all crew without moving their own circuit selector.
+				frequency = receiver.GetFrequency();
+			}
+			else if (!bridge)
+			{
+				GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(receiver);
+				if (terminal && (!terminal.ListeningMaster(receiver) || terminal.ListenLine(frequency) != frequency))
+					return;
+			}
+		}
+		super.OnReceive(playerId, isSenderEditor, receiver, frequency, quality);
+		if (pc && receiver && !isSenderEditor)
+			pc.RelayReceive(playerId, receiver, frequency, quality, repeated);
 	}
 }

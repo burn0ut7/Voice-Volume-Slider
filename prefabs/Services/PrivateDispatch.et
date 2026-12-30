@@ -1,0 +1,9 @@
+GenericEntity {
+ ID "D785F3BA902E35C2"
+ components {
+  GRAY_PhoneService "{D785F3BA902E35C3}" {
+   m_sNumber "200"
+   m_sLabel "DISPATCH"
+  }
+ }
+}

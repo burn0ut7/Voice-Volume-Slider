@@ -1,0 +1,101 @@
+GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "chickenNuggets"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{ACF50100FDFE0011}" {
+     ChannelFrequency 462563
+     "Transmitting Range" 3219
+     "Min tunable frequency" 462563
+     "Max tunable frequency" 467713
+     "Frequency resolution" 25
+    }
+   }
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "Motovola Talkalong FR50"
+     Description "Compact UHF family radio with 14 fixed FM channels, a 0.5 W transmitter and an integral antenna. Up to two miles in open terrain."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.187
+     SizeSetupStrategy Manual
+     ItemVolume 240
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.025
+    }
+    ItemAnimationAttributes ItemAnimationAttributes "{5A6C68D9F96BC9BE}" {
+     AnimationInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+     AnimationAttachments {
+      AnimationAttachmentInfo "{5A6C68D9E9C72006}" {
+       AnimGraph "{402BB5FA2891D687}Assets/Items/Equipment/workspaces/Radio_ANPRC68.agr"
+       AnimInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+       BindingName "Gadget"
+      }
+     }
+     AllowInspection 1
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -12 -22 0
+      CameraDistanceToItem 1.6
+      FOV 10
+     }
+     SCR_VONPreviewAttributes "{5D707E04FA36BFF5}" {
+      CameraOrbitAngles -12 -22 20
+      CameraDistanceToItem 0.55
+      FOV 35
+     }
+    }
+   }
+  }
+  MeshObject "{5A30BAE7673C63D1}" {
+   Object "{ACF50100FDFE0003}Assets/Items/Equipment/Radios/FR50/Radio_FR50.xob"
+  }
+  RigidBody "{5A30BAE7673C63D3}" {
+   CenterOfMass 0 0.059 0
+   ModelGeometry 1
+   CCDRadius 0.015
+  }
+  GRAY_FR50Component "{5A30BAE7673C63D4}" {
+   m_eAnimVariable ANPRC68
+   m_vGripAngles 180 0 0
+   m_vGripOffset 0.001 0.034 0.002
+   m_vKeypad 0 -0.048 0.184
+   m_fPivot 0.075
+   m_GRAYRadioKit GRAY_RadioKit "{ACF50100FDFE0012}" {
+    Audio GRAY_AudioSocket "{ACF50100FDFE08B8}" {
+     Plug "{9687735D7BD4A5F5}Assets/Items/Equipment/Radios/CommsWear/Boot_12.xob"
+     Offset -0.0281 0.077 0.0035
+     Direction -1 0 0
+    }
+    Model FM_12_5_KHZ
+    Speech ANALOG_FM
+    Output RADIO
+    PowerMW 500
+    LowMW -1
+    Antenna INSTALLED_DBI
+    AntennaValue 2.15
+    FixedAntenna 1
+   }
+  }
+  SCR_MeleeWeaponProperties "{ACF50100FDFE003B}" {
+  }
+  ParametricMaterialInstanceComponent "{ACF50100FDFE0013}" {
+   EmissiveMultiplier 0
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0.073 0
+     }
+     Radius 0.115
+    }
+   }
+  }
+ }
+}

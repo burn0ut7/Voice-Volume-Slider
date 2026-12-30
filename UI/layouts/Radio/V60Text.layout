@@ -1,0 +1,26 @@
+FrameWidgetClass {
+ Name "PhoneKeyboard"
+ Slot FrameWidgetSlot "{C0D6F60A12B70041}" {
+  SizeX 4
+  OffsetRight -4
+  SizeY 4
+  OffsetBottom -4
+ }
+ "Ignore Cursor" 1
+ Opacity 0
+ {
+  EditBoxWidgetClass "{C0D6F60A12B70042}" {
+   Name "TextInput"
+   Slot FrameWidgetSlot "{C0D6F60A12B70043}" {
+    Anchor 0 0 1 1
+    OffsetLeft 0
+    OffsetTop 0
+    OffsetRight 0
+    OffsetBottom 0
+   }
+   Clipping 1
+   style blank
+   "Font Size" 16
+  }
+ }
+}

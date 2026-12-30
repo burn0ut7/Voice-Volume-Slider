@@ -1,6 +1,8 @@
 // Generated from mixer routes. The wire IDs must match across peers.
 class GRAY_EventCatalog
 {
+	// Optional pack projects use their own graph and only the original controls.
+	static const int BUILTIN_COUNT = 190;
 	static const ResourceName METERS = "{1A7D3B090A77E135}EventMeters.conf";
 	ref array<ResourceName> Files = {};
 	ref array<string> Events = {};
@@ -10,9 +12,9 @@ class GRAY_EventCatalog
 
 	void GRAY_EventCatalog()
 	{
-		Kind.Resize(190);
-		Files.Resize(190);
-		Events.Resize(190);
+		Kind.Resize(BUILTIN_COUNT);
+		Files.Resize(BUILTIN_COUNT);
+		Events.Resize(BUILTIN_COUNT);
 
 		LoadShots();
 		LoadBlasts();

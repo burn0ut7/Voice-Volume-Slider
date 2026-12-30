@@ -6,6 +6,15 @@ class GRAY_ExternalRadioAction : ScriptedUserAction
 
 	protected GRAY_VehicleStation m_Station;
 
+	//------------------------------------------------------------------------------------------------
+	protected bool UsingHeadset(IEntity user)
+	{
+		SCR_VoNComponent voice = GRAY_AudioLead.Wearer(user);
+		if (!voice || !m_Station || voice.GRAY_ExternalStation() != m_Station)
+			return false;
+		return voice.GRAY_PluggedInto(voice.GRAY_ResolveVehicleRadio(true, user));
+	}
+
 	override void Init(IEntity pOwnerEntity, GenericComponent pManagerComponent)
 	{
 		m_Station = GRAY_VehicleStation.Resolve(pOwnerEntity);
@@ -13,25 +22,9 @@ class GRAY_ExternalRadioAction : ScriptedUserAction
 
 	override bool GetActionNameScript(out string outName)
 	{
-		bool connected;
-		PlayerController pc = GetGame().GetPlayerController();
-		if (pc && pc.GetControlledEntity())
-		{
-			SCR_VoNComponent voice = SCR_VoNComponent.Cast(pc.GetControlledEntity().FindComponent(SCR_VoNComponent));
-			if (voice && voice.GRAY_ExternalStation() == m_Station)
-			{
-				connected = voice.GRAY_OnIntercom();
-				if (m_bRack)
-					connected = voice.GRAY_ExternalRack();
-			}
-		}
-		outName = "Connect to ";
-		if (connected)
-			outName = "Disconnect from ";
+		outName = "#VVS-TakeCrewPhone";
 		if (m_bRack)
-			outName += "vehicle rack";
-		else
-			outName += "intercom";
+			outName = "#VVS-TakeRackPhone";
 		return true;
 	}
 
@@ -39,8 +32,10 @@ class GRAY_ExternalRadioAction : ScriptedUserAction
 	{
 		if (!user || !m_Station || CompartmentAccessComponent.GetVehicleIn(user) || GRAY_SpectatorVoice.Active(user))
 			return false;
+		if (user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(GetOwner()))
+			return false;
 		if (m_bRack)
-			return m_Station.AllowsExternalRack();
+			return m_Station.AllowsExternalRack() && !UsingHeadset(user);
 		return m_Station.AllowsExternalIntercom();
 	}
 

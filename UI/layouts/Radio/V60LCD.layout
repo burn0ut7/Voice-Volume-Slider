@@ -1,0 +1,81 @@
+FrameWidgetClass {
+ Name "PhoneDisplay"
+ "Z Order" 5000
+ Slot FrameWidgetSlot "{C0D6F60A12B70031}" {
+  SizeX 600
+  OffsetRight -600
+  SizeY 504
+  OffsetBottom -504
+ }
+ "Ignore Cursor" 1
+ {
+  RTTextureWidgetClass "{C0D6F60A12B70032}" {
+   Name "Glass"
+   Slot FrameWidgetSlot "{C0D6F60A12B70033}" {
+    SizeX 600
+    OffsetRight -600
+    SizeY 504
+    OffsetBottom -504
+   }
+   {
+    CanvasWidgetClass "{C0D6F60A12B70034}" {
+     Name "Pixels"
+     Slot FrameWidgetSlot "{C0D6F60A12B70035}" {
+      Anchor 0 0 1 1
+      OffsetLeft 0
+      OffsetTop 0
+      OffsetRight 0
+      OffsetBottom 0
+     }
+     SizeInUnits 600 504
+     Clear 1
+     ClearColor 0.6 0.69 0.57 1
+    }
+    RenderTargetWidgetClass "{C0D6F60A12B70036}" {
+     Name "Viewfinder"
+     Slot FrameWidgetSlot "{C0D6F60A12B70037}" {
+      OffsetLeft 0
+      OffsetTop 0
+      SizeX 576
+      OffsetRight -576
+      SizeY 324
+      OffsetBottom -324
+     }
+     "Is Visible" 0
+     "Ignore Cursor" 1
+     "Use Engine Scale" 0
+     "Use clear color" 1
+     "Clear Color" 0 0 0 1
+    }
+    FrameWidgetClass "{C0D6F60A12B70050}" {
+     Name "PhotoWindow"
+     Slot FrameWidgetSlot "{C0D6F60A12B70051}" {
+      OffsetLeft 12
+      OffsetTop 12
+      SizeX 576
+      OffsetRight -588
+      SizeY 324
+      OffsetBottom -336
+     }
+     "Ignore Cursor" 1
+     {
+      ImageWidgetClass "{C0D6F60A12B70040}" {
+       Name "Detail"
+       Slot FrameWidgetSlot "{C0D6F60A12B70041}" {
+        OffsetLeft 0
+        OffsetTop 0
+        SizeX 576
+        OffsetRight -576
+        SizeY 324
+        OffsetBottom -324
+       }
+       "Is Visible" 0
+       "Ignore Cursor" 1
+       Color 1 1 1 1
+      }
+     }
+    }
+   }
+  }
+ }
+}

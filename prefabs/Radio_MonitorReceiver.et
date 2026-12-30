@@ -1,0 +1,39 @@
+GenericEntity {
+ ID "D785F3BA902E35A2"
+ components {
+  BaseRadioComponent "{D785F3BA902E35A3}" {
+   "Encryption key" "GRAY_UNASSIGNED"
+   "Turned on" 0
+   Transceivers {
+    RadioTransceiver "{D785F3BA902E35A4}" {
+     ChannelFrequency 32000
+     "Transmitting Range" 1
+     "Min tunable frequency" 1
+     "Max tunable frequency" 2479000
+     "Frequency resolution" 1
+    }
+   }
+  }
+  GRAY_MonitorReceiver "{D785F3BA902E35A5}" {
+  }
+  InventoryItemComponent "{D785F3BA902E35A8}" {
+   Attributes SCR_ItemAttributeCollection "{D785F3BA902E35A9}" {
+    CommonItemType "GRAY_SPEAKER_RECEIVER"
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.001
+     SizeSetupStrategy Manual
+     ItemDimensions 1 1 1
+     ItemVolume 1
+    }
+    m_SlotType SLOT_GADGETS_STORAGE
+   }
+  }
+  RplComponent "{D785F3BA902E35A6}" {
+   "Self Insert" 0
+   "Rpl State Override" Runtime
+   "Parent Node From Parent Entity" 0
+  }
+  Hierarchy "{D785F3BA902E35A7}" {
+  }
+ }
+}

@@ -19,6 +19,9 @@ modded class SCR_VoNComponent
 		}
 		if (id == m_GRAYOutsideId && rack == m_GRAYRackOutside)
 			return;
+		// One cable at a time. A vehicle connection replaces a ground antenna.
+		if (station)
+			GRAY_UnplugMast();
 		m_GRAYOutsideId = id;
 		m_GRAYRackOutside = rack;
 		Replication.BumpMe();
@@ -39,7 +42,7 @@ modded class SCR_VoNComponent
 		return m_GRAYRackOutside;
 	}
 
-	[RplProp(onRplName: "GRAY_RouteChanged")]
+	[RplProp(onRplName: "GRAY_CrewLeadChanged")]
 	protected bool m_GRAYIntercom;
 
 	void GRAY_SetIntercom(bool connected)
@@ -47,72 +50,18 @@ modded class SCR_VoNComponent
 		if (!Replication.IsServer() || m_GRAYIntercom == connected)
 			return;
 		m_GRAYIntercom = connected;
-		GRAY_RouteChanged();
+		GRAY_CrewLeadChanged();
 		Replication.BumpMe();
 	}
 
+	protected void GRAY_CrewLeadChanged()
+	{
+		GRAY_RefreshBinding(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool GRAY_OnIntercom()
 	{
 		return m_GRAYIntercom;
-	}
-}
-
-modded class SCR_VONEntryRadio
-{
-	override void AdjustEntry(int modifier)
-	{
-		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
-		if (endpoint && !endpoint.m_bRack)
-			AdjustEntryModif(modifier);
-		else
-			super.AdjustEntry(modifier);
-	}
-
-	override void AdjustEntryModif(int modifier)
-	{
-		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
-		if (!endpoint || endpoint.m_bRack)
-		{
-			if (endpoint && m_RadioTransceiver.GetFrequencyResolution() == 1)
-				modifier *= 100;
-			super.AdjustEntryModif(modifier);
-			return;
-		}
-		bool cargo;
-		GRAY_VehicleStation station = GRAY_VehicleStation.Connected(GetGame().GetPlayerController().GetControlledEntity(), cargo);
-		if (!station)
-			return;
-		int index = m_RadioTransceiver.GetFrequency() - GRAY_VehicleEndpoint.BASE;
-		index = Math.ClampInt(index + modifier, 0, GRAY_VehicleEndpoint.CHANNELS - 1);
-		m_iFrequency = GRAY_VehicleEndpoint.BASE + index;
-		m_sText = GRAY_VehicleEndpoint.ChannelName(m_iFrequency);
-		if (modifier != 0 && IsUsable())
-			m_RadioTransceiver.SetFrequency(m_iFrequency);
-	}
-
-	override void Update()
-	{
-		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(m_RadioTransceiver);
-		if (endpoint)
-		{
-			m_iFrequency = m_RadioTransceiver.GetFrequency();
-			if (endpoint.m_bRack)
-			{
-				SetChannelText("Vehicle rack");
-				SetFrequencyTextOverwrite((m_iFrequency / 1000).ToString() + "." + (m_iFrequency % 1000).ToString(3) + " MHz");
-			}
-			else
-			{
-				SetChannelText("Intercom");
-				SetFrequencyTextOverwrite(GRAY_VehicleEndpoint.ChannelName(m_iFrequency));
-			}
-		}
-		super.Update();
-		if (endpoint && !endpoint.m_bRack)
-		{
-			SCR_VONEntryComponent row = SCR_VONEntryComponent.Cast(m_EntryComponent);
-			if (row)
-				row.SetTransceiverText(string.Empty);
-		}
 	}
 }

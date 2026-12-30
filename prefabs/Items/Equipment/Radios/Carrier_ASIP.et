@@ -1,0 +1,87 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "AN/PRC-119F manpack"
+     Description "ASIP radio carrier with removable RT-1523F. Wear on your back or transfer the receiver to a vehicle."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.6
+     SizeSetupStrategy Manual
+     ItemDimensions 17 28 14
+     ItemVolume 6500
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{A51515230000203D}" {
+      CameraOrbitAngles -12 -25 0
+      CameraDistanceToItem 2.4
+      CameraOffset 0 -0.1 0
+      FOV 10
+     }
+    }
+    m_Size SLOT_2x2
+    m_SlotType SLOT_BACKPACK
+   }
+  }
+  MeshObject "{A515152300002016}" {
+   Object "{A7C752D5137BBC9E}Assets/Items/Equipment/Radios/RT1523/Carrier_ASIP.xob"
+   InheritVisibility 1
+  }
+  RigidBody "{A515152300002017}" {
+   CenterOfMass 0 -0.105 0
+   ModelGeometry 1
+  }
+  BaseLoadoutClothComponent "{A515152300002018}" {
+   AreaType LoadoutBackpackArea "{A515152300002019}" {
+   }
+   WornModel "{EF1492169A7875BB}Assets/Items/Equipment/Radios/RT1523/Carrier_ASIP_Worn.xob"
+   ItemModel "{A7C752D5137BBC9E}Assets/Items/Equipment/Radios/RT1523/Carrier_ASIP.xob"
+   VisibleInVehicle 0
+   DepthBack 0.025
+   OffsetShoulderLeft -0.1
+   OffsetShoulderRight 0.1
+  }
+  SCR_EquipmentStorageComponent "{A51515230000201A}" {
+   Priority 60
+   StoragePurpose 0x40 0x1
+   UseVirtualInventoryReplication 0
+   InitialStorageSlots {
+    GRAY_ASIPReceiverSlot Receiver {
+     PivotID "spine5"
+     Offset 0 0.2717 -0.2018
+     Angles 95.68 180 0
+     DisablePhysicsInteraction 1
+     Prefab "{AC701275FF30556B}prefabs/Items/Equipment/Radios/Radio_RT1523.et"
+     AllowedItemTypes {
+      "GRAY_ASIP_SET"
+     }
+     AnimatedMeshRefference "{EF1492169A7875BB}Assets/Items/Equipment/Radios/RT1523/Carrier_ASIP_Worn.xob"
+    }
+   }
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 -0.08 0
+     }
+     Radius 0.16
+    }
+   }
+   additionalActions {
+    GRAY_ASIPInspectAction "{A515152310010003}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo SCR_ActionUIInfo "{A515152310010004}" {
+      Name "Operate RT-1523F"
+     }
+    }
+    SCR_EquipClothAction "{A51515230000201B}" : "{83B98F1A96591AC6}Prefabs/Characters/Core/Actions/EquipClothAction.conf" {
+    }
+   }
+  }
+ }
+}

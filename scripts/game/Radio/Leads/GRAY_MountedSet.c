@@ -1,0 +1,153 @@
+//! Only the hardware is shared. Each occupant keeps their own authorized
+//! receiver and click target, including seats whose handset is hidden.
+class GRAY_MountedSet
+{
+	protected static ref array<GRAY_MountedSet> s_Active = {};
+	protected IEntity m_Mount;
+	protected GRAY_LeadOutlet m_Definition;
+	protected bool m_bLocal;
+	protected bool m_bPlaced;
+	protected int m_iUsers;
+	protected int m_iService;
+	IEntity Radio;
+	bool TwinJack;
+	protected IEntity m_Speaker;
+	protected bool m_bJ2;
+	ref GRAY_LS671Panel SpeakerPanel;
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_MountedSet Acquire(IEntity mount, GRAY_LeadOutlet definition, int service)
+	{
+		foreach (GRAY_MountedSet old : s_Active)
+		{
+			if (old && old.m_Mount == mount && old.m_Definition == definition && old.m_iService == service && old.Radio)
+			{
+				old.m_iUsers++;
+				return old;
+			}
+		}
+		GRAY_MountedSet installation = new GRAY_MountedSet();
+		if (!installation.Prepare(mount, definition, service))
+			return null;
+		installation.m_iUsers = 1;
+		s_Active.Insert(installation);
+		return installation;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool Prepare(IEntity mount, GRAY_LeadOutlet definition, int service)
+	{
+		m_Mount = mount;
+		m_Definition = definition;
+		m_iService = service;
+		vector pin[4];
+		// Never cover native installed equipment with a second case.
+		if (service == GRAY_ELead.RACK)
+		{
+			for (IEntity child = mount.GetChildren(); child; child = child.GetSibling())
+			{
+				if (child.GetPrefabData() && GRAY_LeadOutlet.Bone(child, "i_audio", pin))
+				{
+					Radio = child;
+					break;
+				}
+			}
+		}
+		if (!Radio)
+		{
+			if (!definition || definition.Receiver.IsEmpty())
+				return false;
+			Radio = GRAY_LeadOutlet.Part(mount, definition.Receiver);
+			if (!GRAY_LeadOutlet.Bone(Radio, "i_audio", pin))
+			{
+				if (Radio)
+					delete Radio;
+				return false;
+			}
+			m_bLocal = true;
+			vector identity[4];
+			Math3D.MatrixIdentity4(identity);
+			if (definition.Supports)
+			{
+				foreach (ResourceName mesh : definition.Supports)
+				{
+					IEntity bracket = GRAY_LeadOutlet.Part(Radio, mesh);
+					if (bracket)
+						bracket.SetLocalTransform(identity);
+				}
+			}
+			Place();
+		}
+		TwinJack = definition && definition.Receiver == "{AA10DBBF257CD5BE}Assets/Items/Equipment/Radios/RT1523/Radio_RT1523.xob";
+		if (service == GRAY_ELead.RACK && TwinJack)
+		{
+			GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
+			if (fit && fit.LS671)
+			{
+				m_bJ2 = fit.LSHandset;
+				m_Speaker = GRAY_LeadOutlet.Part(Radio, GRAY_LS671Panel.MODEL);
+				if (m_Speaker)
+				{
+					vector origin[4];
+					Math3D.MatrixIdentity4(origin);
+					m_Speaker.SetLocalTransform(origin);
+					SpeakerPanel = GRAY_LS671Panel.Install(m_Speaker, fit);
+				}
+			}
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// All three views use the same physical jack. The seated cord needs the
+	// mating plane on its part, the parked and outside cords use mount space.
+	IEntity HandsetReceiver()
+	{
+		if (m_bJ2)
+			return m_Speaker;
+		return Radio;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool HandsetSocket(out vector pose[4], bool local = false)
+	{
+		string joint = "i_audio";
+		if (m_bJ2)
+			joint = "i_headset";
+		IEntity unit = HandsetReceiver();
+		if (local)
+			return GRAY_LeadOutlet.Bone(unit, joint, pose);
+		return GRAY_LeadOutlet.SocketOn(unit, joint, m_Mount, pose);
+	}
+
+	//------------------------------------------------------------------------------------------------
+
+	void Place()
+	{
+		if (!m_bLocal || !Radio || !m_Definition)
+			return;
+		if (m_bPlaced && m_Definition.Socket.GetBoneName().IsEmpty())
+			return;
+		m_bPlaced = true;
+		vector pose[4];
+		m_Definition.Socket.GetModelTransform(pose);
+		Radio.SetLocalTransform(pose);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Release()
+	{
+		m_iUsers--;
+		if (m_iUsers > 0)
+			return;
+		s_Active.RemoveItem(this);
+		if (SpeakerPanel)
+			SpeakerPanel.Detach();
+		SpeakerPanel = null;
+		if (m_Speaker)
+			delete m_Speaker;
+		if (m_bLocal && Radio)
+			SCR_EntityHelper.DeleteEntityAndChildren(Radio);
+		Radio = null;
+	}
+}

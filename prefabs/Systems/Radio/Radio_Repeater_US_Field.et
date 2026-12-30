@@ -1,0 +1,154 @@
+GenericEntity {
+ ID "3F33BC0100000080"
+ components {
+  RplComponent "{3F33BC0100000038}" {
+   "Rpl State Override" Runtime
+  }
+  MeshObject "{3F33BC0100000039}" {
+   Object "{0F55504A35401163}Assets/Props/Military/Radios/RadioStation_ANPRC77_01.xob"
+  }
+  RigidBody "{3F33BC010000003A}" {
+   ResponseIndex "SmallDestructible"
+   ModelGeometry 1
+   Static 1
+  }
+  SCR_DestructionMultiPhaseComponent "{3F33BC010000003B}" : "{76DA308CC9E2AB84}Prefabs/Props/Core/DestructionMultiPhase_Base.ct" {
+   Enabled 1
+  }
+  BaseRadioComponent "{3F33BC0100000022}" {
+   "Encryption key" "chickenNuggets"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{3F33BC0100000023}" {
+     ChannelFrequency 46000
+     "Transmitting Range" 10000
+     "Min tunable frequency" 30000
+     "Max tunable frequency" 75950
+     "Frequency resolution" 50
+    }
+    RadioTransceiver "{3F33BC0100000024}" {
+     ChannelFrequency 58000
+     "Transmitting Range" 10000
+     "Min tunable frequency" 30000
+     "Max tunable frequency" 75950
+     "Frequency resolution" 50
+    }
+   }
+  }
+  GRAY_Retransmitter "{3F33BC0100000025}" {
+   m_bFieldCables 1
+   m_A GRAY_SiteFeed "{3F33BC0100000026}" {
+    Kit GRAY_RadioKit "{3F33BC0100000028}" {
+     Model PRC77
+    }
+    Port A
+   }
+   m_B GRAY_SiteFeed "{3F33BC0100000027}" {
+    Kit GRAY_RadioKit "{3F33BC0100000029}" {
+     Model PRC77
+    }
+    Port B
+   }
+  }
+  Hierarchy "{3F33BC010000002A}" {
+  }
+  ActionsManagerComponent "{3F33BC010000002B}" {
+   ActionContexts {
+    UserActionContext "{3F33BC010000002C}" {
+     ContextName "retransmission"
+     Position PointInfo "{3F33BC010000002D}" {
+      Offset 0.25 0.3 0
+     }
+     Radius 2
+    }
+   }
+   additionalActions {
+    GRAY_RetransmitSwitch "{3F33BC010000002E}" {
+     ParentContextList {
+      "retransmission"
+     }
+     UIInfo UIInfo "{3F33BC010000002F}" {
+      Name "Switch retransmission"
+     }
+    }
+    GRAY_SetRelayChannel "{3F33BC0100000061}" {
+     ParentContextList {
+      "retransmission"
+     }
+     UIInfo UIInfo "{3F33BC0100000062}" {
+      Name "Copy selected radio"
+     }
+     m_iSide 0
+    }
+    GRAY_SetRelayChannel "{3F33BC0100000071}" {
+     ParentContextList {
+      "retransmission"
+     }
+     UIInfo UIInfo "{3F33BC0100000072}" {
+      Name "Copy selected radio"
+     }
+     m_iSide 1
+    }
+    GRAY_PatchRelay "{3F33BC0100000090}" {
+     ParentContextList {
+      "retransmission"
+     }
+     UIInfo UIInfo "{3F33BC0100000091}" {
+      Name "Antenna cable"
+     }
+     m_iSide 0
+     m_bRemove 0
+    }
+    GRAY_PatchRelay "{3F33BC0100000092}" {
+     ParentContextList {
+      "retransmission"
+     }
+     UIInfo UIInfo "{3F33BC0100000093}" {
+      Name "Antenna cable"
+     }
+     m_iSide 0
+     m_bRemove 1
+    }
+    GRAY_PatchRelay "{3F33BC0100000094}" {
+     ParentContextList {
+      "retransmission"
+     }
+     UIInfo UIInfo "{3F33BC0100000095}" {
+      Name "Antenna cable"
+     }
+     m_iSide 1
+     m_bRemove 0
+    }
+    GRAY_PatchRelay "{3F33BC0100000096}" {
+     ParentContextList {
+      "retransmission"
+     }
+     UIInfo UIInfo "{3F33BC0100000097}" {
+      Name "Antenna cable"
+     }
+     m_iSide 1
+     m_bRemove 1
+    }
+   }
+  }
+ }
+ {
+  GenericEntity : "{4417ED07902CE47E}Prefabs/Props/Military/Radios/RadioStation_ANPRC77_01.et" {
+   ID "3F33BC0100000030"
+   components {
+    RplComponent "{5624A88DC2D9928D}" {
+     Enabled 1
+     "Rpl State Override" Runtime
+    }
+    SCR_DestructionMultiPhaseComponent "{5624A88D86EFE8BA}" {
+     Enabled 1
+    }
+    GRAY_CompanionSet "{3F33BC0100000032}" {
+    }
+    Hierarchy "{3F33BC0100000031}" {
+    }
+   }
+   coords 0.55 0 0
+  }
+ }
+}

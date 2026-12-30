@@ -1,0 +1,103 @@
+GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "GRAY_MPU5_GAME"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{96A0F0007456ABC1}" {
+     ChannelFrequency 2231000
+     "Transmitting Range" 3500
+     "Min tunable frequency" 2230000
+     "Max tunable frequency" 2442375
+     "Frequency resolution" 25
+    }
+    RadioTransceiver "{96A0F0007456ABC2}" {
+     ChannelFrequency 2231025
+     "Transmitting Range" 3500
+     "Min tunable frequency" 2230000
+     "Max tunable frequency" 2442375
+     "Frequency resolution" 25
+    }
+   }
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "MPU5"
+     Description "S-band mesh radio with two active push-to-talk groups. Program it from Radio Controls on a Milky Way phone."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 1.02
+     SizeSetupStrategy Manual
+     ItemVolume 585
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.023
+    }
+    ItemAnimationAttributes ItemAnimationAttributes "{5A6C68D9F96BC9BE}" {
+     AnimationInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+     AnimationAttachments {
+      AnimationAttachmentInfo "{5A6C68D9E9C72006}" {
+       AnimGraph "{402BB5FA2891D687}Assets/Items/Equipment/workspaces/Radio_ANPRC68.agr"
+       AnimInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+       BindingName "Gadget"
+      }
+     }
+     AllowInspection 1
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -12 -22 0
+      CameraDistanceToItem 2.5
+      FOV 10
+     }
+     SCR_VONPreviewAttributes "{5D707E04FA36BFF5}" {
+      CameraOrbitAngles -12 -22 20
+      CameraDistanceToItem 0.55
+      FOV 35
+     }
+    }
+   }
+  }
+  MeshObject "{5A30BAE7673C63D1}" {
+   Object "{0931BE45A70C4315}Assets/Items/Equipment/Radios/MPU5/Radio_MPU5.xob"
+  }
+  RigidBody "{5A30BAE7673C63D3}" {
+   CenterOfMass 0 0.108 0
+   ModelGeometry 1
+   CCDRadius 0.015
+  }
+  GRAY_MPU5Component "{5A30BAE7673C63D4}" {
+   m_eAnimVariable ANPRC68
+   m_vGripOffset 0 0.047 0
+   m_vKeypad -0.025 -0.042 0.265
+   m_fPivot 0.169
+   m_GRAYRadioKit GRAY_RadioKit "{96A0F0007456ABC3}" {
+    Audio GRAY_AudioSocket "{96A0F0007456A8B8}" {
+     Plug "{9687735D7BD4A5F5}Assets/Items/Equipment/Radios/CommsWear/Boot_12.xob"
+     Joint "i_ptt"
+    }
+    Model FM_25_KHZ
+    Output HEADSET
+    Speech DIGITAL_VOICE
+    PowerMW 4000
+    LowMW 250
+    Antenna INSTALLED_DBI
+    AntennaValue 1
+    FixedAntenna 1
+   }
+  }
+  SCR_MeleeWeaponProperties "{96A0F0007456ABC4}" {
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0.1 0
+     }
+     Radius 0.115
+    }
+   }
+  }
+ }
+}

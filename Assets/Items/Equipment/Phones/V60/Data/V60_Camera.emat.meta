@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{3E84F60A12B7CF10}Assets/Items/Equipment/Phones/V60/Data/V60_Camera.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}

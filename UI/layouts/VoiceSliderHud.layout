@@ -6,9 +6,9 @@ FrameWidgetClass {
    Slot FrameWidgetSlot "{6705036D72D7A055}" {
     Anchor 0.5 1 0.5 1
     OffsetLeft 0
-    OffsetTop -190
+    OffsetTop -240
     OffsetRight -304
-    OffsetBottom 130
+    OffsetBottom 180
     Alignment 0.5 0
    }
    {

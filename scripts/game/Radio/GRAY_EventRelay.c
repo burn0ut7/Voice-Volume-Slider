@@ -292,10 +292,17 @@ class GRAY_RelayPool
 
 class GRAY_EventReturn
 {
+	// Apply after microphone limiting so the same lift reaches every effect.
+	protected static const float RETURN_GAIN = 1.25;
 	ref GRAY_RelayPool Pool;
+	ref GRAY_RelayReceiver Receiver = new GRAY_RelayReceiver();
+	protected int m_iMotorCode;
 	GRAY_EarRouting Ear;
+	GRAY_SpeakerReceiver Speaker;
 	protected int m_NextShot;
 	protected int m_PlayFailures;
+	// Only a successful start or a renewed loop counts as incoming audio.
+	bool BatchPlayed;
 	// One continuous motor per transmitting player, sharing the ordinary pool.
 	protected static const int MOTOR_KEY = 1;
 	protected int m_MotorIndex, m_MotorStep;
@@ -331,14 +338,41 @@ class GRAY_EventReturn
 		return m_MotorUntil > 0;
 	}
 
-	void CheckMotorMix(float gain, GRAY_EarRouting ear)
+	//------------------------------------------------------------------------------------------------
+	// PlayEvent has no per-handle signal setter. End old-ear tails and
+	// rebuild a running loop without prolonging its original network lease.
+	void SetEar(GRAY_EarRouting ear)
 	{
-		if (gain != m_MotorGain || ear != m_MotorEar)
-			Drop(MOTOR_KEY);
+		if (ear == Ear)
+			return;
+		Ear = ear;
+		for (int i = m_Active.Count() - 1; i >= 0; i--)
+		{
+			int key = m_Active.GetKey(i);
+			if (key != MOTOR_KEY)
+				Drop(key);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void CheckMix(GRAY_EventCatalog catalog, IEntity body, float now, float gain, GRAY_EarRouting ear)
+	{
+		SetEar(ear);
+		if (!HasMotor() || (gain == m_MotorGain && ear == m_MotorEar))
+			return;
+		float until = m_MotorUntil;
+		bool restart = m_Active.Contains(MOTOR_KEY) && now < until;
+		Drop(MOTOR_KEY);
+		if (!restart)
+			return;
+		Apply(catalog, m_iMotorCode, body, now, gain);
+		if (HasMotor())
+			m_MotorUntil = until;
 	}
 
 	void ApplyBatch(GRAY_EventCatalog catalog, int a, int b, int c, int d, IEntity body, float now, float gain)
 	{
+		BatchPlayed = false;
 		if (!GRAY_RelayBatch.Valid(catalog, a, b, c, d))
 			return;
 		Apply(catalog, a, body, now, gain);
@@ -366,6 +400,10 @@ class GRAY_EventReturn
 		int i = GRAY_EventCode.Index(code);
 		if (receiverGain <= 0)
 			return;
+		float left = 1;
+		float right = 1;
+		if (Speaker && !Speaker.Channels(body, left, right))
+			return;
 		int step = GRAY_RelayBatch.Rank(code);
 		bool motor = catalog.Kind[i] == GRAY_RelayRouting.MOTOR;
 		int key;
@@ -384,6 +422,7 @@ class GRAY_EventReturn
 				return;
 			}
 
+			m_iMotorCode = code;
 			int quantized = code >> 22;
 			float motion = Math.Max(0, quantized - 1) / 62.0;
 			if (HasMotor() && (receiverGain != m_MotorGain || Ear != m_MotorEar))
@@ -392,7 +431,10 @@ class GRAY_EventReturn
 			{
 				m_MotorUntil = now + 950;
 				if (i == m_MotorIndex && Math.AbsInt(step - m_MotorStep) <= Math.Min(5, step * 0.12) && Math.AbsFloat(motion - m_Motion) < 0.13 && now < m_RefreshAt)
+				{
+					BatchPlayed = true;
 					return;
+				}
 				// Crossfade consecutive takes, including adjacent RPM banks.
 				// At most one outgoing take can coexist with the current motor.
 				float fade = 360;
@@ -418,7 +460,7 @@ class GRAY_EventReturn
 		if ((!motor || !HasMotor()) && !Pool.Reserve(this, key, priorityCode, now))
 			return;
 		vector mat[4];
-		// Keep the event at the listener. Only the transceiver sets its stereo balance.
+		// This return is stereo. The listener's ear choice or the box sets its balance.
 		CameraBase listener;
 		if (GetGame().GetCameraManager())
 			listener = GetGame().GetCameraManager().CurrentCamera();
@@ -427,7 +469,7 @@ class GRAY_EventReturn
 		else
 			body.GetWorldTransform(mat);
 		AudioSystem.PlayEventInitialize(catalog.Files[i]);
-		array<string> names = {"RelayEventGain", "GRAY_ReturnLeft", "GRAY_ReturnRight", "GRAY_MicOverload"};
+		array<string> names = {"RelayEventGain"};
 		// Vary each playback once, before receiver settings and ear routing.
 		// Even consecutive impacts at the same encoded peak can sound different.
 		float overload = MicOverload(step) * Math.RandomFloat(0.88, 1.0);
@@ -451,16 +493,41 @@ class GRAY_EventReturn
 		else if (catalog.Kind[i] == GRAY_RelayRouting.BLASTS)
 			amplitude *= 1.0 + 0.45 * Math.Clamp((step - 32.0) / 31.0, 0.0, 1.0);
 
-		// Limit the source, never the player's selected gain. The bus takes power.
-		float eventGain = Math.Min(amplitude, 0.96) * receiverGain;
-		eventGain *= eventGain;
-		float left = 1;
-		float right = 1;
+		// Speaker pan can exceed unity near a loud box. The per-ear signal
+		// only accepts 0..1, so put the common boost on the main level.
+		float peak = Math.Max(1, Math.Max(left, right));
+		if (peak > 1)
+		{
+			left /= peak;
+			right /= peak;
+		}
+		// The event bus takes linear amplitude. Limit only the source.
+		float eventGain = Math.Min(amplitude, 0.96) * RETURN_GAIN * receiverGain * Gray_VoiceSlider.EarGain(Ear) * peak;
 		if (Ear == GRAY_EarRouting.RIGHT)
 			left = 0;
 		if (Ear == GRAY_EarRouting.LEFT)
 			right = 0;
-		array<float> values = {eventGain, left, right, overload};
+		array<float> values = {eventGain};
+		if (i < GRAY_EventCatalog.BUILTIN_COUNT)
+		{
+			eventGain *= Receiver.Prepare(left, right, overload, !Speaker && Ear == GRAY_EarRouting.CENTER);
+			if (eventGain <= 0)
+			{
+				Drop(key);
+				return;
+			}
+			values[0] = eventGain;
+		}
+		else
+		{
+			// Companion audio projects still own their original signal pins.
+			names.Insert("GRAY_ReturnLeft");
+			names.Insert("GRAY_ReturnRight");
+			names.Insert("GRAY_MicOverload");
+			values.Insert(left);
+			values.Insert(right);
+			values.Insert(overload);
+		}
 		if (motor && catalog.Files[i] == GRAY_MotorSounds.FILE)
 		{
 			// A pitch multiplier follows revs within each recording's range.
@@ -516,6 +583,7 @@ class GRAY_EventReturn
 		AudioHandle h = AudioSystem.PlayEvent(catalog.Files[i], catalog.Events[i], mat, names, values);
 		if (h != AudioHandle.Invalid)
 		{
+			BatchPlayed = true;
 			m_PlayFailures = 0;
 			if (motor)
 			{
@@ -597,7 +665,10 @@ class GRAY_EventReturn
 			int key = m_Active.GetKey(p);
 			if (key == MOTOR_KEY)
 				continue;
-			if (!audible || now > m_Started.Get(key) + 8000 || (now > m_Started.Get(key) + 250 && !AudioSystem.IsSoundPlayed(m_Active.Get(key))))
+			// IsSoundPlayed means playback has finished, including an expired handle.
+			// A live gunshot can still have a long audible tail after 250 ms.
+			float elapsed = now - m_Started.Get(key);
+			if (!audible || elapsed > 8000 || (elapsed > 250 && AudioSystem.IsSoundPlayed(m_Active.Get(key))))
 				Drop(key);
 		}
 	}

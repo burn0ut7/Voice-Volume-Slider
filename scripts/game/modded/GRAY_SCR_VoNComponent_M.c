@@ -88,10 +88,16 @@ modded class SCR_VoNComponent
 
 	float GRAY_Gain(vector listener, vector source)
 	{
-		if (GRAY_IsSpectator() || GRAY_OnIntercom())
+		// VoN carries nearby speech alongside radio, including a crew headset.
+		// Only spectator bodies are forbidden from using the direct path.
+		if (GRAY_IsSpectator())
 			return 0;
 
 		GRAY_Voice profile = GetVoice();
+		if (m_bASIPWhisper && profile && m_aVoices && m_aVoices.Count() && m_aVoices[0]
+			&& profile.GetDistance() > m_aVoices[0].GetDistance() && profile.GetVolumeMultiplier() > 0
+			&& GRAY_Features.Enabled(GRAY_Features.SPEAKING_LEVELS))
+			profile = m_aVoices[0];
 		if (!profile || profile.GetDistance() <= 0)
 			return 0;
 
@@ -111,7 +117,7 @@ modded class SCR_VoNComponent
 		return GRAY_DistanceGain(vector.Distance(listener, source), profile.GetDistance(), profile.GetSoundFalloffPower(), profile.GetVolumeMultiplier(), profile.GetNearDistance(), profile.GetBodyAllowance());
 	}
 
-	static float GRAY_DistanceGain(float distance, float radius, float exponent, float volume, float near = 0, float bodyAllowance = 0)
+	static float GRAY_DistanceGain(float distance, float radius, float exponent, float volume, float near = 0, float bodyAllowance = 0, float tailFraction = 0.1)
 	{
 		// Character origins sit inside the bodies. Whisper measures the gap between them.
 		distance -= bodyAllowance;
@@ -142,9 +148,9 @@ modded class SCR_VoNComponent
 			amplitude = Math.Pow(ratio, Math.Max(exponent, 0.01));
 
 		// Ease the remaining tail to zero at the HUD distance.
-		if (distance > radius * 0.9)
+		if (distance > radius * (1 - tailFraction))
 		{
-			float t = (radius - distance) * 10 / radius;
+			float t = (radius - distance) / (radius * tailFraction);
 			amplitude *= t * t * (3 - 2 * t);
 		}
 		return Math.Min(volume * amplitude * amplitude, 1.25);

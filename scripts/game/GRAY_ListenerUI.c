@@ -6,6 +6,7 @@ modded class SCR_SliderComponent
 	{
 		if (!m_Handler)
 			return;
+		SetMax(GRAY_ListenerSettings.MAX_PERCENT * 0.01);
 		m_Handler.GetOnChange().Remove(OnValueChanged);
 		m_Handler.GetOnChange().Insert(GRAY_ListenerChanged);
 	}
@@ -16,10 +17,164 @@ modded class SCR_SliderComponent
 	}
 }
 
-// Stock Audio exposes one Voice Chat control. Add independent listener gains
-// alongside it without changing the engine binding or microphone volume.
+// Old profiles have a ModuleGameSettings entry. Read it once and edit
+// a detached copy. Writing a mod class into the shared settings breaks
+// deserialization of that entry when returning to an unmodded menu.
+class GRAY_VoiceBoost : ModuleGameSettings
+{
+	[Attribute(defvalue: "1", uiwidget: UIWidgets.Slider, params: "1 2 0.01")]
+	float ExtraGain;
+
+	protected static ref Resource s_Edit;
+
+	protected static BaseContainer Legacy()
+	{
+		UserSettings settings = GetGame().GetGameUserSettings();
+		if (!settings)
+			return null;
+		return settings.GetModule("GRAY_VoiceBoost");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void ClearLegacy()
+	{
+		BaseContainer old = Legacy();
+		float gain;
+		if (old && old.Get("ExtraGain", gain) && gain > 1)
+			old.ClearVariable("ExtraGain");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static BaseContainer Module()
+	{
+		if (s_Edit)
+			return s_Edit.GetResource().ToBaseContainer();
+		BaseContainer old = Legacy();
+		if (!old)
+			return null;
+		Resource copy = BaseContainerTools.CloneContainer(old);
+		if (!copy || !copy.GetResource())
+			return null;
+		BaseContainer edit = copy.GetResource().ToBaseContainer();
+		if (!edit || edit == old)
+			return null;
+		s_Edit = copy;
+		GRAY_ListenerSettings local = GRAY_ListenerSettings.Get();
+		float legacyGain;
+		if (local.ExtraGain > 0)
+			edit.Set("ExtraGain", local.ExtraGain);
+		else if (old.Get("ExtraGain", legacyGain) && legacyGain > 1)
+		{
+			local.ExtraGain = Math.Clamp(legacyGain, 1, 2);
+			local.Save();
+		}
+		return edit;
+	}
+
+	static float Factor(float value, float ceiling)
+	{
+		if (ceiling <= 0 || value <= ceiling)
+			return 1;
+		return Math.Clamp(value / ceiling, 1, 2);
+	}
+
+	static float Current()
+	{
+		UserSettings settings = GetGame().GetEngineUserSettings();
+		if (!settings)
+			return 1;
+		return Read(settings.GetModule("AudioSettings"), Module());
+	}
+
+	static float Read(BaseContainer audio, BaseContainer extra)
+	{
+		float gain;
+		if (!extra || !extra.Get("ExtraGain", gain) || gain <= 1)
+			return 1;
+
+		float value, low, high, step;
+		if (!audio || !audio.Get("VolumeVoiceChat", value))
+			return 1;
+		int item = audio.GetVarIndex("VolumeVoiceChat");
+		if (item < 0 || audio.GetLimits(item, low, high, step) != 3 || low != 0 || high <= 0 || step <= 0 || !float.AlmostEqual(value, high))
+			return 1;
+		return Math.Clamp(gain, 1, 2);
+	}
+}
+
+// Retain stock VOIP limits and step size for the native half of the row.
+// SetValue refreshes the display. Only GetOnChangedFinal commits a drag.
+class GRAY_VoiceBinding : SCR_SettingBindingEngine
+{
+	protected BaseContainer m_Boost;
+
+	// Keep the engine binding's constructor signature. Its base constructors
+	// populate m_Setting and m_iItem before the control loads.
+	void GRAY_VoiceBinding(string module, string name, string widgetName, string subModule = string.Empty)
+	{
+	}
+
+	override protected SCR_SliderComponent InitSlider(SCR_WLibComponentBase comp, bool addEntryChangedEventHandler)
+	{
+		SCR_SliderComponent slider = super.InitSlider(comp, addEntryChangedEventHandler);
+		m_Boost = null;
+		if (slider && m_bHasLimits && m_fMin == 0 && m_fMax > 0 && m_fStep > 0
+			&& float.AlmostEqual(m_fMax * slider.GetShownValueMultiplier(), 100)
+			&& GRAY_Features.Enabled(GRAY_Features.VOLUME_CONTROLS))
+			m_Boost = GRAY_VoiceBoost.Module();
+		if (!m_Boost)
+			return slider;
+
+		slider.SetMax(2 * m_fMax);
+		float gain = GRAY_VoiceBoost.Read(m_Setting, m_Boost);
+		if (gain > 1)
+			slider.SetValue(gain * m_fMax, false);
+		return slider;
+	}
+
+	override protected void OnSliderChanged(SCR_WLibComponentBase comp, float value)
+	{
+		if (m_Boost && GRAY_Features.Enabled(GRAY_Features.VOLUME_CONTROLS))
+		{
+			float previous;
+			float gain = GRAY_VoiceBoost.Factor(value, m_fMax);
+			if (m_Boost.Get("ExtraGain", previous) && !float.AlmostEqual(previous, gain))
+			{
+				m_Boost.Set("ExtraGain", gain);
+				if (m_Boost == GRAY_VoiceBoost.Module())
+				{
+					GRAY_ListenerSettings.Get().ExtraGain = gain;
+					GRAY_ListenerSettings.Get().QueueSave();
+				}
+			}
+		}
+		// The base handler notifies the game and analytics after both values agree.
+		if (m_bHasLimits)
+			value = Math.Clamp(value, m_fMin, m_fMax);
+		super.OnSliderChanged(comp, value);
+	}
+}
+
 modded class SCR_AudioSettingsSubMenu
 {
+	// Stock OnTabCreate builds the binding list and calls LoadSettings before
+	// subscribing any controls. Leave custom bindings and other audio rows alone.
+	override protected void LoadSettings(bool forceLoadSettings = false, bool addEntryChangedEventHandler = true)
+	{
+		if (GRAY_Features.Enabled(GRAY_Features.VOLUME_CONTROLS) && GRAY_VoiceBoost.Module())
+		{
+			foreach (int index, SCR_SettingsBindingBase binding : m_aSettingsBindings)
+			{
+				if (binding.Type() == SCR_SettingBindingEngine && binding.GetWidgetName() == "VOIP")
+				{
+					m_aSettingsBindings[index] = new GRAY_VoiceBinding("AudioSettings", "VolumeVoiceChat", "VOIP");
+					break;
+				}
+			}
+		}
+		super.LoadSettings(forceLoadSettings, addEntryChangedEventHandler);
+	}
+
 	override void OnTabCreate(Widget menuRoot, ResourceName buttonsLayout, int index)
 	{
 		super.OnTabCreate(menuRoot, buttonsLayout, index);
@@ -93,19 +248,19 @@ modded class SCR_AudioSettingsSubMenu
 
 	protected void GRAY_DirectChanged(SCR_SliderComponent slider, float value)
 	{
-		GRAY_ListenerSettings.Get().Direct = Math.ClampInt(Math.Round(value * 100), 0, 100);
+		GRAY_ListenerSettings.Get().Direct = Math.ClampInt(Math.Round(value * 100), 0, GRAY_ListenerSettings.MAX_PERCENT);
 		GRAY_ListenerSettings.Get().QueueSave();
 	}
 
 	protected void GRAY_RadioChanged(SCR_SliderComponent slider, float value)
 	{
-		GRAY_ListenerSettings.Get().Radio = Math.ClampInt(Math.Round(value * 100), 0, 100);
+		GRAY_ListenerSettings.Get().Radio = Math.ClampInt(Math.Round(value * 100), 0, GRAY_ListenerSettings.MAX_PERCENT);
 		GRAY_ListenerSettings.Get().QueueSave();
 	}
 
 	protected void GRAY_SpectatorChanged(SCR_SliderComponent slider, float value)
 	{
-		GRAY_ListenerSettings.Get().Spectator = Math.ClampInt(Math.Round(value * 100), 0, 100);
+		GRAY_ListenerSettings.Get().Spectator = Math.ClampInt(Math.Round(value * 100), 0, GRAY_ListenerSettings.MAX_PERCENT);
 		GRAY_ListenerSettings.Get().QueueSave();
 	}
 

@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{6E22CDCBDB585B21}Assets/Items/Equipment/Radios/RT1523/Data/AS3683.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}

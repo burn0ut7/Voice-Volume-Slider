@@ -1,0 +1,63 @@
+MetaFileClass {
+ Name "{967F3EE738996311}Assets/Items/Equipment/Radios/H152/Radio_H152.xob"
+ Configurations {
+  FBXResourceClass PC {
+   ExportSkinning 1
+   MaterialAssigns {
+    MaterialAssignClass "{6B374911B1A3DCC1}" {
+     SourceMaterial "H152"
+     AssignedMaterial "{93A1038DA1FFDD82}Assets/Items/Equipment/Radios/H152/Data/H152.emat"
+    }
+    MaterialAssignClass "{6B374911B1A3DCD3}" {
+     SourceMaterial "H152_LCD"
+     AssignedMaterial "{E1851C9816EA19C5}Assets/Items/Equipment/Radios/H152/Data/H152_LCD.emat"
+    }
+   }
+   MeshParams {
+    MeshParam Radio_H152 {
+    }
+    MeshParam Radio_H152_LCD {
+    }
+   }
+   GeometryParams {
+    GeometryParam UBX_Radio_H152 {
+     LayerPreset "ItemFireView"
+     SurfaceProperties {
+      "{D7AE19B4708E0F3D}Common/Materials/Game/Gadgets/gadget_metal.gamemat"
+     }
+     Mass 0
+     Margin 0
+    }
+   }
+   Common TXOCommonClass "{6B374911B1A97AF8}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "5.3.1"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+   Common TXOCommonClass "{6B374911B1A97862}" : "{9D5B6207F7628CE2}Configs/System/ResourceTypes/XBOX_ONE/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+   Common TXOCommonClass "{6B374911B1A978D8}" : "{DD9F02115C764647}Configs/System/ResourceTypes/XBOX_SERIES/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS4 : PC {
+   Common TXOCommonClass "{6B374911B1A97E52}" : "{53EC476BC921D99A}Configs/System/ResourceTypes/PS4/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS5 : PC {
+   Common TXOCommonClass "{6B374911B1A97EAC}" : "{F62AA8E7B8EA9D26}Configs/System/ResourceTypes/PS5/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass HEADLESS : PC {
+   Common TXOCommonClass "{6B374911B1A97EFD}" : "{3A5B3356978039E8}Configs/System/ResourceTypes/HEADLESS/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass Xbox : PC {
+   Common TXOCommonClass "{6B374911B1A97F54}" {
+   }
+  }
+ }
+}

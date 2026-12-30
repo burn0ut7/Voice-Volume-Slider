@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{9945014BF248E039}Assets/Items/Equipment/Radios/CommsWear/Data/CW_Webbing.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}

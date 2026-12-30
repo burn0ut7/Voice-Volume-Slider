@@ -1,0 +1,36 @@
+FrameWidgetClass {
+ Name "RadioDisplay"
+ Slot FrameWidgetSlot "{AC152100FDFE0031}" {
+  SizeX 944
+  OffsetRight -944
+  SizeY 272
+  OffsetBottom -272
+ }
+ "Ignore Cursor" 1
+ {
+  RTTextureWidgetClass "{AC152100FDFE0032}" {
+   Name "Glass"
+   Slot FrameWidgetSlot "{AC152100FDFE0033}" {
+    SizeX 944
+    OffsetRight -944
+    SizeY 272
+    OffsetBottom -272
+   }
+   {
+    CanvasWidgetClass "{AC152100FDFE0034}" {
+     Name "Pixels"
+     Slot FrameWidgetSlot "{AC152100FDFE0035}" {
+      Anchor 0 0 1 1
+      OffsetLeft 0
+      OffsetTop 0
+      OffsetRight 0
+      OffsetBottom 0
+     }
+     SizeInUnits 944 272
+     Clear 1
+     ClearColor 0.6 0.69 0.57 1
+    }
+   }
+  }
+ }
+}

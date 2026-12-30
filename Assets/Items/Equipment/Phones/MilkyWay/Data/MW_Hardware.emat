@@ -1,0 +1,7 @@
+MatPBRBasic {
+ SurfaceProperties "{3DC7C8A918E3F4A5}Common/Materials/Game/glass.gamemat"
+ BCRMap "{6AD4E88BEFE71C1B}Assets/Items/Equipment/Phones/MilkyWay/Data/MW_BCR.edds"
+ NMOMap "{99075AE22CD12C4B}Assets/Items/Equipment/Phones/MilkyWay/Data/MW_NMO.edds"
+ RoughnessScale 1
+ NormalPower 0.88
+}

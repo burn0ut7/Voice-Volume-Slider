@@ -1,0 +1,59 @@
+MetaFileClass {
+ Name "{ACF50100FDFE0003}Assets/Items/Equipment/Radios/FR50/Radio_FR50.xob"
+ Configurations {
+  FBXResourceClass PC {
+   ExportSkinning 1
+   MaterialAssigns {
+    MaterialAssignClass "{ACF50100FDFE0005}" {
+     SourceMaterial "FR50"
+     AssignedMaterial "{ACF50100FDFE0001}Assets/Items/Equipment/Radios/FR50/Data/FR50.emat"
+    }
+    MaterialAssignClass "{ACF50100FDFE0006}" {
+     SourceMaterial "FR50_LCD"
+     AssignedMaterial "{ACF50100FDFE0002}Assets/Items/Equipment/Radios/FR50/Data/FR50_LCD.emat"
+    }
+   }
+   MeshParams {
+    MeshParam Radio_FR50 {
+    }
+    MeshParam Radio_FR50_LCD {
+    }
+   }
+   GeometryParams {
+    GeometryParam UBX_Radio_FR50 {
+     LayerPreset "ItemFireView"
+     SurfaceProperties {
+      "{DFAD927815FE1E61}Common/Materials/Game/Gadgets/gadget_plastic.gamemat"
+     }
+     Mass 0
+     Margin 0
+    }
+   }
+   Common TXOCommonClass "{6B37167CBD635CC0}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "5.3.1"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+   Common TXOCommonClass "{6B37167CBD635217}" : "{9D5B6207F7628CE2}Configs/System/ResourceTypes/XBOX_ONE/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+   Common TXOCommonClass "{6B37167CBD635279}" : "{DD9F02115C764647}Configs/System/ResourceTypes/XBOX_SERIES/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS4 : PC {
+   Common TXOCommonClass "{6B37167CBD6352DB}" : "{53EC476BC921D99A}Configs/System/ResourceTypes/PS4/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS5 : PC {
+   Common TXOCommonClass "{6B37167CBD635325}" : "{F62AA8E7B8EA9D26}Configs/System/ResourceTypes/PS5/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass HEADLESS : PC {
+   Common TXOCommonClass "{6B37167CBD635366}" : "{3A5B3356978039E8}Configs/System/ResourceTypes/HEADLESS/MeshObjectCommon.conf" {
+   }
+  }
+ }
+}

@@ -1,0 +1,7 @@
+MatPBRBasic {
+ SurfaceProperties "{DFAD927815FE1E61}Common/Materials/Game/Gadgets/gadget_plastic.gamemat"
+ BCRMap "{EFBB5C3F67BBB755}Assets/Items/Equipment/Radios/CommsWear/Data/CW_R148_BCR.edds"
+ NMOMap "{D763E7ADBECCE5CB}Assets/Items/Equipment/Radios/CommsWear/Data/CW_R148_NMO.edds"
+ RoughnessScale 1
+ NormalPower 1
+}

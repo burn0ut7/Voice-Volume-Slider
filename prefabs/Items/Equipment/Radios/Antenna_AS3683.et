@@ -1,0 +1,50 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  GRAY_WhipComponent "{A515104900010024}" {
+   LengthCM 104.9
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "AS-3683/PRC short antenna"
+     Description "1.05 m flexible whip for the SINCGARS manpack."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.3
+     SizeSetupStrategy Manual
+     ItemVolume 180
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.01
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles 85 10 -45
+      CameraDistanceToItem 5.5
+      FOV 10
+     }
+    }
+    CommonItemType "GRAY_ASIP_ANTENNA"
+   }
+  }
+  MeshObject "{A515104900010022}" {
+   Object "{93A50E2C99A2537B}Assets/Items/Equipment/Radios/RT1523/Antenna_AS3683.xob"
+   InheritVisibility 1
+  }
+  RigidBody "{A515104900010023}" {
+   CenterOfMass 0 0 0.13
+   ModelGeometry 1
+   CCDRadius 0.006
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0 0.13
+     }
+     Radius 0.17
+    }
+   }
+  }
+ }
+}

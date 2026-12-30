@@ -1,0 +1,25 @@
+GenericEntity {
+ ID "D785F3BA902E35D2"
+ components {
+  GRAY_PhoneService "{D785F3BA902E35D3}" {
+   m_sNumber "210"
+   m_sLabel "RADIO POST"
+   m_iKind 1
+  }
+  RplComponent "{D785F3BA902E35D6}" {
+  }
+  BaseRadioComponent "{D785F3BA902E35D4}" {
+   "Encryption key" "chickenNuggets"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{D785F3BA902E35D5}" {
+     ChannelFrequency 46000
+     "Transmitting Range" 1
+     "Min tunable frequency" 30000
+     "Max tunable frequency" 87975
+     "Frequency resolution" 25
+    }
+   }
+  }
+ }
+}

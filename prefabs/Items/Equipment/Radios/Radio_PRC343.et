@@ -1,0 +1,114 @@
+GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "PRR-0"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{AC343100FDFE0011}" {
+     ChannelFrequency 2401500
+     "Transmitting Range" 1000
+     "Min tunable frequency" 2401500
+     "Max tunable frequency" 2479000
+     "Frequency resolution" 500
+    }
+   }
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "AN/PRC-343 PRR"
+     Description "2.4 GHz personal role radio. Sixteen channels per block. Release the side pack to change blocks. Refit it to restore communications."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.265
+     SizeSetupStrategy Manual
+     ItemVolume 310
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.025
+    }
+    ItemAnimationAttributes ItemAnimationAttributes "{5A6C68D9F96BC9BE}" {
+     AnimationInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+     AnimationAttachments {
+      AnimationAttachmentInfo "{5A6C68D9E9C72006}" {
+       AnimGraph "{402BB5FA2891D687}Assets/Items/Equipment/workspaces/Radio_ANPRC68.agr"
+       AnimInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+       BindingName "Gadget"
+      }
+     }
+     AllowInspection 1
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -12 -22 0
+      CameraDistanceToItem 1.6
+      FOV 10
+     }
+     SCR_VONPreviewAttributes "{5D707E04FA36BFF5}" {
+      CameraOrbitAngles -12 -22 20
+      CameraDistanceToItem 0.55
+      FOV 35
+     }
+    }
+   }
+  }
+  MeshObject "{5A30BAE7673C63D1}" {
+   Object "{AC343100FDFE0007}Assets/Items/Equipment/Radios/M343/Radio_M343.xob"
+  }
+  RigidBody "{5A30BAE7673C63D3}" {
+   CenterOfMass 0 0.065 0
+   ModelGeometry 1
+   CCDRadius 0.015
+  }
+  GRAY_PRC343Component "{5A30BAE7673C63D4}" {
+   m_eAnimVariable ANPRC68
+   m_vGripAngles -33 0 0
+   m_vGripOffset -0.005 0.012 0.001
+   m_vKeypad -0.060 -0.035 0.239
+   m_fPivot 0.074
+   m_GRAYRadioKit GRAY_RadioKit "{AC343100FDFE0012}" {
+    Audio GRAY_AudioSocket "{AC343100FDFE08B8}" {
+     Plug "{9687735D7BD4A5F5}Assets/Items/Equipment/Radios/CommsWear/Boot_12.xob"
+     Offset -0.02870 0.1138 0
+    }
+    Model FM_25_KHZ
+    Waveform DIGITAL
+    Speech DIGITAL_VOICE
+    Output HEADSET
+    PowerMW 50
+    LowMW -1
+    Antenna INSTALLED_DBI
+    AntennaValue 0
+    FixedAntenna 1
+   }
+  }
+  SCR_MeleeWeaponProperties "{AC343100FDFE003B}" {
+  }
+  GRAY_RadioSocketComponent "{AC343100FDFE0025}" {
+  }
+  SCR_EquipmentStorageComponent "{AC343100FDFE0013}" {
+   StoragePurpose 0x40 0x1
+   UseVirtualInventoryReplication 0
+   InitialStorageSlots {
+    SCR_EquipmentStorageSlot Antenna {
+     Offset 0.03445 0.11165 0.001
+     Angles 0 0 0
+     Prefab "{AC343100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_M343.et"
+     AllowedItemTypes {
+      "GRAY_PRR_ANTENNA"
+     }
+    }
+   }
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0.065 0
+     }
+     Radius 0.115
+    }
+   }
+  }
+ }
+}

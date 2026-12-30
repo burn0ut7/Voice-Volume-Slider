@@ -1,0 +1,21 @@
+FrameWidgetClass {
+ Name "RadioControls"
+ "Ignore Cursor" 1
+ "Z Order" 10
+ {
+  CanvasWidgetClass "{AC148100FDFE0041}" {
+   Name "Focus"
+   Slot FrameWidgetSlot "{AC148100FDFE0042}" {
+    Anchor 0 0 1 1
+    OffsetLeft 0
+    OffsetTop 0
+    OffsetRight 0
+    OffsetBottom 0
+   }
+   "Ignore Cursor" 1
+   SizeInUnits 1920 1080
+   Clear 1
+   ClearColor 0 0 0 0
+  }
+ }
+}

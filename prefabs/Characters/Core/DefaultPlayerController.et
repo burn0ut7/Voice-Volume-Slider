@@ -7,6 +7,7 @@ SCR_PlayerController {
    InfoDisplays {
     GRAY_VoiceSliderDisplay "{6705036CF0974B1B}" {
      m_LayoutPath "{A0E4F79CFED68ECA}UI/layouts/VoiceSliderHud.layout"
+     m_eLayer ALWAYS_TOP
      m_bShowWhenCreated 0
     }
    }

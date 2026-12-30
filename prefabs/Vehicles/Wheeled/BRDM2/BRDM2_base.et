@@ -2,11 +2,16 @@ Vehicle {
  ID "BBCBA43A9778AE21"
  components {
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
+   SpeakerCabin 2
    Intercom 1
-   AdditionalCrewSeats {
-    "Passenger"
-   }
-   RackRange 12000
+   IntercomSet 1
+   CrewBox 3
+   CommanderSeat "CommanderTurret"
+   RackRadio "{6B65BB97780AC112}Prefabs/Radio_VoiceEastSet.et"
+   RackInstallation 3
+   RackMountCm 153
+   RackRightCm 105
+   RackForwardCm 99
   }
  }
 }
