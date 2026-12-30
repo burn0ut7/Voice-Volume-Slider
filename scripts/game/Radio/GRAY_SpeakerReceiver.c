@@ -378,6 +378,27 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		return radio && radio.GetOwner() && !radio.GetOwner().GetParent() && DeviceId(radio.GetOwner()) == m_Item;
 	}
 
+	// Only crew with this rack's actual audible return can prefer it to a
+	// second dial or show its frequency. Nearby listeners remain anonymous.
+	bool CabinReceive(IEntity listener, BaseTransceiver receiver)
+	{
+		if (Kind() != RACK || !listener || !BelongsTo(listener))
+			return false;
+		IEntity vehicle = CompartmentAccessComponent.GetVehicleIn(listener);
+		if (!vehicle || Anchor() != vehicle)
+			return false;
+		GRAY_VehicleComms kit = GRAY_VehicleComms.Cast(vehicle.FindComponent(GRAY_VehicleComms));
+		SCR_VoNComponent mic = SCR_VoNComponent.Cast(listener.FindComponent(SCR_VoNComponent));
+		if (!kit || !kit.SpeakerPTT || !mic)
+			return false;
+		BaseRadioComponent rack = mic.GRAY_ResolveVehicleRadio(true, listener);
+		if (!rack || !rack.IsPowered() || !rack.TransceiversCount() || rack.GetEncryptionKey() != receiver.GetRadio().GetEncryptionKey())
+			return false;
+		BaseTransceiver dial = rack.GetTransceiver(0);
+		float left, right;
+		return dial && !dial.IsMuted() && dial.GetFrequency() == receiver.GetFrequency() && Channels(listener, left, right);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	// The antenna follows the actual set or its operator. A listener does not
 	// inherit the operator's seat, channel access, mast or cabin shielding.

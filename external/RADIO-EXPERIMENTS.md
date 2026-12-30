@@ -540,6 +540,8 @@ The host and Peer Tool joined 2/2. The [recorder](RADIO-PROPAGATION.md#live-serv
 
 ### Humvee speaker and channel PTT
 
+**30 December 2026, selected radio and HUD.** Two diagnostic clients joined an isolated SliderLocal dedicated server. With a parked and a manually held handset, selecting the PRC-68 produced no pickup request. Selecting the primary M1025 rack requested the handset. Both native HUDs showed 32.000 MHz on send and receive using simulated keyed state and receive callbacks. The seated client retained the speaker with the handset lifted, measured positive stereo gain while receiving and zero while the server reported the rack keyed in half duplex. This supersedes the private handset preference below. No microphone samples were sent.
+
 30 December 2026 · [Crew guide](VEHICLE-INTERCOM.md#humvee-speaker-and-push-to-talk) · [PTT implementation](../scripts/game/Radio/Intercom/GRAY_SpeakerPTT.c)
 
 **32 MHz rack regression.** On a dedicated SliderLocal server with two diagnostic clients, the M1025 driver's powered PRC-68 suppressed assignment of the LS-671 listener before any packet arrived. Switching the personal set off restored it. With the fix, the driver retained a powered 32000 kHz speaker return alongside the PRC-68. The client measured left and right speaker gains of 0.237 and 0.666. Lifting the handset switched to its private return. The manual press resolved the native rack transmitter even during the interval before the wheel selected it. Returning the phone restored the speaker.

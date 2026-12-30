@@ -37,6 +37,21 @@ class GRAY_TransceiverMix
 		return Dial && Until > now && Frequency == Dial.GetFrequency() && (!Endpoint || Endpoint.Routes(Dial));
 	}
 
+	// Prefer the actual LS-671 return to a duplicate on the same net.
+	// An idle, muted or half-duplex speaker cannot take a private call.
+	bool ReplacesDial(BaseTransceiver other, int khz, float now, IEntity listener)
+	{
+		if (!Speaker || !other || !other.GetRadio())
+			return false;
+		if (Speaker.Replaces(other, khz))
+			return true;
+		if (Speaker.Kind() != GRAY_SpeakerReceiver.RACK || Frequency != khz || !Active(now) || Dial == other
+			|| !Dial.GetRadio() || !Dial.GetRadio().IsPowered() || Dial.IsMuted()
+			|| Dial.GetRadio().GetEncryptionKey() != other.GetRadio().GetEncryptionKey())
+			return false;
+		return Speaker.CabinReceive(listener, Dial);
+	}
+
 	// The crew master trims the private return after the per-dial level.
 	// A speaker's level remains a property of its physical amplifier.
 	int ListeningLevel(bool useLevel, bool crewActive = false)
@@ -1241,7 +1256,7 @@ class Gray_VoiceSlider : ScriptComponent
 				continue;
 			BaseRadioComponent personal = mix.Dial.GetRadio();
 			if (personal && personal.IsPowered() && personal.GetEncryptionKey() == radio.GetEncryptionKey()
-				&& !GRAY_DialInhibited(mix.Dial) && (!box.Speaker || !box.Speaker.Replaces(mix.Dial, mix.Frequency)))
+				&& !GRAY_DialInhibited(mix.Dial) && !box.ReplacesDial(mix.Dial, mix.Frequency, now, m_Listener))
 				return true;
 		}
 		return false;
@@ -1296,7 +1311,7 @@ class Gray_VoiceSlider : ScriptComponent
 				route = DialMix(selected);
 				if (source && !source.Spectator && !route.External && route.Active(now) && !GRAY_V60Component.IsPhone(selected)
 					&& (!route.Monitor || route.Monitor.Watching())
-					&& !(m_StandbySpeaker && m_StandbySpeaker.Speaker && m_StandbySpeaker.Speaker.Replaces(selected, route.Frequency)))
+					&& !(m_StandbySpeaker && m_StandbySpeaker.ReplacesDial(selected, route.Frequency, now, m_Listener)))
 				{
 					int dialLevel = route.ListeningLevel(useLevel, onWire);
 					GRAY_EarRouting dialEar = GRAY_EarRouting.CENTER;
@@ -1352,7 +1367,7 @@ class Gray_VoiceSlider : ScriptComponent
 				loudspeaker = mix;
 				continue;
 			}
-			if (m_StandbySpeaker && m_StandbySpeaker.Speaker && m_StandbySpeaker.Speaker.Replaces(mix.Dial, mix.Frequency))
+			if (m_StandbySpeaker && m_StandbySpeaker.ReplacesDial(mix.Dial, mix.Frequency, now, m_Listener))
 			{
 				mix.Until = 0;
 				continue;

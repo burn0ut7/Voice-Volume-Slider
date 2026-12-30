@@ -790,8 +790,10 @@ modded class SCR_VoNComponent
 					return;
 			}
 		}
-		super.OnReceive(playerId, isSenderEditor, receiver, frequency, quality);
+		// The native HUD asks the mixer whether this packet passed squelch.
+		// Publish its route first so the very first callback has a field row.
 		if (pc && receiver && !isSenderEditor)
 			pc.RelayReceive(playerId, receiver, frequency, quality, repeated);
+		super.OnReceive(playerId, isSenderEditor, receiver, frequency, quality);
 	}
 }

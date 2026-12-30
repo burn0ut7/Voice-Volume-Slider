@@ -31,31 +31,6 @@ modded class GRAY_VehicleComms
 	}
 }
 
-modded class GRAY_MountedSet
-{
-	// Examine only already fitted local mounts, once on key down.
-	static GRAY_VehicleComms NearbySpeaker(IEntity body)
-	{
-		float best = float.MAX;
-		GRAY_VehicleComms found;
-		foreach (GRAY_MountedSet item : s_Active)
-		{
-			if (!item || !item.m_Mount || item.m_iService != GRAY_ELead.RACK)
-				continue;
-			GRAY_VehicleComms kit = GRAY_VehicleComms.Cast(item.m_Mount.FindComponent(GRAY_VehicleComms));
-			if (!kit || !kit.InSpeakerReach(body) || !kit.SpeakerDoor(body))
-				continue;
-			float distance = vector.DistanceSq(body.GetOrigin(), item.m_Mount.CoordToParent(kit.SpeakerPosition));
-			if (distance < best)
-			{
-				best = distance;
-				found = kit;
-			}
-		}
-		return found;
-	}
-}
-
 enum GRAY_ESpeakerPress
 {
 	RELEASE,
@@ -168,9 +143,21 @@ modded class SCR_VONController
 	protected float m_fGRAYPressRenew;
 	protected bool m_bGRAYPressLive;
 	protected bool m_bGRAYManualPhone;
+	protected GRAY_VehicleChannel m_GRAYPressChannel;
+
+	protected GRAY_VehicleChannel GRAY_SelectedRack()
+	{
+		GRAY_VehicleChannel channel = GRAY_VehicleChannel.Cast(GetActiveEntry());
+		if (!channel || !m_GRAYMenuRack || channel.GetTransceiver() != m_GRAYMenuRack.GetTransceiver(0))
+			return null;
+		return channel;
+	}
 
 	protected bool GRAY_RequestHandset()
 	{
+		GRAY_VehicleChannel selected = GRAY_SelectedRack();
+		if (!selected)
+			return false;
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
 		if (!pc || pc != GetGame().GetPlayerController() || !m_VONComp || m_VONComp.GRAY_IsSpectator()
 			|| m_bIsActive || m_GRAYShortcut || m_bIsDisabled || m_bIsPauseDisabled || GRAY_SpeechBlocked()
@@ -180,28 +167,19 @@ modded class SCR_VONController
 		if (!body || m_VONComp.GRAY_ExternalStation())
 			return false;
 		IEntity car = CompartmentAccessComponent.GetVehicleIn(body);
-		GRAY_VehicleComms kit;
-		if (car)
-		{
-			kit = GRAY_VehicleComms.Cast(car.FindComponent(GRAY_VehicleComms));
-			if (!kit || !kit.InSpeakerReach(body))
-				return false;
-			CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
-			bool cargo;
-			GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
-			if (!access || !station || !station.SeatRack(body, cargo) || !station.CanReachRackPhone(access.GetCompartment()))
-				return false;
-			BaseRadioComponent rack = m_VONComp.GRAY_ResolveVehicleRadio(true, body);
-			if (!rack || !rack.IsPowered() || m_VONComp.GRAY_PluggedInto(rack))
-				return false;
-		}
-		else
-		{
-			kit = GRAY_MountedSet.NearbySpeaker(body);
-			if (!kit)
-				return false;
-			car = kit.GetOwner();
-		}
+		if (!car)
+			return false;
+		GRAY_VehicleComms kit = GRAY_VehicleComms.Cast(car.FindComponent(GRAY_VehicleComms));
+		if (!kit || !kit.InSpeakerReach(body))
+			return false;
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(body.FindComponent(CompartmentAccessComponent));
+		bool cargo;
+		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
+		if (!access || !station || !station.SeatRack(body, cargo) || !station.CanReachRackPhone(access.GetCompartment()))
+			return false;
+		BaseRadioComponent rack = m_VONComp.GRAY_ResolveVehicleRadio(true, body);
+		if (!rack || rack != m_GRAYMenuRack || !rack.IsPowered() || m_VONComp.GRAY_PluggedInto(rack))
+			return false;
 		if (kit.Holding(body, false))
 			return false;
 		bool held = kit.Holding(body, true);
@@ -213,6 +191,7 @@ modded class SCR_VONController
 		if (!m_GRAYPressBody.IsValid() || !m_GRAYPressMount.IsValid())
 			return false;
 		m_iGRAYPressSerial++;
+		m_GRAYPressChannel = selected;
 		m_iGRAYPendingPress = m_iGRAYPressSerial;
 		m_fGRAYPressRenew = body.GetWorld().GetWorldTime() + 1250;
 		// A manually lifted H-250 uses the same momentary rack entry. Its
@@ -229,6 +208,7 @@ modded class SCR_VONController
 		if (!press)
 			return;
 		m_iGRAYPendingPress = 0;
+		m_GRAYPressChannel = null;
 		if (m_bGRAYPressLive && m_GRAYShortcut && m_sActiveHoldAction == ACTION_CHANNEL)
 			DeactivateVON();
 		m_bGRAYPressLive = false;
@@ -261,7 +241,8 @@ modded class SCR_VONController
 		if (!m_iGRAYPendingPress)
 			return;
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
-		if (!pc || !pc.GetControlledEntity() || !m_InputManager || !m_InputManager.GetActionTriggered(ACTION_CHANNEL)
+		if (!pc || !pc.GetControlledEntity() || !m_GRAYPressChannel || GRAY_SelectedRack() != m_GRAYPressChannel
+			|| !m_InputManager || !m_InputManager.GetActionTriggered(ACTION_CHANNEL)
 			|| m_bIsDisabled || m_bIsPauseDisabled || GRAY_SpeechBlocked() || !m_VONComp || m_VONComp.GRAY_IsSpectator()
 			|| GRAY_SpeakerReceiver.DeviceId(pc.GetControlledEntity()) != m_GRAYPressBody)
 		{
@@ -297,18 +278,9 @@ modded class SCR_VONController
 		if (!granted)
 			return;
 		GRAY_SyncVehicleEntries(m_VONComp, pc.GetControlledEntity());
-		if (!m_GRAYMenuRack || !m_GRAYMenuSet || m_GRAYMenuSet.Handset() != GRAY_EHandsetPose.HELD || !m_GRAYMenuSet.Connected(0, true))
+		if (!m_GRAYPressChannel || GRAY_SelectedRack() != m_GRAYPressChannel || !m_GRAYMenuSet || m_GRAYMenuSet.Handset() != GRAY_EHandsetPose.HELD || !m_GRAYMenuSet.Connected(0, true))
 			return;
-		BaseTransceiver dial = m_GRAYMenuRack.GetTransceiver(0);
-		foreach (SCR_VONEntry row : m_aEntries)
-		{
-			GRAY_VehicleChannel channel = GRAY_VehicleChannel.Cast(row);
-			if (channel && channel.GetTransceiver() == dial)
-			{
-				GRAY_BeginHold(channel, ACTION_CHANNEL);
-				m_bGRAYPressLive = m_GRAYShortcut == channel;
-				break;
-			}
-		}
+		GRAY_BeginHold(m_GRAYPressChannel, ACTION_CHANNEL);
+		m_bGRAYPressLive = m_GRAYShortcut == m_GRAYPressChannel;
 	}
 }

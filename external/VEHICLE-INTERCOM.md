@@ -15,7 +15,7 @@ In private inspection the model stays centred through freelook and zoom. Move th
 
 For a physical close-up, aim at the Humvee rack and use **Lean in to radio** (default **F**). Anyone within 2.65 m of the panel can operate the shared radio, on foot or seated. No door, handset or crew assignment is required. Moving out of reach ends the close-up. Exterior handset and crew voice permissions stay separate.
 
-On foot with a clear view of the standard Humvee shelf, aim directly at **FREQ** or the selector. You can also operate them while leaning in. Left-click steps the primary frequency up and right-click steps it down. The wheel works in both directions. Left-click the function selector to toggle power, scroll up for on or down for off. Right-click also selects off. A fitted [ASIP](RT1523.md) keeps its own keypad and selector behavior.
+The Humvee uses the removable [ASIP](RT1523.md). Press **FREQ** to read its frequency. Scroll the function selector through its positions or use left and right clicks.
 
 Use **Lean in to intercom** at your fitted crew box in the LAV. The LAV commander can also select **Lean in to master control**. Use **F** again to return. Leaning in never connects a voice circuit or starts transmission.
 
@@ -29,7 +29,7 @@ The LAV-25 uses the original C-2298 cases at the driver, gunner, commander and r
 
 | Connection shown on pickup | Talk to the crew | Talk on the radio |
 | --- | --- | --- |
-| LS-671 J2 in the Humvee | **T** is ordinary local speech. | Hold **Caps Lock** for rack A. |
+| LS-671 J2 in the Humvee | **T** is ordinary local speech. | Select the rack with **G**, then hold **Caps Lock**. |
 | VIC-3 J2 | Turn **WORK** to **INT** and hold **Caps Lock**. In VOX you can also hold **T**. | Turn **WORK** to the fitted line and hold **Caps Lock**. **MONITOR** adds listening only. |
 | C-2298 J802 RAD | Set **MONITOR** to **INT ONLY** and hold **Caps Lock** or **T**. On a radio detent, T stays local unless a separate crew headset can key the wire. | Set **ALL** or **A** for radio A, or **C** for the second radio if fitted. Hold **Caps Lock**. |
 | C-2298 J803 INT | Use **T** or **Caps Lock** for crew. On **C**, only the commander can speak on the crew circuit. | Listen only. Move the plug to **J802 RAD** for radio transmission. |
@@ -37,9 +37,9 @@ The LAV-25 uses the original C-2298 cases at the driver, gunner, commander and r
 
 ### Humvee speaker and push-to-talk
 
-Listen at the LS-671 speaker. Nobody plugs in automatically. **T** is normal direct speech. Hold **Caps Lock** within reach to borrow the handset and transmit on the primary rack. Release the key to hang up. If you grabbed the handset with **F**, Caps Lock keys that same rack and leaves the handset in your hand on release. A plugged-in headset keeps its usual controls. Outside, stand at an open, accessible doorway.
+Use **G** to select a radio. **Caps Lock** keys the selected radio. Selecting a personal radio leaves the rack handset alone. With the primary rack selected, hold **Caps Lock** within reach to borrow the handset. Release the key to hang up. A handset grabbed with **F** stays in hand after key-up. Outside, use **F** at an open, accessible doorway to connect first. Dedicated radio PTT keys keep their own assignments. **T** remains direct speech.
 
-Passengers can use the speaker without carrying a radio. Inside the Humvee the LS-671 stays available even if a personal radio is tuned to the same frequency. The mixer checks for an actual private copy of the call. A connected rack handset or headset provides its own listening path. Return the handset to listen through the speaker again.
+The Humvee plays incoming calls through the LS-671 even while the handset is lifted. A matching personal radio does not take priority over an active cabin speaker. A plugged-in headset keeps its private listening path. In half duplex the speaker goes quiet while that rack transmits. The voice display shows the keyed frequency on transmit and the audible radio frequency on receive.
 
 Aim at the handset for **Grab rack handset** or **Return handset**. Aim at the radio face for **Lean in to radio**. Doorways only determine reach.
 

@@ -164,7 +164,7 @@ class GRAY_SpeakerDials
 	{
 		if (!source.Panel || !source.Cabin || !source.Cabin.SpeakerPTT || !source.Panel.HasManpack())
 			return false;
-		if (source.Matches(m_Rack) || source.Matches(m_Aux))
+		if (source.Matches(m_Aux) || (source.Matches(m_Rack) && (!Voice || Voice.GRAY_PluggedInto(m_Rack))))
 			return false;
 		return CompartmentAccessComponent.GetVehicleIn(body) == source.Anchor;
 	}

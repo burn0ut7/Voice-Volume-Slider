@@ -75,13 +75,18 @@ modded class Gray_VoiceSlider
 		if (terminal && !GRAY_ListeningLevel(receiver))
 			return false;
 
-		// Only an authorized observer following a radio gets a field row.
-		// A public loudspeaker or distant post must not disclose identity.
+		// The crew can see their own audible rack. A bystander beside a
+		// public speaker still gets no information about the caller.
 		GRAY_SpeakerReceiver auxiliary = GRAY_SpeakerReceiver.From(receiver);
 		if (auxiliary)
 		{
 			GRAY_MonitorReceiver watch = GRAY_MonitorReceiver.Cast(auxiliary);
-			if (!watch || !watch.Watching() || !watch.Authorized(listener, false))
+			if (watch)
+			{
+				if (!watch.Watching() || !watch.Authorized(listener, false))
+					return false;
+			}
+			else if (!auxiliary.CabinReceive(listener, receiver))
 				return false;
 		}
 
@@ -112,6 +117,7 @@ modded class Gray_VoiceSlider
 		}
 		return true;
 	}
+
 }
 
 // Native display stores its formatted frequency as a float, which rounds
@@ -173,7 +179,7 @@ modded class SCR_VonDisplay
 			{
 				TransmissionData live = m_aTransmissionMap.Get(playerId);
 				if (live && live.m_bIsActive && !live.m_bIsSenderEditor && live.m_fActiveTimeout < 0.075
-					&& GRAY_VehicleEndpoint.From(live.m_RadioTransceiver)
+					&& live.m_RadioTransceiver
 					&& m_GRAYListenerMix.GRAY_CanHear(playerId, live.m_RadioTransceiver, live.m_GRAYReceiveFrequency))
 					return;
 			}
@@ -189,6 +195,15 @@ modded class SCR_VonDisplay
 	// including overflow, and let the stock display remove and promote rows.
 	override void DisplayUpdate(IEntity owner, float timeSlice)
 	{
+		// Capture callbacks can pause during silence. Only the controller's
+		// accepted native transmitter can start or sustain the outgoing row.
+		if (m_VONController && m_OutTransmission && m_wRoot)
+		{
+			BaseTransceiver keyed = m_VONController.GRAY_KeyedSet();
+			if (keyed && (!m_OutTransmission.m_bIsActive || m_OutTransmission.m_RadioTransceiver != keyed
+				|| m_OutTransmission.m_fFrequency != keyed.GetFrequency() || m_OutTransmission.m_fActiveTimeout >= 0.5))
+				OnCapture(keyed);
+		}
 		if (m_GRAYListenerMix && !m_aTransmissions.IsEmpty())
 		{
 			m_GRAYNextRowCheck -= timeSlice;
@@ -246,7 +261,9 @@ modded class SCR_VonDisplay
 			return shown;
 		}
 		GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioTransceiver);
-		if (endpoint && !endpoint.m_bRack && data.m_Widgets.m_wFrequency)
+		if (radioTransceiver && data.m_Widgets.m_wFrequency && frequency >= 30000 && frequency <= 87975 && (!endpoint || endpoint.m_bRack))
+			data.m_Widgets.m_wFrequency.SetText(GRAY_FrequencyEntry.TunedMHz(frequency, true) + " " + LABEL_FREQUENCY_UNITS);
+		else if (endpoint && !endpoint.m_bRack && data.m_Widgets.m_wFrequency)
 			data.m_Widgets.m_wFrequency.SetText(GRAY_VehicleEndpoint.ChannelName(frequency));
 		else if (channel && data.m_Widgets.m_wFrequency)
 			data.m_Widgets.m_wFrequency.SetText("CH " + frequency.ToString());
