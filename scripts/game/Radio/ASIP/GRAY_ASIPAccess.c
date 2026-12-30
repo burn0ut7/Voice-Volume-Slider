@@ -153,7 +153,11 @@ class GRAY_ASIPRackAction : ScriptedUserAction
 		if (!car || !user)
 			return null;
 		if (!m_Rack || !m_Rack.GetOwner() || m_Rack.GetOwner().GetParent() != car)
+		{
 			m_Rack = GRAY_ASIPHousing.Station(car, 1);
+			if (!m_Rack)
+				m_Rack = GRAY_ASIPHousing.Station(car, 0);
+		}
 		if (m_Rack)
 			return m_Rack.Source(SCR_ChimeraCharacter.Cast(user), true);
 		return null;
@@ -166,7 +170,7 @@ class GRAY_ASIPRackAction : ScriptedUserAction
 
 	override bool CanBeShownScript(IEntity user)
 	{
-		return !GRAY_ASIPView.Current() && Resolve(user);
+		return !GRAY_ASIPView.Current() && (Resolve(user) || (!m_Rack && GRAY_ShelfPanel.Reachable(GetOwner(), user)));
 	}
 
 	override bool CanBePerformedScript(IEntity user)
@@ -178,7 +182,12 @@ class GRAY_ASIPRackAction : ScriptedUserAction
 	{
 		if (SCR_PlayerController.GetLocalControlledEntity() != user)
 			return false;
-		return GRAY_ASIPView.Inspect(Resolve(user));
+		GRAY_ASIPConsole radio = Resolve(user);
+		if (radio)
+			return GRAY_ASIPView.Inspect(radio);
+		if (m_Rack || !GRAY_ShelfPanel.Reachable(GetOwner(), user))
+			return false;
+		return GRAY_ASIPView.Lean(GRAY_ShelfPanel.Create(GetOwner()));
 	}
 
 	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)

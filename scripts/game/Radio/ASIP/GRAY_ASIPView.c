@@ -15,6 +15,40 @@ class GRAY_ASIPView : GenericEntity
 	protected ref GRAY_ASIPLCD m_LCD;
 	protected GRAY_ASIPHousing m_Physical;
 	protected ref GRAY_ASIPFocus m_Lens;
+	protected ref GRAY_FixedPanel m_Fixed;
+
+	static GRAY_FixedPanel FocusedPanel()
+	{
+		if (s_Active)
+			return s_Active.m_Fixed;
+		return null;
+	}
+
+	static bool Lean(GRAY_FixedPanel panel)
+	{
+		SCR_ChimeraCharacter actor = SCR_ChimeraCharacter.Cast(SCR_PlayerController.GetLocalControlledEntity());
+		if (!actor || !panel || s_Active || GetGame().GetMenuManager().GetTopMenu() || !panel.CanLean(actor))
+			return false;
+		GRAY_ASIPView view = GRAY_ASIPView.Cast(GetGame().SpawnEntity(GRAY_ASIPView, actor.GetWorld()));
+		if (!view)
+			return false;
+		view.m_Fixed = panel;
+		view.m_Operator = actor;
+		view.m_Controls = actor.GetCharacterController();
+		view.m_Frame = CompartmentAccessComponent.GetVehicleIn(actor);
+		if (!view.m_Frame)
+			view.m_Frame = actor;
+		view.m_Model = panel.Plate();
+		view.m_Lens = new GRAY_ASIPFocus();
+		if (!view.m_Lens.Open(view.m_Model, view.m_Frame == actor, panel.Centre(), panel.CrewControls()) || !view.ValidOperator())
+		{
+			view.Exit();
+			return false;
+		}
+		view.StartView();
+		s_Active = view;
+		return true;
+	}
 	protected GRAY_ASIPConsole m_Console;
 	protected SCR_ChimeraCharacter m_Operator;
 	protected CharacterControllerComponent m_Controls;
@@ -75,10 +109,12 @@ class GRAY_ASIPView : GenericEntity
 
 	protected bool ValidOperator()
 	{
-		if (!m_Console || !m_Operator || !m_Controls || !m_Frame || SCR_PlayerController.GetLocalControlledEntity() != m_Operator)
+		if ((!m_Console && !m_Fixed) || !m_Operator || !m_Controls || !m_Frame || SCR_PlayerController.GetLocalControlledEntity() != m_Operator)
 			return false;
 		if (!GRAY_RadioSpeaker.Alive(m_Operator) || m_Controls.IsUnconscious() || m_Controls.GetInspect() || GRAY_SpectatorVoice.Active(m_Operator))
 			return false;
+		if (m_Fixed)
+			return m_Lens && m_Lens.Active() && m_Fixed.CanLean(m_Operator);
 		if (m_Lens && (!m_Physical || !m_Lens.Active() || !m_Mount))
 			return false;
 		if (m_Physical)
@@ -163,6 +199,12 @@ class GRAY_ASIPView : GenericEntity
 		m_Frame.GetWorldTransform(basis);
 		GetWorld().GetCurrentCamera(camera);
 		Math3D.MatrixInvMultiply3(basis, camera, m_Bearing);
+		StartView();
+		return true;
+	}
+
+	protected void StartView()
+	{
 		if (!m_Controls.IsFreeLookForced())
 		{
 			m_bOwnLook = true;
@@ -174,7 +216,6 @@ class GRAY_ASIPView : GenericEntity
 			m_LCD.Paint(m_Console);
 		SetFlags(EntityFlags.ACTIVE);
 		SetEventMask(EntityEvent.FRAME | EntityEvent.POSTFRAME);
-		return true;
 	}
 
 	protected void Place(bool first)
@@ -248,12 +289,12 @@ class GRAY_ASIPView : GenericEntity
 
 	bool Prepare(IEntity body, ActionManager actions, float dt)
 	{
-		if (m_bClose || !m_Face || m_Operator != body || !m_Console)
+		if (m_bClose || m_Operator != body || (!m_Fixed && (!m_Face || !m_Console)))
 			return false;
 		if (m_Lens)
 		{
 			// The rack camera has the look input while the character stays put.
-			if (m_Lens.ReadLook(actions, dt) != vector.Zero)
+			if (m_Lens.ReadLook(actions, dt) != vector.Zero && m_Face)
 				m_Face.ResumeLook();
 			actions.SetActionValue("FreelookRight", 0);
 			actions.SetActionValue("FreelookLeft", 0);
@@ -266,7 +307,7 @@ class GRAY_ASIPView : GenericEntity
 			actions.SetActionValue("CharacterTurnRight", 0);
 			actions.SetActionValue("CharacterTurnUp", 0);
 		}
-		if (!m_Lens || m_Lens.Settled())
+		if (m_Face && (!m_Lens || m_Lens.Settled()))
 			m_Face.ReadPointer(actions);
 		return true;
 	}
@@ -275,7 +316,7 @@ class GRAY_ASIPView : GenericEntity
 	{
 		if (m_bClose)
 			return;
-		if (!m_Console || !m_Model || !m_Operator || !m_Frame || !m_Controls || (m_Lens && (!m_Mount || !m_Lens.Active())) || GetGame().GetMenuManager().GetTopMenu())
+		if ((!m_Console && !m_Fixed) || !m_Model || !m_Operator || !m_Frame || !m_Controls || (m_Lens && ((!m_Mount && !m_Fixed) || !m_Lens.Active())) || GetGame().GetMenuManager().GetTopMenu())
 		{
 			Exit();
 			return;
@@ -311,6 +352,11 @@ class GRAY_ASIPView : GenericEntity
 			}
 			if (m_Lens.Returning())
 				return;
+		}
+		if (m_Fixed)
+		{
+			m_Fixed.RefreshPlate();
+			return;
 		}
 		if (m_Aerial && m_Console.Bent() != m_bCurved)
 			FitAntenna(false);
@@ -354,6 +400,9 @@ class GRAY_ASIPView : GenericEntity
 		if (m_bClose)
 			return;
 		m_bClose = true;
+		if (m_Fixed)
+			m_Fixed.EndLean();
+		m_Fixed = null;
 		ClearEventMask(EntityEvent.FRAME | EntityEvent.POSTFRAME);
 		if (s_Active == this)
 			s_Active = null;
@@ -468,6 +517,7 @@ modded class SCR_CharacterControllerComponent
 			{
 				am.SetActionValue("CharacterFire", 0);
 				am.SetActionValue("CharacterFireStatic", 0);
+				am.SetActionValue("TurretFire", 0);
 				am.SetActionValue("CharacterThrowGrenade", 0);
 				m_bASIPLeft = am.GetActionTriggered("MouseLeft");
 			}

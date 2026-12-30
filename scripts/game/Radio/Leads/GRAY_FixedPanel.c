@@ -59,6 +59,58 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	protected GRAY_InstalledTarget m_Alternate;
 	protected ref GRAY_CrewDials m_Dials;
 	protected ref TraceParam m_Sight;
+	protected bool m_bMaster;
+
+	//------------------------------------------------------------------------------------------------
+	bool CrewControls()
+	{
+		return m_Dials != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	IEntity Plate()
+	{
+		return m_Jack.Owner;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	vector Centre()
+	{
+		return m_vCentre;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool CanLean(IEntity user)
+	{
+		return m_Dials && s_Nearby.Contains(this) && m_Jack.Wearer == user && m_Jack.Available(user)
+			&& CompartmentAccessComponent.GetVehicleIn(user) == m_Jack.Station;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static GRAY_FixedPanel CrewPanel(IEntity user, IEntity vehicle, bool master)
+	{
+		foreach (GRAY_FixedPanel panel : s_Nearby)
+		{
+			if (panel && panel.m_bMaster == master && panel.m_Dials && panel.m_Jack.Station == vehicle && panel.CanLean(user))
+				return panel;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RefreshPlate()
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void EndLean()
+	{
+		if (s_Active == this)
+		{
+			s_Active = null;
+			Close();
+		}
+	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static GRAY_FixedPanel BasePlate(IEntity owner, IEntity station, BaseRadioComponent endpoint, IEntity wearer, bool local)
@@ -96,6 +148,7 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		panel.m_vCentre = "0 0 0.024";
 		panel.m_vOut = "0 0 1";
 		panel.m_fRadius = 0.16;
+		panel.m_bMaster = true;
 		panel.m_Dials = new GRAY_CrewDials(owner);
 		panel.m_Dials.InstallMaster(panel, wearer);
 		return panel;
@@ -216,7 +269,7 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	//------------------------------------------------------------------------------------------------
 	static bool Nearby()
 	{
-		return !s_Nearby.IsEmpty() || s_Active;
+		return !s_Nearby.IsEmpty() || s_Active || GRAY_ASIPView.FocusedPanel();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -267,9 +320,10 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		float depth = vector.Dot(toward, eye[2]);
 		if (depth < 0.05 || depth > 1.65 || depth >= best || toward.LengthSq() - depth * depth > m_fRadius * m_fRadius)
 			return best;
-		if (vector.DistanceSq(point, user.GetOrigin()) > 4.0 || vector.Dot(owner.CoordToParent(m_vOut) - owner.GetOrigin(), toward) >= 0)
+		bool leaning = GRAY_ASIPView.FocusedPanel() == this;
+		if ((!leaning && vector.DistanceSq(point, user.GetOrigin()) > 4.0) || vector.Dot(owner.CoordToParent(m_vOut) - owner.GetOrigin(), toward) >= 0)
 			return best;
-		if (!m_Jack.Available(user))
+		if (!leaning && !m_Jack.Available(user))
 			return best;
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		if (!workspace)
@@ -344,16 +398,23 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		{
 			vector eye[4];
 			user.GetWorld().GetCurrentCamera(eye);
+			GRAY_FixedPanel fixed = GRAY_ASIPView.FocusedPanel();
+			GRAY_ASIPFocus lens = GRAY_ASIPView.LensFor(user);
+			if (fixed && lens && lens.Settled() && fixed.CanLean(user) && fixed.Aim(user, eye, dt, 1.66) < 1.66)
+				choice = fixed;
 			float best = 1.66;
-			foreach (GRAY_FixedPanel panel : s_Nearby)
+			if (!GRAY_ASIPView.Current())
 			{
-				if (!panel)
-					continue;
-				float depth = panel.Aim(user, eye, dt, best);
-				if (depth < best)
+				foreach (GRAY_FixedPanel panel : s_Nearby)
 				{
-					best = depth;
-					choice = panel;
+					if (!panel)
+						continue;
+					float depth = panel.Aim(user, eye, dt, best);
+					if (depth < best)
+					{
+						best = depth;
+						choice = panel;
+					}
 				}
 			}
 		}

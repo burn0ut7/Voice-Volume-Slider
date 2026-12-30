@@ -6,9 +6,10 @@ class GRAY_ASIPFocus
 	protected CameraBase m_Return;
 	protected IEntity m_Plate;
 	protected vector m_Start[4];
-	protected static const float LEAN_FOV = 33;
-	protected static const vector EYE = "0 -0.005 0.224";
-	protected static const vector FACE = "0 -0.005 0.014";
+	protected float m_fLeanFov = 33;
+	protected bool m_bCrew;
+	protected vector EYE = "0 -0.005 0.224";
+	protected vector FACE = "0 -0.005 0.014";
 	protected static const float LEAN_DISTANCE = 0.21;
 	protected vector m_Angles;
 	protected float m_fMouseScale;
@@ -59,8 +60,16 @@ class GRAY_ASIPFocus
 		return true;
 	}
 
-	bool Open(IEntity plate, bool exterior)
+	bool Open(IEntity plate, bool exterior, vector centre = vector.Zero, bool crew = false)
 	{
+		m_bCrew = crew;
+		if (crew)
+			m_fLeanFov = 56;
+		if (centre != vector.Zero)
+		{
+			FACE = centre;
+			EYE = centre + Vector(0, 0, LEAN_DISTANCE);
+		}
 		m_Manager = GetGame().GetCameraManager();
 		if (!m_Manager || !plate)
 			return false;
@@ -84,7 +93,7 @@ class GRAY_ASIPFocus
 		// Match the screen displacement of a small freelook input at the
 		// player's normal field of view. Never scale by a changing zoom.
 		float normal = Math.Clamp(m_fFov, 54, 105);
-		m_fMouseScale = 0.84 * Math.Tan(LEAN_FOV * Math.DEG2RAD * 0.5) / Math.Tan(normal * Math.DEG2RAD * 0.5);
+		m_fMouseScale = 0.84 * Math.Tan(m_fLeanFov * Math.DEG2RAD * 0.5) / Math.Tan(normal * Math.DEG2RAD * 0.5);
 		return true;
 	}
 
@@ -172,7 +181,10 @@ class GRAY_ASIPFocus
 		float pitch = m_Angles[1] - movement[1];
 		// Allow aiming below the MX front plate and across to the cradle.
 		m_Angles[0] = Math.Clamp(yaw, -43, 43);
-		m_Angles[1] = Math.Clamp(pitch, -66, 19);
+		if (m_bCrew)
+			m_Angles[1] = Math.Clamp(pitch, -44, 40);
+		else
+			m_Angles[1] = Math.Clamp(pitch, -66, 19);
 		if (yaw != m_Angles[0])
 			m_Motion[0] = 0;
 		if (pitch != m_Angles[1])
@@ -187,7 +199,7 @@ class GRAY_ASIPFocus
 		Math3D.AnglesToMatrix("180 0 0" + angles, close);
 		close[3] = EYE;
 		float down = -angles[1] - 23;
-		if (down <= 0)
+		if (m_bCrew || down <= 0)
 			return;
 		vector forward = close[2];
 		vector target = EYE + forward * ((0.056 - EYE[2]) / forward[2]);
@@ -207,7 +219,7 @@ class GRAY_ASIPFocus
 		float travel = (1 - Math.Pow(ratio, w)) / (1 - ratio);
 		pose[3] = EyeAt(travel);
 		vector bearing = (FACE - pose[3]).Normalized();
-		vector endOffset = (close[2] - (FACE - EYE).Normalized()) / Math.Tan(LEAN_FOV * Math.DEG2RAD * 0.5);
+		vector endOffset = (close[2] - (FACE - EYE).Normalized()) / Math.Tan(m_fLeanFov * Math.DEG2RAD * 0.5);
 		vector offset = vector.Lerp(m_StartOffset, endOffset, w);
 		pose[2] = (bearing + offset * Math.Tan(fov * Math.DEG2RAD * 0.5)).Normalized();
 		vector up = vector.Lerp(m_Start[1], close[1], w);
@@ -222,7 +234,7 @@ class GRAY_ASIPFocus
 		ClosePose(m_Angles, close);
 
 		float w = m_fBlend * m_fBlend * (3 - 2 * m_fBlend);
-		float fov = Math.Lerp(m_fFov, LEAN_FOV, w);
+		float fov = Math.Lerp(m_fFov, m_fLeanFov, w);
 		// A clear open door allows a continuous lean. Do not fly through a
 		// door frame or another player if the approach itself is blocked.
 		if (m_bObstructed || Settled())

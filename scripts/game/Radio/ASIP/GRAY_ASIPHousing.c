@@ -273,7 +273,10 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		ray.Exclude = body;
 		ray.Start = eye;
 		ray.End = at;
-		return body.GetWorld().TraceMove(ray, null) >= 1 || ray.TraceEnt == panel || (ray.TraceEnt && ray.TraceEnt.GetParent() == panel);
+		if (body.GetWorld().TraceMove(ray, null) >= 1 || ray.TraceEnt == panel || (ray.TraceEnt && ray.TraceEnt.GetParent() == panel))
+			return true;
+		IEntity car = panel.GetParent();
+		return GRAY_ShelfPanel.OpenBay(car, body, ActionsManagerComponent.Cast(car.FindComponent(ActionsManagerComponent)));
 	}
 
 	override bool Authorized(SCR_PlayerController pc)

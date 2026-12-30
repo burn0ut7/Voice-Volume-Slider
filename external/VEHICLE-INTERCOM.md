@@ -7,6 +7,14 @@
 3. Hold **T** for local speech. By default the intercom carries it to connected crew as well. Hold **Caps Lock** for the selected transmit line. Use **G** for the existing radio wheel. In FFCS **PTT** mode, T stays local and Caps Lock keys the WORK selection. Grabbing a handset, connecting a lead or turning a control never starts your microphone. These are the default bindings.
 4. Look at the handset, the face of your station or an open vehicle doorway. Use **F** to grab or return the handset. Check the brief connection message on pickup. A held handset has its own push-to-talk switch and does not require a headset.
 
+## Lean in to a panel
+
+Look at the Humvee rack and use **Lean in to radio** (default **F**). From a passenger seat you can operate it without changing seats or plugging in. Outside, stand beside an open doorway within 2.05 m of the receiver. Moving out of reach ends the close-up. The server must allow exterior rack access.
+
+Aim the centre of the view at **FREQ** on the standard shelf. Left-click steps the primary frequency up and right-click steps it down. The wheel works in both directions. Use the same clicks on the function selector for on and off. A fitted [ASIP](RT1523.md) keeps its own keypad and selector behavior.
+
+Use **Lean in to intercom** at your fitted crew box on the armed Humvee, ambulance or LAV. The LAV commander can also select **Lean in to master control**. These controls stay with the seat that owns them. Use **F** again to return. Leaning in never connects a voice circuit or starts transmission.
+
 ## I have the handset. Who gets my voice?
 
 | Connection shown on pickup | Talk to the crew | Talk on the radio |

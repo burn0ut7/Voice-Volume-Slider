@@ -1,6 +1,107 @@
 Vehicle {
  ID "BBCBA43A9778AE21"
  components {
+  ActionsManagerComponent "{C97BE5489221AE18}" {
+   ActionContexts {
+    UserActionContext "{CE34AF13264D001C}" {
+     UIInfo SCR_ActionContextUIInfo "{CE34AF13264D001D}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_lean_PilotCompartment"
+     Position PointInfo "{CE34AF13264D001E}" {
+      Offset -0.16 1.269 0.561
+     }
+     Radius 0.12
+     Omnidirectional 1
+    }
+    UserActionContext "{CE34AF13264D001F}" {
+     UIInfo SCR_ActionContextUIInfo "{CE34AF13264D0020}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_lean_Passenger_r01"
+     Position PointInfo "{CE34AF13264D0021}" {
+      Offset 0.304 1.269 0.561
+     }
+     Radius 0.12
+     Omnidirectional 1
+    }
+    UserActionContext "{CE34AF13264D0022}" {
+     UIInfo SCR_ActionContextUIInfo "{CE34AF13264D0023}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_lean_Passenger_l02"
+     Position PointInfo "{CE34AF13264D0024}" {
+      Offset -0.610 1.162 -0.285
+     }
+     Radius 0.12
+     Omnidirectional 1
+    }
+    UserActionContext "{CE34AF13264D0025}" {
+     UIInfo SCR_ActionContextUIInfo "{CE34AF13264D0026}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_lean_Passenger_r02"
+     Position PointInfo "{CE34AF13264D0027}" {
+      Offset 0.636 1.162 -0.285
+     }
+     Radius 0.12
+     Omnidirectional 1
+    }
+    UserActionContext "{CE34AF13264D0028}" {
+     UIInfo SCR_ActionContextUIInfo "{CE34AF13264D0029}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_lean_TurretCompartment"
+     Position PointInfo "{CE34AF13264D002A}" {
+      Offset 0.24 1.95 0.02
+     }
+     Radius 0.12
+     Omnidirectional 1
+    }
+   }
+   additionalActions {
+    GRAY_CrewLeanAction "{CE34AF13264D002B}" {
+     ParentContextList {
+      "gray_lean_PilotCompartment"
+     }
+     UIInfo SCR_ActionUIInfo "{CE34AF13264D002C}" {
+      Name "Lean in to intercom"
+     }
+     VisibilityRange 5
+    }
+    GRAY_CrewLeanAction "{CE34AF13264D002D}" {
+     ParentContextList {
+      "gray_lean_Passenger_r01"
+     }
+     UIInfo SCR_ActionUIInfo "{CE34AF13264D002E}" {
+      Name "Lean in to intercom"
+     }
+     VisibilityRange 5
+    }
+    GRAY_CrewLeanAction "{CE34AF13264D002F}" {
+     ParentContextList {
+      "gray_lean_Passenger_l02"
+     }
+     UIInfo SCR_ActionUIInfo "{CE34AF13264D0030}" {
+      Name "Lean in to intercom"
+     }
+     VisibilityRange 5
+    }
+    GRAY_CrewLeanAction "{CE34AF13264D0031}" {
+     ParentContextList {
+      "gray_lean_Passenger_r02"
+     }
+     UIInfo SCR_ActionUIInfo "{CE34AF13264D0032}" {
+      Name "Lean in to intercom"
+     }
+     VisibilityRange 5
+    }
+    GRAY_CrewLeanAction "{CE34AF13264D0033}" {
+     ParentContextList {
+      "gray_lean_TurretCompartment"
+     }
+     UIInfo SCR_ActionUIInfo "{CE34AF13264D0034}" {
+      Name "Lean in to intercom"
+     }
+     VisibilityRange 5
+    }
+   }
+  }
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    Intercom 1
    IntercomSet 1

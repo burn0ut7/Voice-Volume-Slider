@@ -39,6 +39,24 @@ Vehicle {
     }
    }
    additionalActions {
+    GRAY_CrewLeanAction "{CE34AF13264D0001}" {
+     ParentContextList {
+      "gray_audio_PilotCompartment"
+     }
+     UIInfo SCR_ActionUIInfo "{CE34AF13264D0002}" {
+      Name "Lean in to intercom"
+     }
+     VisibilityRange 5
+    }
+    GRAY_CrewLeanAction "{CE34AF13264D0003}" {
+     ParentContextList {
+      "gray_audio_Doctor"
+     }
+     UIInfo SCR_ActionUIInfo "{CE34AF13264D0004}" {
+      Name "Lean in to intercom"
+     }
+     VisibilityRange 5
+    }
     GRAY_CabinHandsetAction "{A16C3520A6D70104}" {
      "Sort Priority" 24
      ParentContextList {

@@ -1,0 +1,42 @@
+//! A crew box belongs to its occupant. A turret action follows the turret
+//! pivot, while the station and issued endpoint still belong to the hull.
+class GRAY_CrewLeanAction : ScriptedUserAction
+{
+	[Attribute("0", UIWidgets.CheckBox, "Focus the commander's master amplifier")]
+	bool Master;
+
+	protected GRAY_FixedPanel Resolve(IEntity user)
+	{
+		if (!user || user != SCR_PlayerController.GetLocalControlledEntity() || GRAY_ASIPView.Current())
+			return null;
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(user.FindComponent(CompartmentAccessComponent));
+		if (!access)
+			return null;
+		BaseCompartmentSlot seat = access.GetCompartment();
+		if (!seat || seat.GetOccupant() != user || (GetOwner() != seat.GetVehicle() && GetOwner() != seat.GetOwner()))
+			return null;
+		if (!Master && GetContextIndex(GRAY_CrewMount.SeatContext(seat)) < 0 && GetContextIndex("gray_lean_" + seat.GetCompartmentName()) < 0)
+			return null;
+		return GRAY_FixedPanel.CrewPanel(user, seat.GetVehicle(), Master);
+	}
+
+	override bool HasLocalEffectOnlyScript()
+	{
+		return true;
+	}
+
+	override bool CanBeShownScript(IEntity user)
+	{
+		return Resolve(user) != null;
+	}
+
+	override bool CanBePerformedScript(IEntity user)
+	{
+		return CanBeShownScript(user);
+	}
+
+	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
+	{
+		GRAY_ASIPView.Lean(Resolve(pUserEntity));
+	}
+}
