@@ -26,6 +26,7 @@ class GRAY_CabinPort
 	protected GRAY_VehicleComms m_PhoneHome;
 	protected bool m_bLocal;
 	protected bool m_bSocketsOnly;
+	protected bool m_bNoOutlet;
 	protected bool m_bRemote;
 	protected GRAY_VehicleComms m_Shelf;
 	protected GRAY_CabinPort m_PhonePanel;
@@ -36,7 +37,7 @@ class GRAY_CabinPort
 	{
 		return m_Mount == mount && m_Seat == seat && m_Terminal == terminal && m_Body
 			&& m_bLocal == (m_Body == SCR_PlayerController.GetLocalControlledEntity())
-			&& (!m_Case || m_Case.Radio) && Receiver(true) && (m_iService != GRAY_ELead.HEADSET || m_iStation == GRAY_CrewBox.Model(m_Body));
+			&& (!m_Case || m_Case.Radio) && (m_bNoOutlet || Receiver(true)) && (m_iService != GRAY_ELead.HEADSET || m_iStation == GRAY_CrewBox.Model(m_Body));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -183,13 +184,20 @@ class GRAY_CabinPort
 				return false;
 			if (m_Case.TwinJack)
 				GRAY_HandsetRack.UpperJack(m_Case.Radio, m_aFace);
-			// A rear passenger cannot click through the seat or rest a
-			// forearm on the front panel. Use the remote patch jack there.
-			if (!TurretCompartmentSlot.Cast(m_Seat) && vector.DistanceSq(m_Case.Radio.GetOrigin(), m_Seat.GetPosition()) < 1.0)
+			// An intercom already provides the local sockets. Keep the
+			// rack lead on the radio unless a separate outlet was authored.
+			if (intercom || (!TurretCompartmentSlot.Cast(m_Seat) && vector.DistanceSq(m_Case.Radio.GetOrigin(), m_Seat.GetPosition()) < 1.0))
 				return true;
 			m_bRemote = true;
 		}
 
+		if (intercom && !Definition)
+		{
+			// Remember a logical rack with no physical sockets so the
+			// observer does not search the vehicle again every update.
+			m_bNoOutlet = true;
+			return true;
+		}
 		if (Definition && Definition.Receiver.IsEmpty())
 		{
 			Definition.Socket.GetModelTransform(m_aLocation);
@@ -199,15 +207,8 @@ class GRAY_CabinPort
 		{
 			if (!Location())
 				return false;
-			float side;
-			if (intercom)
-				side = 0.104;
-			// On the driver's right wall the near edge faces aft.
-			if ((m_Node == -1 && m_aLocation[3][2] > 1 && m_aLocation[2][0] < -0.95) || m_aLocation[2][1] > 0.98)
-				side = -side;
 			if (m_iService == GRAY_ELead.SECOND)
-				side += 0.056;
-			m_aLocation[3] = m_aLocation[3] + m_aLocation[0] * side;
+				m_aLocation[3] = m_aLocation[3] + m_aLocation[0] * 0.056;
 		}
 		vector phone[4];
 		Math3D.MatrixCopy(m_aPhone, phone);
@@ -255,7 +256,7 @@ class GRAY_CabinPort
 		else if (!FitRack(intercom))
 			return false;
 
-		if (!m_bSocketsOnly && (m_bLocal || m_iModel))
+		if (!m_bNoOutlet && !m_bSocketsOnly && (m_bLocal || m_iModel))
 		{
 			BaseRadioComponent radio = BaseRadioComponent.Cast(terminal.GetOwner().FindComponent(BaseRadioComponent));
 			if (!radio)

@@ -67,28 +67,6 @@ Turret {
      }
      VisibilityRange 5
     }
-    GRAY_CabinHandsetAction "{A16C3520A6D60804}" {
-     "Sort Priority" 24
-     ParentContextList {
-      "gray_audio_TurretCompartment"
-     }
-     m_bCabin 1
-     m_bSeatJack 1
-     UIInfo UIInfo "{A16C3520A6D60805}" {
-      Name "#VVS-TakeCrewPhone"
-     }
-    }
-    GRAY_CabinHandsetAction "{A16C3520A6D60904}" {
-     "Sort Priority" 24
-     ParentContextList {
-      "gray_audio_Commander"
-     }
-     m_bCabin 1
-     m_bSeatJack 1
-     UIInfo UIInfo "{A16C3520A6D60905}" {
-      Name "#VVS-TakeCrewPhone"
-     }
-    }
    }
   }
  }

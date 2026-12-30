@@ -30,12 +30,41 @@ class GRAY_CrewDials : GRAY_PanelTarget
 		// The authored markings advance clockwise as seen from +Z.
 		part.ConfigureMotion(vector.Zero, axis);
 		part.MechanicalStops = true;
-		part.Profile(pose[3], pose[2], {Vector(-0.003, width, 0), Vector(height, width, 0)});
+		if (m_iBox == GRAY_ECrewModel.C2298 && id == GRAY_ECrewControl.MONITOR)
+			part.RiggedShape(MonitorShape(pose[3]), vector.Zero);
+		else
+			part.Profile(pose[3], pose[2], {Vector(-0.003, width, 0), Vector(height, width, 0)});
 		m_aSwitches[id - m_iFirst] = part;
 		m_aDetent[id - m_iFirst] = -1;
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The round base and pointer form one moving target. The same
+	// solid drives ray hits and the highlighted silhouette on the bone.
+	protected GRAY_PanelSolid MonitorShape(vector pivot)
+	{
+		float scale = 1;
+		if (pivot[2] < 0.01)
+			scale = 0.9;
+		GRAY_PanelSolid shape = new GRAY_PanelSolid();
+		shape.Begin(6);
+		shape.Ring(pivot + "0 0 -0.003", "0.018 0 0", "0 0.018 0");
+		shape.Ring(pivot + "0 0 0.018", "0.018 0 0", "0 0.018 0");
+		shape.End();
+
+		// C-2298 pointer at INT ONLY, 45 degrees from vertical.
+		vector along = "-0.707107 0.707107 0";
+		vector across = "-0.707107 -0.707107 0";
+		vector center = pivot + along * (0.01841 * scale);
+		vector arm = along * (0.033 * scale);
+		vector edge = across * 0.004;
+		shape.Begin(3);
+		shape.Ring(center + vector.Forward * (0.003 * scale), arm, edge, 0.001);
+		shape.Ring(center + vector.Forward * (0.0145 * scale), arm, edge, 0.001);
+		shape.End();
+		return shape;
+	}
+
 	void Install(GRAY_RadioPanel panel, IEntity body, int model)
 	{
 		m_Body = body;

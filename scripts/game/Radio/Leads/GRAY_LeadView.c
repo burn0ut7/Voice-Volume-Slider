@@ -300,7 +300,7 @@ class GRAY_LeadView : GenericEntity
 		m_Path.PlugAxis = m_Path.SocketAxis;
 		m_Path.EndAxis = -cradle[1];
 		m_Path.FitHook(mount, m_vRoot, m_vRoot + m_Path.End, m_Path.EndAxis);
-		m_Path.Park(socket, 0, m_fReach > 2.5);
+		m_Path.Park(socket, 0, m_fReach > 2.5, service == GRAY_ELead.HEADSET);
 		m_Skin.Draw(m_Path);
 		m_bParked = true;
 		m_bPlaced = true;
@@ -1130,7 +1130,7 @@ class GRAY_LeadView : GenericEntity
 		bool hook = m_bHull || ((m_Cabin || m_Rack || m_bReturning) && m_Port && m_Port.Cradle);
 		if (m_Phone && hook && m_fGrip < 0.34 && !m_Recoil)
 		{
-			m_Path.Park(m_aSocket, m_fGrip, m_fReach > 2.5);
+			m_Path.Park(m_aSocket, m_fGrip, m_fReach > 2.5, m_bHull && m_iService == GRAY_ELead.HEADSET);
 			m_bParked = m_fGrip <= 0;
 			draw = true;
 		}

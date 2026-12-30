@@ -227,6 +227,8 @@ modded class SCR_VoNComponent
 			}
 			m_aGRAYPorts[service] = cabin;
 		}
+		if (!cabin.Receiver(true))
+			return;
 		if (wired && close && !GRAY_PlugReady(terminal))
 			wired = false;
 		cabin.Check();

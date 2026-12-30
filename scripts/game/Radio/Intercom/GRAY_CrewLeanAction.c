@@ -13,6 +13,12 @@ class GRAY_CrewLeanAction : ScriptedUserAction
 		if (!access)
 			return null;
 		BaseCompartmentSlot seat = access.GetCompartment();
+		if (!Master)
+		{
+			GRAY_VehicleComms kit = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
+			if (kit && kit.HasPhoneBox() && GetContextIndex("gray_audio_" + kit.HandsetSeat) >= 0 && kit.AimingAtPhone(user))
+				return null;
+		}
 		if (!seat && !Master && GetContextIndex(GRAY_LavPanel.CONTEXT) >= 0)
 		{
 			GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));

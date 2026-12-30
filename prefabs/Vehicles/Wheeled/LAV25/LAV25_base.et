@@ -11,7 +11,6 @@ Vehicle {
    CrewBox 1
    HandsetSeat "Passenger_l03"
    HandsetPort 0
-   HandsetRest -0.165 0.035 0.085
    CrewPromptDrop 0.08
    MasterControl 1
    AdditionalCrewSeats {
@@ -97,6 +96,26 @@ Vehicle {
      }
      Radius 0.17
     }
+    UserActionContext "{A16C3520A6DB0101}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6DB0102}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_handset_left"
+     Position PointInfo "{A16C3520A6DB0103}" {
+      Offset -0.681 1.585 -2.821
+     }
+     Radius 0.105
+     Omnidirectional 1
+    }
+    UserActionContext "{A16C3520A6DB0201}" {
+     UIInfo SCR_ActionContextUIInfo "{A16C3520A6DB0202}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "gray_handset_right"
+     Position PointInfo "{A16C3520A6DB0203}" {
+      Offset -0.74 1.71 -2.591
+     }
+     Radius 0.105
+     Omnidirectional 1
+    }
    }
    additionalActions {
     GRAY_CrewLeanAction "{CE34AF13264D0005}" {
@@ -169,90 +188,47 @@ Vehicle {
      }
      VisibilityRange 5
     }
-    GRAY_CabinHandsetAction "{52BB496661E4C5B1}" {
-     "Sort Priority" 10
+    GRAY_CabinHandsetAction "{A16C3520A6DB0111}" {
+     "Sort Priority" 24
      ParentContextList {
-      "gray_audio_Passenger_l03"
+      "gray_handset_left"
      }
      VisibilityRange 3.2
-     UIInfo SCR_ActionUIInfo "{52BB496661E4C5B2}" {
+     UIInfo SCR_ActionUIInfo "{A16C3520A6DB0112}" {
       Name "#VVS-TakeCrewPhone"
      }
     }
-    GRAY_CabinHandsetAction "{6C68C9E248D15FC4}" {
+    GRAY_CabinHandsetAction "{A16C3520A6DB0121}" {
      "Sort Priority" 24
      ParentContextList {
-      "gray_audio_PilotCompartment"
+      "gray_handset_left"
      }
+     VisibilityRange 3.2
      m_bCabin 1
      m_bSeatJack 1
-     UIInfo UIInfo "{AC3024E65C3A81C4}" {
+     UIInfo SCR_ActionUIInfo "{A16C3520A6DB0122}" {
       Name "#VVS-TakeCrewPhone"
      }
     }
-    GRAY_CabinHandsetAction "{A16C3520A6D60204}" {
+    GRAY_CabinHandsetAction "{A16C3520A6DB0211}" {
      "Sort Priority" 24
      ParentContextList {
-      "gray_audio_Passenger_l01"
+      "gray_handset_right"
      }
-     m_bCabin 1
-     m_bSeatJack 1
-     UIInfo UIInfo "{A16C3520A6D60205}" {
+     VisibilityRange 3.2
+     UIInfo SCR_ActionUIInfo "{A16C3520A6DB0212}" {
       Name "#VVS-TakeCrewPhone"
      }
     }
-    GRAY_CabinHandsetAction "{A16C3520A6D60304}" {
+    GRAY_CabinHandsetAction "{A16C3520A6DB0221}" {
      "Sort Priority" 24
      ParentContextList {
-      "gray_audio_Passenger_r01"
+      "gray_handset_right"
      }
+     VisibilityRange 3.2
      m_bCabin 1
      m_bSeatJack 1
-     UIInfo UIInfo "{A16C3520A6D60305}" {
-      Name "#VVS-TakeCrewPhone"
-     }
-    }
-    GRAY_CabinHandsetAction "{A16C3520A6D60404}" {
-     "Sort Priority" 24
-     ParentContextList {
-      "gray_audio_Passenger_r02"
-     }
-     m_bCabin 1
-     m_bSeatJack 1
-     UIInfo UIInfo "{A16C3520A6D60405}" {
-      Name "#VVS-TakeCrewPhone"
-     }
-    }
-    GRAY_CabinHandsetAction "{A16C3520A6D60504}" {
-     "Sort Priority" 24
-     ParentContextList {
-      "gray_audio_Passenger_l03"
-     }
-     m_bCabin 1
-     m_bSeatJack 1
-     UIInfo UIInfo "{A16C3520A6D60505}" {
-      Name "#VVS-TakeCrewPhone"
-     }
-    }
-    GRAY_CabinHandsetAction "{A16C3520A6D60604}" {
-     "Sort Priority" 24
-     ParentContextList {
-      "gray_audio_Passenger_r03"
-     }
-     m_bCabin 1
-     m_bSeatJack 1
-     UIInfo UIInfo "{A16C3520A6D60605}" {
-      Name "#VVS-TakeCrewPhone"
-     }
-    }
-    GRAY_CabinHandsetAction "{A16C3520A6D60704}" {
-     "Sort Priority" 24
-     ParentContextList {
-      "gray_audio_passenger_l02"
-     }
-     m_bCabin 1
-     m_bSeatJack 1
-     UIInfo UIInfo "{A16C3520A6D60705}" {
+     UIInfo SCR_ActionUIInfo "{A16C3520A6DB0222}" {
       Name "#VVS-TakeCrewPhone"
      }
     }

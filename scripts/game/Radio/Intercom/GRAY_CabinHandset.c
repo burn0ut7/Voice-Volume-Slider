@@ -19,7 +19,7 @@ modded class GRAY_VehicleComms
 	[Attribute("0", UIWidgets.ComboBox, "Initial handset socket viewed from the front", "", ParamEnumArray.FromEnum(GRAY_EPhonePort))]
 	int HandsetPort;
 
-	[Attribute("-0.14 -0.02 0.085", UIWidgets.Coords, "Resting handset offset in metres from the crew panel, in panel axes")]
+	[Attribute("-0.14 -0.02 0.085", UIWidgets.Coords, "Fallback handset offset in panel metres. X is mirrored to the connected side")]
 	vector HandsetRest;
 
 	[RplProp(onRplName: "CrewPhoneChanged")]
@@ -113,6 +113,49 @@ modded class GRAY_VehicleComms
 		m_PhoneBox = null;
 	}
 
+	string PhoneContext()
+	{
+		if (FreeJack())
+			return "gray_handset_right";
+		return "gray_handset_left";
+	}
+
+	// A single native point locates both the pickup and its resting model.
+	// Keep the actual circuit and tether anchored on the intercom itself.
+	UserActionContext PhonePoint()
+	{
+		ActionsManagerComponent actions = ActionsManagerComponent.Cast(GetOwner().FindComponent(ActionsManagerComponent));
+		if (!actions)
+			return null;
+		return actions.GetContext(PhoneContext());
+	}
+
+	bool AimingAtPhone(IEntity user)
+	{
+		if (user != SCR_PlayerController.GetLocalControlledEntity())
+			return true;
+		UserActionContext point = PhonePoint();
+		if (!point)
+			return false;
+		vector eye[4];
+		user.GetWorld().GetCurrentCamera(eye);
+		vector delta = point.GetOrigin() - eye[3];
+		float depth = vector.Dot(delta, eye[2]);
+		if (depth <= 0)
+			return false;
+		float radius = Math.Min(point.GetRadius(), 0.08);
+		float miss = delta.LengthSq() - depth * depth;
+		if (miss > radius * radius)
+			return false;
+		ActionsManagerComponent actions = ActionsManagerComponent.Cast(GetOwner().FindComponent(ActionsManagerComponent));
+		UserActionContext panel = actions.GetContext("gray_audio_" + HandsetSeat);
+		if (!panel)
+			return true;
+		vector box = panel.GetOrigin() - eye[3];
+		float along = vector.Dot(box, eye[2]);
+		return miss < box.LengthSq() - along * along;
+	}
+
 	bool PhonePose(out vector socket[4], out vector cradle[4])
 	{
 		IEntity car = GetOwner();
@@ -143,7 +186,17 @@ modded class GRAY_VehicleComms
 			Math3D.MatrixMultiply4(cradle, radJack, socket);
 		else
 			Math3D.MatrixMultiply4(cradle, intJack, socket);
-		cradle[3] = cradle[3] + HandsetRest.Multiply3(cradle);
+		UserActionContext point = PhonePoint();
+		if (point)
+			cradle[3] = car.CoordToLocal(point.GetOrigin());
+		else
+		{
+			vector offset = HandsetRest;
+			offset[0] = Math.AbsFloat(offset[0]);
+			if (FreeJack())
+				offset[0] = -offset[0];
+			cradle[3] = cradle[3] + offset.Multiply3(cradle);
+		}
 		return true;
 	}
 
@@ -529,6 +582,8 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 	//------------------------------------------------------------------------------------------------
 	protected override UserActionContext NearestPoint(IEntity user)
 	{
+		if (!m_bRack && m_Equipment && m_Equipment.ExteriorBox())
+			return GetActionsManager().GetContext(m_Equipment.ExteriorPhone);
 		if (!m_bThroughBay)
 			return super.NearestPoint(user);
 		if (!user || !m_Equipment)
@@ -571,7 +626,7 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 		if (!access || !m_bCabin)
 			return false;
 		BaseCompartmentSlot seat = access.GetCompartment();
-		if (!seat || seat.GetOccupant() != user || GetContextIndex(GRAY_CrewMount.SeatContext(seat)) < 0)
+		if (!seat || seat.GetOccupant() != user || (m_bRack && GetContextIndex(GRAY_CrewMount.SeatContext(seat)) < 0))
 			return false;
 		IEntity mount = seat.GetVehicle();
 		if (!mount || (GetOwner() != mount && GetOwner() != seat.GetOwner()))
@@ -581,7 +636,7 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			m_Station = GRAY_VehicleStation.Resolve(mount);
 			m_Equipment = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
 		}
-		return true;
+		return m_bRack || (m_Equipment && m_Equipment.PhoneAt(seat));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -593,16 +648,23 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			return false;
 		if (user == SCR_PlayerController.GetLocalControlledEntity() && (GRAY_FixedPanel.WheelOpen() || GRAY_ASIPView.Viewing(user) || GRAY_FixedPanel.OnCrewDial(m_Station.GetOwner())))
 			return false;
+		if (!m_bRack && m_Equipment.HasPhoneBox())
+		{
+			if (GetContextIndex(m_Equipment.PhoneContext()) < 0 || !m_Equipment.AimingAtPhone(user))
+				return false;
+			if (!m_bCabin && !m_Equipment.ExteriorBox())
+				return false;
+		}
 		bool returning = m_Equipment.Holding(user, m_bRack);
 		if (m_Equipment.Holding(user, !m_bRack))
 			return false;
 		if (!m_bCabin)
 		{
-			if (!m_bRack && GRAY_LavPanel.DoorPhone(GetOwner(), m_Equipment.ExteriorPhone) && GetContextIndex(GRAY_LavPanel.CONTEXT) >= 0)
+			if (!m_bRack && GRAY_LavPanel.DoorPhone(GetOwner(), m_Equipment.ExteriorPhone) && (m_Equipment.ExteriorBox() || GetContextIndex(GRAY_LavPanel.CONTEXT) >= 0))
 				return GRAY_LavPanel.Reach(GetOwner(), user);
 			if (m_bThroughBay && m_bRack)
 				return !CompartmentAccessComponent.GetVehicleIn(user) && m_Station.AllowsExternalRack() && !UsingHeadset(user) && NearestPoint(user) != null;
-			if (m_Equipment.ExteriorPhone.IsEmpty() || GetContextIndex(m_Equipment.ExteriorPhone) < 0)
+			if (m_Equipment.ExteriorPhone.IsEmpty() || (!m_Equipment.ExteriorBox() && GetContextIndex(m_Equipment.ExteriorPhone) < 0))
 				return false;
 			return super.CanBeShownScript(user);
 		}

@@ -5,7 +5,7 @@
 1. In a Humvee, use [the cabin speaker](#humvee-speaker-and-push-to-talk). For vehicles with intercom, enter a driver, pilot, gunner or designated crew seat. The station connects your current headset once. If you have no headset it supplies a temporary crew lead. An intercom takes precedence over a direct rack patch.
 2. A passenger starts unplugged. Look at the installed station and click its audio jack to join. Click the plug to disconnect. A manual disconnect sticks until you connect again or take a new seat. A saved personal kit becomes available again when you leave the station.
 3. Hold **T** for local speech. By default the intercom carries it to connected crew as well. Hold **Caps Lock** for the selected transmit line. Use **G** for the existing radio wheel. In FFCS **PTT** mode, T stays local and Caps Lock keys the WORK selection. Grabbing a handset, connecting a lead or turning a control never starts your microphone. These are the default bindings.
-4. Look at the handset or the face of your station. On a Humvee, aim at the rack handset through an open doorway. Use **F** to grab or return the handset. The receiver goes in your left hand and your weapon stays equipped at low ready. Raising the weapon, reloading or taking another gadget returns the receiver. Check the brief connection message on pickup. A held handset has its own push-to-talk switch and does not require a headset.
+4. Look at the handset to grab it. Look at the box to lean in. On a Humvee, aim at the rack handset through an open doorway. Use **F** to grab or return the handset. The receiver goes in your left hand and your weapon stays equipped at low ready. Raising the weapon, reloading or taking another gadget returns the receiver. Check the brief connection message on pickup. A held handset has its own push-to-talk switch and does not require a headset.
 
 ## Inspect from a seat or lean in
 
@@ -19,7 +19,7 @@ On foot with a clear view of the standard Humvee shelf, aim directly at **FREQ**
 
 Use **Lean in to intercom** at your fitted crew box in the LAV. The LAV commander can also select **Lean in to master control**. Use **F** again to return. Leaning in never connects a voice circuit or starts transmission.
 
-The LAV-25 uses the original C-2298 cases at the driver, gunner, commander and rear-left passenger positions. Only the occupant sees the moving face at the driver, gunner or commander station. Only the commander sees the working master panel. Others still see connected plugs and leads on the original cases. The rear-left face remains shared for use through the door. With external intercom enabled, stand immediately behind the open left rear door and aim at the box beside the extinguisher. On foot and at passenger stations, press **F** to grab the shared handset or scroll down to **Lean in to intercom**. Driver, gunner and commander stations offer lean first. Aim underneath the box near the ports for the action list. Aim at a knob to hide the list and click or scroll to adjust it without leaning in. The rear selector and volume stay with that station even when the seat is empty.
+The LAV-25 uses the original C-2298 cases at the driver, gunner, commander and rear-left passenger positions. Only the occupant sees the moving face at the driver, gunner or commander station. Only the commander sees the working master panel. Others still see connected plugs and leads on the original cases. The rear-left face remains shared for use through the door. With external intercom enabled, stand immediately behind the open left rear door and aim at the box beside the extinguisher. Aim at the receiver to **Grab intercom handset** or at the box to **Lean in to intercom**. The rear passenger uses the same receiver. Other boxes offer lean only. Aim at the selector’s hub or pointer or at a knob to hide the list and click or scroll to adjust it without leaning in. The rear selector and volume stay with that station even when the seat is empty.
 
 Keep the left rear door open while using the handset from outside. The receiver follows the rear selector and the vehicle’s power and transmit permissions. Select **INT ONLY** for the crew line. With exterior rack access enabled, **ALL** or **A** keys the primary radio. Use **Return handset** to hang up. The commander’s switches stay at the commander station.
 
@@ -132,7 +132,7 @@ The [1988 BTR-70 technical description §14.2](https://djvu.online/file/LYF7Atjx
 
 ### Using a handset from your seat
 
-On the M151A2 and M923A1 command truck, look at your station and use **F** to borrow the shared rack handset. In the LAV-25, use the handset at your own station. On the armed M151A2 the gunner uses the fitting behind the front seat. The action follows the gunner and commander panels as the turret turns. Aim at the panel beside the jack to grab or return the receiver. Aim directly at the socket or knob to operate that part with the normal panel controls. Another seat cannot take a phone already in use.
+On the M151A2 and M923A1 command truck, look at your station and use **F** to borrow the shared rack handset. In the LAV-25, the shared handset hangs beside the rear-left intercom. On the armed M151A2 the gunner uses the fitting behind the front seat. The lean action follows the gunner and commander panels as the turret turns. Aim at the handset position to grab or return it. Aim directly at the socket or knob to operate that part with the normal panel controls. Another seat cannot take a phone already in use.
 
 ### Reaching into the Humvee
 
@@ -195,17 +195,19 @@ Use `GRAY_CabinHandsetAction` for take and return. Set `m_bCabin` for a seated a
 
 ### Preconnected intercom handset
 
-On `GRAY_VehicleComms`, set **Handset Seat** to the exact compartment name of a fixed C-2298 station. The shared phone rests there even when the seat is empty. Leave the field empty to keep the existing pickup behavior. A moving turret or a bare audio outlet cannot serve as the resting box.
+On `GRAY_VehicleComms`, set **Handset Seat** to the exact compartment name of a fixed C-2298 station. The shared phone rests there even when the seat is empty. Leave the field empty for a box without a preconnected handset. A moving turret or a bare audio outlet cannot serve as the resting box.
 
 | Field | LAV rear example | Meaning |
 | --- | --- | --- |
 | Handset Seat | `Passenger_l03` | Home of the vehicle’s single shared intercom receiver. Include this seat in Crew Control Seats if that list is set. |
 | Handset Port | `LEFT_J803` | Facing the panel, left keys intercom. Right (`RIGHT_J802`) keys the selector’s circuit. The opposite jack is free for a headset. |
-| Handset Rest | `-0.165 0.035 0.085` | Receiver origin in metres in panel axes. Positive X goes toward the viewer’s left, Y up and Z out. |
+| Handset Rest | Fallback only | When no pickup context exists, the display uses this panel-space offset in metres and mirrors X to the connected side. |
 
-Use the seat action context below or a fixed headset outlet with the full C-2298 receiver. For access on foot, enable External Intercom, set Exterior Phone to the same seat context (for example `gray_audio_Passenger_l03`) and add the exterior handset action at that point. Keep any vehicle-specific access checks on the vehicle. The LAV requires the left rear door to be open. Its fitted face and the full box both use their own socket locations. Moving the plug while holding the handset at its home station changes where it returns for that vehicle’s lifetime. Other seats retain their existing borrowing rules.
+Put the lean action on the box. Add two separate native action contexts, `gray_handset_left` and `gray_handset_right`, at the centres of the two possible handset grips. Each point places the resting model and its **F** prompt. Give each point its own seated `GRAY_CabinHandsetAction` with `m_bCabin` and `m_bSeatJack` enabled. Only the connected side is active. Moving the plug changes the return point.
 
-For a seat with its own pickup position, give the native action context the name `gray_audio_` followed by the exact compartment name. For example, `gray_audio_PilotCompartment` belongs to the driver. Set `m_bCabin` and `m_bSeatJack` on the handset action. A fixed position gives the station its rear mounting plane with local Y up and positive Z facing the operator. `CrewPromptDrop` sets how far below that plane’s origin the action sits along local Y, in metres. It defaults to zero. The LAV uses 0.08 m for fixed stations and positions the turret prompts separately. An explicit equipment outlet takes precedence. For a moving LAV station the turret owns the context on the same animated joint as the panel. The server checks the occupant, compartment, vehicle and action owner again on use.
+For access on foot, enable External Intercom, set Exterior Phone to the box context (for example `gray_audio_Passenger_l03`) and add a separate exterior handset action to each grip point. The cord stays anchored at the box. The LAV requires an open left rear door. An intercom station has no extra rack patch socket unless a separate outlet is authored.
+
+For a fixed intercom box, give the native action context the name `gray_audio_` followed by the exact compartment name. For example, `gray_audio_PilotCompartment` belongs to the driver. A fixed position gives the station its rear mounting plane with local Y up and positive Z facing the operator. `CrewPromptDrop` sets how far below that plane’s origin the action sits along local Y, in metres. It defaults to zero. The LAV uses 0.08 m for fixed stations and positions the turret prompts separately. An explicit equipment outlet takes precedence. For a moving LAV station the turret owns the context on the same animated joint as the panel. The server checks the occupant, compartment, vehicle and action owner again on use.
 
 The host independently controls `VehicleIntercom`, `VehicleRacks`, `ExternalIntercom`, `ExternalRacks`, `RadioSpeakers` and `TransceiverVolume`. The existing [speaker menu](VOICE-ROUTING.md#radio-loudspeakers) and the physical control use the same output. No separate plug or knob key is required.
 

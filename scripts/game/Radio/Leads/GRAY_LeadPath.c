@@ -160,18 +160,29 @@ class GRAY_LeadPath
 	//! coil back into its hanging loop on return and start the next lift
 	//! from that same shape with no stored velocity. Coordinates are in
 	//! the radio's frame, so an idle loop costs nothing on a moving vehicle.
-	void Park(vector socket[4], float grip, bool extended = false)
+	void Park(vector socket[4], float grip, bool extended = false, bool intercom = false)
 	{
 		vector side = -socket[0];
 		vector down = -socket[1];
 		vector a = Nodes[0];
 		vector b = Nodes[LINKS];
+		// A downward-facing intercom socket needs a loop between the
+		// actual cable ends, on whichever side the receiver hangs.
+		if (intercom)
+		{
+			down = socket[2];
+			vector across = b - a - down * vector.Dot(b - a, down);
+			if (across.LengthSq() > 0.000001)
+				side = across.Normalized();
+		}
 		// A second bank of turns needs another half-loop's worth
 		// of room. Keep adjacent jackets apart at the hook.
 		float reach = 0.047;
 		if (extended)
 			reach = 0.205;
 		vector low = side * 0.062 + down * 0.080 + socket[2] * reach;
+		if (intercom)
+			low = (a + b) * 0.5 + down * (0.055 + Math.AbsFloat(vector.Dot(b - a, down)) * 0.5);
 		float weight = Math.Clamp(1 - grip / 0.34, 0, 1);
 		weight *= weight * (3 - 2 * weight);
 		for (int n = 1; n < LINKS; n++)
@@ -179,6 +190,8 @@ class GRAY_LeadPath
 			vector goal;
 			if (n <= 5)
 				goal = Bend(a, a + socket[2] * 0.034 + down * 0.054, low - side * 0.039, low, n / 5.0);
+			else if (intercom)
+				goal = Bend(low, low + side * 0.039, b + down * 0.045, b, (n - 5) / 7.0);
 			else
 				goal = Bend(low, low + side * 0.089, b + side * 0.060 + down * 0.042, b, (n - 5) / 7.0);
 			if (m_vHookNormal != vector.Zero)
