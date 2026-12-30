@@ -2,7 +2,7 @@
 
 ## Connecting equipment
 
-Pick up a [field headset](../prefabs/Items/Equipment/Radios/Headset_CT3.et) or [crew headset](../prefabs/Items/Equipment/Radios/Headset_H161.et) and a portable radio in either order. Wearing a DH-132A or TSh-4 also supplies a crew kit. Each compatible portable uses the headset. The selected transmitter still determines where a call goes. Each physical radio has one audio socket even if it has several dials.
+Equip a [field headset](../prefabs/Items/Equipment/Radios/Headset_CT3.et) or [crew headset](../prefabs/Items/Equipment/Radios/Headset_H161.et) in the Headset slot and carry a portable radio. A packed headset stays disconnected. The helmet slot remains free. Wearing a DH-132A or TSh-4 also supplies a crew kit. Each compatible portable uses the headset. The selected transmitter still determines where a call goes. Each physical radio has one audio socket even if it has several dials.
 
 To open one connection, inspect the portable, rotate it until the plug is visible, then click the plug. Click the empty jack to restore it. The other radios stay connected. Moving an item between pockets leaves a deliberate disconnect alone. Dropping and picking it up again makes it eligible to pair.
 
@@ -27,10 +27,11 @@ Slider simplifies connector and adapter compatibility. Two carried sets share on
 ## What changes in play
 
 - A connected private receiver uses the headset listening profile when the audio path is resolved. The speaker path keeps its own output. Removing PTT blocks the affected transmitter and releases a held key. Direct speech and other radio sets keep their own controls. Fully unplugging a portable returns it to its ordinary controls. Unplugging intercom leaves the crew circuit.
-- The switch moves 2 mm on a local key press. The earcups follow the head joint, and the switch and pocket ride the chest. Nearby observers see the set in the pocket while it is stowed. Raising the radio moves the connection to the native in-hand radio. The upper lead and earcups hide inside the owner's first-person camera.
+- The switch moves 2 mm on a local key press. Personal earcups follow the Head slot pivot. Ordinary helmets tuck the band and integrated crew helmets supply their own cups. Only the wearer's first-person view hides the cups and tucks the upper cable.
+- The server tries to place a handheld in an empty equipment slot on worn gear when a radio or gear is equipped. A slot must explicitly allow `RADIO` and accept the actual item. The gear supplies the pouch, fit and visibility. With no suitable slot the radio stays in its current storage. Manual moves are respected until the next gear change.
 - Dropping the connected set, losing the relevant terminal or dying clears the associated connection. An inventory transfer within a single equip operation has a chance to finish before ownership is rechecked.
 
-The pickup occupies inventory space. The displayed headset, switch, spare case, plugs and cables are local meshes, with no additional inventory entries or live transmitters. Direct use of a supported radio can supply a loaner kit. The [Marine training guide](https://www.tecom.marines.mil/portals/120/docs/student%20materials/crest%20manual/rp0506.pdf#page=6) describes pressing and turning a keyed audio plug. The in-game cam travel and angle are visual approximations. Friction plugs slide straight and a captive strain relief stays fixed.
+Personal sets are clothing items. A crew station automatically supplies a tethered set when needed and keeps it on departure. The loaned cups, switch, plugs and cables are local visuals. Direct use of a supported radio can supply a loaner kit. The [Marine training guide](https://www.tecom.marines.mil/portals/120/docs/student%20materials/crest%20manual/rp0506.pdf#page=6) describes pressing and turning a keyed audio plug. The in-game cam travel and angle are visual approximations. Friction plugs slide straight and a captive strain relief stays fixed.
 
 ## Equipment choices
 
@@ -58,7 +59,7 @@ The [editable art and import notes](ArtSource/CommsWear/STATUS.md) list the sour
 
 [Connection requests](../scripts/game/Radio/Leads/GRAY_PlugRequest.c) include the issuing body, selected device and previous connection. The server resolves the controller's current body and checks life state, ownership, station eligibility and conflicts again. Only inventory events trigger pairing. The server replicates endpoint IDs, the headset and PTT state and at most two portable exterior types. Nodes, transforms and transient bends stay on each client. A stale or rejected command does not detach the existing headset.
 
-[Lead links](../scripts/game/Radio/Leads/GRAY_LeadLinks.c) schedule checks only for an active connection, vehicle terminal or mast. A dedicated server constructs no wearable. Clients create visuals within 12 m of the camera and remove them at 14 m. A long feed uses distance to the span. The outer check is every 480 ms and a nearby active hand, station or mast uses 90 ms. The stowed lower lead moves with the spine. A close insertion, key change or significant motion briefly wakes the solver. Separate hand and thumb supports run only for a raised set. Clothing changes refit the equipment through the loadout callback.
+[Lead links](../scripts/game/Radio/Leads/GRAY_LeadLinks.c) schedule checks only for an active connection, vehicle terminal or mast. The server tracks the equipped clothing and radios. Clients create cable visuals within 12 m of the camera and remove them at 14 m. A long feed uses distance to the span. The outer check is every 480 ms and a nearby active hand, station or mast uses 90 ms. The stowed lower lead moves with the spine. A close insertion, key change or significant motion briefly wakes the solver. Separate hand and thumb supports run only for a raised set. Clothing changes refit the equipment through the loadout callback.
 
 The upper cord runs from the moving earcup to the chest switch. Its free links follow the same [cable solver](RADIO-CORDS.md#motion-contact-and-stretch) as the lower run. Both use the actual sleeve directions, including each lower jack of a dual switch. A captive R-148 gland stays on the set. A listen-only splice under the webbing has no imposed direction. The H-250 uses the position of `i_cable` and the sleeve along local −Y. The locator’s own rotation is neutral.
 

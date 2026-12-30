@@ -21,6 +21,6 @@ StringTable {
   CustomStringTableItem "{74E8ECD46CA3100F}" { Id "VVS-Unavailable" Target_en_us "Unavailable" }
   CustomStringTableItem "{74E8ECD46CA31020}" { Id "VVS-FieldKit" Target_en_us "CT-3 field headset" }
   CustomStringTableItem "{74E8ECD46CA31021}" { Id "VVS-CrewKit" Target_en_us "H-161/U crew headset" }
-  CustomStringTableItem "{74E8ECD46CA31022}" { Id "VVS-KitDescription" Target_en_us "Pairs with a carried radio. Inspect the radio or use the crew station to move or unplug the lead." }
+  CustomStringTableItem "{74E8ECD46CA31022}" { Id "VVS-KitDescription" Target_en_us "Equip in the headset slot alongside a helmet to pair with carried radios. Inspect the radio to move or unplug the lead." }
  }
 }

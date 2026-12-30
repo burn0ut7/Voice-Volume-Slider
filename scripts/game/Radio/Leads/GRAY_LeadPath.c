@@ -10,7 +10,7 @@ class GRAY_LeadPath
 	vector End;
 	vector Nodes[COUNT];
 	ref GRAY_LeadContacts Contacts;
-	ref GRAY_LeadSpan Span;
+	ref GRAY_LeadSpan CableSpan;
 	bool Supported;
 	bool Seated;
 	bool Collar;
@@ -564,7 +564,7 @@ class GRAY_LeadPath
 	protected bool SettleBow(vector a, vector b, vector gravity, float dt, bool moved)
 	{
 		float sag = 0.095 * (1 - m_fTension) + 0.004;
-		sag *= Math.Min(1, Span.Length * Span.Length / 0.42);
+		sag *= Math.Min(1, CableSpan.Length * CableSpan.Length / 0.42);
 		vector target = gravity * (sag / 9.81);
 		vector shift = (a - Nodes[0]) + (b - Nodes[LINKS]);
 		if (!Supported || dt > 0.18 || shift.LengthSq() > 0.36)
@@ -572,7 +572,7 @@ class GRAY_LeadPath
 			Sag = target;
 			// Inherit the free chain's bow when tension first takes up the
 			// slack. A gentle pull must never reseed an unrelated curve.
-			if (m_bValid && !Supported && !Span.Contacts() && dt <= 0.18 && shift.LengthSq() < 0.04)
+			if (m_bValid && !Supported && !CableSpan.Contacts() && dt <= 0.18 && shift.LengthSq() < 0.04)
 				Sag = Nodes[LINKS / 2] - (Nodes[0] + Nodes[LINKS]) * 0.5;
 			m_vSagSpeed = vector.Zero;
 		}
@@ -613,7 +613,7 @@ class GRAY_LeadPath
 		vector freeStart = start;
 		if (Ledge)
 		{
-			prefix = Ledge.Route(first, Span != null);
+			prefix = Ledge.Route(first, CableSpan != null);
 			if (Ledge.Prefix > 0)
 			{
 				freeStart = Ledge.Lower;
@@ -627,7 +627,7 @@ class GRAY_LeadPath
 				}
 			}
 		}
-		if (Span && Contacts && Contacts.Mount())
+		if (CableSpan && Contacts && Contacts.Mount())
 		{
 			// Check the incoming leg just clear of the cylinder. The full
 			// width sweep would otherwise rediscover the winding as a new
@@ -635,12 +635,12 @@ class GRAY_LeadPath
 			if (m_Wrap)
 				first = Outside(first, GRAY_LeadSpan.RADIUS + GRAY_LeadSpan.SKIN - GRAY_LeadTether.WRAP_MARGIN);
 			vector origin = Contacts.Origin;
-			if (Span.Update(Contacts.Mount(), origin + freeStart, origin + first))
+			if (CableSpan.Update(Contacts.Mount(), origin + freeStart, origin + first))
 				Wake();
-			if (!Span.Ready())
+			if (!CableSpan.Ready())
 				return false;
-			if (Span.Contacts())
-				prefix += Math.Max(0, Span.Length - vector.Distance(freeStart, first));
+			if (CableSpan.Contacts())
+				prefix += Math.Max(0, CableSpan.Length - vector.Distance(freeStart, first));
 		}
 		if (m_Wrap)
 		{
@@ -690,7 +690,7 @@ class GRAY_LeadPath
 		PlugAxis = plugNormal;
 		EndAxis = endNormal;
 		float length = Extension(vector.Distance(a, b) + prefix, rest, travel) - prefix;
-		if (Span && !m_Wrap && (Span.Contacts() || (m_bCoiled && m_fTension > 0.22)))
+		if (CableSpan && !m_Wrap && (CableSpan.Contacts() || (m_bCoiled && m_fTension > 0.22)))
 			return SettleBow(a, b, gravity, dt, moved);
 		bool releasing = Supported && !m_Wrap && shift < 0.04 && dt <= 0.18;
 		Supported = false;

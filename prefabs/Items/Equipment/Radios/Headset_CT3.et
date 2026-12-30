@@ -27,6 +27,12 @@ GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
     CommonItemType "GRAY_HEADSET"
    }
   }
+  BaseLoadoutClothComponent "{74E8ECD46CA32112}" {
+   AreaType GRAY_HeadsetArea "{74E8ECD46CA32113}" {
+   }
+   WornModel "{32AD35CFD9131EAF}Assets/Items/Equipment/Radios/CommsWear/Headset_CT3.xob"
+   ItemModel "{32AD35CFD9131EAF}Assets/Items/Equipment/Radios/CommsWear/Headset_CT3.xob"
+  }
   MeshObject "{74E8ECD46CA32104}" {
    Object "{32AD35CFD9131EAF}Assets/Items/Equipment/Radios/CommsWear/Headset_CT3.xob"
    InheritVisibility 1

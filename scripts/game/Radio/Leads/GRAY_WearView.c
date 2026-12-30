@@ -186,7 +186,7 @@ class GRAY_WearView : GenericEntity
 			}
 			m_Set = new GRAY_WornRadio();
 			m_Set.Second = m_bSecondary;
-			m_Set.Bind(device, m_Gadget, prefab);
+			m_Set.Bind(device, m_Gadget);
 			m_Path = new GRAY_LeadPath();
 			FitWebbing();
 			m_Lower = new GRAY_WearTube();
@@ -262,6 +262,8 @@ class GRAY_WearView : GenericEntity
 	{
 		if (m_bWithdraw || !m_Body || !m_Headset)
 			return;
+		if (!m_bSecondary)
+			Refit();
 		float padding = GRAY_WornHeadset.Padding(m_Body);
 		bool changed = Math.AbsFloat(m_fPadding - padding) > 0.001;
 		if (changed)
@@ -370,12 +372,8 @@ class GRAY_WearView : GenericEntity
 	//------------------------------------------------------------------------------------------------
 	protected void Perspective()
 	{
-		// Hide the ear cups before the camera reaches the head. The next normal
-		// distance check also covers free cameras and camera collision.
-		if (!m_Collar || !m_Headset || !m_Camera)
-			return;
-		bool third = m_Camera.IsInThirdPerson();
-		Collar(third, !third);
+		if (m_Collar && m_Headset && m_Camera)
+			Collar();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -394,23 +392,17 @@ class GRAY_WearView : GenericEntity
 	{
 		if (!m_Body || m_bFirst)
 			return false;
-		return Collar(true, false, dt);
+		return Collar(dt);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool Collar(bool third = false, bool first = false, float dt = GRAY_LeadPath.STEP)
+	protected bool Collar(float dt = GRAY_LeadPath.STEP)
 	{
 		vector ear, direction, join, entry;
 		if (!m_Headset.Upper(m_Body, this, ear, direction, join, entry))
 			return false;
-		if (!third && !first && m_bClose)
-		{
-			vector eye[4];
-			GetWorld().GetCurrentCamera(eye);
-			first = vector.DistanceSq(eye[3], CoordToParent(ear)) < 0.0529;
-		}
-		if (!third || m_bFirst)
-			FirstPerson(first);
+		bool first = m_Camera && !m_Camera.IsInThirdPerson() && m_Body == SCR_PlayerController.GetLocalControlledEntity();
+		FirstPerson(first);
 		// Use the same free links up to the ear. Only the first person
 		// view tucks the hidden end under the strap to clear the camera.
 		if (first && m_vEar != vector.Zero)
@@ -546,21 +538,11 @@ class GRAY_WearView : GenericEntity
 			if (close || vector.DistanceSq(camera[3], m_Body.GetOrigin()) >= 36)
 				RebuildCollar(close);
 		}
-		// Seed a new or refitted collar once. Its visibility callback owns
-		// subsequent posing. Only a camera inside the head can hide the
-		// whole assembly, so keep a cheap proximity check for that case.
-		if (m_Collar && (m_vEar == vector.Zero || m_bFirst || nearChanged))
+		if (m_Collar && (m_vEar == vector.Zero || nearChanged || m_Camera))
 			Collar();
-		else if (m_Collar && close)
-		{
-			vector eye[4];
-			GetWorld().GetCurrentCamera(eye);
-			if (vector.DistanceSq(eye[3], GetOrigin()) < 0.49)
-				Collar();
-		}
 		if (m_Set && m_bCaseOnly && !m_bPlaced)
 		{
-			m_Set.Present(this, false, false);
+			m_Set.Present(false, false);
 			m_bPlaced = true;
 			Step(GRAY_LeadPath.STEP);
 		}
@@ -572,7 +554,7 @@ class GRAY_WearView : GenericEntity
 		{
 			bool insert = !m_bPlaced && close && m_bInsert;
 			bool moving = m_bPlaced || direct || insert;
-			m_Set.Present(this, direct, insert);
+			m_Set.Present(direct, insert);
 			if (hand && !m_bHand)
 			{
 				m_Path.Cuff = new GRAY_LeadCuff();

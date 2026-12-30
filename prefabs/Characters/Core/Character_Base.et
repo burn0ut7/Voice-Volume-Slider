@@ -60,6 +60,19 @@ SCR_ChimeraCharacter {
     }
    }
   }
+  BaseLoadoutManagerComponent "{520EA1D2DB11821E}" {
+   Slots {
+    GRAY_HeadsetSlot GRAY_Headset {
+     PivotID "Head"
+     Offset 0 0.048 -0.006
+     Angles 180 0 0
+     InheritParentSkeleton 0
+     ActivatePhysicsOnDetaching 1
+     AreaType GRAY_HeadsetArea "{74E8ECD46CA32111}" {
+     }
+    }
+   }
+  }
   GRAY_BabelComponent "{D2F4B31865A2BD33}" {
   }
   SCR_VoNComponent "{520EA1D2F659C856}" {

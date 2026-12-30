@@ -46,20 +46,14 @@ class GRAY_AudioSocket
 	}
 }
 
-//! Keep only one visual receiver. Use the actual gadget whenever the inventory displays it.
-//! For virtual inventory the small shell is a mesh reference, never a second radio.
+//! The inventory owns the only visible receiver, including any pouch attachments.
 class GRAY_WornRadio
 {
-	protected static const ResourceName POCKET = "{AA9F9B3D7C75AD12}Assets/Items/Equipment/Radios/CommsWear/Pocket_Field.xob";
-	protected SCR_RadioComponent m_Gadget;
 	protected IEntity m_Radio;
-	protected IEntity m_Shell;
 	protected IEntity m_Plug;
 	protected ref GRAY_AudioSocket m_Cover;
 	protected TNodeId m_CapBone = -1;
 	protected float m_fOpen;
-	protected IEntity m_Pocket;
-	protected IEntity m_Antenna;
 	protected vector m_aFace[4];
 	protected vector m_vTail;
 	protected vector m_vAxis;
@@ -71,7 +65,6 @@ class GRAY_WornRadio
 	protected bool m_bPull;
 	protected bool m_bCaptive;
 	protected ResourceName m_sPlug;
-	protected ResourceName m_sPrefab;
 
 	//------------------------------------------------------------------------------------------------
 	protected bool FindSocket(IEntity item, GRAY_AudioSocket jack, int model)
@@ -103,11 +96,9 @@ class GRAY_WornRadio
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Bind(IEntity item, SCR_RadioComponent gadget, ResourceName prefab)
+	void Bind(IEntity item, SCR_RadioComponent gadget)
 	{
 		m_Radio = item;
-		m_Gadget = gadget;
-		m_sPrefab = prefab;
 		if (!item || !gadget)
 			return;
 		GRAY_AudioSocket jack;
@@ -118,129 +109,6 @@ class GRAY_WornRadio
 		if (!jack && radio && radio.TransceiversCount())
 			model = GRAY_RadioHardware.Resolve(radio.GetTransceiver(0));
 		m_bSocket = FindSocket(item, jack, model);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Stowed equipment is private in multiplayer. Read its public mesh, authored
-	//! audio socket and stock antenna once. Never instantiate the radio prefab.
-	protected IEntity CaseMesh(IEntity mount, IEntitySource source)
-	{
-		IEntityComponentSource mesh = SCR_BaseContainerTools.FindComponentSource(source, "MeshObject");
-		ResourceName model;
-		if (!mesh || !mesh.Get("Object", model))
-			return null;
-		return GRAY_LeadOutlet.Part(mount, model);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void DisplayAntenna(IEntitySource source)
-	{
-		IEntityComponentSource storage = SCR_BaseContainerTools.FindComponentSource(source, SCR_EquipmentStorageComponent);
-		if (!storage)
-			return;
-		BaseContainerList slots = storage.GetObjectArray("InitialStorageSlots");
-		if (!slots)
-			return;
-		for (int i = 0; i < slots.Count(); i++)
-		{
-			BaseContainer slot = slots.Get(i);
-			ResourceName antenna;
-			if (!slot || slot.GetName() != "Antenna" || !slot.Get("Prefab", antenna) || antenna.IsEmpty())
-				continue;
-			m_Antenna = CaseMesh(m_Shell, SCR_BaseContainerTools.FindEntitySource(Resource.Load(antenna)));
-			if (!m_Antenna)
-				return;
-			vector pose[4], angles, offset;
-			slot.Get("Angles", angles);
-			slot.Get("Offset", offset);
-			Math3D.AnglesToMatrix(angles, pose);
-			pose[3] = offset;
-			m_Antenna.SetLocalTransform(pose);
-			return;
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void DisplayCase(IEntity mount)
-	{
-		if (m_sPrefab.IsEmpty())
-			return;
-		Resource resource = Resource.Load(m_sPrefab);
-		IEntitySource source = SCR_BaseContainerTools.FindEntitySource(resource);
-		IEntityComponentSource gadget = SCR_BaseContainerTools.FindComponentSource(source, SCR_RadioComponent);
-		if (!gadget)
-			return;
-		m_Shell = CaseMesh(mount, source);
-		if (!m_Shell)
-			return;
-		ref GRAY_AudioSocket jack;
-		BaseContainer kit = gadget.GetObject("m_GRAYRadioKit");
-		if (kit)
-		{
-			BaseContainer audio = kit.GetObject("Audio");
-			if (audio)
-				jack = GRAY_AudioSocket.Cast(BaseContainerTools.CreateInstanceFromContainer(audio));
-		}
-		m_bSocket = FindSocket(m_Shell, jack, GRAY_RadioHardware.Match(m_sPrefab));
-		if (!m_bSocket)
-		{
-			delete m_Shell;
-			return;
-		}
-		DisplayAntenna(source);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void Stow(IEntity mount)
-	{
-		if (!m_Radio)
-			DisplayCase(mount);
-		else if (m_bSocket && m_Gadget.GetType() != EGadgetType.RADIO_BACKPACK)
-			m_Shell = GRAY_LeadOutlet.Visual(mount, m_Radio.GetVObject());
-		if (!m_Shell)
-			return;
-		vector pose[4];
-		if (Second)
-			Math3D.AnglesToMatrix("27 0 10", pose);
-		else
-			Math3D.AnglesToMatrix("-27 0 -10", pose);
-		// Size the pocket, never the receiver. Keep the controls above its lip.
-		vector low, high;
-		m_Shell.GetBounds(low, high);
-		float width = high[0] - low[0];
-		float scale = Math.Clamp(width / 0.072, 0.92, 2.09);
-		float padding = GRAY_WornHeadset.Padding(mount.GetParent());
-		pose[3] = Webbing.Mount(scale, padding);
-		m_Pocket = GRAY_LeadOutlet.Part(mount, POCKET);
-		if (m_Pocket)
-		{
-			vector fit[4];
-			for (int i = 0; i < 3; i++)
-				fit[i] = pose[i] * scale;
-			fit[3] = pose[3];
-			m_Pocket.SetLocalTransform(fit);
-			m_Pocket.Update();
-		}
-		float inset = 0.0042;
-		if (m_aFace[3][1] > 0)
-			inset = Math.Max(inset, 0.1055 * scale + 0.036 - m_aFace[3][1]);
-		pose[3] = pose[3] + pose[1] * inset;
-		m_Shell.SetLocalTransform(pose);
-		if (!m_Radio)
-			return;
-		GRAY_RadioSocketComponent socket = GRAY_RadioSocketComponent.Cast(m_Radio.FindComponent(GRAY_RadioSocketComponent));
-		if (!socket)
-			return;
-		IEntity whip = socket.Part();
-		if (whip && whip.GetParent() == m_Radio)
-		{
-			m_Antenna = GRAY_LeadOutlet.Visual(m_Shell, whip.GetVObject());
-			if (m_Antenna)
-			{
-				whip.GetLocalTransform(pose);
-				m_Antenna.SetLocalTransform(pose);
-			}
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -275,18 +143,15 @@ class GRAY_WornRadio
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Present(IEntity mount, bool direct, bool insert)
+	void Present(bool direct, bool insert)
 	{
 		Release();
 		m_bDirect = direct;
 		m_fTravel = 0;
 		m_bPull = false;
-		IEntity parent = m_Radio;
-		if (!direct)
-		{
-			Stow(mount);
-			parent = m_Shell;
-		}
+		IEntity parent;
+		if (direct)
+			parent = m_Radio;
 		m_vTail = vector.Zero;
 		m_vAxis = "0 0 1";
 		if (!parent || !m_bSocket || m_sPlug.IsEmpty())
@@ -359,7 +224,7 @@ class GRAY_WornRadio
 		exit = vector.Zero;
 		if (Second)
 			start[0] = -start[0];
-		IEntity item = m_Shell;
+		IEntity item;
 		if (m_bDirect)
 			item = m_Radio;
 		if (!m_bSocket || !item || item.IsDeleted())
@@ -372,17 +237,12 @@ class GRAY_WornRadio
 			return;
 		}
 		vector pose[4], face[4];
-		if (m_bDirect)
-		{
-			vector world[4], base[4];
-			item.GetWorldTransform(world);
-			mount.GetWorldTransform(base);
-			Math3D.MatrixInvMultiply4(base, world, pose);
-			if (pose[3].LengthSq() > 2.25)
-				return;
-		}
-		else
-			item.GetLocalTransform(pose);
+		vector world[4], base[4];
+		item.GetWorldTransform(world);
+		mount.GetWorldTransform(base);
+		Math3D.MatrixInvMultiply4(base, world, pose);
+		if (pose[3].LengthSq() > 2.25)
+			return;
 
 		// Sample the moving plug itself, including its locking rotation.
 		// A captive gland or a stationary socket has no extra transform.
@@ -422,11 +282,5 @@ class GRAY_WornRadio
 		m_fOpen = 0;
 		if (m_Plug)
 			delete m_Plug;
-		if (m_Antenna)
-			delete m_Antenna;
-		if (m_Shell)
-			delete m_Shell;
-		if (m_Pocket)
-			delete m_Pocket;
 	}
 }

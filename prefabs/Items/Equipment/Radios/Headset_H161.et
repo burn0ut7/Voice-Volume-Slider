@@ -11,6 +11,10 @@ GenericEntity : "{74E8ECD46CA32101}prefabs/Items/Equipment/Radios/Headset_CT3.et
     }
    }
   }
+  BaseLoadoutClothComponent "{74E8ECD46CA32112}" {
+   WornModel "{55CFF30184A82269}Assets/Items/Equipment/Radios/CommsWear/Headset_H161.xob"
+   ItemModel "{55CFF30184A82269}Assets/Items/Equipment/Radios/CommsWear/Headset_H161.xob"
+  }
   MeshObject "{74E8ECD46CA32104}" {
    Object "{55CFF30184A82269}Assets/Items/Equipment/Radios/CommsWear/Headset_H161.xob"
   }

@@ -10,6 +10,7 @@ class GRAY_WornHeadset
 	protected static const ResourceName R148_EAR = "{B6847F6FAD0990CB}Assets/Items/Equipment/Radios/CommsWear/Headset_R148.xob";
 	protected static const ResourceName R148_SWITCH = "{5B68A0D1DAC1D6A9}Assets/Items/Equipment/Radios/CommsWear/PTT_R148.xob";
 	protected IEntity m_Cups;
+	protected bool m_bBorrowed;
 	protected IEntity m_Button;
 	protected IEntity m_Tip;
 	protected TNodeId m_Key = -1;
@@ -66,12 +67,18 @@ class GRAY_WornHeadset
 		if (slot)
 			helmet = slot.GetAttachedEntity();
 		bool covered = helmet != null;
-		if (!force && helmet == m_Helmet && covered == m_bCovered)
+		SCR_CharacterInventoryStorageComponent suit = SCR_CharacterInventoryStorageComponent.Cast(body.FindComponent(SCR_CharacterInventoryStorageComponent));
+		IEntity personal;
+		if (suit)
+			personal = suit.GetClothFromArea(GRAY_HeadsetArea);
+		if (!force && ((personal && personal == m_Cups) || (!personal && (m_bBorrowed || !m_Cups))) && helmet == m_Helmet && covered == m_bCovered)
 			return false;
 		m_Helmet = helmet;
 		m_bCovered = covered;
-		if (m_Cups)
+		if (m_bBorrowed && m_Cups)
 			delete m_Cups;
+		m_Cups = null;
+		m_bBorrowed = false;
 		m_vModelAxis = vector.Zero;
 		m_bShown = true;
 		if (Integrated(helmet))
@@ -83,17 +90,24 @@ class GRAY_WornHeadset
 			model = CREW;
 		else if (m_bR148)
 			model = R148_EAR;
-		if (head != -1)
+		m_Cups = personal;
+		if (!personal && head != -1)
+		{
+			// A station supplies a tethered set. Never transfer it into personal inventory.
 			m_Cups = GRAY_LeadOutlet.Part(body, model, head);
+			m_bBorrowed = true;
+		}
 		Math3D.AnglesToMatrix("180 0 0", local);
 		local[3] = "0 0.048 -0.006";
 		m_vCable = "0.100 -0.006 0.012";
 		m_vOut = vector.Zero;
 		if (m_Cups)
 		{
-			m_Cups.SetLocalTransform(local);
-			if (covered)
-				TuckBand();
+			if (m_bBorrowed)
+			{
+				m_Cups.SetLocalTransform(local);
+				Band(m_Cups, covered);
+			}
 			if (GRAY_LeadOutlet.Bone(m_Cups, "i_cable", pin))
 			{
 				m_vModelAxis = pin[2];
@@ -107,9 +121,9 @@ class GRAY_WornHeadset
 
 	//------------------------------------------------------------------------------------------------
 	//! Only the headband and its two loops are weighted to this joint.
-	protected void TuckBand()
+	static void Band(IEntity cups, bool covered)
 	{
-		Animation anim = m_Cups.GetAnimation();
+		Animation anim = cups.GetAnimation();
 		if (!anim)
 			return;
 		TNodeId band = anim.GetBoneIndex("i_band");
@@ -117,9 +131,12 @@ class GRAY_WornHeadset
 			return;
 		vector delta[4];
 		Math3D.MatrixIdentity4(delta);
-		for (int i = 0; i < 3; i++)
-			delta[i] = delta[i] * 0.01;
-		anim.SetBoneMatrix(m_Cups, band, delta);
+		if (covered)
+		{
+			for (int i = 0; i < 3; i++)
+				delta[i] = delta[i] * 0.01;
+		}
+		anim.SetBoneMatrix(cups, band, delta);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -259,7 +276,7 @@ class GRAY_WornHeadset
 		if (visible == m_bShown)
 			return;
 		m_bShown = visible;
-		if (!m_Cups)
+		if (!m_Cups || !m_bBorrowed)
 			return;
 		if (visible)
 			m_Cups.SetFlags(EntityFlags.VISIBLE);
@@ -289,7 +306,9 @@ class GRAY_WornHeadset
 			delete m_Tip;
 		if (m_Button)
 			delete m_Button;
-		if (m_Cups)
+		if (m_bBorrowed && m_Cups)
 			delete m_Cups;
+		m_Cups = null;
+		m_bBorrowed = false;
 	}
 }

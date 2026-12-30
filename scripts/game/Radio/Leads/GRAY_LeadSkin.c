@@ -243,12 +243,12 @@ class GRAY_LeadTube : GRAY_LeadMesh
 	// would cut the corner as a moving contact passes between rings.
 	override protected void Prepare(GRAY_LeadPath path)
 	{
-		if (!path.Supported || !path.Span || !path.Contacts)
+		if (!path.Supported || !path.CableSpan || !path.Contacts)
 		{
 			super.Prepare(path);
 			return;
 		}
-		GRAY_LeadSpan span = path.Span;
+		GRAY_LeadSpan span = path.CableSpan;
 		vector origin = path.Contacts.Origin;
 		m_aPoints[0] = vector.Zero;
 		int start = 0;

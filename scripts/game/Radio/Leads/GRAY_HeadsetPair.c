@@ -7,6 +7,7 @@ class GRAY_HeadsetPair
 	protected SCR_PlayerController m_Controller;
 	protected SCR_InventoryStorageManagerComponent m_Inventory;
 	protected IEntity m_Kit;
+	protected ref array<IEntity> m_aChecked = {};
 	protected bool m_bKitRequired;
 	protected IEntity m_Preferred;
 	protected ref array<IEntity> m_aOpen = {};
@@ -26,6 +27,7 @@ class GRAY_HeadsetPair
 		m_bKitRequired = false;
 		m_Preferred = null;
 		m_aOpen.Clear();
+		m_aChecked.Clear();
 
 		m_Mic = mic;
 		m_Body = null;
@@ -47,6 +49,8 @@ class GRAY_HeadsetPair
 	{
 		if (!item)
 			return;
+		if (item.FindComponent(BaseInventoryStorageComponent) && !item.FindComponent(SCR_RadioComponent) && WornStorage(item))
+			m_aChecked.Clear();
 		if (item == m_Kit || item == m_Preferred
 			|| item.FindComponent(GRAY_HeadsetItem) || item.FindComponent(SCR_RadioComponent)
 			|| item.FindComponent(BaseInventoryStorageComponent) || GRAY_HeadsetItem.Integrated(item))
@@ -80,9 +84,16 @@ class GRAY_HeadsetPair
 	{
 		if (!item || !m_Inventory)
 			return false;
-		if (item.FindComponent(GRAY_HeadsetItem))
-			return m_Inventory.Contains(item);
-		return item == EquippedCrew();
+		return item == EquippedCrew() || item == WornKit();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected IEntity WornKit()
+	{
+		SCR_CharacterInventoryStorageComponent suit = SCR_CharacterInventoryStorageComponent.Cast(m_Body.FindComponent(SCR_CharacterInventoryStorageComponent));
+		if (!suit)
+			return null;
+		return suit.GetClothFromArea(GRAY_HeadsetArea);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -93,22 +104,13 @@ class GRAY_HeadsetPair
 		IEntity helmet = EquippedCrew();
 		if (helmet && style != GRAY_EHeadset.FIELD)
 			return helmet;
-		array<IEntity> kits = {};
-		m_Inventory.FindItemsWithComponents(kits, {GRAY_HeadsetItem}, EStoragePurpose.PURPOSE_ANY);
-		IEntity crew;
-		foreach (IEntity item : kits)
-		{
-			if (!item)
-				continue;
-			GRAY_HeadsetItem kit = GRAY_HeadsetItem.Cast(item.FindComponent(GRAY_HeadsetItem));
-			if (!kit)
-				continue;
-			if (kit.Style == GRAY_EHeadset.FIELD && style != GRAY_EHeadset.CREW)
-				return item;
-			if (kit.Style == GRAY_EHeadset.CREW && style != GRAY_EHeadset.FIELD)
-				crew = item;
-		}
-		return crew;
+		IEntity item = WornKit();
+		if (!item)
+			return null;
+		GRAY_HeadsetItem kit = GRAY_HeadsetItem.Cast(item.FindComponent(GRAY_HeadsetItem));
+		if (kit && (!style || style == kit.Style))
+			return item;
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -168,6 +170,70 @@ class GRAY_HeadsetPair
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Follow equipped attachments to the character. A vest inside a bag is cargo.
+	protected bool WornStorage(IEntity owner)
+	{
+		while (owner && owner != m_Body)
+		{
+			InventoryItemComponent item = InventoryItemComponent.Cast(owner.FindComponent(InventoryItemComponent));
+			if (!item)
+				return false;
+			InventoryStorageSlot slot = item.GetParentSlot();
+			if (!slot || !slot.GetStorage())
+				return false;
+			owner = slot.GetStorage().GetOwner();
+			if (owner == m_Body)
+				return LoadoutSlotInfo.Cast(slot) != null;
+			if (!EquipmentStorageSlot.Cast(slot) && !LoadoutSlotInfo.Cast(slot))
+				return false;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only authored RADIO slots qualify. Leave occupancy, capacity and fit to the mod.
+	protected bool Pocket(IEntity radio)
+	{
+		InventoryItemComponent item = InventoryItemComponent.Cast(radio.FindComponent(InventoryItemComponent));
+		SCR_RadioComponent gadget = SCR_RadioComponent.Cast(radio.FindComponent(SCR_RadioComponent));
+		if (!item || !gadget || gadget.GetType() != EGadgetType.RADIO || gadget.GetMode() == EGadgetMode.IN_HAND)
+			return false;
+		InventoryStorageSlot from = item.GetParentSlot();
+		if (!from || from.IsLocked() || EquipmentStorageSlot.Cast(from) || LoadoutSlotInfo.Cast(from))
+			return false;
+
+		array<BaseInventoryStorageComponent> storages = {};
+		m_Inventory.GetStorages(storages);
+		foreach (BaseInventoryStorageComponent storage : storages)
+		{
+			if (!storage || !EquipmentStorageComponent.Cast(storage) || !WornStorage(storage.GetOwner()))
+				continue;
+			BaseContainer source = storage.GetComponentSource(storage.GetOwner());
+			if (!source)
+				continue;
+			BaseContainerList slots = source.GetObjectArray("InitialStorageSlots");
+			if (!slots)
+				continue;
+			for (int i; i < storage.GetSlotsCount(); i++)
+			{
+				EquipmentStorageSlot slot = EquipmentStorageSlot.Cast(storage.GetSlot(i));
+				if (!slot || !slot.IsEnabled() || slot.IsLocked() || slot.GetAttachedEntity() || !slot.CanAttachItem(radio))
+					continue;
+				for (int j; j < slots.Count(); j++)
+				{
+					BaseContainer spec = slots.Get(j);
+					array<string> types = {};
+					if (spec.GetName() != slot.GetSourceName() || !spec.Get("AllowedItemTypes", types) || !types.Contains("RADIO"))
+						continue;
+					if (m_Inventory.CanMoveItemToStorage(radio, storage, slot.GetID()) && m_Inventory.TryMoveItemToStorage(radio, storage, slot.GetID()))
+						return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Only one transmitter is ever selected by VoN. A second physical input
 	//! represents the other carried receivers, including a radio on the back.
 	protected void PairKit()
@@ -183,6 +249,30 @@ class GRAY_HeadsetPair
 			IEntity unplugged = m_aOpen[i];
 			if (!unplugged || !m_Inventory.Contains(unplugged))
 				m_aOpen.RemoveOrdered(i);
+		}
+
+		SCR_GadgetManagerComponent bag = SCR_GadgetManagerComponent.GetGadgetManager(m_Body);
+		if (!bag)
+			return;
+		array<IEntity> radios = {};
+		Collect(bag.GetGadgetsByType(EGadgetType.RADIO), radios);
+		Collect(bag.GetGadgetsByType(EGadgetType.RADIO_BACKPACK), radios);
+		// Try once per radio or gear change. Respect subsequent manual moves.
+		for (int k = m_aChecked.Count() - 1; k >= 0; k--)
+		{
+			if (!radios.Contains(m_aChecked[k]))
+				m_aChecked.RemoveOrdered(k);
+		}
+		foreach (IEntity device : radios)
+		{
+			if (m_aChecked.Contains(device))
+				continue;
+			m_aChecked.Insert(device);
+			if (Pocket(device))
+			{
+				RecheckKit();
+				return;
+			}
 		}
 
 		int fit = m_Mic.GRAY_Headgear();
@@ -213,12 +303,6 @@ class GRAY_HeadsetPair
 			return;
 		}
 
-		SCR_GadgetManagerComponent bag = SCR_GadgetManagerComponent.GetGadgetManager(m_Body);
-		if (!bag)
-			return;
-		array<IEntity> radios = {};
-		Collect(bag.GetGadgetsByType(EGadgetType.RADIO), radios);
-		Collect(bag.GetGadgetsByType(EGadgetType.RADIO_BACKPACK), radios);
 		if (radios.IsEmpty())
 		{
 			if (fit)

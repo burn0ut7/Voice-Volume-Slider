@@ -206,7 +206,7 @@ class GRAY_LeadView : GenericEntity
 		bool checkHull = m_Phone && !m_bDesk && !turretPhone;
 		m_Path.Contacts = new GRAY_LeadContacts(m_Mount, body, vector.Zero, radius, m_Harness || checkHull);
 		if (checkHull)
-			m_Path.Span = new GRAY_LeadSpan(body);
+			m_Path.CableSpan = new GRAY_LeadSpan(body);
 		if (m_bWired && m_Wearer)
 			m_Wearer.GRAY_MountedPlug(this);
 		SetFlags(EntityFlags.ACTIVE);
@@ -509,8 +509,8 @@ class GRAY_LeadView : GenericEntity
 				m_Wearer.GRAY_MountedPlug(this);
 		}
 		m_Path.Contacts.Ignore(body);
-		if (m_Path.Span && !m_bReturning && (body || !m_ReturnPath))
-			m_Path.Span.Ignore(body);
+		if (m_Path.CableSpan && !m_bReturning && (body || !m_ReturnPath))
+			m_Path.CableSpan.Ignore(body);
 		m_Contact = null;
 		m_Path.Wake();
 	}
@@ -555,7 +555,7 @@ class GRAY_LeadView : GenericEntity
 			paid = inside * f;
 		if (m_ReturnPath && m_ReturnPath.Length > 0.001)
 		{
-			m_Path.Span.Reel(m_ReturnPath, paid);
+			m_Path.CableSpan.Reel(m_ReturnPath, paid);
 			if (paid <= inside)
 				at = m_ReturnPath.At(paid / inside);
 			start = m_ReturnPath.Point(0);
@@ -657,7 +657,7 @@ class GRAY_LeadView : GenericEntity
 						m_Arm.Reach(m_Mount, phone);
 				}
 			}
-			if (m_fGrip <= 0 && !loose && !m_Carry && m_Path.Span && m_Seat)
+			if (m_fGrip <= 0 && !loose && !m_Carry && m_Path.CableSpan && m_Seat)
 				m_Carry = new GRAY_LeadSpan(m_Body);
 			float duration = 0.334;
 			if (m_fReach > 2.5)
@@ -891,7 +891,7 @@ class GRAY_LeadView : GenericEntity
 			{
 				// A fast turn can move the steering hand through the cable
 				// before the next regular tick. Spend only the elapsed time.
-				if (!m_Path.Span || !m_Path.Span.Sleeve || !m_Path.Span.Sleeve.Closing())
+				if (!m_Path.CableSpan || !m_Path.CableSpan.Sleeve || !m_Path.CableSpan.Sleeve.Closing())
 					return;
 				dt = m_fSampleTime;
 				m_fSampleTime = 0;
@@ -900,9 +900,9 @@ class GRAY_LeadView : GenericEntity
 			if (!m_Arm.SocketPose(m_Mount, m_aHand))
 				return;
 			dt += m_fHeldTime;
-			if (dt < 0.09 && m_bRunning && m_Path.Sleeping() && m_Path.Span
+			if (dt < 0.09 && m_bRunning && m_Path.Sleeping() && m_Path.CableSpan
 				&& vector.DistanceSq(m_aHand[3] + m_vPhoneTail.Multiply3(m_aHand) - m_vRoot, m_Path.End) < 0.00000009
-				&& vector.DistanceSq(-m_aHand[1], m_Path.EndAxis) < 0.0004 && m_Path.Span.Resting())
+				&& vector.DistanceSq(-m_aHand[1], m_Path.EndAxis) < 0.0004 && m_Path.CableSpan.Resting())
 			{
 				m_fHeldTime = dt;
 				return;
@@ -1092,11 +1092,11 @@ class GRAY_LeadView : GenericEntity
 			bool track = (held && m_fGrip > 0) || m_ReturnPath != null;
 			if (m_bWired)
 				track = m_Body && !m_Path.Winding() && !MovingPlug();
-			if (track && !m_Path.Span)
-				m_Path.Span = new GRAY_LeadSpan(m_Body);
-			else if (!track && m_Path.Span)
+			if (track && !m_Path.CableSpan)
+				m_Path.CableSpan = new GRAY_LeadSpan(m_Body);
+			else if (!track && m_Path.CableSpan)
 			{
-				m_Path.Span = null;
+				m_Path.CableSpan = null;
 				m_Path.Reset();
 			}
 		}
@@ -1115,8 +1115,8 @@ class GRAY_LeadView : GenericEntity
 			}
 			else
 				sleeve = null;
-			if (m_Path.Span)
-				m_Path.Span.Sleeve = sleeve;
+			if (m_Path.CableSpan)
+				m_Path.CableSpan.Sleeve = sleeve;
 			if (m_Path.Cuff != sleeve || (sleeve && sleeve.Moved))
 				m_Path.Wake();
 			m_Path.Cuff = sleeve;
@@ -1124,7 +1124,7 @@ class GRAY_LeadView : GenericEntity
 		bool draw = m_Path.Advance(vector.Zero, end - start, outlet, exit, Force(dt), rest, dt, travel);
 		if (m_Phone)
 		{
-			if (m_Path.Span && !m_Path.Span.Ready())
+			if (m_Path.CableSpan && !m_Path.CableSpan.Ready())
 			{
 				m_fGrip = beforeGrip;
 				m_fPass = beforePass;
@@ -1284,12 +1284,12 @@ class GRAY_LeadView : GenericEntity
 	//------------------------------------------------------------------------------------------------
 	protected void KeepPath()
 	{
-		if (m_ReturnPath || m_Carry || !m_Path.Span || m_fGrip < 1 || m_Path.Span.Length <= 0.001)
+		if (m_ReturnPath || m_Carry || !m_Path.CableSpan || m_fGrip < 1 || m_Path.CableSpan.Length <= 0.001)
 			return;
-		if (m_bDesk && !m_Path.Span.Contacts())
+		if (m_bDesk && !m_Path.CableSpan.Contacts())
 			return;
-		m_ReturnPath = m_Path.Span;
-		m_Path.Span = new GRAY_LeadSpan(m_Body);
+		m_ReturnPath = m_Path.CableSpan;
+		m_Path.CableSpan = new GRAY_LeadSpan(m_Body);
 	}
 
 	//------------------------------------------------------------------------------------------------

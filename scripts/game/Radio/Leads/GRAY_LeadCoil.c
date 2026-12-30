@@ -134,7 +134,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	// its ends land exactly at the current support when the cord is taut.
 	protected void Supported(GRAY_LeadPath path, bool wrapped)
 	{
-		GRAY_LeadSpan span = path.Span;
+		GRAY_LeadSpan span = path.CableSpan;
 		vector origin = path.Contacts.Origin;
 		vector sag;
 		if (!wrapped)
@@ -177,7 +177,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		m_aLine[0] = vector.Zero;
 		GRAY_LeadWrap wrap = path.Winding();
 		// The free chain takes over only when the last support clears.
-		m_bSupported = path.Span && path.Span.Ready() && (path.Supported || path.Span.Contacts());
+		m_bSupported = path.CableSpan && path.CableSpan.Ready() && (path.Supported || path.CableSpan.Contacts());
 		if (path.Ledge && path.Ledge.Prefix > 0)
 		{
 			Add(path.Ledge.Upper);
@@ -265,7 +265,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 			vector offset = curved - point;
 			if (offset.LengthSq() > 0.000225)
 				offset = offset.Normalized() * 0.015;
-			point += path.Span.GuideOffset(path.Contacts.Origin + point, offset);
+			point += path.CableSpan.GuideOffset(path.Contacts.Origin + point, offset);
 		}
 		else
 			point = curved;
@@ -398,7 +398,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 			vector p = vector.Lerp(m_aLine[k - 1], m_aLine[k], f);
 			if (m_bSupported && m_aClearance[i] != vector.Zero)
 			{
-				p += path.Span.GuideOffset(path.Contacts.Origin + p, m_aClearance[i]);
+				p += path.CableSpan.GuideOffset(path.Contacts.Origin + p, m_aClearance[i]);
 				m_aClearance[i] = vector.Zero;
 			}
 			vector axis = vector.Lerp(m_aDir[k - 1], m_aDir[k], f).Normalized();

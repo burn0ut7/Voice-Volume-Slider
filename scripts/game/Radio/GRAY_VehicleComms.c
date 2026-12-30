@@ -1158,6 +1158,11 @@ modded class SCR_PlayerController
 	override void OnControlledEntityChanged(IEntity from, IEntity to)
 	{
 		super.OnControlledEntityChanged(from, to);
+		if (this == GetGame().GetPlayerController())
+		{
+			GRAY_HeadsetSlot.RefreshWearer(from);
+			GRAY_HeadsetSlot.RefreshWearer(to);
+		}
 		if (!Replication.IsServer())
 			return;
 		SCR_CompartmentAccessComponent access;

@@ -7,7 +7,6 @@ class GRAY_LeadWebbing
 	protected vector m_vHigh;
 	float Base = -0.037;
 	float Front;
-	protected bool m_bSecond;
 
 	//------------------------------------------------------------------------------------------------
 	static float Rise(float padding)
@@ -30,7 +29,6 @@ class GRAY_LeadWebbing
 	//------------------------------------------------------------------------------------------------
 	void Fit(IEntity body, IEntity mount, float padding, bool second = false)
 	{
-		m_bSecond = second;
 		if (Rise(padding) > 0.008)
 			Front = 0.247 + padding;
 		vector world[4], part[4], local[4];
@@ -74,17 +72,6 @@ class GRAY_LeadWebbing
 			m_vLow = low - "0.005 0 0.005";
 			m_vHigh = high + "0.005 0 0.005";
 		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	vector Mount(float scale, float padding)
-	{
-		// Follow the taper of the shoulder strap as the pocket moves up.
-		float rise = Base + 0.037;
-		float side = -0.198 - 0.012 * (scale - 1) + rise * 0.21;
-		if (m_bSecond)
-			side = -side;
-		return Vector(side, Base, 0.175 + padding + 0.027 * (scale - 1) - rise * 0.22);
 	}
 
 	//------------------------------------------------------------------------------------------------
