@@ -176,6 +176,9 @@ class GRAY_LeadGrip : GRAY_RadioPose
 	//------------------------------------------------------------------------------------------------
 	override void Clear()
 	{
+		// Streaming can destroy the wearer before its components release the grip.
+		if (!m_Body || m_Body.IsDeleted())
+			return;
 		Curl(0);
 		super.Clear();
 	}

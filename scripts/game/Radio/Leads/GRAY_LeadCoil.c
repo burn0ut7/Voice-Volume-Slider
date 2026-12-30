@@ -114,7 +114,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 				{
 					float t = n * 1.0 / pieces;
 					vector p = vector.Lerp(a, b, t) + offset * (4 * t * (1 - t));
-					if (!span.Clear(origin + m_aLine[m_iLast], origin + p))
+					if (!span.Observer && !span.Clear(origin + m_aLine[m_iLast], origin + p))
 						break;
 					Add(p);
 				}

@@ -128,6 +128,9 @@ class GRAY_LeadSpan
 	protected float m_fRefresh;
 	protected float m_fSlide;
 	protected float m_fContactUntil;
+	// Other clients have the endpoints, but may never have seen the pickup.
+	bool Observer;
+	protected float m_fNextProbe;
 	protected bool m_bMeasure;
 	protected bool m_bValid;
 	protected bool m_bDirty;
@@ -138,8 +141,9 @@ class GRAY_LeadSpan
 	float Length;
 
 	//------------------------------------------------------------------------------------------------
-	void GRAY_LeadSpan(IEntity user, bool measure = false)
+	void GRAY_LeadSpan(IEntity user, bool measure = false, bool observer = false)
 	{
+		Observer = observer;
 		m_bMeasure = measure;
 		m_Line = new TraceParam();
 		m_Line.Exclude = user;
@@ -1776,13 +1780,35 @@ class GRAY_LeadSpan
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Local endpoints. Always keep the last valid strand. A clear line
-	//! across a concave object does not prove the cord can move there.
+	// A late observer did not see which side of the door the hand passed.
+	void SeedFrom(GRAY_LeadSpan carry)
+	{
+		if (Observer && carry && carry.m_bPickup)
+			Pickup(carry.m_vPickup);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void MeasureRoute()
+	{
+		Length = 0;
+		for (int k = 1; k <= m_iLast; k++)
+		{
+			Length += vector.Distance(m_aPoint[k - 1], m_aPoint[k]);
+			m_aPaid[k] = Length;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A clear line across a concave object does not prove that the cord
+	//! can move there. Only observers can approximate a failed repair.
 	bool Update(IEntity mount, vector a, vector b)
 	{
 		m_World = mount.GetWorld();
 		float now = m_World.GetWorldTime();
 		float move = Math.Max(vector.DistanceSq(m_vOldStart, a), vector.DistanceSq(m_vOldEnd, b));
+		// The skin pins the last leg to the moving wrist between contact probes.
+		if (Observer && m_bValid && !m_bReeling && now < m_fNextProbe && move < 0.0225)
+			return false;
 		if (m_bRejected && now < m_fRetry && !(Sleeve && Sleeve.Moved) && vector.DistanceSq(b, m_vAttempt) < 0.000225)
 			return false;
 		if (m_bValid && !m_bRejected && move < 0.000009 && now < m_fRefresh && !(Sleeve && Sleeve.Moved) && (!m_iBound || !Shifted(mount)))
@@ -1800,6 +1826,11 @@ class GRAY_LeadSpan
 		if (m_bMeasure)
 			m_fSlide = Math.Clamp(0.08 + Math.Sqrt(move), 0.08, 0.36);
 		m_iBudget = 280;
+		if (Observer)
+		{
+			m_iBudget = 36;
+			m_fNextProbe = now + 125;
+		}
 		int saved = m_iLast;
 		for (int n = 0; n <= saved; n++)
 		{
@@ -1825,6 +1856,23 @@ class GRAY_LeadSpan
 			{
 				m_aPoint[i] = m_aSafe[i];
 				m_aSupport[i] = m_aPrevious[i];
+			}
+			if (Observer)
+			{
+				// Keep the last bends, or the pickup through the opening on a
+				// late join. Never charge an approximate route against reach.
+				m_aPoint[0] = a;
+				m_aPoint[m_iLast] = b;
+				if (!m_bValid && m_bPickup && vector.DistanceSq(a, b) > vector.DistanceSq(a, m_vPickup))
+					Insert(1, m_vPickup);
+				m_bReeling = false;
+				m_bPickup = false;
+				m_bRejected = false;
+				m_bValid = true;
+				m_vOldStart = a;
+				m_vOldEnd = b;
+				MeasureRoute();
+				return true;
 			}
 			m_fRetry = now + 8;
 			if (m_bRejected && now > m_fContactUntil)
@@ -1905,12 +1953,7 @@ class GRAY_LeadSpan
 		else if (m_iSettled < m_iLast - 1)
 			m_iSettled++;
 		m_bReeling = false;
-		Length = 0;
-		for (int k = 1; k <= m_iLast; k++)
-		{
-			Length += vector.Distance(m_aPoint[k - 1], m_aPoint[k]);
-			m_aPaid[k] = Length;
-		}
+		MeasureRoute();
 		if (m_iLast <= 1)
 			m_iShape = -1;
 		else if (m_iTouch >= 0 || m_iShape >= 0)

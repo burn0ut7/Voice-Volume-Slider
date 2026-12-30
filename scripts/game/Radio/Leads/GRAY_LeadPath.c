@@ -703,7 +703,7 @@ class GRAY_LeadPath
 		PlugAxis = plugNormal;
 		EndAxis = endNormal;
 		float length = Extension(vector.Distance(a, b) + prefix, rest, travel) - prefix;
-		if (CableSpan && !m_Wrap && (CableSpan.Contacts() || (m_bCoiled && m_fTension > 0.22)))
+		if (CableSpan && !m_Wrap && (CableSpan.Observer || CableSpan.Contacts() || (m_bCoiled && m_fTension > 0.22)))
 			return SettleBow(a, b, gravity, dt, moved);
 		bool releasing = Supported && !m_Wrap && shift < 0.04 && dt <= 0.18;
 		Supported = false;

@@ -55,7 +55,11 @@ A connector supplies a position and a direction. Turning a plug turns its cable 
 
 ## Performance
 
-A disconnected character has no repeating cord update. The client creates nearby views inside 12 m and releases them at 14 m. A long antenna feed checks distance to the span. A connected remote wearer outside the release distance normally costs a camera range check every 480 ms, every 700 ms beyond 25 m and every 1.1 s beyond 40 m. No global entity search runs.
+A disconnected character has no repeating cord update. The client creates nearby views inside 12 m and releases them at 14 m. A long antenna feed checks distance to the span. Outside cable range, the existing watcher checks active links every 480 ms, every 700 ms beyond 25 m and every 1.1 s beyond 40 m. No global entity search runs.
+
+For another player's vehicle handset, each client reads the existing replicated endpoint and its held state. The client can reconstruct a call already in progress from that state. While the character and endpoint are streamed, the distant watcher maintains Slider's procedural arm pose and an H-250 attached to the animated hand. Returning to cable range reuses the raised grip. Hanging up or streaming out clears the grip and receiver. The dedicated server continues to check reach. No bone poses or cord particles cross the network.
+
+Within 5 m an observer samples the held phone at up to 30 Hz. Farther out, the vehicle station check supplies the pose about every 90 ms until the view retires. The observer normally probes contacts at most every 125 ms with a search budget of 36 instead of the operator's 280. A large endpoint move or retraction can trigger an earlier probe. If a repair fails, the observer keeps the known bends or uses the initial pickup through the opening. This approximate cord can clip scenery. It cannot hold the receiver on the hook or change the player's reach. See [observer tests](RADIO-EXPERIMENTS.md#observing-a-handset).
 
 When you draw a handheld with a top jack, the first bend starts behind the case. The draw assist ends within 0.46 seconds of simulation. Afterward the cable can slide past the edge and across the controls as you turn the set. A crossing test on the back face keeps adjacent points from straddling the case. The lower edge supports the turn while the set sways. Side jacks keep their own exit directions.
 

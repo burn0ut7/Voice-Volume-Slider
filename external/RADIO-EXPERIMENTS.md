@@ -1242,6 +1242,16 @@ Across 12,734 recorded updates, the instrumented client read the coil guide join
 
 **Performance — partial.** The rack adds one cached box to the existing segment tests. A first observation from below can also probe for a support. There is no extra recurring timer or visibility ray. Timed in isolated Play with the real rack as the origin, 1,104 client steps at 16 angles took 27 ms total. Another 208 coarse reach steps, 656 low-start steps and 516 steps pulling the end under the table and back also cleared. All 2,484 steps produced a valid route. These timings cover the span solver only. Remote interpolation and other tables remain unverified.
 
+### Observing a handset
+
+A private test world on Reforger 1.9.0.42 used two local diagnostic clients and a dedicated server. The operator opened the LAV rear door and took the H-250 through the normal handset action. Initially the observer saw a raised empty hand at 2.54 m. The call was already replicated, but one rejected cable path kept the grip at zero. At 21.74 m the entire view stopped, leaving the wrist 0.64 m from the head.
+
+**Presentation and replication.** In a separate run the second client joined after pickup and saw the receiver and coiled lead. Moving the observer about 4.6 km away deleted the caller's local character. On returning, the observer saw the ongoing call again. Repeating the unload and hanging up before the observer returned left the hand down and the watcher stopped. The first unload exposed a finger reset against a deleted skeleton. After the cleanup guard the clients logged no script exceptions. The local server still logged stock identity errors because it had no BI backend connection.
+
+A small receiver could be culled independently of a raised hand. With the hand attachment inheriting parent visibility, the observer saw the phone at 22.7 m and 38.5 m in magnified views. At 38.5 m the wrist was about 0.20 m from the head and dropped to 0.56 m on release. Re-borrowing restored the grip. At 74.7 m the receiver was attached, the engine reported it rendered and the wrist was 0.21 m from the head. Visibility still depends on the streamed character and endpoint. These checks cover one vehicle and local connections. High latency, other loadouts and voice playback remain ungraded.
+
+**Performance.** In a 2.27 s stationary sample after stream-in, the observer counted 68 view steps and 17 span solves, about 30 and 7.5 per second. Moving from 22.7 m to 38.5 m left the solve count at 38 over 4.47 s. The observer kept a wrist child and used the existing slow link check. No new replicated fields or per-frame messages were added. Counts measure work frequency for one call. CPU and GPU time with several simultaneous calls remain open.
+
 ### Wire frame usage
 
 30 December 2026 UTC. The [crew visibility tests](#crew-visibility-and-moving-contacts) below describe the first pass. The following tests cover the subsequent changes to sampling, contact recovery and skinning.

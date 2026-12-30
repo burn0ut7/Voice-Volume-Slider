@@ -43,7 +43,7 @@ class GRAY_LeadView : GenericEntity
 {
 	static const float FULL_DISTANCE_SQ = 25;
 	static const float RELEASE_DISTANCE_SQ = 196;
-	protected static const ResourceName PHONE = "{3B1EA44027E34425}Assets/Items/Equipment/Radios/RT1523/Handset_H250.xob";
+	static const ResourceName PHONE = "{3B1EA44027E34425}Assets/Items/Equipment/Radios/RT1523/Handset_H250.xob";
 
 	protected ref GRAY_LeadPath m_Path = new GRAY_LeadPath();
 	protected ref GRAY_LeadSkin m_Skin;
@@ -99,6 +99,7 @@ class GRAY_LeadView : GenericEntity
 	protected float m_fResume;
 	protected float m_fBarrel;
 	protected bool m_bDesk;
+	protected bool m_bObserver;
 	protected bool m_bWired;
 	protected bool m_bHull;
 	protected bool m_bReturning;
@@ -184,6 +185,7 @@ class GRAY_LeadView : GenericEntity
 		else
 			m_bWired = terminal && terminal.Handset() == GRAY_EHandsetPose.HEADSET;
 		bool phone = !m_bWired && (m_bDesk || (terminal && (terminal.m_bRack || Raised())));
+		m_bObserver = phone && body && body != SCR_PlayerController.GetLocalControlledEntity();
 		if (!phone && (m_bWired || service == GRAY_ELead.HEADSET))
 			m_Wearer = GRAY_AudioLead.Wearer(body);
 		if (terminal)
@@ -206,7 +208,10 @@ class GRAY_LeadView : GenericEntity
 		bool checkHull = m_Phone && !m_bDesk && !turretPhone;
 		m_Path.Contacts = new GRAY_LeadContacts(m_Mount, body, vector.Zero, radius, m_Harness || checkHull);
 		if (checkHull)
-			m_Path.CableSpan = new GRAY_LeadSpan(body);
+		{
+			m_Path.CableSpan = new GRAY_LeadSpan(body, false, m_bObserver);
+			m_Path.CableSpan.SeedFrom(m_Carry);
+		}
 		if (m_bWired && m_Wearer)
 			m_Wearer.GRAY_MountedPlug(this);
 		SetFlags(EntityFlags.ACTIVE);
@@ -340,7 +345,7 @@ class GRAY_LeadView : GenericEntity
 				if (m_bWired || !fit || fit.CableLength <= 0)
 					return false;
 				m_fReach = fit.CableLength;
-				m_Carry = new GRAY_LeadSpan(m_Body);
+				m_Carry = new GRAY_LeadSpan(m_Body, false, m_bObserver);
 				m_Carry.Pickup(m_Mount.CoordToLocal(manager.GetContext(m_sContext).GetOrigin()));
 				m_Port = GRAY_LeadOutlet.Find(m_Mount, m_iService, null);
 				if (m_Port)
@@ -360,7 +365,7 @@ class GRAY_LeadView : GenericEntity
 				// A straight pose blend can trap the first cable link in the jamb.
 				if (!m_bWired)
 				{
-					m_Carry = new GRAY_LeadSpan(m_Body);
+					m_Carry = new GRAY_LeadSpan(m_Body, false, m_bObserver);
 					if (GRAY_LavPanel.DoorPhone(m_Mount, m_sContext))
 						m_Carry.Pickup(GRAY_LavPanel.PASSAGE);
 				}
@@ -508,6 +513,8 @@ class GRAY_LeadView : GenericEntity
 		}
 		BindHandsetKey(false);
 		HandsetKey(false);
+		if (body && m_Phone)
+			m_bObserver = body != SCR_PlayerController.GetLocalControlledEntity();
 		m_Body = body;
 		m_Controller = null;
 		m_Terminal = terminal;
@@ -520,7 +527,10 @@ class GRAY_LeadView : GenericEntity
 		}
 		m_Path.Contacts.Ignore(body);
 		if (m_Path.CableSpan && !m_bReturning && (body || !m_ReturnPath))
+		{
+			m_Path.CableSpan.Observer = m_bObserver;
 			m_Path.CableSpan.Ignore(body);
+		}
 		m_Contact = null;
 		m_Path.Wake();
 	}
@@ -586,9 +596,27 @@ class GRAY_LeadView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool RaisedBy(GRAY_VehicleEndpoint terminal)
+	{
+		return terminal && (terminal.Handset() == GRAY_EHandsetPose.HELD || terminal.Handset() == GRAY_EHandsetPose.STATION);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool Raised()
 	{
-		return m_Terminal && (m_Terminal.Handset() == GRAY_EHandsetPose.HELD || m_Terminal.Handset() == GRAY_EHandsetPose.STATION);
+		return RaisedBy(m_Terminal);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Re-enter cable range with the phone already at the ear.
+	bool ResumeGrip(GRAY_LeadGrip grip)
+	{
+		if (!m_Phone || !Holding())
+			return false;
+		m_Arm = grip;
+		m_fGrip = 1;
+		m_Carry = null;
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -666,7 +694,7 @@ class GRAY_LeadView : GenericEntity
 				}
 			}
 			if (m_fGrip <= 0 && !loose && !m_Carry && m_Path.CableSpan && m_Seat)
-				m_Carry = new GRAY_LeadSpan(m_Body);
+				m_Carry = new GRAY_LeadSpan(m_Body, false, m_bObserver);
 			// Match the wrist timing regardless of the cord length.
 			m_fGrip = Math.Min(1, m_fGrip + dt / m_Arm.GripDuration());
 		}
@@ -756,8 +784,6 @@ class GRAY_LeadView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Wait for the strand to accept the new endpoint before advancing
-	// the visible pickup. A rejected pose cannot skip the contact path.
 	protected void PlacePhone(vector start, vector phone[4], bool held)
 	{
 		if (held && m_fGrip >= 1)
@@ -891,7 +917,7 @@ class GRAY_LeadView : GenericEntity
 			m_Arm.Pose(frame);
 			if (m_bOutOfView)
 				return;
-			if (m_bRunning && !Sample(dt, GRAY_LeadPath.STEP))
+			if (m_bRunning && !m_bObserver && !Sample(dt, GRAY_LeadPath.STEP))
 			{
 				// A fast turn can move the steering hand through the cable
 				// before the next regular tick. Spend only the elapsed time.
@@ -1052,7 +1078,9 @@ class GRAY_LeadView : GenericEntity
 		}
 		vector state;
 		bool exterior = m_bDesk || !m_sContext.IsEmpty() || m_iService == GRAY_ELead.FEED;
-		if (exterior && (!m_Phone || m_fGrip > 0.1) && m_Body)
+		if (m_bObserver && exterior && m_Body)
+			state = m_vTurn;
+		else if (exterior && (!m_Phone || m_fGrip > 0.1) && m_Body)
 		{
 			if (!m_Contact)
 				m_Contact = new GRAY_LeadTether(m_Mount, m_Body, m_fBarrel, true);
@@ -1097,7 +1125,7 @@ class GRAY_LeadView : GenericEntity
 			if (m_bWired)
 				track = m_Body && !m_Path.Winding() && !MovingPlug();
 			if (track && !m_Path.CableSpan)
-				m_Path.CableSpan = new GRAY_LeadSpan(m_Body);
+				m_Path.CableSpan = new GRAY_LeadSpan(m_Body, false, m_bObserver);
 			else if (!track && m_Path.CableSpan)
 			{
 				m_Path.CableSpan = null;
@@ -1107,7 +1135,7 @@ class GRAY_LeadView : GenericEntity
 		if (m_Phone && (held || m_Path.Cuff))
 		{
 			GRAY_LeadSleeve sleeve = GRAY_LeadSleeve.Cast(m_Path.Cuff);
-			if (m_Body && (held || m_fGrip > 0))
+			if (!m_bObserver && m_Body && (held || m_fGrip > 0))
 			{
 				if (!sleeve)
 				{
@@ -1128,7 +1156,10 @@ class GRAY_LeadView : GenericEntity
 		bool draw = m_Path.Advance(vector.Zero, end - start, outlet, exit, Force(dt), rest, dt, travel);
 		if (m_Phone)
 		{
-			if (m_Path.CableSpan && !m_Path.CableSpan.Ready())
+			// Wrist animation and the validated carry path have already advanced.
+			// Retrying one rejected coil sample forever leaves the hand empty.
+			bool blocked = m_Path.CableSpan && !m_Path.CableSpan.Ready();
+			if (blocked && !held)
 			{
 				m_fGrip = beforeGrip;
 				m_fPass = beforePass;
@@ -1136,6 +1167,8 @@ class GRAY_LeadView : GenericEntity
 			}
 			if (!attached)
 				PlacePhone(start, phone, held);
+			if (blocked)
+				return;
 		}
 		bool hook = m_bHull || ((m_Cabin || m_Rack || m_bReturning) && m_Port && m_Port.Cradle);
 		if (m_Phone && hook && m_fGrip < 0.34 && !m_Recoil)
@@ -1267,6 +1300,9 @@ class GRAY_LeadView : GenericEntity
 			Run(false);
 			return;
 		}
+		// The observer's receiver is a native wrist child between samples.
+		if (m_bObserver && !Sample(timeSlice, 2 * GRAY_LeadPath.STEP))
+			return;
 		if (m_Harness)
 		{
 			if (!MovingPlug() && m_bPlaced && !m_Harness.Rendered())
@@ -1293,7 +1329,7 @@ class GRAY_LeadView : GenericEntity
 		if (m_bDesk && !m_Path.CableSpan.Contacts())
 			return;
 		m_ReturnPath = m_Path.CableSpan;
-		m_Path.CableSpan = new GRAY_LeadSpan(m_Body);
+		m_Path.CableSpan = new GRAY_LeadSpan(m_Body, false, m_bObserver);
 	}
 
 	//------------------------------------------------------------------------------------------------

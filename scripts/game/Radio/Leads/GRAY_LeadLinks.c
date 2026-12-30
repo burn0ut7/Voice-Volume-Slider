@@ -8,6 +8,8 @@ modded class SCR_VoNComponent
 	protected bool m_bGRAYWatchingLeads;
 	protected bool m_bGRAYNearby;
 	protected IEntity m_GRAYLeadBody;
+	protected ref GRAY_LeadGrip m_GRAYDistantGrip;
+	protected IEntity m_GRAYDistantHandset;
 	protected GRAY_WearView m_GRAYWear;
 	protected GRAY_LeadView m_GRAYMountedPlug;
 	protected GRAY_WearView m_GRAYSecondWear;
@@ -111,7 +113,7 @@ modded class SCR_VoNComponent
 	{
 		if (!view)
 			return;
-		if (view.LowerToHook())
+		if (m_GRAYLeadBody && !m_GRAYLeadBody.IsDeleted() && view.LowerToHook())
 		{
 			// Drop ownership now. The returning visual lives for less than
 			// half a second, regardless of subsequent station changes.
@@ -136,11 +138,66 @@ modded class SCR_VoNComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool GRAY_RaisedAt(RplId id)
+	{
+		IEntity device = GRAY_SpeakerReceiver.Resolve(id);
+		return device && GRAY_LeadView.RaisedBy(GRAY_VehicleEndpoint.Cast(device.FindComponent(GRAY_VehicleEndpoint)));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_ClearDistantPhone()
+	{
+		if (m_GRAYDistantGrip)
+			m_GRAYDistantGrip.Clear();
+		m_GRAYDistantGrip = null;
+		if (m_GRAYDistantHandset && !m_GRAYDistantHandset.IsDeleted())
+			delete m_GRAYDistantHandset;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The endpoint already publishes the loan. Outside cable range the existing
+	// watcher only needs to maintain the wrist pose and its native child.
+	protected void GRAY_CheckDistantPhone(IEntity body)
+	{
+		if (!GRAY_HasVehicleRadios() || (!GRAY_RaisedAt(m_GRAYICNode) && !GRAY_RaisedAt(m_GRAYRackNode) && !GRAY_RaisedAt(m_GRAYAuxNode)))
+		{
+			if (m_GRAYDistantGrip)
+				GRAY_ClearDistantPhone();
+			return;
+		}
+		CharacterControllerComponent controller = CharacterControllerComponent.Cast(body.FindComponent(CharacterControllerComponent));
+		if (!GRAY_RadioSpeaker.Alive(body) || !body.GetAnimation() || !GRAY_HandsetRack.CanCarry(controller))
+		{
+			GRAY_ClearDistantPhone();
+			return;
+		}
+		if (!m_GRAYDistantGrip)
+			m_GRAYDistantGrip = new GRAY_LeadGrip(body);
+		m_GRAYDistantGrip.Pose(m_GRAYDistantGrip.GripDuration());
+		if (!m_GRAYDistantHandset)
+			m_GRAYDistantHandset = GRAY_LeadOutlet.Part(body, GRAY_LeadView.PHONE);
+		if (!m_GRAYDistantHandset || !m_GRAYDistantGrip.Attach(m_GRAYDistantHandset))
+		{
+			GRAY_ClearDistantPhone();
+			return;
+		}
+		// Keep this small visual in the character's scene hierarchy. The
+		// character still uses normal engine visibility and streaming.
+		if (!(m_GRAYDistantHandset.GetFlags() & EntityFlags.PROXY))
+		{
+			m_GRAYDistantHandset.SetFlags(EntityFlags.PROXY);
+			m_GRAYDistantHandset.SetVComponentFlags(VCFlags.INHERIT_PARENT_VISIBILITY);
+			m_GRAYDistantHandset.Update();
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void GRAY_StopLeads()
 	{
 		if (!m_bGRAYWatchingLeads)
 			return;
 		m_bGRAYWatchingLeads = false;
+		GRAY_ClearDistantPhone();
 		m_bGRAYNearby = false;
 		GetGame().GetCallqueue().Remove(GRAY_WatchLeads);
 		GRAY_RemoveWear();
@@ -309,6 +366,8 @@ modded class SCR_VoNComponent
 				GRAY_FreeRun(view);
 				return;
 			}
+			if (m_GRAYDistantGrip && view.ResumeGrip(m_GRAYDistantGrip))
+				m_GRAYDistantGrip = null;
 			if (additional)
 				m_aGRAYPatches[service] = view;
 			else
@@ -347,6 +406,7 @@ modded class SCR_VoNComponent
 		bool inRange = distance < 144 || (m_bGRAYNearby && distance < GRAY_LeadView.RELEASE_DISTANCE_SQ);
 		if (!inRange && !m_bGRAYNearby && m_GRAYMastId == RplId.Invalid() && !m_aGRAYLeads[GRAY_ELead.FEED])
 		{
+			GRAY_CheckDistantPhone(body);
 			int delay = 480;
 			if (distance > 625)
 				delay = 700;
@@ -403,6 +463,8 @@ modded class SCR_VoNComponent
 				GRAY_CheckLead(GRAY_ELead.RACK, m_GRAYRackNode, mount, seat, close);
 				GRAY_CheckLead(GRAY_ELead.SECOND, m_GRAYAuxNode, mount, seat, close);
 			}
+			if (m_GRAYDistantGrip || m_GRAYDistantHandset)
+				GRAY_ClearDistantPhone();
 			if (mount || m_bGRAYSeatPlug || (m_GRAYWear && m_GRAYWear.TrackingHand()) || (m_GRAYSecondWear && m_GRAYSecondWear.TrackingHand()))
 				interval = 90;
 		}
@@ -414,6 +476,8 @@ modded class SCR_VoNComponent
 			for (int i = 0; i < GRAY_ELead.FEED; i++)
 				GRAY_DropLead(i);
 		}
+		if (!inRange)
+			GRAY_CheckDistantPhone(body);
 		if (mast)
 		{
 			GRAY_CheckLead(GRAY_ELead.FEED, m_GRAYFeedRadio, mast, null, feedDistance < GRAY_LeadView.FULL_DISTANCE_SQ);
