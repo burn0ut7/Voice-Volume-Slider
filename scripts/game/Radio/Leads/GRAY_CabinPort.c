@@ -24,6 +24,7 @@ class GRAY_CabinPort
 	protected bool m_bMobile;
 	protected ref GRAY_LavPanel m_LavFace;
 	protected GRAY_VehicleComms m_PhoneHome;
+	protected bool m_bPhoneElsewhere;
 	protected bool m_bLocal;
 	protected bool m_bSocketsOnly;
 	protected bool m_bNoOutlet;
@@ -120,6 +121,8 @@ class GRAY_CabinPort
 		GRAY_VehicleComms kit = GRAY_VehicleComms.Cast(m_Mount.FindComponent(GRAY_VehicleComms));
 		if (kit && kit.PhoneAt(m_Seat))
 			m_PhoneHome = kit;
+		else if (kit && kit.HasPhoneBox())
+			m_bPhoneElsewhere = true;
 		m_iModel = GRAY_CrewMount.Supported(m_iStation);
 		if (m_iModel == GRAY_ECrewModel.FFCS)
 			m_Shelf = GRAY_VehicleComms.Cast(m_Mount.FindComponent(GRAY_VehicleComms));
@@ -384,7 +387,7 @@ class GRAY_CabinPort
 			m_Panel.Fitted(view);
 			if (m_bLocal && (m_iService == GRAY_ELead.HEADSET || !Separate()))
 			{
-				bool held = m_Terminal.Handset() == GRAY_EHandsetPose.HELD;
+				bool held = !m_bPhoneElsewhere && m_Terminal.Handset() == GRAY_EHandsetPose.HELD;
 				if (!held && m_PhoneHome)
 					m_Panel.Handset(true, m_PhoneHome.FreeJack() == 1);
 				else

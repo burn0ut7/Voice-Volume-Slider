@@ -35,7 +35,7 @@ class GRAY_InstalledTarget : GRAY_AudioTarget
 			return;
 		if (Endpoint)
 			pc.GRAY_RequestPlug(Endpoint.GetTransceiver(0), Action);
-		else
+		else if (!Context.IsEmpty())
 			pc.GRAY_RequestOutlet(Station, Context);
 	}
 }
@@ -145,7 +145,7 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	{
 		foreach (GRAY_FixedPanel panel : s_Nearby)
 		{
-			if (panel && panel.m_bMaster == master && panel.m_Dials && panel.m_Jack.Station == vehicle && panel.CanLean(user))
+			if (panel && panel.m_bMaster == master && panel.m_Dials && panel.m_Jack.Station == vehicle && panel.m_Jack.Wearer == user && panel.CanLean(user))
 				return panel;
 		}
 		return null;
@@ -156,6 +156,24 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	{
 		if (m_Dials)
 			m_Dials.Read();
+	}
+
+	// Recheck on a change of borrower or jack and on the ordinary 250 ms
+	// station tick for headset changes at the neighbouring seat.
+	void RefreshRearPlug(GRAY_VehicleComms kit)
+	{
+		if (!m_Alternate || !m_Jack.Station || m_Jack.Station != kit.GetOwner())
+			return;
+		IEntity body = SCR_PlayerController.GetLocalControlledEntity();
+		BaseRadioComponent radio;
+		GRAY_VehicleEndpoint home;
+		if (body && kit.Holding(body, false) && CompartmentAccessComponent.GetVehicleIn(body) == m_Jack.Station
+			&& kit.PhoneJackFree(home))
+			radio = CrewEndpoint(body, false);
+		m_Jack.Endpoint = radio;
+		m_Alternate.Endpoint = radio;
+		m_Jack.Reserve(!radio || !kit.FreeJack());
+		m_Alternate.Reserve(!radio || kit.FreeJack());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -251,6 +269,21 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		target.Station = car;
 		GRAY_FixedPanel panel = new GRAY_FixedPanel(target);
 		panel.m_Jack = target;
+		// A seated borrower can move the installed plug but cannot patch
+		// a headset into the other passenger's terminal.
+		vector rad[4], intercom[4];
+		GRAY_LavPanel.Jacks(rad, intercom);
+		target.Attach(panel, rad, GRAY_LeadOutlet.U229);
+		target.Fitted(true, true);
+		target.Reserve(true);
+		target.Action = GRAY_EPlugAction.PHONE_INT;
+		GRAY_LavTarget second = new GRAY_LavTarget(anchor);
+		second.Station = car;
+		second.Attach(panel, intercom, GRAY_LeadOutlet.U229);
+		second.Fitted(true, true);
+		second.Reserve(true);
+		second.Action = GRAY_EPlugAction.PHONE_RAD;
+		panel.m_Alternate = second;
 		// The hull sits high above a standing player's feet. Reach still
 		// checks the doorway and eye position before allowing input.
 		panel.m_fSightRange = 2.35;

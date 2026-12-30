@@ -86,6 +86,22 @@ class GRAY_LavPanel
 		return mgr && mgr.GetDoorInfo(2) && mgr.IsDoorOpen(2) && !mgr.GetDoorUser(2);
 	}
 
+	//! The same panel can be worked from the bench or through the open door.
+	//! Leave the assigned operator on the station with both live headset jacks.
+	static bool Controls(IEntity car, IEntity user)
+	{
+		if (!car || !user)
+			return false;
+		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(user.FindComponent(CompartmentAccessComponent));
+		if (!access)
+			return false;
+		BaseCompartmentSlot seat = access.GetCompartment();
+		if (!seat)
+			return Reach(car, user);
+		GRAY_VehicleComms kit = GRAY_VehicleComms.Cast(car.FindComponent(GRAY_VehicleComms));
+		return kit && kit.HandsetSeat == REAR && !kit.PhoneAt(seat) && kit.CanReachPhone(user, seat);
+	}
+
 	static bool Reach(IEntity car, IEntity user)
 	{
 		SCR_ChimeraCharacter actor = SCR_ChimeraCharacter.Cast(user);
@@ -120,7 +136,7 @@ class GRAY_LavTarget : GRAY_InstalledTarget
 {
 	override bool Available(IEntity user)
 	{
-		return Owner && GRAY_LavPanel.Reach(Station, user);
+		return Owner && GRAY_LavPanel.Controls(Station, user);
 	}
 }
 
@@ -130,6 +146,11 @@ modded class GRAY_VehicleComms
 	protected ref GRAY_LavPanel m_RearFace;
 	[RplProp()]
 	protected int m_iRearSettings = -1;
+
+	int PhoneSettings()
+	{
+		return GRAY_CrewBox.Set(RearSettings(), GRAY_ECrewControl.JACK, FreeJack());
+	}
 
 	int RearSettings()
 	{
@@ -146,6 +167,13 @@ modded class GRAY_VehicleComms
 		Replication.BumpMe();
 	}
 
+	override protected void CrewPhoneChanged()
+	{
+		super.CrewPhoneChanged();
+		if (m_LavRear)
+			m_LavRear.RefreshRearPlug(this);
+	}
+
 	GRAY_FixedPanel RearPanel()
 	{
 		return m_LavRear;
@@ -154,7 +182,7 @@ modded class GRAY_VehicleComms
 	override protected void OnPostInit(IEntity owner)
 	{
 		super.OnPostInit(owner);
-		if (ExternalIntercom && GetGame().InPlayMode() && !System.IsConsoleApp() && owner.GetPrefabData()
+		if ((ExternalIntercom || HasPhoneBox()) && GetGame().InPlayMode() && !System.IsConsoleApp() && owner.GetPrefabData()
 			&& owner.GetPrefabData().GetPrefabName().Contains("/LAV25/"))
 			GetGame().GetCallqueue().CallLater(CheckRearPanel, 350);
 	}
@@ -184,6 +212,8 @@ modded class GRAY_VehicleComms
 					m_LavRear = GRAY_FixedPanel.Rear(car, m_RearFace.Plate);
 			}
 		}
+		if (m_LavRear)
+			m_LavRear.RefreshRearPlug(this);
 		GetGame().GetCallqueue().CallLater(CheckRearPanel, interval);
 	}
 
@@ -229,7 +259,7 @@ modded class SCR_PlayerController
 			|| (step != 1 && step != -1) || (control != GRAY_ECrewControl.MONITOR && control != GRAY_ECrewControl.VOLUME) || !GRAY_AdmitCrewKnob())
 			return;
 		IEntity car = GRAY_SpeakerReceiver.Resolve(vehicle);
-		if (!car || !car.FindComponent(GRAY_VehicleComms) || !GRAY_LavPanel.Reach(car, body))
+		if (!car || !car.FindComponent(GRAY_VehicleComms) || !GRAY_LavPanel.Controls(car, body))
 			return;
 		BaseCompartmentSlot seat = GRAY_LavPanel.RearSeat(car);
 		GRAY_VehicleStation station = GRAY_VehicleStation.Resolve(car);

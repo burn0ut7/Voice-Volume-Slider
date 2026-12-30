@@ -77,7 +77,7 @@ modded class GRAY_VehicleStation
 		if (ModelForSeat(seat) == GRAY_ECrewModel.R124_A1)
 			m_iCommonLevel = GRAY_CrewBox.Value(settings, GRAY_ECrewControl.VOLUME);
 		m_mBoxes.Set(seat, settings);
-		if (Cabin && Cabin.IsBoxPhone(GRAY_CrewMount.SeatContext(seat)))
+		if (Cabin && (Cabin.PhoneAt(seat) || Cabin.IsBoxPhone(GRAY_CrewMount.SeatContext(seat))))
 			Cabin.ShowRearSettings(settings);
 	}
 
@@ -130,6 +130,18 @@ modded class GRAY_VehicleEndpoint
 	int CrewSettings()
 	{
 		return m_iCrewSettings;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A handset borrowed from the next seat follows that box. The
+	//! borrower's own jack, monitor and volume remain on their endpoint.
+	int HandsetSettings(IEntity body)
+	{
+		bool cargo;
+		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
+		if (station && station.Cabin && station.Cabin.HasPhoneBox())
+			return station.Cabin.PhoneSettings();
+		return CrewSettings();
 	}
 
 	//------------------------------------------------------------------------------------------------

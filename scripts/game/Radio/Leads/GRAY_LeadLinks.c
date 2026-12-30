@@ -115,8 +115,8 @@ modded class SCR_VoNComponent
 			return;
 		if (m_GRAYLeadBody && !m_GRAYLeadBody.IsDeleted() && view.LowerToHook())
 		{
-			// Drop ownership now. The returning visual lives for less than
-			// half a second, regardless of subsequent station changes.
+			// The installation keeps the returning receiver. Detach the
+			// wearer's references immediately, including the second jack.
 			for (int i = 0; i < 3; i++)
 			{
 				if (m_aGRAYLeads[i] == view)
@@ -358,7 +358,11 @@ modded class SCR_VoNComponent
 			return;
 		if (!view)
 		{
-			view = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, m_GRAYLeadBody.GetWorld()));
+			GRAY_VehicleComms hardware;
+			if (!wired && mount && GRAY_LeadView.RaisedBy(terminal))
+				hardware = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
+			if (!hardware || !hardware.InstalledReceiver(service, view))
+				view = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, m_GRAYLeadBody.GetWorld()));
 			if (!view)
 				return;
 			if (!view.Bind(service, m_GRAYLeadBody, mount, seat, device, terminal, cabin, wired))
@@ -603,7 +607,7 @@ modded class SCR_VoNComponent
 				return phone.DialIndex(dial) == 0;
 			// Only the C-2298 has an alternate socket. A separate headset
 			// can speak to the crew while the J802 handset is set to radio.
-			int settings = phone.CrewSettings();
+			int settings = phone.HandsetSettings(m_GRAYLeadBody);
 			return !GRAY_CrewBox.Value(settings, GRAY_ECrewControl.JACK) || GRAY_CrewBox.HandsetLine(GRAY_ECrewModel.C2298, settings) == 0;
 		}
 		// The C-2298 can key the rack via J802 while the wearer's
@@ -622,9 +626,11 @@ modded class SCR_VoNComponent
 			return common && common.Attached(m_GRAYLeadBody) && common.Handset() == GRAY_EHandsetPose.HELD;
 		}
 		GRAY_VehicleEndpoint crew = GRAY_CrewBox.Panel(m_GRAYLeadBody);
-		if (!crew || crew.Handset() != GRAY_EHandsetPose.HELD || !GRAY_CrewBox.Value(crew.CrewSettings(), GRAY_ECrewControl.JACK))
+		if (!crew || crew.Handset() != GRAY_EHandsetPose.HELD)
 			return false;
-		return GRAY_CrewBox.HandsetLine(GRAY_ECrewModel.C2298, crew.CrewSettings()) == phone.DialIndex(dial) + 1;
+		int phoneSettings = crew.HandsetSettings(m_GRAYLeadBody);
+		return GRAY_CrewBox.Value(phoneSettings, GRAY_ECrewControl.JACK)
+			&& GRAY_CrewBox.HandsetLine(GRAY_ECrewModel.C2298, phoneSettings) == phone.DialIndex(dial) + 1;
 	}
 
 	//------------------------------------------------------------------------------------------------

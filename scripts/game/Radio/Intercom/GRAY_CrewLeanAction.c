@@ -1,4 +1,4 @@
-//! A crew box belongs to its occupant. A turret action follows the turret
+//! A shared handset station also accepts nearby occupants. A turret action follows its
 //! pivot, while the station and issued endpoint still belong to the hull.
 class GRAY_CrewLeanAction : ScriptedUserAction
 {
@@ -18,12 +18,8 @@ class GRAY_CrewLeanAction : ScriptedUserAction
 			GRAY_VehicleComms kit = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
 			if (kit && kit.HasPhoneBox() && GetContextIndex("gray_audio_" + kit.HandsetSeat) >= 0 && kit.AimingAtPhone(user))
 				return null;
-		}
-		if (!seat && !Master && GetContextIndex(GRAY_LavPanel.CONTEXT) >= 0)
-		{
-			GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
-			if (fit && fit.RearPanel() && fit.RearPanel().CanLean(user))
-				return fit.RearPanel();
+			if (kit && GetContextIndex(GRAY_LavPanel.CONTEXT) >= 0 && kit.RearPanel() && kit.RearPanel().CanLean(user))
+				return kit.RearPanel();
 		}
 		if (!seat || seat.GetOccupant() != user || (GetOwner() != seat.GetVehicle() && GetOwner() != seat.GetOwner()))
 			return null;

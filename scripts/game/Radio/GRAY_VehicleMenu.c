@@ -411,7 +411,7 @@ modded class SCR_VONController
 		}
 		else if (m_iGRAYModel == GRAY_ECrewModel.C2298)
 		{
-			if (GRAY_CrewBox.Value(m_GRAYMenuBox.CrewSettings(), GRAY_ECrewControl.JACK))
+			if (GRAY_CrewBox.Value(m_GRAYMenuBox.HandsetSettings(body), GRAY_ECrewControl.JACK))
 				label += " · J802 RAD";
 			else
 				label += " · J803 INT";
@@ -447,7 +447,7 @@ modded class SCR_VONController
 		{
 			if ((m_iGRAYPhonePending < 0 || m_iGRAYPhonePending == GRAY_PHONE_RACK) && (m_iGRAYPhoneLine < 0 || m_iGRAYPhoneLine == GRAY_PHONE_RACK))
 				m_iGRAYModel = GRAY_CrewBox.Model(listener);
-			int settings = m_GRAYMenuBox.CrewSettings();
+			int settings = m_GRAYMenuBox.HandsetSettings(listener);
 			work = GRAY_CrewBox.HandsetLine(m_iGRAYModel, settings);
 			line = work;
 			if (work < 0)

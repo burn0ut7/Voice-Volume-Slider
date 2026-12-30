@@ -48,7 +48,12 @@ class GRAY_ParkedHandset
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Lift()
+	GRAY_LeadView Receiver()
+	{
+		return m_View;
+	}
+
+	protected void Lift()
 	{
 		if (!m_View)
 			return;

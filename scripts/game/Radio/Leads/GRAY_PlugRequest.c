@@ -184,7 +184,8 @@ modded class SCR_PlayerController
 
 		bool otherSocket;
 		bool alt = action == GRAY_EPlugAction.INTERCOM;
-		if (terminal && !terminal.m_bRack && terminal.Handset() == GRAY_EHandsetPose.HELD && (alt || action == GRAY_EPlugAction.LEAD))
+		if (terminal && !terminal.m_bRack && terminal.Handset() == GRAY_EHandsetPose.HELD && (alt || action == GRAY_EPlugAction.LEAD)
+			&& (!m_GRAYStation || !m_GRAYStation.Cabin || !m_GRAYStation.Cabin.HasPhoneBox() || m_GRAYStation.Cabin.PhoneAt(m_GRAYSeat)))
 		{
 			if (GRAY_CrewBox.Model(body) != GRAY_ECrewModel.C2298 || alt != (GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) == 1))
 				return -1;

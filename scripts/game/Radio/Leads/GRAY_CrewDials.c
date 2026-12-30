@@ -224,7 +224,7 @@ class GRAY_CrewDials : GRAY_PanelTarget
 		if (m_Rear)
 		{
 			SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-			if (pc && GRAY_LavPanel.Reach(m_Rear.GetOwner(), pc.GetControlledEntity()))
+			if (pc && GRAY_LavPanel.Controls(m_Rear.GetOwner(), pc.GetControlledEntity()))
 				pc.GRAY_TurnRear(m_Rear.GetOwner(), id, delta);
 			return;
 		}
