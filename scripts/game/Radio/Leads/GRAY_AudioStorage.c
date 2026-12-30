@@ -100,6 +100,28 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 		return GRAY_LeadOutlet.Bone(owner, "i_audio", pose);
 	}
 
+	// A physical handset can be removed without issuing a VoN receiver.
+	// Use the operator's body for reach, never the inspection camera.
+	bool CanHandlePhone(IEntity body)
+	{
+		IEntity car = GetOwner();
+		SCR_ChimeraCharacter actor = SCR_ChimeraCharacter.Cast(body);
+		if (!car || !Shared() || !actor || !GRAY_RadioSpeaker.Alive(body) || actor.GetCharacterController().IsUnconscious() || GRAY_SpectatorVoice.Active(body))
+			return false;
+		GRAY_VehicleStation station = GRAY_VehicleStation.Resolve(car);
+		if (!station || station.Wrecked() || !station.Cabin || !station.Cabin.RackHandset || !station.AllowsRack())
+			return false;
+		if (CompartmentAccessComponent.GetVehicleIn(body))
+		{
+			bool cargo;
+			return GRAY_VehicleStation.Find(body, cargo) == station && station.SeatRack(body, cargo) && station.CanReachRackPhone(GRAY_AudioChoice.Seat(body));
+		}
+		if (!station.AllowsExternalRack())
+			return false;
+		ActionsManagerComponent manager = ActionsManagerComponent.Cast(car.FindComponent(ActionsManagerComponent));
+		return GRAY_CabinRoute.Nearby(car, actor, manager) != null;
+	}
+
 	int PhonePort()
 	{
 		for (int i; i < GetSlotsCount(); i++)

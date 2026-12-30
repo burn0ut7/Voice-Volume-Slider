@@ -813,7 +813,8 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 			return false;
 		if (!m_Station || !m_Equipment || (m_bRack && !m_Equipment.ReceiverPresent()) || GRAY_SpectatorVoice.Active(user))
 			return false;
-		if (user == SCR_PlayerController.GetLocalControlledEntity() && (GRAY_FixedPanel.WheelOpen() || GRAY_ASIPView.Viewing(user) || GRAY_FixedPanel.OnCrewDial(m_Station.GetOwner())))
+		if (user == SCR_PlayerController.GetLocalControlledEntity() && (GRAY_FixedPanel.WheelOpen() || GRAY_FixedPanel.OnCrewDial(m_Station.GetOwner())
+			|| (GRAY_ASIPView.Viewing(user) && (!m_bRack || !GRAY_ASIPView.AtHandset(GetOwner())))))
 			return false;
 		if (!m_bRack && m_Equipment.HasPhoneBox())
 		{

@@ -174,18 +174,64 @@ class GRAY_ASIPRackAction : ScriptedUserAction
 	}
 }
 
-// The stock collector may select a door behind the close-up. Consume the
-// next interaction at its existing listener only while operating a panel.
-// Sending UP through the original callback also releases the opening press.
+// The stock collector uses the character's position and can choose a door
+// or pickup behind the panel. While leaned in, offer only the real H-250
+// action under the sight. Keep native object-action dispatch and server checks.
 modded class SCR_InteractionHandlerComponent
 {
+	protected GRAY_HandsetAction GRAY_PanelHandset(IEntity user, out UserActionContext point)
+	{
+		point = GRAY_ASIPView.Current().HandsetPoint();
+		if (!point)
+			return null;
+		array<BaseUserAction> actions = {};
+		point.GetActionsList(actions);
+		foreach (BaseUserAction entry : actions)
+		{
+			GRAY_HandsetAction grip = GRAY_HandsetAction.Cast(entry);
+			if (grip && grip.CanBeShownScript(user))
+				return grip;
+		}
+		return null;
+	}
+
+	override protected void AggregateActions(array<BaseUserAction> actionsList, array<bool> canPerformList)
+	{
+		GRAY_ASIPView view = GRAY_ASIPView.Current();
+		PlayerController pc = GetGame().GetPlayerController();
+		if (!view || !view.PhysicalRadio() || !pc || pc.FindComponent(SCR_InteractionHandlerComponent) != this)
+		{
+			super.AggregateActions(actionsList, canPerformList);
+			return;
+		}
+		actionsList.Clear();
+		canPerformList.Clear();
+		UserActionContext point;
+		GRAY_HandsetAction grip = GRAY_PanelHandset(pc.GetControlledEntity(), point);
+		if (grip)
+		{
+			actionsList.Insert(grip);
+			canPerformList.Insert(grip.CanBePerformedScript(pc.GetControlledEntity()));
+		}
+	}
+
 	override void ActionPerform(float value, EActionTrigger reason)
 	{
 		PlayerController pc = GetGame().GetPlayerController();
 		if (reason == EActionTrigger.DOWN && pc && pc.FindComponent(SCR_InteractionHandlerComponent) == this && GRAY_ASIPView.Viewing(pc.GetControlledEntity()))
 		{
 			super.ActionPerform(0, EActionTrigger.UP);
-			GRAY_ASIPView.Current().Back();
+			ChimeraCharacter user = ChimeraCharacter.Cast(pc.GetControlledEntity());
+			UserActionContext point;
+			GRAY_HandsetAction grip = GRAY_PanelHandset(user, point);
+			if (grip && user && GetCanInteractScript(user) && grip.CanBePerformedScript(user))
+			{
+				grip.SetActiveContext(point);
+				user.DoStartObjectAction(grip);
+				user.DoPerformObjectAction(grip);
+			}
+			else
+				GRAY_ASIPView.Current().Back();
 			return;
 		}
 		super.ActionPerform(value, reason);

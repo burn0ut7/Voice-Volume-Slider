@@ -324,7 +324,11 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 
 	override bool Command(SCR_PlayerController pc, int key, int step)
 	{
-		if (key > GRAY_EASIPKey.SELECTOR && key != GRAY_EASIPKey.BREAKER && key != GRAY_EASIPKey.LOCAL && key != GRAY_EASIPKey.LIFT && key != GRAY_EASIPKey.LS_POWER && key != GRAY_EASIPKey.LS_VOLUME)
+		// A walk-up operator has the front panel, but no ownership of the
+		// carrier, antenna, dock or another player's microphone.
+		if (key > GRAY_EASIPKey.SELECTOR && key != GRAY_EASIPKey.BREAKER && key != GRAY_EASIPKey.LOCAL
+			&& key != GRAY_EASIPKey.LIFT && key != GRAY_EASIPKey.LS_POWER && key != GRAY_EASIPKey.LS_VOLUME
+			&& key != GRAY_EASIPKey.CHANNEL && key != GRAY_EASIPKey.POWER && key != GRAY_EASIPKey.LEVEL)
 			return false;
 		return super.Command(pc, key, step);
 	}

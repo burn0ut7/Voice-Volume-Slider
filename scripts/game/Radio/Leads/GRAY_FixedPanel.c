@@ -29,6 +29,16 @@ class GRAY_InstalledTarget : GRAY_AudioTarget
 	//------------------------------------------------------------------------------------------------
 	override void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
 	{
+		if (phase == GRAY_EPanelEvent.TURN && delta < 0 && Action == GRAY_EPlugAction.LEAD)
+		{
+			GRAY_AudioStorage ports = GRAY_AudioStorage.Find(Station);
+			if (ports && ports.Shared() && ports.PhonePort() == SocketIndex)
+			{
+				GRAY_AudioChoice choice = new GRAY_AudioChoice();
+				choice.Open(null, this);
+			}
+			return;
+		}
 		if (phase != GRAY_EPanelEvent.PRESS)
 			return;
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());

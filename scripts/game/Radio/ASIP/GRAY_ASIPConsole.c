@@ -365,7 +365,8 @@ class GRAY_ASIPConsole : ScriptComponent
 		if (surface.GetParent())
 			return false;
 		vector eye = body.EyePosition();
-		vector at = item.GetOrigin();
+		// The casing origin may sit against the supporting surface.
+		vector at = item.CoordToParent("0 0 0.014");
 		if (vector.DistanceSq(eye, at) > REACH * REACH)
 			return false;
 		if (!trace)

@@ -22,6 +22,57 @@ class GRAY_ASIPView : GenericEntity
 		return s_Active && s_Active.m_Operator == actor && (s_Active.m_Lens || s_Active.m_Pose);
 	}
 
+	// F can still operate the real receiver during a physical close-up.
+	// The door and seat checks remain on the ordinary handset action.
+	UserActionContext HandsetPoint()
+	{
+		if (!m_Model || !m_Physical || !m_Lens || !m_Lens.Settled())
+			return null;
+		IEntity car = m_Model.GetParent();
+		if (!car)
+			return null;
+		ActionsManagerComponent manager = ActionsManagerComponent.Cast(car.FindComponent(ActionsManagerComponent));
+		if (!manager)
+			return null;
+		if (car.FindComponent(GRAY_HandsetRack))
+		{
+			// The desk handset rests on top of the case, tight to its front edge.
+			vector camera[4];
+			car.GetWorld().GetCurrentCamera(camera);
+			vector delta = car.CoordToParent("0.001 0.081 -0.058") - camera[3];
+			float depth = vector.Dot(delta, camera[2]);
+			if (depth > 0 && (delta - camera[2] * depth).LengthSq() < 0.043 * 0.043)
+				return manager.GetContext("handset");
+			return null;
+		}
+		if (AtHandset(car))
+			return manager.GetContext("gray_rack_phone");
+		return null;
+	}
+
+	bool PhysicalRadio()
+	{
+		return m_Lens && m_Face && !m_bClose;
+	}
+
+	static bool AtHandset(IEntity car)
+	{
+		GRAY_ASIPView view = s_Active;
+		if (!view || !view.m_Lens || !view.m_Lens.Settled() || !view.m_Physical || !view.m_Model || view.m_Model.GetParent() != car)
+			return false;
+		ActionsManagerComponent manager = ActionsManagerComponent.Cast(car.FindComponent(ActionsManagerComponent));
+		if (!manager)
+			return false;
+		UserActionContext point = manager.GetContext("gray_rack_phone");
+		if (!point)
+			return false;
+		vector camera[4];
+		car.GetWorld().GetCurrentCamera(camera);
+		vector delta = point.GetOrigin() - camera[3];
+		float depth = vector.Dot(delta, camera[2]);
+		return depth > 0 && (delta - camera[2] * depth).LengthSq() <= 0.075 * 0.075;
+	}
+
 	static bool Lean(GRAY_FixedPanel panel)
 	{
 		SCR_ChimeraCharacter actor = SCR_ChimeraCharacter.Cast(SCR_PlayerController.GetLocalControlledEntity());
@@ -244,7 +295,7 @@ class GRAY_ASIPView : GenericEntity
 			return false;
 		if (m_Fixed)
 			return ((m_Lens && m_Lens.Active()) || (m_Pose && m_Pose.Active())) && m_Fixed.CanLean(m_Operator);
-		if (m_Lens && (!m_Physical || !m_Lens.Active() || !m_Mount))
+		if (m_Lens && (!m_Lens.Active() || (!m_bGround && (!m_Physical || !m_Mount))))
 			return false;
 		if (m_Physical)
 			return m_Physical.Source(m_Operator, true) == m_Console;
@@ -287,7 +338,15 @@ class GRAY_ASIPView : GenericEntity
 			m_Frame = actor;
 		if (!ValidOperator())
 			return false;
-		if (m_Physical && !personal)
+		if (m_bGround)
+		{
+			// Keep the exposed set in place, using its own display and joints.
+			m_Lens = new GRAY_ASIPFocus();
+			m_Model = console.GetOwner();
+			if (!m_Lens.Open(m_Model, true))
+				return false;
+		}
+		else if (m_Physical && !personal)
 		{
 			m_Model = m_Physical.GetOwner();
 			m_Mount = m_Physical.Adapter();
@@ -310,7 +369,12 @@ class GRAY_ASIPView : GenericEntity
 		// A rack owns its one render target for all viewing angles. Never
 		// replace it when leaning closer or unbind it on the way back out.
 		if (m_Lens)
-			m_Physical.RefreshGlass();
+		{
+			if (m_Physical)
+				m_Physical.RefreshGlass();
+			else
+				m_Console.RefreshGlass();
+		}
 		else
 		{
 			if (personal)
@@ -477,7 +541,7 @@ class GRAY_ASIPView : GenericEntity
 	{
 		if (m_bClose)
 			return;
-		if ((!m_Console && !m_Fixed) || !m_Model || !m_Operator || !m_Frame || !m_Controls || (m_Pose && !m_Pose.Active()) || (m_Lens && ((!m_Mount && !m_Fixed) || !m_Lens.Active())) || GetGame().GetMenuManager().GetTopMenu())
+		if ((!m_Console && !m_Fixed) || !m_Model || !m_Operator || !m_Frame || !m_Controls || (m_Pose && !m_Pose.Active()) || (m_Lens && ((!m_Mount && !m_Fixed && !m_bGround) || !m_Lens.Active())) || GetGame().GetMenuManager().GetTopMenu())
 		{
 			Exit();
 			return;
@@ -528,9 +592,14 @@ class GRAY_ASIPView : GenericEntity
 			m_Fixed.Update(timeSlice, (!m_Lens || m_Lens.Settled()) && !GRAY_FixedPanel.WheelOpen());
 			return;
 		}
-		if (m_Aerial && m_Console.Bent() != m_bCurved)
-			FitAntenna(false);
-		m_Face.Refresh(timeSlice, m_Aerial);
+		if (m_bGround)
+			m_Face.Refresh(timeSlice, m_Console.Whip());
+		else
+		{
+			if (m_Aerial && m_Console.Bent() != m_bCurved)
+				FitAntenna(false);
+			m_Face.Refresh(timeSlice, m_Aerial);
+		}
 		if (m_LCD)
 			m_LCD.Paint(m_Console);
 	}

@@ -38,12 +38,42 @@ class GRAY_AudioChoice : GRAY_PanelChoices
 
 	bool Open(GRAY_RadioPanel panel, GRAY_InstalledTarget jack)
 	{
-		if (!jack || !jack.Endpoint || (jack.Action != GRAY_EPlugAction.LEAD && jack.Action != GRAY_EPlugAction.INTERCOM))
+		if (!jack || (jack.Action != GRAY_EPlugAction.LEAD && jack.Action != GRAY_EPlugAction.INTERCOM))
 			return false;
 		m_User = SCR_PlayerController.GetLocalControlledEntity();
 		m_Kit = GRAY_AudioStorage.Find(jack.Station);
 		m_Seat = Seat(m_User);
-		if (!m_Kit || !m_Seat || !jack.Available(m_User))
+		if (!m_Kit)
+			return false;
+		if (m_Kit.Shared() && jack.SocketIndex >= 0 && jack.SocketIndex < m_Kit.GetSlotsCount())
+		{
+			m_Port = jack.SocketIndex;
+			IEntity receiver = m_Kit.Get(m_Port);
+			if (GRAY_AudioStorage.Phone(receiver))
+			{
+				if (m_Kit.CanHandlePhone(m_User))
+					Submit(receiver, true);
+				return true;
+			}
+			// Without an assigned endpoint only the physical phone is usable.
+			if (!jack.Endpoint)
+			{
+				if (!receiver && m_Kit.CanHandlePhone(m_User))
+				{
+					m_Kit.Choices(m_User, m_Port, m_Items);
+					foreach (IEntity spare : m_Items)
+					{
+						if (GRAY_AudioStorage.Phone(spare))
+						{
+							Submit(spare, false);
+							break;
+						}
+					}
+				}
+				return true;
+			}
+		}
+		if (!m_Seat || !jack.Endpoint || !jack.Available(m_User))
 			return false;
 		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(jack.Endpoint.GetTransceiver(0));
 		if (!terminal || terminal.m_bRack != m_Kit.Shared() || terminal.Slot() > 0)

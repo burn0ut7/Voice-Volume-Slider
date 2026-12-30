@@ -100,7 +100,10 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 	{
 		IEntity actor = SCR_PlayerController.GetLocalControlledEntity();
 		IEntity vehicle = CompartmentAccessComponent.GetVehicleIn(actor);
-		if (!vehicle || !m_Console.Terminal() || !m_Console.Dial() || !m_Console.Terminal().Attached(actor))
+		GRAY_ASIPHousing housing = GRAY_ASIPHousing.Cast(m_Console);
+		if (housing)
+			vehicle = housing.GetOwner().GetParent();
+		else if (!vehicle || !m_Console.Terminal() || !m_Console.Dial() || !m_Console.Terminal().Attached(actor))
 			return;
 		m_Ports = GRAY_AudioStorage.Find(vehicle);
 		if (!m_Ports || !m_Ports.Shared())
@@ -117,7 +120,8 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 			GRAY_InstalledTarget jack = new GRAY_InstalledTarget(part);
 			jack.Wearer = actor;
 			jack.Station = vehicle;
-			jack.Endpoint = m_Console.Dial().GetRadio();
+			if (!housing)
+				jack.Endpoint = m_Console.Dial().GetRadio();
 			jack.SocketIndex = i;
 			jack.Action = GRAY_EPlugAction.LEAD;
 			jack.Attach(this, pin, GRAY_LeadOutlet.U229);
