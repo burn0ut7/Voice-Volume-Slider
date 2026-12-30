@@ -45,6 +45,7 @@ class GRAY_WearSkin : GRAY_LeadSkin
 	protected static const int NECK = GRAY_LeadPath.LINKS;
 	protected TNodeId m_aJoint[FINAL + 1];
 	protected vector m_aRun[FINAL + 1];
+	protected vector m_vClock;
 	protected vector m_aBase[4];
 	protected float m_fInverse;
 	protected float m_fGauge = 1;
@@ -117,6 +118,12 @@ class GRAY_WearSkin : GRAY_LeadSkin
 		for (int k = 0; k <= GRAY_LeadPath.LINKS; k++)
 			m_aSpline[k + 2] = path.Nodes[k];
 
+		Resample(path.End);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Resample(vector end)
+	{
 		GRAY_WearWeights weights = s_Weights;
 		for (int p = 0; p < FINAL; p++)
 		{
@@ -124,7 +131,7 @@ class GRAY_WearSkin : GRAY_LeadSkin
 			m_aRun[p] = m_aSpline[index] * weights.A[p] + m_aSpline[index + 1] * weights.B[p]
 				+ m_aSpline[index + 2] * weights.C[p] + m_aSpline[index + 3] * weights.D[p];
 		}
-		m_aRun[FINAL] = path.End;
+		m_aRun[FINAL] = end;
 		// The solver already constrains the control points. Reprojecting
 		// individual rings onto short contact patches introduces sharp folds.
 	}
@@ -163,6 +170,7 @@ class GRAY_WearSkin : GRAY_LeadSkin
 	//------------------------------------------------------------------------------------------------
 	protected void Flex(GRAY_LeadPath path, float scale)
 	{
+		m_vClock = path.SocketKey;
 		float length = path.FlexLength() * scale;
 		GRAY_LeadFlex.End(m_aRun, m_iEnd, false, path.PlugAxis, length);
 		GRAY_LeadFlex.End(m_aRun, m_iEnd, true, path.EndAxis, length);
@@ -173,6 +181,8 @@ class GRAY_WearSkin : GRAY_LeadSkin
 	{
 		Animation anim = m_Visual.GetAnimation();
 		vector right = "1 0 0";
+		if (m_vClock != vector.Zero)
+			right = m_vClock.InvMultiply3(m_aBase).Normalized();
 		vector point = (m_aRun[0] - m_aBase[3]).InvMultiply3(m_aBase) * m_fInverse;
 		vector previous = point;
 		vector next = point;
@@ -205,6 +215,7 @@ class GRAY_WearTube : GRAY_WearSkin
 {
 	bool Seated;
 	protected bool m_bPosed;
+	protected bool m_bSettling;
 	protected vector m_vLastPlug;
 	protected vector m_vLastEnd;
 
@@ -235,6 +246,49 @@ class GRAY_WearTube : GRAY_WearSkin
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Carry the endpoint displacement on both sides of the interpolation.
+	// Only the free bend trails the solved pose. The tip always follows the plug.
+	void Follow(GRAY_LeadPath path, vector tip, float dt, bool solved)
+	{
+		if (!m_bPosed || dt <= 0 || vector.DistanceSq(m_aRun[0], tip) > 0.01)
+		{
+			Draw(path);
+			return;
+		}
+		if (!solved && !m_bSettling)
+		{
+			Pin(tip);
+			return;
+		}
+		vector carry = tip - m_aRun[0];
+		vector gap = tip - path.Start;
+		float keep = 1 / (1 + 24.0 * dt);
+		float peak;
+		m_aSpline[0] = tip;
+		m_aSpline[1] = tip;
+		m_aSpline[2] = tip;
+		for (int i = 1; i < NECK; i++)
+		{
+			float w = 1.0 - i * (1.0 / NECK);
+			w *= w * (3 - 2 * w);
+			vector target = path.Nodes[i] + gap * w;
+			vector offset = (m_aSpline[i + 2] + carry * w - target) * keep;
+			float sq = offset.LengthSq();
+			peak = Math.Max(peak, sq);
+			// Ease out large contact changes too. Clamping the gap to the
+			// new target would put the entire excess into one frame.
+			m_aSpline[i + 2] = target + offset;
+		}
+		m_bSettling = peak > 0.00000009;
+		m_aSpline[SPANS] = path.End;
+		m_aSpline[SPANS + 1] = path.End;
+		m_aSpline[SPANS + 2] = path.End;
+		Resample(path.End);
+		Flex(path, 1);
+		PoseRings();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool Rendered()
 	{
 		return m_Visual && m_Visual.IsRendered();
@@ -245,7 +299,7 @@ class GRAY_WearTube : GRAY_WearSkin
 	// still accumulates. The spline already contains every control point.
 	protected bool Shifted(GRAY_LeadPath path)
 	{
-		if (vector.DistanceSq(m_vLastPlug, path.PlugAxis) > 0.0001 || vector.DistanceSq(m_vLastEnd, path.EndAxis) > 0.0001)
+		if (vector.DistanceSq(m_vLastPlug, path.PlugAxis) > 0.0001 || vector.DistanceSq(m_vLastEnd, path.EndAxis) > 0.0001 || vector.DistanceSq(m_vClock, path.SocketKey) > 0.0001)
 			return true;
 		for (int i = 0; i <= GRAY_LeadPath.LINKS; i++)
 		{
@@ -289,5 +343,6 @@ class GRAY_WearTube : GRAY_WearSkin
 		m_vLastPlug = path.PlugAxis;
 		m_vLastEnd = path.EndAxis;
 		m_bPosed = true;
+		m_bSettling = false;
 	}
 }

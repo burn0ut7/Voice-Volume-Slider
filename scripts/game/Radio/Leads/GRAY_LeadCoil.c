@@ -32,6 +32,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 	protected int m_iDrawn;
 	protected vector m_vDrawnEnd;
 	protected vector m_vDrawnPlug;
+	protected vector m_vDrawnKey;
 	protected float m_fDrawnFlex;
 
 	//------------------------------------------------------------------------------------------------
@@ -285,6 +286,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		}
 		float flex = path.FlexLength();
 		if (m_iLast == m_iDrawn && Math.AbsFloat(flex - m_fDrawnFlex) < 0.00025
+			&& vector.DistanceSq(path.SocketKey, m_vDrawnKey) < 0.0001
 			&& vector.DistanceSq(path.SocketAxis, m_vDrawnPlug) < 0.0001 && vector.DistanceSq(path.EndAxis, m_vDrawnEnd) < 0.0001)
 		{
 			int i;
@@ -298,6 +300,7 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		}
 		m_iDrawn = m_iLast;
 		m_vDrawnPlug = path.SocketAxis;
+		m_vDrawnKey = path.SocketKey;
 		m_vDrawnEnd = path.EndAxis;
 		m_fDrawnFlex = flex;
 		for (int j = 1; j <= m_iLast; j++)
@@ -367,7 +370,11 @@ class GRAY_LeadCoil : GRAY_LeadSkin
 		m_Visual.SetLocalTransform(bounds);
 
 		Animation anim = m_Visual.GetAnimation();
-		vector right = "1 0 0";
+		// Clock the helix to the locked connector before transporting
+		// its orientation down the cord, including the bayonet turn.
+		vector right = path.SocketKey;
+		if (right == vector.Zero)
+			right = "1 0 0";
 		vector previous, up;
 		vector mat[4];
 		int k = 1;

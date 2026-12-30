@@ -296,6 +296,7 @@ class GRAY_LeadView : GenericEntity
 		m_Path.Nodes[0] = vector.Zero;
 		m_Path.Nodes[GRAY_LeadPath.LINKS] = m_Path.End;
 		m_Path.SocketAxis = m_vPlugAxis.Multiply3(socket);
+		m_Path.SocketKey = socket[0].Normalized();
 		m_Path.PlugAxis = m_Path.SocketAxis;
 		m_Path.EndAxis = -cradle[1];
 		m_Path.FitHook(mount, m_vRoot, m_vRoot + m_Path.End, m_Path.EndAxis);
@@ -951,6 +952,7 @@ class GRAY_LeadView : GenericEntity
 		}
 		vector start = plug[3] + m_vPlugTail.Multiply3(plug);
 		vector outlet = m_vPlugAxis.Multiply3(plug);
+		m_Path.SocketKey = plug[0].Normalized();
 		vector end, exit;
 		vector phone[4];
 		bool held;

@@ -473,7 +473,7 @@ class GRAY_WearView : GenericEntity
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Step(float dt)
+	protected void Step(float dt, float frameTime = 0)
 	{
 		if (!m_Path || (!m_bCaseOnly && !m_Radio))
 			return;
@@ -491,7 +491,10 @@ class GRAY_WearView : GenericEntity
 			if (m_Path.Cuff && !m_Path.Cuff.Fit(m_Body, this))
 				m_Path.Cuff = null;
 		}
-		if (m_Path.Advance(start, point, tail, exit, Vector(0, -9.81, 0).InvMultiply3(frame), rest, dt, 0.42))
+		bool solved = m_Path.Advance(start, point, tail, exit, Vector(0, -9.81, 0).InvMultiply3(frame), rest, dt, 0.42);
+		if (m_bHand && frameTime > 0)
+			m_Lower.Follow(m_Path, start, frameTime, solved);
+		else if (solved)
 			m_Lower.Draw(m_Path);
 		else if (m_bHand)
 			m_Lower.Pin(start);
@@ -571,9 +574,16 @@ class GRAY_WearView : GenericEntity
 			bool moving = m_bPlaced || direct || insert;
 			m_Set.Present(this, direct, insert);
 			if (hand && !m_bHand)
+			{
 				m_Path.Cuff = new GRAY_LeadCuff();
+				if (close)
+					m_Path.LiftTime = 0.46;
+			}
 			else if (!hand)
+			{
 				m_Path.Cuff = null;
+				m_Path.LiftTime = 0;
+			}
 			m_bHand = hand;
 			m_bDirect = direct;
 			m_bPlaced = true;
@@ -587,10 +597,20 @@ class GRAY_WearView : GenericEntity
 		{
 			// Complete any pending insertion before going to the distant pose.
 			Animate(false);
+			m_Path.LiftTime = 0;
 			Step(GRAY_PlugMotion.INSERT);
 		}
 		else if (nearChanged && close && hand)
 			Wake();
+		else if (hand && close && m_bActive && (m_fSettle <= 0 || m_Path.Sleeping()))
+		{
+			// Check pure roll on the existing inspection tick, only while idle.
+			if (m_Set.Turned(this, m_Path.SocketKey))
+			{
+				m_fSettle = 0.32;
+				m_Path.Wake();
+			}
+		}
 		else if (m_bDirect && !m_bActive)
 		{
 			vector start, tail;
@@ -623,9 +643,11 @@ class GRAY_WearView : GenericEntity
 			if (shift > 0.000004)
 				m_fSettle = 0.32;
 			bool quiet = !m_Set.Moving() && (m_fSettle <= 0 || (m_Path.Sleeping() && shift <= 0.000004));
+			if (quiet)
+				m_Path.LiftTime = 0;
 			if (quiet || (m_fSample < GRAY_LeadPath.STEP && shift < 0.000225))
 			{
-				m_Lower.Pin(tip);
+				m_Lower.Follow(m_Path, tip, timeSlice, false);
 				m_fSample = Math.Min(m_fSample, GRAY_LeadPath.STEP);
 				return;
 			}
@@ -633,7 +655,7 @@ class GRAY_WearView : GenericEntity
 		else if (m_fSample < GRAY_LeadPath.STEP)
 			return;
 		m_fSettle -= m_fSample;
-		Step(m_fSample);
+		Step(m_fSample, timeSlice);
 		m_fSample = 0;
 		if (!tracking && !m_Set.Moving() && (m_fSettle <= 0 || m_Path.Sleeping()))
 			Animate(false);

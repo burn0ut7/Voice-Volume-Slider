@@ -205,6 +205,57 @@ class GRAY_LeadCase
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A top socket comes up with the spare length on the back of the set.
+	// Carry both Verlet samples as the wrist rolls over. Do not pin a link.
+	void Lift(vector axis, inout vector nodes[], inout vector before[])
+	{
+		if (vector.Dot(axis, m_aFrame[1]) < 0.7)
+			return;
+		for (int i = 1; i <= GRAY_LeadPath.LINKS / 2; i++)
+		{
+			vector local = (nodes[i] - m_aFrame[3]).InvMultiply3(m_aFrame);
+			float bow = Math.Max(0, 4 - i) * 0.004;
+			float back = Math.Clamp(local[2] + m_vHalf[2] + 0.006 + bow, 0, 0.035);
+			vector shift = -m_aFrame[2] * back - m_aFrame[0] * Math.Clamp(local[0] * 0.78, -0.023, 0.023);
+			nodes[i] = nodes[i] + shift;
+			before[i] = before[i] + shift;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A link can span the whole thickness of a handheld. Check where it
+	// enters the back face even when both particles are outside the box.
+	vector ProjectHeld(vector p, vector previous, vector neighbor)
+	{
+		vector local = (p - m_aFrame[3]).InvMultiply3(m_aFrame);
+		float back = -m_vHalf[2] - 0.003;
+		if (local[2] <= back)
+			return p;
+		vector past = (previous - m_aFrame[3]).InvMultiply3(m_aFrame);
+		bool contact = past[2] < back + 0.006 && Math.AbsFloat(past[0]) <= m_vHalf[0] && Math.AbsFloat(past[1]) <= m_vHalf[1];
+		if (!contact)
+		{
+			vector from = (neighbor - m_aFrame[3]).InvMultiply3(m_aFrame);
+			if (from[2] <= back + 0.0001)
+			{
+				float t = Math.Clamp((back - from[2]) / Math.Max(0.0001, local[2] - from[2]), 0, 1);
+				vector hit = vector.Lerp(from, local, t);
+				contact = Math.AbsFloat(hit[0]) <= m_vHalf[0] && Math.AbsFloat(hit[1]) <= m_vHalf[1];
+			}
+		}
+		if (!contact)
+			return Project(p);
+
+		// Lateral friction scales with pressure. Ease the last loaded link
+		// past the lip so breathing can't alternately catch its neighbor.
+		float grip = (local[2] - back) * 1.35;
+		float slide = Math.Clamp(past[0] - local[0], -grip, grip);
+		float edge = local[1] + m_vHalf[1] + 0.010;
+		float down = Math.Clamp(edge, 0, 0.025) * Math.Clamp((0.033 - edge) / 0.018, 0, 1);
+		return p + m_aFrame[2] * (back - local[2]) + m_aFrame[0] * slide - m_aFrame[1] * down;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	vector Project(vector p)
 	{
 		vector local = (p - m_aFrame[3]).InvMultiply3(m_aFrame);

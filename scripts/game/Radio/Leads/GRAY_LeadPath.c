@@ -19,6 +19,7 @@ class GRAY_LeadPath
 	protected vector m_vSagSpeed;
 	ref GRAY_LeadCover Cover;
 	ref GRAY_LeadCase Receiver;
+	float LiftTime;
 	ref GRAY_LeadCuff Cuff;
 	GRAY_LeadWebbing Webbing;
 	ref GRAY_LeadTorso Torso;
@@ -48,6 +49,10 @@ class GRAY_LeadPath
 	protected vector m_vHookPoint;
 	vector PlugAxis;
 	vector SocketAxis;
+	vector SocketKey;
+	protected vector m_vKeySeen;
+	protected vector m_vBend;
+	protected float m_fSpin;
 	vector EndAxis;
 
 	//------------------------------------------------------------------------------------------------
@@ -324,6 +329,45 @@ class GRAY_LeadPath
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Express the first bend in the keyed plug's own cross-section. Two
+	// samples on opposite sides of the angular seam can be almost identical.
+	// Resist the shortest turn, yielding faster as the jacket takes load.
+	protected vector ResistTurn(vector point)
+	{
+		vector arm = point - Nodes[0];
+		vector across = PlugAxis * SocketKey;
+		vector radial = Vector(vector.Dot(arm, SocketKey), vector.Dot(arm, across), 0);
+		float radius = radial.Length();
+		if (radius < 0.002)
+		{
+			// A straight lead has no observable bend angle.
+			m_fSpin = 0;
+			return point;
+		}
+		radial *= 1 / radius;
+		if (m_vBend == vector.Zero)
+		{
+			m_vBend = radial;
+			return point;
+		}
+
+		float sine = m_vBend[0] * radial[1] - m_vBend[1] * radial[0];
+		float angle = Math.Atan2(sine, vector.Dot(m_vBend, radial));
+		float dt = STEP * 0.5;
+		if (Seated)
+			dt = STEP;
+		float rate = 3.4 + 8 * m_fTension;
+		float desired = Math.Clamp(angle * (18 + 15 * m_fTension), -rate, rate);
+		m_fSpin += (desired - m_fSpin) * (dt / (0.012 + dt));
+		float change = m_fSpin * dt;
+		float c = Math.Cos(change);
+		float s = Math.Sin(change);
+		m_vBend = Vector(c * m_vBend[0] - s * m_vBend[1], s * m_vBend[0] + c * m_vBend[1], 0).Normalized();
+		vector turn = (m_vBend - radial) * radius;
+		return point + SocketKey * turn[0] + across * turn[1];
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Alternating sweep direction prevents a persistent bias towards one end.
 	protected void Solve(float segment, vector gravity, float allowance = 0)
 	{
@@ -420,6 +464,10 @@ class GRAY_LeadPath
 		{
 			vector bend = (Nodes[n - 1] + Nodes[n + 1]) * 0.5 - Nodes[n];
 			vector fixedPoint = Nodes[n] + bend * (0.027 + Math.Min(0.27, bend.LengthSq() * bendScale));
+			// Resolve contacts after twist so a case or a hand can still
+			// displace the lead. A wrapped chain starts at the contact.
+			if (n == 1 && SocketKey != vector.Zero && PlugAxis != vector.Zero && LiftTime <= 0)
+				fixedPoint = ResistTurn(fixedPoint);
 			if (m_bGround && fixedPoint[1] < m_fFloor[n])
 			{
 				fixedPoint[1] = m_fFloor[n];
@@ -462,7 +510,9 @@ class GRAY_LeadPath
 					support = Webbing.Project(support);
 				if (Cuff)
 					support = Cuff.Project(support);
-				if (Receiver)
+				if (Receiver && Cuff)
+					support = Receiver.ProjectHeld(support, previous, Nodes[n - 1]);
+				else if (Receiver)
 					support = Receiver.Project(support);
 				if (n == 1)
 					support = ClearBoot(support, Nodes[0], PlugAxis);
@@ -489,6 +539,14 @@ class GRAY_LeadPath
 			}
 			Nodes[n] = fixedPoint;
 			movement = Math.Max(movement, vector.DistanceSq(fixedPoint, m_aBefore[n]));
+		}
+		// Two substeps per tick on a wearable lead. Assist only the initial
+		// draw, after the set leaves the pocket. Later motion is free.
+		if (LiftTime > 0 && Receiver && Cuff)
+		{
+			LiftTime -= STEP * 0.5;
+			if (LiftTime < 0.37)
+				Receiver.Lift(PlugAxis, Nodes, m_aBefore);
 		}
 		if (Seated && movement < 0.00000016)
 			m_fStill += STEP;
@@ -604,6 +662,8 @@ class GRAY_LeadPath
 		if (Supported && shift > 0.00000009)
 			moved = true;
 		moved = moved || (Torso && Torso.Moved) || vector.DistanceSq(m_vForce, gravity) > 0.0625 || Math.AbsFloat(m_fRest - rest) > 0.002;
+		if (SocketKey != vector.Zero && vector.DistanceSq(SocketKey, m_vKeySeen) > 0.0004)
+			moved = true;
 		if (m_bAsleep && !moved)
 			return false;
 
@@ -613,12 +673,20 @@ class GRAY_LeadPath
 			m_fStill = 0;
 			m_fQuiet = 0;
 			m_vForce = gravity;
+			m_vKeySeen = SocketKey;
 			m_fRest = rest;
 		}
 
 		Start = start;
 		End = end;
 		SocketAxis = socket;
+		// A draw, a different termination or a wrap can replace the first
+		// free link. Start its bend from the new pose when it is free again.
+		if (LiftTime > 0 || SocketKey == vector.Zero || plugNormal == vector.Zero)
+		{
+			m_vBend = vector.Zero;
+			m_fSpin = 0;
+		}
 		PlugAxis = plugNormal;
 		EndAxis = endNormal;
 		float length = Extension(vector.Distance(a, b) + prefix, rest, travel) - prefix;
@@ -628,6 +696,8 @@ class GRAY_LeadPath
 		Supported = false;
 		if (!m_bValid || shift > 0.36 || dt > 0.24 || (Cuff && shift > 0.0169))
 		{
+			m_vBend = vector.Zero;
+			m_fSpin = 0;
 			if (releasing)
 			{
 				// Continue from the last collision-cleared bow. A fresh
@@ -711,6 +781,13 @@ class GRAY_LeadPath
 				iterations = 1;
 			// One jacket diameter of free motion plus the larger pin movement.
 			allowance = 0.0048 + Math.Sqrt(shift) / Math.Max(1, iterations);
+		}
+		else if (Cuff && LiftTime <= 0)
+		{
+			// The knuckle and case can push in opposite directions in a
+			// single pass. Carry the hand motion, but pay out the remaining
+			// displacement over successive substeps instead of catapulting slack.
+			allowance = 0.012 + Math.Sqrt(shift) / Math.Max(1, iterations);
 		}
 		for (int i = 1; i <= iterations; i++)
 		{

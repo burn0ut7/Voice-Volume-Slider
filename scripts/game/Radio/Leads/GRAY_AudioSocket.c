@@ -320,6 +320,17 @@ class GRAY_WornRadio
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// A turn about the cable axis can leave the tip stationary.
+	bool Turned(IEntity mount, vector key)
+	{
+		if (!m_bDirect || !m_Plug || m_Plug.IsDeleted() || key == vector.Zero)
+			return false;
+		vector frame[4];
+		mount.GetWorldTransform(frame);
+		return vector.DistanceSq(m_Plug.GetTransformAxis(0).InvMultiply3(frame).Normalized(), key) > 0.0004;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool Seated()
 	{
 		return m_Plug && m_fTravel <= 0.5;
@@ -354,7 +365,10 @@ class GRAY_WornRadio
 		if (!m_bSocket || !item || item.IsDeleted())
 		{
 			if (path)
+			{
 				path.Receiver = null;
+				path.SocketKey = vector.Zero;
+			}
 			return;
 		}
 		vector pose[4], face[4];
@@ -388,6 +402,10 @@ class GRAY_WornRadio
 		// in any clear direction as the set rotates or leaves its pocket.
 		if (path)
 		{
+			if (m_bDirect && m_Plug)
+				path.SocketKey = face[0].Normalized();
+			else
+				path.SocketKey = vector.Zero;
 			if (!path.Receiver)
 				path.Receiver = new GRAY_LeadCase();
 			path.Receiver.Place(item, pose, 0.003, false);
