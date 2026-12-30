@@ -118,19 +118,34 @@ modded class SCR_PlayerController
 		IEntity part = GRAY_SpeakerReceiver.Resolve(device);
 		if (!part)
 			return;
-		if (GRAY_AudioStorage.Phone(part))
+		// Reach through an open rear door or from the adjacent seat. Never
+		// take equipment from another character's ear slot.
+		if (!kit.Shared() && kit.Port(GRAY_AudioChoice.Seat(body), alternate) != port)
+		{
+			BaseCompartmentSlot rear = GRAY_LavPanel.RearSeat(car);
+			if (!rear || kit.Port(rear, alternate) != port || !GRAY_LavPanel.Controls(car, body))
+				return;
+			GRAY_VehicleComms rearBox = GRAY_VehicleComms.Cast(car.FindComponent(GRAY_VehicleComms));
+			if (!rearBox || (rearBox.Occupied(false) && rearBox.PhoneIndex() == port))
+				return;
+			if (!kit.Transfer(body, port, part, remove))
+				GRAY_PlugFailed(user);
+			return;
+		}
+		if (kit.Shared() && GRAY_AudioStorage.Phone(part))
 		{
 			if (alternate || !kit.CanHandlePhone(body))
 				return;
 			GRAY_VehicleComms cabin = GRAY_VehicleComms.Cast(car.FindComponent(GRAY_VehicleComms));
-			if (!cabin || (cabin.RackInUse() && (!remove || !cabin.ExclusiveRackHandset || !cabin.Holding(body, true))))
+			bool primary = port == kit.PhonePort();
+			if (!cabin || (cabin.RackInUse() && primary && (!remove || !cabin.ExclusiveRackHandset || !cabin.Holding(body, true))))
 				return;
 			if (!kit.Transfer(body, port, part, remove))
 			{
 				GRAY_PlugFailed(user);
 				return;
 			}
-			if (remove && cabin.Holding(body, true))
+			if (primary && remove && cabin.Holding(body, true))
 			{
 				if (m_GRAYOutside)
 					GRAY_LeaveStation(body);
@@ -139,11 +154,22 @@ modded class SCR_PlayerController
 			}
 			return;
 		}
+		if (kit.Shared() && !CompartmentAccessComponent.GetVehicleIn(body))
+		{
+			if (!kit.CanHandlePhone(body))
+				return;
+			GRAY_VehicleStation vehicle = GRAY_VehicleStation.Resolve(car);
+			if (remove && kit.KitPort() == port && (!vehicle || !vehicle.Unit() || !vehicle.Unit().RackPTT || vehicle.Unit().RackPTT.OtherHeadset(this)))
+				return;
+			if (!kit.Transfer(body, port, part, remove))
+				GRAY_PlugFailed(user);
+			return;
+		}
 		if (CompartmentAccessComponent.GetVehicleIn(body) != car)
 			return;
 		GRAY_CheckStation();
 		if (!m_GRAYStation || m_GRAYStation.GetOwner() != car || !GRAY_SeatedAtRack() || m_GRAYStation.Wrecked()
-			|| !m_GRAYStation.Cabin || GRAY_AudioChoice.Seat(body) != m_GRAYSeat || kit.Port(m_GRAYSeat, port) != port)
+			|| !m_GRAYStation.Cabin || GRAY_AudioChoice.Seat(body) != m_GRAYSeat || (!kit.Shared() && kit.Port(m_GRAYSeat, alternate) != port))
 			return;
 		BaseRadioComponent target = m_GRAYHeadset;
 		if (kit.Shared())
@@ -159,17 +185,41 @@ modded class SCR_PlayerController
 			return;
 		if (kit.Shared())
 		{
+			int active = kit.KitPort();
+			if (active >= 0 && port != active)
+			{
+				if (!kit.Transfer(body, port, part, remove))
+					GRAY_PlugFailed(user);
+				return;
+			}
 			GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(target.GetTransceiver(0));
 			if (!endpoint || !endpoint.RackUnit() || !endpoint.RackUnit().RackPTT || endpoint.RackUnit().RackPTT.OtherHeadset(this)
 				|| (!mic.GRAY_PluggedInto(target) && !endpoint.RackUnit().RackPTT.CanPlug(this)))
 				return;
 		}
-		if (!kit.Shared() && m_GRAYStation.Cabin.PhoneAt(m_GRAYSeat) && alternate != (m_GRAYStation.Cabin.FreeJack() == 1))
+		if (!kit.Shared() && GRAY_AudioStorage.Phone(part))
+		{
+			GRAY_VehicleComms hardware = m_GRAYStation.Cabin;
+			if (hardware.AtHand(port) || (hardware.Occupied(false) && hardware.PhoneIndex() == port))
+			{
+				if ((hardware.AtHand(port) && hardware.LocalPort(body) != port) || (!hardware.AtHand(port) && (!hardware.Holding(body, false) || hardware.LocalPort(body) >= 0)))
+					return;
+				if (remove && kit.Get(port) == part)
+					GRAY_ReturnPhone();
+			}
+			if (!kit.Transfer(body, port, part, remove))
+				GRAY_PlugFailed(user);
 			return;
-		if (!kit.Shared() && remove && alternate != (GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) == 1))
+		}
+		// A second headset may stay on the other jack while one is worn.
+		if (!kit.Shared() && (remove && kit.Get(port) == part || !remove && m_GRAYStationSet))
+		{
+			if (!kit.Transfer(body, port, part, remove))
+				GRAY_PlugFailed(user);
 			return;
+		}
 		bool changed;
-		if (kit.Shared() || (remove && kit.Get(port) == part))
+		if (kit.Shared())
 			changed = kit.Transfer(body, port, part, remove);
 		else if (!remove)
 			changed = GRAY_WearSet(kit, port, part, false);

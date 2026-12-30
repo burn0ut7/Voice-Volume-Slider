@@ -23,6 +23,13 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 		InventoryItemComponent device = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
 		if (device)
 			device.HideOwner();
+		if (Shared() && Replication.IsServer())
+		{
+			GRAY_VehicleComms cabin = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
+			bool phone = Phone(item);
+			if (cabin && cabin.RackPort(phone) < 0)
+				cabin.RackDevice(phone, slotID);
+		}
 	}
 
 	override void OnRemovedFromSlot(IEntity item, int slotID)
@@ -31,6 +38,13 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 		InventoryItemComponent device = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
 		if (device)
 			device.ShowOwner();
+		if (Shared() && Replication.IsServer())
+		{
+			GRAY_VehicleComms cabin = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
+			bool phone = Phone(item);
+			if (cabin && cabin.RackPort(phone) == slotID)
+				cabin.RackDevice(phone, FindDevice(phone, slotID));
+		}
 	}
 
 	override protected void OnPostInit(IEntity owner)
@@ -84,7 +98,28 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 			return -1;
 		if (Shared())
 			return jack;
-		return Stations.Find(seat.GetCompartmentName());
+		int index = Stations.Find(seat.GetCompartmentName());
+		if (index < 0 || jack < 0 || jack > 1)
+			return -1;
+		// Socket banks use the same station order. J802 first, then J803.
+		index += jack * Stations.Count();
+		if (index >= GetSlotsCount())
+			return -1;
+		return index;
+	}
+
+	int DeviceAt(BaseCompartmentSlot seat, bool handset)
+	{
+		for (int jack; jack < 2; jack++)
+		{
+			int index = Port(seat, jack);
+			if (index < 0)
+				continue;
+			IEntity item = Installed(index);
+			if (item && Phone(item) == handset)
+				return index;
+		}
+		return -1;
 	}
 
 	static bool Phone(IEntity item)
@@ -137,25 +172,28 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 		return GRAY_CabinRoute.Nearby(car, actor, manager) != null;
 	}
 
-	int PhonePort()
+	protected int FindDevice(bool phone, int skip = -1)
 	{
+		if (Shared() && skip < 0)
+		{
+			GRAY_VehicleComms cabin = GRAY_VehicleComms.Cast(GetOwner().FindComponent(GRAY_VehicleComms));
+			if (cabin)
+			{
+				int active = cabin.RackPort(phone);
+				if (active >= 0 && active < GetSlotsCount() && Get(active) && Phone(Get(active)) == phone)
+					return active;
+			}
+		}
 		for (int i; i < GetSlotsCount(); i++)
 		{
-			if (Phone(Get(i)))
+			if (i != skip && Get(i) && Phone(Get(i)) == phone)
 				return i;
 		}
 		return -1;
 	}
 
-	int KitPort()
-	{
-		for (int i; i < GetSlotsCount(); i++)
-		{
-			if (Style(Get(i)))
-				return i;
-		}
-		return -1;
-	}
+	int PhonePort() { return FindDevice(true); }
+	int KitPort() { return FindDevice(false); }
 
 	override bool OnOverrideCanStoreItem() { return true; }
 	override bool OnOverrideCanStoreResource() { return true; }
@@ -179,9 +217,17 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 		IEntity installed = Installed(slotID);
 		if (installed && installed != item)
 			return false;
-		if (Phone(item))
-			return Shared() && PhonePort() < 0;
-		return Style(item) && (!Shared() || KitPort() < 0);
+		return Phone(item) || Style(item) != 0;
+	}
+
+	protected bool InstalledAtAnotherJack(IEntity item)
+	{
+		for (int i; i < GetSlotsCount(); i++)
+		{
+			if (Installed(i) == item)
+				return true;
+		}
+		return false;
 	}
 
 	void Choices(IEntity body, int port, out notnull array<IEntity> items)
@@ -199,6 +245,9 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 		foreach (IEntity part : carried)
 		{
 			if (!inventory.Contains(part) || !CanStoreItem(part, port))
+				continue;
+			// A worn, still-plugged set isn't a spare.
+			if (!Shared() && InstalledAtAnotherJack(part))
 				continue;
 			// Identical spare kits give one action per device type.
 			bool listed = false;
@@ -230,7 +279,7 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 			if (!destination || destination == this)
 				return false;
 		}
-		else if (!inventory.Contains(part) || !CanStoreItem(part, port))
+		else if (!inventory.Contains(part) || !CanStoreItem(part, port) || InstalledAtAnotherJack(part))
 			return false;
 		return inventory.CanMoveItemToStorage(part, destination, slot) && inventory.TryMoveItemToStorage(part, destination, slot);
 	}

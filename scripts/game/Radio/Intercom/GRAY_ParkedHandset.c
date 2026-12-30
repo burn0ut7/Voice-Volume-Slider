@@ -5,6 +5,27 @@ class GRAY_ParkedHandset
 	protected ref GRAY_MountedSet m_Housing;
 	protected GRAY_LeadView m_View;
 	protected int m_Port = -1;
+	protected ref array<ref GRAY_StandbySet> m_Spares;
+
+	void RefreshSpares(IEntity mount)
+	{
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(mount);
+		if (!ports || !ports.Shared() || !m_Housing || !m_Housing.Radio)
+			return;
+		if (!m_Spares)
+			m_Spares = {};
+		int phone = ports.PhonePort();
+		int kit = ports.KitPort();
+		for (int i; i < ports.GetSlotsCount(); i++)
+		{
+			if (m_Spares.Count() <= i)
+				m_Spares.Insert(new GRAY_StandbySet());
+			if (i == phone || i == kit)
+				m_Spares[i].Clear();
+			else
+				m_Spares[i].RestRack(mount, m_Housing, ports.Get(i), i);
+		}
+	}
 
 	bool SourceChanged(IEntity mount)
 	{
@@ -69,6 +90,12 @@ class GRAY_ParkedHandset
 	//------------------------------------------------------------------------------------------------
 	void Release()
 	{
+		if (m_Spares)
+		{
+			foreach (GRAY_StandbySet spare : m_Spares)
+				spare.Clear();
+			m_Spares = null;
+		}
 		Lift();
 		if (m_Housing)
 			m_Housing.Release();

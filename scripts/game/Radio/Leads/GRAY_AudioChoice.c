@@ -5,6 +5,7 @@ class GRAY_AudioChoice : GRAY_PanelChoices
 	protected BaseCompartmentSlot m_Seat;
 	protected int m_Port;
 	protected bool m_Alternate;
+	protected bool m_Remote;
 	protected ref array<IEntity> m_Items = {};
 
 	static BaseCompartmentSlot Seat(IEntity body)
@@ -19,7 +20,8 @@ class GRAY_AudioChoice : GRAY_PanelChoices
 
 	override bool Valid()
 	{
-		return m_User && m_Kit && m_Seat && Seat(m_User) == m_Seat && m_User == SCR_PlayerController.GetLocalControlledEntity()
+		return m_User && m_Kit && (m_Seat || m_Remote) && Seat(m_User) == m_Seat
+			&& (!m_Remote || (m_Kit.Shared() && m_Kit.CanHandlePhone(m_User)) || (!m_Kit.Shared() && GRAY_LavPanel.Controls(m_Kit.GetOwner(), m_User))) && m_User == SCR_PlayerController.GetLocalControlledEntity()
 			&& !m_Kit.Installed(m_Port) && GRAY_RadioSpeaker.Alive(m_User);
 	}
 
@@ -55,37 +57,39 @@ class GRAY_AudioChoice : GRAY_PanelChoices
 					Submit(receiver, true);
 				return true;
 			}
-			// Without an assigned endpoint only the physical phone is usable.
 			if (!jack.Endpoint)
 			{
-				if (!receiver && m_Kit.CanHandlePhone(m_User))
-				{
-					m_Kit.Choices(m_User, m_Port, m_Items);
-					foreach (IEntity spare : m_Items)
-					{
-						if (GRAY_AudioStorage.Phone(spare))
-						{
-							Submit(spare, false);
-							break;
-						}
-					}
-				}
-				return true;
+				m_Remote = true;
+				return m_Kit.CanHandlePhone(m_User) && Offer(panel);
 			}
+		}
+		m_Remote = GRAY_LavTarget.Cast(jack) != null;
+		if (m_Remote)
+		{
+			if (!jack.Available(m_User))
+				return false;
+			m_Alternate = jack.Action == GRAY_EPlugAction.INTERCOM;
+			m_Port = m_Kit.Port(GRAY_LavPanel.RearSeat(jack.Station), m_Alternate);
+			return Offer(panel);
 		}
 		if (!m_Seat || !jack.Endpoint || !jack.Available(m_User))
 			return false;
 		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(jack.Endpoint.GetTransceiver(0));
 		if (!terminal || terminal.m_bRack != m_Kit.Shared() || terminal.Slot() > 0)
 			return false;
-		m_Port = m_Kit.Port(m_Seat, jack.SocketIndex);
+		m_Alternate = jack.Action == GRAY_EPlugAction.INTERCOM;
+		if (m_Kit.Shared())
+			m_Port = jack.SocketIndex;
+		else
+			m_Port = m_Kit.Port(m_Seat, m_Alternate);
+		return Offer(panel);
+	}
+
+	protected bool Offer(GRAY_RadioPanel panel)
+	{
 		if (m_Port < 0 || m_Port >= m_Kit.GetSlotsCount())
 			return false;
-		m_Alternate = jack.Action == GRAY_EPlugAction.INTERCOM;
 		IEntity fitted = m_Kit.Installed(m_Port);
-		// Clicking the other C-2298 socket moves the same installed lead.
-		if (fitted && !m_Kit.Shared() && m_Alternate != (GRAY_CrewBox.Read(m_User, GRAY_ECrewControl.JACK) == 1))
-			return false;
 		if (fitted)
 		{
 			Submit(fitted, true);
@@ -103,7 +107,7 @@ class GRAY_AudioChoice : GRAY_PanelChoices
 		}
 		if (Count() == 1)
 			Choose(0);
-		else if (Count() > 1)
+		else if (Count() > 1 && panel)
 			panel.ShowChoices(this);
 		return true;
 	}

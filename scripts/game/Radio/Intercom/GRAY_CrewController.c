@@ -59,8 +59,21 @@ modded class SCR_PlayerController
 		if (!panel)
 			return false;
 		GRAY_VehicleComms fit = m_GRAYStation.Cabin;
-		if (fit && fit.PhoneAt(m_GRAYSeat) && value != fit.FreeJack())
-			return false;
+		if (m_GRAYStationSet && fit)
+		{
+			GRAY_AudioStorage ports = GRAY_AudioStorage.Find(fit.GetOwner());
+			if (!ports)
+				return false;
+			int destination = ports.Port(m_GRAYSeat, value);
+			if (destination != m_iGRAYSetPort)
+			{
+				if (destination < 0 || ports.Installed(destination) || fit.WornSet(m_iGRAYSetPort) != m_GRAYStationSet)
+					return false;
+				fit.SetWorn(m_iGRAYSetPort, RplId.Invalid());
+				m_iGRAYSetPort = destination;
+				fit.SetWorn(destination, GRAY_SpeakerReceiver.DeviceId(m_GRAYStationSet));
+			}
+		}
 		panel.SetCrewSettings(GRAY_CrewBox.Set(panel.CrewSettings(), GRAY_ECrewControl.JACK, value));
 		return true;
 	}
@@ -152,6 +165,7 @@ modded class SCR_PlayerController
 
 
 	// An empty managed socket stays empty until an actual item is installed.
+	protected int m_iGRAYSetPort = -1;
 	protected IEntity m_GRAYStationSet;
 	protected IEntity m_GRAYPersonalSet;
 	protected IEntity m_GRAYKitWearer;
@@ -205,6 +219,7 @@ modded class SCR_PlayerController
 		}
 		m_GRAYKitWearer = body;
 		m_GRAYStationSet = item;
+		m_iGRAYSetPort = port;
 		m_GRAYStation.Cabin.SetWorn(port, id);
 		return true;
 	}
@@ -216,6 +231,8 @@ modded class SCR_PlayerController
 		IEntity previous = m_GRAYPersonalSet;
 		m_GRAYKitWearer = null;
 		m_GRAYStationSet = null;
+		int port = m_iGRAYSetPort;
+		m_iGRAYSetPort = -1;
 		m_GRAYPersonalSet = null;
 		if (!body)
 			return;
@@ -225,7 +242,6 @@ modded class SCR_PlayerController
 			ports = GRAY_AudioStorage.Find(m_GRAYStation.GetOwner());
 		if (ports && m_GRAYStation.Cabin)
 		{
-			int port = ports.Port(m_GRAYSeat, 0);
 			if (port >= 0 && m_GRAYStation.Cabin.WornSet(port) == item)
 			{
 				if (!unplug && inventory && item && inventory.Contains(item))
@@ -300,8 +316,8 @@ modded class SCR_PlayerController
 			if (!fit)
 				return;
 			int jack;
-			if (m_GRAYStation.Cabin && m_GRAYStation.Cabin.PhoneAt(m_GRAYSeat))
-				jack = m_GRAYStation.Cabin.FreeJack();
+			if (equipment && !equipment.Shared() && m_iGRAYSetPort >= 0 && equipment.Port(m_GRAYSeat, 1) == m_iGRAYSetPort)
+				jack = 1;
 			if (m_GRAYStation.ModelForSeat(m_GRAYSeat) == GRAY_ECrewModel.C2298)
 				GRAY_CrewBox.SetJack(GetControlledEntity(), jack);
 		}
@@ -327,7 +343,7 @@ modded class SCR_PlayerController
 		// telephone has no radio return.
 		bool rear = GRAY_RearHandset();
 		bool borrowed = holding && !m_GRAYOutside && m_GRAYStation.Cabin && m_GRAYStation.Cabin.HasPhoneBox()
-			&& !m_GRAYStation.Cabin.PhoneAt(m_GRAYSeat);
+			&& !m_GRAYStation.Cabin.PhoneAt(m_GRAYSeat) && m_GRAYStation.Cabin.LocalPort(body) < 0;
 		bool localPhone = handset && (rear || (!m_GRAYOutside && (stationPhone || m_GRAYStation.CrewBox == GRAY_ECrewModel.C2298)));
 		bool bus = live && (patched || localPhone) && (!m_GRAYOutside || rear);
 		bool onWire = live && (patched || handset);
@@ -365,6 +381,8 @@ modded class SCR_PlayerController
 					if (!handset && !recall && GRAY_CrewBox.IsR124(model) && GRAY_CrewBox.Working(model, settings))
 						onWire = false;
 				}
+				if (handset && !rear && !borrowed && model == GRAY_ECrewModel.C2298)
+					settings = panel.HandsetSettings(body);
 				bool phoneKey = handset && (model != GRAY_ECrewModel.C2298 || GRAY_CrewBox.HandsetLine(model, settings) == 0);
 				bool key = phoneKey || (patched && !(mic.GRAY_Headgear() & GRAY_AudioLead.LISTEN_ONLY));
 				GRAY_WireRoute(panel, onWire, holding, model, settings, key);

@@ -39,6 +39,36 @@ Vehicle {
      Enabled 0
      AllowedItemTypes {
       "GRAY_HEADSET"
+      "GRAY_HANDSET"
+     }
+    }
+    GRAY_AudioSlot PilotCompartment_INT {
+     Enabled 0
+     AllowedItemTypes {
+      "GRAY_HEADSET"
+      "GRAY_HANDSET"
+     }
+    }
+    GRAY_AudioSlot TurretCompartment_INT {
+     Enabled 0
+     AllowedItemTypes {
+      "GRAY_HEADSET"
+      "GRAY_HANDSET"
+     }
+    }
+    GRAY_AudioSlot Commander_INT {
+     Enabled 0
+     AllowedItemTypes {
+      "GRAY_HEADSET"
+      "GRAY_HANDSET"
+     }
+    }
+    GRAY_AudioSlot Passenger_l03_INT {
+     Enabled 0
+     Stock "{75AE13215A4C0201}prefabs/Items/Equipment/Radios/Handset_H250.et"
+     AllowedItemTypes {
+      "GRAY_HEADSET"
+      "GRAY_HANDSET"
      }
     }
    }
@@ -166,6 +196,32 @@ Vehicle {
     }
    }
    additionalActions {
+    GRAY_CabinHandsetAction "{75AE13215A4C0500}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_PilotCompartment"
+     }
+     VisibilityRange 3.2
+     m_bCabin 1
+     m_bSeatJack 1
+     m_iLocalJack 0
+     UIInfo SCR_ActionUIInfo "{75AE13215A4C0700}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{75AE13215A4C0501}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_PilotCompartment"
+     }
+     VisibilityRange 3.2
+     m_bCabin 1
+     m_bSeatJack 1
+     m_iLocalJack 1
+     UIInfo SCR_ActionUIInfo "{75AE13215A4C0701}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
     GRAY_CrewLeanAction "{CE34AF13264D0005}" {
      "Sort Priority" 10
      ParentContextList {

@@ -183,9 +183,10 @@ class GRAY_MountedSet
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool HandsetSocket(out vector pose[4], bool local = false)
+	bool HandsetSocket(out vector pose[4], bool local = false, int port = -1)
 	{
-		int port = DevicePort(false);
+		if (port < 0)
+			port = DevicePort(false);
 		if (port >= 0)
 		{
 			IEntity source = JackOwner(port);

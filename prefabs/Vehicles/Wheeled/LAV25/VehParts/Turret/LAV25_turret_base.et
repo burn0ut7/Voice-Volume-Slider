@@ -36,6 +36,58 @@ Turret {
     }
    }
    additionalActions {
+    GRAY_CabinHandsetAction "{75AE13215A4C0600}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_TurretCompartment"
+     }
+     VisibilityRange 3.2
+     m_bCabin 1
+     m_bSeatJack 1
+     m_iLocalJack 0
+     UIInfo SCR_ActionUIInfo "{75AE13215A4C0800}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{75AE13215A4C0601}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_TurretCompartment"
+     }
+     VisibilityRange 3.2
+     m_bCabin 1
+     m_bSeatJack 1
+     m_iLocalJack 1
+     UIInfo SCR_ActionUIInfo "{75AE13215A4C0801}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{75AE13215A4C0610}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_Commander"
+     }
+     VisibilityRange 3.2
+     m_bCabin 1
+     m_bSeatJack 1
+     m_iLocalJack 0
+     UIInfo SCR_ActionUIInfo "{75AE13215A4C0810}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
+    GRAY_CabinHandsetAction "{75AE13215A4C0611}" {
+     "Sort Priority" 24
+     ParentContextList {
+      "gray_audio_Commander"
+     }
+     VisibilityRange 3.2
+     m_bCabin 1
+     m_bSeatJack 1
+     m_iLocalJack 1
+     UIInfo SCR_ActionUIInfo "{75AE13215A4C0811}" {
+      Name "#VVS-TakeCrewPhone"
+     }
+    }
     GRAY_CrewLeanAction "{CE34AF13264D0013}" {
      "Sort Priority" 10
      ParentContextList {

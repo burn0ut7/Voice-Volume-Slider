@@ -149,7 +149,11 @@ modded class GRAY_VehicleEndpoint
 		bool cargo;
 		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
 		if (station && station.Cabin && station.Cabin.HasPhoneBox())
+		{
+			if (station.Cabin.LocalPort(body) >= 0)
+				return CrewSettings();
 			return station.Cabin.PhoneSettings();
+		}
 		return CrewSettings();
 	}
 

@@ -60,7 +60,7 @@ modded class SCR_PlayerController
 
 		int model = m_GRAYStation.ModelForSeat(m_GRAYSeat);
 		GRAY_VehicleComms cabin = m_GRAYStation.Cabin;
-		bool shared = phone && cabin && cabin.HasPhoneBox() && !cabin.PhoneAt(m_GRAYSeat);
+		bool shared = phone && cabin && cabin.HasPhoneBox() && !cabin.PhoneAt(m_GRAYSeat) && cabin.LocalPort(body) < 0;
 		if (shared)
 		{
 			if (!GRAY_LavPanel.Controls(m_GRAYStation.GetOwner(), body))

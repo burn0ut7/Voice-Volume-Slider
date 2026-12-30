@@ -361,7 +361,7 @@ modded class SCR_VoNComponent
 			GRAY_VehicleComms hardware;
 			if (!wired && mount && GRAY_LeadView.RaisedBy(terminal))
 				hardware = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
-			if (!hardware || !hardware.InstalledReceiver(service, view))
+			if (!hardware || (service == GRAY_ELead.HEADSET && hardware.LocalPort(m_GRAYLeadBody) >= 0) || !hardware.InstalledReceiver(service, view))
 				view = GRAY_LeadView.Cast(GetGame().SpawnEntity(GRAY_LeadView, m_GRAYLeadBody.GetWorld()));
 			if (!view)
 				return;

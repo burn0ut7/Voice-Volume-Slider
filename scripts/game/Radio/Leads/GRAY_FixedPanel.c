@@ -32,7 +32,7 @@ class GRAY_InstalledTarget : GRAY_AudioTarget
 		if (phase == GRAY_EPanelEvent.TURN && delta < 0 && Action == GRAY_EPlugAction.LEAD)
 		{
 			GRAY_AudioStorage ports = GRAY_AudioStorage.Find(Station);
-			if (ports && ports.Shared() && ports.PhonePort() == SocketIndex)
+			if (ports && ports.Shared() && GRAY_AudioStorage.Phone(ports.Get(SocketIndex)))
 			{
 				GRAY_AudioChoice choice = new GRAY_AudioChoice();
 				choice.Open(null, this);
@@ -177,6 +177,8 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	{
 		if (m_Dials)
 			m_Dials.Read();
+		if (m_bPrivate && m_Alternate)
+			SyncJack();
 	}
 
 	// Recheck on a change of borrower or jack and on the ordinary 250 ms
@@ -185,6 +187,17 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	{
 		if (!m_Alternate || !m_Jack.Station || m_Jack.Station != kit.GetOwner())
 			return;
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(kit.GetOwner());
+		BaseCompartmentSlot rear = GRAY_LavPanel.RearSeat(kit.GetOwner());
+		if (ports && rear && ports.Port(rear, 1) >= 0)
+		{
+			m_Jack.Action = GRAY_EPlugAction.LEAD;
+			m_Alternate.Action = GRAY_EPlugAction.INTERCOM;
+			m_Jack.Reserve(false);
+			m_Alternate.Reserve(false);
+			SyncJack();
+			return;
+		}
 		IEntity body = SCR_PlayerController.GetLocalControlledEntity();
 		BaseRadioComponent radio;
 		GRAY_VehicleEndpoint home;
@@ -270,6 +283,7 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 				alt.Attach(this, face, GRAY_LeadOutlet.U229);
 				alt.Fitted(false);
 				m_Alternate = alt;
+				SyncJack(true);
 			}
 		}
 		m_Dials = new GRAY_CrewDials(m_Jack.Owner);
@@ -322,6 +336,15 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	//! headset action. A move is only offered when its destination is free.
 	void Handset(bool held, bool alternate, int move = 0)
 	{
+		if (m_Alternate && m_Jack.Wearer)
+		{
+			GRAY_AudioStorage storage = GRAY_AudioStorage.Find(m_Jack.Station);
+			if (storage && !storage.Shared())
+			{
+				SyncJack();
+				return;
+			}
+		}
 		bool primary = held && (!m_Alternate || alternate);
 		bool secondary = held && m_Alternate && !alternate;
 		m_Jack.Action = GRAY_EPlugAction.LEAD;
@@ -360,8 +383,45 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected IEntity m_FirstDevice;
+	protected IEntity m_SecondDevice;
+
 	protected void SyncJack(bool force = false)
 	{
+		if (m_Alternate && (m_Jack.Wearer || GRAY_LavTarget.Cast(m_Jack)))
+		{
+			GRAY_AudioStorage storage = GRAY_AudioStorage.Find(m_Jack.Station);
+			BaseCompartmentSlot seat = GRAY_AudioChoice.Seat(m_Jack.Wearer);
+			if (!m_Jack.Wearer)
+				seat = GRAY_LavPanel.RearSeat(m_Jack.Station);
+			if (storage && !storage.Shared() && storage.Port(seat, 1) >= 0)
+			{
+				IEntity primary = storage.Installed(storage.Port(seat, 0));
+				IEntity other = storage.Installed(storage.Port(seat, 1));
+				if (force || primary != m_FirstDevice || other != m_SecondDevice)
+				{
+					m_FirstDevice = primary;
+					m_SecondDevice = other;
+					m_Jack.Fitted(primary != null, GRAY_AudioStorage.Phone(primary));
+					m_Alternate.Fitted(other != null, GRAY_AudioStorage.Phone(other));
+				}
+				return;
+			}
+		}
+		if (!m_Alternate && !m_Dials && m_Jack && m_Jack.SocketIndex >= 0)
+		{
+			GRAY_AudioStorage rack = GRAY_AudioStorage.Find(m_Jack.Station);
+			if (rack && rack.Shared() && m_Jack.SocketIndex < rack.GetSlotsCount())
+			{
+				IEntity device = rack.Get(m_Jack.SocketIndex);
+				if (force || device != m_FirstDevice)
+				{
+					m_FirstDevice = device;
+					m_Jack.Fitted(device != null, GRAY_AudioStorage.Phone(device));
+				}
+				return;
+			}
+		}
 		bool status = m_View && m_View.Seated();
 		bool alternate = status && m_View.Alternate();
 		if (!force && m_bFitted == status && m_bAlternate == alternate)
