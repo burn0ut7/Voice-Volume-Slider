@@ -82,6 +82,9 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 	override protected void OnPostInit(IEntity owner)
 	{
 		super.OnPostInit(owner);
+		// Keep the original jack bones for the cable. The fitted item owns the visible face.
+		if (GetGame().InPlayMode() && RackRadio == GRAY_VehicleStation.ASIP_ENDPOINT)
+			owner.ClearFlags(EntityFlags.VISIBLE, false);
 		if (GetGame().InPlayMode() && !System.IsConsoleApp())
 			GetGame().GetCallqueue().CallLater(Check, 120);
 	}
@@ -140,7 +143,7 @@ class GRAY_HandsetRack : GRAY_VehicleComms
 		vector eye[4];
 		mount.GetWorld().GetCurrentCamera(eye);
 		float distance = vector.DistanceSq(eye[3], mount.GetOrigin());
-		if (distance > 196 || (!m_View && distance >= 144))
+		if ((RackRadio == GRAY_VehicleStation.ASIP_ENDPOINT && !GRAY_ASIPHousing.Station(mount, 0)) || distance > 196 || (!m_View && distance >= 144))
 		{
 			RemoveView();
 			GetGame().GetCallqueue().CallLater(Check, 480);
@@ -271,7 +274,7 @@ class GRAY_HandsetAction : GRAY_ExternalRadioAction
 		if (Returning(user))
 			return true;
 		GRAY_HandsetRack rack = GRAY_HandsetRack.Cast(GetOwner().FindComponent(GRAY_HandsetRack));
-		if (!rack || !rack.CanShare(user))
+		if (!rack || (rack.RackRadio == GRAY_VehicleStation.ASIP_ENDPOINT && !GRAY_ASIPHousing.Station(GetOwner(), 0)) || !rack.CanShare(user))
 		{
 			SetCannotPerformReason("Radio network unavailable");
 			return false;

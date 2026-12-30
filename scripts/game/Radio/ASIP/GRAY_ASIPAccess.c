@@ -23,12 +23,12 @@ class GRAY_ASIPCondition : SCR_VONMenuActiveActionCondition
 			bool cargo;
 			IEntity user = SCR_PlayerController.GetLocalControlledEntity();
 			GRAY_VehicleStation station = GRAY_VehicleStation.Find(user, cargo);
-			if (!station || !station.SeatRack(user, cargo) || !station.SecondRackRadio.IsEmpty() || !station.ASIPStorage())
+			if (!station || !station.SeatRack(user, cargo) || !station.ASIPStorage())
 				return false;
-			// A portable installed by another operator occupies the second
+			// A portable installed by another operator occupies the matching
 			// endpoint even on clients without the server's cargo reference.
 			SCR_VoNComponent mic = SCR_VoNComponent.Cast(user.FindComponent(SCR_VoNComponent));
-			return mic && !mic.GRAY_ResolveVehicleRadio(true, user, 1);
+			return mic && !mic.GRAY_ResolveVehicleRadio(true, user, station.ASIPSlot());
 		}
 		if (Mode == 2)
 			return !console.Mounted() && !console.Terminal() && console.Whip() && !console.Turning();
@@ -152,7 +152,7 @@ class GRAY_ASIPRackAction : ScriptedUserAction
 
 	override bool CanBeShownScript(IEntity user)
 	{
-		return !GRAY_ASIPView.Current() && (GRAY_ShelfPanel.Reachable(GetOwner(), user) || GRAY_ASIPView.Receiver(GetOwner(), SCR_ChimeraCharacter.Cast(user)));
+		return !GRAY_ASIPView.Current() && GRAY_ASIPView.Receiver(GetOwner(), SCR_ChimeraCharacter.Cast(user));
 	}
 
 	override bool CanBePerformedScript(IEntity user)
@@ -165,11 +165,7 @@ class GRAY_ASIPRackAction : ScriptedUserAction
 		if (SCR_PlayerController.GetLocalControlledEntity() != user)
 			return false;
 		GRAY_ASIPConsole radio = GRAY_ASIPView.Receiver(GetOwner(), SCR_ChimeraCharacter.Cast(user));
-		if (radio)
-			return GRAY_ASIPView.Inspect(radio);
-		if (!GRAY_ShelfPanel.Reachable(GetOwner(), user))
-			return false;
-		return GRAY_ASIPView.Lean(GRAY_ShelfPanel.Installed(GetOwner()));
+		return radio && GRAY_ASIPView.Inspect(radio);
 	}
 
 	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)

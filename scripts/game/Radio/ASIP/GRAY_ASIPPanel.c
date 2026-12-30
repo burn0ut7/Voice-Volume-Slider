@@ -135,7 +135,7 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 		volume.RiggedShape(GRAY_ASIPSkins.LVolume("-0.01035 -0.287 0.04379"), "180 0 0");
 		volume.FollowJoint = true;
 		volume.PushPull = true;
-		if (m_Console.Terminal() && m_Console.Dial())
+		if (!m_bFixed && m_Console.Terminal() && m_Console.Dial())
 		{
 			GRAY_PanelControl mic = Add(GRAY_EASIPKey.HANDSET_PTT, GRAY_EPanelPart.KEY, "-0.0627 -0.2486 0.0981", "-0.005 0 0", "0 -0.009 0", 0.3, 0, "i_ptt", 0.00135);
 			mic.RiggedShape(GRAY_ASIPSkins.HandsetPTT("-0.0646921 -0.249433 0.0964862"), "-90 0 0");

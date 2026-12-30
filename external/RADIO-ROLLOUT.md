@@ -4,7 +4,7 @@ Use this checklist to take Slider from the research branch into a match. [Archit
 
 ## RT-1523F prototype
 
-This [removable ASIP](RT1523.md) is an opt-in inventory item on the isolated device branch. It does not replace stock loadouts. Keep the game independent of the editor tests and artwork repository.
+The HMMWV, M151A2 ASIP and standalone handset rack carry the same [removable ASIP](RT1523.md) inventory item. Removing it disconnects the rack. Keep the game independent of the editor tests and artwork repository.
 
 - [x] Check native cargo movement, dedicated carrier transfer and a fixed endpoint with two players. See [device results](RADIO-EXPERIMENTS.md#rt-1523f-device-prototype).
 - [x] Verify the mounted screen inside, outside and on return from Lean in, including a passive observer and a distant observer.

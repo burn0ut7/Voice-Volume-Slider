@@ -71,10 +71,22 @@ class GRAY_ASIPLSMotion
 		}
 	}
 
-	void Apply(IEntity accessory)
+	void Apply(IEntity accessory, bool installed = false)
 	{
 		if (!accessory || accessory.IsDeleted())
 			return;
+		// The detachable handset installation has a different rig from the private preview.
+		if (installed)
+		{
+			GRAY_ASIPFace.Joint(accessory, "i_ls_switch", Vector(0, 25 - m_At[0], 0));
+			GRAY_ASIPFace.Joint(accessory, "i_ls_volume", Vector(0, 0, -m_At[1]), Vector(0, 0, 0.0033 * m_At[2]));
+			float light;
+			if (m_iCircuit & GRAY_ASIPSpeaker.LAMP)
+				light = 0.00128;
+			GRAY_ASIPFace.Joint(accessory, "i_ls_lamp", vector.Zero, Vector(0, 0, light));
+			accessory.Update();
+			return;
+		}
 		GRAY_ASIPFace.Joint(accessory, "i_ls_switch", Vector(0, 0, m_At[0]));
 		GRAY_ASIPFace.Joint(accessory, "i_ls_volume", Vector(0, 0, m_At[1]), Vector(0, 0, -0.0042 * m_At[2]));
 		vector lens;

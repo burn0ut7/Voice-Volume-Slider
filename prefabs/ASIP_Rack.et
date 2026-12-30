@@ -27,10 +27,21 @@ GenericEntity {
    }
   }
   GenericEntity {
+   ID "A5151227500000D1"
+   components {
+    MeshObject "{A5151227500000D2}" {
+     Object "{35F500EE15C7B559}Assets/Items/Equipment/Radios/RT1523/Harness_ASIP.xob"
+     InheritVisibility 1
+    }
+    Hierarchy "{A5151227500000D3}" {
+    }
+   }
+  }
+  GenericEntity {
    ID "A51512275000001D"
    components {
     MeshObject "{A51512275000001E}" {
-     Object "{D5E41CC6EED7B596}Assets/Items/Equipment/Radios/RT1523/Audio_LS671.xob"
+     Object "{B806F60FC7C85D89}Assets/Items/Equipment/Radios/Intercom/Speaker_LS671.xob"
      InheritVisibility 1
     }
     Hierarchy "{A51512275000001F}" {

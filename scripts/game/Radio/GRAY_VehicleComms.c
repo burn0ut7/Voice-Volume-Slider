@@ -138,6 +138,9 @@ class GRAY_VehicleComms : ScriptComponent
 	[Attribute("0 0 0", UIWidgets.Coords, "Installed handset plug cable exit in vehicle metres")]
 	vector HandsetTail;
 
+	[Attribute("0", UIWidgets.CheckBox, "Add automatic remote seat jacks to an ASIP installation. Explicit seat outlets still take priority.", category: "ASIP installation")]
+	bool GRAY_ASIPRemoteJacks;
+
 	[Attribute("", UIWidgets.Auto, "Cabin outlets by exact compartment name. Empty seat name matches any seat. Local +Z points out of the jack.")]
 	ref array<ref GRAY_LeadOutlet> Outlets;
 }
@@ -1381,6 +1384,8 @@ modded class SCR_PlayerController
 		ResourceName prefab = m_GRAYStation.RackRadio;
 		if (slot)
 			prefab = m_GRAYStation.SecondRackRadio;
+		if (prefab == GRAY_VehicleStation.ASIP_ENDPOINT && !m_GRAYStation.Unit(slot).HasManpack())
+			return null;
 		if (prefab.IsEmpty() || !m_GRAYStation.Unit(slot).Available(faction.GetFactionRadioEncryptionKey()))
 			return null;
 		radio = GRAY_IssueRadio(body, prefab, faction.GetFactionRadioEncryptionKey(), faction.GetFactionRadioFrequency(), m_GRAYStation.RackRange, true, slot);

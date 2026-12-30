@@ -8,10 +8,33 @@ GenericEntity {
   }
   RplComponent "{EA2D7D21C39B5F85}" {
   }
+  SCR_VehicleInventoryStorageManagerComponent "{A5151523000100A1}" {
+  }
+  SCR_UniversalInventoryStorageComponent "{A5151523000100A2}" {
+   Attributes SCR_ItemAttributeCollection "{A5151523000100A3}" {
+    ItemDisplayName SCR_InventoryUIInfo "{A5151523000100A4}" {
+     Name "RT-1523F"
+    }
+   }
+   UseCapacityCoefficient 0
+   MaxCumulativeVolume 5000
+   m_fMaxWeight 8
+   MaxItemSize 50 200 50
+   MultiSlots {
+    MultiSlotConfiguration "{A5151523000100CF}" {
+     SlotTemplate InventoryStorageSlot RT1523 {
+      Prefab "{AC701275FF30556B}prefabs/Items/Equipment/Radios/Radio_RT1523.et"
+     }
+     NumSlots 1
+    }
+   }
+  }
   GRAY_HandsetRack "{EA2D7D21C39B5F86}" {
    Intercom 0
    Rack 1
-   RackRadio "{6B65BB97780AC111}Prefabs/Radio_VoiceUSSet.et"
+   RackRadio "{54E9EF007E06DE8A}prefabs/Radio_VoiceASIP.et"
+   GRAY_ASIPAssembly "{96B2F068C5E74D1A}prefabs/ASIP_Rack.et"
+   GRAY_ASIPAngles 0 0 0
    RackInstallation 1
    ExternalRack 1
    ExteriorSocket "handset"
@@ -28,6 +51,19 @@ GenericEntity {
     }
    }
    additionalActions {
+    GRAY_ASIPRackAction "{A5151523000100A5}" {
+     ParentContextList {
+      "handset"
+     }
+     UIInfo SCR_ActionUIInfo "{A5151523000100A6}" {
+      Name "Lean in to radio"
+     }
+    }
+    SCR_OpenStorageAction "{A5151523000100A7}" : "{E9B4646CB9AA14B4}Prefabs/Characters/Core/OpenStorageAction.conf" {
+     ParentContextList {
+      "handset"
+     }
+    }
     GRAY_HandsetAction "{EA2D7D21C39B5F8A}" {
      ParentContextList {
       "handset"
@@ -46,7 +82,6 @@ GenericEntity {
    components {
     MeshObject "{EA2D7D21C39B5F8D}" {
      Object "{B44D578FEF407DA4}Assets/Items/Equipment/Radios/RT1523/Mount_MX12275.xob"
-     InheritVisibility 1
     }
     Hierarchy "{EA2D7D21C39B5F8E}" {
     }

@@ -3,7 +3,6 @@
 modded class GRAY_RackUnit
 {
 	protected ref GRAY_ASIPMachine m_ASIP;
-	protected bool m_bPortable;
 	protected IEntity m_Mount;
 
 	IEntity Housing()
@@ -40,23 +39,22 @@ modded class GRAY_RackUnit
 
 	void AttachManpack(GRAY_ASIPMachine rt)
 	{
-		m_bPortable = true;
+		// The ASIP machine owns both LS-671 shafts and the LCL/RMT feed.
+		m_LS = null;
 		m_ASIP = rt;
 		// The installed set has a net even before the first driver takes a
 		// seat. An authorized exterior operator can monitor it from J5.
-		if (rt.Portable() && rt.Portable().Dial())
-		{
-			m_Network = rt.Portable().Dial().GetRadio().GetEncryptionKey();
-			m_Tuned.Clear();
-			m_Tuned.Insert(rt.Portable().Dial().GetFrequency());
-		}
-		rt.Mount(this, false);
+		GRAY_ASIPConsole item = rt.Portable();
+		m_Network = item.Dial().GetRadio().GetEncryptionKey();
+		m_Tuned.Clear();
+		m_Tuned.Insert(item.Dial().GetFrequency());
+		rt.Mount(this, item.Amplifier, m_Station.Cabin && m_Station.Cabin.GRAY_ASIPSpeakerOn);
 		Place();
 	}
 
 	bool HasManpack()
 	{
-		return m_bPortable;
+		return m_ASIP != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -64,9 +62,9 @@ modded class GRAY_RackUnit
 	//! adopt a new network, including after the last user has left the vehicle.
 	override bool Available(string key)
 	{
-		if (m_bPortable)
+		if (m_ASIP)
 		{
-			if (!m_ASIP || !m_ASIP.Portable() || !m_ASIP.Portable().Dial())
+			if (!m_ASIP.Portable() || !m_ASIP.Portable().Dial())
 				return false;
 			if (m_ASIP.Portable().Dial().GetRadio().GetEncryptionKey() != key)
 				return false;
@@ -84,7 +82,6 @@ modded class GRAY_RackUnit
 				RackPTT.Disconnect(terminal.Crew());
 		}
 		m_ASIP = null;
-		m_bPortable = false;
 		if (m_Mount && !m_Mount.IsDeleted())
 			SCR_EntityHelper.DeleteEntityAndChildren(m_Mount);
 		m_Mount = null;
@@ -95,29 +92,13 @@ modded class GRAY_RackUnit
 		return m_ASIP;
 	}
 
-	// Initialize once per installation. A crew change must not erase a memory.
+	// A terminal joining the rack must never initialize or retune the item.
 	override void Initialize(string key, int first, BaseRadioComponent radio)
 	{
-		super.Initialize(key, first, radio);
-		if (!radio || radio.TransceiversCount() != 1)
-			return;
-
-		GRAY_ASIPConsole console = GRAY_ASIPConsole.Find(radio.GetOwner());
-		if (!console)
-			return;
 		if (m_ASIP)
-		{
 			ASIPChanged(m_ASIP);
-			return;
-		}
-
-		BaseTransceiver dial = radio.GetTransceiver(0);
-		int model;
-		int fit = console.Terminal().GRAY_RackFit(dial, model);
-		m_ASIP = new GRAY_ASIPMachine();
-		m_ASIP.Issue(GRAY_ASIPSet.DialStep(Frequency(0)), GRAY_RadioKit.Power(fit, model), m_bKnobOn);
-		m_ASIP.Mount(this, console.Amplifier);
-		Place();
+		else
+			super.Initialize(key, first, radio);
 	}
 
 	void ASIPChanged(GRAY_ASIPMachine source)

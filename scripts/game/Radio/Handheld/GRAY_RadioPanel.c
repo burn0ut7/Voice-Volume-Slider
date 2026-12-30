@@ -836,6 +836,23 @@ class GRAY_RadioPanel
 			Release(true);
 			return;
 		}
+		// A held spring selector stays captured as it rises away from the
+		// pointer. Pull before the first wheel step, even on the press frame.
+		if (wheel && (buttons & 1) && (pressed & 1) && !m_Captured && m_Focus && m_Focus.SpringLoaded)
+			Press();
+		if (wheel && (buttons & 1) && m_Captured && m_Captured.SpringLoaded)
+		{
+			m_bStepped = true;
+			m_Anchor = m_Cursor - m_Captured.Pixel;
+			if (!m_bPulled)
+				m_fRepeat = 0;
+			Held(dt);
+			int detent = 1;
+			if (wheel < 0)
+				detent = -1;
+			m_Captured.Target.PanelEvent(m_Captured.Id, GRAY_EPanelEvent.TURN, vector.Zero, detent);
+			return;
+		}
 		// A momentary monitor key can be held while adjusting its volume dial.
 		if (wheel != 0 && m_Captured && m_Captured.HeldWheel && (buttons & 1))
 		{

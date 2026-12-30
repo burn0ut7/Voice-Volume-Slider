@@ -4,7 +4,6 @@ class GRAY_ParkedHandset
 {
 	protected ref GRAY_MountedSet m_Housing;
 	protected GRAY_LeadView m_View;
-	protected ref GRAY_ShelfPanel m_Sight;
 
 	//------------------------------------------------------------------------------------------------
 	bool Fit(IEntity mount, bool away)
@@ -17,8 +16,6 @@ class GRAY_ParkedHandset
 			m_Housing = GRAY_MountedSet.Acquire(mount, port, GRAY_ELead.RACK);
 		if (!m_Housing || !m_Housing.Radio)
 			return false;
-		if (!m_Sight && m_Housing.TwinJack && m_Housing.SpeakerPanel)
-			m_Sight = GRAY_ShelfPanel.Installed(mount, true);
 		if (away || m_View)
 			return true;
 		vector socket[4], cradle[4];
@@ -37,14 +34,6 @@ class GRAY_ParkedHandset
 	{
 		if (m_Housing && m_Housing.SpeakerPanel)
 			m_Housing.SpeakerPanel.Sync();
-		if (m_Sight && m_Housing)
-		{
-			IEntity user = SCR_PlayerController.GetLocalControlledEntity();
-			if (!m_Housing.Covered() && user && m_Housing.Radio && vector.DistanceSq(user.GetOrigin(), m_Housing.Radio.GetOrigin()) < 16)
-				m_Sight.RefreshPlate();
-			else
-				m_Housing.CloseShelf();
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -65,9 +54,6 @@ class GRAY_ParkedHandset
 	void Release()
 	{
 		Lift();
-		if (m_Sight)
-			m_Sight.Remove();
-		m_Sight = null;
 		if (m_Housing)
 			m_Housing.Release();
 		m_Housing = null;

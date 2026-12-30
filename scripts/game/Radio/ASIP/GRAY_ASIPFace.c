@@ -61,16 +61,6 @@ class GRAY_ASIPFace
 	protected int m_iLastFunction = -1;
 	protected bool m_bLastLift;
 
-	static GRAY_PanelControl ShelfControls(GRAY_RadioPanel panel)
-	{
-		// Use the existing knob gesture for bidirectional clicks on FREQ.
-		GRAY_PanelControl key = panel.Add(GRAY_EASIPKey.FREQ, GRAY_EPanelPart.KNOB, "-0.01961 -0.00042 0.01329", "-0.00486 0 0", "0 -0.0029 0", 0.19, 0, "i_key_freq");
-		key.Solid = GRAY_ASIPSkins.Key("-0.01961 -0.00042 0.0113");
-		GRAY_PanelControl selector = AddSelector(panel);
-		selector.PushPull = true;
-		return selector;
-	}
-
 	static GRAY_PanelControl AddSelector(GRAY_RadioPanel panel)
 	{
 		GRAY_PanelControl knob = panel.Add(GRAY_EASIPKey.SELECTOR, GRAY_EPanelPart.KNOB, "0.04128 -0.0192 0.02246", "-0.00854 0 0", "0 -0.00854 0", 1, 0, "i_selector");
@@ -247,25 +237,6 @@ class GRAY_ASIPLCD : GRAY_RadioLCD
 			return;
 		float scale = Math.Min(1.29, 82.0 / (label.Length() * 6));
 		TextAt(label, (90 - (label.Length() * 6 - 1) * scale) * 0.5, 10.56, true, scale);
-	}
-
-	void Shelf(int khz)
-	{
-		if (!m_Glass || khz == m_iPrevious)
-			return;
-		m_iPrevious = khz;
-		m_iLamp = 0;
-		if (khz)
-			m_iLamp = 3;
-		if (!Start(khz.ToString(), khz > 0, m_iLamp, 5))
-			return;
-		if (khz)
-		{
-			Indicators(false);
-			Header("FREQ", 45, true);
-			ReadoutLine(GRAY_FrequencyEntry.TunedMHz(khz, true));
-		}
-		EndFrame();
 	}
 
 	void Paint(GRAY_ASIPConsole console)

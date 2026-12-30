@@ -1,11 +1,22 @@
 Vehicle {
  ID "BBCBA43A9778AE21"
  components {
+  SCR_UniversalInventoryStorageComponent "{5916C587FC993363}" {
+   MultiSlots {
+    MultiSlotConfiguration "{A5151523000100CF}" {
+     SlotTemplate InventoryStorageSlot RT1523 {
+      Prefab "{AC701275FF30556B}prefabs/Items/Equipment/Radios/Radio_RT1523.et"
+     }
+     NumSlots 1
+    }
+   }
+  }
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    SpeakerCabin 1
    SpeakerPosition 0.028 1.032 0.245
    Intercom 0
    LS671 1
+   GRAY_ASIPSpeakerOn 1
    SpeakerPTT 1
    LSHandset 1
    RackHandset 1
@@ -13,7 +24,7 @@ Vehicle {
    AdditionalCrewSeats {
     "Passenger_r01"
    }
-   RackRadio "{6B65BB97780AC111}Prefabs/Radio_VoiceUSSet.et"
+   RackRadio "{54E9EF007E06DE8A}prefabs/Radio_VoiceASIP.et"
    RackInstallation 1
    Outlets {
     GRAY_LeadOutlet "{EA2D7D21C39B5F92}" {

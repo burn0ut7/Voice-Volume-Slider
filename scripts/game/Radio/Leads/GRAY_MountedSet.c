@@ -53,7 +53,9 @@ class GRAY_MountedSet
 					m_bCovered = true;
 					continue;
 				}
-				if (child.GetPrefabData() && GRAY_LeadOutlet.Bone(child, "i_audio", pin))
+				// A stowed manpack also has i_audio, but its hidden inventory
+				// transform is not the installed receiver's mounting frame.
+				if (child.GetPrefabData() && !child.FindComponent(InventoryItemComponent) && GRAY_LeadOutlet.Bone(child, "i_audio", pin))
 				{
 					Radio = child;
 					break;
@@ -98,18 +100,14 @@ class GRAY_MountedSet
 					vector origin[4];
 					Math3D.MatrixIdentity4(origin);
 					m_Speaker.SetLocalTransform(origin);
-					SpeakerPanel = GRAY_LS671Panel.Install(m_Speaker, fit);
+					if (fit.RackRadio != GRAY_VehicleStation.ASIP_ENDPOINT)
+						SpeakerPanel = GRAY_LS671Panel.Install(m_Speaker, fit);
 				}
 			}
 		}
-		if (m_bCovered)
-			Cover(true);
+		if (TwinJack && m_bLocal)
+			Cover(m_bCovered);
 		return true;
-	}
-
-	bool Covered()
-	{
-		return m_bCovered;
 	}
 
 	protected void Cover(bool fitted)
@@ -120,13 +118,31 @@ class GRAY_MountedSet
 		if (fitted)
 			Radio.ClearFlags(EntityFlags.VISIBLE, true);
 		else
+		{
+			// The carrier and handset stay behind when the receiver leaves.
 			Radio.SetFlags(EntityFlags.VISIBLE, true);
+			Radio.ClearFlags(EntityFlags.VISIBLE, false);
+		}
 	}
 
 	// Attachment and removal are infrequent. Only visit local installations,
 	// without looking for nearby vehicles every frame.
 	static void ReceiverFitted(IEntity vehicle, bool fitted)
 	{
+		if (vehicle.FindComponent(GRAY_HandsetRack))
+		{
+			// The fitted assembly supplies its own animated adapter.
+			for (IEntity child = vehicle.GetChildren(); child; child = child.GetSibling())
+			{
+				if (!child.GetAnimation() || child.GetAnimation().GetBoneIndex("i_breaker") == -1)
+					continue;
+				if (fitted)
+					child.ClearFlags(EntityFlags.VISIBLE, false);
+				else
+					child.SetFlags(EntityFlags.VISIBLE, false);
+			}
+			return;
+		}
 		foreach (GRAY_MountedSet item : s_Active)
 		{
 			if (item && item.m_Mount == vehicle && item.m_iService == GRAY_ELead.RACK)

@@ -1,6 +1,9 @@
 //! Physical fit is independent of radio ownership, vehicle power and RF kit.
 modded class GRAY_VehicleComms
 {
+	[Attribute("0", UIWidgets.CheckBox, "Switch on the LS-671 when a receiver is installed", category: "ASIP installation")]
+	bool GRAY_ASIPSpeakerOn;
+
 	[Attribute("", UIWidgets.ResourceNamePicker, "Installed ASIP panel prefab. Empty uses the checked HMMWV fit or local inspection only. Does not issue a radio.", "et", category: "ASIP installation")]
 	ResourceName GRAY_ASIPAssembly;
 

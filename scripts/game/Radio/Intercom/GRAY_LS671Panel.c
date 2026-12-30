@@ -130,28 +130,8 @@ class GRAY_LS671Panel : GRAY_FixedPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Reuse the installed geometry and joints during a physical close-up.
-	// The shelf and the normal cabin sight never take input simultaneously.
-	void ShareControls(array<ref GRAY_PanelControl> parts)
-	{
-		parts.Insert(m_Power);
-		parts.Insert(m_Level);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	void Operate(int control, int delta)
 	{
-		if (!m_bPrivate && GRAY_ASIPView.Current())
-		{
-			SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-			if (!pc || !m_Kit)
-				return;
-			int key = GRAY_EASIPKey.LS_VOLUME;
-			if (control == GRAY_ELSControl.POWER)
-				key = GRAY_EASIPKey.LS_POWER;
-			pc.GRAY_StepShelf(m_Jack.Station, key, delta, m_Kit.LSPull() != 0);
-			return;
-		}
 		IEntity body = m_Jack.Wearer;
 		if (!body || body != SCR_PlayerController.GetLocalControlledEntity() || !m_Jack.Available(body))
 			return;

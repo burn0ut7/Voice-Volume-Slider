@@ -1,6 +1,16 @@
 Vehicle : "{F649585ABB3706C4}Prefabs/Vehicles/Wheeled/M151A2/M151A2.et" {
  ID "44EC665ABD2FF04B"
  components {
+  SCR_UniversalInventoryStorageComponent "{5916C5825BF621D1}" {
+   MultiSlots {
+    MultiSlotConfiguration "{A5151523000100CF}" {
+     SlotTemplate InventoryStorageSlot RT1523 {
+      Prefab "{AC701275FF30556B}prefabs/Items/Equipment/Radios/Radio_RT1523.et"
+     }
+     NumSlots 1
+    }
+   }
+  }
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    RackRadio "{54E9EF007E06DE8A}prefabs/Radio_VoiceASIP.et"
   }

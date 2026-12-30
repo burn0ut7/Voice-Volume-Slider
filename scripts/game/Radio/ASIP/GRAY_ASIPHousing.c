@@ -344,6 +344,6 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		GRAY_ASIPFace.Joint(tray, "i_remote", Vector(m_Joints[2], 0, 0));
 		tray.Update();
 		if (m_SpeakerMotion)
-			m_SpeakerMotion.Apply(Accessory());
+			m_SpeakerMotion.Apply(Accessory(), true);
 	}
 }

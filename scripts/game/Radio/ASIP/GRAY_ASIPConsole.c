@@ -217,9 +217,6 @@ class GRAY_ASIPConsole : ScriptComponent
 			m_Dock.ObserveStorage();
 		if (m_Dock || !m_Inventory.GetParentSlot() || (m_Stud && m_Stud.Busy()))
 			return;
-		BaseInventoryStorageComponent box = m_Inventory.GetParentSlot().GetStorage();
-		if (!box || !Vehicle.Cast(box.GetOwner()))
-			return;
 		m_Dock = new GRAY_ASIPDock();
 		if (!m_Dock.FromCargo(this, m_Inventory))
 			m_Dock = null;

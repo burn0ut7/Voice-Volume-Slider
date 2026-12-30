@@ -41,7 +41,7 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 		m_Fuel.Carrier(until);
 	}
 
-	void Mount(GRAY_RackUnit unit, bool pa)
+	void Mount(GRAY_RackUnit unit, bool pa, bool speakerOn = false)
 	{
 		ResetKey();
 		m_iStroke = 0;
@@ -51,6 +51,7 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 		m_iHandsetLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
 		m_bLSOut = true;
 		Install(unit != null, pa, Now());
+		m_bSpeakerOn = unit && speakerOn && GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS);
 		Commit();
 	}
 
@@ -134,13 +135,6 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 		m_fLiftUntil = 0;
 	}
 
-	// TM 11-5820-890-10-8, figure 5-1. The boxed positions have a spring
-	// stop in both directions. Only the operator pulling the cap can cross.
-	protected bool Guarded(int fn)
-	{
-		return fn == GRAY_EASIPFunction.STBY || fn == GRAY_EASIPFunction.Z || fn == GRAY_EASIPFunction.OFF;
-	}
-
 	protected bool Lift(SCR_PlayerController pc, int step, float now)
 	{
 		if (!pc || step < 0 || (m_Puller && pc != m_Puller && now < m_fLiftUntil))
@@ -209,16 +203,9 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 		}
 		if (key == GRAY_EASIPKey.LS_POWER && (!m_Rack || (!m_bSpeakerOn && !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS))))
 			return false;
-		if (key == GRAY_EASIPKey.SELECTOR && pc)
-		{
-			if (m_bLifted && now < m_fLiftUntil)
-			{
-				if (pc != m_Puller)
-					return false;
-			}
-			else if (Guarded(m_iFunction) || Guarded(m_iFunction + step))
-				return false;
-		}
+		// A click or wheel step includes lifting over the spring stop. An explicit drag still owns the cap.
+		if (key == GRAY_EASIPKey.SELECTOR && pc && m_bLifted && now < m_fLiftUntil && pc != m_Puller)
+			return false;
 		bool oldFeed = Feed();
 		Account(now);
 		if (!Press(key, step, now))

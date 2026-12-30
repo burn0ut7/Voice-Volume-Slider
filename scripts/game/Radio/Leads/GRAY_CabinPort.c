@@ -114,6 +114,12 @@ class GRAY_CabinPort
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool SharedRackOnly()
+	{
+		GRAY_VehicleComms kit = GRAY_VehicleComms.Cast(m_Mount.FindComponent(GRAY_VehicleComms));
+		return kit && kit.RackRadio == GRAY_VehicleStation.ASIP_ENDPOINT && !kit.GRAY_ASIPRemoteJacks;
+	}
+
 	protected bool FitCrew()
 	{
 		m_iStation = GRAY_CrewBox.Model(m_Body);
@@ -123,6 +129,11 @@ class GRAY_CabinPort
 		else if (kit && kit.HasPhoneBox())
 			m_bPhoneElsewhere = true;
 		m_iModel = GRAY_CrewMount.Supported(m_iStation);
+		if (!Definition && !m_iModel && SharedRackOnly())
+		{
+			m_bNoOutlet = true;
+			return true;
+		}
 		if (m_iModel == GRAY_ECrewModel.FFCS)
 			m_Shelf = GRAY_VehicleComms.Cast(m_Mount.FindComponent(GRAY_VehicleComms));
 		if (!Location())
@@ -175,12 +186,12 @@ class GRAY_CabinPort
 				GRAY_HandsetRack.UpperJack(m_Case.Radio, m_aFace);
 			// An intercom already provides the local sockets. Keep the
 			// rack lead on the radio unless a separate outlet was authored.
-			if (intercom || (!TurretCompartmentSlot.Cast(m_Seat) && vector.DistanceSq(m_Case.Radio.GetOrigin(), m_Seat.GetPosition()) < 1.0))
+			if (intercom || SharedRackOnly() || (!TurretCompartmentSlot.Cast(m_Seat) && vector.DistanceSq(m_Case.Radio.GetOrigin(), m_Seat.GetPosition()) < 1.0))
 				return true;
 			m_bRemote = true;
 		}
 
-		if (intercom && !Definition)
+		if ((intercom || SharedRackOnly()) && !Definition)
 		{
 			// Remember a logical rack with no physical sockets so the
 			// observer does not search the vehicle again every update.

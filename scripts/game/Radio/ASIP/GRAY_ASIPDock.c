@@ -53,7 +53,7 @@ class GRAY_ASIPDock : ScriptedInventoryOperationCallback
 	{
 		if (!m_bInstalled || m_bMoving || !m_Case || !Seat(pc, m_Station) || !Seated())
 			return false;
-		GRAY_RackUnit unit = m_Station.Unit(1);
+		GRAY_RackUnit unit = m_Station.Unit(m_Station.ASIPSlot());
 		if (!unit || unit.ASIPMachine() != m_Case.Machine() || unit.RackPTT.Keyed(GRAY_ASIPMachine.Now()))
 			return false;
 
@@ -86,7 +86,7 @@ class GRAY_ASIPDock : ScriptedInventoryOperationCallback
 		if (!part || part.GetOwner() != radio.GetOwner() || !part.GetParentSlot())
 			return false;
 		BaseInventoryStorageComponent box = part.GetParentSlot().GetStorage();
-		if (!box || !Vehicle.Cast(box.GetOwner()))
+		if (!box || !box.GetOwner())
 			return false;
 
 		GRAY_VehicleStation station = GRAY_VehicleStation.Resolve(box.GetOwner());
@@ -166,7 +166,7 @@ class GRAY_ASIPDock : ScriptedInventoryOperationCallback
 
 modded class GRAY_VehicleComms
 {
-	[Attribute("0", UIWidgets.CheckBox, "Accept a removable RT-1523 in direct vehicle cargo. Uses the free second position. Verified HMMWV installations accept it by default.", category: "Vehicle")]
+	[Attribute("0", UIWidgets.CheckBox, "Accept a removable RT-1523 in direct vehicle cargo. Uses the free second position.", category: "Vehicle")]
 	bool GRAY_ASIPCargoMount;
 }
 
@@ -175,26 +175,27 @@ modded class GRAY_VehicleStation
 	static const ResourceName ASIP_ENDPOINT = "{54E9EF007E06DE8A}prefabs/Radio_VoiceASIP.et";
 	protected GRAY_ASIPDock m_ASIPDock;
 
-	//------------------------------------------------------------------------------------------------
-	//! Nested bags stay cargo. Never replace a mission-issued set or occupy a second
-	//! nominal position on top of an existing ASIP at the same physical anchor.
+	// The endpoint is only a crew connection to the inventory receiver.
+	// A vehicle with a different primary can opt into a second position.
+	int ASIPSlot()
+	{
+		if (RackRadio == ASIP_ENDPOINT)
+			return 0;
+		return 1;
+	}
+
 	BaseInventoryStorageComponent ASIPStorage()
 	{
-		if (!m_Owner || Wrecked() || !AllowsRack() || RackRadio == ASIP_ENDPOINT)
+		if (!m_Owner || Wrecked() || !AllowsRack())
 			return null;
-		if (!GRAY_ASIPPosition.Humr(m_Owner))
-		{
-			GRAY_VehicleComms config = GRAY_VehicleComms.Cast(m_Owner.FindComponent(GRAY_VehicleComms));
-			if (!config || !config.GRAY_ASIPCargoMount)
-				return null;
-		}
+		if (ASIPSlot() && (!Cabin || !Cabin.GRAY_ASIPCargoMount || !SecondRackRadio.IsEmpty()))
+			return null;
 		return BaseInventoryStorageComponent.Cast(m_Owner.FindComponent(BaseInventoryStorageComponent));
 	}
 
-	//------------------------------------------------------------------------------------------------
 	bool ASIPReserve(GRAY_ASIPDock dock)
 	{
-		if (!Replication.IsServer() || !dock || m_ASIPDock || !SecondRackRadio.IsEmpty() || m_Secondary || !AllowsRack())
+		if (!Replication.IsServer() || !dock || m_ASIPDock || !ASIPStorage() || (ASIPSlot() && m_Secondary))
 			return false;
 		m_ASIPDock = dock;
 		return true;
@@ -202,10 +203,12 @@ modded class GRAY_VehicleStation
 
 	bool ASIPAttach(GRAY_ASIPDock dock, GRAY_ASIPMachine rt)
 	{
-		if (!rt || !dock || m_ASIPDock != dock || !SecondRackRadio.IsEmpty() || m_Secondary)
+		if (!rt || !rt.Portable() || !rt.Portable().Dial() || !dock || m_ASIPDock != dock || !ASIPStorage())
 			return false;
-		SecondRackRadio = ASIP_ENDPOINT;
-		Unit(1).AttachManpack(rt);
+		int slot = ASIPSlot();
+		if (slot)
+			SecondRackRadio = ASIP_ENDPOINT;
+		Unit(slot).AttachManpack(rt);
 		return true;
 	}
 
@@ -215,12 +218,20 @@ modded class GRAY_VehicleStation
 			return;
 
 		m_ASIPDock = null;
+		if (!ASIPSlot())
+		{
+			if (m_Primary && m_Primary.HasManpack())
+			{
+				m_Primary.Unplug();
+				m_Primary = null;
+			}
+			return;
+		}
 		if (m_Secondary && m_Secondary.HasManpack())
 		{
 			m_Secondary.Unplug();
 			m_Secondary = null;
-			if (SecondRackRadio == ASIP_ENDPOINT)
-				SecondRackRadio = "";
+			SecondRackRadio = "";
 		}
 	}
 }

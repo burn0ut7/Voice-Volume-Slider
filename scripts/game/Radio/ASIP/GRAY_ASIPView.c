@@ -54,9 +54,8 @@ class GRAY_ASIPView : GenericEntity
 	protected static const int CREW_PAGE = 1;
 	protected static const int MASTER_PAGE = 2;
 	protected static const int SPEAKER_PAGE = 3;
-	protected static const int SECOND_DIAL = 4;
-	protected static const int SECOND_RACK = 5;
-	protected static const int PAGE_COUNT = 6;
+	protected static const int SECOND_RACK = 4;
+	protected static const int PAGE_COUNT = 5;
 	protected int m_iPage;
 	protected int m_iScroll;
 
@@ -76,12 +75,12 @@ class GRAY_ASIPView : GenericEntity
 	{
 		if (!car || !actor)
 			return false;
-		if (page == RADIO_PAGE || page == SECOND_DIAL || page == SECOND_RACK)
-			return GRAY_ShelfPanel.SeatRadio(car, actor, page == SECOND_RACK, page == SECOND_DIAL) != null;
+		if (page == RADIO_PAGE || page == SECOND_RACK)
+			return GRAY_ASIPHousing.CrewRadio(actor, page == SECOND_RACK) != null;
 		if (CompartmentAccessComponent.GetVehicleIn(actor) != car)
 			return false;
 		if (page == SPEAKER_PAGE)
-			return GRAY_LS671.Installation(actor) != null;
+			return !GRAY_ASIPHousing.CrewRadio(actor, 0) && GRAY_LS671.Installation(actor) != null;
 		return GRAY_FixedPanel.CrewEndpoint(actor, page == MASTER_PAGE) != null;
 	}
 
@@ -92,17 +91,18 @@ class GRAY_ASIPView : GenericEntity
 		if (!actor || !car || CompartmentAccessComponent.GetVehicleIn(actor) != car || s_Active || GetGame().GetMenuManager().GetTopMenu())
 			return false;
 		if (page == RADIO_PAGE && !Available(car, actor, page))
+		{
 			page = CREW_PAGE;
+			if (!Available(car, actor, page))
+				page = SECOND_RACK;
+		}
 		if (page == RADIO_PAGE || page == SECOND_RACK)
 		{
 			GRAY_ASIPConsole receiver = GRAY_ASIPHousing.CrewRadio(actor, page == SECOND_RACK);
-			if (receiver)
-			{
-				if (!Inspect(receiver, true))
-					return false;
-				s_Active.m_iPage = page;
-				return true;
-			}
+			if (!receiver || !Inspect(receiver, true))
+				return false;
+			s_Active.m_iPage = page;
+			return true;
 		}
 		if (!Available(car, actor, page))
 			return false;
@@ -127,7 +127,7 @@ class GRAY_ASIPView : GenericEntity
 		if (!m_Frame)
 			m_Frame = actor;
 		m_iPage = page;
-		ResourceName mesh = RADIO;
+		ResourceName mesh;
 		int box = GRAY_CrewBox.Model(actor);
 		if (page == CREW_PAGE)
 			mesh = GRAY_CrewMount.Mesh(box);
@@ -138,16 +138,7 @@ class GRAY_ASIPView : GenericEntity
 		m_Model = Part(mesh);
 		if (!m_Model)
 			return false;
-		if (mesh == RADIO)
-		{
-			int slot = page == SECOND_RACK;
-			int dial = page == SECOND_DIAL;
-			BaseRadioComponent radio = GRAY_ShelfPanel.SeatRadio(car, actor, slot, dial);
-			if (!radio)
-				return false;
-			m_Fixed = GRAY_ShelfPanel.Create(car, m_Model, radio, slot, dial);
-		}
-		else if (page == SPEAKER_PAGE)
+		if (page == SPEAKER_PAGE)
 			m_Fixed = GRAY_LS671Panel.CopySpeaker(m_Model, actor, GRAY_VehicleStation.Resolve(car));
 		else
 			m_Fixed = GRAY_FixedPanel.CopyControls(m_Model, car, actor, page == MASTER_PAGE);
@@ -156,9 +147,7 @@ class GRAY_ASIPView : GenericEntity
 		m_Fixed.EnablePrivatePointer();
 		m_Pose = new GRAY_PrivatePanelPose();
 		float extent = 0.121;
-		if (mesh == RADIO)
-			extent = 0.076;
-		else if (page == MASTER_PAGE)
+		if (page == MASTER_PAGE)
 			extent = 0.173;
 		if (!m_Pose.Open(m_Model, m_Frame, m_Fixed.Centre(), extent) || !ValidOperator())
 			return false;
