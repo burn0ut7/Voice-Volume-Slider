@@ -243,7 +243,7 @@ Visible incoming rows are rechecked every 75 ms during speech and fade-out. The 
 
 ## Direct speech
 
-On the [direct voice prototype](DIRECT-VOICE.md) these profiles set the maximum reach. Start at Normal beside a Humvee window. Yell should carry as a murmur at 15–20 m through ordinary glass or around 10 m through a closed BTR or LAV. These are listening targets. Shot-out glass and an open gun ring help. Speak directly through an open door for clear speech. Headsets and radio use independent routes. In houses, Reforger’s room filter softens speech without an extra Slider gate.
+On the [direct voice prototype](DIRECT-VOICE.md) these profiles set the maximum reach. Start at Normal beside a Humvee window. Yell should carry as a murmur at 15–20 m through ordinary glass or around 10 m through a closed BTR or LAV. These are listening targets. Shot-out glass and an open gun ring help. Walk toward an open door. Speech stays strongly muffled behind the opposite glass, brightens near the frame and clears in the opening. A second closed cabin can still muffle the other end. Headsets and radio use independent routes. In houses, Reforger’s room filter softens speech without an extra Slider gate.
 
 | Mode | Cutoff | Full level through | Close mixer power |
 | --- | ---: | ---: | ---: |

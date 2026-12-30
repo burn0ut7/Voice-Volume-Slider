@@ -361,6 +361,12 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool SolidPanel()
+	{
+		return !m_bRoofPort && m_iPanel != SOFT;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected float Across(vector other, float metres, float radius, float now, inout bool muffled, inout bool throughPanel)
 	{
 		Survey(now);
@@ -392,7 +398,7 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 			}
 			if (!atDoor)
 				muffled = true;
-			if (!viaDoor && !m_bRoofPort && m_iPanel != SOFT)
+			if (!viaDoor && SolidPanel())
 				throughPanel = true;
 
 			return gain;
@@ -430,12 +436,15 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 			}
 		}
 
-		// Let the first gap help even beside a window post. Keep a nearby
-		// opening at least as useful as the remaining panels.
+		// Keep the thick sound on the far side while the panel carries
+		// more than the gap. Brighten at the jamb before the path clears.
 		muffled = true;
 		float reach = Math.Max(4, radius * (0.18 + 0.32 * width) * bend);
 		float corner = Through((0.14 + 0.31 * Math.Sqrt(width)) * bend, metres, reach);
-		return Math.Max(corner, Indirect(metres, radius));
+		float panel = Indirect(metres, radius);
+		if (panel >= corner && SolidPanel())
+			throughPanel = true;
+		return Math.Max(corner, panel);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -510,12 +519,18 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 			return gain * m_fMotor;
 		}
 
-		// Reuse the listener survey for every source in this mixer pass.
+		// Two nearby cabins can compound into silence. Keep the stronger
+		// obstruction in full and halve the other loss in decibels.
+		float incoming = 1;
 		if (target)
-			gain *= listener.m_fMotor * listener.Across(m_vHead, metres, radius, now, muffled, throughPanel);
-		if (gain > 0 && source)
-			gain *= m_fMotor * Across(listener.m_vHead, metres, radius, now, muffled, throughPanel);
+			incoming = listener.m_fMotor * listener.Across(m_vHead, metres, radius, now, muffled, throughPanel);
+		if (!source || incoming <= 0)
+			return gain * incoming;
 
-		return gain;
+		float outgoing = m_fMotor * Across(listener.m_vHead, metres, radius, now, muffled, throughPanel);
+		if (!target)
+			return gain * outgoing;
+
+		return gain * Math.Min(incoming, outgoing) * Math.Sqrt(Math.Max(incoming, outgoing));
 	}
 }
