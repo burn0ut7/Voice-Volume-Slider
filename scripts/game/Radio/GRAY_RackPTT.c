@@ -1,6 +1,6 @@
 // One physical transmitter per rack. Only its authorized endpoints join the
 // station list. Reuse the validated hardware report, release and station
-// check. Only the selected terminal presents a shared handset.
+// check. Extra handsets require an explicit opt-out from exclusive use.
 class GRAY_RackPTT
 {
 	protected ref array<SCR_PlayerController> m_Users = {};
@@ -72,11 +72,33 @@ class GRAY_RackPTT
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The optional multi-operator mode applies only to handset users
+	// on the primary set. Headsets and other sets retain arbitration.
+	protected bool SharedPhone(SCR_PlayerController pc)
+	{
+		return !m_iSlot && pc && pc.GRAY_SharedRackPhone();
+	}
+
+	bool AllowsKey(SCR_PlayerController pc, float now)
+	{
+		if (!Keyed(now) || pc.GRAY_RackUntil(this, m_iSlot) > now)
+			return true;
+		if (!SharedPhone(pc))
+			return false;
+		foreach (SCR_PlayerController other : m_Users)
+		{
+			if (other && other.GRAY_RackUntil(this, m_iSlot) > now && !SharedPhone(other))
+				return false;
+		}
+		return true;
+	}
+
 	void Refresh(float now)
 	{
 		m_NextExpiry = 0;
 		SCR_PlayerController first;
 		bool multiple;
+		bool shared = true;
 		for (int i = m_Users.Count() - 1; i >= 0; i--)
 		{
 			SCR_PlayerController crew = m_Users[i];
@@ -88,6 +110,8 @@ class GRAY_RackPTT
 			float until = crew.GRAY_RackUntil(this, m_iSlot);
 			if (until <= now)
 				continue;
+			if (!SharedPhone(crew))
+				shared = false;
 			if (first)
 				multiple = true;
 			first = crew;
@@ -136,7 +160,7 @@ class GRAY_RackPTT
 		// Local key-up is immediate. Do not reflect our own delayed key back.
 		foreach (SCR_PlayerController other : m_Users)
 		{
-			other.GRAY_RackBusy(multiple || (first && other != first), m_iSlot);
+			other.GRAY_RackBusy((multiple || (first && other != first)) && !(shared && SharedPhone(other)), m_iSlot);
 			BaseRadioComponent device = other.GRAY_RackAt(m_iSlot);
 			if (!device)
 				continue;
@@ -144,7 +168,7 @@ class GRAY_RackPTT
 			if (!endpoint)
 				continue;
 			int pose = GRAY_EHandsetPose.HIDDEN;
-			if (other == phone && !m_iSlot)
+			if (other.GRAY_HasRackHandset() && !m_iSlot)
 			{
 				pose = GRAY_EHandsetPose.HELD;
 				if (other.GRAY_PhoneAtStation())
@@ -178,7 +202,7 @@ class GRAY_RackPTT
 		GRAY_RackUnit unit = terminal.RackUnit();
 		if (!terminal.m_bRack || terminal.Crew() != pc || !unit || !unit.RackPTT || !terminal.Routes(dial, true) || !terminal.Controls(unit))
 			return false;
-		return !unit.RackPTT.Keyed(now) || pc.GRAY_RackUntil(unit.RackPTT, terminal.Slot()) > now;
+		return unit.RackPTT.AllowsKey(pc, now);
 	}
 
 	// The report and release hooks precede the vehicle controller extension.

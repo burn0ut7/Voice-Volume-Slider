@@ -1,9 +1,12 @@
-//! One physical telephone per service and vehicle. The two jack circuits
+//! A single borrower per service by default. The two jack circuits
 //! remain available while another operator has lifted the receiver.
 modded class GRAY_VehicleComms
 {
+	[Attribute("1", UIWidgets.CheckBox, "Limit the rack handset to one operator")]
+	bool ExclusiveRackHandset;
+
 	[RplProp(onRplName: "RackPhoneChanged")]
-	protected RplId m_RackBorrower = RplId.Invalid();
+	protected ref array<RplId> m_RackBorrowers = {};
 	[RplProp()]
 	protected RplId m_CrewBorrower = RplId.Invalid();
 
@@ -46,7 +49,7 @@ modded class GRAY_VehicleComms
 		else if (!m_Parked)
 		{
 			m_Parked = new GRAY_ParkedHandset();
-			if (!m_Parked.Fit(mount, m_RackBorrower.IsValid()))
+			if (!m_Parked.Fit(mount, !m_RackBorrowers.IsEmpty()))
 				DropCradle();
 		}
 		else
@@ -58,7 +61,7 @@ modded class GRAY_VehicleComms
 	protected void RestRackPhone()
 	{
 		IEntity mount = GetOwner();
-		if (!m_Parked || m_RackBorrower.IsValid() || !mount || mount.IsDeleted())
+		if (!m_Parked || !m_RackBorrowers.IsEmpty() || !mount || mount.IsDeleted())
 			return;
 		// A streamed-out housing must be eligible for the next distance check.
 		if (!m_Parked.Fit(mount, false))
@@ -71,7 +74,7 @@ modded class GRAY_VehicleComms
 		if (!m_Parked)
 			return;
 		GetGame().GetCallqueue().Remove(RestRackPhone);
-		if (m_RackBorrower.IsValid())
+		if (!m_RackBorrowers.IsEmpty())
 			m_Parked.Lift();
 		else
 			GetGame().GetCallqueue().CallLater(RestRackPhone, 460);
@@ -93,7 +96,7 @@ modded class GRAY_VehicleComms
 		if (!id.IsValid())
 			return false;
 		if (rack)
-			return m_RackBorrower == id;
+			return m_RackBorrowers.Contains(id);
 		return m_CrewBorrower == id;
 	}
 
@@ -102,7 +105,11 @@ modded class GRAY_VehicleComms
 	{
 		RplId id = m_CrewBorrower;
 		if (rack)
-			id = m_RackBorrower;
+		{
+			if (!ExclusiveRackHandset || m_RackBorrowers.IsEmpty())
+				return false;
+			id = m_RackBorrowers[0];
+		}
 		if (!id.IsValid())
 			return false;
 		if (!Replication.IsServer())
@@ -125,7 +132,11 @@ modded class GRAY_VehicleComms
 			return false;
 		if (rack)
 		{
-			m_RackBorrower = id;
+			if (m_RackBorrowers.Contains(id))
+				return false;
+			if (ExclusiveRackHandset)
+				m_RackBorrowers.Clear();
+			m_RackBorrowers.Insert(id);
 			RackPhoneChanged();
 		}
 		else
@@ -139,9 +150,9 @@ modded class GRAY_VehicleComms
 	{
 		if (!Replication.IsServer() || !wearer.IsValid())
 			return;
-		if (rack && m_RackBorrower == wearer)
+		if (rack && m_RackBorrowers.Contains(wearer))
 		{
-			m_RackBorrower = RplId.Invalid();
+			m_RackBorrowers.RemoveItem(wearer);
 			RackPhoneChanged();
 		}
 		else if (!rack && m_CrewBorrower == wearer)
@@ -181,6 +192,11 @@ modded class SCR_PlayerController
 		return m_iGRAYHand == GRAY_ECabinPhone.RACK || GRAY_PhoneAtStation();
 	}
 
+	bool GRAY_SharedRackPhone()
+	{
+		return GRAY_HasRackHandset() && m_GRAYStation && m_GRAYStation.Cabin && !m_GRAYStation.Cabin.ExclusiveRackHandset;
+	}
+
 	bool GRAY_PhoneAtStation()
 	{
 		return m_iGRAYHand == GRAY_ECabinPhone.STATION;
@@ -204,6 +220,7 @@ modded class SCR_PlayerController
 			if (hardware)
 				hardware.HangUp(m_GRAYPhoneWearer, GRAY_HasRackHandset());
 		}
+		SCR_PlayerController.Cast(this).GRAY_ClearSpeakerPTT();
 		m_GRAYPhoneWearer = RplId.Invalid();
 		m_fGRAYHandsetContact = 0;
 		m_fGRAYHandFreeBy = 0;
@@ -417,7 +434,7 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 				return false;
 			return super.CanBeShownScript(user);
 		}
-		if (!m_bSeatJack && GetContextIndex("ASIPPanel") < 0 && user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(m_Station.GetOwner()))
+		if (!m_bSeatJack && user == SCR_PlayerController.GetLocalControlledEntity() && GRAY_FixedPanel.AtSocket(m_Station.GetOwner()))
 			return false;
 		bool cargo;
 		if (GRAY_VehicleStation.Find(user, cargo) != m_Station)

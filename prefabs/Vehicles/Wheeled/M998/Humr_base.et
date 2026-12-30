@@ -6,6 +6,7 @@ Vehicle {
    SpeakerPosition 0.028 1.032 0.245
    Intercom 0
    LS671 1
+   SpeakerPTT 1
    LSHandset 1
    RackHandset 1
    CommanderSeat "Passenger_r01"
@@ -63,7 +64,7 @@ Vehicle {
      Position PointInfo "{A515122750000033}" {
       Offset 0.06 1.262 0.245
      }
-     Radius 0.215
+     Radius 0.17
      Omnidirectional 1
     }
     UserActionContext "{90549AE5C0000101}" {
@@ -130,7 +131,7 @@ Vehicle {
     GRAY_CabinHandsetAction "{90549AE5C0000104}" {
      "Sort Priority" 24
      ParentContextList {
-      "gray_rack_phone" "ASIPPanel"
+      "gray_rack_phone"
      }
      m_bThroughBay 1
      m_bRack 1
@@ -142,7 +143,7 @@ Vehicle {
     GRAY_CabinHandsetAction "{6C68C9E248D15FC3}" {
      "Sort Priority" 23
      ParentContextList {
-      "gray_rack_phone" "ASIPPanel"
+      "gray_rack_phone"
      }
      m_bRack 1
      m_bCabin 1

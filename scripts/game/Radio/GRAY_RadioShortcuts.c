@@ -244,7 +244,7 @@ modded class SCR_VONController
 	//------------------------------------------------------------------------------------------------
 	protected void GRAY_BeginHold(SCR_VONEntryRadio entry, string actionName)
 	{
-		if (m_bIsActive || m_GRAYShortcut || !m_InputManager || m_InputManager.GetActionTriggered(ACTION_CHANNEL)
+		if (m_bIsActive || m_GRAYShortcut || !m_InputManager || (actionName != ACTION_CHANNEL && m_InputManager.GetActionTriggered(ACTION_CHANNEL))
 			|| GRAY_RadioWheelOpen())
 			return;
 		if (!GRAY_ShortcutReady(entry))

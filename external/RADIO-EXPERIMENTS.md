@@ -538,6 +538,16 @@ The host and Peer Tool joined 2/2. The [recorder](RADIO-PROPAGATION.md#live-serv
 
 **Spectator receiver variant.** A mode can use its own listener prefab to delay new radio streams. A finite-source comparison of a 210 ms prebuffer measured 203–213 ms added startup time without a level change. The normal radio event also has a proximity send. A near speaker at full direct gain leaked through a muted receiver at about −49 dBFS. Omitting this send on the spectator receiver alone reduced both channels to about −97 dBFS. Independent direct speech was preserved. The ordinary character still requires the parallel send. Only the integrating spectator prefab changes the sound event. The spectator mixer keeps dial and caller gain for 500 ms to cover the queued samples, while players in the field retain 250 ms.
 
+### Humvee speaker and channel PTT
+
+30 December 2026 · [Crew guide](VEHICLE-INTERCOM.md#humvee-speaker-and-push-to-talk) · [PTT implementation](../scripts/game/Radio/Intercom/GRAY_SpeakerPTT.c)
+
+An isolated SliderLocal Play test used the M1025, native compartments and simulated channel-key edges. The driver and rear passenger had no intercom or automatic headset patch. Direct speech activated without a keyed dial. With the personal radio off, the driver received a hidden 48 MHz listener at vehicle coordinates (0.028, 1.032, 0.245) at level 10. The listener followed tuning to 48.2 MHz and returned after channel release.
+
+A sustained press borrowed one handset and keyed the primary dial. Release returned it both in a seat and through an open bay. Manual pickup survived key-up. A short press with no held input cleared the pending request. A loan without renewals expired after three seconds. A second character was denied by default and admitted with exclusivity off. Its release left the first loan intact. The armed M1025, covered M998 and M997 spawned with intercom off, speaker at 10 and exclusivity enabled. This supersedes the Humvee assignments below.
+
+Open checks include live speech, spatial listening with a second client, simultaneous transmitters and network cost. The second character tested ownership only.
+
 ### Vehicle crew stations and door pickup
 
 29 December 2026 · [Crew guide and references](VEHICLE-INTERCOM.md) · [Crew controller](../scripts/game/Radio/Intercom/GRAY_CrewController.c) · [Private returns](../scripts/game/Radio/Intercom/GRAY_CrewReturn.c) · [Previous speech playback](#intercom-voice-delivery)

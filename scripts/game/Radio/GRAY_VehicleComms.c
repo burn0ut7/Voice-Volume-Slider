@@ -1226,7 +1226,7 @@ modded class SCR_PlayerController
 		{
 			GRAY_LeaveStation(body);
 			m_GRAYSeat = access.GetCompartment();
-			m_bGRAYAutoConnect = !cargo;
+			m_bGRAYAutoConnect = !cargo && (!station.Cabin || !station.Cabin.SpeakerPTT);
 		}
 		m_GRAYStation = station;
 		GetGame().GetCallqueue().Remove(GRAY_CheckStation);
@@ -1543,6 +1543,9 @@ modded class SCR_PlayerController
 			return;
 		}
 		SCR_PlayerController wearer = SCR_PlayerController.Cast(this);
+		wearer.GRAY_CheckSpeakerPTT();
+		if (!m_GRAYStation)
+			return;
 		if (m_iGRAYHand && (character.GetCharacterController().GetLifeState() != ECharacterLifeState.ALIVE || !wearer.GRAY_PhoneHandFree(character)))
 		{
 			if (m_GRAYOutside)

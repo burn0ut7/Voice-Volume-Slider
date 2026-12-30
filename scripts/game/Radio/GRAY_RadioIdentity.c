@@ -342,7 +342,11 @@ modded class SCR_VoNComponent
 
 	void GRAY_ReportRadioUse(BaseTransceiver transmitter)
 	{
-		if (!transmitter || !transmitter.GetRadio() || GRAY_IsSpectator())
+		// Capture can drain after key-up revoked a temporary exterior radio.
+		if (!transmitter || !transmitter.GetRadio() || !transmitter.GetRadio().IsPowered() || GRAY_IsSpectator())
+			return;
+		IEntity device = transmitter.GetRadio().GetOwner();
+		if (!device || device.IsDeleted())
 			return;
 		float now = GetGame().GetWorld().GetWorldTime();
 		m_fGRAYKeyed = now;

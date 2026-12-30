@@ -97,6 +97,8 @@ Start with [vehicle crew communications](VEHICLE-INTERCOM.md) for the seat map, 
 | CableLength | 3 m | Total flexible length from the installed plug. The Humvee uses 3.65 m. [Cable checks](RADIO-CORDS.md#length-and-release) run at the existing 250 ms seat interval. |
 | Outlets | Empty | Optional [headset and rack sockets](RADIO-CORDS.md#placing-equipment) by service and exact compartment name. One entry with an empty name can serve several seats. |
 | CrewBox / MasterControl / CommanderSeat | Generic / off / Commander | Fit a crew station, optional AM-1780 and the correct commander. See [vehicle authoring](VEHICLE-INTERCOM.md#authoring-a-vehicle). |
+| SpeakerPTT / SpeakerReach | Off / 2.25 m | Start the public LS-671 at 10/20. Use channel PTT to borrow the rack handset within reach instead of plugging in on entry. |
+| ExclusiveRackHandset | On | One handset borrower. Turn off on the vehicle component to allow concurrent handset users on the primary set. |
 | RackHandset / LS671 / LSHandset | Off | Opt in to the physical handset, LS-671 control panel and the handset amplifier at its J2 connector. |
 | CrewControlSeats / RackHandsetSeats | Empty | Optional lists of compartment names with a full crew box or physical access to the rack phone. Other seats retain their configured listening and transmit services. |
 | OpenHandsetBays | Off | Permit a placeholder door only when it represents an open side on this model. |
@@ -108,8 +110,8 @@ All stock racks follow the server's delivery ceiling. The [installation](RADIO-H
 | Vehicle | Sets and dials | Rack | Intercom | Extra crew beyond drivers, pilots and turrets | Exterior |
 | --- | --- | --- | --- | --- | --- |
 | M998 utility variants, unarmed M1025 | 1 US | Switchable low, 5 W | None | Front right | Reach through an open doorway |
-| M997 maxi ambulance | 1 US | Switchable low, 5 W | C-2298 in cab and medical compartment | Front right and medic | Front doors only |
-| Armed M1025 | 2 US dials | Switchable low, 5 W | VIC-3 retrofit | Front right | Same shared handset |
+| M997 maxi ambulance | 1 US | Switchable low, 5 W | None | Front right and medic | Front doors only |
+| Armed M1025 | 2 US dials | Switchable low, 5 W | None | Front right | Same shared handset |
 | M151A2 | 1 US | Switchable low, 5 W | None | Front right | None |
 | Military UAZ-469 | 1 eastern | Mobile, 5 W | None | Front right | None |
 | LAV-25 | 2 US dials | Switchable high, 35 W | C-2298 and AM-1780 | Commander | None |
@@ -189,7 +191,7 @@ At 100%, a nearby speaker directly ahead plays at half the amplitude of a 100% h
 
 One dial per physical set can play aloud. Switching dials replaces the old choice. Retuning follows the selected dial. The rack speaker stays on when its operator exits or mutes a headset. It goes silent when that set transmits in half-duplex mode. Power loss or a change of network closes the speaker. A portable or individual intercom speaker also closes on server-detected dial mute, loss of access, disconnect or loss of character control. Dropping an enabled portable leaves it playing. Putting it into vehicle or crate cargo switches it off. When another live player picks up the powered portable, the same dial, tuning and public volume follow the item. Intercom stays with its authorized operator. Spectator channels and spectator listeners are excluded.
 
-For a fitted LS-671 the front seats share the primary receiver’s loudspeaker and push-pull volume control. Speaker volume starts at zero. The public and handset amplifiers have independent settings. [Cabin transmission](VEHICLE-INTERCOM.md#who-hears-the-loudspeaker) changes the distance cutoff and gain used by both the server and local mixer. Both the source and listener compartments count. A closed armored hull can stop sound in either direction. A carried speaker follows its operator's seat. The listener's private return bypasses the public sound path.
+For a fitted LS-671 the front seats share the primary receiver’s loudspeaker and push-pull volume control. Speaker volume starts at 10/20 on the Humvee family and other SpeakerPTT installations. Other fits start at zero. The public and handset amplifiers have independent settings. [Cabin transmission](VEHICLE-INTERCOM.md#who-hears-the-loudspeaker) changes the distance cutoff and gain used by both the server and local mixer. Both the source and listener compartments count. A closed armored hull can stop sound in either direction. A carried speaker follows its operator's seat. The listener's private return bypasses the public sound path.
 
 The operator of a carried set and anyone already tuned to that key and frequency normally keep their own mix, including a muted dial. Dropping a radio makes its former operator eligible to listen beside it. Other listeners get the nearest eligible speaker. Reception starts just inside the fade, at 97% of the listed radius, and stops at the full radius. This avoids repeated connections when someone stands near the edge. A small preference for the current speaker reduces switching. Between vehicles, an idle nearer set can win. At the same vehicle, an in-use panel takes priority over an idle panel. A validated start of transmission on the matching channel and key supplies the hint. A press on either dial of the panel's own set cannot supply it. When both nets are active the listener keeps the current choice. Only one speaker can feed a nearby listener at once. The listener's Radio Volume, player controls, native blocks and applicable language effects still apply. The speaker does not add an incoming name or frequency row.
 
