@@ -22,7 +22,14 @@ class GRAY_ASIPGlass
 
 	static bool Nearby(IEntity viewer, IEntity owner)
 	{
-		return owner && !owner.IsDeleted() && viewer && vector.DistanceSq(viewer.GetOrigin(), owner.GetOrigin()) <= RANGE * RANGE && GRAY_PanelLink.Nearby(viewer, owner);
+		if (!owner || owner.IsDeleted() || !viewer || !GRAY_PanelLink.Nearby(viewer, owner))
+			return false;
+		if (vector.DistanceSq(viewer.GetOrigin(), owner.GetOrigin()) <= RANGE * RANGE)
+			return true;
+		// A standing operator's feet can be outside the display radius
+		// while the character's eyes are still in reach of the switches.
+		GRAY_ASIPHousing rack = GRAY_ASIPHousing.Cast(owner.FindComponent(GRAY_ASIPHousing));
+		return rack && rack.WithinReach(SCR_ChimeraCharacter.Cast(viewer), false);
 	}
 
 	protected bool Exposed(IEntity owner)

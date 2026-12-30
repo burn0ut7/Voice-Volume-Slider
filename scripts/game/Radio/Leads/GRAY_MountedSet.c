@@ -6,6 +6,7 @@ class GRAY_MountedSet
 	protected IEntity m_Mount;
 	protected GRAY_LeadOutlet m_Definition;
 	protected bool m_bLocal;
+	protected bool m_bCovered;
 	protected bool m_bPlaced;
 	protected int m_iUsers;
 	protected int m_iService;
@@ -41,11 +42,17 @@ class GRAY_MountedSet
 		m_Definition = definition;
 		m_iService = service;
 		vector pin[4];
-		// Never cover native installed equipment with a second case.
+		// Keep local lead anchors independent of a removable receiver.
+		// The fitted assembly owns the face while it occupies this shelf.
 		if (service == GRAY_ELead.RACK)
 		{
 			for (IEntity child = mount.GetChildren(); child; child = child.GetSibling())
 			{
+				if (child.FindComponent(GRAY_ASIPHousing))
+				{
+					m_bCovered = true;
+					continue;
+				}
 				if (child.GetPrefabData() && GRAY_LeadOutlet.Bone(child, "i_audio", pin))
 				{
 					Radio = child;
@@ -95,7 +102,36 @@ class GRAY_MountedSet
 				}
 			}
 		}
+		if (m_bCovered)
+			Cover(true);
 		return true;
+	}
+
+	bool Covered()
+	{
+		return m_bCovered;
+	}
+
+	protected void Cover(bool fitted)
+	{
+		if (!m_bLocal || !TwinJack || !Radio || Radio.IsDeleted())
+			return;
+		m_bCovered = fitted;
+		if (fitted)
+			Radio.ClearFlags(EntityFlags.VISIBLE, true);
+		else
+			Radio.SetFlags(EntityFlags.VISIBLE, true);
+	}
+
+	// Attachment and removal are infrequent. Only visit local installations,
+	// without looking for nearby vehicles every frame.
+	static void ReceiverFitted(IEntity vehicle, bool fitted)
+	{
+		foreach (GRAY_MountedSet item : s_Active)
+		{
+			if (item && item.m_Mount == vehicle && item.m_iService == GRAY_ELead.RACK)
+				item.Cover(fitted);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

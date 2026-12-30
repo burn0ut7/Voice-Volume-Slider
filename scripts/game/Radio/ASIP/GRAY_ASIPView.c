@@ -289,7 +289,7 @@ class GRAY_ASIPView : GenericEntity
 		m_Operator = actor;
 		m_Controls = actor.GetCharacterController();
 		m_Physical = GRAY_ASIPHousing.Cast(console);
-		if (console.Terminal())
+		if (console.Terminal() && !personal)
 			m_Physical = GRAY_ASIPHousing.Station(CompartmentAccessComponent.GetVehicleIn(actor), console.Terminal().Slot());
 		m_bRack = console.Terminal() != null || m_Physical != null;
 		m_bGround = !m_bRack && console.WithinReach(actor, false);

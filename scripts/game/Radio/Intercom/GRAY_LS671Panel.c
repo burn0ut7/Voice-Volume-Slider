@@ -7,7 +7,15 @@ class GRAY_LS671Target : GRAY_InstalledTarget
 	//------------------------------------------------------------------------------------------------
 	override void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
 	{
-		if (phase == GRAY_EPanelEvent.TURN && delta && Face)
+		if (!Face)
+			return;
+		if (phase == GRAY_EPanelEvent.PRESS)
+		{
+			if (id == GRAY_ELSControl.VOLUME)
+				id = GRAY_ELSControl.PULL;
+			Face.Operate(id, 0);
+		}
+		else if (phase == GRAY_EPanelEvent.TURN && delta)
 			Face.Operate(id, delta);
 	}
 }
@@ -39,6 +47,7 @@ class GRAY_LS671Panel : GRAY_FixedPanel
 		GRAY_LS671Panel copy = Install(model, station.Loudspeaker);
 		if (copy)
 		{
+			copy.m_bPrivate = true;
 			copy.m_Jack.Endpoint = endpoint;
 			copy.m_Jack.Wearer = actor;
 		}
@@ -91,6 +100,7 @@ class GRAY_LS671Panel : GRAY_FixedPanel
 			-pose[0] * radius, -pose[1] * radius, 1, -1, joint);
 		part.ConfigureMotion(vector.Zero, axis);
 		part.MechanicalStops = true;
+		part.PushPull = true;
 		part.Profile(pose[3], pose[2], {Vector(-0.003, radius, 0), Vector(length, radius, 0)});
 		return part;
 	}
@@ -120,24 +130,28 @@ class GRAY_LS671Panel : GRAY_FixedPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// A click changes the lever or the knob's axial position. Wheel motion
-	// turns the selected amplifier without changing which one is selected.
-	override protected void Release(bool cancel)
+	// Reuse the installed geometry and joints during a physical close-up.
+	// The shelf and the normal cabin sight never take input simultaneously.
+	void ShareControls(array<ref GRAY_PanelControl> parts)
 	{
-		if (!cancel && m_Captured && m_Captured == m_Focus && !m_bStepped && m_Captured.Visible && m_Captured.Enabled)
-		{
-			if (m_Captured == m_Level)
-				Operate(GRAY_ELSControl.PULL, 0);
-			else if (m_Captured == m_Power)
-				Operate(GRAY_ELSControl.POWER, 0);
-			cancel = true;
-		}
-		super.Release(cancel);
+		parts.Insert(m_Power);
+		parts.Insert(m_Level);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void Operate(int control, int delta)
 	{
+		if (!m_bPrivate && GRAY_ASIPView.Current())
+		{
+			SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+			if (!pc || !m_Kit)
+				return;
+			int key = GRAY_EASIPKey.LS_VOLUME;
+			if (control == GRAY_ELSControl.POWER)
+				key = GRAY_EASIPKey.LS_POWER;
+			pc.GRAY_StepShelf(m_Jack.Station, key, delta, m_Kit.LSPull() != 0);
+			return;
+		}
 		IEntity body = m_Jack.Wearer;
 		if (!body || body != SCR_PlayerController.GetLocalControlledEntity() || !m_Jack.Available(body))
 			return;

@@ -13,9 +13,9 @@
 
 In private inspection the model stays centred through freelook and zoom. Move the dot with the mouse or right stick. Physical lean keeps the dot centred and moves the view. Click or scroll on a control to operate it. Use **Ctrl + scroll** in either direction to cycle through the radio, crew box, master control, loudspeaker and additional radio channels available at your seat. Missing equipment is skipped.
 
-For a physical close-up, look at the Humvee rack and use **Lean in to radio** (default **F**). From a passenger seat you can operate it without changing seats or plugging in. Outside, stand roughly half a metre to a metre outside an open front or rear doorway and aim at the rack. Moving out of reach ends the close-up. The server must allow exterior rack access.
+For a physical close-up, aim at the Humvee rack and use **Lean in to radio** (default **F**). Anyone within 2.65 m of the panel can operate the shared radio, on foot or seated. No door, handset or crew assignment is required. Moving out of reach ends the close-up. Exterior handset and crew voice permissions stay separate.
 
-Aim the centre of the view at **FREQ** on the standard shelf. Left-click steps the primary frequency up and right-click steps it down. The wheel works in both directions. Use the same clicks on the function selector for on and off. A fitted [ASIP](RT1523.md) keeps its own keypad and selector behavior.
+Aim the centre of the view at **FREQ** on the standard shelf. Left-click steps the primary frequency up and right-click steps it down. The wheel works in both directions. Left-click the function selector to toggle power, scroll up for on or down for off. Right-click also selects off. A fitted [ASIP](RT1523.md) keeps its own keypad and selector behavior.
 
 Use **Lean in to intercom** at your fitted crew box on the armed Humvee, ambulance or LAV. The LAV commander can also select **Lean in to master control**. These controls stay with the seat that owns them. Use **F** again to return. Leaning in never connects a voice circuit or starts transmission.
 
@@ -138,7 +138,7 @@ The game allows **3.65 m of flexible cord in total** to give roughly 2–3 m of 
 
 ### LS-671
 
-The driver and front right seat can operate the same controls. Other passengers can listen. A crew member can change the speaker without wearing a headset.
+Lean in to the rack and look down at the LS-671 to operate its shared controls from any seat or on foot within reach. The driver and front right seat also have direct cabin controls. Changing the speaker does not require a headset.
 
 - Click the upper left lever to switch power to the primary radio mount. The lamp follows the vehicle supply and LS switch. The simulated feed stands in for an enabled adapter breaker. The radio's own power control is separate.
 - Click the lower right knob to pull it out for the public speaker or push it in for the handset on J2. Turn it with the mouse wheel. Clockwise increases the selected level. Each amplifier retains its setting. Switching between them does not mute the other.

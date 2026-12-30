@@ -26,9 +26,22 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 
 	[RplProp(onRplName: "Attach")]
 	protected RplId m_Vehicle = RplId.Invalid();
+	protected IEntity m_FittedVehicle;
+
+	protected void CoverShelf(IEntity vehicle)
+	{
+		if (System.IsConsoleApp() || m_FittedVehicle == vehicle)
+			return;
+		if (m_FittedVehicle)
+			GRAY_MountedSet.ReceiverFitted(m_FittedVehicle, false);
+		m_FittedVehicle = vehicle;
+		if (vehicle)
+			GRAY_MountedSet.ReceiverFitted(vehicle, true);
+	}
 
 	void Fasten(IEntity car)
 	{
+		CoverShelf(car);
 		m_Vehicle = GRAY_SpeakerReceiver.DeviceId(car);
 		Replication.BumpMe();
 	}
@@ -40,7 +53,10 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 
 		IEntity vehicle = GRAY_SpeakerReceiver.Resolve(m_Vehicle);
 		if (GRAY_ASIPPosition.Secure(vehicle, GetOwner()))
+		{
+			CoverShelf(vehicle);
 			Pose();
+		}
 	}
 
 	override void OnPostInit(IEntity owner)
@@ -52,6 +68,7 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 
 	override void OnDelete(IEntity owner)
 	{
+		CoverShelf(null);
 		if (GetGame())
 		{
 			GetGame().GetCallqueue().Remove(Attach);
@@ -252,31 +269,17 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		return null;
 	}
 
-	// A seat uses its normal radio permissions. An exterior operator can only
-	// touch the switches in reach, with a clear path to the front of the set.
+	// Use the character's eyes, never the close-up camera. The same limit
+	// applies to the fitted receiver and to the ordinary shelf on the hull.
+	static bool InRange(SCR_ChimeraCharacter body, vector panel)
+	{
+		return body && vector.DistanceSq(body.EyePosition(), panel) <= 2.65 * 2.65;
+	}
+
 	override bool WithinReach(SCR_ChimeraCharacter body, bool trace)
 	{
 		IEntity panel = GetOwner();
-		if (!body || !panel || !panel.GetParent() || !Mounted() || CompartmentAccessComponent.GetVehicleIn(body))
-			return false;
-		vector eye = body.EyePosition();
-		vector at = panel.CoordToParent("0 0 0.044");
-		vector localEye = panel.CoordToLocal(eye);
-		if (vector.DistanceSq(eye, at) > 2.65 * 2.65 || localEye[2] < -0.25)
-			return false;
-		if (!trace)
-			return true;
-
-		TraceParam ray = new TraceParam();
-		ray.LayerMask = EPhysicsLayerDefs.Projectile;
-		ray.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
-		ray.Exclude = body;
-		ray.Start = eye;
-		ray.End = at;
-		if (body.GetWorld().TraceMove(ray, null) >= 1 || ray.TraceEnt == panel || (ray.TraceEnt && ray.TraceEnt.GetParent() == panel))
-			return true;
-		IEntity car = panel.GetParent();
-		return GRAY_CabinRoute.Nearby(car, body, ActionsManagerComponent.Cast(car.FindComponent(ActionsManagerComponent))) != null;
+		return panel && panel.GetParent() && Mounted() && InRange(body, panel.CoordToParent("0 0 0.044"));
 	}
 
 	override bool Authorized(SCR_PlayerController pc)
@@ -287,34 +290,22 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		if (!person || !GRAY_RadioSpeaker.Alive(person) || person.GetCharacterController().IsUnconscious() || GRAY_SpectatorVoice.Active(person) || !WithinReach(person, true))
 			return false;
 		GRAY_VehicleStation car = GRAY_VehicleStation.Resolve(GetOwner().GetParent());
-		if (!car || car.GetOwner() != m_Unit.VehicleOwner() || !car.AllowsRack() || !car.HasSupply())
-			return false;
-		SCR_Faction faction = car.RackFaction(person);
-		if (!faction)
-			return false;
-		// Before anyone sits down the portable may still be the only dial.
-		if (m_Unit.Network().IsEmpty())
-		{
-			GRAY_ASIPConsole radio = Machine().Portable();
-			return radio && radio.Dial() && radio.Dial().GetRadio().GetEncryptionKey() == faction.GetFactionRadioEncryptionKey();
-		}
-		return m_Unit.Network() == faction.GetFactionRadioEncryptionKey();
+		return car && car.GetOwner() == m_Unit.VehicleOwner() && car.AllowsRack() && !car.Wrecked() && car.HasSupply();
 	}
 
 	GRAY_ASIPConsole Source(SCR_ChimeraCharacter body, bool trace)
 	{
-		if (!body)
+		if (!WithinReach(body, trace))
 			return null;
-		IEntity car = CompartmentAccessComponent.GetVehicleIn(body);
-		if (!car)
+		// Keep the actual crew handset for operators who already have it.
+		// Everyone else can still use the hardware without a voice endpoint.
+		if (CompartmentAccessComponent.GetVehicleIn(body) == GetOwner().GetParent())
 		{
-			if (WithinReach(body, trace))
-				return this;
-			return null;
+			GRAY_ASIPConsole terminal = CrewRadio(body, m_iRack);
+			if (terminal)
+				return terminal;
 		}
-		if (car != GetOwner().GetParent())
-			return null;
-		return CrewRadio(body, m_iRack);
+		return this;
 	}
 
 	static GRAY_ASIPConsole CrewRadio(IEntity body, int slot)

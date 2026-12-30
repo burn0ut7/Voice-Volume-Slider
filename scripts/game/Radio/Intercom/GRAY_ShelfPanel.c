@@ -7,13 +7,16 @@ class GRAY_ShelfTarget : GRAY_InstalledTarget
 
 	override void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
 	{
-		if (phase != GRAY_EPanelEvent.TURN || !delta)
+		bool toggle = id == GRAY_EASIPKey.SELECTOR && phase == GRAY_EPanelEvent.PRESS;
+		if (!toggle && (phase != GRAY_EPanelEvent.TURN || !delta))
 			return;
 		if (Wearer)
 		{
 			if (!Endpoint || Endpoint != GRAY_ShelfPanel.SeatRadio(Station, Wearer, Slot, DialIndex))
 				return;
-			if (id == GRAY_EASIPKey.SELECTOR)
+			if (toggle)
+				Endpoint.SetPower(!Endpoint.IsPowered());
+			else if (id == GRAY_EASIPKey.SELECTOR)
 				Endpoint.SetPower(delta > 0);
 			else if (id == GRAY_EASIPKey.FREQ && Endpoint.IsPowered())
 			{
@@ -32,6 +35,7 @@ class GRAY_ShelfTarget : GRAY_InstalledTarget
 class GRAY_ShelfPanel : GRAY_FixedPanel
 {
 	protected ref GRAY_ASIPLCD m_Display;
+	protected GRAY_PanelControl m_Selector;
 	protected GRAY_VehicleComms m_Fit;
 	protected ref GRAY_MountedSet m_Set;
 
@@ -61,13 +65,15 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 		GRAY_MountedSet housing = GRAY_MountedSet.Acquire(car, port, GRAY_ELead.RACK);
 		if (!housing)
 			return null;
-		if (!housing.TwinJack || !housing.Radio || GRAY_ASIPHousing.Cast(housing.Radio.FindComponent(GRAY_ASIPHousing)))
+		if (!housing.TwinJack || !housing.Radio || housing.Covered() || GRAY_ASIPHousing.Cast(housing.Radio.FindComponent(GRAY_ASIPHousing)))
 		{
 			housing.Release();
 			return null;
 		}
 		GRAY_ShelfPanel panel = Create(car, housing.Radio);
 		panel.m_Set = housing;
+		if (housing.SpeakerPanel)
+			housing.SpeakerPanel.ShareControls(panel.m_aParts);
 		return panel;
 	}
 
@@ -80,18 +86,13 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 		GRAY_VehicleStation station = GRAY_VehicleStation.Resolve(car);
 		if (!station || !station.Loudspeaker || station.Wrecked() || !station.AllowsRack() || !station.HasSupply())
 			return false;
-		if (CompartmentAccessComponent.GetVehicleIn(user))
-		{
-			bool cargo;
-			return GRAY_VehicleStation.Find(user, cargo) == station && station.SeatRack(user, cargo);
-		}
+		// The hull context is present on both peers even when the local mesh
+		// has not streamed in. The handset and crew endpoints have separate rules.
 		ActionsManagerComponent actions = ActionsManagerComponent.Cast(car.FindComponent(ActionsManagerComponent));
 		if (!actions)
 			return false;
 		UserActionContext point = actions.GetContext("ASIPPanel");
-		if (!station.AllowsExternalRack() || !point || vector.DistanceSq(actor.EyePosition(), point.GetOrigin()) > 2.65 * 2.65)
-			return false;
-		return GRAY_CabinRoute.Nearby(car, actor, actions) != null;
+		return point && GRAY_ASIPHousing.InRange(actor, point.GetOrigin());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -112,9 +113,9 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 		panel.m_vCentre = "0 -0.005 0.014";
 		panel.m_vOut = "0 0 1";
 		panel.m_Highlight.Quiet = true;
-		GRAY_ASIPFace.ShelfControls(panel);
+		panel.m_Selector = GRAY_ASIPFace.ShelfControls(panel);
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (pc && !CompartmentAccessComponent.GetVehicleIn(pc.GetControlledEntity()))
+		if (pc && !endpoint)
 			pc.GRAY_StepShelf(car, GRAY_EASIPKey.FREQ, 0);
 		return panel;
 	}
@@ -123,7 +124,7 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 	override bool CanLean(IEntity user)
 	{
 		if (m_Set)
-			return m_Fit && Plate() && Reachable(m_Jack.Station, user);
+			return m_Fit && Plate() && !m_Set.Covered() && Reachable(m_Jack.Station, user);
 		GRAY_ShelfTarget target = GRAY_ShelfTarget.Cast(m_Jack);
 		return Plate() && target.Wearer == user && target.Endpoint && target.Endpoint == SeatRadio(target.Station, user, target.Slot, target.DialIndex);
 	}
@@ -136,14 +137,29 @@ class GRAY_ShelfPanel : GRAY_FixedPanel
 		if (!m_Display)
 		{
 			m_Display = new GRAY_ASIPLCD();
-			m_Display.Open(Plate());
+			if (!m_Display.Open(Plate()))
+			{
+				m_Display = null;
+				return;
+			}
 		}
+		int khz;
+		bool on;
 		if (m_Set)
-			m_Display.Shelf(m_Fit.GRAY_ShelfKHz());
+		{
+			khz = m_Fit.GRAY_ShelfKHz();
+			on = m_Fit.GRAY_ShelfOn();
+		}
 		else if (m_Jack.Endpoint && m_Jack.Endpoint.IsPowered())
-			m_Display.Shelf(m_Jack.Endpoint.GetTransceiver(GRAY_ShelfTarget.Cast(m_Jack).DialIndex).GetFrequency());
-		else
-			m_Display.Shelf(0);
+		{
+			on = true;
+			khz = m_Jack.Endpoint.GetTransceiver(GRAY_ShelfTarget.Cast(m_Jack).DialIndex).GetFrequency();
+		}
+		int position = GRAY_EASIPFunction.OFF;
+		if (on)
+			position = GRAY_EASIPFunction.SQ_ON;
+		m_Selector.SetAngle(GRAY_ASIPFace.DetentAngle(position));
+		m_Display.Shelf(khz);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -169,11 +185,20 @@ modded class GRAY_VehicleComms
 
 	int GRAY_ShelfKHz()
 	{
-		return m_iShelfKHz;
+		return Math.Max(0, m_iShelfKHz);
 	}
 
-	void GRAY_ShowShelf(int khz)
+	// A negative value means the physical switch is off. Zero is a dark
+	// screen with the switch still on, for example with the LS supply off.
+	bool GRAY_ShelfOn()
 	{
+		return m_iShelfKHz >= 0;
+	}
+
+	void GRAY_ShowShelf(int khz, bool on)
+	{
+		if (!on)
+			khz = -1;
 		if (m_iShelfKHz == khz)
 			return;
 		m_iShelfKHz = khz;
@@ -190,8 +215,9 @@ modded class GRAY_RackUnit
 	//------------------------------------------------------------------------------------------------
 	override void Initialize(string key, int first, BaseRadioComponent radio)
 	{
-		// A first seat can add a second native dial to a previously empty rack.
-		if (m_LS && m_iShelfStep && m_Tuned.Count() == 1 && m_Network == key && radio && radio.TransceiversCount() > 1)
+		// An unassigned truck can be tuned before the first crew member
+		// supplies a network or adds a second native dial.
+		if (m_LS && m_iShelfStep && m_Tuned.Count() == 1 && (m_Network.IsEmpty() || m_Network == key))
 			first = Frequency(0);
 		super.Initialize(key, first, radio);
 		if (!m_LS || !radio || !radio.TransceiversCount() || ASIPMachine())
@@ -211,7 +237,7 @@ modded class GRAY_RackUnit
 		int khz;
 		if (Live())
 			khz = Frequency(0);
-		m_LS.GRAY_ShowShelf(khz);
+		m_LS.GRAY_ShowShelf(khz, m_bKnobOn);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -246,37 +272,81 @@ modded class GRAY_RackUnit
 			|| !dial.Get("Frequency resolution", step) || !dial.Get("ChannelFrequency", initial) || step <= 0 || high <= low)
 			return;
 		int khz = m_Station.RackFrequency;
-		if (khz <= 0)
+		if (khz <= 0 && faction)
 			khz = faction.GetFactionRadioFrequency();
 		if (khz < low || khz > high)
 			khz = initial;
 		m_iShelfMin = low;
 		m_iShelfMax = high;
 		m_iShelfStep = step;
-		m_Network = faction.GetFactionRadioEncryptionKey();
+		if (faction)
+			m_Network = faction.GetFactionRadioEncryptionKey();
 		m_Tuned.Insert(Math.ClampInt(low + Math.Round((khz - low) / (step * 1.0)) * step, low, high));
 		ShowShelf();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void StepShelf(IEntity actor, int id, int direction)
+	protected void StepAmplifier(int id, int direction, bool speaker)
+	{
+		if (!m_LS.LS671)
+			return;
+		if (id == GRAY_EASIPKey.LS_POWER)
+		{
+			bool on = !m_LS.LSOn();
+			if (direction)
+				on = direction > 0;
+			m_LS.LSSet(GRAY_ELSControl.POWER, on, false);
+			Publish();
+		}
+		else if (!direction)
+		{
+			m_LS.LSSet(GRAY_ELSControl.PULL, 1 - m_LS.LSPull(), false);
+			return;
+		}
+		else
+		{
+			// A delayed turn must not change the other shaft after a pull.
+			if (speaker != (m_LS.LSPull() != 0) || !GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME)
+				|| (speaker && !GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS)))
+				return;
+			int level = Math.ClampInt(m_LS.LSLevel(speaker) + direction, 0, GRAY_CrewBox.MAX_VOLUME);
+			m_LS.LSSet(GRAY_ELSControl.VOLUME, level, speaker);
+			if (!speaker)
+				return;
+		}
+		// An empty installation retains the settings until a terminal joins.
+		foreach (GRAY_VehicleEndpoint terminal : m_Terminals)
+		{
+			if (terminal && terminal.Controls(this))
+			{
+				RefreshLS(terminal);
+				break;
+			}
+		}
+	}
+
+	void StepShelf(IEntity actor, int id, int direction, bool speaker)
 	{
 		if (!Replication.IsServer() || !m_LS || ASIPMachine()
 			|| m_Station.SupplySwitch() != GRAY_EIntercomPower.NORMAL)
 			return;
-		SCR_Faction faction = m_Station.RackFaction(actor);
-		if (!faction || faction.GetFactionRadioEncryptionKey().IsEmpty())
-			return;
-		if (!direction)
+		if (id == GRAY_EASIPKey.LS_POWER || id == GRAY_EASIPKey.LS_VOLUME)
 		{
-			PrimeShelf(faction);
+			StepAmplifier(id, direction, speaker);
 			return;
 		}
-		if (!m_iShelfStep || m_Tuned.IsEmpty() || faction.GetFactionRadioEncryptionKey() != Network())
+		if (!m_iShelfStep)
+			PrimeShelf(m_Station.RackFaction(actor));
+		if (!m_iShelfStep || m_Tuned.IsEmpty())
 			return;
 		if (id == GRAY_EASIPKey.SELECTOR)
-			m_bKnobOn = direction > 0;
-		else if (id == GRAY_EASIPKey.FREQ && Live())
+		{
+			if (!direction)
+				m_bKnobOn = !m_bKnobOn;
+			else
+				m_bKnobOn = direction > 0;
+		}
+		else if (id == GRAY_EASIPKey.FREQ && direction && Live())
 			m_Tuned[0] = Math.ClampInt(Frequency(0) + direction * m_iShelfStep, m_iShelfMin, m_iShelfMax);
 		else
 			return;
@@ -289,7 +359,7 @@ modded class SCR_PlayerController
 	protected float m_fShelfNext;
 
 	//------------------------------------------------------------------------------------------------
-	void GRAY_StepShelf(IEntity car, int id, int delta)
+	void GRAY_StepShelf(IEntity car, int id, int delta, bool speaker = false)
 	{
 		RplId wearer = GRAY_SpeakerReceiver.DeviceId(GetControlledEntity());
 		RplId vehicle = GRAY_SpeakerReceiver.DeviceId(car);
@@ -299,18 +369,19 @@ modded class SCR_PlayerController
 		if (delta < 0)
 			direction = -1;
 		if (Replication.IsServer())
-			RpcAsk_GRAYStepShelf(wearer, vehicle, id, direction);
+			RpcAsk_GRAYStepShelf(wearer, vehicle, id, direction, speaker);
 		else
-			Rpc(RpcAsk_GRAYStepShelf, wearer, vehicle, id, direction);
+			Rpc(RpcAsk_GRAYStepShelf, wearer, vehicle, id, direction, speaker);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void RpcAsk_GRAYStepShelf(RplId wearer, RplId vehicle, int id, int direction)
+	protected void RpcAsk_GRAYStepShelf(RplId wearer, RplId vehicle, int id, int direction, bool speaker)
 	{
 		IEntity actor = GetControlledEntity();
 		if (!Replication.IsServer() || !actor || wearer == RplId.Invalid() || wearer != GRAY_SpeakerReceiver.DeviceId(actor)
-			|| (direction < -1 || direction > 1) || (id != GRAY_EASIPKey.SELECTOR && id != GRAY_EASIPKey.FREQ))
+			|| direction < -1 || direction > 1 || (id != GRAY_EASIPKey.SELECTOR && id != GRAY_EASIPKey.FREQ
+			&& id != GRAY_EASIPKey.LS_POWER && id != GRAY_EASIPKey.LS_VOLUME))
 			return;
 		float now = actor.GetWorld().GetWorldTime();
 		if (now < m_fShelfNext)
@@ -321,6 +392,6 @@ modded class SCR_PlayerController
 			return;
 		GRAY_VehicleStation station = GRAY_VehicleStation.Resolve(car);
 		if (station && station.Loudspeaker)
-			station.Unit().StepShelf(actor, id, direction);
+			station.Unit().StepShelf(actor, id, direction, speaker);
 	}
 }
