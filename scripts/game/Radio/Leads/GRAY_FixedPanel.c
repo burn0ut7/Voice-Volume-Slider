@@ -7,6 +7,7 @@ class GRAY_InstalledTarget : GRAY_AudioTarget
 	string Context;
 	IEntity Wearer;
 	int Action;
+	int SocketIndex;
 
 	//------------------------------------------------------------------------------------------------
 	bool Available(IEntity user)
@@ -98,7 +99,17 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		else
 		{
 			copy.m_vCentre = "0 0 0.039";
-			copy.m_Dials.Install(copy, actor, copy.m_iBox);
+			GRAY_AudioStorage ports = GRAY_AudioStorage.Find(car);
+			vector pin[4];
+			if (ports && !ports.Shared() && ports.Port(GRAY_AudioChoice.Seat(actor), 0) >= 0 && GRAY_LeadOutlet.Bone(model, "i_headset", pin))
+			{
+				copy.m_Jack.Action = GRAY_EPlugAction.LEAD;
+				copy.m_Jack.Attach(copy, pin, GRAY_LeadOutlet.U229);
+				copy.m_Jack.Fitted(false);
+				copy.Crew(copy.m_iBox);
+			}
+			else
+				copy.m_Dials.Install(copy, actor, copy.m_iBox);
 		}
 		return copy;
 	}
@@ -323,6 +334,13 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void BindPort(int index, bool phone)
+	{
+		m_Jack.SocketIndex = index;
+		m_bPhone = phone;
+		SyncJack(true);
+	}
+
 	void Fitted(GRAY_LeadView view)
 	{
 		m_View = view;
@@ -410,7 +428,7 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 
 	static bool AtSocket(IEntity station)
 	{
-		return s_Active && s_Active.m_Focus && s_Active.m_Jack.Station == station;
+		return s_Active && (s_Active.m_Choices || s_Active.m_Focus) && s_Active.m_Jack.Station == station;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -509,6 +527,17 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 			m_iButtons = buttons;
 			m_bReady = true;
 		}
+		if (m_Choices)
+		{
+			InputManager input = GetGame().GetInputManager();
+			input.ActivateAction("GRAY_PanelMouseX");
+			input.ActivateAction("GRAY_PanelMouseY");
+			vector motion = Vector(input.GetActionValue("GRAY_PanelMouseX"), input.GetActionValue("GRAY_PanelMouseY"), 0);
+			ReadPointer(am);
+			Process(buttons, motion * m_fScale, 0, dt);
+			Draw(true);
+			return true;
+		}
 		if (!m_Focus && !m_Captured)
 		{
 			// Never convert a held mouse button into a new panel click.
@@ -560,6 +589,8 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 			vector eye[4];
 			user.GetWorld().GetCurrentCamera(eye);
 			float best = float.MAX;
+			if (s_Active && s_Active.m_Choices && s_Active.m_Choices.Valid() && s_Active.m_Jack.Available(user) && !GRAY_ASIPView.Current())
+				return s_Active.Interact(am, dt);
 			if (!GRAY_ASIPView.Current())
 			{
 				GRAY_FixedPanel face;

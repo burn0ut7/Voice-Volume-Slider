@@ -153,8 +153,30 @@ class GRAY_MountedSet
 	//------------------------------------------------------------------------------------------------
 	// All three views use the same physical jack. The seated cord needs the
 	// mating plane on its part, the parked and outside cords use mount space.
+	int DevicePort(bool wired)
+	{
+		if (!TwinJack || m_iService != GRAY_ELead.RACK)
+			return -1;
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(m_Mount);
+		if (!ports || !ports.Shared())
+			return -1;
+		if (wired)
+			return ports.KitPort();
+		return ports.PhonePort();
+	}
+
+	IEntity JackOwner(int port)
+	{
+		if (port == GRAY_AudioStorage.SPEAKER)
+			return m_Speaker;
+		return Radio;
+	}
+
 	IEntity HandsetReceiver()
 	{
+		int port = DevicePort(false);
+		if (port >= 0)
+			return JackOwner(port);
 		if (m_bJ2)
 			return m_Speaker;
 		return Radio;
@@ -163,6 +185,25 @@ class GRAY_MountedSet
 	//------------------------------------------------------------------------------------------------
 	bool HandsetSocket(out vector pose[4], bool local = false)
 	{
+		int port = DevicePort(false);
+		if (port >= 0)
+		{
+			IEntity source = JackOwner(port);
+			vector pin[4];
+			if (!source || !GRAY_AudioStorage.JackPose(source, port, pin))
+				return false;
+			if (local)
+				Math3D.MatrixCopy(pin, pose);
+			else
+			{
+				vector world[4], vehicle[4], at[4];
+				source.GetWorldTransform(world);
+				m_Mount.GetWorldTransform(vehicle);
+				Math3D.MatrixMultiply4(world, pin, at);
+				Math3D.MatrixInvMultiply4(vehicle, at, pose);
+			}
+			return true;
+		}
 		string joint = "i_audio";
 		if (m_bJ2)
 			joint = "i_headset";

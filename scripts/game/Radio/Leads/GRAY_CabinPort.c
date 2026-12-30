@@ -11,6 +11,9 @@ class GRAY_CabinPort
 	protected IEntity m_Tray;
 	protected TNodeId m_Node = -1;
 	protected ref GRAY_FixedPanel m_Panel;
+	protected ref array<ref GRAY_FixedPanel> m_Extra;
+	protected int m_KitPort = -1;
+	protected int m_PhonePort = -1;
 	protected ref GRAY_FixedPanel m_Master;
 	protected IEntity m_Fascia;
 	protected vector m_aFace[4];
@@ -37,7 +40,7 @@ class GRAY_CabinPort
 	{
 		return m_Mount == mount && m_Seat == seat && m_Terminal == terminal && m_Body
 			&& m_bLocal == (m_Body == SCR_PlayerController.GetLocalControlledEntity())
-			&& (!m_Case || m_Case.Radio) && (m_bNoOutlet || Receiver(true)) && (m_iService != GRAY_ELead.HEADSET || m_iStation == GRAY_CrewBox.Model(m_Body));
+			&& (!m_Case || (m_Case.Radio && m_Case.DevicePort(true) == m_KitPort && m_Case.DevicePort(false) == m_PhonePort)) && (m_bNoOutlet || Receiver(true)) && (m_iService != GRAY_ELead.HEADSET || m_iStation == GRAY_CrewBox.Model(m_Body));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -51,6 +54,8 @@ class GRAY_CabinPort
 	//------------------------------------------------------------------------------------------------
 	IEntity Receiver(bool wired)
 	{
+		if (m_Case && wired && m_KitPort >= 0 && !m_bRemote)
+			return m_Case.JackOwner(m_KitPort);
 		if (m_Case && !wired)
 			return m_Case.HandsetReceiver();
 		if (m_Case && !m_bRemote)
@@ -182,7 +187,11 @@ class GRAY_CabinPort
 		{
 			if (!GRAY_LeadOutlet.Bone(m_Case.Radio, "i_audio", m_aFace) || !m_Case.HandsetSocket(m_aPhone, true))
 				return false;
-			if (m_Case.TwinJack)
+			m_KitPort = m_Case.DevicePort(true);
+			m_PhonePort = m_Case.DevicePort(false);
+			if (m_KitPort >= 0)
+				GRAY_AudioStorage.JackPose(m_Case.JackOwner(m_KitPort), m_KitPort, m_aFace);
+			else if (m_Case.TwinJack)
 				GRAY_HandsetRack.UpperJack(m_Case.Radio, m_aFace);
 			// An intercom already provides the local sockets. Keep the
 			// rack lead on the radio unless a separate outlet was authored.
@@ -262,6 +271,25 @@ class GRAY_CabinPort
 			if (!radio)
 				return false;
 			m_Panel = GRAY_FixedPanel.Socket(Receiver(true), mount, m_aFace, "", radio, body, Plug(true), GRAY_EPlugAction.LEAD, m_bLocal);
+			GRAY_AudioStorage ports = GRAY_AudioStorage.Find(mount);
+			if (m_bLocal && m_Case && ports && ports.Shared() && service == GRAY_ELead.RACK && !m_bRemote)
+			{
+				int primary = Math.Max(0, m_KitPort);
+				m_Panel.BindPort(primary, primary == m_PhonePort);
+				m_Extra = {};
+				for (int index; index < ports.GetSlotsCount(); index++)
+				{
+					if (index == primary)
+						continue;
+					IEntity source = m_Case.JackOwner(index);
+					vector pin[4];
+					if (!source || !GRAY_AudioStorage.JackPose(source, index, pin))
+						continue;
+					GRAY_FixedPanel extra = GRAY_FixedPanel.Socket(source, mount, pin, "", radio, body);
+					extra.BindPort(index, m_PhonePort == index);
+					m_Extra.Insert(extra);
+				}
+			}
 			if (m_bLocal && m_Case && m_Case.SpeakerPanel)
 				m_Case.SpeakerPanel.Seat(body, radio);
 			if (m_iModel)
@@ -396,6 +424,12 @@ class GRAY_CabinPort
 	//------------------------------------------------------------------------------------------------
 	void Release()
 	{
+		if (m_Extra)
+		{
+			foreach (GRAY_FixedPanel extra : m_Extra)
+				extra.Remove();
+			m_Extra = null;
+		}
 		if (m_Panel)
 			m_Panel.Remove();
 		m_Panel = null;

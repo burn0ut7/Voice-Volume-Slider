@@ -93,6 +93,37 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 	protected int m_iLastPose = -1;
 	protected float m_fSettle;
 	protected bool m_bFixed;
+	protected GRAY_AudioStorage m_Ports;
+	protected ref array<ref GRAY_InstalledTarget> m_Sockets;
+
+	protected void BindSockets(IEntity audio)
+	{
+		IEntity actor = SCR_PlayerController.GetLocalControlledEntity();
+		IEntity vehicle = CompartmentAccessComponent.GetVehicleIn(actor);
+		if (!vehicle || !m_Console.Terminal() || !m_Console.Dial() || !m_Console.Terminal().Attached(actor))
+			return;
+		m_Ports = GRAY_AudioStorage.Find(vehicle);
+		if (!m_Ports || !m_Ports.Shared())
+			return;
+		m_Sockets = {};
+		for (int i; i < m_Ports.GetSlotsCount(); i++)
+		{
+			IEntity part = m_Device.Owner;
+			if (i == GRAY_AudioStorage.SPEAKER)
+				part = audio;
+			vector pin[4];
+			if (!part || !GRAY_AudioStorage.JackPose(part, i, pin))
+				continue;
+			GRAY_InstalledTarget jack = new GRAY_InstalledTarget(part);
+			jack.Wearer = actor;
+			jack.Station = vehicle;
+			jack.Endpoint = m_Console.Dial().GetRadio();
+			jack.SocketIndex = i;
+			jack.Action = GRAY_EPlugAction.LEAD;
+			jack.Attach(this, pin, GRAY_LeadOutlet.U229);
+			m_Sockets.Insert(jack);
+		}
+	}
 
 	void Bind(GRAY_ASIPConsole console, IEntity adapter, bool fixed = false, IEntity audio = null)
 	{
@@ -118,7 +149,10 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 			UseTarget();
 		}
 		if (audio)
+		{
 			BindAudio(audio);
+			BindSockets(audio);
+		}
 	}
 
 	protected void BindAudio(IEntity audio)
@@ -164,6 +198,14 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 		if (!m_Console)
 			return;
 		m_Face.Update(m_Console, aerial);
+		if (m_Sockets && m_Ports)
+		{
+			foreach (GRAY_InstalledTarget jack : m_Sockets)
+			{
+				IEntity device = m_Ports.Get(jack.SocketIndex);
+				jack.Fitted(device != null, GRAY_AudioStorage.Phone(device));
+			}
+		}
 		if (m_LocalMotion && (m_LocalMotion.Changed(m_Console.Circuit()) || m_LocalMotion.Moving()))
 		{
 			m_LocalMotion.Advance(dt);

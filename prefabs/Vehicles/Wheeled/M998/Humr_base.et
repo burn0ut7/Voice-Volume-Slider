@@ -1,6 +1,34 @@
 Vehicle {
  ID "BBCBA43A9778AE21"
  components {
+  GRAY_AudioStorage "{75AE13215A4C0210}" {
+   StoragePurpose 0 0x1
+   UseVirtualInventoryReplication 0
+   InitialStorageSlots {
+    GRAY_AudioSlot Radio {
+     Enabled 0
+     AllowedItemTypes {
+      "GRAY_HEADSET"
+      "GRAY_HANDSET"
+     }
+    }
+    GRAY_AudioSlot Lower {
+     Enabled 0
+     AllowedItemTypes {
+      "GRAY_HEADSET"
+      "GRAY_HANDSET"
+     }
+    }
+    GRAY_AudioSlot Speaker {
+     Enabled 0
+     Stock "{75AE13215A4C0201}prefabs/Items/Equipment/Radios/Handset_H250.et"
+     AllowedItemTypes {
+      "GRAY_HEADSET"
+      "GRAY_HANDSET"
+     }
+    }
+   }
+  }
   SCR_UniversalInventoryStorageComponent "{5916C587FC993363}" {
    MultiSlots {
     MultiSlotConfiguration "{A5151523000100CF}" {

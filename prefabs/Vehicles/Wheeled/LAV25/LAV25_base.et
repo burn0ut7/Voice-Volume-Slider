@@ -1,6 +1,41 @@
 Vehicle {
  ID "BBCBA43A9778AE21"
  components {
+  GRAY_AudioStorage "{75AE13215A4C0210}" {
+   StoragePurpose 0 0x1
+   UseVirtualInventoryReplication 0
+   Stations {
+    "PilotCompartment"
+    "TurretCompartment"
+    "Commander"
+   }
+   InitialStorageSlots {
+    GRAY_AudioSlot PilotCompartment {
+     Enabled 0
+     Stock "{74E8ECD46CA32101}prefabs/Items/Equipment/Radios/Headset_CT3.et"
+     AllowedItemTypes {
+      "GRAY_HEADSET"
+      "GRAY_HANDSET"
+     }
+    }
+    GRAY_AudioSlot TurretCompartment {
+     Enabled 0
+     Stock "{74E8ECD46CA32101}prefabs/Items/Equipment/Radios/Headset_CT3.et"
+     AllowedItemTypes {
+      "GRAY_HEADSET"
+      "GRAY_HANDSET"
+     }
+    }
+    GRAY_AudioSlot Commander {
+     Enabled 0
+     Stock "{74E8ECD46CA32101}prefabs/Items/Equipment/Radios/Headset_CT3.et"
+     AllowedItemTypes {
+      "GRAY_HEADSET"
+      "GRAY_HANDSET"
+     }
+    }
+   }
+  }
   GRAY_VehicleComms "{6C68C9E248D15FC1}" {
    SpeakerCabin 2
    Intercom 1

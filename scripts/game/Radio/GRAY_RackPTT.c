@@ -52,6 +52,16 @@ class GRAY_RackPTT
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool OtherHeadset(SCR_PlayerController user)
+	{
+		foreach (SCR_PlayerController crew : m_Users)
+		{
+			if (crew && crew != user && crew.GRAY_SeatedAtRack() && Headset(crew))
+				return true;
+		}
+		return false;
+	}
+
 	bool CanPlug(SCR_PlayerController user, bool handset = false)
 	{
 		float now = GetGame().GetWorld().GetWorldTime();

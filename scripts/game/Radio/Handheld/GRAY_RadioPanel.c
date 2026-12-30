@@ -43,6 +43,14 @@ class GRAY_RadioPanel
 	protected vector m_CaseMin;
 	protected vector m_CaseMax;
 	protected vector m_Cursor;
+	protected ref GRAY_PanelChoices m_Choices;
+
+	void ShowChoices(GRAY_PanelChoices menu)
+	{
+		m_Choices = menu;
+		m_bSnapped = false;
+		menu.Place(m_Cursor, m_fWidth, m_fHeight, m_fScale);
+	}
 	protected bool m_bPrivatePointer;
 
 	void EnablePrivatePointer()
@@ -215,6 +223,16 @@ class GRAY_RadioPanel
 		if (!m_Canvas || !m_bReady || !input.IsUsingMouseAndKeyboard())
 			return;
 
+		if (m_Choices)
+		{
+			actions.SetActionValue("FreelookRight", 0);
+			actions.SetActionValue("FreelookLeft", 0);
+			actions.SetActionValue("FreelookDown", 0);
+			actions.SetActionValue("FreelookUp", 0);
+			actions.SetActionValue("CharacterTurnRight", 0);
+			actions.SetActionValue("CharacterTurnUp", 0);
+			return;
+		}
 		if (actions.GetActionTriggered("MouseMiddle") || input.GetActionTriggered("MouseMiddle") || input.GetActionValue("GRAY_PanelFace") >= 0.5)
 		{
 			// Read the inspection axes before the character consumes them. Keep
@@ -353,6 +371,7 @@ class GRAY_RadioPanel
 	//------------------------------------------------------------------------------------------------
 	void Close()
 	{
+		m_Choices = null;
 		AllHighlights(false);
 		if (!m_Root)
 			return;
@@ -434,6 +453,13 @@ class GRAY_RadioPanel
 			radius = 2.35;
 			m_Shadow.m_iColor = 0xA8171919;
 			m_Dot.m_iColor = 0xF5FFFEF2;
+		}
+		if (m_Choices)
+		{
+			m_Highlight.Hide();
+			m_Choices.Draw(m_aDraw);
+			m_Dot.m_iColor = 0xFFFFFFFF;
+			m_Shadow.m_iColor = 0xFF000000;
 		}
 		Circle(m_Shadow, (radius + 1) * m_fScale);
 		Circle(m_Dot, radius * m_fScale);
@@ -585,6 +611,13 @@ class GRAY_RadioPanel
 	{
 		if (!m_Focus || !m_Focus.Visible || !m_Focus.Enabled)
 			return;
+		GRAY_InstalledTarget jack = GRAY_InstalledTarget.Cast(m_Focus.Target);
+		if (jack && m_Focus.Kind == GRAY_EPanelPart.FITTING)
+		{
+			GRAY_AudioChoice options = new GRAY_AudioChoice();
+			if (options.Open(this, jack))
+				return;
+		}
 		m_Captured = m_Focus;
 		m_Anchor = m_Cursor - m_Captured.Pixel;
 		m_bStepped = false;
@@ -801,6 +834,12 @@ class GRAY_RadioPanel
 		int pressed = buttons & ~m_iButtons;
 		m_iButtons = buttons;
 		Point(motion);
+		if (m_Choices)
+		{
+			if (!m_Choices.Update(m_Cursor, pressed))
+				m_Choices = null;
+			return;
+		}
 
 		if (!m_Captured && m_bArcade)
 			PlayKeys(pressed);
@@ -1053,7 +1092,7 @@ class GRAY_RadioPanel
 			|| input.GetActionValue("FreelookGamepadLeft") > 0.2 || input.GetActionValue("FreelookGamepadRight") > 0.2))
 			m_bSnapped = false;
 		vector cursorDelta;
-		if (m_bPrivatePointer)
+		if (m_bPrivatePointer || m_Choices)
 		{
 			if (pad)
 			{

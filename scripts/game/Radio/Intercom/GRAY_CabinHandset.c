@@ -283,7 +283,7 @@ modded class GRAY_VehicleComms
 			CheckPhoneBox(true);
 			view = m_CrewView;
 		}
-		else if (service == GRAY_ELead.RACK && m_bRackCradle)
+		else if (service == GRAY_ELead.RACK && m_bRackCradle && ReceiverPresent())
 		{
 			if (!m_Parked)
 				m_Parked = new GRAY_ParkedHandset();
@@ -325,6 +325,45 @@ modded class GRAY_VehicleComms
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected ref array<ref GRAY_StandbySet> m_Standby;
+
+	protected void RestKits(bool nearby)
+	{
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(GetOwner());
+		if (!nearby || !ports || ports.Shared())
+		{
+			if (m_Standby)
+			{
+				foreach (GRAY_StandbySet old : m_Standby)
+					old.Clear();
+				m_Standby = null;
+			}
+			return;
+		}
+		if (!m_Standby)
+		{
+			BaseCompartmentManagerComponent mgr = BaseCompartmentManagerComponent.Cast(GetOwner().FindComponent(BaseCompartmentManagerComponent));
+			if (!mgr)
+				return;
+			array<BaseCompartmentSlot> seats = {};
+			mgr.GetCompartments(seats);
+			m_Standby = {};
+			foreach (BaseCompartmentSlot seat : seats)
+			{
+				if (!GRAY_LavPanel.BuiltIn(GetOwner(), seat) || ports.Port(seat, 0) < 0)
+					continue;
+				GRAY_StandbySet rest = new GRAY_StandbySet();
+				rest.Seat = seat;
+				m_Standby.Insert(rest);
+			}
+		}
+		foreach (GRAY_StandbySet standby : m_Standby)
+		{
+			if (standby.Seat)
+				standby.Refresh(GetOwner(), ports.Get(ports.Port(standby.Seat, 0)));
+		}
+	}
+
 	protected void CheckCradle()
 	{
 		IEntity mount = GetOwner();
@@ -334,6 +373,7 @@ modded class GRAY_VehicleComms
 		mount.GetWorld().GetCurrentCamera(camera);
 		float distance = vector.DistanceSq(camera[3], mount.GetOrigin());
 		int interval = 350;
+		RestKits(distance < 225 && GRAY_Features.Enabled(GRAY_Features.VEHICLE_INTERCOM));
 		if (HasPhoneBox())
 		{
 			if (distance >= 324 || !GRAY_Features.Enabled(GRAY_Features.VEHICLE_INTERCOM))
@@ -351,8 +391,14 @@ modded class GRAY_VehicleComms
 		else if (!m_Parked)
 		{
 			m_Parked = new GRAY_ParkedHandset();
-			if (!m_Parked.Fit(mount, !m_RackBorrowers.IsEmpty()))
+			if (!m_Parked.Fit(mount, !ReceiverPresent() || !m_RackBorrowers.IsEmpty()))
 				DropCradle();
+		}
+		else if (!ReceiverPresent() || m_Parked.SourceChanged(mount))
+		{
+			m_Parked.ClearPhone();
+			if (ReceiverPresent() && !RackInUse())
+				RackPhoneChanged();
 		}
 		else if (m_Parked.Receiver() || RackInUse())
 			m_Parked.CheckPower();
@@ -362,6 +408,12 @@ modded class GRAY_VehicleComms
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool ReceiverPresent()
+	{
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(GetOwner());
+		return GRAY_VehicleComms.Cast(this).RackHandset && (!ports || !ports.Shared() || ports.PhonePort() >= 0);
+	}
+
 	bool RackInUse()
 	{
 		return !m_RackBorrowers.IsEmpty();
@@ -369,7 +421,7 @@ modded class GRAY_VehicleComms
 
 	protected void RackPhoneChanged()
 	{
-		if (m_Parked && m_RackBorrowers.IsEmpty() && !m_Parked.Receiver() && !m_Parked.Fit(GetOwner(), false))
+		if (m_Parked && ReceiverPresent() && m_RackBorrowers.IsEmpty() && !m_Parked.Receiver() && !m_Parked.Fit(GetOwner(), false))
 			DropCradle();
 	}
 
@@ -377,6 +429,7 @@ modded class GRAY_VehicleComms
 	override void OnDelete(IEntity owner)
 	{
 		GetGame().GetCallqueue().Remove(CheckCradle);
+		RestKits(false);
 		DropCradle();
 		DropPhoneBox();
 		super.OnDelete(owner);
@@ -418,7 +471,7 @@ modded class GRAY_VehicleComms
 	//------------------------------------------------------------------------------------------------
 	bool Borrow(IEntity body, bool rack)
 	{
-		if (!Replication.IsServer() || !body || Occupied(rack))
+		if (!Replication.IsServer() || !body || Occupied(rack) || (rack && !ReceiverPresent()))
 			return false;
 		RplId id = GRAY_SpeakerReceiver.DeviceId(body);
 		if (!id.IsValid())
@@ -534,7 +587,7 @@ modded class SCR_PlayerController
 		if (!Replication.IsServer() || !station || !station.GetOwner() || m_iGRAYHand || !body || body != GetControlledEntity())
 			return false;
 		GRAY_VehicleComms hardware = GRAY_VehicleComms.Cast(station.GetOwner().FindComponent(GRAY_VehicleComms));
-		if (!hardware || (rack && !hardware.RackHandset) || !GRAY_HandsetRack.CanTake(body) || !hardware.Borrow(body, rack))
+		if (!hardware || (rack && !hardware.ReceiverPresent()) || !GRAY_HandsetRack.CanTake(body) || !hardware.Borrow(body, rack))
 			return false;
 		m_GRAYPhoneWearer = GRAY_SpeakerReceiver.DeviceId(body);
 		m_fGRAYHandFreeBy = body.GetWorld().GetWorldTime() + 1400;
@@ -597,7 +650,7 @@ modded class SCR_PlayerController
 		}
 		else
 		{
-			if (mic.GRAY_PluggedInto(radio) || m_GRAYStation.CrewBox != GRAY_ECrewModel.FFCS || !hardware.RackHandset || !hardware.LSHandset || !m_GRAYRack)
+			if (mic.GRAY_PluggedInto(radio) || m_GRAYStation.CrewBox != GRAY_ECrewModel.FFCS || !hardware.ReceiverPresent() || !hardware.LSHandset || !m_GRAYRack)
 				return -1;
 			if (action == GRAY_EPlugAction.PHONE_BOX && m_iGRAYHand == GRAY_ECabinPhone.RACK)
 				m_iGRAYHand = GRAY_ECabinPhone.STATION;
@@ -737,7 +790,7 @@ class GRAY_CabinHandsetAction : GRAY_HandsetAction
 	{
 		if (!user || (m_bSeatJack && !AtSeatJack(user)))
 			return false;
-		if (!m_Station || !m_Equipment || (m_bRack && !m_Equipment.RackHandset) || GRAY_SpectatorVoice.Active(user))
+		if (!m_Station || !m_Equipment || (m_bRack && !m_Equipment.ReceiverPresent()) || GRAY_SpectatorVoice.Active(user))
 			return false;
 		if (user == SCR_PlayerController.GetLocalControlledEntity() && (GRAY_FixedPanel.WheelOpen() || GRAY_ASIPView.Viewing(user) || GRAY_FixedPanel.OnCrewDial(m_Station.GetOwner())))
 			return false;

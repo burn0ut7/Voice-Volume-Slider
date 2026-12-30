@@ -1,0 +1,52 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  GRAY_HandsetItem "{75AE13215A4C0202}" {
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "H-250/U"
+     Description "Corded radio handset"
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.34
+     SizeSetupStrategy Manual
+     ItemVolume 260
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.035
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -24 -23 0
+      CameraDistanceToItem 0.89
+      FOV 21
+     }
+    }
+    CommonItemType "GRAY_HANDSET"
+   }
+  }
+  MeshObject "{74E8ECD46CA32104}" {
+   Object "{3B1EA44027E34425}Assets/Items/Equipment/Radios/RT1523/Handset_H250.xob"
+   InheritVisibility 1
+  }
+  RigidBody "{74E8ECD46CA32105}" {
+   Mass 0.34
+   ModelGeometry 0
+   Geometries {
+    PhysicsBoxGeometry Handset {
+     LayerPreset "ItemFireView"
+     Extents 0.063 0.196 0.067
+    }
+   }
+   CCDRadius 0.035
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Radius 0.16
+    }
+   }
+  }
+ }
+}

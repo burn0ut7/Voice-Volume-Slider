@@ -190,6 +190,9 @@ modded class GRAY_VehicleStation
 			return null;
 		if (ASIPSlot() && (!Cabin || !Cabin.GRAY_ASIPCargoMount || !SecondRackRadio.IsEmpty()))
 			return null;
+		// The equipment jacks are a second storage, never a manpack bay.
+		if (m_Owner.FindComponent(GRAY_AudioStorage))
+			return BaseInventoryStorageComponent.Cast(m_Owner.FindComponent(SCR_UniversalInventoryStorageComponent));
 		return BaseInventoryStorageComponent.Cast(m_Owner.FindComponent(BaseInventoryStorageComponent));
 	}
 

@@ -1232,7 +1232,8 @@ modded class SCR_PlayerController
 		{
 			GRAY_LeaveStation(body);
 			m_GRAYSeat = access.GetCompartment();
-			m_bGRAYAutoConnect = !cargo && (!station.Cabin || !station.Cabin.SpeakerPTT);
+			GRAY_AudioStorage equipment = GRAY_AudioStorage.Find(station.GetOwner());
+			m_bGRAYAutoConnect = !cargo && (!station.Cabin || !station.Cabin.SpeakerPTT || (equipment && equipment.Shared() && equipment.KitPort() >= 0));
 		}
 		m_GRAYStation = station;
 		GetGame().GetCallqueue().Remove(GRAY_CheckStation);

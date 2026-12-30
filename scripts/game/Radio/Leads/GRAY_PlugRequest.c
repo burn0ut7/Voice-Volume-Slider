@@ -89,6 +89,91 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void GRAY_FitDevice(IEntity car, int port, IEntity item, bool remove, bool alternate = false)
+	{
+		if (!car || !item || this != GetGame().GetPlayerController())
+			return;
+		RplId user = GRAY_SpeakerReceiver.DeviceId(GetControlledEntity());
+		RplId mount = GRAY_SpeakerReceiver.DeviceId(car);
+		RplId device = GRAY_SpeakerReceiver.DeviceId(item);
+		if (!device.IsValid() || !mount.IsValid())
+			return;
+		if (Replication.IsServer())
+			RpcAsk_GRAYDevice(user, mount, port, device, remove, alternate);
+		else
+			Rpc(RpcAsk_GRAYDevice, user, mount, port, device, remove, alternate);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_GRAYDevice(RplId user, RplId mount, int port, RplId device, bool remove, bool alternate)
+	{
+		if (!Replication.IsServer() || !GRAY_CanPatch(user))
+			return;
+		IEntity body = GetControlledEntity();
+		IEntity car = CompartmentAccessComponent.GetVehicleIn(body);
+		GRAY_AudioStorage kit = GRAY_AudioStorage.Find(car);
+		if (!kit || GRAY_SpeakerReceiver.DeviceId(car) != mount || port < 0 || port >= kit.GetSlotsCount()
+			|| !GRAY_RadioSpeaker.Alive(body) || GRAY_SpectatorVoice.Active(body))
+			return;
+		GRAY_CheckStation();
+		if (!m_GRAYStation || m_GRAYStation.GetOwner() != car || !GRAY_SeatedAtRack() || m_GRAYStation.Wrecked()
+			|| !m_GRAYStation.Cabin || GRAY_AudioChoice.Seat(body) != m_GRAYSeat || kit.Port(m_GRAYSeat, port) != port)
+			return;
+		BaseRadioComponent target = m_GRAYHeadset;
+		if (kit.Shared())
+		{
+			target = m_GRAYRack;
+			if (alternate || !m_GRAYStation.CanReachRackPhone(m_GRAYSeat))
+				return;
+		}
+		if (!target || !GRAY_AudioLead.Eligible(body, target))
+			return;
+		IEntity part = GRAY_SpeakerReceiver.Resolve(device);
+		if (!part)
+			return;
+		bool phone = GRAY_AudioStorage.Phone(part);
+		bool inHand = phone && kit.Shared() && m_GRAYStation.Cabin.RackInUse();
+		if (inHand && (!remove || !m_GRAYStation.Cabin.ExclusiveRackHandset || !m_GRAYStation.Cabin.Holding(body, true)))
+			return;
+		SCR_VoNComponent mic = GRAY_AudioLead.Wearer(body);
+		if (!mic)
+			return;
+		if (!phone && kit.Shared())
+		{
+			GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(target.GetTransceiver(0));
+			if (!endpoint || !endpoint.RackUnit() || !endpoint.RackUnit().RackPTT || endpoint.RackUnit().RackPTT.OtherHeadset(this)
+				|| (!mic.GRAY_PluggedInto(target) && !endpoint.RackUnit().RackPTT.CanPlug(this)))
+				return;
+		}
+		if (!kit.Shared() && remove && alternate != (GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) == 1))
+			return;
+		if (!kit.Transfer(body, port, part, remove))
+		{
+			if (this == GetGame().GetPlayerController())
+				RpcDo_GRAYPlug(user, -1);
+			else
+				Rpc(RpcDo_GRAYPlug, user, -1);
+			return;
+		}
+		if (phone)
+		{
+			if (inHand)
+				GRAY_ReturnPhone();
+			return;
+		}
+		if (remove)
+		{
+			if (mic.GRAY_PluggedInto(target))
+				GRAY_MovePlug(mic, null, 0);
+			if (mic.GRAY_Kit)
+				mic.GRAY_Kit.RecheckKit();
+			return;
+		}
+		if (!kit.Shared())
+			GRAY_CrewBox.SetJack(body, alternate);
+		GRAY_MovePlug(mic, target, GRAY_AudioStorage.Style(part));
+	}
+
 	protected bool GRAY_CanPatch(RplId wearer)
 	{
 		float now = GetGame().GetWorld().GetWorldTime();
@@ -177,6 +262,19 @@ modded class SCR_PlayerController
 			}
 			else if (radio != m_GRAYHeadset)
 				return -1;
+		}
+
+		if (terminal && !phone && (action == GRAY_EPlugAction.LEAD || action == GRAY_EPlugAction.INTERCOM))
+		{
+			GRAY_AudioStorage ports = GRAY_AudioStorage.Find(m_GRAYStation.GetOwner());
+			if (ports && ports.Shared() && radio == m_GRAYRack)
+				return -1;
+			if (ports && !ports.Shared() && radio == m_GRAYHeadset)
+			{
+				int port = ports.Port(m_GRAYSeat, 0);
+				if (port >= 0 && (!ports.Get(port) || (action == GRAY_EPlugAction.INTERCOM) == (GRAY_CrewBox.Read(body, GRAY_ECrewControl.JACK) == 1)))
+					return -1;
+			}
 		}
 
 		if (phone)

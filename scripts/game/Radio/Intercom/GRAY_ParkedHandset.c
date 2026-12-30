@@ -4,6 +4,19 @@ class GRAY_ParkedHandset
 {
 	protected ref GRAY_MountedSet m_Housing;
 	protected GRAY_LeadView m_View;
+	protected int m_Port = -1;
+
+	bool SourceChanged(IEntity mount)
+	{
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(mount);
+		return ports && ports.Shared() && ports.PhonePort() != m_Port;
+	}
+
+	void ClearPhone()
+	{
+		if (m_View && !m_View.InUse())
+			Lift();
+	}
 
 	//------------------------------------------------------------------------------------------------
 	bool Fit(IEntity mount, bool away)
@@ -18,6 +31,9 @@ class GRAY_ParkedHandset
 			return false;
 		if (away || m_View)
 			return true;
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(mount);
+		if (ports && ports.Shared())
+			m_Port = ports.PhonePort();
 		vector socket[4], cradle[4];
 		if (!m_Housing.HandsetSocket(socket))
 			return false;

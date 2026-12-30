@@ -162,6 +162,30 @@ modded class SCR_PlayerController
 		if (!target)
 			return;
 		m_bGRAYAutoConnect = false;
+		GRAY_AudioStorage equipment = GRAY_AudioStorage.Find(m_GRAYStation.GetOwner());
+		if (equipment && equipment.Shared() && !intercom)
+		{
+			int shared = equipment.KitPort();
+			GRAY_RackPTT line = m_GRAYStation.Unit().RackPTT;
+			SCR_PlayerController user = SCR_PlayerController.Cast(this);
+			if (shared >= 0 && line && line.CanPlug(user) && !line.OtherHeadset(user) && m_GRAYStation.CanReachRackPhone(m_GRAYSeat))
+				mic.GRAY_SetAudioLead(target, GRAY_AudioStorage.Style(equipment.Get(shared)));
+			return;
+		}
+		if (equipment && !equipment.Shared())
+		{
+			int port = equipment.Port(m_GRAYSeat, 0);
+			if (port >= 0)
+			{
+				int style = GRAY_AudioStorage.Style(equipment.Get(port));
+				if (style)
+				{
+					GRAY_CrewBox.SetJack(GetControlledEntity(), 0);
+					mic.GRAY_SetAudioLead(target, style);
+				}
+				return;
+			}
+		}
 		int fit = mic.GRAY_Headgear();
 		if (!fit)
 			fit = GRAY_EHeadset.CREW;

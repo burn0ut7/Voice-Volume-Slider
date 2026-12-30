@@ -108,7 +108,22 @@ class GRAY_CabinRoute
 		GRAY_VehicleComms fit = GRAY_VehicleComms.Cast(mount.FindComponent(GRAY_VehicleComms));
 		if (!fit || fit.HandsetTail == vector.Zero || fit.CableLength <= 0)
 			return 0;
-		start = mount.CoordToParent(fit.HandsetTail);
+		vector tail = fit.HandsetTail;
+		GRAY_AudioStorage ports = GRAY_AudioStorage.Find(mount);
+		if (ports && ports.Shared())
+		{
+			int index = ports.PhonePort();
+			if (index < 0)
+				return false;
+			// RT-1523 i_audio plus the fitted U-229 boot, in shelf coordinates.
+			if (index != GRAY_AudioStorage.SPEAKER)
+			{
+				tail = "0.108391 1.24586 0.208149";
+				if (index == GRAY_AudioStorage.UPPER)
+					tail[1] = tail[1] + 0.03134;
+			}
+		}
+		start = mount.CoordToParent(tail);
 		return fit.CableLength;
 	}
 }
