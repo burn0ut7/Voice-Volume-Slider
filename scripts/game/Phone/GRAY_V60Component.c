@@ -21,6 +21,7 @@ class GRAY_V60Component : GRAY_HandheldRadioComponent
 	protected bool m_bListening;
 	protected GRAY_PhonePose m_EarPose;
 	static const string NETWORK = "GRAY_V60_NET";
+	protected static const string NETWORK_PREFIX = NETWORK + "_";
 
 	//------------------------------------------------------------------------------------------------
 	int PersonalBest(int game, int score = 0)
@@ -76,10 +77,13 @@ class GRAY_V60Component : GRAY_HandheldRadioComponent
 	//------------------------------------------------------------------------------------------------
 	static bool IsPhone(BaseTransceiver dial)
 	{
-		if (!dial || !dial.GetRadio())
+		if (!dial)
 			return false;
-		string key = dial.GetRadio().GetEncryptionKey();
-		return key == NETWORK || key.StartsWith(NETWORK + "_");
+		BaseRadioComponent radio = dial.GetRadio();
+		if (!radio)
+			return false;
+		string key = radio.GetEncryptionKey();
+		return key == NETWORK || key.StartsWith(NETWORK_PREFIX);
 	}
 
 	//------------------------------------------------------------------------------------------------
