@@ -12,6 +12,7 @@ class GRAY_RivalQueue
 	protected int m_iCount;
 	protected int m_iFrame = -1;
 	protected int m_iUsed;
+	protected int m_iShared;
 	protected int m_iStart;
 	protected int m_iHigh;
 	protected int m_iPeak;
@@ -47,11 +48,12 @@ class GRAY_RivalQueue
 		{
 			m_iFrame = frame;
 			m_iUsed = 0;
+			m_iShared = 0;
 			m_iStart = System.GetTickCount();
 		}
 		// A single path often takes less than one clock tick. Summing its
 		// rounded times can miss the cost of a whole burst.
-		return m_iUsed < PER_FRAME && System.GetTickCount(m_iStart) < BUDGET_MS;
+		return m_iUsed < PER_FRAME + m_iShared && System.GetTickCount(m_iStart) < BUDGET_MS;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -59,6 +61,11 @@ class GRAY_RivalQueue
 	{
 		m_iUsed++;
 		bool solved = task.Solve(delayed);
+		// A completed, identical antenna path used no new terrain solve.
+		// Keep the same time and fresh-path limits, with at most one
+		// additional batch of recipient work. A rejection earns no credit.
+		if (solved && task.ReusedPath && m_iShared < PER_FRAME)
+			m_iShared++;
 		if (!solved)
 			m_iCancelled++;
 		if (GRAY_RadioWindow.Active)
@@ -173,6 +180,7 @@ class GRAY_RivalTask
 	bool ReceiverFlat;
 	GRAY_VerticalCut ReceiverCut;
 	IEntity Mount;
+	bool ReusedPath;
 	int Slot;
 
 	//------------------------------------------------------------------------------------------------
@@ -206,7 +214,7 @@ class GRAY_RivalTask
 		if (Mount)
 			shared = Report.Previous(Mount, now, Path);
 		float power = Path.Strength(world, Report.Position, Position, Report.Height, Height, Report.KHz, Report.Model,
-			Report.Cover, now, Report.Rack, Report.Fit, ReceiverFlat, ReceiverCut, shared);
+			Report.Cover, now, Report.Rack, Report.Fit, ReceiverFlat, ReceiverCut, shared, ReusedPath);
 		return power - Held;
 	}
 }

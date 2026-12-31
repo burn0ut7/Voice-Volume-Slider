@@ -43,8 +43,10 @@ class GRAY_RivalPath
 
 	//------------------------------------------------------------------------------------------------
 	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, int freq, int model, int cover, float now,
-		bool rack = false, int fit = 0, bool receiverFlat = false, GRAY_VerticalCut rxCut = null, GRAY_RivalPath shared = null)
+		bool rack = false, int fit = 0, bool receiverFlat = false, GRAY_VerticalCut rxCut = null,
+		GRAY_RivalPath shared = null, out bool reused = false)
 	{
+		reused = false;
 		if (Matches(a, b, tx, rx, freq, model, cover, now, rack, fit, rxCut))
 			return Power(receiverFlat);
 
@@ -55,6 +57,7 @@ class GRAY_RivalPath
 		if (shared && shared != this && shared.m_fUntil == now + LIFE_MS
 			&& shared.Matches(a, b, tx, rx, freq, model, cover, now, rack, fit, rxCut))
 		{
+			reused = true;
 			m_fPower = shared.m_fPower;
 			m_fPattern = shared.m_fPattern;
 			m_fReflection = shared.m_fReflection;
