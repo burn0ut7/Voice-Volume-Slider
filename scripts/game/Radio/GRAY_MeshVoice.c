@@ -32,6 +32,8 @@ class GRAY_MeshCall
 	int Sender, Frequency, Serial, Round;
 	protected float m_fNow;
 	protected ref array<ref GRAY_MeshLeg> m_Legs = {};
+	// Weak lookup keys in the same order as m_Legs. Insert and remove together.
+	protected ref array<BaseTransceiver> m_Dials = {};
 
 	//------------------------------------------------------------------------------------------------
 	bool Valid(float now)
@@ -85,32 +87,9 @@ class GRAY_MeshCall
 			GRAY_RadioWindow.Active.Mesh.Check(hops, margin);
 		if (!found)
 			return;
-		GRAY_MeshLeg leg;
-		foreach (GRAY_MeshLeg current : m_Legs)
-		{
-			if (current.Dial == dial && current.Listener == listener)
-			{
-				leg = current;
-				break;
-			}
-		}
+		GRAY_MeshLeg leg = LegFor(listener, dial, radio, item);
 		if (!leg)
-		{
-			RplId device = GRAY_SpeakerReceiver.DeviceId(item);
-			if (device == RplId.Invalid())
-				return;
-			int index;
-			while (index < radio.TransceiversCount() && radio.GetTransceiver(index) != dial)
-				index++;
-			if (index >= radio.TransceiversCount())
-				return;
-			leg = new GRAY_MeshLeg();
-			leg.Dial = dial;
-			leg.Listener = listener;
-			leg.Index = index;
-			leg.Device = device;
-			m_Legs.Insert(leg);
-		}
+			return;
 		leg.Round = Round;
 		// Suppress changes above the highest modeled modulation. Refresh
 		// before expiry so a missing replication parent can recover.
@@ -124,6 +103,41 @@ class GRAY_MeshCall
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// The native lookup can find a former owner during a transfer.
+	// Always match the controller too, including multiple deliveries.
+	protected GRAY_MeshLeg LegFor(SCR_PlayerController listener, BaseTransceiver dial, BaseRadioComponent radio, IEntity item)
+	{
+		int slot = m_Dials.Find(dial);
+		if (slot >= 0)
+		{
+			if (m_Legs[slot].Listener == listener)
+				return m_Legs[slot];
+			foreach (GRAY_MeshLeg current : m_Legs)
+			{
+				if (current.Dial == dial && current.Listener == listener)
+					return current;
+			}
+		}
+
+		RplId device = GRAY_SpeakerReceiver.DeviceId(item);
+		if (device == RplId.Invalid())
+			return null;
+		int index;
+		while (index < radio.TransceiversCount() && radio.GetTransceiver(index) != dial)
+			index++;
+		if (index >= radio.TransceiversCount())
+			return null;
+		GRAY_MeshLeg leg = new GRAY_MeshLeg();
+		leg.Dial = dial;
+		leg.Listener = listener;
+		leg.Index = index;
+		leg.Device = device;
+		m_Legs.Insert(leg);
+		m_Dials.Insert(dial);
+		return leg;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Release(bool all)
 	{
 		for (int i = m_Legs.Count() - 1; i >= 0; i--)
@@ -134,6 +148,7 @@ class GRAY_MeshCall
 			if (leg.Listener)
 				leg.Listener.GRAY_SendRoute(Sender, Frequency, leg, false);
 			m_Legs.Remove(i);
+			m_Dials.Remove(i);
 		}
 	}
 
