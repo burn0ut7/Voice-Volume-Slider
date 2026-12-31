@@ -14,7 +14,7 @@ class GRAY_MWGlance : GRAY_MilkyWayScreen
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override protected void MapContact(float x, float y, float halfWidth, float up, int index)
+	override protected void MapContact(float x, float y, float halfWidth, float up, int index, float down = 44)
 	{
 		// The hinged display is read-only. Never claim a gameplay action.
 	}

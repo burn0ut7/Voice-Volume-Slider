@@ -17,12 +17,33 @@ The lower right readout shows your callsign, game grid, altitude, heading, speed
 | Contacts | Open All Chat Rooms, Groups and the contact filters. |
 | Overlay Manager | Show or hide markers, routes, measurements, team positions and drawing objects. Open Markers for separate affiliation folders. |
 | Maps | Choose the terrain imagery or elevation relief. Mobile controls grid, place names and roads. Favs stores up to 24 named views for the session. Tap a row to recall the location and scale. Use the pencil to rename it or the bin to request deletion. |
-| Point Dropper | Choose an affiliation and tap repeatedly. Hold on the map to enter a grid. Use the clock for Recently Added Points. |
-| Red X | Tap to arm, then place or reposition one temporary X. Tap the toolbar X to lock or unlock it. Hold to clear it or recover the last position. |
+| Point Dropper | Choose an affiliation and tap open ground to place each point. Tap an existing marker for its wheel. Hold on open ground for grid entry. Use the clock for Recently Added Points and tap a row’s chevrons for Send, Rename and Del. |
+| Red X | Tap to arm, then tap open ground to place or move a temporary fix. Tap the X on the map or its upper-right readout for the wheel. Tap the toolbar X again to lock or unlock placement. Hold the toolbar X to hide the fix or recall its position. |
 | Bloodhound | Pick a point or an active Red X and confirm. The map displays a green line, distance and bearing. Tap the hound again to stop. |
 | Tools | Scroll the grid or switch to a list. Tap the pencil, select two tools to swap, then tap the checkmark to save. Close an unfinished edit to discard it. The gear opens Toolbars and can restore the default order. |
 
-Tap a marker for the radial menu. Hold a marker and tap a new position to move it. Overlapping targets open **Select Item**. The row opens that item. Its focus control zooms to the fix and keeps the list open. By default, holding blank map space hides the controls. The menu button brings them back. Hold a blank part of the map while using the Point Dropper or Quick Nav for grid entry.
+## Marker wheels
+
+Tap a marker for its radial menu. Tap a yellow arrow or hold its icon to reveal more choices. Release to leave the choices open or slide onto one and release to choose it. Back closes the outer choices first. Overlapping targets open **Select Item**. Tap the row to open the item or the crosshair to zoom to it while keeping the list open.
+
+The Red X wheel starts at the top and runs clockwise.
+
+| Control | In-game behavior |
+| --- | --- |
+| Fine Adjust | Zoom in and tap a new location. The arrow also offers typed game-grid entry. Holding the X itself starts fine adjustment. |
+| Range & Bearing | Start a line at the X. Tap open ground for a fixed endpoint or a marker to link the line to it. If several markers overlap, pick the endpoint in **Select Item**. The line follows later moves of either linked endpoint. |
+| Bloodhound | Start or stop guidance to the X. Guidance starts from your position. |
+| Place Marker | Create a separate unknown marker at the fix. The arrow lets you choose friendly, neutral, hostile or unknown. The new marker has its own wheel. |
+| Delete | Forget the temporary fix and its linked measurements and guidance. Saved markers remain in place. Quitting ATAK also forgets the X. |
+| Polar Coordinates | Choose bearing in degrees or mils clockwise from grid north, range in metres or kilometres and inclination in degrees. Apply creates a point, a line or both. |
+| Pair to Self | Toggle a live bearing and distance from your position. The arrow also offers a bullseye and compass overlay. |
+| Compass Overlay | Toggle a compass centered on the fix. Its north follows the map orientation. |
+
+Tap the center of a saved marker’s wheel for details. Tap its name, grid, elevation or remarks to edit. Elevation uses the current altitude unit. Moving a marker to a new grid or map position resamples terrain height. Remarks stay on the local point. Send opens the existing recipient picker. Holding Move, Details or the measuring icon opens their additional controls.
+
+Recenter and zooming out to the whole island close the wheel. If you pan the map while editing a marker, returning to its wheel centers the map on that marker again.
+
+By default, holding blank map space hides the controls. The menu button brings them back. Hold a blank part of the map while using the Point Dropper or Quick Nav for grid entry.
 
 ## Planning and map tools
 

@@ -287,7 +287,7 @@ class GRAY_MWGraphics
 			else if (item.Layer == GRAY_MWMap.L_ROUTE)
 				chart.ResetRoute();
 			else if (item.Layer == GRAY_MWMap.L_RANGE)
-				chart.m_aMeasure.Clear();
+				chart.ClearRange();
 		}
 		Selection.Clear();
 	}

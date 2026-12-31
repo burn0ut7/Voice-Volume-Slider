@@ -41,7 +41,9 @@ class GRAY_MWTeamTools : GRAY_MWInbox
 	{
 		if (View == view)
 			return;
-		if (View == GRAY_EMWTakView.MAP)
+		// The overlap picker belongs to the active measurement. Preserve
+		// its first endpoint until the user chooses a row or backs out.
+		if (View == GRAY_EMWTakView.MAP && !(view == GRAY_EMWTakView.NEARBY && OS.m_Map.CanLinkRange()))
 			OS.m_Map.Cancel();
 		if (m_Stack.Count() > 15)
 			m_Stack.RemoveOrdered(1);
@@ -135,7 +137,10 @@ class GRAY_MWTeamTools : GRAY_MWInbox
 		{
 			if (View == GRAY_EMWTakView.NEARBY)
 				Map();
-			OS.m_Map.Pick(index);
+			if (index > 0 && OS.m_Map.CanLinkRange())
+				OS.m_Map.LinkRange(index);
+			else
+				OS.m_Map.Pick(index);
 		}
 	}
 

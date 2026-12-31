@@ -5,6 +5,7 @@ class GRAY_MWPoint
 	int m_iKind;
 	bool m_bReceived;
 	bool m_bMedical;
+	string m_sRemarks;
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_MWPoint(string name, vector pos, int kind)
@@ -27,6 +28,9 @@ class GRAY_MWBookmark
 class GRAY_MWMap
 {
 	static const int CAPACITY = 48;
+	// Point contacts are one-based. Keep the temporary X outside that array
+	// and away from the negative numbers reserved for people.
+	static const int RED_CONTACT = CAPACITY + 1;
 	static const int MAX_LEGS = 32;
 	static const vector ORIGIN = "360 780 0";
 	static const int MOUNT_WIDTH = 1040;
@@ -92,6 +96,14 @@ class GRAY_MWMap
 	ref GRAY_MWPoint m_RedX;
 	bool m_bRedActive;
 	bool m_bRedLock;
+	GRAY_EMWBranch m_eBranch;
+	bool m_bRecentActions;
+	ref GRAY_MWPolar m_Polar;
+	GRAY_MWPoint m_CompassPoint;
+	GRAY_MWPoint m_Paired;
+	protected GRAY_MWPoint m_FromPoint;
+	protected GRAY_MWPoint m_LineStart;
+	protected GRAY_MWPoint m_LineEnd;
 	GRAY_MWPoint m_Target;
 	float m_fRight = 720;
 	float m_fBottom = 1520;
@@ -209,7 +221,12 @@ class GRAY_MWMap
 	//------------------------------------------------------------------------------------------------
 	vector Ground(vector screen)
 	{
-		vector pos = m_vCenter + Offset(screen - Origin());
+		return Terrain(m_vCenter + Offset(screen - Origin()));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected vector Terrain(vector pos)
+	{
 		BaseWorld world = GetGame().GetWorld();
 		pos[1] = Math.Max(world.GetSurfaceY(pos[0], pos[2]), world.GetOceanBaseHeight());
 		return pos;
@@ -254,6 +271,8 @@ class GRAY_MWMap
 		if (size[0] <= 0 || size[2] <= 0)
 			return;
 		// Reserve room around the island for the tool strip and scale.
+		if (Ring())
+			ShowPointSheet(GRAY_EMWSheet.NONE);
 		m_bFollow = false;
 		m_vCenter = mapEntity.Offset() + size * 0.5;
 		m_iZoom = 0;
@@ -272,7 +291,33 @@ class GRAY_MWMap
 	//------------------------------------------------------------------------------------------------
 	bool Ring()
 	{
-		return m_eSheet == GRAY_EMWSheet.RADIAL || m_eSheet == GRAY_EMWSheet.SELF_RING;
+		return m_eSheet == GRAY_EMWSheet.RADIAL || m_eSheet == GRAY_EMWSheet.SELF_RING || m_eSheet == GRAY_EMWSheet.RED_RING;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_MWPoint RingPoint()
+	{
+		if (m_eSheet == GRAY_EMWSheet.RED_RING && m_bRedActive)
+			return m_RedX;
+		if (m_eSheet == GRAY_EMWSheet.RADIAL && m_Selected && m_aPoints.Contains(m_Selected))
+			return m_Selected;
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The wheel is drawn at the map origin. A child pane can pan or
+	//! recenter independently, so re-anchor on every return to the wheel.
+	protected void ShowPointSheet(GRAY_EMWSheet sheet, bool closeUp = false)
+	{
+		m_eBranch = GRAY_EMWBranch.NONE;
+		m_eSheet = sheet;
+		if (sheet != GRAY_EMWSheet.RADIAL && sheet != GRAY_EMWSheet.RED_RING)
+			return;
+		GRAY_MWPoint point = RingPoint();
+		if (point)
+			Focus(point.m_vPosition, closeUp);
+		else
+			m_eSheet = GRAY_EMWSheet.NONE;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -375,7 +420,7 @@ class GRAY_MWMap
 				hidden.HasFix = false;
 			m_bFollow = false;
 			m_bTrackUp = false;
-			if (!m_bInitialized)
+			if (!m_bInitialized && !Ring())
 			{
 				SCR_MapEntity carto = SCR_MapEntity.GetMapInstance();
 				if (carto)
@@ -392,7 +437,7 @@ class GRAY_MWMap
 		Physics motion = body.GetPhysics();
 		if (motion)
 			m_fSpeed = motion.GetVelocity().Length() * 3.6;
-		if (m_bFollow || !m_bInitialized)
+		if (m_bFollow || (!m_bInitialized && !Ring()))
 			m_vCenter = m_vFix;
 		m_bInitialized = true;
 		if (m_iLeg >= 0 && vector.DistanceXZ(m_vFix, m_aRoute[m_iLeg]) < 12)
@@ -414,6 +459,8 @@ class GRAY_MWMap
 			m_sNotice = "Location off";
 			return;
 		}
+		if (Ring())
+			ShowPointSheet(GRAY_EMWSheet.NONE);
 		if (!m_iZoom)
 			Zoom(3, Origin());
 		m_bFollow = true;
@@ -425,7 +472,19 @@ class GRAY_MWMap
 	{
 		if (m_eSheet != GRAY_EMWSheet.NONE)
 		{
-			if (m_eSheet == GRAY_EMWSheet.PREFERENCES && m_eChoice)
+			if (Ring() && m_eBranch != GRAY_EMWBranch.NONE)
+				m_eBranch = GRAY_EMWBranch.NONE;
+			else if (m_eSheet == GRAY_EMWSheet.RED_RING)
+				m_eSheet = GRAY_EMWSheet.NONE;
+			else if (m_eSheet == GRAY_EMWSheet.POLAR && m_Polar && m_Polar.Source)
+			{
+				if (m_Polar.Source == m_RedX)
+					ShowPointSheet(GRAY_EMWSheet.RED_RING);
+				else
+					ShowPointSheet(GRAY_EMWSheet.RADIAL);
+				m_Polar = null;
+			}
+			else if (m_eSheet == GRAY_EMWSheet.PREFERENCES && m_eChoice)
 				m_eChoice = GRAY_EMWChoice.NONE;
 			else if (m_eSheet == GRAY_EMWSheet.PREFERENCES && m_iPreferencePage == 6)
 				m_iPreferencePage = 4;
@@ -436,7 +495,7 @@ class GRAY_MWMap
 			else if (m_eSheet == GRAY_EMWSheet.PREFERENCES && !m_sPreferenceFilter.IsEmpty())
 				m_sPreferenceFilter = "";
 			else if (m_eSheet == GRAY_EMWSheet.REMOVE)
-				m_eSheet = m_eDeleteParent;
+				ShowPointSheet(m_eDeleteParent);
 			else if (m_eSheet == GRAY_EMWSheet.SHAPE_CARD)
 				m_eSheet = m_eShapeParent;
 			else if (m_eSheet == GRAY_EMWSheet.SHAPE_REMOVE)
@@ -458,9 +517,9 @@ class GRAY_MWMap
 			else if (m_eSheet == GRAY_EMWSheet.MARKERS)
 				m_eSheet = GRAY_EMWSheet.FOLDERS;
 			else if (m_eSheet == GRAY_EMWSheet.SYMBOL)
-				m_eSheet = GRAY_EMWSheet.RADIAL;
+				ShowPointSheet(GRAY_EMWSheet.RADIAL);
 			else if (m_eSheet == GRAY_EMWSheet.DETAIL)
-				m_eSheet = m_eDetailParent;
+				ShowPointSheet(m_eDetailParent);
 			else
 				Cancel();
 			return true;
@@ -486,6 +545,10 @@ class GRAY_MWMap
 		if (m_eTool == GRAY_EMWTool.POINTER && !m_bPinned)
 			m_bPointer = false;
 		m_eChoice = GRAY_EMWChoice.NONE;
+		m_eBranch = GRAY_EMWBranch.NONE;
+		m_bRecentActions = false;
+		m_Polar = null;
+		m_FromPoint = null;
 		m_bRouteDraw = false;
 		m_Graphics.Selection.Clear();
 		m_aDraftChecks.Clear();
@@ -543,9 +606,11 @@ class GRAY_MWMap
 			m_Selected = null;
 			m_Destination = null;
 			m_Quick = null;
-			m_bRedActive = false;
-			m_bRedLock = false;
-			m_RedX = null;
+			ClearRed(true);
+			m_Paired = null;
+			m_CompassPoint = null;
+			if (m_LineStart || m_LineEnd)
+				ClearRange();
 			m_bPointer = false;
 			m_bPinned = false;
 			m_aPoints.Clear();
@@ -553,7 +618,10 @@ class GRAY_MWMap
 		if (m_iClearGroups & 2)
 			ResetRoute();
 		if (m_iClearGroups & 4)
-			m_aMeasure.Clear();
+		{
+			m_Paired = null;
+			ClearRange();
+		}
 		if (m_iClearGroups & 8)
 			m_Graphics.Items.Clear();
 		if (m_iClearGroups & 16)
@@ -591,6 +659,7 @@ class GRAY_MWMap
 	{
 		if (!point)
 			return;
+		DetachPoint(point);
 		if (point == m_Destination)
 			m_Destination = null;
 		if (point == m_Selected)
@@ -652,6 +721,248 @@ class GRAY_MWMap
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void SetRange(vector start, vector end, int mode, GRAY_MWPoint first = null, GRAY_MWPoint last = null)
+	{
+		m_aMeasure.Clear();
+		m_aMeasure.Insert(start);
+		m_aMeasure.Insert(end);
+		m_iMeasureMode = mode;
+		m_LineStart = first;
+		m_LineEnd = last;
+		Enable(L_RANGE);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ClearRange()
+	{
+		m_LineStart = null;
+		m_LineEnd = null;
+		m_aMeasure.Clear();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RefreshRange()
+	{
+		if (m_aMeasure.Count() != 2)
+			return;
+		if (m_LineStart)
+			m_aMeasure[0] = m_LineStart.m_vPosition;
+		if (m_LineEnd)
+			m_aMeasure[1] = m_LineEnd.m_vPosition;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void DetachPoint(GRAY_MWPoint point)
+	{
+		if (m_Paired == point)
+			m_Paired = null;
+		if (m_CompassPoint == point)
+			m_CompassPoint = null;
+		if (m_FromPoint == point || (m_Polar && m_Polar.Source == point))
+			Cancel();
+		if (m_LineStart == point || m_LineEnd == point)
+			ClearRange();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Holding the toolbar remembers the last fix. Delete and Quit forget it.
+	void ClearRed(bool forget)
+	{
+		if (m_RedX)
+		{
+			DetachPoint(m_RedX);
+			if (m_Destination == m_RedX)
+				m_Destination = null;
+			if (m_Target == m_RedX)
+				m_Target = null;
+		}
+		m_bRedActive = false;
+		m_bRedLock = false;
+		if (forget)
+			m_RedX = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void MoveMark(GRAY_MWPoint point, vector pos)
+	{
+		point.m_vPosition = pos;
+		RefreshRange();
+		if (m_eSheet != GRAY_EMWSheet.DETAIL)
+			Cancel();
+		Focus(pos);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	GRAY_MWPoint EditPoint()
+	{
+		if (m_eSheet == GRAY_EMWSheet.DETAIL && m_Selected && m_aPoints.Contains(m_Selected))
+			return m_Selected;
+		return RingPoint();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetPointHeight(float height)
+	{
+		GRAY_MWPoint point = EditPoint();
+		if (!point || point == m_RedX)
+			return;
+		vector pos = point.m_vPosition;
+		pos[1] = height;
+		point.m_vPosition = pos;
+		RefreshRange();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void FineAdjust(GRAY_MWPoint point)
+	{
+		if (!point)
+			return;
+		if (point == m_RedX)
+			Tool(GRAY_EMWTool.MOVE_RED);
+		else
+		{
+			m_Selected = point;
+			Tool(GRAY_EMWTool.MOVE);
+		}
+		Focus(point.m_vPosition, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ToggleBranch(GRAY_EMWBranch branch)
+	{
+		if (!RingPoint())
+			return;
+		if (m_eBranch == branch)
+			m_eBranch = GRAY_EMWBranch.NONE;
+		else
+			m_eBranch = branch;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Red X is never inserted into the persistent point list. Place Marker
+	//! makes an independent point at that fix, leaving the X available.
+	void MarkAction(GRAY_EMWAction action, int value)
+	{
+		GRAY_MWPoint point = RingPoint();
+		if (!point)
+			return;
+		bool red = point == m_RedX;
+		switch (action)
+		{
+			case GRAY_EMWAction.MARK_MORE:
+				ToggleBranch(value);
+				break;
+			case GRAY_EMWAction.MARK_FINE:
+				FineAdjust(point);
+				break;
+			case GRAY_EMWAction.MARK_LINE:
+			case GRAY_EMWAction.MARK_BULL:
+				Tool(GRAY_EMWTool.RANGE);
+				m_iRangeMode = R_LINE;
+				if (action == GRAY_EMWAction.MARK_BULL)
+					m_iRangeMode = R_BULL;
+				m_FromPoint = point;
+				m_aDraft.Insert(point.m_vPosition);
+				break;
+			case GRAY_EMWAction.MARK_PAIR:
+				if (m_Paired == point)
+					m_Paired = null;
+				else if (!m_bLocated)
+				{
+					m_sNotice = "Location off";
+					return;
+				}
+				else
+				{
+					m_Paired = point;
+					Enable(L_RANGE);
+				}
+				Cancel();
+				break;
+			case GRAY_EMWAction.MARK_COMPASS:
+				if (m_CompassPoint == point)
+					m_CompassPoint = null;
+				else
+					m_CompassPoint = point;
+				Cancel();
+				break;
+			case GRAY_EMWAction.MARK_POLAR:
+				Cancel();
+				m_Polar = new GRAY_MWPolar();
+				m_Polar.Source = point;
+				m_eSheet = GRAY_EMWSheet.POLAR;
+				break;
+			case GRAY_EMWAction.RED_NAV:
+				if (!red)
+					return;
+				if (m_Destination == point)
+				{
+					m_Destination = null;
+					Cancel();
+					return;
+				}
+				if (!m_bLocated)
+				{
+					m_sNotice = "Location off";
+					return;
+				}
+				m_Target = point;
+				Choose(GRAY_EMWAction.TRACK, 0);
+				break;
+			case GRAY_EMWAction.RED_PLACE:
+				if (!red)
+					return;
+				if (m_aPoints.Count() >= CAPACITY)
+				{
+					m_sNotice = "Point limit reached";
+					return;
+				}
+				if (value < 0)
+					value = 3;
+				Mark(point.m_vPosition, value);
+				Cancel();
+				ShowPointSheet(GRAY_EMWSheet.RADIAL);
+				break;
+			case GRAY_EMWAction.RED_CLEAR:
+				if (red)
+				{
+					Cancel();
+					ClearRed(true);
+				}
+				break;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ApplyPolar()
+	{
+		if (m_eSheet != GRAY_EMWSheet.POLAR || !m_Polar || !m_Polar.Source)
+			return;
+		GRAY_MWPoint point = m_Polar.Source;
+		vector pos = m_Polar.Destination();
+		if (!InBounds(pos) || vector.DistanceXZ(point.m_vPosition, pos) < 0.05)
+		{
+			m_sNotice = "Invalid map position";
+			return;
+		}
+		GRAY_MWPoint end;
+		if (m_Polar.Output != 1)
+		{
+			if (m_aPoints.Count() >= CAPACITY)
+			{
+				m_sNotice = "Point limit reached";
+				return;
+			}
+			Mark(pos, m_Polar.Kind);
+			end = m_Selected;
+		}
+		if (m_Polar.Output != 0)
+			SetRange(point.m_vPosition, pos, R_LINE, point, end);
+		Cancel();
+		Focus(pos);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void RedControl(bool held)
 	{
 		bool placing = m_eTool == GRAY_EMWTool.RED_X;
@@ -660,10 +971,7 @@ class GRAY_MWMap
 		{
 			if (m_bRedActive || placing)
 			{
-				if (m_Destination == m_RedX)
-					m_Destination = null;
-				m_bRedActive = false;
-				m_bRedLock = false;
+				ClearRed(false);
 				return;
 			}
 			if (!m_RedX)
@@ -691,6 +999,12 @@ class GRAY_MWMap
 		vector pos = Vector(entry.Substring(0, 5).ToInt(), 0, entry.Substring(5, 5).ToInt());
 		if (!InBounds(pos))
 			return false;
+		GRAY_MWPoint point = EditPoint();
+		if (point)
+		{
+			MoveMark(point, Terrain(pos));
+			return true;
+		}
 		Focus(pos);
 		if (m_eTool == GRAY_EMWTool.PIN || m_eTool == GRAY_EMWTool.CASEVAC || m_eTool == GRAY_EMWTool.QUICK_NAV)
 			Touch(Origin(), false);
@@ -747,10 +1061,33 @@ class GRAY_MWMap
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Measure(vector pos)
+	bool CanLinkRange(GRAY_MWPoint point = null)
+	{
+		return m_eTool == GRAY_EMWTool.RANGE && (m_iRangeMode == R_LINE || m_iRangeMode == R_BULL) && (!point || point != m_FromPoint);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Reuse the same projected hit as a marker tap. Dynamic range handles
+	//! and circles keep free placement even when they lie over a marker.
+	void LinkRange(int id)
+	{
+		if (!CanLinkRange())
+			return;
+		GRAY_MWPoint point;
+		if (id == RED_CONTACT && m_bRedActive)
+			point = m_RedX;
+		else if (m_aPoints.IsIndexValid(id - 1))
+			point = m_aPoints[id - 1];
+		if (point)
+			Measure(point.m_vPosition, point);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Measure(vector pos, GRAY_MWPoint point = null)
 	{
 		if (m_aDraft.IsEmpty())
 		{
+			m_FromPoint = point;
 			m_aDraft.Insert(pos);
 			return;
 		}
@@ -770,9 +1107,7 @@ class GRAY_MWMap
 		}
 		else
 		{
-			m_iMeasureMode = m_iRangeMode;
-			m_aMeasure.Copy(m_aDraft);
-			Enable(L_RANGE);
+			SetRange(m_aDraft[0], pos, m_iRangeMode, m_FromPoint, point);
 		}
 		Cancel();
 	}
@@ -854,8 +1189,13 @@ class GRAY_MWMap
 			case GRAY_EMWTool.MOVE:
 			{
 				if (m_Selected)
-					m_Selected.m_vPosition = pos;
-				Cancel();
+					MoveMark(m_Selected, pos);
+				return;
+			}
+			case GRAY_EMWTool.MOVE_RED:
+			{
+				if (m_bRedActive && m_RedX)
+					MoveMark(m_RedX, pos);
 				return;
 			}
 			case GRAY_EMWTool.RED_X:
@@ -863,6 +1203,7 @@ class GRAY_MWMap
 					m_RedX = new GRAY_MWPoint("Red X", pos, 4);
 				m_RedX.m_vPosition = pos;
 				m_bRedActive = true;
+				RefreshRange();
 				return;
 			case GRAY_EMWTool.PIN:
 			{
@@ -896,6 +1237,14 @@ class GRAY_MWMap
 	// Negative is the live self marker. Placed points use their one-based list index.
 	void Pick(int index)
 	{
+		if (index == RED_CONTACT && m_bRedActive && m_RedX)
+		{
+			// Opening and dismissing the wheel alone must not lock a movable X.
+			if (m_eTool != GRAY_EMWTool.RED_X)
+				Cancel();
+			ShowPointSheet(GRAY_EMWSheet.RED_RING);
+			return;
+		}
 		if (index < 0 && m_bLocated)
 		{
 			Cancel();
@@ -907,9 +1256,7 @@ class GRAY_MWMap
 			return;
 		Cancel();
 		m_Selected = m_aPoints[index - 1];
-		m_bFollow = false;
-		m_vCenter = m_Selected.m_vPosition;
-		m_eSheet = GRAY_EMWSheet.RADIAL;
+		ShowPointSheet(GRAY_EMWSheet.RADIAL);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -996,8 +1343,16 @@ class GRAY_MWMap
 			case GRAY_EMWAction.BRIGHTNESS: ShowPane(GRAY_EMWSheet.BRIGHTNESS); break;
 			case GRAY_EMWAction.EXIT_TAK: ShowPane(GRAY_EMWSheet.EXIT); break;
 			case GRAY_EMWAction.HISTORY:
+				m_bRecentActions = false;
 				m_eTool = GRAY_EMWTool.PAN;
 				m_eSheet = GRAY_EMWSheet.HISTORY;
+				break;
+			case GRAY_EMWAction.POINT_ACTIONS:
+				if (m_eSheet == GRAY_EMWSheet.HISTORY && m_aPoints.IsIndexValid(value))
+				{
+					m_bRecentActions = !m_bRecentActions || m_Selected != m_aPoints[value];
+					m_Selected = m_aPoints[value];
+				}
 				break;
 			case GRAY_EMWAction.OPEN_KIND:
 				m_iFolder = value;
@@ -1009,25 +1364,26 @@ class GRAY_MWMap
 				m_iHiddenKinds = m_iHiddenKinds ^ (1 << value);
 				Enable(L_POINTS);
 				break;
-			case GRAY_EMWAction.SYMBOL: m_eSheet = GRAY_EMWSheet.SYMBOL; break;
+			case GRAY_EMWAction.SYMBOL:
+				m_eBranch = GRAY_EMWBranch.NONE;
+				m_eSheet = GRAY_EMWSheet.SYMBOL;
+				break;
 			case GRAY_EMWAction.CHANGE_KIND:
 				if (m_Selected)
 				{
 					m_Selected.m_iKind = value;
 					m_iHiddenKinds &= ~(1 << value);
 				}
-				m_eSheet = GRAY_EMWSheet.RADIAL;
+				ShowPointSheet(GRAY_EMWSheet.RADIAL);
 				break;
 			case GRAY_EMWAction.MEASURE_POINT:
 				if (m_Selected && m_bLocated)
 				{
-					m_aMeasure.Clear();
-					m_iMeasureMode = R_LINE;
-					m_aMeasure.Insert(m_vFix);
-					m_aMeasure.Insert(m_Selected.m_vPosition);
-					Enable(L_RANGE);
+					SetRange(m_vFix, m_Selected.m_vPosition, R_LINE, null, m_Selected);
 					Cancel();
 				}
+				else if (!m_bLocated)
+					m_sNotice = "Location off";
 				break;
 			case GRAY_EMWAction.CENTER_POINT:
 				if (m_Selected)
@@ -1181,6 +1537,7 @@ class GRAY_MWMap
 				break;
 			case GRAY_EMWAction.SELF: ShowPane(GRAY_EMWSheet.SELF); break;
 			case GRAY_EMWAction.DETAILS:
+				m_eBranch = GRAY_EMWBranch.NONE;
 				m_eDetailParent = m_eSheet;
 				m_eSheet = GRAY_EMWSheet.DETAIL;
 				break;
@@ -1197,6 +1554,7 @@ class GRAY_MWMap
 			case GRAY_EMWAction.RANGE_MODE:
 				if (value >= R_CIRCLE && value <= R_BULL)
 				{
+					m_FromPoint = null;
 					m_iRangeMode = value;
 					m_aDraft.Clear();
 				}
@@ -1279,12 +1637,15 @@ class GRAY_MWMap
 				break;
 			case GRAY_EMWAction.MOVE: Tool(GRAY_EMWTool.MOVE); break;
 			case GRAY_EMWAction.REMOVE:
+				m_eBranch = GRAY_EMWBranch.NONE;
 				m_eDeleteParent = m_eSheet;
 				m_eSheet = GRAY_EMWSheet.REMOVE;
 				break;
 			case GRAY_EMWAction.CONFIRM:
 				RemovePoint(m_Selected);
 				Cancel();
+				if (m_eDeleteParent == GRAY_EMWSheet.HISTORY)
+					m_eSheet = GRAY_EMWSheet.HISTORY;
 				break;
 			case GRAY_EMWAction.LAYER:
 				if (value >= L_RASTER && value <= L_TRACKS)
@@ -1293,21 +1654,28 @@ class GRAY_MWMap
 					m_iLayers = m_iLayers ^ flag;
 				}
 				break;
+			case GRAY_EMWAction.RED_OPEN:
+				Pick(RED_CONTACT);
+				break;
 			case GRAY_EMWAction.SELECT:
+				m_bRecentActions = false;
 				if (!m_aPoints.IsIndexValid(value))
 					break;
 				m_Selected = m_aPoints[value];
 				Enable(L_POINTS);
 				m_iHiddenKinds &= ~(1 << m_Selected.m_iKind);
-				Focus(m_Selected.m_vPosition, held);
-				if (m_eSheet != GRAY_EMWSheet.HISTORY)
-					m_eSheet = GRAY_EMWSheet.RADIAL;
+				if (m_eSheet == GRAY_EMWSheet.HISTORY)
+					Focus(m_Selected.m_vPosition, held);
+				else
+					ShowPointSheet(GRAY_EMWSheet.RADIAL, held);
 				break;
 			case GRAY_EMWAction.UNDO:
 				if (!m_aDraft.IsEmpty())
 				{
 					m_aDraftChecks.RemoveItemOrdered(m_aDraft.Count() - 1);
 					m_aDraft.RemoveOrdered(m_aDraft.Count() - 1);
+					if (m_aDraft.IsEmpty())
+						m_FromPoint = null;
 				}
 				break;
 			case GRAY_EMWAction.FINISH:
@@ -1321,7 +1689,7 @@ class GRAY_MWMap
 				break;
 			case GRAY_EMWAction.CLEAR:
 				if (value == L_RANGE)
-					m_aMeasure.Clear();
+					ClearRange();
 				else if (value == L_ROUTE)
 					ResetRoute();
 				break;
@@ -1381,6 +1749,8 @@ class GRAY_MWMap
 		m_RedX = source.m_RedX;
 		m_bRedActive = source.m_bRedActive;
 		m_bRedLock = source.m_bRedLock;
+		m_CompassPoint = source.m_CompassPoint;
+		m_Paired = source.m_Paired;
 		m_Graphics = source.m_Graphics;
 		m_bPointer = source.m_bPointer && source.m_bPinned;
 		m_bPinned = m_bPointer;

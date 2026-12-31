@@ -1,9 +1,10 @@
-class GRAY_MWFieldScreen : GRAY_MWPreferences
+class GRAY_MWFieldScreen : GRAY_MWMarkerMenu
 {
 	protected void Radial(GRAY_MWMap chart)
 	{
 		bool own = chart.m_eSheet == GRAY_EMWSheet.SELF_RING;
-		if (m_View.Mounted() || (!own && !chart.m_Selected))
+		bool red = chart.m_eSheet == GRAY_EMWSheet.RED_RING;
+		if (m_View.Mounted() || (!own && !chart.RingPoint()))
 			return;
 		m_aAreas.Clear();
 		Zone(GRAY_EMWAction.BACK, 0, 0, m_View.Width(), m_View.Height());
@@ -12,18 +13,11 @@ class GRAY_MWFieldScreen : GRAY_MWPreferences
 		if (m_View.Landscape())
 			scale = 0.78;
 		Place(center[0], center[1], scale);
-		for (int arc; arc < 64; arc++)
-		{
-			float a = arc * 5.625 * Math.DEG2RAD;
-			float b = (arc + 1) * 5.625 * Math.DEG2RAD;
-			float u = Math.Sin(a);
-			float v = Math.Cos(a);
-			float p = Math.Sin(b);
-			float q = Math.Cos(b);
-			Fill({u * 105, -v * 105, u * 223, -v * 223, p * 223, -q * 223, p * 105, -q * 105}, 0xEB100E0C);
-		}
+		MenuArc(0, 360, 105, 224, 0xEB100E0C);
 		array<int> actions = {GRAY_EMWAction.RENAME, GRAY_EMWAction.SYMBOL, GRAY_EMWAction.NAVIGATE, GRAY_EMWAction.DETAILS, GRAY_EMWAction.REMOVE, GRAY_EMWAction.TAK, GRAY_EMWAction.MOVE, GRAY_EMWAction.MEASURE_POINT};
-		if (own)
+		if (red)
+			actions = {GRAY_EMWAction.MARK_FINE, GRAY_EMWAction.MARK_LINE, GRAY_EMWAction.RED_NAV, GRAY_EMWAction.RED_PLACE, GRAY_EMWAction.RED_CLEAR, GRAY_EMWAction.MARK_POLAR, GRAY_EMWAction.MARK_PAIR, GRAY_EMWAction.MARK_COMPASS};
+		else if (own)
 		{
 			actions[0] = GRAY_EMWAction.CALLSIGN;
 			actions[1] = GRAY_EMWAction.TAK;
@@ -38,8 +32,14 @@ class GRAY_MWFieldScreen : GRAY_MWPreferences
 			float angle = i * 45 * Math.DEG2RAD;
 			float x = Math.Sin(angle) * 163;
 			float y = -Math.Cos(angle) * 163;
-			int value;
-			switch (i)
+			int value = 0;
+			if (red)
+			{
+				if (action == GRAY_EMWAction.RED_PLACE)
+					value = -1;
+				MarkIcon(chart, action, value, x, y);
+			}
+			else switch (i)
 			{
 				case 0: Pencil(x, y); break;
 				case 1:
@@ -78,13 +78,7 @@ class GRAY_MWFieldScreen : GRAY_MWPreferences
 						Crosshair(x, y, 29, SAND);
 						break;
 					}
-					for (int j; j < 4; j++)
-					{
-						float dx = Math.Sin(j * 90 * Math.DEG2RAD);
-						float dy = Math.Cos(j * 90 * Math.DEG2RAD);
-						Bar(x, y, x + dx * 25, y + dy * 25, 4, SAND);
-						Stroke({x + dx * 14 - dy * 10, y + dy * 14 + dx * 10, x + dx * 25, y + dy * 25, x + dx * 14 + dy * 10, y + dy * 14 - dx * 10}, 4, SAND);
-					}
+					MarkIcon(chart, action, value, x, y);
 					break;
 				case 7:
 					if (own)
@@ -101,8 +95,23 @@ class GRAY_MWFieldScreen : GRAY_MWPreferences
 		vector pos = chart.m_vFix;
 		if (own)
 			Zone(GRAY_EMWAction.SELF, -103, -103, 206, 206, -1);
+		else if (red)
+		{
+			BranchControl(chart, 0, GRAY_EMWBranch.ADJUST);
+			BranchControl(chart, 3, GRAY_EMWBranch.PLACE);
+			BranchControl(chart, 6, GRAY_EMWBranch.PAIR);
+			title = "Red X";
+			pos = chart.m_RedX.m_vPosition;
+			RedCross(0, 0);
+			Box(-51, 32, 102, 36, 0xDC000000, 5);
+			Center(title, 0, 50, 27, EXPAND_INK, true);
+			Zone(GRAY_EMWAction.BACK, -103, -103, 206, 206, -1);
+		}
 		else
 		{
+			BranchControl(chart, 3, GRAY_EMWBranch.INFO);
+			BranchControl(chart, 6, GRAY_EMWBranch.ADJUST);
+			BranchControl(chart, 7, GRAY_EMWBranch.PAIR);
 			title = chart.m_Selected.m_sName;
 			pos = chart.m_Selected.m_vPosition;
 			PointIcon(0, 0, chart.m_Selected.m_iKind, 26);
@@ -110,6 +119,7 @@ class GRAY_MWFieldScreen : GRAY_MWPreferences
 			Center(title, 0, -59, 28, WHITE, false, 178);
 			Zone(GRAY_EMWAction.DETAILS, -103, -103, 206, 206, -1);
 		}
+		m_aAreas[m_aAreas.Count() - 1].m_bHub = true;
 		Place();
 		float left = chart.m_fRight - 287;
 		Box(left, 163, 282, 110, 0xCA000000, 9);
@@ -119,11 +129,8 @@ class GRAY_MWFieldScreen : GRAY_MWPreferences
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Detail(GRAY_MWMap chart)
+	protected void PointDistance(GRAY_MWMap chart, vector pos, float y)
 	{
-		GRAY_MWPoint point = chart.m_Selected;
-		vector pos = point.m_vPosition;
-		float y = Rows(GRAY_EMWList.DETAIL, 211, 527, 97);
 		Label("From You", 12, y + 18, 25, ACTIVE);
 		Box(0, y + 39, 720, 144, HEADER);
 		if (chart.m_bLocated)
@@ -141,18 +148,57 @@ class GRAY_MWFieldScreen : GRAY_MWPreferences
 		}
 		else
 			Center("Location off", 360, y + 108, 32, DIM);
-		Label("Type", 12, y + 210, 26, ACTIVE);
-		string kind = "Ground";
-		if (point.m_bMedical)
-			kind = "CASEVAC";
-		Cell(GRAY_EMWAction.SYMBOL, Affiliation(point.m_iKind) + "  /  " + kind, 6, y + 231, 660);
-		Cell(GRAY_EMWAction.MOVE, "Move", 6, y + 326, 322);
-		Cell(GRAY_EMWAction.REMOVE, "Delete", 341, y + 326, 324);
-		string source = "Local";
-		if (point.m_bReceived)
-			source = "Received";
-		Label("Source", 12, y + 443, 26, ACTIVE);
-		Label(source, 17, y + 485, 34);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void PointRemarks(GRAY_MWPoint point, float y)
+	{
+		Label("Remarks", 12, y + 443, 26, ACTIVE);
+		Box(8, y + 465, 658, 173, HEADER, 5);
+		Pencil(620, y + 550);
+		int start;
+		string text = point.m_sRemarks;
+		if (text.IsEmpty())
+			Label("Add remarks", 22, y + 499, 30, DIM);
+		for (int row; row < 5 && start < text.Length(); row++)
+		{
+			int end = LineEnd(text, start, 550.0 / 28, 12);
+			Label(text.Substring(start, end - start), 22, y + 486 + row * 32, 28, WHITE, false, 0, 550);
+			start = end;
+		}
+		Zone(GRAY_EMWAction.POINT_REMARKS, 8, y + 461, 658, 181);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Detail(GRAY_MWMap chart)
+	{
+		GRAY_MWPoint point = chart.m_Selected;
+		if (!point)
+			return;
+		vector pos = point.m_vPosition;
+		float y = Rows(GRAY_EMWList.DETAIL, 211, 730, 97);
+		if (InList(y + 92, 92))
+			PointDistance(chart, pos, y);
+		if (InList(y + 300, 109))
+		{
+			Label("Type", 12, y + 210, 26, ACTIVE);
+			string kind = "Ground";
+			if (point.m_bMedical)
+				kind = "CASEVAC";
+			Cell(GRAY_EMWAction.SYMBOL, Affiliation(point.m_iKind) + "  /  " + kind, 6, y + 231, 660);
+			Cell(GRAY_EMWAction.MOVE, "Move", 6, y + 326, 322);
+			Cell(GRAY_EMWAction.REMOVE, "Delete", 341, y + 326, 324);
+		}
+		if (InList(y + 536, 106))
+			PointRemarks(point, y);
+		if (InList(y + 690, 40))
+		{
+			string source = "Local";
+			if (point.m_bReceived)
+				source = "Received";
+			Label("Source", 12, y + 667, 26, ACTIVE);
+			Label(source, 17, y + 704, 32);
+		}
 		EndRows();
 		Box(0, 0, 720, 211, DARK);
 		PointIcon(48, 46, point.m_iKind, 33);
@@ -162,11 +208,15 @@ class GRAY_MWFieldScreen : GRAY_MWPreferences
 		Bar(648, 65, 686, 27, 4, SAND);
 		Zone(GRAY_EMWAction.CANCEL, 610, 0, 110, 88);
 		Label("Coordinate", 12, 103, 25, ACTIVE);
-		Box(8, 124, 592, 80, HEADER);
-		Label(GRAY_MWMap.Grid(pos), 19, 145, 32, WHITE, true);
-		Label(m_OS.m_Home.Layout.Altitude(pos[1]), 19, 182, 30, WHITE, true);
+		Label("Elevation", 354, 103, 25, ACTIVE);
+		Box(8, 124, 331, 80, HEADER, 4);
+		Box(347, 124, 253, 80, HEADER, 4);
+		Center(GRAY_MWMap.Grid(pos), 173, 164, 32, WHITE, true, 317);
+		Center(m_OS.m_Home.Layout.Altitude(pos[1]), 473, 164, 30, WHITE, true, 241);
+		Zone(GRAY_EMWAction.MARK_GRID, 4, 121, 339, 87);
+		Zone(GRAY_EMWAction.POINT_HEIGHT, 343, 121, 260, 87);
 		Crosshair(659, 164, 33, WHITE);
-		Zone(GRAY_EMWAction.CENTER_POINT, 4, 121, 712, 87);
+		Zone(GRAY_EMWAction.CENTER_POINT, 603, 121, 113, 87);
 		Cell(GRAY_EMWAction.TAK, "Send", 0, m_fPaneEnd - 91, 240, GRAY_EMWTakCommand.SHARE_POINT);
 		Cell(GRAY_EMWAction.RENAME, "Rename", 240, m_fPaneEnd - 91, 240);
 		Cell(GRAY_EMWAction.NAVIGATE, "Go To", 480, m_fPaneEnd - 91, 240);
@@ -345,6 +395,7 @@ class GRAY_MWFieldScreen : GRAY_MWPreferences
 						case GRAY_EMWSheet.MARKERS:
 						case GRAY_EMWSheet.HISTORY: Items(chart, false); break;
 						case GRAY_EMWSheet.DETAIL: Detail(chart); break;
+						case GRAY_EMWSheet.POLAR: PolarEntry(chart); break;
 						case GRAY_EMWSheet.HOUND: Hound(chart); break;
 						case GRAY_EMWSheet.FENCES:
 					case GRAY_EMWSheet.DRAWINGS: DrawingTools(chart); break;

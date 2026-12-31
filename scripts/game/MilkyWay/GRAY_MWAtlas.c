@@ -273,7 +273,7 @@ class GRAY_MWAtlas
 			return false;
 		if (x < 201 && y < view.Top() + 458)
 			return false;
-		if (chart.m_eSheet == GRAY_EMWSheet.RADIAL)
+		if (chart.Ring())
 			return vector.Distance(p, chart.Origin()) >= 339;
 		if (chart.m_bToolbar)
 		{
@@ -286,7 +286,7 @@ class GRAY_MWAtlas
 			if (guiding && x < view.Left() + 480 && y > chart.m_fBottom - 177)
 				return false;
 		}
-		if (!chart.m_fPaneWidth && (chart.m_eTool != GRAY_EMWTool.PAN || chart.m_bRedActive) && y < view.Top() + 197 && x > view.Right() - 630)
+		if (!chart.m_fPaneWidth && (chart.m_eTool != GRAY_EMWTool.PAN || chart.m_bRedActive) && y < view.Top() + 250 && x > view.Right() - 630)
 			return false;
 		return true;
 	}

@@ -2,6 +2,7 @@
 class GRAY_MWChart : GRAY_MWCanvas
 {
 	protected ref GRAY_MWAtlas m_Atlas;
+	protected ref array<vector> m_aCardinals = {};
 
 	//------------------------------------------------------------------------------------------------
 	protected static const int SAND = 0xFFE6DFC9;
@@ -247,12 +248,12 @@ class GRAY_MWChart : GRAY_MWCanvas
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void MapContact(float x, float y, float halfWidth, float up, int index)
+	protected void MapContact(float x, float y, float halfWidth, float up, int index, float down = 44)
 	{
 		float left = Math.Max(0, x - halfWidth);
 		float top = Math.Max(m_View.Top(), y - up);
 		float right = Math.Min(m_View.Right(), x + halfWidth);
-		float end = Math.Min(m_View.Bottom(), y + 44);
+		float end = Math.Min(m_View.Bottom(), y + down);
 		if (right - left > 16 && end - top > 16)
 			Zone(GRAY_EMWAction.MAP, left, top, right - left, end - top, index);
 	}
@@ -404,16 +405,169 @@ class GRAY_MWChart : GRAY_MWCanvas
 					Zone(GRAY_EMWAction.RANGE_END, handle[0] - 36, handle[1] - 36, 72, 72, index);
 			}
 		}
-		vector mid = chart.Project((a + b) * 0.5);
-		float labelY = mid[1] - 59;
-		vector self = chart.Project(chart.m_vFix);
-		if (chart.m_bLocated && Math.AbsFloat(self[0] - mid[0]) < 190 && Math.AbsFloat(self[1] - labelY) < 83)
-			labelY = mid[1] + 74;
-		if (!chart.Ring())
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RedCross(float x, float y)
+	{
+		Bar(x - 19, y - 19, x + 19, y + 19, 11, 0x99090000);
+		Bar(x - 19, y + 19, x + 19, y - 19, 11, 0x99090000);
+		Bar(x - 19, y - 19, x + 19, y + 19, 7, 0xFFFF3632);
+		Bar(x - 19, y + 19, x + 19, y - 19, 7, 0xFFFF3632);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool ShowAnchor(GRAY_MWMap chart, GRAY_MWPoint point)
+	{
+		if (point == chart.m_RedX)
+			return chart.m_bRedActive;
+		return chart.Visible(GRAY_MWMap.L_POINTS) && chart.KindVisible(point.m_iKind);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A compass overlay follows its selected map object, including in track-up.
+	protected void CompassOverlay(GRAY_MWMap chart)
+	{
+		vector p = chart.Project(chart.m_CompassPoint.m_vPosition);
+		float x = p[0];
+		float y = p[1];
+		if (x < -215 || x > chart.m_fRight + 215 || y < -215 || y > chart.m_fBottom + 215)
+			return;
+		Dot(x, y, 163, 0x39162125);
+		Dot(x, y, 164, 0xD10A1016, 8);
+		Dot(x, y, 164, WHITE, 3);
+		array<string> cardinal = {"N", "E", "S", "W"};
+		for (int i; i < 36; i++)
 		{
-			Box(mid[0] - 149, labelY - 27, 298, 55, 0xEB071317, 11);
-			Center(GRAY_MWMap.Distance(length) + "  " + m_OS.m_Home.Layout.Direction(GRAY_MWMap.Bearing(a, b)), mid[0], labelY, 32, WHITE, true, 280);
+			float a = (10 * i - chart.Rotation()) * Math.DEG2RAD;
+			float u = Math.Sin(a);
+			float v = -Math.Cos(a);
+			float inner = 153;
+			if (i % 3 == 0)
+				inner = 140;
+			Bar(x + u * inner, y + v * inner, x + u * 162, y + v * 162, 4, INK);
+			Bar(x + u * inner, y + v * inner, x + u * 162, y + v * 162, 2.5, WHITE);
+			if (i % 9 != 0)
+				continue;
+			int tint = WHITE;
+			if (i == 0)
+				tint = 0xFFFF5952;
+			vector letter = Vector(x + u * 186, y + v * 186, 0);
+			m_aCardinals.Insert(letter);
+			Dot(letter[0], letter[1], 22, 0xEF090E14);
+			Center(cardinal[i / 9], letter[0], letter[1], 29, tint, true);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool TagFits(GRAY_MWMap chart, vector tag, vector other)
+	{
+		float x = tag[0];
+		float y = tag[1];
+		float half = tag[2];
+		if (x - half < 4 || x + half > chart.m_fRight - 4 || y < m_View.Top() + 116 || y > chart.m_fBottom - 36)
+			return false;
+		float previousHalf = other[2];
+		if (previousHalf > 0 && Math.AbsFloat(other[0] - x) < half + previousHalf + 6 && Math.AbsFloat(other[1] - y) < 56)
+			return false;
+		if (chart.m_bToolbar && x + half > chart.m_fRight - 298 && (y > chart.m_fBottom - 172 || (chart.m_bRedActive && y < m_View.Top() + 251)))
+			return false;
+		if (x - half < 93 && y < m_View.Top() + 351)
+			return false;
+		foreach (vector letter : m_aCardinals)
+		{
+			if (Math.AbsFloat(letter[0] - x) < half + 25 && Math.AbsFloat(letter[1] - y) < 48)
+				return false;
+		}
+		vector p;
+		if (chart.m_bLocated)
+		{
+			p = chart.Project(chart.m_vFix);
+			if (Math.AbsFloat(p[0] - x) < half + 42 && Math.AbsFloat(p[1] - y) < 68)
+				return false;
+		}
+		if (chart.m_bRedActive && chart.m_RedX)
+		{
+			p = chart.Project(chart.m_RedX.m_vPosition);
+			if (Math.AbsFloat(p[0] - x) < half + 27 && Math.AbsFloat(p[1] - y) < 54)
+				return false;
+		}
+		if (chart.Visible(GRAY_MWMap.L_POINTS))
+		{
+			foreach (GRAY_MWPoint marker : chart.m_aPoints)
+			{
+				if (!chart.KindVisible(marker.m_iKind))
+					continue;
+				p = chart.Project(marker.m_vPosition);
+				if (Math.AbsFloat(p[0] - x) < half + 64 && y > p[1] - 88 && y < p[1] + 54)
+					return false;
+			}
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A static measurement and a live pairing can share an endpoint.
+	//! Draw labels after both lines and reserve the first label's bounds.
+	protected vector RangeTag(GRAY_MWMap chart, vector start, vector end, vector other, bool live)
+	{
+		string distance = GRAY_MWMap.Distance(vector.DistanceXZ(start, end));
+		string bearing = m_OS.m_Home.Layout.Direction(GRAY_MWMap.Bearing(start, end));
+		string text = distance + "  " + bearing;
+		if (live)
+			text = bearing + "  " + distance;
+		float half = Math.Min(155, Width(text, true) * 15 + 13);
+		vector mid = chart.Project((start + end) * 0.5);
+		if (mid[0] < -half || mid[0] > chart.m_fRight + half)
+			return vector.Zero;
+		mid[0] = Math.Clamp(mid[0], half + 6, chart.m_fRight - half - 6);
+		for (int attempt; attempt < 10; attempt++)
+		{
+			float offset = 72 + Math.Floor(attempt * 0.5) * 62;
+			float x = mid[0];
+			if (attempt >= 6)
+			{
+				// A compass rose can occupy every slot above and below
+				// a short segment. Try either side of its midpoint too.
+				float shift = half + 67;
+				if (attempt < 8)
+					shift = -shift;
+				x = Math.Clamp(x + shift, half + 6, chart.m_fRight - half - 6);
+				offset = 96;
+			}
+			if ((attempt % 2 == 0) != live)
+				offset = -offset;
+			vector tag = Vector(x, mid[1] + offset, half);
+			if (!TagFits(chart, tag, other))
+				continue;
+			Box(tag[0] - half, tag[1] - 24, half * 2, 48, 0xEB071317, 8);
+			Center(text, tag[0], tag[1], 30, WHITE, true, half * 2 - 14);
+			return tag;
+		}
+		return vector.Zero;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Measurements(GRAY_MWMap chart)
+	{
+		bool paired = chart.m_Paired && chart.m_bLocated && ShowAnchor(chart, chart.m_Paired);
+		if (paired)
+		{
+			vector a = chart.Project(chart.m_vFix);
+			vector b = chart.Project(chart.m_Paired.m_vPosition);
+			Bar(a[0], a[1], b[0], b[1], 8, 0xB4070B11);
+			Bar(a[0], a[1], b[0], b[1], 4, 0xFFFF5047);
+		}
+		bool measured = chart.m_aMeasure.Count() == 2;
+		if (measured)
+			RangeObjects(chart);
+		if (chart.Ring())
+			return;
+		vector other;
+		if (measured)
+			other = RangeTag(chart, chart.m_aMeasure[0], chart.m_aMeasure[1], vector.Zero, false);
+		if (paired)
+			RangeTag(chart, chart.m_vFix, chart.m_Paired.m_vPosition, other, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -440,8 +594,11 @@ class GRAY_MWChart : GRAY_MWCanvas
 			Path(chart, chart.m_aRoute, chart.m_Route.Tint(), 5 + 3 * chart.m_Route.Weight);
 			RouteLabels(chart, chart.m_aRoute, chart.m_Route.Checks);
 		}
-		if (chart.Visible(GRAY_MWMap.L_RANGE) && chart.m_aMeasure.Count() == 2)
-			RangeObjects(chart);
+		m_aCardinals.Clear();
+		if (chart.m_CompassPoint && !chart.Ring() && ShowAnchor(chart, chart.m_CompassPoint))
+			CompassOverlay(chart);
+		if (chart.Visible(GRAY_MWMap.L_RANGE) && (chart.m_Paired || chart.m_aMeasure.Count() == 2))
+			Measurements(chart);
 		if (chart.m_Graphics.Visible)
 		{
 			foreach (GRAY_MWDrawing drawing : chart.m_Graphics.Items)
@@ -469,6 +626,10 @@ class GRAY_MWChart : GRAY_MWCanvas
 		if (chart.Visible(GRAY_MWMap.L_POINTS))
 		{
 			array<vector> pointLabels = {};
+			bool hasX = chart.m_bRedActive && chart.m_RedX;
+			vector cross;
+			if (hasX)
+				cross = chart.Project(chart.m_RedX.m_vPosition);
 			foreach (int index, GRAY_MWPoint point : chart.m_aPoints)
 			{
 				if (!chart.KindVisible(point.m_iKind) || (chart.m_eSheet == GRAY_EMWSheet.RADIAL && point == chart.m_Selected))
@@ -476,11 +637,16 @@ class GRAY_MWChart : GRAY_MWCanvas
 				vector p = chart.Project(point.m_vPosition);
 				if (p[0] < -45 || p[0] > chart.m_iWidth + 45 || p[1] < 0 || p[1] > chart.m_iHeight)
 					continue;
+				if (chart.Ring() && vector.Distance(p, chart.Origin()) < 108)
+					continue;
 				float w = Math.Min(220, Width(point.m_sName) * 26 + 14);
+				float labelY = p[1] - 43;
+				if (hasX && Math.AbsFloat(cross[0] - p[0]) < w * 0.5 + 25 && Math.AbsFloat(cross[1] - labelY) < 41)
+					labelY = p[1] + 43;
 				bool showName = true;
 				foreach (vector prev : pointLabels)
 				{
-					if (Math.AbsFloat(p[1] - prev[1]) < 36 && Math.AbsFloat(p[0] - prev[0]) < (w + prev[2]) * 0.5)
+					if (Math.AbsFloat(labelY - prev[1]) < 36 && Math.AbsFloat(p[0] - prev[0]) < (w + prev[2]) * 0.5)
 					{
 						showName = false;
 						break;
@@ -488,9 +654,9 @@ class GRAY_MWChart : GRAY_MWCanvas
 				}
 				if (showName)
 				{
-					pointLabels.Insert(Vector(p[0], p[1], w));
-					Box(p[0] - w / 2, p[1] - 59, w, 32, 0xCB030303, 5);
-					Center(point.m_sName, p[0], p[1] - 43, 25, WHITE, false, w - 8);
+					pointLabels.Insert(Vector(p[0], labelY, w));
+					Box(p[0] - w / 2, labelY - 16, w, 32, 0xCB030303, 5);
+					Center(point.m_sName, p[0], labelY, 25, WHITE, false, w - 8);
 				}
 				PointIcon(p[0], p[1], point.m_iKind, 20);
 				if (point.m_bMedical)
@@ -498,9 +664,11 @@ class GRAY_MWChart : GRAY_MWCanvas
 					Bar(p[0] - 9, p[1], p[0] + 9, p[1], 6, INK);
 					Bar(p[0], p[1] - 9, p[0], p[1] + 9, 6, INK);
 				}
-				if (chart.m_eTool == GRAY_EMWTool.PAN)
+				if (chart.m_eTool == GRAY_EMWTool.PAN || chart.m_eTool == GRAY_EMWTool.PIN || chart.CanLinkRange(point))
 				{
-					if (showName)
+					if (showName && labelY > p[1])
+						MapContact(p[0], p[1], Math.Max(40, w * 0.5), 40, index + 1, 62);
+					else if (showName)
 						MapContact(p[0], p[1], Math.Max(40, w * 0.5), 62, index + 1);
 					else
 						MapContact(p[0], p[1], 40, 40, index + 1);
@@ -509,7 +677,8 @@ class GRAY_MWChart : GRAY_MWCanvas
 		}
 		if (chart.Visible(GRAY_MWMap.L_TRACKS))
 			FriendlyPositions(chart);
-		if (chart.m_bLocated)
+		bool showSelf = !chart.RingPoint() || vector.Distance(chart.Project(chart.m_vFix), chart.Origin()) > 109;
+		if (chart.m_bLocated && showSelf)
 		{
 			vector own = chart.Project(chart.m_vFix);
 			float yaw = chart.m_fHeading - chart.Rotation();
@@ -521,11 +690,13 @@ class GRAY_MWChart : GRAY_MWCanvas
 			if (chart.m_eTool == GRAY_EMWTool.PAN)
 				MapContact(own[0], own[1], 41, 39, -1);
 		}
-		if (chart.m_bRedActive && chart.m_RedX)
+		if (chart.m_bRedActive && chart.m_RedX && chart.m_eSheet != GRAY_EMWSheet.RED_RING)
 		{
 			vector mark = chart.Project(chart.m_RedX.m_vPosition);
-			Bar(mark[0] - 19, mark[1] - 19, mark[0] + 19, mark[1] + 19, 8, 0xFFFF2121);
-			Bar(mark[0] - 19, mark[1] + 19, mark[0] + 19, mark[1] - 19, 8, 0xFFFF2121);
+			if (!chart.Ring() || vector.Distance(mark, chart.Origin()) > 104)
+				RedCross(mark[0], mark[1]);
+			if (chart.m_eTool == GRAY_EMWTool.PAN || chart.m_eTool == GRAY_EMWTool.RED_X || chart.m_eTool == GRAY_EMWTool.PIN || chart.CanLinkRange(chart.m_RedX))
+				MapContact(mark[0], mark[1], 44, 44, GRAY_MWMap.RED_CONTACT);
 		}
 		if (m_OS.m_Home.Layout.CenterReticle && chart.m_eSheet == GRAY_EMWSheet.NONE && chart.m_eTool == GRAY_EMWTool.PAN)
 		{
@@ -581,10 +752,13 @@ class GRAY_MWChart : GRAY_MWCanvas
 		{
 			vector pos = chart.m_RedX.m_vPosition;
 			float top = m_View.Top() + 89;
-			Box(x, top, 286, 83, 0xCA000000, 9);
-			Label(GRAY_MWMap.Grid(pos), x + 10, top + 23, 28, WHITE);
+			Box(x, top, 286, 132, 0xCA000000, 9);
+			Label("Red X", x + 10, top + 18, 27, WHITE, true);
+			Label(GRAY_MWMap.Grid(pos), x + 10, top + 50, 27, WHITE);
+			Label(m_OS.m_Home.Layout.Altitude(pos[1]), x + 10, top + 81, 26, WHITE);
 			if (chart.m_bLocated)
-				Label(m_OS.m_Home.Layout.Direction(GRAY_MWMap.Bearing(chart.m_vFix, pos)) + "    " + GRAY_MWMap.Distance(vector.DistanceXZ(chart.m_vFix, pos)), x + 10, top + 60, 26, WHITE, false, 0, 266);
+				Label(m_OS.m_Home.Layout.Direction(GRAY_MWMap.Bearing(chart.m_vFix, pos)) + "    " + GRAY_MWMap.Distance(vector.DistanceXZ(chart.m_vFix, pos)), x + 10, top + 112, 26, WHITE, false, 0, 266);
+			Zone(GRAY_EMWAction.RED_OPEN, x, top, 286, 132);
 		}
 	}
 
@@ -725,7 +899,7 @@ class GRAY_MWChart : GRAY_MWCanvas
 			Center("Lasso Select", right - 355, y + 40, 28, WHITE);
 			return;
 		}
-		if (chart.m_eTool == GRAY_EMWTool.MOVE || chart.m_eTool == GRAY_EMWTool.MOVE_DRAWING)
+		if (chart.m_eTool == GRAY_EMWTool.MOVE || chart.m_eTool == GRAY_EMWTool.MOVE_DRAWING || chart.m_eTool == GRAY_EMWTool.MOVE_RED)
 		{
 			string action = "Move point";
 			vector at;
@@ -733,6 +907,11 @@ class GRAY_MWChart : GRAY_MWCanvas
 			{
 				action = "Move drawing";
 				at = chart.m_Graphics.Current.Center();
+			}
+			else if (chart.m_eTool == GRAY_EMWTool.MOVE_RED && chart.m_RedX)
+			{
+				action = "Move Red X";
+				at = chart.m_RedX.m_vPosition;
 			}
 			else if (chart.m_Selected)
 				at = chart.m_Selected.m_vPosition;

@@ -218,9 +218,44 @@ class GRAY_MWMapPanes : GRAY_MWDrawScreen
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void RecentPoint(GRAY_MWMap chart, int index, float y)
+	{
+		GRAY_MWPoint point = chart.m_aPoints[index];
+		bool expanded = chart.m_bRecentActions && chart.m_Selected == point;
+		int tint = 0xFF343638;
+		if (index % 2 == 1)
+			tint = 0xFF27292B;
+		Box(0, y - 52, 675, 104, tint);
+		PointIcon(49, y, point.m_iKind, 25);
+		float direction = -1;
+		if (expanded)
+		{
+			direction = 1;
+			Label(point.m_sName, 93, y, 29, WHITE, true, 0, 128);
+			Cell(GRAY_EMWAction.TAK, "Send", 228, y - 46, 108, GRAY_EMWTakCommand.SHARE_POINT, false, 92);
+			Cell(GRAY_EMWAction.RENAME, "Rename", 336, y - 46, 143, 0, false, 92);
+			Cell(GRAY_EMWAction.REMOVE, "Del", 479, y - 46, 93, 0, false, 92);
+			Zone(GRAY_EMWAction.SELECT, 0, y - 52, 227, 104, index);
+		}
+		else
+		{
+			Label(point.m_sName, 105, y - 16, 32, WHITE, true, 0, 299);
+			RowPosition(chart, point.m_vPosition, y);
+			Zone(GRAY_EMWAction.SELECT, 0, y - 52, 570, 104, index);
+		}
+		Bar(572, y - 51, 572, y + 51, 3, RULE);
+		for (int i = -1; i <= 1; i++)
+		{
+			float x = 624 + i * 16;
+			Stroke({x - 9 * direction, y - 34, x + 9 * direction, y, x - 9 * direction, y + 34}, 4, WHITE);
+		}
+		Zone(GRAY_EMWAction.POINT_ACTIONS, 572, y - 52, 102, 104, index);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Items(GRAY_MWMap chart, bool overlap)
 	{
-		bool history = chart.m_eSheet == GRAY_EMWSheet.HISTORY;
+		bool history = !overlap && chart.m_eSheet == GRAY_EMWSheet.HISTORY;
 		array<int> ids = {};
 		int page = GRAY_EMWList.MARKERS;
 		string title = Affiliation(Math.Max(0, chart.m_iFolder)) + " Markers";
@@ -249,9 +284,22 @@ class GRAY_MWMapPanes : GRAY_MWDrawScreen
 			float y = start + 53 + n * 106;
 			if (!InList(y, 53))
 				continue;
+			if (history)
+			{
+				RecentPoint(chart, id - 1, y);
+				continue;
+			}
 			string name = m_OS.m_sName;
 			vector pos = chart.m_vFix;
-			if (id > 0)
+			if (id == GRAY_MWMap.RED_CONTACT)
+			{
+				if (!chart.m_bRedActive || !chart.m_RedX)
+					continue;
+				name = chart.m_RedX.m_sName;
+				pos = chart.m_RedX.m_vPosition;
+				RedCross(49, y);
+			}
+			else if (id > 0)
 			{
 				if (!chart.m_aPoints.IsIndexValid(id - 1))
 					continue;

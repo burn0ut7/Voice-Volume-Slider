@@ -71,6 +71,16 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 				Outline(area, false);
 		}
 		GRAY_MWTarget pressed = m_OS.Pressed();
+		if (m_OS.m_iRingHover && m_OS.m_Map.Ring() && (!pressed || pressed.m_bExpanded) && !m_OS.m_bGuide && !m_OS.m_bShowControls)
+		{
+			foreach (GRAY_MWTarget choice : m_aAreas)
+			{
+				if (choice.RingIndex() != m_OS.m_iRingHover)
+					continue;
+				Outline(choice, false);
+				break;
+			}
+		}
 		if (m_View.Landscape())
 			Place(390, 0);
 		bool showAlerts = m_OS.m_eApp == GRAY_EMWApp.TAK && m_OS.m_Tak.View == GRAY_EMWTakView.ALERTS;
@@ -118,7 +128,7 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 		float y = low[1] + 3;
 		float w = (high[0] - low[0]) - 6;
 		float h = (high[1] - low[1]) - 6;
-		if (area.m_iSector >= 0 || ((area.m_eAction == GRAY_EMWAction.DETAILS || area.m_eAction == GRAY_EMWAction.SELF) && area.m_iValue == -1))
+		if (area.m_iSector >= 0 || area.m_bHub || area.m_eAction == GRAY_EMWAction.MARK_MORE)
 		{
 			float radius = Math.Min(w, h) * 0.5;
 			if (down)
@@ -424,6 +434,16 @@ class GRAY_MilkyWayScreen : GRAY_MWLauncherScreen
 			header = "Remarks";
 		if (m_OS.m_eEdit == GRAY_EMWEdit.GRID)
 			header = "Grid   EEEEE  NNNNN";
+		if (m_OS.m_eEdit == GRAY_EMWEdit.POLAR && m_OS.m_Map.m_Polar)
+			header = m_OS.m_Map.m_Polar.Caption();
+		if (m_OS.m_eEdit == GRAY_EMWEdit.POINT_REMARKS)
+			header = "Marker remarks";
+		if (m_OS.m_eEdit == GRAY_EMWEdit.POINT_HEIGHT)
+		{
+			header = "Elevation (ft MSL)";
+			if (m_OS.m_Home.Layout.MetricAltitude)
+				header = "Elevation (m MSL)";
+		}
 		if (m_OS.m_eEdit == GRAY_EMWEdit.PREFIX)
 			header = "Custom prefix";
 		if (m_OS.m_eEdit == GRAY_EMWEdit.NOTE)
