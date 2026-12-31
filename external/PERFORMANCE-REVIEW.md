@@ -1,5 +1,54 @@
 # Voice Volume Slider performance review
 
+## 31 December 2026 review
+
+**Keep all features and the existing fidelity settings.** On `dev` we removed duplicate propagation, mixer and panel work. We kept the terrain model, antenna patterns, reflection, fading, enclosure threshold, audio graph, listener gain, key checks and crew permissions. There is no new configuration. The [controlled-match gate](RADIO-ROLLOUT.md#4-prove-cost-and-delivery-together) remains open.
+
+### Measurements
+
+The table gives total elapsed milliseconds for equal work in isolated loops. The reference and candidate ran in alternating order with the script profiler off. Compare within rows only. None of these ratios predicts whole-game FPS. A single clock tick is 1 ms. The [31 December experiments](RADIO-EXPERIMENTS.md#31-december-script-cost-and-delivery) describe inputs, exact comparisons, controls and limits.
+
+| Operation | Work per version | Reference ms | Updated ms | Less time |
+| --- | ---: | ---: | ---: | ---: |
+| Four listeners sharing each antenna | 5,760 offers | 427 | 122 | 71% |
+| Two listeners sharing each antenna | 5,760 offers | 462 | 233 | 50% |
+| One listener per mount | 5,760 offers | 440 | 445 | Within noise |
+| New terrain paths with stable hardware | 7,680 evaluations | 656 | 599 | 9% |
+| Repeated link evaluation | 57,600 evaluations | 293 | 128 | 56% |
+| Hardware and interference reports from the same source | 24,000 pairs | 396 | 232 | 41% |
+| Moving signal fade | 122,880 evaluations | 420 | 326 | 22% |
+| Enclosure with overhead cover | 16,832 probes | 522 | 433 | 17% |
+| Six seated voices, listener in the LAV | 3,000 mixes | 74 | 42 | 43% |
+| Same speakers, listener outside | 3,000 mixes | 75 | 47 | 37% |
+| Installed jack and headset lookup | 77,000 syncs | 799 | 441 | 45% |
+| Six marked callers through one handheld dial | 32,000 mixes | 1,194 | 334 | 72% |
+| Six marked callers through one rack dial | 32,000 mixes | 1,428 | 407 | 71% |
+| Six marked callers across two rack dials | 32,000 mixes | 1,585 | 679 | 57% |
+| Six marked callers on intercom | 32,000 mixes | 1,423 | 411 | 71% |
+| 48 unmarked callers on two rack dials | 4,000 mixes | 197 | 131 | 34% |
+| Phone network identification | 195,000 checks | 901 | 691 | 23% |
+| Mesh call setup, 128 receiving dials | 780 rosters | 307 | 75 | 76% |
+| Mesh refresh, 128 receiving dials | 1,560 rosters | 537 | 68 | 87% |
+
+On Workbench 1.9.0.42 we used **DIAG Menu → Statistics → Script Profiler**. Frame exposes spikes and Average shows sustained call counts. Memory is useful for spotting allocations. The overlay itself changed frame rate substantially. With 48 simulated rack callers, both Average captures showed 1,224 live route checks. Terminal reads fell from 1,273 to 145 and dial searches from 1,322 to 194. In a separate six-speaker rack test, 108 live checks and 108 marker updates remained. Dial searches fell from 360 to 72 and terminal reads from 234 to 36. The two direct six-speaker Average samples each show 126 head samples and 108 paths. Motor reads fell from 126 to 18. In the mesh captures the lookup ran 512 times on each side. Its inclusive time fell from 1,241 to 120 µs for those samples. Nested timings overlap.
+
+The final mixer comparison includes both the dial search and phone identification changes. In 33,600 mixes with one marked speaker, times went from 285 to 245 ms on a handheld, 351 to 309 ms on intercom and 363 to 312 ms on a rack. Single unmarked callers were within 5 ms of the reference over 33,600 mixes, including a 2 ms increase on the handheld. Do not extrapolate the six-speaker result to ordinary one-to-one traffic.
+
+**Quiet periods.** In two minutes per version on SliderLocal with the recorder on and profiler off, the client recorded 168 ms across 63,463 frames before and 150 ms across 63,141 frames after. The highest recorded Slider cost was 1 ms in both. The paired runs varied enough that there is no clear idle improvement. Neither version ran an RF solve or direct acoustic trace in these intervals.
+
+### Scheduling and regression protection
+
+- The packet callback still extends its own route. A new caller, changed dial or changed spectator status can still trigger an immediate mix. During one mix, matching dials can share their terminal read and headset code. The previous receiver is a weak lookup hint. Compare the actual selected transceiver before using it. Clear the two reads on every pass. Keep gain, language, marker ownership, capture, alternate dials and all user permissions per caller.
+- The interference queue still starts at most 24 fresh paths per frame. An exact, successful geometry reuse can fund one more listener attempt, up to 48 total. The same 2 ms elapsed cutoff and 500 ms expiry apply. At 30 Hz, both 512-offer shared layouts finished before expiry in the production probe. The distinct layout had 185 late estimates on the final run and 260 in an earlier run. A rejected request earns nothing.
+- The private guard reads saved methods and replays FIFO ordering, independent release and expiry, authorization, replacement, fresh and total work, and elapsed limits. The standard replay passed 96,414 assertions. Its strict mode still fails on eight of 16 distinct-path stress cases and 54 of 486 listener schedules. The [native and two-owner checks](RADIO-EXPERIMENTS.md#31-december-script-cost-and-delivery) verify real engine behavior separately. All fixtures and recordings remain outside the addon.
+
+### What still needs work
+
+- **Interference deadlines.** The server must validate each recipient and send a separate anonymous answer. Sharing geometry cannot speed up distinct paths by the same factor. Keep a separate count of late, cancelled, expired, merged and refused work. [Burst details](RADIO-EXPERIMENTS.md#31-december-script-cost-and-delivery) include results that miss the 500 ms deadline.
+- **Receiver refresh.** The offline guard still finds 54 of 486 synthetic schedules where at least one route never gets another ordinary measurement under sustained 1.1 ms reflection checks. The earlier scheduling experiment cut verification work. Keep reflection checks and test gate timing during actual motion before changing priority.
+- **Voice and intercom.** Samplers still run when the engine can change distance, replication, native body signals or contact geometry between events. Idle mixer checks retain the 75 ms cadence. The existing benchmark recorder defaults to 10-second windows and still measures frames while enabled. Active PTT, markers and busy receivers have their existing frame paths. The fixed panel and direct voice work changed. Moving plug physics, cable collisions, door rays, public speaker limits and quiet-mic event pickup remain separate costs.
+- **Acceptance.** The two local peers verified scripted delivery, ownership and release. Live speech, crowded moving matches, packet loss, native audio CPU, bandwidth and subjective fidelity still need independent evidence. The [regression criteria below](#regression-protection) remain in force.
+
 ## 29 December 2026 review
 
 **Keep the current realism defaults and add no settings.** The first server problem to tackle is the number of distinct interference paths that must finish during a busy radio call. On listeners, protect refresh time for moving radios as well as the first packet. For vehicle crews, profile moving cords and simultaneous boarding before changing intercom. The simple volume arithmetic is a lower priority.

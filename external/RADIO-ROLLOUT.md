@@ -79,6 +79,9 @@ Use [server controls](VOICE-ROUTING.md#server-feature-switches) and [the recorde
 
 ## 4. Prove cost and delivery together
 
+- [x] Compare [shared antenna and distinct path bursts](RADIO-EXPERIMENTS.md#31-december-script-cost-and-delivery) on Everon, then verify ownership and release on a separate two-client server. Compare listener and terminal decisions while changing controls in Workbench.
+- [ ] Measure dispatch with real owners on the deployment server. Count fresh solves and recipient attempts separately, including grouped and interleaved crews. Record bytes, expiry and time to the first usable result at 30 and 60 Hz. Late distinct paths and skipped receiver refreshes still block performance sign-off.
+
 - [x] Compare [silent transport](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) with and without Slider. Match executable, helper, world, three listeners, radios, dry positions, screen sizes and profiler mode. Warm up for 60 seconds and reverse the load order. Test scripted receiver work and real speech separately.
 - [x] Replay 0, 1, 4, 8 and 16 same-channel senders at three listeners. Check offered and processed counts, callback and mixer time, fallback, time to acquire all paths, and frame tails. Also replay a single voice with anonymous interference.
 - [x] Recheck the [previously failing 17-caller block](RADIO-EXPERIMENTS.md#stock-radios-and-listener-load) with independent offer and receiver counts on all three listeners. Confirm every route reaches capture and the idle block clears.

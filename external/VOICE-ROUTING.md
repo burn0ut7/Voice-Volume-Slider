@@ -352,6 +352,8 @@ Batches carry at most four events. The client and server separately limit a send
 
 ## Verification on Reforger 1.9.0.42
 
+**31 December.** The [mixer and cabin checks](RADIO-EXPERIMENTS.md#31-december-script-cost-and-delivery) used live Workbench dials and character signals. A receiving transceiver can reuse its master and headset code during one caller loop. Clear both on each pass and recheck the chosen dial, terminal and caller permissions. Keep the body marker, gain, mute, language, capture and spectator decision per caller. Compare alternate routes during monitor and volume changes. The two-owner run also checked shared rack access and separate intercom rights. These tests leave audible parity open.
+
 Motor147 and Motor148 used a peer as transmitter and Workbench as receiver on Everon, over 13 km apart. The fixture drove radio press state and the pickup poll directly. It measured LAV25 idle and UH-1H rotor returns with the remote body outside replication. The explicit stop released the loop and a subsequent single unrefreshed motor command expired after 957 ms. An injected firing candidate and blast level produced one fallback each, and matched attacks suppressed both in the control. Synthetic test inputs do not verify every mod's callback behavior. No live microphone comparison or large-server benchmark was performed.
 
 The baseline is 065a68e. Restorable archives contain a SHA-256 manifest, the separate fixtures, logs and source. GraySliderIntegration is a test-only addon. Its automatic tests are disabled by default. The stored peer test uses two local TTTPeer clients, microphone capture for 12 seconds and the dedicated SliderDistance test world. Run it only in that isolated environment.

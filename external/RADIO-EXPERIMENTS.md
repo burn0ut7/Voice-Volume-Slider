@@ -2,6 +2,58 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### 31 December script cost and delivery
+
+**Scope.** Reforger 1.9.0.42 with VoiceVolumeSliderDev only, base `588c108`. A private sibling addon, `SliderPerfChecks`, supplies the tests. The [performance review](PERFORMANCE-REVIEW.md#31-december-2026-review) gives totals for matched work. The tests used real method calls, native traces and local processes. They did not inject or record speech. Keep the helpers, worlds, raw logs and images outside Slider.
+
+**Measurement.** In isolated Workbench Play on MpTest, use DIAG Menu → Statistics → Script Profiler. Inspect Frame during a burst, Average during steady load, and Memory for allocation questions. Check the function and call count as well as the parent time. Stop the workload and set profiling back to Off before collecting elapsed times. The private controller requires the exact build, the expected current mode and four menu anchors. It refuses other builds. When running paired loops, alternate order, hold the inputs constant within each pair and check outputs before adding times. Do not treat the profiler overlay's FPS or an individual millisecond counter as a speedup.
+
+**Build checks.** The dedicated server and the SliderLocal editor also ran with Slider as the only addon on top of Reforger. The separate PC and WORKBENCH validator processes timed out at 45 seconds. In a separate compatibility pass with 13 local script edits, Play passed 6,409 contracts and checked 2,268 character signals. The saved build used for the comparisons excludes those edits. The resource check found two existing metadata paths in VON and two unconfirmed material GUIDs for intercom metal and RT-1523 pouch fabric. The editor also logged missing Rally and TrenchAssault resources and a PacejkaPlotTool reload diagnostic. No resources were changed.
+
+**Quiet periods.** Start SliderLocal four times in the same editor with the private helper absent. Use the updated version, the reference twice, then the updated version again. Restore the tested scripts and verify their hashes. Both versions used the same level, a single player, 1006 × 639 viewport, 10-second server recorder, full fading, ground reflection, terrain share 1 and path detail 1. Discard the first report on every launch to remove startup and the player offset. Compare the next six windows per launch.
+
+| Scripts | Client frames | Client mod ms | Peak ms | Direct checks | Speaker ticks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Updated, first | 32,205 | 63 | 1 | 791 | 300 |
+| Reference, first | 31,696 | 85 | 1 | 791 | 300 |
+| Reference, second | 31,767 | 83 | 1 | 791 | 300 |
+| Updated, second | 30,936 | 87 | 1 | 790 | 300 |
+
+No radio callbacks, direct traces, terrain paths, hardware reports or rejected client reports appeared in the measured windows. The recorder times script work in integer milliseconds. Its client total includes its own subcategories and excludes some framework work. Leave the idle timers alone on this evidence.
+
+| Exercise | What passed | Scope of the comparison |
+| --- | --- | --- |
+| Synchronous enclosure | All 256 side-hit masks agreed at six of eight. The 729-position farm grid had 526 covered points and 454 rooms. All decisions matched the full count. | Only stop when the answer is certain. Full count and progressive wall work stay available. A roofless point cannot save side rays. |
+| Moving fading | Fixed coefficients matched the original ordered calculation on 24,576 test inputs including reversed links. | Fixed seed and wave order. A local-table prototype was slower. No phase quantization, fewer waves or change to hop timing. |
+| Transmitter site | On foot, handheld aboard an LAV and using its rack, compare the raw site, height, velocity, cover, fit and equipment packing with the two independent reads. Reject a different body, source or frequency. | The first eligible delivery still triggers the probe. A receiver only reuses inputs for this transmission. No geometry is added to the anonymous message. |
+| Link hardware | In each Everon run, 3,888 state changes matched the frozen evaluator across terrain modes, equipment, fits, movement, invalid frequency, height and rebinds. Freshness, cuts, power and squelch matched. | Stable inputs saved work. Under churn the difference was close to timer noise. Terrain, angle, phase, cover and receiver timing still update. |
+| Shared antennas | Three runs of 1,920 offers each per layout. For four receivers per mount the geometry reads fell from 1,920 to 480 per run, even with interleaving. Singles still required 1,920. Each receiver kept its own power, polarization, pending job and expiry. | Same report, physical mount and world tick only. Check coordinates, heights, hardware, frequency, cover, receive pattern, terrain, rubble, curvature and reflection. Reject pending penetration work. The probe uses real Everon terrain and stand-in mounts. |
+| Cabin and panel | Six passengers and the seated or dismounted listener agreed on gain and filters. Repeat at engine start and stop. Compare both installed devices at each LAV seat and a missing seat. The shared passenger positions kept the rack without receiving intercom. | Per-head openings and time-dependent filters still run. Engine readings expire with the listener sample. The installed pair is resolved again on every sync. |
+| Receiver mix | Hold incoming routes and alternate the old and new mixer, using one or two native dials. With six local character bodies compare return codes, speaker signals, ears, master level, rejection, alternate route, and spectator bypass at all 21 dial levels and three ear positions. | Ten sweeps × 126 steps × six signals, with three more sweeps on the final revision. The fixture sets caller gains from 0 through 500% and tags one language as unknown. The same records stay live through each sweep. These are synthetic caller records. |
+| Terminal controls | Use the LAV pilot's physical panel. Volume 10 → 0 → 20 → 10 and monitor 0 → 4 → 2 → 0 matched the old result. With monitor 4 the alternate remained available. At 2 both test lines closed. | The primary master at zero blocked the return. No credit for an audible secondary return unless the second dial was allowed. Repeated lookup on the final code took 104 vs 110 ms for intercom and 112 vs 122 ms for the rack over 700,000 lookups each. Null and foreign devices were rejected. |
+| Dial identification | Check 20 strings, including near matches and non-ASCII characters. Change the network eight times on one active test set. Exactly four keys matched. Restore the original key. | The phone prefix is constant. The actual network key is read every time. No classification survives a network change. |
+| Mesh roster | Compare 4, 16, 32, 64 and 128 physical dials. Check duplicate delivery, invalid devices, the same dial with a changed controller, missed rounds, partial release, order and full release. Alternate membership over 64 rounds. | The native array search won over three indexed prototypes without a noticeable four-dial setup penalty. The warmed loop includes lookup and expiry bookkeeping. It excludes discovery, authorization, routing and RPCs. No claim about a 128-player mesh. |
+
+**Interference queue.** Run `VVSPerf` on PerfEveron at 30 and 60 FPS caps. Offer up to 16 transmitters × 32 listeners on 46 MHz. Compare every power and per-listener holdoff with an independent solve. The probe uses the real queue and terrain, supplies synthetic listener jobs, and deliberately finishes late work so it can compare every answer. Production rejects delayed work at age 500 ms. The late counts estimate missed service. They do not measure dropped voice packets. Real ownership checks, network traffic and recipient RPC cost are outside this burst test.
+
+At 30 Hz the reference cannot start more than 360 jobs in 15 frames, even if they take zero time. A private alternating-order experiment charged the full budget for each fresh path and allowed at most 24 additional attempts per frame for completed, identical paths. Both versions retain the 2 ms elapsed cutoff, verified before each job. A frame may cross that boundary in its last job. Both 30 Hz reference runs had 152 late grouped jobs and 153–186 late interleaved jobs at 512 offers. The prototype had none on either shared layout. Its 60 Hz shared bursts took 11 frames against 22. Unique work still took up to 24 fresh jobs per frame.
+
+The implementation gives credit only on a successful, verified borrow. There is no refill for a denied request, a pending solve, an expired job or a standalone cache hit. It preserves FIFO position, replacement, individual checks and expiry. Listener dispatch can reach 48 attempts within the same elapsed budget, so verify burst bandwidth and owner RPC cost on the deployment server.
+
+| Production probe | 30 Hz, late / offered | 60 Hz, late / offered | 30 Hz oldest | 60 Hz oldest |
+| --- | ---: | ---: | ---: | ---: |
+| Routine distinct | 0 / 64 | 0 / 64 | 102 ms | 51 ms |
+| Distinct | 29 / 320 | 0 / 320 | 535 ms | 268 ms |
+| Distinct | 185 / 512 | 0 / 512 | 735 ms | 401 ms |
+| Four per mount, grouped | 0 / 512 | 0 / 512 | 368 ms | 168 ms |
+| Four per mount, interleaved | 0 / 512 | 0 / 512 | 401 ms | 201 ms |
+
+The two runs each passed 71,022 assertions on outputs, lifetimes, counts and scheduling limits. Timings vary with server load. An earlier production probe at 30 Hz had 79 late distinct jobs at 320 offers and 260 at 512, with none late in either shared layout. A separate 60 Hz reference run had 31 late distinct jobs. Neither a zero in this table nor a lower average guarantees service at that frame rate.
+
+**Two-owner transport.** Run the same deterministic fixture twice on a local dedicated MpTest server, with two windowed diagnostic clients. Compare an unmodified export of `588c108` and the updated scripts. Use only the trace and pair helpers in the reference. For each peer compare all 11 checkpoints, per-dial reports, sender exclusion, mute, retune to 46.025 MHz, foreign key on 46 MHz, competing signal release, vehicle entry, pilot versus passenger, monitor change and dismount. A foreign owner and stale tuning were rejected. The mixed handheld and rack reports each needed one immediate enclosure probe instead of two. Across the five transmission reports the count fell from seven to five with the same terrain reads. The local server logged an unconfigured BI backend, so account persistence is outside this check. Absolute dBm depends on spawn position.
+
+**Reproduction.** In the private companion, `external/review.cjs` checks the committed scripts against the tested revision and reports the paired timings. `external/pair.cjs` compares owner logs and `external/checks.cjs` replays saved methods against deterministic fixtures. All 17 in-memory faults in `external/selftest.cjs` triggered a failure, including an extra crew permission, lost release, stale geometry, changed ear, an expired job and excessive queue credit. See the companion's `external/README.md` for native steps. Strict checks flag missed service separately from a wrong answer. Keep the [deployment and listening tests](RADIO-ROLLOUT.md#4-prove-cost-and-delivery-together) open.
+
 ### MPU5 mesh
 
 **29 December 2026 · RF33Net and Arland.** See [operator setup and model](MPU5-MESH.md). The physical item is the existing MPU5. No new radio asset or mission dependency was introduced. Tests were isolated from public play.
