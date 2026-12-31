@@ -126,6 +126,20 @@ class GRAY_AudioStorage : SCR_EquipmentStorageComponent
 		return -1;
 	}
 
+	// Both banks have the same station order. Resolve the seat once, but
+	// always read both live slots and their replicated worn replacements.
+	bool StationDevices(BaseCompartmentSlot seat, out IEntity first, out IEntity second)
+	{
+		if (Shared())
+			return false;
+		int port = Port(seat, 1);
+		if (port < 0)
+			return false;
+		first = Installed(port - Stations.Count());
+		second = Installed(port);
+		return true;
+	}
+
 	static bool Phone(IEntity item)
 	{
 		return item && item.FindComponent(GRAY_HandsetItem);

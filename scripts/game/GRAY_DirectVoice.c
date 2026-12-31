@@ -5,7 +5,9 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 	protected ChimeraCharacter m_Body;
 	protected vector m_vHead;
 	protected BaseCompartmentSlot m_Seat;
-	protected float m_fMotor = 1;
+	protected float m_fMotor;
+	protected IEntity m_OtherVehicle;
+	protected float m_fOtherMotor;
 
 	// Openings are measured from this seat. The moving line to the other head
 	// is checked separately, so stepping in front of the opening matters.
@@ -66,9 +68,27 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 			m_fSwingUntil = 0;
 		}
 
-		m_fMotor = 1;
-		if (vehicle)
+		// A mix can include many heads in the same vehicle. Sample the
+		// motor only for audible cabins and never across listener updates.
+		m_fMotor = -1;
+		m_OtherVehicle = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float MotorGain(IEntity vehicle)
+	{
+		if (vehicle != m_Vehicle)
+		{
+			if (vehicle != m_OtherVehicle)
+			{
+				m_OtherVehicle = vehicle;
+				m_fOtherMotor = Motor(vehicle);
+			}
+			return m_fOtherMotor;
+		}
+		if (m_fMotor < 0)
 			m_fMotor = Motor(vehicle);
+		return m_fMotor;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -482,15 +502,15 @@ class GRAY_DirectVoice : GRAY_VehicleHull
 				throughPanel = true;
 				gain *= Through(0.125, metres, radius * 0.18);
 			}
-			return gain * m_fMotor;
+			return gain * listener.MotorGain(target);
 		}
 
 		// Test the shared listener first. A closed cab can rule out a
 		// whole line of distant vehicles with just one seat survey.
 		if (target)
-			gain *= listener.m_fMotor * listener.Across(m_vHead, metres, radius, now, muffled, throughPanel);
+			gain *= listener.MotorGain(target) * listener.Across(m_vHead, metres, radius, now, muffled, throughPanel);
 		if (gain > 0 && source)
-			gain *= m_fMotor * Across(listener.m_vHead, metres, radius, now, muffled, throughPanel);
+			gain *= listener.MotorGain(source) * Across(listener.m_vHead, metres, radius, now, muffled, throughPanel);
 
 		return gain;
 	}

@@ -402,10 +402,9 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 			BaseCompartmentSlot seat = GRAY_AudioChoice.Seat(m_Jack.Wearer);
 			if (!m_Jack.Wearer)
 				seat = GRAY_LavPanel.RearSeat(m_Jack.Station);
-			if (storage && !storage.Shared() && storage.Port(seat, 1) >= 0)
+			IEntity primary, other;
+			if (storage && storage.StationDevices(seat, primary, other))
 			{
-				IEntity primary = storage.Installed(storage.Port(seat, 0));
-				IEntity other = storage.Installed(storage.Port(seat, 1));
 				if (force || primary != m_FirstDevice || other != m_SecondDevice)
 				{
 					m_FirstDevice = primary;
