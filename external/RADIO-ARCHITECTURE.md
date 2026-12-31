@@ -27,6 +27,8 @@ Reforger controls delivery. [Slider](../scripts/game/GRAY_VoiceSlider.c) identif
 
 ## Test status
 
+**31 December, panel and switch follow-up.** [Performance](PERFORMANCE-REVIEW.md#31-december-2026-panel-review) passed for the measured focused, moving and controller loops on PRC-148, PRC-152 and ASIP. Full-match cost is open. [Control behavior](RADIO-EXPERIMENTS.md#31-december-panel-and-switch-costs) passed the same-pose picking and animation comparisons, installed switch, seat and two-client display checks. Physical realism beyond the reference, live voice and field listening remain open.
+
 **31 December, script cost and delivery.** The [performance review](PERFORMANCE-REVIEW.md#31-december-2026-review) covers shared antennas, receiver hardware, cabin audio, installed controls, mesh and listener mixing. The [native checks](RADIO-EXPERIMENTS.md#31-december-script-cost-and-delivery) compare decisions and per-recipient delivery with the reference. Keep the voice graph, propagation detail, update intervals and existing settings. The deployment and listening checks remain open.
 
 **Native voice delivery.** [Two-client checks](RADIO-EXPERIMENTS.md#native-radio-delivery) passed on SliderLocal and Everon. Keep the panel filters in the direct voice chain. After graph edits, verify incoming radio callbacks and both frequency displays. Scripted radio messages alone missed this regression. Listening quality and performance under load remain open.

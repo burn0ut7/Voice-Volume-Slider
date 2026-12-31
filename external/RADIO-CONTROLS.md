@@ -46,6 +46,14 @@ The local handheld filters weapon input in `OnPrepareControls` because the nativ
 4. Draw a display through [GRAY_RadioSurface](../scripts/game/Radio/Handheld/GRAY_RadioLCD.c) on an entity render target. The 80 × 32 character module is one example. Rendering creates no interactive region. **Only a device with an actual touchscreen should register `GRAY_EPanelPart.SCREEN`** through `Add`. That control receives normalized local coordinates. Its target supplies the hover rectangle through `FocusScreen` and interprets press, drag, release and cancel. Keep hover distinct from the selected menu field and offer equivalent controller commands.
 5. Resolve authority on the device. The [handheld operator](../scripts/game/Radio/Handheld/GRAY_HandheldOperator.c) sends commands through the owning player. The server validates the held radio, life state, inventory and arguments. A mounted device would instead need the vehicle's seat and power checks. Native voice, intercom and radio inventory rules continue to apply.
 
+### Keeping panel updates correct
+
+- Bind controls through `Add`. Use `Press`, `SetAngle` and `SetStroke` for motion. These schedule the part through the end of its travel, including a held press and spring return. Registration order must stay fixed. A crew box advances its own dials outside inspection. An externally driven joint still follows its rig.
+- Call `Begin` with the live camera before projecting. `ControlRay` can reuse one ray at exactly the same pixel on the same parent within that pass. A new pass or a change of parent clears it. Keep visibility, moving joints, input, permissions and obstruction tests live.
+- The last argument of `Project` defaults to false. Opt in to deferred axes only when the caller uses `Coordinates` for pointer offsets. Reading `U` or `V` directly on a deferred control can return the previous projection. Rockers, shafts, screens and flat controls still get both axes immediately.
+- A new socket attachment starts without a profile. Always report both plug presence and handset type to `Fitted`. The target reuses its rings only while those inputs and the control stay the same.
+- Reuse a previously accepted display only for a stateless format check on that radio. Never use equality to skip a key release, a viewer refresh, an authorization check or an expiry. See the [panel replays](RADIO-EXPERIMENTS.md#31-december-panel-and-switch-costs).
+
 ## Prototype scope
 
 The [private Workbench fixtures](RADIO-EXPERIMENTS.md#interactive-radio-panels) include a synthetic two-bay rack with a detachable control head, latch and explicitly registered touchscreen. It exercises independent control targets, separate handles and disconnect during drag. The rack and manpacks remain reference designs. The [PRC-148](PRC148-MENUS.md) and [PRC-152](PRC152-MENUS.md) each have a production prefab, read-only display and device-specific keypad.

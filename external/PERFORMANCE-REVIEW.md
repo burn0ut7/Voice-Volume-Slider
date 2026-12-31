@@ -1,5 +1,21 @@
 # Voice Volume Slider performance review
 
+## 31 December 2026 panel review
+
+The follow-up on `dev` compared `683a2a2` with the panel changes in `56438d1` and the socket change in `86ea445`. [Panel experiments](RADIO-EXPERIMENTS.md#31-december-panel-and-switch-costs) describe the test scenes, tradeoffs and regression checks. No player or server settings changed.
+
+| Panel | Frames per loop | Centre, ms | On a control, ms | Sweeping, ms for 160 frames |
+| --- | ---: | ---: | ---: | ---: |
+| PRC-152 | 540 | 67 → 45.5 | 82.5 → 59.5 | 25 → 19.5 |
+| PRC-148 | 540 | 43.5 → 27.5 | 47 → 29.5 | 23.5 → 16 |
+| ASIP rack | 510 centre, 360 focused | 77 → 45 | 131.5 → 79.5 | 25.5 → 17.5 |
+
+Each cell gives the median total time of eight alternating script trials with the profiler off. Each trial used identical panel poses and compared the selected controls. The loop covers camera setup, settled animation, projection, picking, neutral input handling and drawing. Engine input sampling, the renderer, GPU and audio thread are outside this measurement. The **28–40%** reduction on a focused control applies to this loop only.
+
+**What changed.** The panel animates a control from the first press or pose change until it settles. Every active frame still projects the controls against the live camera and moving joints. A single sight ray can serve several controls in one housing. Directional navigation checks obstructions for possible winners. The canvas keeps the two reticle discs until their appearance changes. Radio and intercom menus reuse row geometry and text. The server reuses a successful display format check on an identical full PRC-148 or PRC-152 update for that set. Authorization, routing and periodic updates still run.
+
+**Tradeoffs.** Extra triangle data is built on first contact. Forcing a cold start at every contact took 48 ms against 44 ms for 480 PRC-152 hits. Warm hits took 32 ms. The installed Humvee stopped allocating three vector arrays per unchanged refresh. Constant changes of the displayed text or the plug state can cost slightly more. See the [matched measurements](RADIO-EXPERIMENTS.md#31-december-panel-and-switch-costs). The existing overload and listening gates below remain open.
+
 ## 31 December 2026 review
 
 **Keep all features and the existing fidelity settings.** On `dev` we removed duplicate propagation, mixer and panel work. We kept the terrain model, antenna patterns, reflection, fading, enclosure threshold, audio graph, listener gain, key checks and crew permissions. There is no new configuration. The [controlled-match gate](RADIO-ROLLOUT.md#4-prove-cost-and-delivery-together) remains open.

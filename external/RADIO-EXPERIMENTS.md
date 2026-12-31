@@ -2,6 +2,41 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### 31 December panel and switch costs
+
+**Scope.** Reforger 1.9.0.42 on MpTest. The [timing table](PERFORMANCE-REVIEW.md#31-december-2026-panel-review) compares `683a2a2` with `56438d1`. Socket tests also use `86ea445`. The private companion issued production devices, called their normal input handlers and recorded results outside the addon. Use the Dev identity ending in 7915 alone. Check the loaded addon list on each process, since the discovery list can include unused Workshop installations.
+
+**Profiler.** Use DIAG Menu → Statistics → Script Profiler in Workbench Play. Capture Frame during highlight changes, Average while looking at a switch or navigating, and Memory during repeated work. Moving the view, hovering, using the controller and opening a menu exercise different paths. In the LAV commander view, the four-control sight test went from eight depth calls to four. Aim still checks obstruction and the nearest valid part. In the installed Humvee, three `array<vector>` allocations disappeared from an unchanged socket refresh. Turn the profiler off for elapsed times. Timings below are medians of alternating trials, in milliseconds for the entire stated workload, with 1 ms clock resolution. Small differences and values near zero are imprecise.
+
+| Workload | Reference ms | Updated ms |
+| --- | ---: | ---: |
+| PRC-152, 40 directional navigation operations | 91.5 | 12.5 |
+| PRC-148, 72 operations | 61 | 8.5 |
+| ASIP, 48 operations | 87 | 9.5 |
+| PRC-152, 10,000 settled animation steps | 44 | 0.5 |
+| PRC-152, 10,000 steps with a held control | 49 | 8 |
+| PRC-152, 6,400 stationary reticle draws | 61.5 | 8 |
+| Three equipment choices, 7,000 draws | 27.5 | 16 |
+| Three installed sockets, 11,500 steady refreshes | 24 | 8.5 |
+| Same sockets, one swap every 20 refreshes | 28 | 12 |
+| Same sockets, one swap every refresh | 26.5 | 30.5 |
+
+**Tradeoffs.** The PRC-152 needed 2,592 bytes of triangle data for the sampled key, up to 60,192 bytes of raw arrays across that panel. A forced rebuild before each of 480 contacts took 48 ms versus 44 ms previously. Reusing the prepared shape took 32 ms. Rebuilding the shape invalidates the data. For the Humvee with one of three sockets occupied, 60 real refreshes still read all 180 fits and replaced zero ring arrays, down from 180. A separate prototype combined two LAV equipment lookups. It saved about 1 µs per empty pair and 0.3 µs per fitted pair but duplicated inventory rules. We left it out.
+
+**Picking and motion.** Each check compared both methods on one pose so hand sway could not shift a key edge between them. Across 73 comparisons including the separate working-copy check, the harness checked 21,489 points, 376,611 depths, 434 overlaps, 6,328 navigation paths, 1,533 ray cases, 83,520 animation states and 1,440 reticle discs. The independent 48,000-case navigation replay kept the same winners and cut obstruction calls from 680,392 to 134,483. The [control contract](RADIO-CONTROLS.md#keeping-panel-updates-correct) covers ray lifetime, delayed projection, motion and display validation.
+
+**Devices and permissions.** Tested PRC-148 and PRC-152 keys, rocker halves and dials, the PRC-343 pack removal, trim and refit, MPU5, FR50, V60 cover and rocker, and the Milky Way screen at multiple angles. On the LAV we saw the blocked pilot control stay inactive, the clear jack respond, commander volume return from 9 to 10, monitor return to its original position, and all four master switches return separately. Full storage prevented a headset swap. Making room allowed the change. The choice menu also exposed a font keyword warning. The corrected layout displayed the H-161 label. Leaving the vehicle cleared panel and intercom access.
+
+The Humvee LS power and lamp changed together. Speaker and handset detents moved independently and returned to 10. With the private rack view at 1813 × 1131, the LS switch projected below the pointer viewport in both the reference and the update. It worked with snapped focus and in the installed view. Mouse access in every private pose remains open. The unmodified M923 command truck denied the ASIP controls from all three tested seats. A private two-rack fixture allowed the secondary selector to pull, turn and release without moving the primary. Dismount removed access.
+
+**Display updates.** In six alternating trials, checking 840 identical full PRC-148 displays took 36 → 1 ms. Checking 1,600 PRC-152 displays took 18 → 1 ms. Changing every display cost 39.5 → 41.5 ms and 19.5 → 21.5 ms respectively. With a quarter repeated, costs were 40 → 29 ms and 21 → 15 ms. The link reuses a successful, stateless format check only on that radio's identical, nonempty saved image. Changed and malformed input still takes the validator. The tests compared 1,100 PRC-148 and 341 PRC-152 cases and checked rejection and restoration. Keep the regular updates, viewer restore, release and timeout behavior.
+
+Two local PC clients with a dedicated server each inspected one radio and observed the other. Both received the other player's press and release and regained the display after stowing and raising the radios. In a second run the server saw 49 PRC-152 and 76 PRC-148 updates, including motion, changed and repeated data. Both sets stayed in hand during the 16 m separation. Moving the second player lowered that player's inspect pose. Neither client accepted a display update during the out-of-range samples. At 2 m both acquired new images. Each client opened and closed three views with no state left behind. These checks exercise scripted panel traffic. Live speech, listening quality, match-scale load and loss on a real network remain open.
+
+**Release checks.** A separate compatibility run included 13 uncommitted script edits. Workbench reloaded and both PC clients ran. The standalone PC validator timed out at 45 seconds. The resource check reported the same two old ear-routing metadata paths and two unconfirmed material GUIDs. The private guard rejected 45 injected faults including a missing key release, failed cleanup, wrong map and altered server results. The offline checks still passed 96,414 assertions and reproduced the existing strict failures described below.
+
+On Everon, the 60 Hz run and two 30 Hz runs each passed 71,022 assertions with no power mismatches. No 60 Hz burst reached the 500 ms deadline. At 30 Hz, 48 and 32 of 320 distinct jobs reached the deadline. The 512 distinct cases had 242 and 218 late. Both shared layouts and the 64 distinct jobs stayed on time. In the first 30 Hz run the test manager remained active after the game printed the final pass, so we saved the complete engine log and stopped that process. The repeat also returned a normal pass to the manager. A separate launch that reported only the small map's contracts was excluded. These bursts measure the scheduling and calculation work described below, with controlled inputs and continued calculation after expiry.
+
 ### 31 December script cost and delivery
 
 **Scope.** Reforger 1.9.0.42 with VoiceVolumeSliderDev only, base `588c108`. A private sibling addon, `SliderPerfChecks`, supplies the tests. The [performance review](PERFORMANCE-REVIEW.md#31-december-2026-review) gives totals for matched work. The tests used real method calls, native traces and local processes. They did not inject or record speech. Keep the helpers, worlds, raw logs and images outside Slider.
