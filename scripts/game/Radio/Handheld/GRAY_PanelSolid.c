@@ -9,6 +9,7 @@ class GRAY_PanelSolid
 	protected ref array<vector> m_Points = {};
 	protected ref array<vector> m_Normals = {};
 	protected ref array<int> m_Indices = {};
+	protected ref array<vector> m_HitTriangles;
 	protected ref array<vector> m_Bounds = {};
 	protected ref array<float> m_RadiusSq = {};
 	protected ref array<int> m_Bands = {};
@@ -38,6 +39,7 @@ class GRAY_PanelSolid
 	// and most segments of an articulated antenna.
 	protected void Bound(int first, int end, vector center)
 	{
+		m_HitTriangles = null;
 		float extent;
 		for (int i = first; i < end; i++)
 			extent = Math.Max(extent, vector.DistanceSq(m_Points[i], center));
@@ -160,6 +162,24 @@ class GRAY_PanelSolid
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Keep the exact original vertex and two edges for each triangle. The
+	// moving ray is already in rest space. Most controls never get aimed at,
+	// so expand a shell only once a ray actually reaches one of its strips.
+	protected void PrepareHits()
+	{
+		int count = m_Indices.Count();
+		m_HitTriangles = {};
+		m_HitTriangles.Resize(count);
+		for (int i; i < count; i += 3)
+		{
+			vector a = m_Points[m_Indices[i]];
+			m_HitTriangles[i] = a;
+			m_HitTriangles[i + 1] = m_Points[m_Indices[i + 1]] - a;
+			m_HitTriangles[i + 2] = m_Points[m_Indices[i + 2]] - a;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Use an unnormalised camera ray. Depth can be compared with every other
 	// control, including parts bound to other bones or attachment entities.
 	float Depth(vector eye, vector ray)
@@ -172,11 +192,13 @@ class GRAY_PanelSolid
 			vector offset = eye - m_Bounds[strip];
 			if ((offset * ray).LengthSq() <= lengthSq * m_RadiusSq[strip])
 			{
+				if (!m_HitTriangles)
+					PrepareHits();
 				for (int i = start; i < end; i += 3)
 				{
-					vector a = m_Points[m_Indices[i]];
-					vector ab = m_Points[m_Indices[i + 1]] - a;
-					vector ac = m_Points[m_Indices[i + 2]] - a;
+					vector a = m_HitTriangles[i];
+					vector ab = m_HitTriangles[i + 1];
+					vector ac = m_HitTriangles[i + 2];
 					vector p = ray * ac;
 					float det = vector.Dot(ab, p);
 					if (det < 0.0000000001)

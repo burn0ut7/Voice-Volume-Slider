@@ -424,6 +424,8 @@ class GRAY_PRC152Component : GRAY_PresetRadioComponent
 	//------------------------------------------------------------------------------------------------
 	override bool ValidPanel(string data)
 	{
+		if (m_Link && m_Link.MatchesSaved(data))
+			return true;
 		return GRAY_PRC152Console.ValidSnapshot(data);
 	}
 

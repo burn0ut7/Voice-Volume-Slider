@@ -22,6 +22,7 @@ class GRAY_RadioPanel
 	};
 
 	protected ref array<ref GRAY_PanelControl> m_aParts = {};
+	protected ref array<int> m_aMoving;
 	protected ref GRAY_PanelProjection m_Projection = new GRAY_PanelProjection();
 	protected ref GRAY_PanelTarget m_Device;
 	protected ref GRAY_PanelTarget m_Module;
@@ -35,6 +36,9 @@ class GRAY_RadioPanel
 	protected bool m_bAll;
 	protected ref PolygonDrawCommand m_Shadow;
 	protected ref PolygonDrawCommand m_Dot;
+	protected vector m_DotCenter;
+	protected float m_fDotScale;
+	protected bool m_bDotLit;
 	protected GRAY_PanelControl m_Focus;
 
 	protected GRAY_PanelControl m_Captured;
@@ -291,7 +295,7 @@ class GRAY_RadioPanel
 		part.Down = down;
 		part.Radius = radius;
 		part.View = view;
-		part.Bind(m_Module.Owner, bone, travel);
+		part.Bind(m_Module.Owner, bone, travel, this);
 		m_aParts.Insert(part);
 		return part;
 	}
@@ -327,6 +331,7 @@ class GRAY_RadioPanel
 		m_Shadow.m_Vertices = {};
 		m_Dot = new PolygonDrawCommand();
 		m_Dot.m_Vertices = {};
+		m_fDotScale = 0;
 
 		m_bSnapped = false;
 		m_Focus = null;
@@ -418,7 +423,6 @@ class GRAY_RadioPanel
 	//------------------------------------------------------------------------------------------------
 	protected void Draw(bool steadyDot = false)
 	{
-		m_aDraw.Clear();
 		GRAY_PanelControl part = m_Focus;
 		if (m_Captured)
 			part = m_Captured;
@@ -449,11 +453,22 @@ class GRAY_RadioPanel
 		}
 		else
 			m_Highlight.Hide();
+
+		// The canvas retains its commands. Keep the 3D highlight live, but
+		// rebuild the two sight discs only when their appearance changes.
+		bool lit = steadyDot || (part && part.Visible);
+		if (!m_Choices && m_fDotScale == m_fScale && m_bDotLit == lit
+			&& m_DotCenter[0] == m_Cursor[0] && m_DotCenter[1] == m_Cursor[1])
+			return;
+		m_aDraw.Clear();
+		m_DotCenter = m_Cursor;
+		m_bDotLit = lit;
+		m_fDotScale = m_fScale;
 		// Keep the sight unobtrusive over non-interactive glass.
 		float radius = 1.65;
 		m_Shadow.m_iColor = 0x68171919;
 		m_Dot.m_iColor = 0xA4FFFEF2;
-		if (steadyDot || (part && part.Visible))
+		if (lit)
 		{
 			radius = 2.35;
 			m_Shadow.m_iColor = 0xA8171919;
@@ -461,6 +476,7 @@ class GRAY_RadioPanel
 		}
 		if (m_Choices)
 		{
+			m_fDotScale = 0;
 			m_Highlight.Hide();
 			m_Choices.Draw(m_aDraw);
 			m_Dot.m_iColor = 0xFFFFFFFF;
@@ -484,9 +500,8 @@ class GRAY_RadioPanel
 	{
 		if (m_CaseMin == m_CaseMax)
 			return float.MAX;
-		m_Projection.Use(m_Device.Owner);
 		vector eye, ray;
-		m_Projection.Ray(cursor, eye, ray);
+		m_Projection.ControlRay(m_Device.Owner, cursor, eye, ray);
 		float enter = 0.025;
 		float leave = float.MAX;
 		for (int i; i < 3; i++)
@@ -533,12 +548,10 @@ class GRAY_RadioPanel
 		float distance = float.MAX;
 		foreach (GRAY_PanelControl part : m_aParts)
 		{
-			if (!part.Visible || !part.Enabled)
-				continue;
-			if (HitAt(part.Pixel) != part)
+			if (!part.Visible || !part.Enabled || part == m_First)
 				continue;
 			float offset = vector.DistanceSq(part.Pixel, m_Cursor);
-			if (offset < distance)
+			if (offset < distance && HitAt(part.Pixel) == part)
 			{
 				distance = offset;
 				closest = part;
@@ -577,19 +590,26 @@ class GRAY_RadioPanel
 			{
 				if (part == m_Focus && (first == 1 || half == part.Direction(part.Coordinates(m_Cursor))))
 					continue;
-				if (HitAt(part.FocusPoint(half)) != part)
-					continue;
-				vector d = part.FocusPoint(half) - m_Cursor;
+				vector target = part.FocusPoint(half);
+				vector d = target - m_Cursor;
 				float along = vector.Dot(d, direction);
 				float across = Math.AbsFloat(d[0] * direction[1] - d[1] * direction[0]);
 				float score = along + 2.5 * across;
-				if (along > 3 && score < best)
+				// A forward hit always beats wrapping. Check visibility through
+				// the case and other controls only for a possible new winner.
+				bool forward = along > 3 && score < best;
+				bool wrapCandidate = !nearest && score < farthest;
+				if (!forward && !wrapCandidate)
+					continue;
+				if (HitAt(target) != part)
+					continue;
+				if (forward)
 				{
 					nearest = part;
 					nearestHalf = half;
 					best = score;
 				}
-				if (score < farthest)
+				else
 				{
 					wrap = part;
 					wrapHalf = half;
@@ -836,9 +856,15 @@ class GRAY_RadioPanel
 	//------------------------------------------------------------------------------------------------
 	protected void Process(int buttons, vector motion, float wheel, float dt, bool pad = false)
 	{
+		Point(motion);
+		ProcessAtFocus(buttons, wheel, dt, pad);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ProcessAtFocus(int buttons, float wheel, float dt, bool pad = false)
+	{
 		int pressed = buttons & ~m_iButtons;
 		m_iButtons = buttons;
-		Point(motion);
 		if (m_Choices)
 		{
 			if (!m_Choices.Project(m_Projection) || !m_Choices.Update(m_Cursor, pressed, wheel))
@@ -974,10 +1000,36 @@ class GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Controls stay in registration order for the lifetime of this panel.
+	// Reverse indices let us remove settled parts while advancing in that order.
+	void WakeMotion(GRAY_PanelControl control)
+	{
+		if (control.FollowJoint)
+			return;
+		int index = m_aParts.Find(control);
+		if (index < 0)
+			return;
+		if (!m_aMoving)
+			m_aMoving = {};
+		if (m_aMoving.Find(index) >= 0)
+			return;
+		m_aMoving.Insert(index);
+		if (m_aMoving.Count() > 1)
+			m_aMoving.Sort(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Animate(float dt)
 	{
-		foreach (GRAY_PanelControl control : m_aParts)
+		if (!m_aMoving)
+			return;
+		for (int i = m_aMoving.Count() - 1; i >= 0; i--)
+		{
+			GRAY_PanelControl control = m_aParts[m_aMoving[i]];
 			control.Animate(control.Target.Owner, dt);
+			if (!control.MotionPending())
+				m_aMoving.RemoveOrdered(i);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1073,7 +1125,7 @@ class GRAY_RadioPanel
 		float height = m_fHeight;
 		m_Projection.Begin(GetGame().GetWorkspace(), m_Device.Owner, width, height, dt, eyeToGrip);
 		foreach (GRAY_PanelControl part : m_aParts)
-			part.Project(part.Target.Owner, m_Projection, m_iView, m_CaseMin != m_CaseMax, width, height);
+			part.Project(part.Target.Owner, m_Projection, m_iView, m_CaseMin != m_CaseMax, width, height, true);
 
 		if (m_Captured && (!m_Captured.Visible || !m_Captured.Enabled))
 			Release(true);

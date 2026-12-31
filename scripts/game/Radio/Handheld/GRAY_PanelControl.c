@@ -7,6 +7,10 @@ class GRAY_PanelProjection
 	protected vector m_Middle;
 	protected float m_fFocal;
 	protected IEntity m_Owner;
+	protected bool m_bHaveRay;
+	protected vector m_RayPixel;
+	protected vector m_RayOrigin;
+	protected vector m_RayDirection;
 	protected IEntity m_Handset;
 	protected vector m_EyeToGrip;
 	protected vector m_Bias;
@@ -45,6 +49,7 @@ class GRAY_PanelProjection
 		if (owner == m_Owner)
 			return;
 		m_Owner = owner;
+		m_bHaveRay = false;
 		vector model[4], camera[4];
 		owner.GetWorldTransform(model);
 		model[3] = model[3] - m_Camera[3];
@@ -94,6 +99,23 @@ class GRAY_PanelProjection
 			origin[i] = -vector.Dot(m_Local[3], m_Local[i]) / lengthSq;
 			direction[i] = vector.Dot(ray, m_Local[i]) / lengthSq;
 		}
+	}
+
+	// A single sight test visits many controls on the same housing.
+	// Begin resets the owner every frame. A change of parent (including
+	// the antenna) invalidates the ray before any new bone transform.
+	void ControlRay(IEntity parent, vector pixel, out vector origin, out vector direction)
+	{
+		if (parent != m_Owner)
+			Use(parent);
+		if (!m_bHaveRay || pixel[0] != m_RayPixel[0] || pixel[1] != m_RayPixel[1])
+		{
+			Ray(pixel, m_RayOrigin, m_RayDirection);
+			m_RayPixel = pixel;
+			m_bHaveRay = true;
+		}
+		origin = m_RayOrigin;
+		direction = m_RayDirection;
 	}
 
 	vector Point(vector local)
@@ -163,6 +185,8 @@ class GRAY_PanelControl
 	bool Visible;
 	protected float m_fDet;
 	protected GRAY_PanelProjection m_ScreenProjection;
+	protected GRAY_PanelProjection m_PendingAxes;
+	protected vector m_AxisCenter;
 	protected TNodeId m_Bone;
 	protected vector m_BindPose[4];
 	protected float m_fTravel;
@@ -180,6 +204,7 @@ class GRAY_PanelControl
 	bool PushPull;
 	protected bool m_bAnimated;
 	protected bool m_bPressed;
+	protected GRAY_RadioPanel m_MotionPanel;
 
 	//------------------------------------------------------------------------------------------------
 	// Each ring is an offset along the spindle and a radius, in metres.
@@ -323,13 +348,15 @@ class GRAY_PanelControl
 		return best;
 	}
 
-	void Bind(IEntity owner, string name, float travel)
+	void Bind(IEntity owner, string name, float travel, GRAY_RadioPanel panel = null)
 	{
 		if (name.IsEmpty() || !owner.GetAnimation())
 			return;
 		m_Bone = owner.GetAnimation().GetBoneIndex(name);
 		m_fTravel = travel;
 		m_bAnimated = owner.GetAnimation().GetBoneMatrix(m_Bone, m_BindPose);
+		if (m_bAnimated)
+			m_MotionPanel = panel;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -381,6 +408,9 @@ class GRAY_PanelControl
 	void SetAngle(float degrees)
 	{
 		m_fTarget = degrees;
+		// SetStroke also comes through here, including translation-only pulls.
+		if (m_MotionPanel && (m_fTarget != m_fAngle || m_fTravelTarget != m_fPosition))
+			m_MotionPanel.WakeMotion(this);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -407,6 +437,8 @@ class GRAY_PanelControl
 		{
 			m_iDirection = direction;
 			m_fReturn = 0.11;
+			if (m_MotionPanel)
+				m_MotionPanel.WakeMotion(this);
 		}
 	}
 
@@ -421,9 +453,14 @@ class GRAY_PanelControl
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool MotionPending()
+	{
+		return m_bAnimated && !FollowJoint && (m_fReturn > 0 || m_fTarget != m_fAngle || m_fPosition != m_fTravelTarget);
+	}
+
 	void Animate(IEntity owner, float dt)
 	{
-		if (FollowJoint || !owner || !m_bAnimated || (m_fReturn <= 0 && m_fTarget == m_fAngle && m_fPosition == m_fTravelTarget))
+		if (!owner || !MotionPending())
 			return;
 
 		if (m_bPressed)
@@ -452,9 +489,10 @@ class GRAY_PanelControl
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Project(IEntity owner, GRAY_PanelProjection projection, int view, bool physical, float width, float height)
+	void Project(IEntity owner, GRAY_PanelProjection projection, int view, bool physical, float width, float height, bool deferAxes = false)
 	{
 		Visible = false;
+		m_PendingAxes = null;
 		if (Kind == GRAY_EPanelPart.SCREEN)
 			m_ScreenProjection = projection;
 		if (!owner || !Enabled || (m_bShaft && !m_Whip) || (!physical && View != -1 && View != view))
@@ -482,17 +520,27 @@ class GRAY_PanelControl
 			return;
 
 		Pixel = pixel;
+		// Solid controls are picked in model space. Only the control receiving
+		// input needs screen offsets. Rockers need both halves for navigation.
+		bool shaped = m_Rings || Solid || Cap;
+		if (deferAxes && shaped && Kind != GRAY_EPanelPart.ROCKER && Kind != GRAY_EPanelPart.SCREEN && !m_bShaft)
+		{
+			m_PendingAxes = projection;
+			m_AxisCenter = center;
+			Visible = true;
+			return;
+		}
+		ProjectAxes(projection, center, shaped);
+		Visible = shaped || m_fDet > 0.001;
+	}
+
+	protected void ProjectAxes(GRAY_PanelProjection projection, vector center, bool shaped)
+	{
 		U = (projection.Point(center + Right) - projection.Point(center - Right)) * 0.5;
 		V = (projection.Point(center + Down) - projection.Point(center - Down)) * 0.5;
 		m_fDet = U[0] * V[1] - U[1] * V[0];
-		if (m_Rings || Solid || Cap)
-		{
-			Visible = true;
-			if (Math.AbsFloat(m_fDet) < 2)
-				m_fDet = 2;
-		}
-		else
-			Visible = m_fDet > 0.001;
+		if (shaped && Math.AbsFloat(m_fDet) < 2)
+			m_fDet = 2;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -502,9 +550,8 @@ class GRAY_PanelControl
 		// fit to the centre misses edge keys as soon as the wrist turns.
 		if (m_ScreenProjection && Visible)
 		{
-			m_ScreenProjection.Use(HighlightParent());
 			vector eye, ray;
-			m_ScreenProjection.Ray(cursor, eye, ray);
+			m_ScreenProjection.ControlRay(HighlightParent(), cursor, eye, ray);
 			vector normal = (Right * Down).Normalized();
 			float speed = vector.Dot(ray, normal);
 			if (speed >= -0.00001)
@@ -513,6 +560,15 @@ class GRAY_PanelControl
 			vector contact = offset - ray * (vector.Dot(offset, normal) / speed);
 			return Vector(0.5 + 0.5 * vector.Dot(contact, Right) / Right.LengthSq(),
 				0.5 + 0.5 * vector.Dot(contact, Down) / Down.LengthSq(), 0);
+		}
+		if (m_PendingAxes)
+		{
+			IEntity parent = HighlightParent();
+			if (!parent || parent.IsDeleted())
+				return "-1 -1 0";
+			m_PendingAxes.Use(parent);
+			ProjectAxes(m_PendingAxes, m_AxisCenter, true);
+			m_PendingAxes = null;
 		}
 		vector d = cursor - Pixel;
 		float x = (d[0] * V[1] - d[1] * V[0]) / m_fDet;
@@ -528,9 +584,8 @@ class GRAY_PanelControl
 		IEntity parent = HighlightParent();
 		if (!parent || parent.IsDeleted())
 			return float.MAX;
-		projection.Use(parent);
 		vector eye, ray;
-		projection.Ray(cursor, eye, ray);
+		projection.ControlRay(parent, cursor, eye, ray);
 		if (m_Rings)
 			return ProfileDepth(eye, ray);
 		if (Solid || Cap)

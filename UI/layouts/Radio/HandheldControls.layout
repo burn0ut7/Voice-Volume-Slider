@@ -13,8 +13,10 @@ FrameWidgetClass {
    }
    "Ignore Cursor" 1
    Opacity 0
-   Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
    "Font Size" 64
+   FontProperties FontProperties "{75AE13215A4C0233}" {
+    Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+   }
   }
   CanvasWidgetClass "{AC148100FDFE0041}" {
    Name "Focus"

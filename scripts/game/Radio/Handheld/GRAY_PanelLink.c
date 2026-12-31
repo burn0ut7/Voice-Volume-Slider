@@ -102,6 +102,15 @@ class GRAY_PanelLink
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Accept writes this only after the radio validates a nonempty display.
+	// Only stateless format checks can reuse it. Ownership, rate, aim, key
+	// and nearby-viewer checks still run on every full update.
+	bool MatchesSaved(string data)
+	{
+		return !m_sSaved.IsEmpty() && data == m_sSaved;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! An observer may fetch just the image currently exposed on this panel.
 	bool ShowingPhoto(int id)
 	{

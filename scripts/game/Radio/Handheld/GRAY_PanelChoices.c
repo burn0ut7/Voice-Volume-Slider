@@ -3,6 +3,8 @@
 class GRAY_PanelChoices
 {
 	protected ref array<string> m_Labels = {};
+	protected ref array<ref PolygonDrawCommand> m_Rows;
+	protected ref array<ref TextDrawCommand> m_Captions;
 	protected IEntity m_Owner;
 	protected vector m_Contact;
 	protected vector m_Offset;
@@ -36,7 +38,7 @@ class GRAY_PanelChoices
 		if (depth <= 0 || depth == float.MAX)
 			return false;
 		vector eye, ray;
-		projection.Ray(dot, eye, ray);
+		projection.ControlRay(m_Owner, dot, eye, ray);
 		m_Contact = eye + ray * depth;
 		return true;
 	}
@@ -120,13 +122,35 @@ class GRAY_PanelChoices
 
 	void Draw(array<ref CanvasWidgetCommand> commands)
 	{
+		// A single option is used immediately and never needs a canvas.
+		// Keep commands only for the lifetime of an open choice list.
+		if (!m_Rows)
+		{
+			m_Rows = {};
+			m_Captions = {};
+		}
 		float x = m_Start[0], y = m_Start[1];
 		foreach (int i, string label : m_Labels)
 		{
-			PolygonDrawCommand row = new PolygonDrawCommand();
+			if (i == m_Rows.Count())
+			{
+				PolygonDrawCommand background = new PolygonDrawCommand();
+				background.m_Vertices = {};
+				background.m_Vertices.Resize(8);
+				m_Rows.Insert(background);
+				m_Captions.Insert(new TextDrawCommand());
+			}
+			PolygonDrawCommand row = m_Rows[i];
+			TextDrawCommand caption = m_Captions[i];
 			row.m_iColor = 0xF2000000;
-			row.m_Vertices = {x,y,x+m_Width,y,x+m_Width,y+m_Row,x,y+m_Row};
-			TextDrawCommand caption = new TextDrawCommand();
+			row.m_Vertices[0] = x;
+			row.m_Vertices[1] = y;
+			row.m_Vertices[2] = x + m_Width;
+			row.m_Vertices[3] = y;
+			row.m_Vertices[4] = x + m_Width;
+			row.m_Vertices[5] = y + m_Row;
+			row.m_Vertices[6] = x;
+			row.m_Vertices[7] = y + m_Row;
 			caption.m_Position = Vector(x + m_Row * 0.56, y + m_Row * 0.18, 0);
 			caption.m_fSize = m_Row * 0.55;
 			caption.m_iColor = 0xFFFFFFFF;

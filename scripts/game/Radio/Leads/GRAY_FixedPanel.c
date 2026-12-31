@@ -173,6 +173,15 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Crew dials already schedule and advance their own motion, even when
+	// the player is outside the inspection view.
+	override void WakeMotion(GRAY_PanelControl control)
+	{
+		if (!m_Dials)
+			super.WakeMotion(control);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void Animate(float dt)
 	{
 		if (m_Dials)
@@ -555,7 +564,7 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 		m_Cursor = Vector(m_fWidth / 2, m_fHeight / 2, 0);
 		m_Projection.Begin(workspace, owner, m_fWidth, m_fHeight, dt, vector.Zero);
 		foreach (GRAY_PanelControl part : m_aParts)
-			part.Project(part.Target.Owner, m_Projection, 0, true, m_fWidth, m_fHeight);
+			part.Project(part.Target.Owner, m_Projection, 0, true, m_fWidth, m_fHeight, true);
 		GRAY_PanelControl focus = HitAt(m_Cursor);
 		if (!focus || !focus.Enabled)
 		{
@@ -637,7 +646,9 @@ class GRAY_FixedPanel : GRAY_RadioPanel
 				}
 			}
 		}
-		Process(buttons, vector.Zero, wheel, dt);
+		// Aim already selected the nearest visible part at this exact sight
+		// position. Menus above and moving inspection pointers still re-aim.
+		ProcessAtFocus(buttons, wheel, dt);
 		Draw();
 		return true;
 	}
