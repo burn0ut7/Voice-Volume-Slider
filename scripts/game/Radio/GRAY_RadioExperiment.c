@@ -44,7 +44,7 @@ class GRAY_RadioCover : InteriorRequestCallback
 		if (immediate || RplSession.Mode() == RplMode.Dedicated)
 		{
 			State = OUTSIDE;
-			if (Walls(world, antenna, body) >= WALLS)
+			if (CountWalls(world, antenna, body, true) >= WALLS)
 				State = ROOM;
 			return;
 		}
@@ -60,6 +60,12 @@ class GRAY_RadioCover : InteriorRequestCallback
 	//------------------------------------------------------------------------------------------------
 	// Sides of the building overhead that surround this point, 0 to 8. Minus one has no roof.
 	static int Walls(BaseWorld world, vector at, IEntity body = null)
+	{
+		return CountWalls(world, at, body, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int CountWalls(BaseWorld world, vector at, IEntity body, bool roomOnly)
 	{
 		TraceParam ray = new TraceParam();
 		ray.Start = at;
@@ -80,6 +86,9 @@ class GRAY_RadioCover : InteriorRequestCallback
 			ray.TraceEnt = null;
 			if (world.TraceMove(ray, null) < 1 && House(ray.TraceEnt) == house)
 				walls++;
+			// A transmitter only needs the verdict. Diagnostics still count every side.
+			if (roomOnly && (walls >= WALLS || walls + (7 - i) < WALLS))
+				break;
 		}
 		return walls;
 	}

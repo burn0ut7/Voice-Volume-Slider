@@ -1,5 +1,33 @@
-// One server sample per transmission report. Only the owning controller of a
-// native, eligible receiving dial gets the snapshot. It cannot start playback.
+// One synchronous antenna sample for the hardware hint and interference
+// paths of this transmission. Keep the raw values until after dispatch.
+// The wire encoding loses stance precision and cannot reconstruct the site.
+class GRAY_TransmitSite : GRAY_RadioCover
+{
+	int KHz, Model, Fit;
+	bool Rack;
+	vector Position;
+	float Height;
+
+	//------------------------------------------------------------------------------------------------
+	void Read(IEntity body, BaseTransceiver source, int frequency, out IEntity anchor = null, out vector feed = "0 0 0", out int mountCm = 0)
+	{
+		KHz = frequency;
+		Position = body.GetOrigin();
+		Height = GRAY_FieldLink.Height(body);
+		Fit = GRAY_RadioKit.Read(source, Model, Rack);
+		Probe(body, Position + Vector(0, Height, 0), true, KHz * 0.001, Rack);
+		anchor = body;
+		if (!Rack)
+			return;
+		Position = GRAY_VehicleStation.RackPosition(body, mountCm, anchor, feed);
+		Height = mountCm * 0.01;
+		if (Kind(State) == ROOF || GRAY_GroundAntenna.Of(anchor))
+			State = OUTSIDE;
+	}
+}
+
+// Only the owning controller of a native, eligible receiving dial gets the
+// snapshot. It cannot start playback.
 class GRAY_HardwareMessage : GRAY_RelayMessage
 {
 	BaseTransceiver Source;
@@ -10,32 +38,22 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 	WorldTimestamp Stamp;
 	int Equipment;
 	int Fit;
-	protected bool m_bSampled;
+	ref GRAY_TransmitSite Site;
 
 	//------------------------------------------------------------------------------------------------
 	protected void Sample()
 	{
-		m_bSampled = true;
-		Position = Body.GetOrigin();
 		ChimeraWorld world = GetGame().GetWorld();
 		Stamp = world.GetServerTimestamp();
-		float height = GRAY_FieldLink.Height(Body);
-		GRAY_RadioCover cover = new GRAY_RadioCover();
-		int model;
-		bool rack;
-		int mountCm;
-		Fit = GRAY_RadioKit.Read(Source, model, rack);
-		cover.Probe(Body, Position + Vector(0, height, 0), true, Source.GetFrequency() * 0.001, rack);
-		IEntity anchor = Body;
+		IEntity anchor;
 		vector feed;
-		if (rack)
-		{
-			Position = GRAY_VehicleStation.RackPosition(Body, mountCm, anchor, feed);
-			if (GRAY_GroundAntenna.Of(anchor))
-				cover.State = GRAY_RadioCover.OUTSIDE;
-		}
+		int mountCm;
+		Site = new GRAY_TransmitSite();
+		Site.Read(Body, Source, Source.GetFrequency(), anchor, feed, mountCm);
+		Fit = Site.Fit;
+		Position = Site.Position;
 		Velocity = GRAY_HardwareHint.Speed(anchor, Position, feed);
-		Equipment = GRAY_HardwareHint.Pack(GRAY_RadioHardware.Code(model, Source), rack, cover.State, height, mountCm);
+		Equipment = GRAY_HardwareHint.Pack(GRAY_RadioHardware.Code(Site.Model, Source), Site.Rack, Site.State, Site.Height, mountCm);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -43,7 +61,7 @@ class GRAY_HardwareMessage : GRAY_RelayMessage
 	{
 		if (!Body || !Source || Source.GetFrequency() != freq || !Source.GetRadio() || !Source.GetRadio().IsPowered())
 			return;
-		if (!m_bSampled)
+		if (!Site)
 			Sample();
 		pc.GRAY_ForwardHardware(this, receiverId, index, freq);
 	}
@@ -558,7 +576,7 @@ modded class SCR_PlayerController
 	protected GRAY_RadioWindow m_GRAYLastReportWindow;
 
 	//------------------------------------------------------------------------------------------------
-	protected void GRAY_ReportRival(BaseTransceiver dial)
+	protected void GRAY_ReportRival(BaseTransceiver dial, GRAY_HardwareMessage hardware)
 	{
 		if (!GRAY_RivalMessage.Enabled)
 		{
@@ -567,7 +585,7 @@ modded class SCR_PlayerController
 		}
 
 		m_GRAYRivalReport = new GRAY_RivalReport();
-		m_GRAYRivalReport.Send(this, dial);
+		m_GRAYRivalReport.Send(this, dial, hardware);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -686,7 +704,7 @@ modded class SCR_PlayerController
 		message.Sender = GetPlayerId();
 		message.SetEncryptionKey(dial.GetRadio().GetEncryptionKey());
 		dial.BeginTransmission(message);
-		GRAY_ReportRival(dial);
+		GRAY_ReportRival(dial, message);
 		if (window)
 			window.DispatchMs += window.Measure(started);
 	}

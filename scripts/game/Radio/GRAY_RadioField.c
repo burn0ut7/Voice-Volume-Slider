@@ -98,6 +98,9 @@ class GRAY_FieldLink
 	static const int RIDGES = 2;
 	static int Model = RIDGES;
 	protected int m_Used = -1;
+	protected int m_iGearKHz, m_iTxFit, m_iRxFit, m_iTxModel, m_iRxModel;
+	protected bool m_bTxRack, m_bRxRack;
+	protected float m_fPowerDbm;
 	float TerrainLoss;
 	int TxModel;
 	int RxModel;
@@ -294,12 +297,16 @@ class GRAY_FieldLink
 			return;
 		RxBuilding = GRAY_FieldCover.Loss(cover, world, b + Vector(0, rx, 0), KHz * 0.001);
 		BuildingLoss = RxBuilding + GRAY_FieldCover.Loss(originCover, world, a + Vector(0, tx, 0), KHz * 0.001);
-		float tolerance = Math.Clamp(Separation * 0.02, 0.1, 2);
-		// At the FM fringe a one-metre step can move the path across squelch.
-		if (Math.AbsFloat(ReceivedDbm + Real.Total - Squelch()) <= 3)
-			tolerance = Math.Min(tolerance, 1);
 		int model = Model;
-		bool moved = fresh || model != m_Used || Path.NeedsTerrain(a, b, Limit, tolerance, false);
+		bool moved = fresh || model != m_Used;
+		if (!moved)
+		{
+			float tolerance = Math.Clamp(Separation * 0.02, 0.1, 2);
+			// At the FM fringe a one-metre step can move the path across squelch.
+			if (Math.AbsFloat(ReceivedDbm + Real.Total - Squelch()) <= 3)
+				tolerance = Math.Min(tolerance, 1);
+			moved = Path.NeedsTerrain(a, b, Limit, tolerance, false);
+		}
 		m_Used = model;
 		bool surfaceChanged;
 		if (!moved && txMoved)
@@ -316,7 +323,7 @@ class GRAY_FieldLink
 		}
 		float txY = a[1] + tx;
 		float rxY = b[1] + rx;
-		bool heights = surfaceChanged || Path.Bent() || Path.HeightsChanged(txY, rxY);
+		bool heights = !moved && (surfaceChanged || Path.Bent() || Path.HeightsChanged(txY, rxY));
 		if (moved || heights)
 			Path.Analyze(txY, rxY);
 		bool coverChanged = !moved && Path.RefreshCover(world);
@@ -343,9 +350,7 @@ class GRAY_FieldLink
 			if (model != HYBRID)
 				TerrainLoss = Path.Site;
 		}
-		PowerMW = GRAY_RadioKit.Power(TxFit, TxModel);
-		TxAntenna = GRAY_RadioKit.Aerial(TxFit, TxModel, TxRack);
-		RxAntenna = GRAY_RadioKit.Aerial(RxFit, RxModel, RxRack);
+		UpdateHardware();
 		GRAY_VerticalCut txCut = GRAY_Antenna.Cut(TxAntenna);
 		if (!receiveCut)
 			receiveCut = GRAY_Antenna.Cut(RxAntenna);
@@ -358,13 +363,35 @@ class GRAY_FieldLink
 		}
 		if (geometry || changedCut)
 			m_fUprightLoss = GRAY_Antenna.Elevation(Path, TxCut, RxCut);
+		ElevationLoss = GRAY_Antenna.PairPattern(TxFit < 0, RxFit < 0, m_fUprightLoss, TunedMHz);
+		ReceivedDbm = m_fPowerDbm + Antennas - Path.Free - ExcessLoss - TerrainLoss - BuildingLoss - ElevationLoss;
+		Ready = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Recompute the nominal link budget on a retune or a change at either
+	// terminal. Moving endpoints still update the full path and angular gain.
+	protected void UpdateHardware()
+	{
+		if (m_iGearKHz == KHz && m_iTxFit == TxFit && m_iRxFit == RxFit
+			&& m_iTxModel == TxModel && m_iRxModel == RxModel && m_bTxRack == TxRack && m_bRxRack == RxRack)
+			return;
+
+		m_iGearKHz = KHz;
+		m_iTxFit = TxFit;
+		m_iRxFit = RxFit;
+		m_iTxModel = TxModel;
+		m_iRxModel = RxModel;
+		m_bTxRack = TxRack;
+		m_bRxRack = RxRack;
+		PowerMW = GRAY_RadioKit.Power(TxFit, TxModel);
+		TxAntenna = GRAY_RadioKit.Aerial(TxFit, TxModel, TxRack);
+		RxAntenna = GRAY_RadioKit.Aerial(RxFit, RxModel, RxRack);
 		TxLoss = GRAY_Antenna.Loss(TxAntenna, TunedMHz, TxRack);
 		RxLoss = GRAY_Antenna.Loss(RxAntenna, TunedMHz, RxRack);
 		Antennas = -TxLoss - RxLoss;
-		ElevationLoss = GRAY_Antenna.PairPattern(TxFit < 0, RxFit < 0, m_fUprightLoss, TunedMHz);
 		Base = GRAY_RadioHardware.Thermal(RxModel) + GRAY_RadioRealism.Usual(TunedMHz, RxModel, RxRack, RxLoss);
-		ReceivedDbm = GRAY_RadioHardware.PowerDbm(PowerMW) + Antennas - Path.Free - ExcessLoss - TerrainLoss - BuildingLoss - ElevationLoss;
-		Ready = true;
+		m_fPowerDbm = GRAY_RadioHardware.PowerDbm(PowerMW);
 	}
 
 	static float Fade(float margin)
@@ -397,6 +424,7 @@ class GRAY_FieldLink
 	// physical receiver. Keep the device, not a copy of its switch positions.
 	void BindReceiver(BaseTransceiver dial, GRAY_SpeakerReceiver speaker = null)
 	{
+		m_iGearKHz = 0;
 		Dial = dial;
 		Speaker = speaker;
 		SpeechMode = GRAY_RadioKit.SpeechMode(dial, speaker);
@@ -422,6 +450,7 @@ class GRAY_FieldLink
 		if (!Ready)
 		{
 			SpeechMode = GRAY_ERadioSpeech.DIGITAL_VOICE;
+			m_iGearKHz = 0;
 			TunedMHz = GRAY_MPU5Plan.AddressCentre(KHz);
 			Base = GRAY_MeshPath.Sensitivity(GRAY_MPU5Plan.AddressWidth(KHz));
 			Ready = true;

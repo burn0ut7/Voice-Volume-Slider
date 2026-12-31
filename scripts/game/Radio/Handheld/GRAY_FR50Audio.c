@@ -154,7 +154,7 @@ class GRAY_FR50Call : GRAY_HardwareMessage
 	{
 		if (!Body || !Source || !Source.GetRadio() || !Source.GetRadio().IsPowered() || Source.GetFrequency() != freq)
 			return;
-		if (!m_bSampled)
+		if (!Site)
 			Sample();
 		pc.GRAY_ForwardFR50(this, receiverId, index, freq);
 	}

@@ -2,6 +2,7 @@
 // are scratch space shared by all cache misses on the server.
 class GRAY_RivalPath
 {
+	protected static const int LIFE_MS = 5000;
 	protected static ref GRAY_FieldLink s_Link;
 	protected static ref GRAY_GroundRay s_Ray;
 	GRAY_RivalTask Pending;
@@ -41,45 +42,62 @@ class GRAY_RivalPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, int freq, int model, int cover, float now, bool rack = false, int fit = 0, bool receiverFlat = false, GRAY_VerticalCut rxCut = null)
+	float Strength(BaseWorld world, vector a, vector b, float tx, float rx, int freq, int model, int cover, float now,
+		bool rack = false, int fit = 0, bool receiverFlat = false, GRAY_VerticalCut rxCut = null, GRAY_RivalPath shared = null)
 	{
 		if (Matches(a, b, tx, rx, freq, model, cover, now, rack, fit, rxCut))
 			return Power(receiverFlat);
 
-		if (!s_Link)
-			s_Link = new GRAY_FieldLink();
-
-		s_Link.KHz = freq;
-		s_Link.Limit = 64;
-		s_Link.TxModel = model;
-		s_Link.TxRack = rack;
-		s_Link.TxFit = fit;
-		// A different listener may have used this scratch path a metre away.
-		// Keep the reference RX gain for the client's local adjustment.
-		// Only the signed angular response needs the server path geometry.
-		s_Link.Evaluate(world, a, b, tx, rx, GRAY_RadioCover.OUTSIDE, false, cover, true, rxCut);
-		m_fUntil = 0;
-		if (!s_Link.Ready)
-			return s_Link.ReceivedDbm;
-		m_fPower = s_Link.ReceivedDbm;
-		m_fPattern = s_Link.ElevationLoss;
-		// Only a co-polar pair has a coherent return. Cache that one
-		// scalar beside the dry power. Never send geometry or a phase.
-		m_bReflect = GRAY_RadioRealism.GroundReflection();
-		m_fReflection = 0;
-		if (m_bReflect && s_Link.Path.IsClear())
+		// Crew on one rack and operators at one post can have the very same
+		// path. Only borrow a finished solve from this report and world tick.
+		// Keep each listener's queue slot, expiry and polarization independent.
+		bool pendingCover;
+		if (shared && shared != this && shared.m_fUntil == now + LIFE_MS
+			&& shared.Matches(a, b, tx, rx, freq, model, cover, now, rack, fit, rxCut))
 		{
-			if (!s_Ray)
-				s_Ray = new GRAY_GroundRay();
-			s_Ray.Solve(s_Link.Path, fit < 0, fit < 0, s_Link.TxCut, s_Link.RxCut);
-			m_fReflection = s_Ray.Value;
+			m_fPower = shared.m_fPower;
+			m_fPattern = shared.m_fPattern;
+			m_fReflection = shared.m_fReflection;
+			m_bReflect = shared.m_bReflect;
 		}
-		// A provisional path still needs the current transmitter axis and
-		// frequency. Only a finished path gets a positive cache lifetime.
+		else
+		{
+			if (!s_Link)
+				s_Link = new GRAY_FieldLink();
+
+			s_Link.KHz = freq;
+			s_Link.Limit = 64;
+			s_Link.TxModel = model;
+			s_Link.TxRack = rack;
+			s_Link.TxFit = fit;
+			// A different listener may have used this scratch path a metre away.
+			// Keep the reference RX gain for the client's local adjustment.
+			// Only the signed angular response needs the server path geometry.
+			s_Link.Evaluate(world, a, b, tx, rx, GRAY_RadioCover.OUTSIDE, false, cover, true, rxCut);
+			m_fUntil = 0;
+			if (!s_Link.Ready)
+				return s_Link.ReceivedDbm;
+			m_fPower = s_Link.ReceivedDbm;
+			m_fPattern = s_Link.ElevationLoss;
+			// Only a co-polar pair has a coherent return. Cache that one
+			// scalar beside the dry power. Never send geometry or a phase.
+			m_bReflect = GRAY_RadioRealism.GroundReflection();
+			m_fReflection = 0;
+			if (m_bReflect && s_Link.Path.IsClear())
+			{
+				if (!s_Ray)
+					s_Ray = new GRAY_GroundRay();
+				s_Ray.Solve(s_Link.Path, fit < 0, fit < 0, s_Link.TxCut, s_Link.RxCut);
+				m_fReflection = s_Ray.Value;
+			}
+			pendingCover = s_Link.Path.PendingCover();
+		}
+
+		// A provisional path still needs the current transmitter axis and frequency.
 		m_iFit = fit;
 		m_RxCut = rxCut;
 		m_iFreq = freq;
-		if (s_Link.Path.PendingCover())
+		if (pendingCover)
 			return Power(receiverFlat);
 
 		m_vFrom = a;
@@ -93,7 +111,7 @@ class GRAY_RivalPath
 		m_iRubble = GRAY_RadioRubble.Version;
 		m_bCurved = GRAY_RadioPath.Curved;
 		m_fBend = GRAY_RadioPath.Bend;
-		m_fUntil = now + 5000;
+		m_fUntil = now + LIFE_MS;
 		return Power(receiverFlat);
 	}
 }
@@ -130,6 +148,8 @@ class GRAY_RivalReport
 	int KHz;
 	string Key;
 	float Stamp;
+	protected ref map<IEntity, GRAY_RivalPath> m_mMeasured;
+	protected float m_fMeasuredAt;
 	// Beyond this a 5 W set no longer reaches the traffic cutoff through the filter.
 	static const float NEARBY = 120;
 	int Cover = -1;
@@ -139,6 +159,27 @@ class GRAY_RivalReport
 	bool Rack;
 	vector Position;
 
+	//------------------------------------------------------------------------------------------------
+	//! Look up a candidate only for a physical rack or monitor. No queue state
+	//! is shared. Strength rechecks all inputs and rejects provisional results.
+	GRAY_RivalPath Previous(IEntity antenna, float now, GRAY_RivalPath path)
+	{
+		// Building penetration adds more rays on a real-time clock. Even
+		// within one simulation tick the next listener can advance that work.
+		if (Cover == GRAY_RadioCover.ROOM)
+			return null;
+		if (!m_mMeasured)
+			m_mMeasured = new map<IEntity, GRAY_RivalPath>();
+		else if (m_fMeasuredAt != now)
+			m_mMeasured.Clear();
+		m_fMeasuredAt = now;
+
+		GRAY_RivalPath previous = m_mMeasured.Get(antenna);
+		m_mMeasured.Set(antenna, path);
+		return previous;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Retire the previous carrier and its crew indication when a validated
 	// report changes radio or channel before the old release arrives.
 	static void End(SCR_PlayerController sender)
@@ -147,7 +188,7 @@ class GRAY_RivalReport
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Send(SCR_PlayerController sender, BaseTransceiver source)
+	void Send(SCR_PlayerController sender, BaseTransceiver source, GRAY_HardwareMessage hardware = null)
 	{
 		Sender = sender;
 		Source = source;
@@ -158,6 +199,8 @@ class GRAY_RivalReport
 		FactionManager manager = GetGame().GetFactionManager();
 		if (!manager || !Body)
 			return;
+
+		UseHardware(hardware);
 
 		array<string> keys = {Key};
 		array<Faction> factions = {};
@@ -229,23 +272,29 @@ class GRAY_RivalReport
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Sample()
+	// A native hardware delivery can already have measured this site.
+	// Otherwise leave the probe lazy until the first rival offer.
+	protected void UseHardware(GRAY_HardwareMessage hardware)
 	{
-		Position = Body.GetOrigin();
-		Height = GRAY_FieldLink.Height(Body);
-		Fit = GRAY_RadioKit.Read(Source, Model, Rack);
-		GRAY_RadioCover cover = new GRAY_RadioCover();
-		cover.Probe(Body, Position + Vector(0, Height, 0), true, KHz * 0.001, Rack);
-		Cover = cover.State;
-		if (Rack)
+		if (hardware && hardware.Body == Body && hardware.Source == Source && hardware.Site && hardware.Site.KHz == KHz)
+			Sample(hardware.Site);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Sample(GRAY_TransmitSite measured = null)
+	{
+		GRAY_TransmitSite site = measured;
+		if (!site)
 		{
-			int mountCm;
-			IEntity mount;
-			Position = GRAY_VehicleStation.RackPosition(Body, mountCm, mount);
-			Height = mountCm * 0.01;
-			if (GRAY_RadioCover.Kind(Cover) == GRAY_RadioCover.ROOF || GRAY_GroundAntenna.Of(mount))
-				Cover = GRAY_RadioCover.OUTSIDE;
+			site = new GRAY_TransmitSite();
+			site.Read(Body, Source, KHz);
 		}
+		Position = site.Position;
+		Height = site.Height;
+		Fit = site.Fit;
+		Model = site.Model;
+		Rack = site.Rack;
+		Cover = site.State;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -264,6 +313,7 @@ class GRAY_RivalReport
 		GRAY_VerticalCut rxCut;
 		int pathId = pc.GRAY_PathListener(radio);
 		GRAY_MonitorReceiver monitor = pc.GRAY_FeedAt(radio);
+		IEntity mount;
 		float ear;
 		if (monitor)
 		{
@@ -278,9 +328,10 @@ class GRAY_RivalReport
 			rxCut = GRAY_Antenna.Cut(GRAY_RadioKit.Aerial(antenna, rxModel, mounted));
 			position = monitor.Point;
 			ear = monitor.Height;
+			mount = monitor.SourceItem();
 		}
 		else
-			ear = pc.GRAY_RivalHeight(radio, listener, position, flat, rxCut, index);
+			ear = pc.GRAY_RivalHeight(radio, listener, position, flat, rxCut, index, mount);
 		GRAY_RivalPath path = Sender.GRAY_RivalPathFor(pathId);
 		if (path.Matches(Position, position, Height, ear, KHz, Model, Cover, Stamp, Rack, Fit, rxCut))
 		{
@@ -304,6 +355,7 @@ class GRAY_RivalReport
 		task.Height = ear;
 		task.ReceiverFlat = flat;
 		task.ReceiverCut = rxCut;
+		task.Mount = mount;
 		GRAY_RivalQueue.Get(listener.GetWorld()).Submit(task);
 	}
 }

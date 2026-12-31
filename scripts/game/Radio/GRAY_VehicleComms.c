@@ -919,10 +919,12 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	// A crew member can have both a portable and a rack. Match the actual
 	// receiving radio before using the external mount for the rival path.
-	float GRAY_RivalHeight(RplId radio, IEntity listener, out vector position, out bool flat = false, out GRAY_VerticalCut cut = null, int index = 0)
+	float GRAY_RivalHeight(RplId radio, IEntity listener, out vector position, out bool flat = false,
+		out GRAY_VerticalCut cut = null, int index = 0, out IEntity mount = null)
 	{
 		flat = false;
 		cut = null;
+		mount = null;
 		if (m_GRAYReceiver && radio == m_GRAYListenerId)
 		{
 			int model;
@@ -948,7 +950,7 @@ modded class SCR_PlayerController
 					cut = GRAY_Antenna.Cut(GRAY_RadioKit.Aerial(rackFit, rackModel, mounted));
 				}
 				int mountCm;
-				position = GRAY_VehicleStation.RackPosition(listener, mountCm);
+				position = GRAY_VehicleStation.RackPosition(listener, mountCm, mount);
 				return mountCm * 0.01;
 			}
 		}
@@ -960,7 +962,7 @@ modded class SCR_PlayerController
 			{
 				cut = GRAY_Antenna.Cut(gadget.GRAY_Mast());
 				int mastCm;
-				position = GRAY_VehicleStation.RackPosition(listener, mastCm);
+				position = GRAY_VehicleStation.RackPosition(listener, mastCm, mount);
 				return mastCm * 0.01;
 			}
 			if (gadget)

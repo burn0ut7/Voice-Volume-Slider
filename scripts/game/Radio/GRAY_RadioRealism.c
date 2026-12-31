@@ -403,7 +403,10 @@ class GRAY_RadioRealism
 	protected int m_iHeardModel;
 	protected float m_fHeardLoss;
 	protected int m_iTownWait = -1;
-	protected static ref array<float> s_aWave;
+	// Two horizontal directions and one excess distance per mirrored pair.
+	protected static const int WAVE_VALUES = PAIRS * 5;
+	protected static float s_aWave[WAVE_VALUES];
+	protected static bool s_bWavesReady;
 	protected vector m_vFadeTx, m_vFadeRx;
 	protected float m_fFadeMHz, m_fFadeSteady;
 #ifdef ENABLE_DIAG
@@ -722,23 +725,23 @@ class GRAY_RadioRealism
 	// The typical level stays at zero, since the terrain model already predicts that.
 	static float FadeAt(vector tx, vector rx, float mhz, float steady)
 	{
-		if (!s_aWave)
+		if (!s_bWavesReady)
 		{
-			s_aWave = {};
 			RandomGenerator dice = new RandomGenerator();
 			dice.SetSeed(46);
-			for (int i = 0; i < PAIRS; i++)
+			for (int i = 0; i < WAVE_VALUES; i += 5)
 			{
 				// Directions are fixed for the lifetime of the wave pattern.
 				float angle = dice.RandFloatXY(0, Math.PI2);
-				s_aWave.Insert(Math.Cos(angle));
-				s_aWave.Insert(Math.Sin(angle));
+				s_aWave[i] = Math.Cos(angle);
+				s_aWave[i + 1] = Math.Sin(angle);
 				angle = dice.RandFloatXY(0, Math.PI2);
-				s_aWave.Insert(Math.Cos(angle));
-				s_aWave.Insert(Math.Sin(angle));
+				s_aWave[i + 2] = Math.Cos(angle);
+				s_aWave[i + 3] = Math.Sin(angle);
 				// Extra distance travelled. It makes the pattern change with frequency.
-				s_aWave.Insert(dice.RandFloatXY(50, 600));
+				s_aWave[i + 4] = dice.RandFloatXY(50, 600);
 			}
+			s_bWavesReady = true;
 		}
 		float k = Math.PI2 * mhz / GRAY_RadioPath.LIGHT;
 		float strong = Math.Pow(10, steady * 0.1);
@@ -749,13 +752,13 @@ class GRAY_RadioRealism
 		float phase = -k * vector.Distance(tx, rx);
 		float real = main * Math.Cos(phase);
 		float imaginary = main * Math.Sin(phase);
-		for (int i = 0; i < PAIRS; i++)
+		for (int i = 0; i < WAVE_VALUES; i += 5)
 		{
-			float ax = s_aWave[i * 5];
-			float az = s_aWave[i * 5 + 1];
-			float bx = s_aWave[i * 5 + 2];
-			float bz = s_aWave[i * 5 + 3];
-			float extra = s_aWave[i * 5 + 4];
+			float ax = s_aWave[i];
+			float az = s_aWave[i + 1];
+			float bx = s_aWave[i + 2];
+			float bz = s_aWave[i + 3];
+			float extra = s_aWave[i + 4];
 			// Sum mirrored paths as a pair. Near a null even the order of rounded
 			// world-coordinate products can otherwise change the answer on reversal.
 			float forward = k * ((rx[0] * ax + rx[2] * az) + (tx[0] * bx + tx[2] * bz) + extra);
@@ -773,7 +776,7 @@ class GRAY_RadioRealism
 	// directions as phase relative to its own steady wave, on demand.
 	float ScatterAngle(int index)
 	{
-		if (!s_aWave || m_fFadeMHz <= 0 || index < 0 || index >= 2 * PAIRS)
+		if (!s_bWavesReady || m_fFadeMHz <= 0 || index < 0 || index >= 2 * PAIRS)
 			return 0;
 		int start = (index / 2) * 5;
 		int a = start + (index % 2) * 2;

@@ -100,6 +100,15 @@ class GRAY_MonitorReceiver : GRAY_SpeakerReceiver
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Physical set shared by authorized listeners at the same post.
+	IEntity SourceItem()
+	{
+		if (m_SourceRadio)
+			return m_SourceRadio.GetOwner();
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static bool FieldDial(BaseTransceiver dial)
 	{
 		if (!dial || !RadioTransceiver.Cast(dial) || !dial.GetRadio() || dial.GetRadio().IsEditorRadio())
