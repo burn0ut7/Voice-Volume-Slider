@@ -9,6 +9,8 @@ class GRAY_AudioTarget : GRAY_PanelTarget
 	protected bool m_bCollar;
 	protected bool m_bBoot;
 	protected bool m_bSix;
+	protected bool m_bPlugged;
+	protected bool m_bHandset;
 
 	//------------------------------------------------------------------------------------------------
 	static void Install(GRAY_HandheldRadioComponent radio, GRAY_RadioPanel panel)
@@ -47,6 +49,12 @@ class GRAY_AudioTarget : GRAY_PanelTarget
 	{
 		if (!m_Control)
 			return;
+		// A rack reads live inventory each frame. Only a change of fit
+		// needs new rings. Attach creates a fresh control with no profile.
+		if (m_Control.HasProfile() && plugged == m_bPlugged && phone == m_bHandset)
+			return;
+		m_bPlugged = plugged;
+		m_bHandset = phone;
 		float radius = 0.006;
 		if (m_bCollar)
 			radius = 0.010;
