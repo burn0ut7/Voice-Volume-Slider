@@ -48,6 +48,8 @@ The local handheld filters weapon input in `OnPrepareControls` because the nativ
 
 ### Keeping panel updates correct
 
+- A direction key ranks visible, enabled controls using the current projection. Test the best target against the housing and controls before selecting it. On obstruction, exclude that control and half only. Continue to test potential winners, including a wrap or the other half of the rocker. Preserve registration order for ties.
+- During a hidden wrist turn, keep camera calibration and the retained focus live. A captured input, choice menu or highlight guide requires the full projection. Other control positions can be stale until the first frame after the turn. Project them **before** taking any input on that frame. Verify press cancellation locally and on a second viewer. See the [wrist-turn checks](RADIO-EXPERIMENTS.md#wrist-turn-checks).
 - Bind controls through `Add`. Use `Press`, `SetAngle` and `SetStroke` for motion. These schedule the part through the end of its travel, including a held press and spring return. Registration order must stay fixed. A crew box advances its own dials outside inspection. An externally driven joint still follows its rig.
 - Call `Begin` with the live camera before projecting. `ControlRay` can reuse one ray at exactly the same pixel on the same parent within that pass. A new pass or a change of parent clears it. Keep visibility, moving joints, input, permissions and obstruction tests live.
 - The last argument of `Project` defaults to false. Opt in to deferred axes only when the caller uses `Coordinates` for pointer offsets. Reading `U` or `V` directly on a deferred control can return the previous projection. Rockers, shafts, screens and flat controls still get both axes immediately.

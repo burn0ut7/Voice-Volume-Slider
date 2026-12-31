@@ -12,9 +12,35 @@ The follow-up on `dev` compared `683a2a2` with the panel changes in `56438d1` an
 
 Each cell gives the median total time of eight alternating script trials with the profiler off. Each trial used identical panel poses and compared the selected controls. The loop covers camera setup, settled animation, projection, picking, neutral input handling and drawing. Engine input sampling, the renderer, GPU and audio thread are outside this measurement. The **28–40%** reduction on a focused control applies to this loop only.
 
-**What changed.** The panel animates a control from the first press or pose change until it settles. Every active frame still projects the controls against the live camera and moving joints. A single sight ray can serve several controls in one housing. Directional navigation checks obstructions for possible winners. The canvas keeps the two reticle discs until their appearance changes. Radio and intercom menus reuse row geometry and text. The server reuses a successful display format check on an identical full PRC-148 or PRC-152 update for that set. Authorization, routing and periodic updates still run.
+**What changed.** The panel animates a control from the first press or pose change until it settles. Every interactive frame projects the controls against the live camera and moving joints. A single sight ray can serve several controls in one housing. Directional navigation checks obstructions for possible winners. The canvas keeps the two reticle discs until their appearance changes. Radio and intercom menus reuse row geometry and text. The server reuses a successful display format check on an identical full PRC-148 or PRC-152 update for that set. Authorization, routing and periodic updates still run.
 
 **Tradeoffs.** Extra triangle data is built on first contact. Forcing a cold start at every contact took 48 ms against 44 ms for 480 PRC-152 hits. Warm hits took 32 ms. The installed Humvee stopped allocating three vector arrays per unchanged refresh. Constant changes of the displayed text or the plug state can cost slightly more. See the [matched measurements](RADIO-EXPERIMENTS.md#31-december-panel-and-switch-costs). The existing overload and listening gates below remain open.
+
+### Directional navigation follow-up
+
+When moving focus with a direction key, the panel now ranks controls by their projected position before checking the best target against the case and other controls. If it is blocked, the panel checks the remaining contenders, including the other half of the same rocker. The final target must pass the same sight test in the current view.
+
+| Panel | Steps per trial, including projection and drawing | Before, ms | After, ms | Faster trials |
+| --- | ---: | ---: | ---: | ---: |
+| PRC-152 | 126 | 49.5 | 35.5 | 14 of 16 |
+| PRC-148 | 130 | 42 | 29 | 16 of 16 |
+| ASIP rack | 100 | 30.5 | 18 | 16 of 16 |
+| LAV master | 128 | 7 | 6 | 17 of 48 |
+
+These medians compare `fd8574d` with `3880c36` on the same poses, with the profiler off. The four-switch master result is within one clock tick. We found no reliable gain on that panel. The [directional tests](RADIO-EXPERIMENTS.md#directional-navigation-follow-up) include obstruction, detents, crew access and remote key release. These timings cover a different workload from the first table. Do not add the percentages.
+
+### Turning a handheld
+
+During a wrist turn the pointer is hidden. The camera and the focused control still update every frame. The panel projects the full set if a choice menu, captured input or all highlights need it, and always before the next input. This applies to the turn gesture only. Bolted controls ignore it.
+
+| Work per trial | PRC-152, ms | PRC-148, ms |
+| --- | ---: | ---: |
+| Turn with one control focused | 28 → 3 | 25 → 4 |
+| Turn without a focus | 27 → 2 | 25 → 2.5 |
+| Release on every twelfth frame | 37.5 → 13 | 40 → 20 |
+| Ordinary pointing | 69 → 67.5 | 77.5 → 77 |
+
+Each time is the median of 16 paired trials on `69f7e00` against `3880c36` with the profiler off. The first three rows used 1,200 frames per PRC-152 trial and 1,680 per PRC-148 trial. Ordinary pointing used 960 and 1,200 frames respectively and stayed close to its original cost. The focused turn saved about **21 µs per frame** on the 152 and **13 µs** on the 148 in the measured script loop. [Wrist-turn checks](RADIO-EXPERIMENTS.md#wrist-turn-checks) cover moving devices, cancellation and the first frame after release.
 
 ## 31 December 2026 review
 
