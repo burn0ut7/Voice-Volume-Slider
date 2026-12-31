@@ -561,18 +561,10 @@ class GRAY_RadioPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Navigate(vector direction)
+	// The first search ranks targets by their screen position. If the
+	// winner was obscured, check the remaining contenders as we go.
+	protected GRAY_PanelControl DirectionalFocus(vector direction, out int selectedHalf, GRAY_PanelControl blocked = null, int blockedHalf = 0)
 	{
-		if (!m_Focus)
-		{
-			m_Focus = InitialFocus();
-			if (m_Focus)
-			{
-				m_bSnapped = true;
-				m_Cursor = m_Focus.FocusPoint(m_iHalf);
-			}
-			return;
-		}
 		GRAY_PanelControl nearest;
 		GRAY_PanelControl wrap;
 		int nearestHalf = 1;
@@ -595,13 +587,12 @@ class GRAY_RadioPanel
 				float along = vector.Dot(d, direction);
 				float across = Math.AbsFloat(d[0] * direction[1] - d[1] * direction[0]);
 				float score = along + 2.5 * across;
-				// A forward hit always beats wrapping. Check visibility through
-				// the case and other controls only for a possible new winner.
+				// A forward hit always beats wrapping.
 				bool forward = along > 3 && score < best;
 				bool wrapCandidate = !nearest && score < farthest;
 				if (!forward && !wrapCandidate)
 					continue;
-				if (HitAt(target) != part)
+				if (blocked && ((part == blocked && half == blockedHalf) || HitAt(target) != part))
 					continue;
 				if (forward)
 				{
@@ -617,10 +608,34 @@ class GRAY_RadioPanel
 				}
 			}
 		}
-		if (!nearest)
+		if (nearest)
 		{
-			nearest = wrap;
-			nearestHalf = wrapHalf;
+			selectedHalf = nearestHalf;
+			return nearest;
+		}
+		selectedHalf = wrapHalf;
+		return wrap;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Navigate(vector direction)
+	{
+		if (!m_Focus)
+		{
+			m_Focus = InitialFocus();
+			if (m_Focus)
+			{
+				m_bSnapped = true;
+				m_Cursor = m_Focus.FocusPoint(m_iHalf);
+			}
+			return;
+		}
+		int nearestHalf;
+		GRAY_PanelControl nearest = DirectionalFocus(direction, nearestHalf);
+		if (nearest && HitAt(nearest.FocusPoint(nearestHalf)) != nearest)
+		{
+			int blockedHalf = nearestHalf;
+			nearest = DirectionalFocus(direction, nearestHalf, nearest, blockedHalf);
 		}
 		if (nearest)
 		{
