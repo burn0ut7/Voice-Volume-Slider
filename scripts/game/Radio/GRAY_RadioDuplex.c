@@ -120,6 +120,9 @@ class GRAY_Incoming
 	ref GRAY_Incoming Next;
 	GRAY_FieldLink Link;
 	GRAY_VehicleEndpoint Terminal;
+	// A call can return on another dial. Only the exact physical receiver
+	// can reuse the mix. No speaker or permission state is held here.
+	GRAY_TransceiverMix LastMix;
 
 	//------------------------------------------------------------------------------------------------
 	bool Packet(BaseTransceiver dial, float now, int grace = GRAY_RadioDuplex.MIX_MS, bool rejected = false, GRAY_RepeatedSignal repeated = null)
@@ -146,6 +149,17 @@ class GRAY_Incoming
 		return changed;
 	}
 
+	// One marker may have alternate routes. Only reuse the previous
+	// dial's terminal reading while evaluating this same mix.
+	protected bool Listening(GRAY_VehicleEndpoint terminal, BaseTransceiver dial)
+	{
+		if (!LastMix || LastMix.Dial != dial || LastMix.Endpoint != terminal)
+			return terminal.ListeningMaster(dial) != 0;
+		if (LastMix.ReceiveMaster < 0)
+			LastMix.ReceiveMaster = terminal.ListeningMaster(dial);
+		return LastMix.ReceiveMaster != 0;
+	}
+
 	// One marker covers every native route for the speaker. Use the most
 	// audible non-inhibited route, regardless of arrival order.
 	bool Live(int sender, GRAY_RadioDuplex policy, GRAY_RadioField field, float now, out bool blocked, out float share, out BaseTransceiver selected = null, out bool deniedMesh = false)
@@ -165,7 +179,7 @@ class GRAY_Incoming
 				bool monitor;
 				if (item.Mesh && !GRAY_MeshReceiver.Find(sender, rx, item.KHz, now, monitor))
 					deniedMesh = deniedMesh || !monitor;
-				else if (!item.Rejected && (!item.Repeated || item.Repeated.Live) && (!item.Terminal || item.Terminal.ListeningMaster(rx)) && (!policy || !policy.BlocksDial(rx)))
+				else if (!item.Rejected && (!item.Repeated || item.Repeated.Live) && (!item.Terminal || Listening(item.Terminal, rx)) && (!policy || !policy.BlocksDial(rx)))
 				{
 					blocked = false;
 					if (!field || !field.Collision)

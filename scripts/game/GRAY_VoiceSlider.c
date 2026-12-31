@@ -14,6 +14,10 @@ class GRAY_TransceiverMix
 	bool IndividualReturn;
 	bool SharedReturn;
 	bool HeadsetOnly;
+	// Scratch for the caller loop. Cleared with the return flags on every
+	// UpdateRadio pass, including for inactive, muted and deleted dials.
+	int ReceiveMaster = -1;
+	int MixHeadset;
 	int Frequency;
 	int Level = NORMAL_LEVEL;
 	GRAY_EarRouting Ear = GRAY_EarRouting.CENTER;
@@ -61,7 +65,10 @@ class GRAY_TransceiverMix
 			level = HeardLevel();
 		if (!Endpoint)
 			return level;
-		float gain = level * Endpoint.ListeningMaster(Dial) * 0.1;
+		int master = ReceiveMaster;
+		if (master < 0)
+			master = Endpoint.ListeningMaster(Dial);
+		float gain = level * master * 0.1;
 		// AM-1780 speech accent reduces monitored radio audio only. The
 		// manual specifies the action, the 12 dB reduction is our mix setting.
 		if (crewActive && Endpoint.Accent())
@@ -1297,7 +1304,8 @@ class Gray_VoiceSlider : ScriptComponent
 			float share;
 			BaseTransceiver selected;
 			bool deniedMesh;
-			if (!m_Callers.Get(sender).Live(sender, inhibited, m_Field, now, blocked, share, selected, deniedMesh))
+			GRAY_Incoming call = m_Callers.GetElement(j);
+			if (!call.Live(sender, inhibited, m_Field, now, blocked, share, selected, deniedMesh))
 			{
 				RadioMarker(source, false);
 				m_Callers.Remove(sender);
@@ -1308,19 +1316,32 @@ class Gray_VoiceSlider : ScriptComponent
 			int headset;
 			if (selected && !blocked)
 			{
-				route = DialMix(selected);
-				if (source && !source.Spectator && !route.External && route.Active(now) && !GRAY_V60Component.IsPhone(selected)
-					&& (!route.Monitor || route.Monitor.Watching())
-					&& !(m_StandbySpeaker && m_StandbySpeaker.ReplacesDial(selected, route.Frequency, now, m_Listener)))
+				route = call.LastMix;
+				if (!route || route.Dial != selected)
 				{
-					int dialLevel = route.ListeningLevel(useLevel, onWire);
-					GRAY_EarRouting dialEar = GRAY_EarRouting.CENTER;
-					if (useEar)
-						dialEar = route.Ear;
-					headset = GRAY_SpeakerGain.HeadsetCode(dialLevel, dialEar);
+					route = DialMix(selected);
+					call.LastMix = route;
+				}
+				if (source && !source.Spectator && !route.External)
+				{
+					// The dial's headset trim and ear are common to this pass.
+					// Each caller still applies its own gain, mute and language.
+					headset = route.MixHeadset;
+					if (!headset && route.Active(now) && !GRAY_V60Component.IsPhone(selected)
+						&& (!route.Monitor || route.Monitor.Watching())
+						&& !(m_StandbySpeaker && m_StandbySpeaker.ReplacesDial(selected, route.Frequency, now, m_Listener)))
+					{
+						int dialLevel = route.ListeningLevel(useLevel, onWire);
+						GRAY_EarRouting dialEar = GRAY_EarRouting.CENTER;
+						if (useEar)
+							dialEar = route.Ear;
+						headset = GRAY_SpeakerGain.HeadsetCode(dialLevel, dialEar);
+						route.MixHeadset = headset;
+					}
 				}
 			}
-			RadioMarker(source, blocked, share, headset);
+			if (source)
+				RadioMarker(source, blocked, share, headset);
 			if (!source || !source.HasMarker())
 			{
 				if (blocked && deniedMesh)
@@ -1349,6 +1370,8 @@ class Gray_VoiceSlider : ScriptComponent
 		{
 			GRAY_TransceiverMix mix = m_Dials[i];
 			mix.HeadsetOnly = mix.IndividualReturn && !mix.SharedReturn;
+			mix.ReceiveMaster = -1;
+			mix.MixHeadset = 0;
 			mix.IndividualReturn = false;
 			mix.SharedReturn = false;
 			if (!mix.Dial)

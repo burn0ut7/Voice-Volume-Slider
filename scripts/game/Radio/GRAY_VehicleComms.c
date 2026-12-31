@@ -678,10 +678,13 @@ class GRAY_VehicleEndpoint : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	int DialIndex(BaseTransceiver dial)
 	{
-		if (!dial || !dial.GetRadio() || dial.GetRadio().GetOwner() != GetOwner())
+		if (!dial)
 			return -1;
 		BaseRadioComponent radio = dial.GetRadio();
-		for (int i = 0; i < radio.TransceiversCount(); i++)
+		if (!radio || radio.GetOwner() != GetOwner())
+			return -1;
+		int count = radio.TransceiversCount();
+		for (int i = 0; i < count; i++)
 		{
 			if (radio.GetTransceiver(i) == dial)
 				return i;
