@@ -1139,8 +1139,19 @@ class GRAY_RadioPanel
 		float width = m_fWidth;
 		float height = m_fHeight;
 		m_Projection.Begin(GetGame().GetWorkspace(), m_Device.Owner, width, height, dt, eyeToGrip);
-		foreach (GRAY_PanelControl part : m_aParts)
-			part.Project(part.Target.Owner, m_Projection, m_iView, m_CaseMin != m_CaseMax, width, height, true);
+		bool physical = m_CaseMin != m_CaseMax;
+		if (m_bTurning && !m_Captured && !m_Choices && !m_bAll)
+		{
+			// A wrist turn hides the pointer. Keep checking focus
+			// visibility and refresh every control before input resumes.
+			if (m_Focus)
+				m_Focus.Project(m_Focus.Target.Owner, m_Projection, m_iView, physical, width, height, true);
+		}
+		else
+		{
+			foreach (GRAY_PanelControl part : m_aParts)
+				part.Project(part.Target.Owner, m_Projection, m_iView, physical, width, height, true);
+		}
 
 		if (m_Captured && (!m_Captured.Visible || !m_Captured.Enabled))
 			Release(true);
