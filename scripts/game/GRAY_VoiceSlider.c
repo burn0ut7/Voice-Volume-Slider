@@ -359,7 +359,13 @@ class Gray_VoiceSlider : ScriptComponent
 		if (m_RadioDiagnostics)
 			m_RadioDiagnostics.Observe(sender, dial, frequency, quality);
 #endif
-		if (!dial || !dial.GetRadio() || dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
+		if (!dial)
+			return;
+		BaseRadioComponent radio = dial.GetRadio();
+		if (!radio)
+			return;
+		string key = radio.GetEncryptionKey();
+		if (key == GRAY_SpectatorVoice.KEY)
 			return;
 		// Native packets and intercom wake the control clock at first arrival.
 		if (!m_FrameRate)
@@ -371,7 +377,7 @@ class Gray_VoiceSlider : ScriptComponent
 			if (!m_FieldMode && GRAY_RadioField.GameplayMode())
 				StartField(GRAY_RadioField.GameplayMode());
 		}
-		if (GRAY_V60Component.IsPhone(dial) || (mix.Endpoint && !mix.Endpoint.m_bRack) || (mix.Speaker && mix.Speaker.Kind() == GRAY_SpeakerReceiver.INTERCOM))
+		if (GRAY_V60Component.IsPhoneKey(key) || (mix.Endpoint && !mix.Endpoint.m_bRack) || (mix.Speaker && mix.Speaker.Kind() == GRAY_SpeakerReceiver.INTERCOM))
 		{
 			if (m_Field)
 				m_Field.Intercom(GetGame().GetWorld().GetWorldTime(), dial);

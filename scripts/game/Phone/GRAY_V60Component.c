@@ -82,7 +82,13 @@ class GRAY_V60Component : GRAY_HandheldRadioComponent
 		BaseRadioComponent radio = dial.GetRadio();
 		if (!radio)
 			return false;
-		string key = radio.GetEncryptionKey();
+		return IsPhoneKey(radio.GetEncryptionKey());
+	}
+
+	// Reuse the key only within a single observation. A call may
+	// switch line, or the dial may become a spectator return.
+	static bool IsPhoneKey(string key)
+	{
 		return key == NETWORK || key.StartsWith(NETWORK_PREFIX);
 	}
 
