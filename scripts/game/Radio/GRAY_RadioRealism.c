@@ -495,6 +495,13 @@ class GRAY_RadioRealism
 	// Everything is worked out for the panel. Live calls ask only for what is switched on.
 	void Advance(BaseWorld world, GRAY_FieldLink link, vector tx, vector rx, bool everything, int rays = 8)
 	{
+		AdvanceWithPolicy(world, link, tx, rx, GroundReflection(), Fading && !FullFlutter(), everything, rays);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// All active links on a receiver share the switches for this control only.
+	void AdvanceWithPolicy(BaseWorld world, GRAY_FieldLink link, vector tx, vector rx, bool reflection, bool reduced, bool everything = false, int rays = 8)
+	{
 		Power = 0;
 		Total = 0;
 		Pulse = GRAY_RadioStatic.NONE;
@@ -505,7 +512,6 @@ class GRAY_RadioRealism
 		Noise = 0;
 		Air = 0;
 		Static = 0;
-		bool reflection = GroundReflection();
 		if (!reflection && !everything)
 		{
 			Lobe = 0;
@@ -625,7 +631,9 @@ class GRAY_RadioRealism
 		Fade = 0;
 		if (Fading)
 		{
-			Fade = AppliedFade(RawFade, link.ReceivedDbm + Total - link.Squelch());
+			Fade = RawFade;
+			if (reduced)
+				Fade = LimitedFade(RawFade, link.ReceivedDbm + Total - link.Squelch());
 			Total += Fade;
 		}
 	}
@@ -646,13 +654,19 @@ class GRAY_RadioRealism
 	// reduced flutter mode the fade itself depends on the gate margin.
 	float ProjectionDelta(GRAY_FieldLink link)
 	{
+		return ProjectionWithPolicy(link, Fading && !FullFlutter());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float ProjectionWithPolicy(GRAY_FieldLink link, bool reduced)
+	{
 		float change = Lobe - Ground.Confirmed;
 		if (Bounces)
 			change += Bounce - BounceAt(Ground.Confirmed);
-		if (!Fading || FullFlutter() || RawFade == 0)
+		if (!reduced || RawFade == 0)
 			return change;
 		float dry = link.ReceivedDbm + Total - Fade - change - link.Squelch();
-		return change + Fade - AppliedFade(RawFade, dry);
+		return change + Fade - LimitedFade(RawFade, dry);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -684,6 +698,12 @@ class GRAY_RadioRealism
 			return 0;
 		if (FullFlutter())
 			return raw;
+		return LimitedFade(raw, margin);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static float LimitedFade(float raw, float margin)
+	{
 		float depth = Math.Min(FLUTTER_LIMIT, 0.5 * Math.AbsFloat(margin));
 		return depth * raw / (FLUTTER_HALF + Math.AbsFloat(raw));
 	}

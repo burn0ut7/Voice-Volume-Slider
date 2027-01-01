@@ -157,6 +157,8 @@ class GRAY_FieldLink
 	// Path effects and listener noise, separate from the dry link budget.
 	ref GRAY_RadioRealism Real = new GRAY_RadioRealism();
 	ref GRAY_LinkReport Reception = new GRAY_LinkReport();
+	// Only valid for an eligible projection during the current control.
+	float ProjectedChange;
 
 	// Keep the original menu indices for recorded trials.
 	static int Pick(int choice)
@@ -1661,6 +1663,8 @@ class GRAY_RadioField
 	{
 		bool projected;
 		bool any = GRAY_RadioRealism.Any() && body;
+		bool reflection = any && GRAY_RadioRealism.GroundReflection();
+		bool reduced = any && GRAY_RadioRealism.Fading && !GRAY_RadioRealism.FullFlutter();
 		PlayerManager players = GetGame().GetPlayerManager();
 		vector listener;
 		BaseWorld world;
@@ -1694,10 +1698,15 @@ class GRAY_RadioField
 			Antennas(row, players, listener, now, tx, rx);
 			if (any)
 			{
-				row.Real.Advance(world, row, tx, rx, false);
+				row.Real.AdvanceWithPolicy(world, row, tx, rx, reflection, reduced);
 				GRAY_GroundRay ground = row.Real.Ground;
 				if (ground && ground.Projected && ground.Value != ground.Confirmed && row.Surveyed < now)
+				{
+					// Compare the same instant for capture and squelch. Recompute on
+					// every control, even when only noise or the fade policy changed.
+					row.ProjectedChange = row.Real.ProjectionWithPolicy(row, reduced);
 					projected = true;
+				}
 #ifdef ENABLE_DIAG
 				if (ground && ground.Fitted)
 				{
@@ -1739,7 +1748,7 @@ class GRAY_RadioField
 			m_Projected.Offer(row, level);
 			GRAY_GroundRay ray = row.Real.Ground;
 			if (ray && ray.Projected && ray.Value != ray.Confirmed && row.Surveyed < now)
-				level -= row.Real.ProjectionDelta(row);
+				level -= row.ProjectedChange;
 			m_Confirmed.Offer(row, level);
 		}
 		float foreign = -float.MAX;
@@ -1771,7 +1780,7 @@ class GRAY_RadioField
 	// ahead only. It cannot open the receiver or change capture by itself.
 	protected int RayRisk(GRAY_FieldLink row, GRAY_GroundRay ray, float rival, float priorRival, bool tracking)
 	{
-		float delta = row.Real.ProjectionDelta(row);
+		float delta = row.ProjectedChange;
 		bool digital = row.DigitalVoice(m_bDefaultDigital);
 		float gate = row.ReceivedDbm + row.Real.Total - row.Squelch(digital);
 		float lead = GRAY_LinkReport.ALONE;
