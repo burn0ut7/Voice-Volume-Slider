@@ -129,6 +129,7 @@ class GRAY_RadioPath
 	// For a strong edge, 0.8 of the peak squared Fresnel parameter is about 1 dB down.
 	protected static const float RIDGE_BAND = 0.8;
 	protected float m_fTiedBest;
+	protected int m_iTieStart, m_iTieEnd;
 	protected float m_fShare;
 	protected float m_fOtherTx;
 	protected float m_fOtherRx;
@@ -555,7 +556,8 @@ class GRAY_RadioPath
 		if (Step * Segments < 2)
 			return;
 		float slope = (rx - tx) / Segments;
-		float v1, v2, top, left, right, best, second;
+		float v1, v2, top, left, right, best, cut;
+		int tieStart, tieEnd;
 		// The same without the bulge.
 		float hill, hillLeft, hillRight;
 		// Nearest miss below the direct ray, as height squared over i * (n - i).
@@ -605,12 +607,17 @@ class GRAY_RadioPath
 				float score = height * height / product;
 				if (score > best)
 				{
-					second = best;
+					// The cutoff only rises. Discard the prefix only when
+					// even its largest score no longer contributes.
+					cut = RIDGE_BAND * score;
+					if (best <= cut)
+						tieStart = i;
+					tieEnd = i;
 					best = score;
 					Crest = i;
 				}
-				else if (score > second)
-					second = score;
+				else if (score > cut)
+					tieEnd = i;
 			}
 			else if (top <= 0)
 			{
@@ -641,8 +648,12 @@ class GRAY_RadioPath
 			float x = right * n / (left + right);
 			m_fSiteBull = x * left * Math.Sqrt(2.0 / (Step * x * (1 - x / n)));
 			m_fMainEdge = Math.Sqrt(2 * n * best / Step);
-			if (second > RIDGE_BAND * best)
+			if (tieEnd > tieStart)
+			{
 				m_fTiedBest = best;
+				m_iTieStart = tieStart;
+				m_iTieEnd = tieEnd;
+			}
 		}
 		else
 		{
@@ -790,7 +801,9 @@ class GRAY_RadioPath
 		int last = Segments;
 		float bulge = Bulge;
 		array<float> profile = Ground;
-		for (int i = 1; i < last; i++)
+		// Keep the original order and weights inside the candidate interval.
+		int stop = m_iTieEnd;
+		for (int i = m_iTieStart; i <= stop; i++)
 		{
 			int product = i * (last - i);
 			float h = profile[i] - tx - slope * i + bulge * product;
