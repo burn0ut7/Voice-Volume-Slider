@@ -2,9 +2,14 @@
 // hardware reports never wait on this queue.
 class GRAY_RivalQueue
 {
-	static const int LIMIT = 512;
+	static const int LIMIT = 768;
 	static const int PER_FRAME = 24;
 	static const int BUDGET_MS = 2;
+	// Allow for late frames and the millisecond resolution of GetTickCount.
+	protected static const int RESERVE_FRAMES = 4;
+	protected static const int CATCH_UP_MS = 6;
+	protected static const int MAX_STARTS = 96;
+	protected static const int RETIRE_LIMIT = 384;
 	protected static ref GRAY_RivalQueue s_Queue;
 	protected BaseWorld m_World;
 	protected ref GRAY_RivalTask m_aTasks[LIMIT];
@@ -14,6 +19,9 @@ class GRAY_RivalQueue
 	protected int m_iUsed;
 	protected int m_iShared;
 	protected int m_iStart;
+	protected float m_fFrameTime;
+	protected int m_iDue;
+	protected bool m_bPressure;
 	protected int m_iHigh;
 	protected int m_iPeak;
 	protected int m_iDropped;
@@ -41,19 +49,79 @@ class GRAY_RivalQueue
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void BeginFrame(int frame)
+	{
+		m_iFrame = frame;
+		m_iUsed = 0;
+		m_iShared = 0;
+		m_iStart = System.GetTickCount();
+		bool pressed = m_bPressure;
+		m_bPressure = false;
+		m_iDue = 0;
+		if (!m_iCount)
+			return;
+
+		float now = m_World.GetWorldTime();
+		float step = now - m_fFrameTime;
+		m_fFrameTime = now;
+		if (step <= 0)
+			return;
+
+		// Pace the slot even if the weak report was released or replaced.
+		// Solve checks the actual report, its age and its recipient independently.
+		// Once the original slot has expired, a replacement still has its
+		// own delivery window. Only use it while that report remains live.
+		float left = m_aTasks[m_iHead].PaceUntil - now;
+		if (left <= 0)
+		{
+			GRAY_RivalTask head = m_aTasks[m_iHead];
+			if (!head.Report)
+				return;
+			left = head.Report.Stamp + GRAY_RivalTask.EXPIRY_MS - now;
+			if (left <= 0)
+				return;
+		}
+
+		// Include this frame. Normally only the starts needed to stay on
+		// pace can go beyond one batch, up to two batches total.
+		int remaining = Math.Ceil(left / step);
+		int frames = Math.Max(1, remaining - RESERVE_FRAMES);
+		m_iDue = Math.Min(2 * PER_FRAME, Math.Ceil(m_iCount * 1.0 / frames));
+		if (m_iDue == 2 * PER_FRAME)
+		{
+			// Only widen the allowance if two consecutive frames cannot
+			// clear the queue with one frame to spare. An isolated hitch
+			// should not cause a second spike. Keep the same time limit.
+			int needed = Math.Ceil(m_iCount * 1.0 / Math.Max(1, remaining - 1));
+			m_bPressure = needed > 2 * PER_FRAME;
+			if (pressed && m_bPressure)
+				m_iDue = Math.Min(MAX_STARTS, needed);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool Available()
 	{
 		int frame = m_World.GetFrameNumber();
 		if (m_iFrame != frame)
-		{
-			m_iFrame = frame;
-			m_iUsed = 0;
-			m_iShared = 0;
-			m_iStart = System.GetTickCount();
-		}
+			BeginFrame(frame);
+
 		// A single path often takes less than one clock tick. Summing its
 		// rounded times can miss the cost of a whole burst.
-		return m_iUsed < PER_FRAME + m_iShared && System.GetTickCount(m_iStart) < BUDGET_MS;
+		if (m_iUsed < m_iDue)
+			return System.GetTickCount(m_iStart) < CATCH_UP_MS;
+		if (m_iUsed < PER_FRAME + m_iShared)
+			return System.GetTickCount(m_iStart) < BUDGET_MS;
+
+		// A slow frame can strand already expired slots ahead of a new
+		// transmission. Only retire these within the ordinary clock budget.
+		// A merged report in the same slot may still be current.
+		if (m_iDue || !m_iCount || m_iUsed >= RETIRE_LIMIT)
+			return false;
+		GRAY_RivalTask next = m_aTasks[m_iHead];
+		if (next.Report && m_World.GetWorldTime() - next.Report.Stamp < GRAY_RivalTask.EXPIRY_MS)
+			return false;
+		return System.GetTickCount(m_iStart) < BUDGET_MS;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -62,8 +130,8 @@ class GRAY_RivalQueue
 		m_iUsed++;
 		bool solved = task.Solve(delayed);
 		// A completed, identical antenna path used no new terrain solve.
-		// Keep the same time and fresh-path limits, with at most one
-		// additional batch of recipient work. A rejection earns no credit.
+		// Credit only the ordinary allowance. The deadline target already
+		// counts all attempts, including shared paths and rejections.
 		if (solved && task.ReusedPath && m_iShared < PER_FRAME)
 			m_iShared++;
 		if (!solved)
@@ -92,6 +160,7 @@ class GRAY_RivalQueue
 		if (pending && pending.Listener == task.Listener && pending.Radio == task.Radio && pending.Index == task.Index)
 		{
 			task.Slot = pending.Slot;
+			task.PaceUntil = pending.PaceUntil;
 			m_aTasks[task.Slot] = task;
 			task.Path.Pending = task;
 			m_iMerged++;
@@ -109,6 +178,8 @@ class GRAY_RivalQueue
 		}
 
 		task.Slot = (m_iHead + m_iCount) % LIMIT;
+		if (task.Report)
+			task.PaceUntil = task.Report.Stamp + GRAY_RivalTask.EXPIRY_MS;
 		task.Path.Pending = task;
 		m_aTasks[task.Slot] = task;
 		m_iCount++;
@@ -117,7 +188,11 @@ class GRAY_RivalQueue
 			GRAY_RadioWindow.Active.Enqueued(m_iCount);
 		m_iHigh = Math.Max(m_iHigh, m_iCount);
 		if (m_iCount == 1)
+		{
+			m_bPressure = false;
+			m_fFrameTime = m_World.GetWorldTime();
 			GetGame().GetCallqueue().CallLater(Drain, 1, false);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -182,6 +257,7 @@ class GRAY_RivalTask
 	IEntity Mount;
 	bool ReusedPath;
 	int Slot;
+	float PaceUntil;
 
 	//------------------------------------------------------------------------------------------------
 	bool Solve(bool delayed)
