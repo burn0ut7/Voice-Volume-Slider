@@ -1297,6 +1297,7 @@ class Gray_VoiceSlider : ScriptComponent
 		bool useEar = GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING);
 		bool onWire = GRAY_CrewSpeech(now);
 		int count, single;
+		bool capture = m_Field && m_Field.Collision;
 		bool silentRemote, openRemote, closedMesh;
 		GRAY_V60Component phone;
 		if (!observing)
@@ -1311,7 +1312,38 @@ class Gray_VoiceSlider : ScriptComponent
 			BaseTransceiver selected;
 			bool deniedMesh;
 			GRAY_Incoming call = m_Callers.GetElement(j);
-			if (!call.Live(sender, inhibited, m_Field, now, blocked, share, selected, deniedMesh))
+			// A single ordinary route has no competing dial. Keep its
+			// current tuning, expiry and capture share. Every alternative
+			// and special route still needs the complete Live search.
+			bool live;
+			if (!inhibited && !call.Next && !call.Mesh && !call.Rejected && !call.Repeated && !call.Terminal
+				&& call.LastMix && call.Dial && call.LastMix.Dial == call.Dial)
+			{
+				live = now < call.Until && call.KHz == call.Dial.GetFrequency();
+				blocked = false;
+				selected = call.Dial;
+				share = 1;
+				if (live && capture)
+				{
+					share = m_Field.ShareFor(sender, selected, call.KHz, now, call.Link);
+					if (!(share > 0))
+					{
+						share = 0;
+						selected = null;
+					}
+				}
+				else if (live && !source)
+				{
+					call.LastMix.SharedReturn = true;
+					openRemote = true;
+					count++;
+					single = sender;
+					continue;
+				}
+			}
+			else
+				live = call.Live(sender, inhibited, m_Field, now, blocked, share, selected, deniedMesh);
+			if (!live)
 			{
 				RadioMarker(source, false);
 				m_Callers.Remove(sender);
