@@ -5,6 +5,7 @@ class GRAY_PanelCap
 	protected ref array<vector> m_aSurface;
 	protected ref array<vector> m_aContact = {};
 	protected ref array<int> m_aIndices;
+	protected ref array<vector> m_aTriangles;
 	protected vector m_vCenter;
 	protected float m_fRadiusSq;
 	protected int m_iSides;
@@ -46,6 +47,7 @@ class GRAY_PanelCap
 	{
 		if (m_iFaceCount)
 			return;
+		m_aTriangles = null;
 		m_iFaceCount = m_aIndices.Count();
 		int start = m_aSurface.Count();
 		for (int i; i < m_iSides; i++)
@@ -64,6 +66,22 @@ class GRAY_PanelCap
 		}
 	}
 
+	// Contact points are fixed in the bind pose. Transform each ray as usual,
+	// but build the triangle origins and edges only on the first close pass.
+	protected void PrepareTriangles()
+	{
+		int count = m_aIndices.Count();
+		m_aTriangles = {};
+		m_aTriangles.Resize(count);
+		for (int i; i < count; i += 3)
+		{
+			vector a = m_aContact[m_aIndices[i]];
+			m_aTriangles[i] = a;
+			m_aTriangles[i + 1] = m_aContact[m_aIndices[i + 1]] - a;
+			m_aTriangles[i + 2] = m_aContact[m_aIndices[i + 2]] - a;
+		}
+	}
+
 	float HitDepth(vector eye, vector ray)
 	{
 		// Include the rolled edge of the button. The two percent allowance
@@ -74,12 +92,16 @@ class GRAY_PanelCap
 		eye = m_vCenter + offset;
 
 		// The panel's ray is not normalized. Its parameter is camera depth.
+		if (!m_aTriangles)
+			PrepareTriangles();
+		array<vector> triangles = m_aTriangles;
+		int count = triangles.Count();
 		float best = float.MAX;
-		for (int i; i < m_aIndices.Count(); i += 3)
+		for (int i; i < count; i += 3)
 		{
-			vector a = m_aContact[m_aIndices[i]];
-			vector ab = m_aContact[m_aIndices[i + 1]] - a;
-			vector ac = m_aContact[m_aIndices[i + 2]] - a;
+			vector a = triangles[i];
+			vector ab = triangles[i + 1];
+			vector ac = triangles[i + 2];
 			vector p = ray * ac;
 			float det = vector.Dot(ab, p);
 			if (Math.AbsFloat(det) <= 0.00000000001)
@@ -108,10 +130,8 @@ class GRAY_PanelCap
 		float uv[480];
 		int face[1140], rim[480];
 		int verts, faces, edges;
-		array<GRAY_PanelCap> caps = {this};
-		if (second)
-			caps.Insert(second);
-		foreach (GRAY_PanelCap cap : caps)
+		GRAY_PanelCap cap = this;
+		for (int part; part < 2 && cap; part++)
 		{
 			int first = verts;
 			int sides = cap.m_iSides;
@@ -138,6 +158,7 @@ class GRAY_PanelCap
 				rim[edges++] = outer + i;
 				rim[edges++] = outer + j;
 			}
+			cap = second;
 		}
 
 		string fillName, rimName;
