@@ -6,10 +6,18 @@ class GRAY_VoiceLog
 	protected int m_Skipped;
 	protected bool m_Logged;
 
-	// Once at mission start, then once after a listener report reaches disk.
+	// Once at mission start, then once per confirmed output.
 	static void ServerSettings(int seconds)
 	{
-		PrintFormat("[VoiceSlider] server direct_acoustics=%1 benchmark_seconds=%2", GRAY_Features.Enabled(GRAY_Features.DIRECT_VOICE_ACOUSTICS), seconds);
+		PrintFormat("[VoiceSlider] server direct_acoustics=%1 benchmark_seconds=%2 vehicle_intercom=%3 vehicle_racks=%4 radio_speakers=%5",
+			GRAY_Features.Enabled(GRAY_Features.DIRECT_VOICE_ACOUSTICS), seconds, GRAY_Features.Enabled(GRAY_Features.VEHICLE_INTERCOM),
+			GRAY_Features.Enabled(GRAY_Features.VEHICLE_RACKS), GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void ServerRecorded(int session, string file)
+	{
+		PrintFormat("[VoiceSlider] server wrote %1 session_utc=%2", file, session);
 	}
 
 	static void DirectRecorded(int session)

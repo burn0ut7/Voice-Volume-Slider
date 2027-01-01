@@ -1,5 +1,5 @@
 MetaFileClass {
- Name "{4AC1FA7DF1A82044}Sounds/VON/Ear_Routing.sig"
+ Name "{4AC1FA7DF1A82044}sounds/VON/GRAY_EarRouting.sig"
  Configurations {
   AudioSignalResourceClass PC {
   }

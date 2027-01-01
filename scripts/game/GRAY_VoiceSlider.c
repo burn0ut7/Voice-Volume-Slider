@@ -1296,7 +1296,8 @@ class Gray_VoiceSlider : ScriptComponent
 		bool useLevel = GRAY_Features.Enabled(GRAY_Features.TRANSCEIVER_VOLUME);
 		bool useEar = GRAY_Features.Enabled(GRAY_Features.EAR_ROUTING);
 		bool onWire = GRAY_CrewSpeech(now);
-		int count, single;
+		int remotePercent = -1;
+		bool conflictingLevels;
 		bool capture = m_Field && m_Field.Collision;
 		bool silentRemote, openRemote, closedMesh;
 		GRAY_V60Component phone;
@@ -1331,14 +1332,6 @@ class Gray_VoiceSlider : ScriptComponent
 						share = 0;
 						selected = null;
 					}
-				}
-				else if (live && !source)
-				{
-					call.LastMix.SharedReturn = true;
-					openRemote = true;
-					count++;
-					single = sender;
-					continue;
 				}
 			}
 			else
@@ -1387,20 +1380,25 @@ class Gray_VoiceSlider : ScriptComponent
 				if (blocked)
 					silentRemote = true;
 				else
+				{
 					openRemote = true;
+					// The graph has a dedicated gain before the unmarked sum
+					// joins marked speakers. It can honor one common preference.
+					if (!conflictingLevels)
+					{
+						int percent = PlayerPercent(sender);
+						conflictingLevels = remotePercent >= 0 && remotePercent != percent;
+						remotePercent = percent;
+					}
+				}
 			}
 			else if (headset != 0)
 			{
 				route.IndividualReturn = true;
 				continue;
 			}
-			if (!blocked)
-			{
-				if (route)
-					route.SharedReturn = true;
-				count++;
-				single = sender;
-			}
+			if (!blocked && route)
+				route.SharedReturn = true;
 		}
 
 		GRAY_TransceiverMix loudspeaker;
@@ -1479,9 +1477,13 @@ class Gray_VoiceSlider : ScriptComponent
 			}
 		}
 
-		bool unresolved = silentRemote && openRemote;
+		bool unresolved = conflictingLevels || (silentRemote && openRemote);
 		if (unresolved && !m_Duplex.Unresolved)
+		{
 			m_Duplex.Mixed++;
+			if (conflictingLevels)
+				GRAY_VoiceLog.Warn("voice.shared-level", "Overlapping unmarked radio callers need different player levels. Using the listener master alone until the overlap ends.");
+		}
 		m_Duplex.Unresolved = unresolved;
 		if (!useEar)
 			ear = GRAY_EarRouting.CENTER;
@@ -1496,14 +1498,13 @@ class Gray_VoiceSlider : ScriptComponent
 		// unmarked caller. Do not let a disconnected node ride that mix.
 		if (closedMesh || (silentRemote && !openRemote))
 			unmarked = 0;
+		else if (remotePercent >= 0 && !conflictingLevels)
+			unmarked *= remotePercent * 0.01;
 		if (closed)
 			level = 0;
 		SetSpeechMaster("GRAY_RadioMaster", radio, m_RadioMaster);
 		SetSpeechMaster("GRAY_SpectatorMaster", spectator, m_SpectatorMaster);
 		SetSpeechMaster("GRAY_UnmarkedMaster", unmarked, m_UnmarkedMaster);
-		float scaled = level;
-		if (count == 1 && !m_Speakers.Contains(single))
-			scaled *= PlayerPercent(single) * 0.01;
 		// A loudspeaker and a caller without a body marker still share this
 		// return. Individually routed headsets bypass its gain and direction.
 		float left = 1;
@@ -1534,7 +1535,7 @@ class Gray_VoiceSlider : ScriptComponent
 			ear = GRAY_EarRouting.CENTER;
 			phone.ListenChannels(left, right);
 		}
-		ApplyRadio(scaled, ear, left, right);
+		ApplyRadio(level, ear, left, right);
 	}
 
 	int PlayerPercent(int id)

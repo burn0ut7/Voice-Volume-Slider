@@ -2,6 +2,8 @@
 
 **Controlled playtest only.** Start with three humans on the same build. A and B transmit in turn. C listens independently and writes down what arrived. Rotate roles and swap hardware before scoring a failure. Stop immediately on unauthorized audio, stuck transmission, repeatable loss of a normal call or recurring hitches.
 
+Use [the release playtest](../RELEASE-PLAYTEST.md) to choose the order and [Playtest.csv](Playtest.csv) to record results. Rows 30–51 cover the 1 January vehicle, mix, server and package checks. Repeat the applicable rows on each installation and on the actual mod stack. Include the latest [scripted results and limits](../RADIO-EXPERIMENTS.md#release-checks) when reviewing failures.
+
 ## Changes since Sunday, December 27, 2026 at 7 p.m. Eastern
 
 [26b679a](https://github.com/burn0ut7/Voice-Volume-Slider/tree/26b679a) was the last commit before the cutoff. This list covers new or revised behavior through 1850c56 across merged branches. The [full regression sheet](Playtest.csv) also covers earlier features. Basic half duplex, FM capture and the original PRC-148 and PRC-152 were already present.
@@ -71,7 +73,7 @@ Odd server player IDs go south (10351.6, 361.6), even IDs north (5218.5, 12426.7
 
 ## Evidence and release decisions
 
-Use **Playtest.csv** as a blank run sheet. Duplicate rows for each direction and configuration. Mark Pass, Fail, Blocked or Not run. Record exact build, host policy, client count, radio and antenna, frequency, speaker, listener, location, first word, intelligibility, unexpected listeners, time and evidence. A technician should compare the same interval across RadioServerV7.csv, RadioClientsV4.csv and, where applicable, RadioMeshV2.csv and RadioServicesV1.csv. Older branch guides can mention different recorder versions. Keep player data and recordings private.
+Use **Playtest.csv** as a blank run sheet. Duplicate rows for each direction and configuration. Mark Pass, Fail, Blocked or Not run. Record exact build, host policy, client count, radio and antenna, frequency, speaker, listener, location, first word, intelligibility, unexpected listeners, time and evidence. Match the same interval across RadioServerV8.csv, RadioClientsV4.csv and DirectVoiceV1.csv. Include RadioMeshV2.csv and RadioServicesV1.csv where applicable. Use the [session report](../Measure-SliderSession.ps1) with one host directory. Keep player data and recordings private.
 
 A script pass certifies compilation only. Older controlled tests in the technical notes inform the cases but do not score this combined build. Prioritize ordinary two-way speech, mute, access rejection and overlapping distant returns. Then test shared racks while retransmission, a listening post and mesh are active. Finally repeat with representative player load, a low-frame-rate client, loss and late joins. Compare first-word loss and dropped work alongside cost.
 

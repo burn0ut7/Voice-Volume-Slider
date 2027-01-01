@@ -319,6 +319,127 @@ class GRAY_SpeakerNetwork
 	protected int m_iPass;
 	protected int m_iStarts;
 
+	// Weak, at most one entry per switched-on rack. Reuse the speaker pass and
+	// player roster. Never schedule a timer or create a receiver per vehicle.
+	protected ref array<GRAY_RackUnit> m_aStandby = {};
+	protected int m_iNextPanel;
+
+	//------------------------------------------------------------------------------------------------
+	protected void StandBy(GRAY_RackUnit unit)
+	{
+		if (unit && unit.WantsSpeaker() && !m_aStandby.Contains(unit))
+			m_aStandby.Insert(unit);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Broad phase only. The usual distance, hull and permission checks still
+	// apply to each listener. Keep a margin on departure to avoid churn.
+	protected bool InRange(PlayerManager players, vector position, float radius)
+	{
+		foreach (int id : m_aPlayers)
+		{
+			IEntity body = players.GetPlayerControlledEntity(id);
+			if (body && vector.DistanceSqXZ(position, body.GetOrigin()) < radius * radius && GRAY_RadioSpeaker.Alive(body))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// A convoy can bring several panels into range in one pass. Scan each
+	// existing source at most once, even if every waiting panel needs room.
+	protected bool MakeRoom(PlayerManager players, inout int cursor)
+	{
+		if (m_aSources.Count() < SOURCES)
+			return true;
+		while (cursor >= 0)
+		{
+			int slot = cursor--;
+			GRAY_RadioSpeaker source = m_aSources[slot];
+			if (!source.Panel || !source.Panel.WantsSpeaker())
+				continue;
+			if (source.Level && InRange(players, source.Position, GRAY_SpeakerReceiver.Radius(source.Kind, source.Level) + 3))
+				continue;
+			StandBy(source.Panel);
+			source.Close();
+			m_aSources.Remove(slot);
+			return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool ResumePanels(PlayerManager players, GRAY_RadioWindow window)
+	{
+		bool resumed;
+		int cursor = m_aSources.Count() - 1;
+		int checks = Math.Min(STARTS, m_aStandby.Count());
+		for (int i; i < checks; i++)
+		{
+			if (m_iNextPanel >= m_aStandby.Count())
+				m_iNextPanel = 0;
+			GRAY_RackUnit unit = m_aStandby[m_iNextPanel];
+			if (!unit || !unit.WantsSpeaker() || unit.HasSpeaker())
+			{
+				m_aStandby.Remove(m_iNextPanel);
+				continue;
+			}
+			m_iNextPanel++;
+			if (m_aPlayers.IsEmpty() || !unit.PanelLevel() || !unit.Live())
+				continue;
+			vector position;
+			if (!GRAY_SpeakerReceiver.Locate(unit.VehicleOwner(), null, GRAY_SpeakerReceiver.RACK, position)
+				|| !InRange(players, position, GRAY_SpeakerReceiver.Radius(GRAY_SpeakerReceiver.RACK, unit.PanelLevel())))
+				continue;
+			if (!MakeRoom(players, cursor))
+			{
+				if (window)
+					window.SpeakerLimited++;
+				continue;
+			}
+			SetLS(m_Mode, unit, true);
+			if (unit.HasSpeaker())
+			{
+				m_iNextPanel--;
+				m_aStandby.Remove(m_iNextPanel);
+				resumed = true;
+			}
+		}
+		// Leave room for a newly switched portable when a parked panel can yield.
+		MakeRoom(players, cursor);
+		return resumed;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The server owns one slot per physical emitter, including unoccupied
+	// vehicles. Reuse the existing audience, source limit and path ID pool.
+	void SetLS(SCR_BaseGameMode mode, GRAY_RackUnit unit, bool active)
+	{
+		int occupied;
+		for (int i = m_aSources.Count() - 1; i >= 0; --i)
+		{
+			GRAY_RadioSpeaker old = m_aSources[i];
+			if (old.Panel != unit)
+			{
+				occupied |= 1 << (-old.PathId - 1);
+				continue;
+			}
+			old.Close();
+			m_aSources.Remove(i);
+		}
+		if (!active || m_aSources.Count() >= SOURCES)
+		{
+			StandBy(unit);
+			if (!m_aStandby.IsEmpty())
+				StartDiscovery(mode);
+			return;
+		}
+
+		GRAY_RadioSpeaker source = new GRAY_RadioSpeaker();
+		if (source.OpenLS(unit))
+			Register(mode, source, occupied);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	int Toggle(SCR_BaseGameMode mode, IEntity body, BaseTransceiver dial, int level)
 	{
@@ -371,6 +492,13 @@ class GRAY_SpeakerNetwork
 		source.PathId = -1 - slot;
 		m_aSources.Insert(source);
 		Invalidate(source);
+		StartDiscovery(mode);
+		return 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StartDiscovery(SCR_BaseGameMode mode)
+	{
 		if (!m_bRunning)
 		{
 			m_bRunning = true;
@@ -379,7 +507,6 @@ class GRAY_SpeakerNetwork
 			SCR_GadgetManagerComponent.GetOnGadgetInitDoneInvoker().Insert(GadgetsReady);
 			GetGame().GetCallqueue().CallLater(Tick, 200, true);
 		}
-		return 1;
 	}
 
 	// The owning controller validated physical possession. An adjustment
@@ -537,6 +664,9 @@ class GRAY_SpeakerNetwork
 		bool audible;
 		if (window)
 			started = System.GetTickCount();
+		PlayerManager players = GetGame().GetPlayerManager();
+		m_aPlayers.Clear();
+		players.GetPlayers(m_aPlayers);
 		for (int i = m_aSources.Count() - 1; i >= 0; i--)
 		{
 			GRAY_RadioSpeaker source = m_aSources[i];
@@ -544,6 +674,7 @@ class GRAY_SpeakerNetwork
 			string key = source.Key;
 			if (!source.Refresh())
 			{
+				StandBy(source.Panel);
 				source.Close();
 				m_aSources.Remove(i);
 				continue;
@@ -553,13 +684,17 @@ class GRAY_SpeakerNetwork
 			if (source.Frequency != frequency || source.Key != key)
 				Invalidate(source);
 		}
-		if (m_aSources.IsEmpty())
+		if (ResumePanels(players, window))
+			audible = true;
+		if (m_aSources.IsEmpty() && m_aStandby.IsEmpty())
 			Stop();
 		else if (audible || !m_aListeners.IsEmpty() || !m_aNearby.IsEmpty())
 			Assign(window, audible);
 		if (window)
 		{
 			window.SpeakerTicks++;
+			window.SpeakerSources = Math.Max(window.SpeakerSources, m_aSources.Count());
+			window.SpeakerStandby = Math.Max(window.SpeakerStandby, m_aStandby.Count());
 			window.SpeakerMs += window.Measure(started);
 			window.SpeakerPeak = Math.Max(window.SpeakerPeak, m_aListeners.Count());
 		}
@@ -693,9 +828,8 @@ class GRAY_SpeakerNetwork
 		m_iPass++;
 		m_iStarts = 0;
 		PlayerManager players = GetGame().GetPlayerManager();
-		m_aPlayers.Clear();
-		if (audible)
-			players.GetPlayers(m_aPlayers);
+		if (!audible)
+			m_aPlayers.Clear();
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (audible && m_aSources.Count() > 1)
 		{
@@ -751,6 +885,9 @@ class GRAY_SpeakerNetwork
 		foreach (GRAY_RadioSpeaker source : m_aSources)
 			source.Close();
 		m_aSources.Clear();
+		m_aStandby.Clear();
+		m_iNextPanel = 0;
+		m_aPlayers.Clear();
 		m_iStarts = 0;
 		m_bRunning = false;
 		m_Mode = null;

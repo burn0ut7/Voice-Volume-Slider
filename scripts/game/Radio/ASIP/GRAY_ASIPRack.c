@@ -208,6 +208,19 @@ modded class GRAY_RackUnit
 		Mirror();
 	}
 
+	bool WantsSpeaker()
+	{
+		return m_ASIP && m_bKnobOn && m_ASIP.SpeakerOn() && m_Station && !m_Station.Wrecked()
+			&& m_Station.AllowsRack() && GRAY_Features.Enabled(GRAY_Features.RADIO_SPEAKERS);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool HasSpeaker()
+	{
+		return m_Speaker != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void SyncLS()
 	{
 		SCR_BaseGameMode mode = SCR_BaseGameMode.GRAY_FeatureOwner();

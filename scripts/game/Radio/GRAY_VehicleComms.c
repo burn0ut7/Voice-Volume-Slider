@@ -1331,7 +1331,11 @@ modded class SCR_PlayerController
 		}
 		endpoint.AttachTo(body);
 		if (item.GetParent() == body)
+		{
+			if (GRAY_RadioWindow.Active)
+				GRAY_RadioWindow.Active.EndpointsIssued++;
 			return radio;
+		}
 		GRAY_VoiceLog.Warn("vehicle.attach", prefab, GetPlayerId());
 		m_GRAYRetry[service] = GetGame().GetWorld().GetWorldTime() + 3000;
 		SCR_EntityHelper.DeleteEntityAndChildren(item);
@@ -1381,6 +1385,14 @@ modded class SCR_PlayerController
 		GRAY_VehicleEndpoint terminal = GRAY_VehicleEndpoint.From(radio.GetTransceiver(0));
 		if (terminal)
 			terminal.LeaveRack();
+		GRAY_RevokeStationRadio(radio);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_RevokeStationRadio(BaseRadioComponent radio)
+	{
+		if (radio && GRAY_RadioWindow.Active)
+			GRAY_RadioWindow.Active.EndpointsRevoked++;
 		GRAY_Revoke(radio);
 	}
 
@@ -1456,7 +1468,7 @@ modded class SCR_PlayerController
 			m_GRAYStation.DropPriority(GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0)));
 		wearer.GRAY_StopReturns();
 		GRAY_DetachTerminal(m_GRAYHeadset);
-		GRAY_Revoke(m_GRAYHeadset);
+		GRAY_RevokeStationRadio(m_GRAYHeadset);
 		GRAY_DropRack(m_GRAYRack);
 		GRAY_DropRack(m_GRAYAuxRack);
 		m_GRAYHeadset = null;
@@ -1540,6 +1552,25 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	protected void GRAY_CheckStation()
 	{
+		GRAY_RadioWindow window = GRAY_RadioWindow.Active;
+		// A seat transfer can immediately rejoin and check the new seat.
+		// Count the enclosing maintenance pass only once.
+		if (!window || window.CheckingStation)
+		{
+			GRAY_MaintainStation();
+			return;
+		}
+		int started = System.GetTickCount();
+		window.CheckingStation = true;
+		GRAY_MaintainStation();
+		window.CheckingStation = false;
+		window.StationChecks++;
+		window.StationMs += window.Measure(started);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_MaintainStation()
+	{
 		IEntity body = GetControlledEntity();
 		bool cargo;
 		GRAY_VehicleStation station = GRAY_VehicleStation.Find(body, cargo);
@@ -1607,7 +1638,7 @@ modded class SCR_PlayerController
 			station.DropPriority(GRAY_VehicleEndpoint.From(m_GRAYHeadset.GetTransceiver(0)));
 			wearer.GRAY_EndReturn(0);
 			GRAY_DetachTerminal(m_GRAYHeadset);
-			GRAY_Revoke(m_GRAYHeadset);
+			GRAY_RevokeStationRadio(m_GRAYHeadset);
 			m_GRAYHeadset = null;
 		}
 		SCR_VoNComponent mic = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));

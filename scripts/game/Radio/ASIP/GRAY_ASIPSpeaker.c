@@ -136,30 +136,3 @@ modded class GRAY_RadioSpeaker
 		return true;
 	}
 }
-
-modded class GRAY_SpeakerNetwork
-{
-	// The server owns one slot per physical emitter, including unoccupied
-	// vehicles. Reuse the existing audience, source limit and path ID pool.
-	void SetLS(SCR_BaseGameMode mode, GRAY_RackUnit unit, bool active)
-	{
-		int occupied;
-		for (int i = m_aSources.Count() - 1; i >= 0; --i)
-		{
-			GRAY_RadioSpeaker old = m_aSources[i];
-			if (old.Panel != unit)
-			{
-				occupied |= 1 << (-old.PathId - 1);
-				continue;
-			}
-			old.Close();
-			m_aSources.Remove(i);
-		}
-		if (!active || m_aSources.Count() >= SOURCES)
-			return;
-
-		GRAY_RadioSpeaker source = new GRAY_RadioSpeaker();
-		if (source.OpenLS(unit))
-			Register(mode, source, occupied);
-	}
-}

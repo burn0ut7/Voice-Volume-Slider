@@ -8,10 +8,10 @@ The HMMWV, M151A2 ASIP and standalone handset rack carry the same [removable ASI
 
 - [x] Check native cargo movement, dedicated carrier transfer and a fixed endpoint with two players. See [device results](RADIO-EXPERIMENTS.md#rt-1523f-device-prototype).
 - [x] Verify the mounted screen inside, outside and on return from Lean in, including a passive observer and a distant observer.
-- [ ] Reconcile model 8 and code 15 with the current branch's hardware, equipment report and receiver. Keep the high model bit and speaker representation consistent across all participants.
+- [x] Check model 8 and code 15 on the integrated Dev checkout. [Release checks](RADIO-EXPERIMENTS.md#release-checks) cover all 16 wire codes, receiver gates and both clients on a removable ASIP. Live microphone checks remain below.
 - [ ] Verify actual transmission, reception, monitoring and squelch on the merged build. Measure a busy vehicle pool and confirm the camera feel with human mouse and controller input before release.
 
-**Release status, 27 December 2026.** Ready for a controlled match on the Dev build. Hold public release until the live voice, access and performance checks below pass. Use the same build on the host and every client. Slider requires only Reforger.
+**Release status, 1 January 2027.** Use the [player and server checklist](RELEASE-PLAYTEST.md) for a controlled match. Hold public release until live voice, access and populated-server checks pass on the packaged build. Use the same build on the host and every client. Slider requires only Reforger.
 
 ## Implemented features
 
@@ -22,7 +22,7 @@ The HMMWV, M151A2 ASIP and standalone handset rack carry the same [removable ASI
 | [Interference and duplex](RADIO-PHYSICS.md#multiple-transmitters) | Half duplex per physical set, a single transmit owner on a shared rack, independent second set and wired intercom. Competing signals use relative power, FM capture, close ties, anonymous interference and nearby off-channel crowding. Full duplex is optional and requires native packets. |
 | [Voice processing](RADIO-VOICE.md) | Radio-specific microphone filtering, compression, modulation and receiver response, distortion, breakup, hiss, interference and squelch. Stock sets use analog FM. Digital voice is available for experiments. |
 | [Vehicle installations](VEHICLE-INTERCOM.md) | Automatic crew hookup, manual passenger access, station selectors, shared amplifier, LS-671, exterior Humvee handset and vehicle-specific rack profiles. |
-| [Public speakers](VOICE-ROUTING.md#radio-loudspeakers) | A listener without a radio can hear a nearby portable, dropped radio, panel or supported intercom speaker. Speakers start private. Position, distance, occlusion, tuning and public level matter. |
+| [Public speakers](VOICE-ROUTING.md#radio-loudspeakers) | A listener without a radio can hear a nearby portable, dropped radio, panel or supported intercom speaker. Portable speakers start private. A physical panel follows its switch. Position, distance, occlusion, tuning and public level matter. |
 | [Background sounds](VOICE-ROUTING.md#radio-and-nearby-events) | Bounded radio event relay while keyed, including speech pauses. Vehicle engines and movement, shots, explosions, impacts and destruction pass through the receiving mix. |
 | [Player controls](VOICE-ROUTING.md#player-controls) | Seven direct speech levels, numeric tuning, faction and squad frequency cycling, per-dial level and ear, key bindings, gamepad controls, voice indicators, level HUD and selectable PTT and ear cues. |
 | [Listener mix](VOICE-ROUTING.md#listener-volume) | Direct, radio and spectator masters, voice boost, per-player levels with typed overrides, saved preferences and native mute. Spectator 100% uses the former 60% playback level. Babel and mode-provided spectator channels are opt-in. |
@@ -34,9 +34,8 @@ The HMMWV, M151A2 ASIP and standalone handset rack carry the same [removable ASI
 
 - [x] [Verify startup](RADIO-EXPERIMENTS.md#release-defaults) with an older profile, including a previously enabled readout. Confirm silent diagnostics and both recorder formats. Keep test scripts and recordings outside the addon.
 - [ ] Inspect the deployment host’s `$profile:VoiceSliderServer.json`. New profiles and older files that omit `RadioBenchmarkSeconds` use 10 seconds. A saved `0` still opts out. If needed, set the value to `10` and restart the mission. Leave personal profiles alone.
-- [ ] On this prototype, confirm the startup line shows `direct_acoustics=1 benchmark_seconds=10`. After two intervals with occupied bodies, verify the first direct write message and fresh `RadioServerV6.csv`, `RadioClientsV4.csv` and `DirectVoiceV1.csv` rows on the **host**. Check both destinations, positive acoustic passes for living players, rejected reports and session timestamps. Rotate the three files together. Restrict access to session-local player numbers.
-
-- [ ] After two intervals with players controlling characters, verify fresh `RadioServerV7.csv` and `RadioClientsV4.csv` rows on the **host**. Compare player coverage, rejected reports and session timestamps. Rotate both files together between missions. Limit access to the logs, which contain session-local player numbers.
+- [ ] Confirm the announced host policy and first writes in the server console. After two occupied intervals check `RadioServerV8.csv`, `RadioClientsV4.csv` and `DirectVoiceV1.csv` in both host destinations. Check acoustic passes for living listeners when enabled. Compare `session_utc`, player coverage and rejected reports with the [session report](Measure-SliderSession.ps1). Rotate all three files together. Limit access to session-local player numbers.
+- [ ] On a clean installation check a stock M1025 for its station and mounted set. A loose source checkout needs the matching resource database. [The comparison](RADIO-EXPERIMENTS.md#release-checks) found no radio station when that file was omitted.
 - [ ] Start with two speaking players and an independent listener. Check a clean call, then interrupt and reverse the leader. Include a listener outside body replication. Test native mute, different keys, one half-duplex set and an independent second set before opening the exercise to everyone.
 
 **Highest risks.** Overlapping distant voices share a return. Individual attenuation can fail or a locally blocked voice can come through. Use native mute to block a player. The [new scheduler](RADIO-EXPERIMENTS.md#first-reports-and-crowded-receivers) prioritizes first reports. Check the live bandwidth and first words when several nets key up together. The earlier 15 ms peer outlier at 32 senders remains open.

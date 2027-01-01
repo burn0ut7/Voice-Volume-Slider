@@ -14,6 +14,9 @@ class GRAY_RadioWindow
 	int SpeakerTicks, SpeakerPeak, SpeakerStarts, SpeakerMs;
 	int SpeakerHardware, SpeakerRelays, SpeakerRivals;
 	int SpeakerSeeds, SpeakerChecks;
+	int SpeakerSources, SpeakerStandby, SpeakerLimited;
+	int StationChecks, StationMs, PeakStation, EndpointsIssued, EndpointsRevoked;
+	bool CheckingStation;
 	// SiteMs is included in DispatchMs. No identifiers or coordinates.
 	int SiteSteps, SiteLinks, SiteProbes, SiteReturns, SiteMs;
 	int DispatchMs, DrainMs, RelayMs, PeakMs, WorkFrames;
@@ -21,9 +24,9 @@ class GRAY_RadioWindow
 	protected int m_iSpent;
 	protected int m_iPreviousFrame = -1;
 	protected int m_iPreviousSpent;
-	protected int m_iBaseDispatch, m_iBaseDrain, m_iBaseRelay, m_iBaseSpeaker;
+	protected int m_iBaseDispatch, m_iBaseDrain, m_iBaseRelay, m_iBaseSpeaker, m_iBaseStation;
 	int PeakDispatch, PeakDrain, PeakRelay, PeakSpeaker;
-	int ClientRejected;
+	int ClientRejected, ClientSlots;
 	// Whole server frames, counted only while recording.
 	int WorstFrame, WorstFrameWork, SlowFrames, SlowWithWork;
 	int BusyFrames, BusyMs, QuietFrames, QuietMs;
@@ -72,6 +75,7 @@ class GRAY_RadioWindow
 		PeakDrain = DrainMs - m_iBaseDrain;
 		PeakRelay = RelayMs - m_iBaseRelay;
 		PeakSpeaker = SpeakerMs - m_iBaseSpeaker;
+		PeakStation = StationMs - m_iBaseStation;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -92,6 +96,7 @@ class GRAY_RadioWindow
 			m_iBaseDrain = DrainMs;
 			m_iBaseRelay = RelayMs;
 			m_iBaseSpeaker = SpeakerMs;
+			m_iBaseStation = StationMs;
 			m_iFrame = frame;
 			m_iSpent = 0;
 			WorkFrames++;
@@ -144,11 +149,16 @@ class GRAY_RadioBenchmark
 		+ "speaker_ticks,peak_listeners,speaker_starts,speaker_ms,speaker_hardware,speaker_relays,speaker_rivals,speaker_seeds,speaker_checks,"
 		+ "peak_dispatch_ms,peak_drain_ms,peak_relay_ms,peak_speaker_ms,client_reports_rejected,"
 		+ "hardware_cap,hardware_peak,hardware_paced,hardware_starts,hardware_start_limited,"
-		+ "site_steps,site_links,site_probes,site_returns,site_ms";
+		+ "site_steps,site_links,site_probes,site_returns,site_ms,"
+		+ "station_checks,station_ms,peak_station_ms,endpoints_issued,endpoints_revoked,"
+		+ "peak_sources,peak_standby,panel_checks_limited,client_slots,client_rows,allocation_kb,previous_flush_ms";
 	// A server frame this long is a visible hitch.
 	static const int SLOW_MS = 50;
 	protected static const int CLIENTS = 128;
-	protected string m_sFile = "RadioServerV7.csv";
+	protected string m_sFile = "RadioServerV8.csv";
+	protected bool m_bServerAnnounced;
+	protected int m_iPreviousFlush;
+	protected int m_iEmptyWindows;
 	protected bool m_bServiceLogFailed;
 	protected bool m_bMeshLogFailed;
 	protected string m_sPolicy;
@@ -245,13 +255,16 @@ class GRAY_RadioBenchmark
 			return;
 		int tick = System.GetTickCount();
 		int last;
-		if (!values || (values.Count() != GRAY_ClientWindow.FIELDS && values.Count() != GRAY_ClientWindow.FIELDS + GRAY_DirectWindow.FIELDS)
+		bool known = m_mHeard.Find(player, last);
+		if (player <= 0 || !values || (values.Count() != GRAY_ClientWindow.FIELDS && values.Count() != GRAY_ClientWindow.FIELDS + GRAY_DirectWindow.FIELDS)
 			|| m_aRows.Count() >= CLIENTS
-			|| (m_mHeard.Find(player, last) && tick - last < m_iInterval / 2))
+			|| (known && tick - last < m_iInterval / 2))
 		{
 			m_Window.ClientRejected++;
 			return;
 		}
+		if (!known || last < m_iStart)
+			m_Window.ClientSlots++;
 		m_mHeard.Set(player, tick);
 		string key = string.Format("%1,%2,%3", m_iSession, System.GetUnixTime(), player);
 		string row = key;
@@ -286,6 +299,13 @@ class GRAY_RadioBenchmark
 	//------------------------------------------------------------------------------------------------
 	protected void Reset(int tick, int frame, int waiting)
 	{
+		// Only the last half interval affects admission across a boundary.
+		// A long session with reconnects must not keep every departed slot.
+		for (int i = m_mHeard.Count() - 1; i >= 0; i--)
+		{
+			if (tick - m_mHeard.GetElement(i) >= m_iInterval / 2)
+				m_mHeard.Remove(m_mHeard.GetKey(i));
+		}
 		m_iStart = tick;
 		m_iLastTick = tick;
 		m_iFrame = frame;
@@ -331,7 +351,8 @@ class GRAY_RadioBenchmark
 		PlayerManager manager = GetGame().GetPlayerManager();
 		if (manager)
 			players = manager.GetPlayerCount();
-		if (players || m_Window.WorkFrames || m_Window.Clears || m_Window.Rejected || m_Window.PeakDepth)
+		if (players || m_Window.WorkFrames || m_Window.Clears || m_Window.Rejected || m_Window.PeakDepth
+			|| m_Window.ClientRejected || !m_aRows.IsEmpty() || m_Window.EndpointsIssued || m_Window.EndpointsRevoked)
 		{
 			int frames = frame - m_iFrame;
 			float fps = frames * 1000.0 / elapsed;
@@ -347,11 +368,21 @@ class GRAY_RadioBenchmark
 			row += string.Format(",%1,%2,%3,%4,%5", GRAY_Features.ServerHardwareLimit, m_Window.HardwarePeak,
 				m_Window.HardwarePaced, m_Window.HardwareStarts, m_Window.HardwareStartLimited);
 			row += string.Format(",%1,%2,%3,%4,%5", m_Window.SiteSteps, m_Window.SiteLinks, m_Window.SiteProbes, m_Window.SiteReturns, m_Window.SiteMs);
+			row += string.Format(",%1,%2,%3,%4,%5", m_Window.StationChecks, m_Window.StationMs, m_Window.PeakStation,
+				m_Window.EndpointsIssued, m_Window.EndpointsRevoked);
+			row += string.Format(",%1,%2,%3,%4,%5,%6,%7", m_Window.SpeakerSources, m_Window.SpeakerStandby, m_Window.SpeakerLimited,
+				m_Window.ClientSlots, m_aRows.Count(), System.MemoryAllocationKB(), m_iPreviousFlush);
+			CheckHealth(players, elapsed, fps);
 			if (!Append(m_sFile, HEADER, row))
 			{
 				Detach();
-				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write RadioServerV7.csv. Recording stopped for this mission.");
+				GRAY_VoiceLog.Warn("radio.benchmark", "Cannot write " + m_sFile + ". Recording stopped for this mission.");
 				return;
+			}
+			if (!m_bServerAnnounced)
+			{
+				m_bServerAnnounced = true;
+				GRAY_VoiceLog.ServerRecorded(m_iSession, m_sFile);
 			}
 		}
 		if (m_Window.Services && !m_bServiceLogFailed && !Append("RadioServicesV1.csv", GRAY_ServiceWindow.HEADER, m_Window.Services.Row(m_iSession, elapsed)))
@@ -389,6 +420,34 @@ class GRAY_RadioBenchmark
 			}
 		}
 		Reset(tick, frame, waiting);
+		m_iPreviousFlush = System.GetTickCount(tick);
+		if (m_iPreviousFlush >= SLOW_MS)
+			GRAY_VoiceLog.Warn("radio.log-slow", string.Format("session_utc=%1 flush_ms=%2 Check log storage.", m_iSession, m_iPreviousFlush));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Report whole-server stalls separately from measured radio work. These
+	// signals do not change reception, shed traffic or adjust server settings.
+	protected void CheckHealth(int players, int elapsed, float fps)
+	{
+		GRAY_RadioWindow w = m_Window;
+		int work = w.DispatchMs + w.DrainMs + w.RelayMs + w.SpeakerMs + w.StationMs;
+		bool full = elapsed >= m_iInterval;
+		if (w.WorstFrame >= 250 || (full && fps < 15))
+			GRAY_VoiceLog.Warn("health.frames", string.Format("session_utc=%1 players=%2 fps=%3 worst_ms=%4 radio_on_worst_ms=%5", m_iSession, players, fps, w.WorstFrame, w.WorstFrameWork));
+		if (w.PeakMs >= 25 || (full && work * 10 >= elapsed))
+		{
+			string peak = string.Format("dispatch=%1 drain=%2 relay=%3 speakers=%4 stations=%5", w.PeakDispatch, w.PeakDrain, w.PeakRelay, w.PeakSpeaker, w.PeakStation);
+			GRAY_VoiceLog.Warn("health.radio", string.Format("session_utc=%1 work_ms=%2 elapsed_ms=%3 peak_ms=%4 %5", m_iSession, work, elapsed, w.PeakMs, peak));
+		}
+		if (w.Dropped || w.Expired || w.HardwareStartLimited || w.SpeakerLimited)
+			GRAY_VoiceLog.Warn("health.capacity", string.Format("session_utc=%1 interference_dropped=%2 expired=%3 first_reports_limited=%4 panel_checks_limited=%5", m_iSession, w.Dropped, w.Expired, w.HardwareStartLimited, w.SpeakerLimited));
+		if (!players || w.ClientSlots || !m_Mode.GRAY_RecordSeconds())
+			m_iEmptyWindows = 0;
+		else if (full)
+			m_iEmptyWindows++;
+		if (m_iEmptyWindows >= 2 || w.ClientRejected)
+			GRAY_VoiceLog.Warn("health.listeners", string.Format("session_utc=%1 players=%2 reporting_slots=%3 rejected=%4 empty_intervals=%5", m_iSession, players, w.ClientSlots, w.ClientRejected, m_iEmptyWindows));
 	}
 
 	//------------------------------------------------------------------------------------------------

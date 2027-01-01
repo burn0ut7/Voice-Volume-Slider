@@ -338,9 +338,9 @@ See [delivery cost](RADIO-EXPERIMENTS.md#site-model-and-map-wide-delivery).
 
 **Recording starts automatically every mission.** New host profiles use `"RadioBenchmarkSeconds": 10` in `$profile:VoiceSliderServer.json`. An omitted key also means 10 seconds. An existing explicit `0` or negative value disables the recorder and its sampler. Positive intervals are clamped to 5–300 seconds. Restart the mission after editing. No client setting, diagnostic overlay or debug executable is required. Logging never starts a test call or records speech.
 
-At startup the host prints `[VoiceSlider] server direct_acoustics=1 benchmark_seconds=10` for the default prototype settings. The values reflect the effective mission policy and recorder interval. A second line, `[VoiceSlider] server wrote DirectVoiceV1.csv session_utc=…`, confirms that at least one destination accepted the first direct batch. Check for path warnings if either copy is missing. Basic startup logging and rate-limited warnings remain available with the recorder off.
+At startup the host prints `[VoiceSlider] server direct_acoustics=1 benchmark_seconds=10 vehicle_intercom=1 vehicle_racks=1 radio_speakers=1` with the effective policy. First-write messages give the session ID for the server and direct files. Each confirms that at least one destination accepted that batch. Check for path warnings if either copy is missing. The interval health checks below run with the recorder.
 
-Collect the CSVs beside each process's `console.log`. The [server](../scripts/game/Radio/GRAY_RadioBenchmark.c) writes `RadioServerV6.csv`, `RadioClientsV4.csv` and `DirectVoiceV1.csv` to both `$logs:` and `$profile:`. The profile is the cumulative archive. Use one copy per interval. Each [listener](../scripts/game/Radio/GRAY_ClientWindow.c) sends one report with the original 38 integers plus 11 for direct voice. The host adds session, receipt time, player number, RTT and loss. There are no names, account IDs, positions, frequencies, audio samples or periodic console messages. An older 38-value report still produces a radio row only.
+Collect the CSVs beside each process's `console.log`. The [server](../scripts/game/Radio/GRAY_RadioBenchmark.c) writes `RadioServerV8.csv`, `RadioClientsV4.csv` and `DirectVoiceV1.csv` to both `$logs:` and `$profile:`. The profile is the cumulative archive. Use one copy per interval. Each [listener](../scripts/game/Radio/GRAY_ClientWindow.c) sends one report with the original 38 integers plus 11 for direct voice. The host adds session, receipt time, player number, RTT and loss. There are no names, account IDs, positions, frequencies, audio samples or periodic console messages. An older 38-value report still produces a radio row only.
 
 **Direct voice.** Join the two host listener files on `session_utc`, `end_utc` and `player`. Check that `elapsed_ms` agrees. These are local workload counters from a listener, independent of who used push to talk.
 
@@ -351,7 +351,27 @@ Collect the CSVs beside each process's `console.log`. The [server](../scripts/ga
 | `evaluated`, `muffled`, `blocked` | In-range acoustic evaluations and their positive filtered or zero-gain results before gain-slot rounding. The remaining evaluations are unfiltered. Excludes out-of-range and individually muted sources. |
 | `surveys`, `traces`, `peak_traces` | Seat surveys, all direct collision queries and the maximum such queries in a single pass. Includes the fan, gun ring, low doors and section checks. Radio rays are independent. |
 
-Collect the CSVs beside each process's `console.log`. The [server](../scripts/game/Radio/GRAY_RadioBenchmark.c) writes `RadioServerV7.csv` and `RadioClientsV4.csv` to both `$logs:` and `$profile:`. The profile is the cumulative archive. Use one copy per interval. Each [listener](../scripts/game/Radio/GRAY_ClientWindow.c) still sends 38 integers per interval. The host adds session, receipt time, player number, RTT and loss. No names, account IDs, positions, frequencies, audio or periodic console messages are recorded by the benchmark.
+### Checking a live host
+
+Start with [the session report](Measure-SliderSession.ps1). Point it at one server session folder or the profile archive. It selects the latest recorded mission unless you pass `-SessionUtc`. Supply the actual interval for full-window checks. Log rotation, a truncated final row or a server crash can leave the end of a session unrecorded. Compare the last timestamp with the server console and process history.
+
+```powershell
+.\external\Measure-SliderSession.ps1 -Directory 'D:\SliderTest\session' -IntervalSeconds 10 | Format-List
+```
+
+| Console warning | What to compare |
+| --- | --- |
+| `health.frames` | A frame reached 250 ms or a full window averaged under 15 FPS. Compare the measured work on that frame, the first window and later play. |
+| `health.radio` | The measured paths used at least 25 ms in one frame or 10% of a full interval. Inspect the five costs on the peak frame and correlate them with actual activity. |
+| `health.capacity` | The interference queue dropped or expired work, first hardware reports hit a limit, or an in-range panel found the public pool full. Check recovery and first words. Repeated panel checks can refer to one waiting source. |
+| `health.listeners` | A report was rejected or two full occupied intervals had no reporting slots. Check spawn state, client versions and log destinations. |
+| `radio.log-slow` | A completed log flush took at least 50 ms. Check disk latency, antivirus and the log destinations. This timer is separate from radio work. |
+
+Each key warns at most once per minute. A later recurrence can include a suppressed count. The CSV retains the interval counters. These warnings are investigative thresholds. They do not alter routing or restart the mission.
+
+V8 adds station work, server allocation samples and coverage to the V7 columns. `station_checks` counts the outer seat or exterior maintenance pass. `endpoints_issued` and `endpoints_revoked` count attached and explicitly released station radios. Counts can differ during occupancy, across windows and on engine teardown. After dismount check the actual endpoints. `peak_sources` and `peak_standby` are maxima at speaker passes and may occur at different times. The server checks up to four waiting panels each pass. `panel_checks_limited` counts in-range checks refused by the source cap.
+
+`client_slots` counts unique accepted reporting slots within an interval and `client_rows` counts admitted reports before writing. Compare the latter with the client file. `allocation_kb` samples the engine allocation counter at flush time. Check its trend after cleanup alongside OS memory usage. `previous_flush_ms` is the previous flush's elapsed time. A slow final write can appear only in the console.
 
 The [paired station](RADIO-RETRANSMISSION.md) adds five columns. `site_steps` counts active station passes, `site_links` counts input measurements, `site_probes` counts output discoveries and `site_returns` counts listener assignments. `site_ms` is part of `dispatch_ms`. Keep the existing `relay_ms` for replicated background sounds.
 
@@ -366,7 +386,7 @@ The host buffers up to 128 listener reports per flush. A full buffer, an incorre
 To inspect the last six intervals in PowerShell, run this from one server log directory or the profile archive after the first row appears. Read a copy if your spreadsheet locks files for editing.
 
 ```powershell
-Import-Csv -LiteralPath .\RadioServerV7.csv |
+Import-Csv -LiteralPath .\RadioServerV8.csv |
     Select-Object -Last 6 |
     Format-Table end_utc, players, fps, min_sample_fps, senders, peak_work_ms, worst_frame_ms, slow_radio_frames, waiting, expired, dropped
 ```
@@ -374,7 +394,7 @@ Import-Csv -LiteralPath .\RadioServerV7.csv |
 For the latest mission, rank matching listener windows by slow frames involving Slider, then by peak direct time. The two maxima for direct time and collision count can occur on different updates. A missing join needs a coverage check before drawing conclusions.
 
 ```powershell
-$session = (Import-Csv -LiteralPath .\RadioServerV6.csv | Select-Object -Last 1).session_utc
+$session = (Import-Csv -LiteralPath .\RadioServerV8.csv | Select-Object -Last 1).session_utc
 $listener = @{}
 Import-Csv -LiteralPath .\RadioClientsV4.csv | Where-Object session_utc -EQ $session | ForEach-Object {
     $listener["$($_.end_utc)/$($_.player)/$($_.elapsed_ms)"] = $_
@@ -399,8 +419,8 @@ Import-Csv -LiteralPath .\DirectVoiceV1.csv | Where-Object session_utc -EQ $sess
 Use the server file to rank the total cost of radio operations.
 
 ```powershell
-$s = Import-Csv .\RadioServerV7.csv; $t = ($s | Measure-Object elapsed_ms -Sum).Sum / 1000
-'dispatch_ms','drain_ms','relay_ms','speaker_ms' | ForEach-Object { [pscustomobject]@{ Cost = $_; MsPerSecond = [math]::Round(($s | Measure-Object $_ -Sum).Sum / $t, 2) } } | Sort-Object MsPerSecond -Descending
+$s = Import-Csv .\RadioServerV8.csv; $t = ($s | Measure-Object elapsed_ms -Sum).Sum / 1000
+'dispatch_ms','drain_ms','relay_ms','speaker_ms','station_ms' | ForEach-Object { [pscustomobject]@{ Cost = $_; MsPerSecond = [math]::Round(($s | Measure-Object $_ -Sum).Sum / $t, 2) } } | Sort-Object MsPerSecond -Descending
 ```
 
 To list players by how much of their frame time the mod took:
@@ -416,9 +436,9 @@ Import-Csv .\RadioClientsV4.csv | Group-Object session_utc, player | ForEach-Obj
 | --- | --- |
 | When and how busy? | `session_utc` and `end_utc` are Unix seconds. `players` is the connected count at row end. `elapsed_ms` is actual wall time. Divide counts by this duration in seconds to compare rates. `delivery_m` and `interference` record host policy. |
 | Did the server slow down? | `frames` and `fps` use the world frame counter and elapsed time. `min_sample_fps` is the slowest roughly one-second sample, or −1 before any sample. It cannot isolate a single hitch. |
-| Where did radio time go? | `dispatch_ms` includes native hardware routing, cache hits and immediate interference. `drain_ms` covers deferred batches. `relay_ms` covers background sound routing. `speaker_ms` covers the periodic public speaker pass. Sum the four columns for measured time across `work_frames`. Speaker delivery counts can overlap the other totals. `peak_work_ms` is their largest summed time in one frame in the interval. Millisecond rounding can hide short calls. |
+| Where did radio time go? | `dispatch_ms` includes native hardware routing, cache hits and immediate interference. `drain_ms` covers deferred batches. `relay_ms` covers background sound routing. `speaker_ms` covers the periodic public speaker pass. `station_ms` covers outer vehicle station maintenance. Sum the five columns for measured time across `work_frames`. Speaker delivery counts can overlap the other totals. `peak_work_ms` is their largest summed time in one frame in the interval. Millisecond rounding can hide short calls. |
 | Which hitches were radio? | `worst_frame_ms` is the longest server frame and `worst_frame_radio_ms` the radio work inside it. `slow_frames` lasted 50 ms or more. `slow_radio_frames` are those where radio took at least a quarter. |
-| Which operation peaked? | For the **same** frame as `peak_work_ms`, read `peak_dispatch_ms`, `peak_drain_ms`, `peak_relay_ms` and `peak_speaker_ms`. Their sum must match. On a listener, `peak_frame_ms` is the whole-frame interval for `peak_mod_ms`. Check `peak_callback_ms`, `peak_receiver_ms`, `peak_mix_ms` and `peak_readout_ms`. The remainder includes controls and body markers. The first maximum wins ties. This frame can differ from the slowest whole frame. |
+| Which operation peaked? | For the **same** frame as `peak_work_ms`, read `peak_dispatch_ms`, `peak_drain_ms`, `peak_relay_ms`, `peak_speaker_ms` and `peak_station_ms`. Their sum must match. On a listener, `peak_frame_ms` is the whole-frame interval for `peak_mod_ms`. Check `peak_callback_ms`, `peak_receiver_ms`, `peak_mix_ms` and `peak_readout_ms`. The remainder includes controls and body markers. The first maximum wins ties. This frame can differ from the slowest whole frame. |
 | Is the server slower while people talk? | Compare `talk_ms / talk_frames` with `quiet_ms / quiet_frames`. A frame counts as talk within a second of a hardware report. A frame-rate cap hides small differences. |
 | What did players see? | The client file has the same frame, hitch and call or quiet split for each player. `mod_ms` includes mixer updates and incoming events. `receiver_ms`, `mix_ms` and `readout_ms` break down the update loop. `callback_ms` counts incoming radio packet, equipment and interference processing outside that loop. Do not add the parts to `mod_ms` again. `terrain_paths` counts path scans. `width`, `height` and `detail` give screen size and the effective terrain setting. A player's first row includes loading hitches. |
 | How much did the server forward? | `senders` counts distinct reporting controllers. `reports` counts accepted hardware reports. `hardware_forwards`, `rival_updates`, `rival_clears` and `relay_forwards` count attempted recipient deliveries. `relay_batches` counts sound batches. `hardware_limited` counts recipient rate limits and `relay_limited` counts batches refused before dispatch. |
@@ -430,7 +450,7 @@ Import-Csv .\RadioClientsV4.csv | Group-Object session_utc, player | ForEach-Obj
 | How was the connection? | The host samples each reporting peer’s engine round-trip time in microseconds (`rtt_us`) and loss ratio in parts per million (`loss_ppm`). A negative value means there is no measured connection, including the local host. These are point samples. They do not measure bytes, codec delay or audio CPU. |
 | What did speakers add? | The last nine server fields count ticks, peak listeners, starts, scheduling milliseconds, hardware deliveries, relays, rival messages, seeds and candidate checks. The message counters are subsets of the main totals. Avoid double counting. |
 
-**Duplex counters.** In `RadioClientsV4.csv`, `full_duplex` is the policy at report time. `keyed_frames` counts local TX, `blocked_callbacks` records rejected receptions and `concurrent_callbacks` records admitted same-set receptions during local or shared PTT. `contested_frames`, `anonymous_frames` and `held_frames` count frames with competitors, an unidentified interferer and a retained transmitter EQ. `shared_unmarked_frames` flags cases without a separate speaker marker. `peak_interferers` is a maximum. Frame counts can overlap. A callback is neither a distinct person nor proof of audible output.
+**Duplex counters.** In `RadioClientsV4.csv`, `full_duplex` is the policy at report time. `keyed_frames` counts local TX, `blocked_callbacks` records rejected receptions and `concurrent_callbacks` records admitted same-set receptions during local or shared PTT. `contested_frames`, `anonymous_frames` and `held_frames` count frames with competitors, an unidentified interferer and a retained transmitter EQ. `shared_unmarked_frames` flags conflicting player levels or concurrent blocked and open voices on the shared return. The listener's `voice.shared-level` warning identifies gain conflicts. `peak_interferers` is a maximum. Frame counts can overlap. A callback is neither a distinct person nor proof of audible output.
 
 Timers cover the named routing operations. They exclude client DSP, native voice encoding, packet bytes and unrelated server work. Compare with engine network and frame measurements before attributing a slowdown to radio. See [recorder verification](RADIO-EXPERIMENTS.md#server-benchmark-verification).
 
