@@ -1,5 +1,50 @@
 # Voice Volume Slider performance review
 
+## 1 January 2027 performance review
+
+Late interference can make a competing transmission sound clearer than intended. A receiver repeatedly checking reflections can project from old terrain as the listener moves. Changes through `2e51b68` improve both paths and remove repeated work on ordinary radio packets. They keep the same propagation model, reflection checks, controls, audio processing and radio messages. No new settings are needed. See the [test methods and failure cases](RADIO-EXPERIMENTS.md#1-january-2027-performance-review).
+
+| Area | Measured result | What remains |
+| --- | --- | --- |
+| Dedicated server | At 30 Hz, 3,041 expiries in 23,040 offers fell to zero. All 126,720 offers in six runs through 512 were on time, including the extra-work trials. | Under repeated pressure at 30 Hz, the queue used 28.1 ms/s instead of 22.8 ms/s. Budget for more actual answers. |
+| Burst traffic | After `4a69d7b`, 77,824 of 77,824 offers through 768 were on time at 30, 45 and 60 Hz combined. At 20 Hz all 57,344 through 640 and 49,152 shared-antenna offers at 768 were on time. | At 20 Hz, 23 of 49,152 distinct paths at 768 expired in one burst. Of 28,672 offers at 896, the queue refused 3,401. |
+| Continuous receiver verification | All 54 replay schedules with missing repeat service recovered. The same 62,190 checks ran on each side. | In the ten-minute run, all paths got repeat turns. The worst survey was 586 ms overdue but still within the 1.25 s prediction horizon. This matters for fast movement. |
+| Path cost | A fresh evaluation took 3.9% less time in the paired ridge trials. The clear-profile reflection solve took 21.7% less. | These operations overlap. Neither figure is an FPS improvement. Most mixed-map links skipped the costly clear-profile branch on both builds. |
+| [Reflection plane fit](RADIO-EXPERIMENTS.md#reflection-plane-weights) | Compared with `99ef01d`, 301,600 isolated clear solves took 15.6% less time. Full elevated and water paths took 4.2% and 4.5% less. The ground control was flat. | At 20 Hz and 768 distinct elevated paths, 31 of 32 bursts finished on time, up from 20. [One burst still expired 103 requests](RADIO-EXPERIMENTS.md#full-capacity-follow-up-with-the-revised-fit). |
+| [Three overlapping arrivals](RADIO-EXPERIMENTS.md#three-arrivals-on-a-running-server) | No accepted job expired in 102,400 offers. No refusals through 1,024 offers spread over three waves. | At 1,280 offers, 1,652 of 20,480 were refused at capacity. Staggered offers have time to drain. |
+| Handheld controls | FR-50 hit testing saved about 11 µs per active frame with a key in focus or during a sweep. Stowed panels already stopped updating. | At most 24 KiB of extra coordinate data per fully tested panel, plus array overhead. |
+| Moving reception | With default effects, the 48-signal control loop fell from 426 to 379 ms across eight trials. All 175,824 policy and change comparisons matched. | Controls alone cannot check audible syllables, gain transitions or directional cues. |
+| Single-route packets | A paired Workbench run took 6,919 ms for 1,180,800 mixer calls, down from 8,256 ms. The full handler took 8,699 ms for 442,160 calls, down from 9,354 ms. | These are script costs. A retune, alternate route or unresolved source still needs discovery. |
+| Network | Two local clients received all expected messages in two silent trials. A batch of 48 hardware reports each way per second added about 2.1 kB/s of incoming UDP payload per client. | Recipients multiply server send volume. There is no codec measurement here. The longer two-owner attempt failed its spare-dial setup check. [Reports can expire](RADIO-EXPERIMENTS.md#replication-scaling-and-fairness) under synchronized demand. |
+
+**Release checks.** Keep the 500 ms rejection rule, fresh owner and tuning checks, ordinary 2 ms interval and 6 ms upper start limit under pressure. A job already running can finish after the limit. Report service and frame cost together so that skipping work cannot look like a speedup. Test busy servers with real recipients before declaring the multiplayer target met. For audibility, compare the same spoken material in direct, radio, relay and crew modes, especially at a marginal signal, on a close overlap, during a retune and on seat or spectator transitions.
+
+**Next actions.** Measure the distribution of distinct antenna paths, valid owner requests, cancellations and lateness on the same server frame. At saturation, look for more exact work sharing across a crew and avoid repeated calculation for identical paths. Any such change must preserve each recipient's filter, ownership, state and decision to deliver or clear. Do not reduce reflection detail or extend the lifetime of a stale report to make the count pass.
+
+### Handheld controls and curved keys
+
+We opened the PRC-152 and FR-50 on a real character in local Workbench Play. The Statistics / Frame rate script profiler was active for navigation and sweeps. The profiler itself lowered the rate substantially. All paired timings below used the same viewport and pose, alternating execution order with profiling off.
+
+The PRC-152 test tried computing screen position and depth together and reusing local profile values. The combined change took 224 versus 235 ms at centre, 277 versus 289 ms on focus and 101 versus 104 ms across a sweep. The individual changes were inconsistent. Leave the projection, depth comparisons, moving meshes and wrist handling alone.
+
+The FR-50's six curved keys contain 690 triangles with the walls in place. A ray used to read three indices, load all three contact points and rebuild two triangle edges for every triangle that survived the key's bounding test. The input now builds the triangle data on the first close ray per key, in the original order. Adding a sidewall invalidates it. This adds at most 2,070 vectors of stored data, about 24 KiB of coordinates plus array overhead for a fully tested panel. It does not store camera positions, highlights, entities, materials or animation results. Drawing a single cap or both halves of the rocker also avoids a temporary script array.
+
+Across 135,000 centred rays the previous calculation took 4,095 ms. Keeping local references to the arrays took 3,427 ms. Keeping just two edges took 2,835 ms. Storing the vertex and both edges took 2,486 ms and won all 15 rounds. A repeat against the implementation took 4,142 ms before and 2,509 ms after. These are narrow geometry tests.
+
+The full panel loop alternated the original contact test with the production one on the same live device. This includes fresh projection, animation, selection, control processing and drawing. A second comparison ran the production code twice to check variability.
+
+| Activity | Frames per version | Original → current, ms | Faster trials of 16 | Current twice, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Centre, no key selected | 19,200 | 293 → 293 | 5 | 291 → 287 |
+| Channel key in focus | 19,200 | 817 → 606 | 16 | 607 → 605 |
+| Moving between keys | 3,200 | 213 → 177 | 16 | 171 → 180 |
+
+This saves about 11 µs per frame in either active case. No saving is expected while the panel is closed. The tests preserve the complete key shapes, casing occlusion, axis transforms and camera clipping. They compare 20,616 rays for exact hit depth including 5,395 misses. Each key is tested before adding walls, after adding walls and after a repeated request to add walls. Another 25,123 near-plane projections check the visibility branch. Comparing the drawing loops covers 8,648 one- or two-key layouts, including vertex and triangle limits, and rejects seven deliberate faults.
+
+In Play, the volume moved from 10 to 11 and back, the channel editor moved from 1 to 2 and back without a retune, and a separate commit moved from 462.563 to 462.588 MHz and back. The monitor button released, the seven highlights cleared, and the radio closed and stowed. Front and two oblique views agree with the original contact test on overlaps and visible targets. The extra control-state probes and timing code live in a separate test addon.
+
+The native Script view showed the same 32 control-ray requests, 28 control depths and 24 curved-key depths in both navigation captures. In those frames the curved-key row read 110.8 and 65.3 µs and the full hit selection read 170.8 and 121.5 µs. The old temporary key array disappeared from the allocation list. Mesh resources and the highlight entity are still created on a highlight change. The memory view lists class counts, sizes and padding, which do not establish retention. Use the paired totals above for cost. The profiler includes test code and time inside nested calls.
+
 ## 31 December 2026 panel review
 
 The follow-up on `dev` compared `683a2a2` with the panel changes in `56438d1` and the socket change in `86ea445`. [Panel experiments](RADIO-EXPERIMENTS.md#31-december-panel-and-switch-costs) describe the test scenes, tradeoffs and regression checks. No player or server settings changed.

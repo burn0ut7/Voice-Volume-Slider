@@ -2,6 +2,567 @@
 
 Dated measurements and comparisons for the radio simulation. Settings and results here can describe superseded behavior. See [Radio propagation](RADIO-PROPAGATION.md) for current behavior and [Radio architecture](RADIO-ARCHITECTURE.md) for status.
 
+### 1 January 2027 performance review
+
+Runs on Reforger 1.9.0.42 used the Dev addon and a separate private test addon. The reference is `a993fff`. The first full radio suite used `9f8b1f6`. Later sections cover pressure confirmation in `4a69d7b`, radio key reuse in `6d0a161`, hardware lookup in `56911f1`, the single-route mixer in `32e3b54`, FR-50 contacts in `99ef01d` and the reflection plane fit in `2e51b68`. The script snapshots match the respective commits after line ending normalization. The local manpack and phone work in progress was outside those builds. Earlier trials below identify intermediate implementations and intentionally overloaded controls. No change to a setting, receiver threshold, sampling resolution, packet format or effect was needed.
+
+Use the [review](PERFORMANCE-REVIEW.md#1-january-2027-performance-review) for the main results and the [rollout checks](RADIO-ROLLOUT.md) for the remaining field tests. A timely solve, a delivered RPC and an audible result are different observations. The private tests verify them separately where evidence is available.
+
+#### Anonymous interference deadlines
+
+A queue miss affects undecodable co-channel or nearby adjacent-channel power. The recipient can hear less interference than intended. A dropped power can change which signal wins a close contest. Ordinary voice, local intercom, hardware reports and same-key decoding do not wait for this queue. The server still returns just a tagged strength or clear.
+
+The [server queue](../scripts/game/Radio/GRAY_RivalQueue.c) arms one drain when the first task waits and stops when empty. The ordinary allowance remains 24 fresh attempts or 2 elapsed milliseconds. Only successful reuse of an identical completed path earns another ordinary attempt, up to 48 total. A pending slot has its own deadline for scheduling. Replacing a report retains the original place and deadline. Removing a weak reference cannot erase the schedule for the work behind it. Once the original deadline passes, a live replacement uses its own remaining time. Its sender, body, tuning, key and age are still checked when executed.
+
+While busy, each new frame uses the actual world-time step and time left at the head. Reserve four frames for jitter, then divide the remaining count by the remaining frames and round up, capped at 48. The queue can start up to this target under a 6 ms elapsed limit. Wider service requires **two consecutive** estimates that 48 starts per frame cannot clear the backlog with one frame to spare. In that case only the calculated demand can run, capped at 96 with the same time limit. Both limits govern **starting** work. The interval includes gaps between submissions, and an in-progress job can finish later.
+
+In a frame without a positive pacing target, a queue blocked by expired work can retire up to 384 total slots within the original 2 ms limit. Beyond the ordinary allowance the actual report must be gone or at least 500 ms old. Stop at the first live report. A replacement can be younger than its slot. Expired slots still receive the ordinary rejection and accounting checks. No failed job earns reuse credit, and no stale power is sent. Storage is bounded to 768 waiting references. This adds room for 256 active tasks under extreme load without creating a pool of idle tasks.
+
+The first release test removed the strong report references after submission, including runs with an invalid prefix, alternating cancellations, all released or no release. In 32 bursts the earlier candidate that relied on a live head (`returnsP6`) correctly rejected 7,641 cancellations but lost 1,295 of 8,743 valid answers. The first 32 revised bursts served 8,815 valid answers and rejected 7,569 cancellations with no expiry. The number already solved varies with the clock phase.
+
+A harder recovery test placed a batch aged 490 ms in front of 256 fresh reports, sometimes replacing up to 160 queued entries and releasing others. The first 20 Hz test (`recoverBase`) lost 4,562 of 4,768 still-valid requests. Fast cleanup alone (`recover16`) lost 861, all in waves with replacements. When pacing switched to the replacement's deadline after the original expired, the final trials passed. This is an induced stall. It does not measure how often a real match sees such a stall.
+
+| Dedicated Everon recovery | Fresh served | Replacements included | Released | First service at worst, ms | Oldest fresh, ms | Peak cleanup interval, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 Hz, `recover17` | 9,536 / 9,536 | 1,344 | 4,310 | 151 | 404 | 1 |
+| 30 Hz, `recover17h30` | 7,152 / 7,152 | 1,008 | 3,233 | 101 | 370 | 1 |
+| 60 Hz, `recover17h60` | 7,152 / 7,152 | 1,008 | 3,240 | 51 | 351 | 1 |
+
+A second check ran 768 modeled pairs of bursts with arrival order, spacing, releases, stalls, cost and frame rate varied. Compared with the 512-slot paced prototype, service improved by 70,931 answers in the first set and 10,344 in the next set. Neither set lost service in any matched case. Cases with up to 384 expired attempts per frame served the same number as 512. A maximum of 192 still left one regression. The final model still refused 1,195 second-burst submissions in the overload cases. These tests cover scheduling, not real link costs or owner delivery.
+
+#### Sustained load and frame time
+
+The private Everon fixture alternates groups of 64, 320, 512, 512, 128, 512, 320 and 512 offers at 650 ms spacing. It rotates 16 transmit locations against 32 reception positions. The two 320 groups and two of the 512 groups use distinct sites. The third 512 group puts four adjacent operators on one antenna. The fourth interleaves them. Each delivered power must match the frozen terrain and reflection result with that listener's own filter loss. Extra work means another complete path evaluation for each fresh solve. These are stand-in endpoints in a dedicated game world, without owners or codec traffic.
+
+The 30 Hz starting point lost 29 answers in the 320 groups and 3,012 in the distinct 512 groups. The two shared layouts passed at that load. The 20 Hz comparison starts with the initial paced prototype capped at 48 total attempts. The final rows use `9f8b1f6` with 768 waiting slots. The 20 Hz run needed up to 85 starts under sustained pressure. The other five final runs used at most 48.
+
+| Schedule and test | Hz | Expired / offered | Oldest attempt, ms | Queue interval, ms/s | Active frames over 2 ms | Peak, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First pacing rule, `lowBase20` | 20 | 1,487 / 23,040 | 600 | 25.7 | 232 / 608 | 5 |
+| Final, `fresh17h20` | 20 | 0 / 23,040 | 452 | 26.5 | 220 / 498 | 5 |
+| Previous, `prior30` | 30 | 3,041 / 23,040 | 767 | 22.8 | 0 / 876 | 2 |
+| Final, `fresh17h30` | 30 | 0 / 23,040 | 370 | 28.1 | 160 / 632 | 4 |
+| Final, `fresh17h45` | 45 | 0 / 23,040 | 402 | 30.4 | 11 / 830 | 3 |
+| Previous, `prior60` | 60 | 0 / 23,040 | 418 | 33.0 | 0 / 920 | 2 |
+| Final, `fresh17h60` | 60 | 0 / 23,040 | 402 | 30.8 | 0 / 892 | 2 |
+| Previous with extra work, `priorExtra30` | 30 | 6,439 / 17,280 | 1,000 | 33.9 | 0 / 924 | 2 |
+| Final with extra work, `fresh17x30` | 30 | 0 / 17,280 | 405 | 51.7 | 257 / 516 | 6 |
+| Final with extra work, `fresh17x45` | 45 | 0 / 17,280 | 404 | 55.9 | 257 / 743 | 5 |
+
+An expired job records its age and does no terrain work. That makes a timing comparison misleading unless it includes completed service. In the 30 Hz fixture the paced server spent 1,191 ms across 42.334 s versus 1,004 ms across 44.102 s before. It completed 3,041 additional paths. That is approximately 0.94 ms per simulation frame under repeated pressure, above the 0.25 ms average and 2 ms peak warning thresholds. Keep comparing actual service and frame cost together.
+
+#### Dedicated memory and stability
+
+Two consecutive 30 Hz Everon processes used the same map, test addon, precomputed positions, logging and 1,800 one-second rounds. The first performed the mixed 64–512 work described above. The second left those positions idle. These were separate server processes without clients. The script probes use the engine's physical memory allocation count and kB reading. The external statistics use 20-second windows. These counters cannot isolate a particular script or count all temporary allocations.
+
+| Run | Seconds | On time | Windows | Longest frame after first window, ms | Change, kB | Change, allocations | kB/min | Allocations/min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| netLong | 1,828.832 | 648,000 | 91 | 36.2 | +66 | +331 | 2.535 | 10.906 |
+| idleLong | 1,808.697 | 0 | 90 | 34.4 | +63 | +323 | 2.512 | 10.871 |
+
+The loaded queue did 487,864 fresh path reads in 17,763 busy frames. It used 33.840 seconds of cumulative queue intervals, or 18.5 ms/s. Of the active frames, 4,630 took over 2 ms, seven took over 4 ms, one reached 6 ms and none went over. The oldest service was 371.406 ms. The fixture counted every offer once, on time and at its expected power. It replaced actual network routing. The idle queue had no busy frame or terrain read.
+
+The first loaded and idle statistics windows peaked at 63 and 64.4 ms, respectively. The minimum reported window rates were 30 and 30 FPS. The table compares the first and last memory samples after excluding 30 seconds of warm-up. The rates are fitted across all remaining samples. Against idle the added change was +3 kB and +8 allocations. This pair can flag runaway growth. It cannot exclude a slower leak, client-side retention or allocator churn. Keep monitoring after a situation with real join, leave, retune and role changes.
+
+#### Simultaneous transmissions and reception
+
+The next native series changes the instantaneous load. Up to 28 simulated transmitters are keyed together into 32 receiver paths each, including a separate case for crews listening at the same physical antenna. Offers run through the production queue and power solver over Everon. Expected power is frozen before testing. The fixture substitutes ownership, the final RPC and physical speech. The 896-offer burst is always included as overload and reported separately.
+
+Widening just the storage limit from 512 to 768 removed 4,443 refusals out of 19,456 offers up to 768 in the first 30 Hz pair (`baseWaves30` and `waves30`). With 64 starts the 20 Hz fixture still expired 4,124 accepted entries including overload. A 96-start candidate cleared the first repeat up to 768 but expired 11 on the next run. The margin at 20 Hz is small. It can pass a short run and still fail the next one.
+
+| Test | Hz | On time through 768 | Oldest attempt, ms | Busiest interval, ms | 896 refused / expired |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `batch17h20` | 20 | 38,831 / 38,912 | 506 | 6 | 874 / 215 |
+| `batch17h30` | 30 | 38,912 / 38,912 | 468 | 5 | 849 / 0 |
+| `batch17h45` | 45 | 19,456 / 19,456 | 403 | 5 | 431 / 0 |
+| `batch17h60` | 60 | 19,456 / 19,456 | 435 | 3 | 438 / 0 |
+
+The 20 Hz losses through 768 all occurred in the distinct 768-path case. All 14,336 offers through 640 and all 12,288 grouped or interleaved offers at 768 were served at that rate. At 30, 45 and 60 Hz the combined result was 77,824 of 77,824 through 768. The fixture rejects duplicate delivery, stale pending references, power differences and extra starts above the independently calculated limit. The first two tests run twice as many bursts as the last two. The refused counts in the final column are totals across all overload bursts.
+
+In 48 ordinary release bursts (`returns17`) the final server delivered 13,158 answers and rejected 11,418 cancellations. No valid request expired. Maximum valid age was 370.637 ms. The separate script replay covered 720 release layouts, 1,024 frame-rate transitions at the release target and 144 steady schedules with 400,896 offers. All passed. The 18 mixed schedules included 8,353 cancellations and 12,096 replacements without losses. The 52 injected faults included 32 server queue violations, six receiver changes and 14 alterations to the delivery evidence. All were detected.
+
+The replay also checks 320 and 512 links with world clocks up to 24 simulated hours. At 30 Hz, every modeled price through 110 µs per path passed the 100 ms stall. At 125 µs, 264 of 20,480 expired with 512 paths. The stricter fixed sweep still fails on 640 links at 30 Hz and 140 µs each, with 53 of 640 late. Even ideal packing into an initial 2 ms and fourteen further 6 ms intervals gives about 86 ms for 89.6 ms of work. Keep the time bound and the failed test visible.
+
+#### Pressure confirmation at the 20 Hz boundary
+
+Follow-up `4a69d7b` keeps the same 768 slots, 500 ms age check, 24 ordinary starts, 48 paced starts, maximum 96 starts, 2 and 6 ms limits and rejection rules. Once a burst queues 744 tasks on the active frame, there is one ordinary batch of space left. If even 72 attempts per frame at that frame's duration would exceed a full report lifetime, count that as the first pressure sample. This requires a frame longer than about 48.39 ms. The next world frame must independently confirm the need for more than 48 starts. An ordinary burst, a single slow frame followed by recovery or a fresh queue without that demand gets no new allowance.
+
+| Everon trial | Hz | On time through 768 | Oldest, ms | Peak interval, ms | 896 refused / expired |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `paired17A20` | 20 | 38,912 / 38,912 | 456 | 6 | 842 / 4 |
+| `paired17B20` | 20 | 38,833 / 38,912 | 506 | 6 | 854 / 145 |
+| `trial18A20` | 20 | 38,889 / 38,912 | 506 | 6 | 836 / 0 |
+| `trial18B20` | 20 | 38,912 / 38,912 | 457 | 6 | 865 / 0 |
+| `trial18C20` | 20 | 38,912 / 38,912 | 456 | 6 | 843 / 0 |
+| `trial18D20` | 20 | 38,912 / 38,912 | 456 | 6 | 857 / 0 |
+| `trial18E30` | 30 | 38,912 / 38,912 | 470 | 6 | 854 / 0 |
+| `trial18F45` | 45 | 19,456 / 19,456 | 404 | 4 | 438 / 0 |
+| `trial18G60` | 60 | 19,456 / 19,456 | 435 | 3 | 447 / 0 |
+
+The first two rows repeat the prior code. The other seven use the new test. Every target miss involved 768 distinct paths. All four new 20 Hz runs together served 155,625 of 155,648 target requests. The 23 misses in the first run remain a failure of this stress target. At 30, 45 and 60 Hz the new code served all 77,824. The 896 bursts deliberately exceed the storage limit. A refusal and a measured expiry are different failures.
+
+The four 20 Hz runs included 57,344 offers through 640, 49,152 at 768 with shared antennas and 49,152 at 768 with distinct antennas. All 23 misses were in round 29 of `trial18A20`. The live work occupied nine intervals longer than 4 ms. The queue recorded 53 ms total and reached 96 starts on one frame. A larger slot count would not have helped that round. Longer intervals would take time from other scripts on a slow server. Extending the 500 ms lifetime would let old interference survive a change on the dial. Keep both limits and measure the number of distinct paths per frame alongside expiries.
+
+Comparing `paired17A20` and `paired17B20` against `trial18C20` and `trial18D20`, the distinct 768 case alone served 24,497 then 24,576 of 24,576 offers. It took 1,545 then 1,605 ms of summed queue intervals. Intervals over 4 ms rose from 238 to 258. Both peaked at 6 ms. Total engine time includes other work. This is a service improvement under pressure and can cost more frame time.
+
+The saved-method forecast replay used 852 paired traces with 616,384 offers. Late service fell from 13,075 to 10,967, with 87 improvements and no case getting worse. Intervals above 4 ms rose from 2,948 to 3,063. In 768 paired sequences of two bursts, first-burst service rose from 435,989 to 437,671 of 516,096 offers. The second burst rose from 253,781 to 253,825 of 254,976. No individual pair lost service on either burst. Of the new first bursts, 54,318 requests still expired, 23,952 were cancelled and 155 replaced in the deliberately saturated, stalled and delayed sequences. The second bursts had zero expiries and 1,151 refusals. These are simulated schedules with prescribed costs and timings. Eight extra fault injections exercise early pressure, the count and time thresholds and the submitting frame.
+
+#### Why a cancelled slot can still matter
+
+An invalid report costs little to check. Removing it earlier can give a pending update a different place in line. A second report can replace a first one while its slot still exists. If the slot has gone, the second report joins the tail. A faster first burst can therefore delay a later change of state.
+
+We replayed the saved queue methods using the same arrival order and simulated costs on each side. Each two-burst trial covered 6,048 schedules and 6,193,152 offers at 20–60 Hz. The replay tracks deliveries by burst and recipient, including replacements, drops and expiration. A loss is a report delivered by the reference but missing under the candidate.
+
+| Candidate | Newly delivered | Lost | Schedules with a loss |
+| --- | ---: | ---: | ---: |
+| Clear extra expired or released slots after paced work | 111,762 | 1,733 | 32 |
+| As above, extra releases only | 111,743 | 1,733 | 32 |
+| Only when both report and path have gone | 153,360 | 703 | 19 |
+| Only replace an abandoned head when the queue is full | 21,361 | 0 | 0 |
+
+The first two scenarios preserve a path after the report disappears. A full radio release clears the sender's paths too. The latter two model that by removing both. Counts are relative to the matching control for each scenario. All keep the 500 ms expiry and the limits on starting live solves.
+
+The last alternative looked promising until a third wave was added. Another 3,456 schedules had 5,308,416 offers. Allowing up to 24 exchanges gained 59,896 deliveries but lost 1,912, all from the third wave. At most four exchanges gained 12,216 and lost 437. Both increased intervals over 4 ms. This test assumes no extra cost for replacing the abandoned head. Reject both even under that favorable assumption. Keep the current retirement and admission policy.
+
+#### Propagation cost by operation
+
+We replayed each operation twice over 2,048 links in each of two Everon runs (`ship30` and `ship60`). These ranges are milliseconds per batch. Rows overlap. A forced fresh link includes parts of the sampling, analysis and tuning rows. Differences of a tick are within clock resolution.
+
+| Operation | ms | What the result supports |
+| --- | ---: | --- |
+| Terrain and water heights | 19 | Keep the exact heights and water mask. |
+| Map cover | 16–17 | Includes site-dependent work. Keep provisional cover and invalidation on change. |
+| Full sampling | 36–38 | Keep the service resolution and endpoints. |
+| Survey | 20 | Use the same sampled profile. |
+| Obstruction | 12 | Keep both ends and height checks. |
+| Profile analysis | 32–36 | Includes survey and obstruction. |
+| Ridge search | 17–21 | Restrict later scans to eligible indices. Preserve scan direction and equal-height choices. |
+| Tuning with and without a prior split | 7 and 26–27 | Reuse a valid split. Keep fresh geometry for a real path change. |
+| Realism at rest and after motion | 4–6 and 3–4 | A repeated pose is a weak moving-reflection test. Use the separate clear-path and listener trials. |
+| Full fresh evaluation and eligible cache hit | 109–112 and 3–4 | Cache exact, completed matches. The local receiver still applies its own rejection and polarization. |
+
+The mixed-map reflection branch cost 0–1 ms per batch because few paths were eligible. In the dedicated clear-profile test, 36 paired passes and 90,480 solves per side took 1,410 ms before and 1,104 ms after (21.7% less). All 36 pairs improved. The measured plane count remained 3,738 in each reference and candidate trace. A separate shortcut that skipped some fits gave 716 versus 717 ms and was rejected.
+
+In the final paired trials with the revised ridge search, 18,432 fresh evaluations per side fell from 1,535 to 1,475 ms (3.9% less). The new code won 30 of 36 pairs. Two copies of the reference measured 806 and 809 ms in the control. The two final geometry runs each checked 6,144 map links, 7,200 constructed profiles including ties, 36,864 real-path reflection comparisons and 9,120 edge cases with 63,840 motion steps. Each run passed 233,142 assertions. Tests cover frequency, curvature, posture, signed antenna effects, water boundaries, tapers and obstacles. This is agreement with the previous implementation. Physical accuracy still needs independent reference data and listening.
+
+A later test (`trees30`, `trees60`) compared separately accumulating tree and building depths in locals and bypassing interpolation where the cover and ground grids coincide. Both alternatives matched all four depths at both ends on 9,600 constructed profiles per run and matched 1,536 real paths per run. The strongest variant took the isolated loop from 3,066 to 2,995 ms. Full path time changed from 2,949 to 2,939 ms with only 26 of 72 pairs faster. Neither change shipped.
+
+#### Additional propagation trials
+
+Two further Everon trials (`layers30` and `layers60`) checked the terrain grid, map cover, water, obstructions, final power and reflected return for four alternatives. All 49,152 path comparisons matched at limits of 64, 128 and 256 segments. A sample grid aligned with the cover grid for 960 of 2,048 links at 64 segments, 36 at 128 and none at 256. The combined sampler required an exact match on a dedicated server with no rubble. Different positions still need separate samples.
+
+| Full evaluations | Reference, ms | Candidate, ms | Faster trials out of 60 |
+| --- | ---: | ---: | ---: |
+| Combine matching cover and terrain positions | 2,517 | 2,511 | 23 |
+| Reuse the ground term | 2,517 | 2,502 | 23 |
+| Compare signed ridge scores | 2,517 | 2,485 | 31 |
+| All three | 2,517 | 2,488 | 31 |
+
+Each total covers 30,720 evaluations. The best total fell by 1.3% and won only 31 of 60 comparisons. On the server's 64-segment path, all three together won eight of 20. None of these alternatives justified extra conditions in the live solver.
+
+#### Terrain coordinates and obstruction totals
+
+Two follow-ups on `99ef01d` compared different ways of reading each terrain and cover position, bypassing interpolation when the two grids align, and keeping the obstruction totals in local variables. The map and water probes still used the original coordinates. The `line30` and `line60` dedicated runs each passed 144,990 assertions. The 49,152 matched comparisons include ground and water samples, shoreline transitions, cover, power and reflection.
+
+| Full evaluation | 64 segments, ms | 128 segments, ms | 256 segments, ms | Faster trials of 120 |
+| --- | ---: | ---: | ---: | ---: |
+| Reference | 1,092 | 1,637 | 2,181 | — |
+| Terrain coordinates | 1,094 | 1,622 | 2,165 | 44 |
+| Map coordinates | 1,111 | 1,657 | 2,180 | 22 |
+| Aligned grid and local totals | 1,082 | 1,643 | 2,194 | 36 |
+| All three | 1,097 | 1,641 | 2,193 | 29 |
+
+Each column covers 20,480 fresh evaluations per version. The best combined total for any one change was 4,881 ms against 4,910 ms. That change took slightly longer at the server's 64-segment setting. All three together took 4,931 ms. Leave the current sampling code in place.
+
+#### Earlier rejection of terrain clearance work
+
+On a path with a ridge above the direct ray the final loss no longer uses the clearance of unobstructed cells. We compared checking the midpoint first, checking up to three points first, measuring clearance on a second pass only when necessary, and combining the midpoint check with local horizon indices. On the same dedicated map at 30 and 60 Hz the reference took 4,886 ms for 61,440 fresh evaluations. The alternatives took 4,882, 4,876, 4,873 and 4,856 ms respectively. They won 34, 37, 33 and 46 of 120 paired rounds. The `prefix30` and `prefix60` runs passed 144,990 assertions each including 49,152 comparisons across the two runs. The best total difference was 0.6%. Keep the original single pass.
+
+#### Repeating the capacity and geometry runs
+
+With the measured scripts at `99ef01d`, we repeated the synchronized mixed-terrain test. `cert20` and `cert30` each ran 64 rounds. `cert45` and `cert60` each ran 32. This set of 192 rounds produced zero expired or refused reports in 116,736 offers through 768. At 20, 30, 45 and 60 Hz respectively, the oldest reports were 456, 473, 403 and 435 ms, rounded to the nearest millisecond. The 896-offer rounds refused 860, 868, 447 and 425 at capacity. None expired. A successful repeat does not erase the earlier 23 deadline misses at 20 Hz.
+
+The same build passed another 233,142 checks per run in `certGold30` and `certGold60`. The full evaluations took 1,524 ms on the reference and 1,465 ms on this build, faster in 27 of 36 pairs. Clear-profile reflection took 1,423 and 1,117 ms, faster in all 36 pairs. Both versions fitted 3,738 planes per correctness run. The two experiments measure different operations. Do not add the savings.
+
+#### Reflection under synchronized load
+
+The 46 MHz ground test on Everon reaches relatively few unobstructed paths. We repeated it on four layouts with many clear paths. This exercise used real sampled terrain, cover and water, plus artificial station positions, heights and frequencies. A reference evaluation before the timed runs counted which of the 28 × 32 possible links could fit a reflected ray and how many returned a nonzero change in power. A clear path can still fail the plane fit, be partly screened, or have negligible excess distance. The two over-water grids kept every reflection enabled.
+
+| Layout | MHz | Distance range, m | Clear / fitted / nonzero out of 896 | Reference |
+| --- | ---: | ---: | ---: | --- |
+| Both ends elevated over mixed terrain | 46 | 120–7,140 | 896 / 511 / 480 | `skyA` |
+| Elevated transmitter, low receiver | 405.275 | 259–7,141 | 557 / 494 / 363 | `skyB` |
+| Sea, antennas 8 and 7 m above water | 405.275 | 248–454 | 896 / 896 / 896 | `seaC` |
+| Sea, elevated antennas | 129.025 | 620–3,299 | 896 / 896 / 896 | `seaD` |
+
+The following measurements used `99ef01d`. Append the rate to the reference to find the private log. Each run included 19,456 offers through 768 and another 3,584 at 896. For the distinct 768-path case, each row covers eight synchronized bursts. The interval total includes the time spent serving those bursts, so a missing answer can reduce the measured cost.
+
+| Layout | Hz | On time through 768 | 768 distinct, ms total | Intervals over 4 ms at 768 distinct | 896 refused / expired |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| skyA | 20 | 19,408 | 438 | 69 | 430 / 159 |
+| skyB | 20 | 19,456 | 415 | 64 | 431 / 3 |
+| seaC | 20 | 19,456 | 257 | 3 | 421 / 0 |
+| seaD | 20 | 19,456 | 351 | 64 | 432 / 0 |
+| skyA | 30 | 19,456 | 420 | 11 | 455 / 0 |
+| skyB | 30 | 19,456 | 401 | 2 | 435 / 0 |
+| seaC | 30 | 19,456 | 277 | 0 | 416 / 0 |
+| seaD | 30 | 19,456 | 371 | 1 | 437 / 0 |
+
+All 77,824 offers in the 30 Hz target range were on time. At 20 Hz, 48 of the 6,144 requests in the elevated-to-elevated distinct 768 case expired. The other layouts had no target misses. No run produced a wrong power or an invalid start. The quantity of nonzero reflections alone does not predict server cost. Short paths can need fewer points, and long paths over open water avoid some cover and terrain work. Treat this as a stress comparison, not a test of how many simultaneous aircraft or boat crews a real server can support.
+
+#### Reflection plane weights
+
+The previous plane fit selected a weight and multiplied by it for every terrain point. Only the first and last weights can differ from one. Keep their weights explicitly, sum all the same interior samples in order and use the same endpoints for the squared residuals. The plane, roughness, reflected legs, obstruction test and frequency-dependent return still use the full profile. This uses locals and creates no new per-path storage.
+
+The isolated test compared the current method in `99ef01d` against four alternatives. Each total covers 301,600 calls to the reflection solver in `flight30` and `flight60`. The solver was timed separately on already clear paths.
+
+| Alternative | 64 segments, ms | 128 segments, ms | 256 segments, ms | Total, ms | Faster pairs out of 120 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | 988 | 1,232 | 1,548 | 3,768 | — |
+| Separate endpoint weights | 851 | 1,039 | 1,290 | 3,180 | 120 |
+| Reuse the length of the second leg in the obstacle test | 990 | 1,223 | 1,540 | 3,753 | 33 |
+| Split the obstacle loop at the reflection point | 989 | 1,215 | 1,535 | 3,739 | 46 |
+| Separate endpoints and split the loop | 835 | 1,031 | 1,272 | 3,138 | 120 |
+
+The selected endpoint change accounts for 588 of the combined 630 ms improvement. The additional split was inconsistent in isolation. Keep the existing leg test. Each run made 528,998 checks, including exact plane state, motion after a fit, horizontal and vertical orientations, crossed antennas, obstacles, shoreline changes and both sides of the short-path taper.
+
+A second pair (`plane30` and `plane60`) used the selected implementation. The direct comparison covered all segment counts from 2 to 256, including 14,400 integer centres and many fractional centres at or near the endpoints. All 73,440 windows in each run agreed on the origin, normal, bounds and roughness. Separate comparisons from the source covered 12,240 windows and detected 11 intentional changes to the fit.
+
+| Terrain and reflection together | Clear links out of 512 | Nonzero returns | Time on reference, ms | Time after change, ms | Faster pairs out of 48 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ground | 0 | 0 | 1,328 | 1,323 | 16 |
+| Both ends elevated | 512 | 234 | 1,330 | 1,274 | 37 |
+| High over water | 512 | 512 | 1,263 | 1,206 | 43 |
+
+Each row has 24,576 fresh field evaluations per version at 64 segments or fewer. This includes the terrain, hardware, power, fit and reflection work when eligible. Elevated and over-water cases took 4.2% and 4.5% less time respectively. The ground row is a control with no opportunity to save a fit. The 15.6% isolated saving does not apply to blocked links or total frame time.
+
+The last Workbench Play check on `2e51b68` ran a single receiver with 16 moving signals, 48 moving signals, 48 under forced verification and 48 over terrain, with the profiler off. Every path received at least ten measurements. The four runs totaled 2,158 measurements and 193 reflection checks. The oldest ready sample was 759 ms old. No control failure, fallback or ready sample past 1,250 ms was recorded. These inputs used a powered dial and synthetic transmitters.
+
+#### Full-capacity follow-up with the revised fit
+
+The initial 20 Hz repeat used twice as many rounds for the elevated-to-elevated test (`fittedA20`) and the original 32 rounds for each other layout (`fittedB20`, `fittedC20` and `fittedD20`). A further 32 rounds repeated the elevated case at 30 Hz (`fittedA30`). Those five runs served all 116,736 target offers. In the 896-offer rounds another 2,553 could not enter the queue. All admitted requests in those rounds finished on time.
+
+We then alternated builds at 20 Hz on the elevated-to-elevated grid. Each run lasted 64 rounds with 16 distinct 768-path bursts. The following timing columns apply only to those 16 bursts. Refusals at 896 are separate.
+
+| Run | Complete distinct bursts | On time out of 12,288 | Expired | Sum of intervals, ms | Intervals over 4 ms | 896 refused / expired |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `abSkyOld1` | 9 | 12,172 | 116 | 868 | 137 | 891 / 152 |
+| `abSkyNew1` | 16 | 12,288 | 0 | 742 | 128 | 832 / 0 |
+| `abSkyNew2` | 15 | 12,185 | 103 | 829 | 132 | 858 / 132 |
+| `abSkyOld2` | 11 | 12,248 | 40 | 876 | 139 | 888 / 121 |
+
+No smaller case or shared layout missed a target. Across the two runs with each method, the number of complete full-capacity bursts increased from 20 to 31 out of 32. The 156 expired requests in 12 bursts fell to 103 in a single burst. That burst ran the first 12 requests immediately and delivered 665 in total. The next 896-offer overload also missed 101 deadlines after admission. The server recorded 20 frames per second in the surrounding statistics intervals. A mean frame rate can hide a burst that receives too little work within the 6 ms allowance. Timing varies between runs. The original and candidate still have limited headroom when hundreds of distinct clear paths need service at once.
+
+Retain the same 500 ms age check, queue order, time and count caps, owner checks and reflection detail. A server that encounters this condition can understate interference. Check simultaneous distinct paths, frame interval, admission, expired slots and solve costs together. Do not infer a voice packet drop from a missed interference report.
+
+#### Three arrivals on a running server
+
+On `99ef01d`, four private dedicated runs on Everon used the production queue, real terrain and the full configured reflection calculation. The server requested a second wave after 100 ms and the third 120 ms later. Their actual starts were 101–114 and 233–256 ms after the first wave, rounded to the nearest millisecond. Each case ran four times per server rate, at 20, 30, 45 and 60 Hz. A wave of 128 requests represents four transmissions to 32 destinations. A request is one antenna path to check, not a player or a voice packet.
+
+| Requests per wave | Offered | On time | Replaced | Released | Refused | Oldest delivery, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 128, 128, 128 | 6,144 | 6,144 | 0 | 0 | 0 | 300 |
+| 256, 128, 128 | 8,192 | 8,192 | 0 | 0 | 0 | 332 |
+| 256, 256, 128 | 10,240 | 10,240 | 0 | 0 | 0 | 365 |
+| 384, 128, 256 | 12,288 | 12,288 | 0 | 0 | 0 | 400 |
+| 384, 256, 128 with changes | 12,288 | 8,287 | 2,048 | 1,953 | 0 | 351 |
+| 512, 256, 256 with changes and shared mounts | 16,384 | 11,370 | 3,256 | 1,758 | 0 | 351 |
+| 512, 256, 256 | 16,384 | 16,384 | 0 | 0 | 0 | 448 |
+| 512, 512, 256 | 20,480 | 18,828 | 0 | 0 | 1,652 | 453 |
+
+No accepted report expired. All 1,652 refusals occurred with 768 slots occupied. Each version of the test offered 25,600 jobs. The refusal counts were 488, 355, 381 and 428 in order of increasing server rate. At higher rates more work can finish before a release or replacement. Do not compare those runs solely by the number of completed calculations.
+
+In the two cases with changes, four transmitters let go before the second wave, four others changed position while keyed and the first four keyed again in the third wave. The shared case used eight physical antenna positions for the 32 receivers. The listener filter varied individually. The server delivered 91,733 results from 84,465 fresh path reads and 7,268 shared results across all cases. The longest observed work interval was 6 ms.
+
+The test replaced client ownership and the outbound RPC with an independent record of offers and receipts. It checked slot order, weak releases, merges, individual power against the reference solver, start limits and an empty queue after each round. This exercises the server bottleneck under overlapping traffic. It does not test packet delivery or prove that 1,024 paths can all start at the same instant. See `over20`, `over30`, `over45` and `over60` in the private checks.
+
+#### Receiver service and reflection checks
+
+Under continuous reflection verification a single operation crossing a millisecond tick could exhaust the whole turn. The reflection calculations continued while other paths missed their ordinary terrain refreshes. The listener can then project from old ground or obstruction data. That can move a squelch edge or change the winner of an overlap.
+
+[Receiver scheduling](../scripts/game/Radio/GRAY_RadioField.c) keeps the pending verification first and preserves the original number of turns. If consecutive verifications use the ordinary clock interval, the ordinary cursor can use one more clock tick for due work only. It advances one due link even if the check already used both ticks. No early movement refresh can borrow that allowance. Cold starts and the existing single-turn rule are unchanged. This is a bound on starting work. A running measurement can finish later.
+
+The saved-method replay ran 486 matched schedules. All 54 schedules that left some active links without repeat service were repaired. The other 432 were unchanged. There were 62,190 verification turns on each side, with no schedule performing fewer. The 16-link witness improved from 14 links missing repeat service to zero. Both versions executed 235 checks. Another 40 cases cover the extra tick and due-only restriction.
+
+The Workbench test used a powered PRC-68 on MpTest. For five seconds, a stress fixture repeatedly requested an eligible check and deliberately spent the first clock tick whenever it ran. This tests what happens under time pressure. It does not estimate the frequency of that pressure in a game. The table compares `rfc2Trials` with `deltaRxB`. Round counts can differ with frame pacing.
+
+| Moving paths | Ordinary refreshes before → after | Fewest measurements on one path | Worst delay past due, ms | Reflection checks before → after |
+| --- | ---: | ---: | ---: | ---: |
+| 16 | 0 → 185 | 2 → 14 | 2,777 → 337 | 191 → 193 |
+| 48 | 0 → 445 | 2 → 10 | 3,481 → 485 | 192 → 191 |
+
+Every timed verification in those four recordings completed. No receiver fell back or reported a failure. The exact comparison of equal-length schedules is the replay above. Delay remains a concern at high overlap. A receiver that gets regular turns can still be hundreds of milliseconds past its preferred measurement time. Motion, phase and reception continue between surveys. That does not prove the listener heard the right words.
+
+#### Receiver calculations
+
+The Workbench Statistics script profiler was sampled in average, frame and memory views for a 48-signal moving reception. The overlay itself materially reduced the frame rate. Use it to find repeated calls and allocations. Timings below were measured separately with the overlay off.
+
+One receiver control now resolves its reflection and flutter choices once. Each eligible moving link computes its change from confirmed to projected power once for both the capture contest and the decision to verify a ray. Recompute next control, even when the position has not changed. The public single-link methods remain available for silent returns and diagnostic callers. The full-flutter path no longer computes an unused squelch margin. Reduced flutter still uses the original gate, including the dry signal for comparison.
+
+The paired Workbench loop (`deltaSpeed`) alternated the original and revised method order eight times per combination. The totals include movement, effect updates, reports and comparison of the two carrier snapshots. They exclude setup, verification assertions, capture playback, rendering and codec work. Values are total milliseconds across eight trials. Compare within a cell.
+
+| Overlapping signals | Default | Forced reflection with reduced flutter | Both disabled |
+| ---: | ---: | ---: | ---: |
+| 1 | 194 → 183 | 191 → 191 | 47 → 48 |
+| 2 | 431 → 396 | 434 → 410 | 86 → 88 |
+| 16 | 448 → 406 | 461 → 440 | 94 → 94 |
+| 48 | 426 → 379 | 429 → 409 | 91 → 89 |
+
+Default 48-signal time fell 11.0%. All eight default trials improved at 2, 16 and 48 signals. There is no reliable win with reflection and flutter disabled. No host or user settings changed.
+
+`deltaMatrix` compared 160,800 link states across 12 existing switch combinations, including 55,744 projected states. The sequence matched 435 verification requests and 254 selections. `deltaSwitch` then changed policy within a live receiver. It overwrote the previous delta with an invalid value before each step. The 15,024 comparisons included 7,389 eligible changes, 1,040 resets, 488 retunes, 977 expiries and 23 missing-body controls, with no stale reads or mismatches. The comparisons cover analog and digital policy, echo, changing noise and weather, polarization, releases and relays. Twelve injected errors in the evidence all failed the replay.
+
+A separate prototype retained the opening threshold and digital choice on each report. An average-view sample fell from 97 to 53 opening lookups and from 93 to 49 mode checks. In the isolated comparison (`offsetOnly`) the default 48-signal total moved from 760 to 758 ms and improved in 8 of 16 pairs. We discarded the extra state.
+
+#### Two-owner bandwidth
+
+We counted UDP payload bytes by direction on each private client's local connection. The meter retained counts and sizes only. The following figures are extra server-to-client bytes per second above that client's mean of three idle windows. Each stage delivered ten one-second batches over about 10–11 seconds. Baseline downlink was 6.42 kB/s on this specific scene. Idle windows varied by up to 54 B/s from their mean. Use these figures for the measured packet mix and cadence only.
+
+| Silent test | 30 Hz, B/s | 60 Hz, B/s |
+| --- | ---: | ---: |
+| Ordinary hardware and nearby adjacent receiver, one reporting set | 85 | 81 |
+| 4 hardware updates per batch | 180 | 191 |
+| 16 hardware updates per batch | 692 | 724 |
+| 48 hardware updates per batch | 2,041 | 2,059 |
+| 48 anonymous powers per batch | 949 | 955 |
+| 48 hardware updates both ways, per client | 2,103–2,128 | 2,120–2,126 |
+| 48 anonymous powers both ways, per client | 942–944 | 980–981 |
+
+In each run (`wireA`, `wireB`), the two receivers counted 3,420 expected hardware or power updates and a separate clear. The normal phase used the radio entry points. The volume phases repeated messages to two real owners to isolate delivery cost. They do not reproduce the fan-out, contention or hearing of a server full of people. UDP payload excludes IP and link headers. The scene includes no recorded or transmitted speech. Codec bandwidth, fleet-scale replication, packet loss on a real network and time to the first audible syllable remain open.
+
+Do not lower the report rate from these data. A fresh position, key or fit can change the receiver on the first word. To assess a full match, count eligible recipients and their accepted, cancelled, late and received messages alongside server frame times, packet sizes and an authorized listening trial.
+
+#### Replication scaling and fairness
+
+In `fan30` and `fan60`, the production hardware admission method ran on a dedicated server for 111 constructed sequences each. Per run, an independent history model matched 616,720 accepted offers out of 1,290,432. Each sequence represents 12 seconds. It uses one budget per recipient and up to 128 transmitting stations. Cases include the host minimum of 16, the default of 48, synchronized and staggered reports, a rotating order and repeated new presses. These are calls to a native game session's script. No transport or audio is involved.
+
+We divided the net payload measured in the two-owner volume phases by the number of updates received. The ranges were 45.0–47.1 bytes per hardware update and 20.9–21.5 per anonymous power for the tested mix. The following **estimates** multiply the hardware range by the admitted update count. The timing includes bookkeeping in the fixture. It excludes radio discovery, eligibility checks, packet encoding and sending. It is the time to run the whole sequence in a loop, not the length of a frame.
+
+| Stations × recipients | Interval, ms | Accepted / offered | Admission loop, ms | Estimated extra server UDP payload, kB/s |
+| --- | ---: | ---: | ---: | ---: |
+| 16 × 32 | 500 | 12,288 / 12,288 | 8 | 46–48 |
+| 16 × 64 | 500 | 24,576 / 24,576 | 16–17 | 92–97 |
+| 16 × 128 | 500 | 49,152 / 49,152 | 32–33 | 184–193 |
+| 48 × 128 | 1,000 | 73,728 / 73,728 | 47–50 | 277–290 |
+| 96 × 128 | 500 | 73,728 / 294,912 | 139–140 | 277–290 |
+
+**Delivery age matters.** In the last row, the first wave gave each receiver 48 of 96 updates. The others waited as long as one second. The payload stayed level while the admission loop did about three times as much work. A receiver can temporarily lack the transmitter's current antenna position or fit. This is separate from a missed anonymous interference deadline.
+
+The available data ages out after 2.5 seconds. With 64 stations at 750 ms, synchronizing offers produced a maximum gap of 3 seconds. Distributing starts in 50 ms steps reduced that gap to 2.25 seconds. At 1,000 ms spacing the same change increased the gap from 2 to 3 seconds. With 128 stations at 750 ms a staggered schedule gave one station only one accepted report and the longest observed gap reached 10.1 seconds. This measurement includes the period from the final accepted offer to the end of the test. Jitter alone cannot guarantee service. The default limiter should remain on. It protects traffic per receiver and cannot bound total sending or guarantee the first report in an overloaded burst.
+
+**Which changes were rejected.** A second admission model replayed the same 111 fixed sequences, then mixed station starts, pauses, movements and new presses in 768 seeded 12-second cases. Of these, 352 had no more stations than the configured rate and 416 exceeded that count. A station can make several offers within a second. The station count alone does not determine whether the bucket is full.
+
+Five variations removed, halved or shortened the reservation for a station that had missed an update. All five increased the time without a current report for some stations in the larger cases. For example, granting an extra opportunity when an old entry would age out within 250 ms admitted 4,776 additional updates. Where first-report delivery got worse, 139 additional call starts missed their first report. Only 12 were recovered elsewhere. Even the most conservative change that found 79 extra updates lost five starts. These are simulated decisions. Keep the current reservation policy and the same host limits.
+
+For a deployment with symptoms, count channel occupancy, new presses, distinct destinations, report age and duplicate destinations per sender alongside actual delivery. A potential next test is to eliminate repeat offers for an **identical** destination and report before admission. First prove the recipients currently see duplicates. Distinct dials, owners, speakers and monitors can each need their own state.
+
+#### Owner checks and limitations
+
+In the two-client Everon pilot (`liveDial`, 30 Hz), the fixture exercised radios belonging to two local clients. The test varied 64, 128, 320 and 512 simulated paths around those owners. Six cases put work on hold for a release, retune, key change, second dial or unchanged control. Five invalidated items were cancelled and the unchanged control was served. The server completed 5,376 eligible jobs, including 5,078 deferred jobs. All 1,402 posted power updates and 1,367 clears arrived across the two owners. Quiet paths can fall below the sending threshold. Each owner received only the intended anonymous data on the checked dial. The separate `nativeA` replay compared the receiver callbacks for ordinary radios, mute, retune, key changes and vehicle equipment against the earlier owner test.
+
+The longer `joint30` attempt completed 21,504 server jobs before expiry, but both clients reported an unmuted spare dial when the setup required mute. **This run failed.** Keep it as a negative control. The private fixture now gives the owners time to obtain their replicated radios before the mute. The revised setup still needs a two-client rerun. The pilot predates the final queue, so its receipt counts cannot stand in for a multiplayer run of the final build. Twenty-four synthetic changes to the pilot records were detected, including wrong ownership, missing messages and failures to cancel.
+
+Both owner trials used local diagnostics with the public backend unavailable. The guard isolates the startup errors for that condition and rejects script exceptions during the exercise. The server-only and single-player fixtures cannot replace an authenticated remote session with voice.
+
+#### Powered radio fan-out and receiver work
+
+In a separate Workbench Play test, one character carried a powered PRC-68 on 46 MHz. Up to 128 stationary ground sets sent control messages through native radio transmission in the same frame. Each transmission used a separate synthetic sender ID. The first return dial was active and the spare was muted. The fixture checked native delivery, destination, dial, frequency, report receipt and per-wave sender membership. A second input supplied one synthetic radio callback per sender every 25 ms or later, with normal Slider effects. All rows below used the default admission policy. Counts include work for the instrumented test. Neither speech nor a remote client was involved.
+
+| Sets | Period, ms | Sends | Native deliveries to inspect | Accepted reports | Accepted at start | Longest repeat gap, ms | Repeat gaps over 2.5 s | Ready at end | Fallback counter | Peak send batch, ms | Peak packet batch, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 500 | 192 | 3072 | 192 | 16 | 502 | 0 | 16 | 0 | 2 | 1 |
+| 24 | 500 | 288 | 6912 | 288 | 24 | 502 | 0 | 24 | 0 | 4 | 1 |
+| 32 | 750 | 320 | 10240 | 160 | 32 | 1503 | 0 | 32 | 0 | 3 | 1 |
+| 48 | 1000 | 480 | 23040 | 480 | 48 | 1002 | 0 | 48 | 0 | 5 | 2 |
+| 48 | 500 | 768 | 36864 | 384 | 48 | 1003 | 0 | 48 | 0 | 4 | 2 |
+| 64 | 1000 | 768 | 49152 | 576 | 48 | 2003 | 0 | 64 | 10 | 6 | 3 |
+| 64 | 750 | 1024 | 65536 | 384 | 48 | 3005 | 96 | 48 | 29 | 6 | 3 |
+| 64 rotating | 750 | 1024 | 65536 | 384 | 48 | 3004 | 96 | 48 | 29 | 6 | 3 |
+| 96 | 1000 | 1152 | 110592 | 576 | 48 | 2003 | 0 | 96 | 10 | 10 | 5 |
+| 128 | 1000 | 1536 | 196608 | 576 | 48 | 3012 | 336 | 96 | 48 | 15 | 8 |
+
+Ground sets were also potential destinations. With N senders this fixture has N × N callbacks per wave, including the carried set. Only one destination per send qualified for a hardware report. This is a deliberate stress case. It does not establish the number of radios in range or sharing a frequency in an ordinary match. The elapsed counters cover different operations and can overlap with other engine work. Report gaps are between accepted updates for the same sender. The first wait and time since the final update are excluded. They differ from the anonymous interference queue's 500 ms deadline. The fallback counter counts processing events, not lost packets or inaudible words.
+
+At 48 sets every second, all 48 paths were ready together after 30 ms. At 96, only 48 started with a report. All 96 were ready together after 1,067 ms. At 128, all paths were briefly ready together after 2,054 ms. By the end 32 again lacked a ready path. Rotating the first sender for the 64-set, 750 ms trial did not prevent repeat gaps over the 2.5 s lifetime. Absolute demand and the number of opportunities per station matter alongside request order.
+
+Negative controls muted the receiver or changed frequency. Neither case delivered any of 40 reports. With eight synthetic voices and no reports there were no ready paths and 165 fallback events. With reports alone, the one character accepted all 176 updates from 16 sets, exactly 11 per sender. A cold 24-set run scanned 24 paths. With a warm pool it scanned 20. Both measured every link at least 22 more times. All completed runs released callers and busy receiver state. A first counter that omitted first arrivals failed the sender check. That run was discarded and the counter was checked against independently decoded per-wave membership before repeating it.
+
+#### Activity and idle callbacks
+
+A private counting addon instrumented 47 methods or state readings in 25 windows spanning 73,308 Workbench frames. It was removed for timing runs. The host was recording the default 10-second performance windows. A private test stopped that recording in memory for one mission. No profile or default changed.
+
+| State | Frames | Slider callbacks | Control ticks | 75 ms samples | Field updates |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Idle with recording | 4152 | 4152 | 87 | 87 | 0 |
+| Idle without recording | 4211 | 87 | 87 | 87 | 0 |
+| Seated, three other crew | 2685 | 87 | 87 | 87 | 0 |
+| After exit | 3152 | 87 | 87 | 87 | 0 |
+| Holding PRC-152 | 2939 | 87 | 87 | 87 | 0 |
+| Stowed | 3167 | 88 | 88 | 88 | 0 |
+| 16 active sources | 2617 | 2617 | 284 | 74 | 284 |
+| After radio release | 3156 | 87 | 87 | 87 | 0 |
+
+Recording needs the frame clock for hitch attribution. Without it, sampling still checks the listener, vehicle entries, wire, speaker, head and route on the slow clock. Changing to a pure transmission event would miss listener or equipment changes. The inherited VoN update ran every frame. With no held or active input the added code only checks state and calls its parent. A seated window counted 27 station checks and 73 lead checks. Both stopped after exit. A nearby vehicle still polled its rear panel and cradle 26 and 8 times in 6.57 seconds, respectively. Changing those timers needs a reliable signal for mounted hardware, remote state and attachment changes.
+
+In both runs the crew checks covered 250 iterations against six bodies, a route sequence of 126 steps with 756 markers, 3,500 jack trials across four fitted pairs, changing and restoring the monitor and volume, engine start and shutdown, and leaving the vehicle. The engine had started by the shutdown request. The early start poll still read off. A separate 48-link load used the receiver directly, so those updates did not require a slider wake-up.
+
+With 23 controls in view, a stationary PRC-152 took 67,597 projections and as many depth checks in 2,939 frames. Forced navigation took 38,755 projections and 241,224 depth checks in 1,685 frames. A cursor sweep took 44,068 and 95,864 in 1,916 frames. None of those projection, hit, drawing, navigation or gadget update callbacks ran across the next 3,167 stowed frames. The stress tests deliberately moved the cursor or navigated continuously. A head, hand or camera can move while control values stay unchanged. A redraw or hit cache based only on switch values would be unsafe.
+
+#### Hardware delivery cost
+
+A second test compared two implementations on the same powered sets. The proposed method reused the first radio reference within a single delivery until a headset bridge might replace it. Both versions retained the mesh, ground station, ownership, channel, bridge, master and duplicate checks. They stopped at the final forward call to count destinations. The fixture tested 1, 16, 48, 96 and 128 sets with 12 paired trials each and alternating order. Muted, unpowered, null, self and ordinary unowned receivers were rejected. The carried set accepted just one copy.
+
+| Test | Callbacks per version | Prior, ms | Prototype, ms | Faster pairs out of 60 |
+| --- | ---: | ---: | ---: | ---: |
+| Native send, mixed destinations | 1,765,920 | 996 | 958 | 32 |
+| Carried receiver only | 960,000 | 1,485 | 1,484 | 17 |
+| Ordinary ground sets only | 1,920,000 | 793 | 760 | 32 |
+| Native send, return at entry | 1,765,920 | 236 | 243 | 18 |
+
+Keep the existing dispatch code. The isolated carried path saved one millisecond in total. The native comparison saved about 0.02 microseconds per delivery and won barely half the pairs. Entry-only timing still includes the engine, fixture and callback. It is a reference for the measurement floor. No real receipt or speech was generated by this comparison.
+
+#### Recurring work and allocations
+
+The source inventory compared all 272 game scripts in `a993fff` and `9f8b1f6`. Both had 78 timer sites, including 30 explicit repeats targeting 28 methods. All 30 had a matching removal site on the same class. Twelve more single-shot schedules could rearm their caller. There were 15 action listener adds and 15 removes, 16 update or visibility overrides and 18 event-mask sites. Matching counts alone cannot prove cleanup.
+
+Of the 28 repeating targets, 27 contained no direct `new`. The exception was the Milky Way chest check every 85 ms. It allocates spawn parameters only after entering the unfolded state with no tray. It reuses the tray until closed, and a failed spawn or bind closes the view. The guard compares the entire check with the reference and checks the absent-tray branch and failure cleanup. It rejects a test change that removes the branch. Do not pool a world-owned tray between owners. The inventory counted 666 explicit allocation sites inside methods across the addon. It cannot count native allocations, implicit strings or allocations in other methods at runtime.
+
+The fastest recurring paths need different lifetimes. Movement, key travel, socket rotation and panel gestures use the active view or short gesture. The listener briefly needs a frame clock for native voice, gain markers, live diagnostics or recording. User input and new reports wake the relevant work. A queue drain rearms while it has work. A nearby vehicle can still require a slower attachment check even when the local player has left it. Verify these lifetimes with actual open, movement, key release, exit, stow and shutdown transitions.
+
+#### Extra receiver turns under pressure
+
+We tried spending a fourth ordinary turn on a due path when three would fall short of the 1.25-second prediction horizon and consecutive reflection checks had used the clock. The first 8,748 simulated schedules improved the largest refresh gap in 1,653 cases. In 12 cases, 26 fewer deferred verifications needed explanation. The count of opportunities with fresh measurements for all relevant paths rose by 12. Another 14 net opportunities moved to the spare-turn branch that the initial simulation omitted. We reran with immediate work included and forced identical requests in a separate stress test.
+
+| Follow-up replay | Schedules | Requests serviced on the next turn | Better / worse maximum gap | Additional intervals over 2 ms, net |
+| --- | ---: | ---: | ---: | ---: |
+| Same forced verification after each control | 4,752 | 1,452,360 / 1,452,360 | 1,514 / 16 | 9,606 |
+| Requests from unmeasured moving paths | 4,752 | 1,449,791 / 1,449,791 | 1,732 / 0 | 9,606 |
+| Different cost by path and update | 4,752 | 1,455,293 / 1,455,293 | 1,818 / 94 | 4,667 |
+
+The follow-ups used 32 to 128 paths. The forced replay covers cases beyond what the engine normally requests. All deferred requests reaching another update were served in the follow-ups, and immediate checks were charged separately. Still, in 164 forced scenarios the least-served link got fewer measurements. Some mobile and variable-cost schedules traded shorter gaps for higher frame cost. Reject the fourth turn and keep the original cap.
+
+In the earlier sweep 81 extreme schedules with 96 or 128 paths had only one measurement on some paths in 12.5 seconds. They included 1.1 ms per solve. We extended the high-cost cases to 30 seconds. All 162 had repeat measurements on every path by the end. This distinguishes slow acquisition from permanent starvation. It does not guarantee useful freshness for a fast-moving receiver at those densities.
+
+#### Measuring Workbench overhead
+
+A private editor eventually stalled for more than three minutes at world preloading after leaving Play. It had about 31.0 GB in private process memory. A normal close reported blocked. After checking that this was the test instance and identifying no unsaved tabs, we ended that instance. System commit dropped by about 31 GB. This was an editor stability failure. These observations do not establish its cause.
+
+Two fresh editors then ran stock MpTest, one with only a small measurement component and the other with Slider and the test companion. Both ran local Play. The component sampled engine memory and object counts once per second on the game queue. In the middle run only, the Workbench runtime bridge made 30 additional calls to read the same state. Each run starts the interval at its first scheduled sample. The separate final status read is excluded. KB are the values returned by the engine.
+
+| Test | First quiet, 42 samples | 30 extra reads, 45 samples | Second quiet, 40 samples | Private memory before and after middle run |
+| --- | ---: | ---: | ---: | ---: |
+| Control, Slider absent | +717 KB | +338,941 KB | +213 KB | 3,851 to 4,198 MiB |
+| Slider with companion | +2,120 KB | +339,106 KB | +183 KB | 3,893 to 4,241 MiB |
+
+Each extra call increased the engine counter by roughly 11,270 KB even when several calls were submitted together. The changes were also visible in private process memory and persisted across Play restarts. Three further Play cycles with two reads apiece completed on each project. From the first stop to the fourth stop, private memory rose from 4,275 to 4,626 MiB in the control and 4,319 to 4,501 MiB with Slider. The control also emitted the same startup errors about Trench Assault and PacejkaPlotTool. None of these results measure memory on an ordinary player client. They show why thousands of runtime commands can exhaust a long-lived profiling instance.
+
+For future runs, read the existing log, let a bounded game-side series perform paired work and read back the results together. Take allocation samples on the game timer. Do not read a value through the bridge twice and attribute the difference to a radio. Use separate editors for sustained memory runs and interactive diagnostics. Confirm editor health and available commit before moving to a new run.
+
+#### Workbench receiver stability and recording cost
+
+Two ten-minute MpTest runs on `32e3b54` used the same editor, default recording interval and engine-side timer. The first ran 120 receiver cycles (`lifeLoaded`). The control (`lifeIdle`) ran the same timer without receiver inputs. The test called the production receiver with synthetic traffic, including moving stations, static stations, staged arrivals, forced verification pressure and terrain paths. It did not send 48 voice streams over a network.
+
+The loaded run handled 567,081 inputs, 19,199 control updates, 40,833 measurements and 2,354 reflection checks. All 120 cycles closed without a failed control, fallback, dirty state or retained link. Each active path was measured at least five times. Every measured update interval took at most two clock ticks on this host. Costs are quantized to milliseconds.
+
+| Inputs per cycle | Minimum measurements on any path | Maximum overdue, ms | Oldest ready survey, ms |
+| --- | ---: | ---: | ---: |
+| 1 moving | 18 | 10 | 260 |
+| 2 moving | 18 | 36 | 286 |
+| 16 moving | 16 | 212 | 462 |
+| 48 stationary | 10 | 418 | 668 |
+| 16 rising to 48 after 2 s | 5 | 390 | 640 |
+| 48 under verification pressure | 8 | 487 | 737 |
+| 48 over terrain | 7 | 586 | 836 |
+| 48 moving | 10 | 421 | 671 |
+
+Each row covers 15 cycles. No ready path exceeded the 1,250 ms prediction horizon in 8,932,344 inspections over 296,787 frames. The same active link is counted on successive frames. A fast mover can still cross a ridge between surveys. In the staged test the last group arrived after two seconds. The slowest complete acquisition took 33 ms from that arrival. This remains a local test on a fast host.
+
+The game timer also sampled whole-process engine counters. Use the last sample before polling for results, since reading through the editor adds its own allocations. After excluding the first 50 seconds the loaded run grew by 1,302 KB and 593 allocations over 550 seconds. Idle grew by 1,271 KB and 498 allocations. The fitted memory slopes were 96 and 107 KB/min respectively. The difference of 31 KB and 95 allocations between the endpoint changes is too small to assign to Slider from one pair. World startup and the editor remain in both samples.
+
+| Recording work | Loaded | Idle |
+| --- | ---: | ---: |
+| Frame calls without sampling | 374,084 | 380,267 |
+| Time in those calls, ms | 828 | 897 |
+| Samples without a flush | 543 | 543 |
+| Successful appends | 183 | 180 |
+| Flushes, total ms, longest ms | 61, 80, 2 | 60, 84, 2 |
+| Appending rows inside those flushes, ms | 68 | 72 |
+
+The recording interval started just before the cycles and ended on the next command, after 604 and 603 seconds. One frame callback averaged about 2.2–2.4 µs, estimated across all calls with a millisecond clock. No writes failed. Appends and local reporting are nested, so do not add them to flush time. This host shows little benefit from disabling frame attribution or changing the recording policy. Slower disks and larger player tables still need representative measurements.
+
+#### Packet identity and routing
+
+The script overlay for the 48-set case showed 48 packet callbacks and 48 handset classifications in a profiled frame. The latter included another read of a key that the spectator check had just obtained. In `6d0a161`, one observation uses one radio reference and one key read for both decisions. The public handset predicate still accepts a dial and obtains its current key. No key persists across observations. The later classification at playout is still separate. There is no change to frequencies, key values, routing authority, phone lines, monitor behavior or speaker gain.
+
+The script overlay can materially affect timing. The paired tests below ran without it. Each trial compared the frozen packet and classification functions with the changed functions on the same physical dial, alternating order. One side of the first two runs used a private copy of the proposed code. The last two called the installed method directly. Synthetic senders supplied complete voice callbacks without speech encoding. The test compared caller presence, receiver activity, levels, routes and engine gain variables. Every run also passed 1,056 same-frame identity and retune transitions across phones, spectators, ordinary radios and near matches. The original key and channel were restored.
+
+| Comparison | Packets on each side | Reference, ms | Changed, ms | Faster pairs |
+| --- | ---: | ---: | ---: | ---: |
+| Prototype, changing groups | 390,048 | 9,618 | 9,147 | 67 / 72 |
+| Prototype, quiet between groups | 331,776 | 6,227 | 5,796 | 70 / 72 |
+| Production method, quiet between groups | 331,776 | 1,406 | 1,357 | 40 / 72 |
+| Production method, longer batches | 2,359,296 | 10,869 | 10,472 | 90 / 96 |
+
+A one-sender test immediately following a large group could still have 96 callers in their normal release window. The last three series waited for zero callers and an idle field. The production runs used a fresh editor and repeated groups of 1, 2, 4, 16, 48 and 96 callbacks. Compare only within each pair. The 3.65% reduction in the longer run is about 0.17 microseconds per packet in this fixture. It cannot predict an FPS gain.
+
+Source replays of both observation branches compared 6,336 combinations with and without diagnostics. Eight deliberately changed conditions were detected. In the powered-set repeat, mute and wrong tuning accepted zero of 40 each. Sixteen sets at 500 ms and 48 at 1,000 ms delivered 192 and 480 updates respectively, with no fallback. At 96 sets the limiter admitted six of twelve offers per sender, all 96 were ready together by 1,037 ms, the longest repeat gap was 2,002 ms and the run counted nine fallback events. The counter is cumulative. All three ended with no callers or active field.
+
+#### Absent hardware reports
+
+An unreported voice used to search the receiver's entire list of hardware reports again on later controls. Now a live link remembers a complete search that found no sender and dial match. Each accepted report invalidates that answer for every matching active row, even when tuned to a different channel. Reassigning a row clears the answer. Repeater signals still take precedence. An event-only silent return is outside the live update list and must search again. A matching report remains a weak reference with a fresh frequency and expiry check at use.
+
+In the first prototype a new report was also attached eagerly. Moving the absence check behind the existing fast lookup and only clearing the remembered miss on arrival kept the complete-report case flat. The final benchmark used 490 alternating pairs on 1, 4, 16, 48, 96 and 128 links across 49 configurations. Each timing batch repeated the same control operation. Checks covered level, power, Doppler, timestamps, active links, scans and timing of the next measurement.
+
+| Work | Link operations per side | Original, ms | Changed, ms | Pairs faster |
+| --- | ---: | ---: | ---: | ---: |
+| Sample with all reports | 2,000,800 | 1,172 | 1,174 | 12 / 50 |
+| Sample with half present and 48 unrelated | 2,000,800 | 3,992 | 964 | 50 / 50 |
+| Sample and update effects, all present | 179,520 | 645 | 645 | 13 / 60 |
+| Sample and update effects, half present and 48 unrelated | 149,520 | 531 | 299 | 50 / 50 |
+| Sample and update effects, only 48 unrelated | 940,160 | 2,258 | 480 | 40 / 40 |
+| Sample and update effects after expiry | 90,080 | 604 | 260 | 30 / 30 |
+| Accept hardware, all present | 330,400 | 944 | 946 | 15 / 50 |
+
+At 48 voices with only unrelated reports, the full control and effect comparison took 638 versus 111 ms across 5,830 controls per implementation. That saves about 0.09 ms per control in this deliberately adverse case. Most of the saving disappears with complete reports. A missing report is still missing. This change does not increase admission or make an expired antenna estimate valid.
+
+The native identity sequence made 2,753 checks on two dials and 2,748 on a single intercom dial per implementation. A separate source replay compared 290,730 lookups across 2,414 updates, including weak expiry, silent links, delayed events, reuse and repeated signals. It visited 862,406 report entries instead of 2,665,571 and detected all six deliberate faults. The same replay passed on the in-progress local transmitter-code variant. These numbers apply to lookups. They do not measure codec cost.
+
+Nine fresh runs with powered sets covered 468,784 native delivery callbacks. Muting or retuning the carried set admitted no hardware. At 24 sets every 500 ms and 48 sets every second, all 768 delivered reports qualified, with zero fallbacks. At 64 sets every 750 ms, fixed and rotated order still produced 96 expired intervals each. The 96-set, one-second case finished with all paths ready. At 128 sets every second, 336 intervals expired and 96 were ready at the end. The limit applies before the lookup. Sender identities and voice packet cadence were injected locally. All runs returned to quiet and leaving the vehicle removed the intercom, rack, monitor and panel state.
+
+#### Single-route mixer costs
+
+Repeated packets can still require a full local mix when different receivers alternate. On a single, already resolved route the mixer now checks the physical dial, live frequency and expiry directly. It reads the same capture share and applies the same suppression threshold. Only the unmarked clear route can finish its caller bookkeeping immediately. Body gains, headset routing, language, private volume and speaker decisions still run where applicable. Any inhibition, alternate route, mesh, retransmission, terminal, explicit rejection or missing or changed dial binding takes the full search.
+
+Three rejected alternatives help explain the scope. A version that skipped mixer passes on alternating channels was fast on unmarked callers. It needed more proof about other inputs changing within the frame and added work to single-channel calls. A second version could read a dial twice after a retune. A third still took 5,296 versus 5,248 ms under sustained interference. The final branch handles a single interfering route directly, including the current per-link share. No mixer pass, reflection, policy check or message was removed.
+
+The following paired trials used two powered PRC-68 sets, one carried, and up to six real character markers. Each pair ran in both orders across the series. Inputs were constructed in a local Workbench world. Direct calls time the mixer entry, with frame boundaries simulated between packet groups. The separate packet case includes the observation and policy path. Interference forces a known capture state. Totals include the test dispatch. These workloads overlap.
+
+| Trial | Operations per side | Prior, ms | Single route, ms | Faster pairs |
+| --- | ---: | ---: | ---: | ---: |
+| All mixer entries | 1,180,800 | 8,256 | 6,919 | 156 / 160 |
+| One caller on one dial | 64,000 | 260 | 247 | 7 / 10 |
+| Six marked callers on two dials | 72,000 | 1,409 | 1,363 | 9 / 10 |
+| 48 callers alternating two dials | 28,800 | 727 | 469 | 10 / 10 |
+| 48 callers grouped by dial | 67,200 | 132 | 106 | 10 / 10 |
+| Forced interference | 442,160 | 5,320 | 4,869 | 77 / 80 |
+| Full incoming radio packet handler | 442,160 | 9,354 | 8,699 | 71 / 80 |
+
+The complete packet comparison saved about 1.5 microseconds per call across that workload. For 48 alternating callers, the packet-handler subgroup fell from 1,093 to 814 ms over 29,760 operations. Benefits vary with callback order, simultaneous speakers and the number of powered dials. This measures local scripts. It cannot establish live codec cost or the sound of speech.
+
+The actual mixer and the frozen previous method agreed at 11,220 transitions on the two sets, including levels, ears, rejections, restarts and marked callers. A separate 16,384-case trial rebuilt both caller lists independently, varying expiry at the exact threshold, stale bindings, a live alternate, inhibited crew sets, shared and individual outputs, mesh rejection, repeated signals and interference. It compared the route, marker state and graph variables. The number of full mixer invocations matched. An independent saved-method replay covered 65,536 cases and preserved dial read counts and share queries. Full route searches fell from 188,416 to 85,792. The checks rejected 19 deliberate faults.
+
+Six private characters also passed 98,304 checks across 12,288 marker state transitions, including changes to vehicle and foreign markers. Test hooks, duplicate methods and measurement counters live outside the release addon.
+
+#### Can synchronized senders avoid expiry?
+
+A second admission experiment spread repeat reports across successive waves, without retaining a packet for later delivery. The control matched the existing owner model on 1,363 schedules with 1,040,589 offers including 139,782 starts. Nine alternatives tried different allocations between consecutive waves. They left 621 control and 336 mixed schedules unchanged.
+
+At 64 stations synchronized every 750 ms, one policy accepted 48, then zero, then 24 in every following wave. The control alternated 48 and zero. Both accepted 384 reports in 12 seconds. The new split reduced expired intervals from 112 to 16, including the final wait to the end of the test. The native test above counts only gaps between two successful reports, so its control has 96. Both simulations still had a worst gap of 3 seconds.
+
+In 270 sequences with abrupt changes, that split admitted 3,924 starts the control missed but missed 678 starts that the control accepted. Total time without a fresh fix rose in 81 of the 270 sequences. Every alternative lost some previously accepted starts, between 127 and 802. These are paired decisions at the original offer, before any network loss. Do not trade a player's first report for a better aggregate renewal count.
+
+There is a capacity conflict even with perfect knowledge of the next synchronized burst. At a limit of 48, the reference has gained credit for 36 potential new starts after 750 ms. To preserve at least that much credit in the corresponding quiet wave, at most 12 of the 48 stored credits could be spent on repeats. The next two waves are only 750 ms apart, so together they can use at most 48 ordinary reports. Those three waves can therefore renew at most 60 stations, but every set of three waves needs to cover all 64 to avoid a 3 s gap. Enumerating all 40,425 integer triples under the two adjacent rolling limits confirms the bound. This applies to those synchronized repeat offers with that reserve. Staggered arrivals and a changed press pattern behave differently.
+
 ### 31 December panel and switch costs
 
 **Scope.** Reforger 1.9.0.42 on MpTest. The [timing table](PERFORMANCE-REVIEW.md#31-december-2026-panel-review) compares `683a2a2` with `56438d1`. Socket tests also use `86ea445`. The private companion issued production devices, called their normal input handlers and recorded results outside the addon. Use the Dev identity ending in 7915 alone. Check the loaded addon list on each process, since the discovery list can include unused Workshop installations.
