@@ -64,38 +64,48 @@ class GRAY_GroundRay
 		float left = Math.Min(1, 1 + half - (middle - first));
 		float right = Math.Min(1, 1 + half - (last - middle));
 		float datum = path.Level(first);
-		// Keep the operation order of Level() in all three profile loops.
+		// Keep the operation order of Level() and sum in profile order.
 		array<float> profile = path.Ground;
 		float bulge = path.Bulge;
-		float count, sumX, sumY, xx, xy;
-		for (int i = first; i <= last; i++)
+		// Only the two endpoints can have a fractional weight. Handle them
+		// separately in both the fit and the roughness calculation.
+		float firstLevel = profile[first] + bulge * first * (n - first);
+		float lastLevel = profile[last] + bulge * last * (n - last);
+		float x = first - middle;
+		float y = firstLevel - datum;
+		float count = left;
+		float sumX = left * x;
+		float sumY = left * y;
+		float xx = left * x * x;
+		float xy = left * x * y;
+		for (int i = first + 1; i < last; i++)
 		{
-			float w = 1;
-			if (i == first)
-				w = left;
-			else if (i == last)
-				w = right;
-			float x = i - middle;
-			float y = profile[i] + bulge * i * (n - i) - datum;
-			count += w;
-			sumX += w * x;
-			sumY += w * y;
-			xx += w * x * x;
-			xy += w * x * y;
+			x = i - middle;
+			y = profile[i] + bulge * i * (n - i) - datum;
+			count += 1;
+			sumX += x;
+			sumY += y;
+			xx += x * x;
+			xy += x * y;
 		}
+		x = last - middle;
+		y = lastLevel - datum;
+		count += right;
+		sumX += right * x;
+		sumY += right * y;
+		xx += right * x * x;
+		xy += right * x * y;
 		float slope = (xy * count - sumX * sumY) / (xx * count - sumX * sumX);
 		float low = datum + (sumY - slope * sumX) / count - slope * middle;
-		float square;
-		for (int i = first; i <= last; i++)
+		float off = firstLevel - low - slope * first;
+		float square = off * off * left;
+		for (int i = first + 1; i < last; i++)
 		{
-			float off = profile[i] + bulge * i * (n - i) - low - slope * i;
-			float w = 1;
-			if (i == first)
-				w = left;
-			else if (i == last)
-				w = right;
-			square += off * off * w;
+			off = profile[i] + bulge * i * (n - i) - low - slope * i;
+			square += off * off;
 		}
+		off = lastLevel - low - slope * last;
+		square += off * off * right;
 		Roughness = Math.Sqrt(square / count);
 		Origin = path.Source;
 		Origin[1] = low;
