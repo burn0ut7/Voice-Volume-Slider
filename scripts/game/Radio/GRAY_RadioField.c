@@ -79,6 +79,9 @@ class GRAY_FieldLink
 	GRAY_MonitorReceiver Monitor;
 	// Weak, owned by this receiver's reports. Retunes and expiry still apply.
 	GRAY_HardwareHint Report;
+	// A complete miss for this sender and dial lasts until Hardware accepts
+	// a report for them. Frequency and age are checked on every lookup.
+	bool NoReport;
 	ref GRAY_RepeatedSignal Repeated;
 	float Native;
 	// Relative speech amplitude for an authorized, co-channel caller.
@@ -967,7 +970,10 @@ class GRAY_RadioField
 		hint.Dial = dial;
 		foreach (GRAY_FieldLink row : Links)
 		{
-			if (row.Sender == sender && row.Dial == dial && row.KHz == freq
+			if (row.Sender != sender || row.Dial != dial)
+				continue;
+			row.NoReport = false;
+			if (row.KHz == freq
 				&& (!row.Ready || row.TxModel != hint.Model || row.NoTone != hint.NoTone || row.TxRack != hint.Rack || row.TxFit != hint.Fit))
 				row.Due = 0;
 		}
@@ -1100,6 +1106,7 @@ class GRAY_RadioField
 			entry.ASIP = GRAY_ASIPConsole.From(dial);
 		entry.Monitor = GRAY_MonitorReceiver.Cast(speaker);
 		entry.Report = null;
+		entry.NoReport = false;
 		entry.Repeated = repeated;
 		if (repeated)
 			repeated.Route = entry;
@@ -1128,6 +1135,8 @@ class GRAY_RadioField
 		GRAY_HardwareHint found = row.Report;
 		if (!found || found.Sender != row.Sender || found.Dial != row.Dial)
 		{
+			if (row.NoReport)
+				return null;
 			row.Report = null;
 			foreach (GRAY_HardwareHint hint : m_Hints)
 			{
@@ -1138,6 +1147,10 @@ class GRAY_RadioField
 				}
 			}
 			found = row.Report;
+			// Only live voice rows receive Hardware notifications. A silent
+			// return keeps its own link and must check again at playback.
+			if (!found && m_mRecent.Get(row.Sender) == row)
+				row.NoReport = true;
 		}
 		if (found && found.KHz == row.KHz && found.Expires > now)
 			return found;
