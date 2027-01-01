@@ -1395,8 +1395,18 @@ class GRAY_RadioField
 					bonus = false;
 				else
 					turns--;
-				if (turns == 0 || System.GetTickCount(started) > 0)
+				if (turns == 0)
 					return;
+				// Consecutive checks can consume every turn on a crowded
+				// dial. Keep the check. Give the normal cursor one more
+				// clock tick for due paths only, within its original turns.
+				// Even when both ticks are spent it advances one due path.
+				if (System.GetTickCount(started) > 0)
+				{
+					if (previous)
+						RefreshPaths(body, now, window, detail, 0, false, turns, started + 1);
+					return;
+				}
 			}
 		}
 #ifdef ENABLE_DIAG
