@@ -184,6 +184,13 @@ class GRAY_RivalQueue
 		m_aTasks[task.Slot] = task;
 		m_iCount++;
 		m_iDeferred++;
+		// A full frame of fresh paths can bring the queue within one batch
+		// of capacity. Use the submitting frame as the first pressure sample
+		// only if even three batches per frame would miss a full lifetime.
+		// BeginFrame must still confirm pressure on the next world frame.
+		if (m_iCount == LIMIT - PER_FRAME && m_iFrame == m_World.GetFrameNumber()
+			&& m_iCount * (1000 * m_World.GetTimeSlice()) > 3 * PER_FRAME * GRAY_RivalTask.EXPIRY_MS)
+			m_bPressure = true;
 		if (GRAY_RadioWindow.Active)
 			GRAY_RadioWindow.Active.Enqueued(m_iCount);
 		m_iHigh = Math.Max(m_iHigh, m_iCount);
