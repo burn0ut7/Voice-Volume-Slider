@@ -64,6 +64,9 @@ class GRAY_GroundRay
 		float left = Math.Min(1, 1 + half - (middle - first));
 		float right = Math.Min(1, 1 + half - (last - middle));
 		float datum = path.Level(first);
+		// Keep the operation order of Level() in all three profile loops.
+		array<float> profile = path.Ground;
+		float bulge = path.Bulge;
 		float count, sumX, sumY, xx, xy;
 		for (int i = first; i <= last; i++)
 		{
@@ -73,7 +76,7 @@ class GRAY_GroundRay
 			else if (i == last)
 				w = right;
 			float x = i - middle;
-			float y = path.Level(i) - datum;
+			float y = profile[i] + bulge * i * (n - i) - datum;
 			count += w;
 			sumX += w * x;
 			sumY += w * y;
@@ -85,7 +88,7 @@ class GRAY_GroundRay
 		float square;
 		for (int i = first; i <= last; i++)
 		{
-			float off = path.Level(i) - low - slope * i;
+			float off = profile[i] + bulge * i * (n - i) - low - slope * i;
 			float w = 1;
 			if (i == first)
 				w = left;
@@ -286,15 +289,21 @@ class GRAY_GroundRay
 			return;
 		}
 		float foot = along / path.Step;
+		array<float> profile = path.Ground;
+		float bulge = path.Bulge;
+		float sourceHeight = Source[1];
+		float hitHeight = Hit[1];
+		float listenerHeight = Listener[1];
+		float tolerance = 2 * Roughness;
 		for (int i = 1; i < n; i++)
 		{
 			float index = i;
 			float ray;
 			if (index < foot)
-				ray = Math.Lerp(Source[1], Hit[1], index / foot);
+				ray = Math.Lerp(sourceHeight, hitHeight, index / foot);
 			else
-				ray = Math.Lerp(Hit[1], Listener[1], (index - foot) / (n - foot));
-			if (path.Level(i) > ray + 2 * Roughness + 1)
+				ray = Math.Lerp(hitHeight, listenerHeight, (index - foot) / (n - foot));
+			if (profile[i] + bulge * i * (n - i) > ray + tolerance + 1)
 			{
 				Reason = OBSTACLE;
 				return;
