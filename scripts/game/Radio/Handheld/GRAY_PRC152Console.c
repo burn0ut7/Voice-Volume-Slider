@@ -68,19 +68,16 @@ class GRAY_PRC152Console
 	protected bool m_bViewMonitor;
 	protected ref array<string> m_aRows = {};
 
-	// Row bounds are checked before restoring a page or indexing a list. The scan
-	// editor draws a three-entry window of the 99 memories without building 99 rows.
-	// HOME uses its row for the four operating screens, including during a hand-off.
-	protected static const int ROWS[13] = {4, 1, 3, 4, 4, 3, 3, 3, 4, 7, 99, 2, 2};
-	protected static const int POWERS[3] = {250, 2000, 5000};
-	protected static const string WAVEFORMS[4] = {"VULOS", "SINCGARS", "HAVEQUICK II", "HPW"};
-	protected static const string LETTERS[10] = {" 0-", "ABC1", "DEF2", "GHI3", "JKL4", "MNO5", "PQR6", "STU7", "VWX8", "YZ?9"};
-	protected static const string NOTICES[18] = {
-		"", "NO POUCH SPACE", "NO SPARE ANTENNA", "NOT CHANGED", "TX TIMEOUT",
-		"ENTER 01-99", "CHECK FREQ AND STEP", "TURN SELECTOR TO F", "TRANSMIT INHIBITED",
-		"NOT AVAILABLE", "LOCKED - CLR TO UNLOCK", "KEYPAD UNLOCKED", "NAME REQUIRED",
-		"KEEP ONE SCAN PRESET", "MONITOR ON", "MONITOR OFF", "RADIO BUSY", "NO SPARE GPS ANTENNA"
-	};
+	protected static ref GRAY_PRC152ConsoleTables s_Tables;
+
+	//------------------------------------------------------------------------------------------------
+	protected static GRAY_PRC152ConsoleTables Tables()
+	{
+		if (!s_Tables)
+			s_Tables = new GRAY_PRC152ConsoleTables();
+
+		return s_Tables;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_PRC152Console(GRAY_PRC152Component radio)
@@ -296,7 +293,7 @@ class GRAY_PRC152Console
 			return false;
 		int page = values[0];
 		int field = values[2];
-		if (page > GRAY_E152Page.VULOS_OPTIONS || values[1] >= ROWS[page] || field > GRAY_E152Field.CRYPTO_MODE)
+		if (page > GRAY_E152Page.VULOS_OPTIONS || values[1] >= Tables().ROWS[page] || field > GRAY_E152Field.CRYPTO_MODE)
 			return false;
 		if (values[3] >= GRAY_PRC152Component.COUNT || values[5] >= GRAY_PRC152Component.NAME_LENGTH || (values[6] & ~(SHOW_VOLUME | SHOW_METER)) > 23)
 			return false;
@@ -494,7 +491,7 @@ class GRAY_PRC152Console
 					m_iCursor = (m_iCursor + 1) % GRAY_PRC152Component.NAME_LENGTH;
 				m_iTap = 0;
 			}
-			string keys = LETTERS[digit];
+			string keys = Tables().LETTERS[digit];
 			string letter = keys.Substring(m_iTap % keys.Length(), 1);
 			m_sText = m_sText.Substring(0, m_iCursor) + letter + m_sText.Substring(m_iCursor + 1, GRAY_PRC152Component.NAME_LENGTH - 1 - m_iCursor);
 			m_iLastKey = digit;
@@ -633,7 +630,7 @@ class GRAY_PRC152Console
 					Begin(GRAY_E152Field.USER_POWER, GRAY_PRC152Component.Attenuation(m_Set.Power(channel)));
 					return;
 				}
-				m_Set.SetChannelPower(channel, POWERS[m_iChoice]);
+				m_Set.SetChannelPower(channel, Tables().POWERS[m_iChoice]);
 				break;
 			case GRAY_E152Field.USER_POWER:
 				m_Set.SetChannelPower(channel, GRAY_PRC152Component.UserPower(m_iChoice));
@@ -732,7 +729,7 @@ class GRAY_PRC152Console
 			case GRAY_E152Field.POWER:
 				for (int i; i < 3; i++)
 				{
-					if (POWERS[i] == m_Set.Power(m_iProgram))
+					if (Tables().POWERS[i] == m_Set.Power(m_iProgram))
 						return i;
 				}
 				return 3;
@@ -1009,7 +1006,7 @@ class GRAY_PRC152Console
 				Page(GRAY_E152Page.HOME);
 		}
 		else
-			m_iRow = (m_iRow + ROWS[m_iPage] + direction) % ROWS[m_iPage];
+			m_iRow = (m_iRow + Tables().ROWS[m_iPage] + direction) % Tables().ROWS[m_iPage];
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1022,8 +1019,8 @@ class GRAY_PRC152Console
 			Begin(GRAY_E152Field.TUNE);
 			return;
 		}
-		if (!m_iField && m_iPage > GRAY_E152Page.DETAIL && m_iPage != GRAY_E152Page.WAVEFORM && ROWS[m_iPage] > 3)
-			m_iRow = Math.ClampInt(m_iRow + direction * 3, 0, ROWS[m_iPage] - 1);
+		if (!m_iField && m_iPage > GRAY_E152Page.DETAIL && m_iPage != GRAY_E152Page.WAVEFORM && Tables().ROWS[m_iPage] > 3)
+			m_iRow = Math.ClampInt(m_iRow + direction * 3, 0, Tables().ROWS[m_iPage] - 1);
 		else
 			Move(direction);
 	}
@@ -1035,7 +1032,7 @@ class GRAY_PRC152Console
 		{
 			if (id == GRAY_E152Key.ZERO)
 			{
-				m_iRow = (m_iRow + 1) % ROWS[GRAY_E152Page.HOME];
+				m_iRow = (m_iRow + 1) % Tables().ROWS[GRAY_E152Page.HOME];
 				return;
 			}
 			EndEdit();
@@ -1078,7 +1075,7 @@ class GRAY_PRC152Console
 				{
 					case GRAY_E152Key.ZERO:
 						if (m_iPage == GRAY_E152Page.HOME)
-							m_iRow = (m_iRow + 1) % ROWS[GRAY_E152Page.HOME];
+							m_iRow = (m_iRow + 1) % Tables().ROWS[GRAY_E152Page.HOME];
 						else
 							Page(GRAY_E152Page.HOME);
 						break;
@@ -1411,7 +1408,7 @@ class GRAY_PRC152Console
 		if (now < m_fVolume)
 			return "VOLUME  " + (DisplayLevel() * 10).ToString() + "%";
 		if (m_iNotice && now < m_fNotice)
-			return NOTICES[m_iNotice];
+			return Tables().NOTICES[m_iNotice];
 		return line;
 	}
 
@@ -1434,7 +1431,7 @@ class GRAY_PRC152Console
 	protected string EquipmentStatus(string line)
 	{
 		if (m_iNotice && Now() < m_fNotice)
-			return NOTICES[m_iNotice];
+			return Tables().NOTICES[m_iNotice];
 		if (m_bLocked)
 			return "LOCKED - CLR TO UNLOCK";
 		if (m_Set.AntennaMotion())
@@ -1630,7 +1627,7 @@ class GRAY_PRC152Console
 				if (m_iChoice == 3)
 					value = "USER";
 				else
-					value = PowerLevel(POWERS[m_iChoice]) + "  " + Watts(POWERS[m_iChoice]);
+					value = PowerLevel(Tables().POWERS[m_iChoice]) + "  " + Watts(Tables().POWERS[m_iChoice]);
 				break;
 			case GRAY_E152Field.USER_POWER:
 				title += " - PWR";
@@ -1809,11 +1806,11 @@ class GRAY_PRC152Console
 			Home();
 		else if (m_iPage == GRAY_E152Page.WAVEFORM)
 		{
-			string wave = WAVEFORMS[m_iRow];
+			string wave = Tables().WAVEFORMS[m_iRow];
 			if (m_iRow)
 				wave += "  N/A";
 			m_LCD.Panel("PGM - SYS PRESETS - " + (m_iProgram + 1).ToString(2), " PRESET WAVEFORM", "  " + wave, Footer("6/9 SCROLL  ENT CONTINUE"),
-				m_bLit, m_iBrightness, m_iContrast, 2, 2, WAVEFORMS[m_iRow].Length());
+				m_bLit, m_iBrightness, m_iContrast, 2, 2, Tables().WAVEFORMS[m_iRow].Length());
 		}
 		else
 		{
@@ -1822,11 +1819,29 @@ class GRAY_PRC152Console
 			if ((m_iPage == GRAY_E152Page.OPTIONS || m_iPage == GRAY_E152Page.RADIO_OPTIONS || m_iPage == GRAY_E152Page.VULOS_OPTIONS)
 				&& (!m_iNotice || Now() >= m_fNotice))
 				heading = StatusStrip(Status(), meter);
-			int first = Math.ClampInt(m_iRow - 1, 0, Math.Max(0, ROWS[m_iPage] - 3));
+			int first = Math.ClampInt(m_iRow - 1, 0, Math.Max(0, Tables().ROWS[m_iPage] - 3));
 			if (m_iPage == GRAY_E152Page.OPTIONS && m_iRow < 3)
 				first = 0;
 			m_LCD.Panel(heading, MenuLine(first), MenuLine(first + 1), MenuLine(first + 2), m_bLit, m_iBrightness, m_iContrast,
-				m_iRow - first + 1, 1, -1, meter, first > 0, first + 3 < ROWS[m_iPage]);
+				m_iRow - first + 1, 1, -1, meter, first > 0, first + 3 < Tables().ROWS[m_iPage]);
 		}
 	}
+}
+
+//! Build the shared lookup tables once outside the Game module static initializer.
+class GRAY_PRC152ConsoleTables
+{
+	// Row bounds are checked before restoring a page or indexing a list. The scan
+	// editor draws a three-entry window of the 99 memories without building 99 rows.
+	// HOME uses its row for the four operating screens, including during a hand-off.
+	int ROWS[13] = {4, 1, 3, 4, 4, 3, 3, 3, 4, 7, 99, 2, 2};
+	int POWERS[3] = {250, 2000, 5000};
+	string WAVEFORMS[4] = {"VULOS", "SINCGARS", "HAVEQUICK II", "HPW"};
+	string LETTERS[10] = {" 0-", "ABC1", "DEF2", "GHI3", "JKL4", "MNO5", "PQR6", "STU7", "VWX8", "YZ?9"};
+	string NOTICES[18] = {
+		"", "NO POUCH SPACE", "NO SPARE ANTENNA", "NOT CHANGED", "TX TIMEOUT",
+		"ENTER 01-99", "CHECK FREQ AND STEP", "TURN SELECTOR TO F", "TRANSMIT INHIBITED",
+		"NOT AVAILABLE", "LOCKED - CLR TO UNLOCK", "KEYPAD UNLOCKED", "NAME REQUIRED",
+		"KEEP ONE SCAN PRESET", "MONITOR ON", "MONITOR OFF", "RADIO BUSY", "NO SPARE GPS ANTENNA"
+	};
 }

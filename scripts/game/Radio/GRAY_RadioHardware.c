@@ -44,29 +44,94 @@ class GRAY_RadioHardware
 	static const int RF10 = GRAY_ERadioModel.RF10;
 	static const int FM25 = GRAY_ERadioModel.FM_25_KHZ;
 	static const int FM12 = GRAY_ERadioModel.FM_12_5_KHZ;
-	// Three bits in GRAY_HardwareHint. Do not add a ninth ID without changing the wire format.
 	static const int ASIP = GRAY_ERadioModel.RT_1523F;
 	static const int COUNT = 9;
 
-	// The fourth model bit lives in an unused bit of the equipment and
-	// loudspeaker reports. Reserve one wire code for 150 Hz tone defeat.
+	// Four bits on the wire. 0..8 index the existing hardware tables.
+	// Other values describe the controls on a particular receiver. Decode
+	// them before indexing SENSE, BAND or the antenna tables.
+	static const int FALCON_TONE = 9;
+	static const int RT841_OPEN = 10;
+	static const int FALCON_AM_OPEN = 11;
+	static const int FALCON_AM = 12;
+	static const int FALCON_OPEN = 13;
+	static const int FALCON_NOISE = 14;
 	static const int ASIP_NO_TONE = 15;
 
+	//------------------------------------------------------------------------------------------------
+	static int PanelCode(GRAY_EPackType kind, int word)
+	{
+		if (kind == GRAY_EPackType.ASIP)
+		{
+			if ((word & 15) == GRAY_EASIPFunction.SQ_OFF)
+				return ASIP_NO_TONE;
+			return ASIP;
+		}
+		bool monitor = (word & GRAY_PackReceiver.MONITOR) != 0;
+		if (kind == GRAY_EPackType.RT841)
+		{
+			if (monitor)
+				return RT841_OPEN;
+			return PRC77;
+		}
+		if (word & GRAY_PackReceiver.AM)
+		{
+			if (monitor)
+				return FALCON_AM_OPEN;
+			return FALCON_AM;
+		}
+		if (monitor)
+			return FALCON_OPEN;
+		if (word & GRAY_PackReceiver.NO_TONE)
+			return FALCON_NOISE;
+		return FALCON_TONE;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static int Code(int model, BaseTransceiver dial)
 	{
-		if (model == ASIP)
+		if (model == ASIP || model == PRC77 || model == FM25)
 		{
 			GRAY_ASIPConsole rt = GRAY_ASIPConsole.From(dial);
-			if (rt && rt.Function() == GRAY_EASIPFunction.SQ_OFF)
-				return ASIP_NO_TONE;
+			if (rt)
+				return PanelCode(rt.Kind(), rt.Controls());
 		}
 		return model;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	static bool Amplitude(int code)
+	{
+		return code == FALCON_AM || code == FALCON_AM_OPEN;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool OpenMonitor(int code)
+	{
+		return code == ASIP_NO_TONE || code == RT841_OPEN || code == FALCON_OPEN || code == FALCON_AM_OPEN;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The RT-841 transmits the 150 Hz tone in ON as well as SQUELCH.
+	// Distinguish the receive gate from the modulation sent to the net.
+	static bool Compatible(int sender, int receiver)
+	{
+		if (Amplitude(sender) != Amplitude(receiver))
+			return false;
+		if (sender == ASIP_NO_TONE || sender == FALCON_OPEN || sender == FALCON_NOISE)
+			return receiver != ASIP && receiver != PRC77 && receiver != FALCON_TONE;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static int Decode(int code)
 	{
 		if (code == ASIP_NO_TONE)
 			return ASIP;
+		if (code == RT841_OPEN)
+			return PRC77;
+		if (code >= FALCON_TONE && code <= FALCON_NOISE)
+			return FM25;
 		if (code < 0 || code >= COUNT)
 			return UNKNOWN;
 		return code;

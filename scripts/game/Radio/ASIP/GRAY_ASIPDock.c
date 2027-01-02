@@ -21,7 +21,7 @@ class GRAY_ASIPDock : ScriptedInventoryOperationCallback
 
 	bool Install(GRAY_ASIPConsole radio, SCR_PlayerController pc, GRAY_VehicleStation station)
 	{
-		if (!radio || !radio.Dial() || radio.Mounted() || !radio.Machine() || !Seat(pc, station))
+		if (!radio || !radio.Dial() || radio.Mounted() || !radio.Machine() || !Seat(pc, station) || !station.AcceptsPack(radio.Kind()))
 			return false;
 
 		IEntity body = pc.GetControlledEntity();
@@ -90,7 +90,7 @@ class GRAY_ASIPDock : ScriptedInventoryOperationCallback
 			return false;
 
 		GRAY_VehicleStation station = GRAY_VehicleStation.Resolve(box.GetOwner());
-		if (!station || station.ASIPStorage() != box)
+		if (!station || !station.AcceptsPack(radio.Kind()) || station.ASIPStorage() != box)
 			return false;
 		SCR_Faction faction = station.RackFaction(null);
 		// Unoccupied vehicles can have no affiliation until the first driver enters.
@@ -173,13 +173,31 @@ modded class GRAY_VehicleComms
 modded class GRAY_VehicleStation
 {
 	static const ResourceName ASIP_ENDPOINT = "{54E9EF007E06DE8A}prefabs/Radio_VoiceASIP.et";
+	static const ResourceName FALCON_ENDPOINT = "{6B9592AAA4AED1D5}prefabs/Radio_Voice117F.et";
+	static const ResourceName RT841_ENDPOINT = "{749BB19F2CA9E387}prefabs/Radio_Voice77.et";
+
 	protected GRAY_ASIPDock m_ASIPDock;
+
+	static bool PackEndpoint(ResourceName prefab)
+	{
+		return prefab == ASIP_ENDPOINT || prefab == FALCON_ENDPOINT || prefab == RT841_ENDPOINT;
+	}
+
+	// The optional cargo mount on an ordinary vehicle remains ASIP-only.
+	bool AcceptsPack(GRAY_EPackType kind)
+	{
+		if (RackRadio == FALCON_ENDPOINT)
+			return kind == GRAY_EPackType.RT1796;
+		if (RackRadio == RT841_ENDPOINT)
+			return kind == GRAY_EPackType.RT841;
+		return kind == GRAY_EPackType.ASIP;
+	}
 
 	// The endpoint is only a crew connection to the inventory receiver.
 	// A vehicle with a different primary can opt into a second position.
 	int ASIPSlot()
 	{
-		if (RackRadio == ASIP_ENDPOINT)
+		if (PackEndpoint(RackRadio))
 			return 0;
 		return 1;
 	}
@@ -206,7 +224,7 @@ modded class GRAY_VehicleStation
 
 	bool ASIPAttach(GRAY_ASIPDock dock, GRAY_ASIPMachine rt)
 	{
-		if (!rt || !rt.Portable() || !rt.Portable().Dial() || !dock || m_ASIPDock != dock || !ASIPStorage())
+		if (!rt || !rt.Portable() || !rt.Portable().Dial() || !AcceptsPack(rt.Portable().Kind()) || !dock || m_ASIPDock != dock || !ASIPStorage())
 			return false;
 		int slot = ASIPSlot();
 		if (slot)

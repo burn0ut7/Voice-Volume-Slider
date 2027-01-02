@@ -1,4 +1,4 @@
-[EntityEditorProps(category: "Voice Slider/Radio", description: "AN/PRC-119F with RT-1523F receiver-transmitter")]
+[EntityEditorProps(category: "Voice Slider/Radio", description: "Interactive manpack receiver-transmitter")]
 class GRAY_RT1523ComponentClass : GRAY_HandheldRadioComponentClass
 {
 }
@@ -8,7 +8,7 @@ class GRAY_RT1523Component : GRAY_HandheldRadioComponent
 	protected GRAY_ASIPConsole m_Console;
 	protected ref GRAY_ASIPFace m_Face;
 	protected InventoryStorageSlot m_AntennaSeat;
-	protected GRAY_ASIPLCD m_LCD;
+	protected GRAY_PackLCD m_LCD;
 
 	// A native equipment slot is the outside of the carrier. Ordinary cargo
 	// remains IN_STORAGE and follows the stock visibility and occlusion rules.
@@ -111,11 +111,14 @@ class GRAY_RT1523Component : GRAY_HandheldRadioComponent
 
 	override bool GRAY_IsFlat(BaseTransceiver dial = null)
 	{
-		if (!m_Console || m_Console.Mounted() || !m_Socket || !m_Socket.Part())
+		if (!m_Console || m_Console.Mounted() || !m_Socket)
+			return false;
+		bool highBand = m_Console.Kind() == GRAY_EPackType.RT1796 && dial && dial.GetFrequency() >= 90000;
+		if ((highBand && !m_Socket.Part(1)) || (!highBand && !m_Socket.Part()))
 			return false;
 		ChimeraCharacter body = Wearer();
 		bool prone = body && body.GetCharacterController() && body.GetCharacterController().GetStance() == ECharacterStance.PRONE;
-		return prone != m_Console.Bent();
+		return prone != (!highBand && m_Console.Bent());
 	}
 
 	override int GRAY_Fit(BaseTransceiver dial, out int model)
@@ -151,6 +154,8 @@ class GRAY_RT1523Component : GRAY_HandheldRadioComponent
 
 	override bool PanelKeyValid(int key)
 	{
+		if (m_Console && m_Console.Kind() != GRAY_EPackType.ASIP)
+			return key == -1 || m_Console.Accepts(key);
 		return key >= -1 && key <= GRAY_EASIPKey.SOCKET;
 	}
 
@@ -165,7 +170,7 @@ class GRAY_RT1523Component : GRAY_HandheldRadioComponent
 	{
 		if (m_Console)
 			m_Console.ReleaseGlass();
-		return new GRAY_ASIPLCD();
+		return GRAY_PackLCD.ForRadio(m_Console);
 	}
 
 	bool HasHandDisplay()
@@ -175,7 +180,7 @@ class GRAY_RT1523Component : GRAY_HandheldRadioComponent
 
 	override protected void StartDisplay()
 	{
-		m_LCD = GRAY_ASIPLCD.Cast(m_Display);
+		m_LCD = GRAY_PackLCD.Cast(m_Display);
 		UpdateDisplay(0, false);
 	}
 
@@ -195,7 +200,7 @@ class GRAY_RT1523Component : GRAY_HandheldRadioComponent
 
 	override protected void BuildPanel(GRAY_RadioPanel panel)
 	{
-		m_Face = new GRAY_ASIPFace();
+		m_Face = GRAY_PackFace.Panel(m_Console);
 		m_Face.Build(panel, false);
 		// Tip the top plate toward the operator without pointing a straight
 		// whip into their face. Keep the housing fixed in the support hand.
@@ -204,8 +209,12 @@ class GRAY_RT1523Component : GRAY_HandheldRadioComponent
 
 	override protected void UpdateMechanism(float dt)
 	{
-		if (m_Face)
-			m_Face.Update(m_Console, m_Console.Whip());
+		if (!m_Face)
+			return;
+		m_Face.Update(m_Console, m_Console.Whip());
+		GRAY_PackFace pack = GRAY_PackFace.Cast(m_Face);
+		if (pack)
+			pack.HighFitting(m_Console.Whip(1));
 	}
 
 	override void PanelEvent(int id, GRAY_EPanelEvent phase, vector uv, int delta)
@@ -225,7 +234,10 @@ class GRAY_RT1523Component : GRAY_HandheldRadioComponent
 			}
 			return;
 		}
-		GRAY_ASIPFace.Event(m_Console, id, phase, delta);
+		if (m_Console.Kind() != GRAY_EPackType.ASIP)
+			GRAY_PackFace.Input(m_Console, id, phase, delta);
+		else
+			GRAY_ASIPFace.Event(m_Console, id, phase, delta);
 	}
 
 	override void OnDelete(IEntity owner)

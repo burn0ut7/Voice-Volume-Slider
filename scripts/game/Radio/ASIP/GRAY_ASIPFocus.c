@@ -5,12 +5,13 @@ class GRAY_ASIPFocus
 	protected CameraManager m_Manager;
 	protected CameraBase m_Return;
 	protected IEntity m_Plate;
+	protected IEntity m_Carrier;
 	protected vector m_Start[4];
 	protected float m_fLeanFov = 33;
 	protected bool m_bCrew;
 	protected vector EYE = "0 -0.005 0.224";
 	protected vector FACE = "0 -0.005 0.014";
-	protected static const float LEAN_DISTANCE = 0.21;
+	protected float m_fLeanDistance = 0.21;
 	protected vector m_Angles;
 	protected float m_fMouseScale;
 	protected bool m_bReturning;
@@ -68,7 +69,56 @@ class GRAY_ASIPFocus
 		if (centre != vector.Zero)
 		{
 			FACE = centre;
-			EYE = centre + Vector(0, 0, LEAN_DISTANCE);
+			EYE = centre + Vector(0, 0, m_fLeanDistance);
+		}
+		GRAY_ASIPConsole radio = GRAY_ASIPConsole.Find(plate);
+		GRAY_ASIPHousing rack = GRAY_ASIPHousing.Cast(radio);
+		if (radio && !rack && radio.Kind() == GRAY_EPackType.ASIP)
+		{
+			InventoryItemComponent item = InventoryItemComponent.Cast(plate.FindComponent(InventoryItemComponent));
+			if (item)
+			{
+				GRAY_ASIPReceiverSlot slot = GRAY_ASIPReceiverSlot.Cast(item.GetParentSlot());
+				if (slot && slot.GetStorage())
+					m_Carrier = slot.GetStorage().GetOwner();
+			}
+		}
+		if (radio && (radio.Kind() != GRAY_EPackType.ASIP || (rack && !rack.Accessory())))
+		{
+			// Horizontal span includes the guards, the edge of the controls
+			// on the adapter and perspective at the top of each shaft.
+			float width, height;
+			GetGame().GetWorkspace().GetScreenSize(width, height);
+			float aspect = Math.Clamp(width / Math.Max(1, height), 1.1, 2.4);
+			float extent = Math.Max(0.065, 0.15 / aspect);
+			// Looking down the side of an RT-841 shaft hides the legend
+			// behind it. Step back and keep the same angular framing.
+			if (radio.Kind() == GRAY_EPackType.RT841)
+			{
+				m_fLeanDistance = 0.365;
+				if (rack)
+					m_fLeanDistance = 0.435;
+			}
+			if (rack)
+			{
+				if (radio.Kind() == GRAY_EPackType.RT841)
+				{
+					FACE = "0.043 -0.008 0.014";
+					extent = Math.Max(0.11, 0.209 / aspect);
+				}
+				else if (radio.Kind() == GRAY_EPackType.ASIP)
+				{
+					FACE = "0 -0.049 0.014";
+					extent = Math.Max(0.111, 0.134 / aspect);
+				}
+				else
+				{
+					FACE = "0 -0.031 0.014";
+					extent = Math.Max(0.125, 0.175 / aspect);
+				}
+			}
+			EYE = FACE + Vector(0, 0, m_fLeanDistance);
+			m_fLeanFov = Math.Atan2(extent, m_fLeanDistance) * 2 * Math.RAD2DEG;
 		}
 		m_Manager = GetGame().GetCameraManager();
 		if (!m_Manager || !plate)
@@ -84,7 +134,7 @@ class GRAY_ASIPFocus
 		m_fFov = m_Return.GetVerticalFOV();
 		vector toPlate = FACE - m_Start[3];
 		m_fStartDistance = toPlate.Length();
-		m_bTrackPlate = m_fStartDistance > LEAN_DISTANCE + 0.01 && vector.Dot(toPlate.Normalized(), m_Start[2]) > 0.80;
+		m_bTrackPlate = m_fStartDistance > m_fLeanDistance + 0.01 && vector.Dot(toPlate.Normalized(), m_Start[2]) > 0.80;
 		m_bObstructed = exterior && (m_fStartDistance > 2.35 || !ClearApproach(source[3]));
 		if (m_bTrackPlate)
 			m_StartOffset = (m_Start[2] - toPlate.Normalized()) / Math.Tan(Math.Max(m_fFov, 1) * Math.DEG2RAD * 0.5);
@@ -156,14 +206,31 @@ class GRAY_ASIPFocus
 		return delta;
 	}
 
+	// The ASIP pouch folds away with the inspection movement. This is a
+	// local animation on the ground model, independent of the worn mesh.
+	protected void Cover(float blend)
+	{
+		if (!m_Carrier || m_Carrier.IsDeleted())
+			return;
+		float lift = blend * blend * (3 - 2 * blend);
+		GRAY_ASIPFace.Joint(m_Carrier, "i_flap", Vector(0, 0, -140 * lift));
+		m_Carrier.Update();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Update(float dt)
 	{
 		if (m_bReturning)
 		{
 			m_fBlend = Math.Max(0, m_fBlend - dt / (0.21 + m_fExtraTime));
+			Cover(m_fBlend);
 			return;
 		}
-		m_fBlend = Math.Min(1, m_fBlend + dt / (0.29 + m_fExtraTime));
+		if (m_fBlend < 1)
+		{
+			m_fBlend = Math.Min(1, m_fBlend + dt / (0.29 + m_fExtraTime));
+			Cover(m_fBlend);
+		}
 		if (m_Motion == vector.Zero || dt <= 0)
 			return;
 		// Integrate each relative delta exactly once. A short time-based
@@ -215,7 +282,7 @@ class GRAY_ASIPFocus
 	// panel, especially when the driver looks across the transmission tunnel.
 	protected void Track(float w, float fov, vector close[4], out vector pose[4])
 	{
-		float ratio = LEAN_DISTANCE / m_fStartDistance;
+		float ratio = m_fLeanDistance / m_fStartDistance;
 		float travel = (1 - Math.Pow(ratio, w)) / (1 - ratio);
 		pose[3] = EyeAt(travel);
 		vector bearing = (FACE - pose[3]).Normalized();
@@ -278,6 +345,8 @@ class GRAY_ASIPFocus
 
 	void Close()
 	{
+		Cover(0);
+		m_Carrier = null;
 		m_Return = null;
 		m_Manager = null;
 		m_Plate = null;

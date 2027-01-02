@@ -81,11 +81,18 @@ class GRAY_SpeakerGain
 
 	// The 26 existing marker slots are shared with Babel and player volume.
 	// The signal sends the square root of each power level to two serial buses.
-	protected static const ref array<float> LEVELS = {
-		0, 0.000016, 0.000030, 0.000056, 0.0001, 0.00018, 0.00032,
-		0.00056, 0.001, 0.0018, 0.003, 0.0056, 0.01, 0.018, 0.03,
-		0.05, 0.08, 0.125, 0.20, 0.30, 0.45, 0.60, 1, 1.05, 1.15, 1.25
-	};
+	protected static const ref array<float> LEVELS = BuildLevels();
+
+	//////////////////////////////////////////////////////////////////////////////////////////////////
+	protected static ref array<float> BuildLevels()
+	{
+		array<float> values = {
+			0, 0.000016, 0.000030, 0.000056, 0.0001, 0.00018, 0.00032,
+			0.00056, 0.001, 0.0018, 0.003, 0.0056, 0.01, 0.018, 0.03,
+			0.05, 0.08, 0.125, 0.20, 0.30, 0.45, 0.60, 1, 1.05, 1.15, 1.25
+		};
+		return values;
+	}
 
 	protected static int GainIndex(float gain)
 	{

@@ -121,13 +121,14 @@ modded class GRAY_RadioSpeaker
 		}
 		else
 		{
-			int model = GRAY_RadioHardware.ASIP;
-			int code = model;
-			if (machine.Function() == GRAY_EASIPFunction.SQ_OFF)
-				code = GRAY_RadioHardware.ASIP_NO_TONE;
+			int code = machine.HardwareCode();
+			int model = GRAY_RadioHardware.Decode(code);
 			int issued = GRAY_RadioKit.Default().Issued(model, true);
-			Fit = GRAY_RadioKit.Pack(machine.Milliwatts(), GRAY_RadioKit.Aerial(issued, model, true));
-			Profile = Kind | 4 | GRAY_SpeakerReceiver.ModelBits(code) | (GRAY_ERadioOutput.HEADSET << 6);
+			int aerial = GRAY_RadioKit.Aerial(issued, model, true);
+			if (GRAY_RT841Machine.Cast(machine))
+				aerial = GRAY_RT841Machine.VehicleAerial(machine.Circuit(true), machine.Frequency());
+			Fit = GRAY_RadioKit.Pack(machine.Milliwatts(), aerial);
+			Profile = Kind | 4 | GRAY_SpeakerReceiver.PanelBits(code, machine.Circuit(true)) | (GRAY_ERadioOutput.HEADSET << 6);
 		}
 		Panel.SetSpeaker(this);
 		GRAY_RadioSpeaker other = Panel.OtherSpeaker();

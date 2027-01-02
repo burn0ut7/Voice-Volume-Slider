@@ -1,0 +1,43 @@
+GenericEntity Bench_RT841 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 35.000 1.000 34.750
+}
+GenericEntity Review_RT841 : "{5BFBB0669CC981D3}prefabs/Items/Equipment/Radios/Radio_RT841_AT271A.et" {
+ coords 34.745 2.269 34.680
+ angles 90 180 0
+}
+GenericEntity Review_Pack_RT841 : "{33F908D53D5E1B04}prefabs/Items/Equipment/Radios/Carrier_RT841.et" {
+ coords 35.257 2.470 34.690
+ angles 0 180 0
+}
+Vehicle Review_VRC64 : "{CFA8E7E0348B0B21}prefabs/Vehicles/Wheeled/M151A2/M151A2_VRC64.et" {
+ coords 34.000 1.180 25.000
+}
+GenericEntity Bench_RT1796 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 38.000 1.000 34.750
+}
+GenericEntity Review_RT1796 : "{5430FE6DCAE333C7}prefabs/Items/Equipment/Radios/Radio_RT1796.et" {
+ coords 37.745 2.328 34.680
+ angles 90 180 0
+}
+GenericEntity Review_Pack_RT1796 : "{669B87BFB87A24AB}prefabs/Items/Equipment/Radios/Carrier_RT1796.et" {
+ coords 38.257 2.337 34.690
+ angles 0 180 0
+}
+Vehicle Review_VRC103 : "{1DB4838277EDF5FD}prefabs/Vehicles/Wheeled/M151A2/M151A2_VRC103.et" {
+ coords 38.000 1.180 25.000
+}
+GenericEntity Bench_RT1523 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ coords 41.000 1.000 34.750
+}
+GenericEntity Review_RT1523 : "{AC701275FF30556B}prefabs/Items/Equipment/Radios/Radio_RT1523.et" {
+ coords 40.745 2.227 34.680
+ angles 90 180 0
+}
+GenericEntity Review_Pack_RT1523 : "{75E7914EDEB4823D}prefabs/Items/Equipment/Radios/Carrier_ASIP.et" {
+ coords 41.257 2.237 34.690
+ angles 0 180 0
+}
+Vehicle Review_MX12275 : "{1D8F31AECB13F5E6}prefabs/Vehicles/Wheeled/M151A2/M151A2_MX12275.et" {
+ coords 42.000 1.180 25.000
+}
+

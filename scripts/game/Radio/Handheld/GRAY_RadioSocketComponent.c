@@ -135,6 +135,12 @@ class GRAY_RadioSocketComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool PositioningPort(int slot)
+	{
+		return slot == 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected IEntity Carried(InventoryStorageManagerComponent inventory, bool shortest, int slot)
 	{
 		array<IEntity> items = {};
@@ -144,7 +150,7 @@ class GRAY_RadioSocketComponent : ScriptComponent
 		foreach (IEntity item : items)
 		{
 			GRAY_WhipComponent whip = GRAY_WhipComponent.Find(item);
-			if (!whip || whip.Positioning != (slot == 1) || !inventory.Contains(item) || !inventory.CanMoveItemToStorage(item, m_Storage, slot))
+			if (!whip || whip.Positioning != PositioningPort(slot) || !inventory.Contains(item) || !inventory.CanMoveItemToStorage(item, m_Storage, slot))
 				continue;
 			InventoryItemComponent part = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
 			if (!part || !part.GetParentSlot() || part.GetParentSlot().GetStorage().GetOwner().FindComponent(GRAY_RadioSocketComponent))

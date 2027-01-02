@@ -1,0 +1,87 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "AN/PRC-77 manpack"
+     Description "RT-841 on an LC-2 frame. Wear on your back or transfer the receiver to an AN/VRC-64 rack."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 2.06
+     SizeSetupStrategy Manual
+     ItemDimensions 31 47 18
+     ItemVolume 19500
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{A51515230000203D}" {
+      CameraOrbitAngles -12 -25 0
+      CameraDistanceToItem 3.3
+      CameraOffset 0 -0.218 0
+      FOV 10
+     }
+    }
+    m_Size SLOT_2x2
+    m_SlotType SLOT_BACKPACK
+   }
+  }
+  MeshObject "{A515152300002016}" {
+   Object "{D960D76A4A0BE01E}Assets/Items/Equipment/Radios/Manpacks/Carrier_RT841.xob"
+   InheritVisibility 1
+  }
+  RigidBody "{A515152300002017}" {
+   CenterOfMass 0 -0.21 -0.04
+   ModelGeometry 1
+  }
+  BaseLoadoutClothComponent "{A515152300002018}" {
+   AreaType LoadoutBackpackArea "{A515152300002019}" {
+   }
+   WornModel "{D444061F61A1E689}Assets/Items/Equipment/Radios/Manpacks/Carrier_RT841_Worn.xob"
+   ItemModel "{D960D76A4A0BE01E}Assets/Items/Equipment/Radios/Manpacks/Carrier_RT841.xob"
+   VisibleInVehicle 0
+   DepthBack 0.025
+   OffsetShoulderLeft -0.1
+   OffsetShoulderRight 0.1
+  }
+  SCR_EquipmentStorageComponent "{A51515230000201A}" {
+   Priority 60
+   StoragePurpose 0x40 0x1
+   UseVirtualInventoryReplication 0
+   InitialStorageSlots {
+    GRAY_ASIPReceiverSlot Receiver {
+     PivotID "spine5"
+     Offset 0 0.38006 -0.2101
+     Angles 95.68 180 0
+     DisablePhysicsInteraction 1
+     Prefab "{EF5A34990A39FAF6}prefabs/Items/Equipment/Radios/Radio_RT841.et"
+     AllowedItemTypes {
+      "GRAY_RT841_SET"
+     }
+     AnimatedMeshRefference "{D444061F61A1E689}Assets/Items/Equipment/Radios/Manpacks/Carrier_RT841_Worn.xob"
+    }
+   }
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 -0.08 0
+     }
+     Radius 0.225
+    }
+   }
+   additionalActions {
+    GRAY_ASIPInspectAction "{A515152310010003}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo SCR_ActionUIInfo "{A515152310010004}" {
+      Name "Operate RT-841"
+     }
+    }
+    SCR_EquipClothAction "{A51515230000201B}" : "{83B98F1A96591AC6}Prefabs/Characters/Core/Actions/EquipClothAction.conf" {
+    }
+   }
+  }
+ }
+}

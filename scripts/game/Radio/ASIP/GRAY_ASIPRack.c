@@ -12,7 +12,7 @@ modded class GRAY_RackUnit
 
 	protected void Place()
 	{
-		if (m_Mount || !m_Station || (m_iSlot && m_Station.RackRadio == GRAY_VehicleStation.ASIP_ENDPOINT))
+		if (m_Mount || !m_Station || (m_iSlot && GRAY_VehicleStation.PackEndpoint(m_Station.RackRadio)))
 			return;
 		m_Mount = GRAY_ASIPPosition.Attach(m_Station.GetOwner());
 		if (m_Mount)
@@ -110,13 +110,24 @@ modded class GRAY_RackUnit
 			m_Tuned[0] = khz;
 		m_bKnobOn = source.InService();
 		m_iPowerMW = source.Milliwatts();
+		GRAY_RT841Machine analog = GRAY_RT841Machine.Cast(source);
+		if (analog)
+		{
+			// AM-2060 has an on/off switch. Its audio follows the RT volume.
+			m_iSpeakerLevel = analog.SpeakerLevel();
+			if (m_Speaker && m_Speaker.Level != PanelLevel())
+				m_Speaker.SetOutput(PanelLevel());
+		}
 		if (m_Speaker)
 		{
-			int code = GRAY_RadioHardware.ASIP;
-			if (source.Function() == GRAY_EASIPFunction.SQ_OFF)
-				code = GRAY_RadioHardware.ASIP_NO_TONE;
-			m_Speaker.Profile = (m_Speaker.Profile & ~GRAY_SpeakerReceiver.ModelBits(15)) | GRAY_SpeakerReceiver.ModelBits(code);
-			m_Speaker.Fit = GRAY_RadioKit.Pack(m_iPowerMW, GRAY_RadioKit.Aerial(m_Speaker.Fit, GRAY_RadioHardware.ASIP, true));
+			int code = source.HardwareCode();
+			int model = GRAY_RadioHardware.Decode(code);
+			int mask = GRAY_SpeakerReceiver.ModelBits(15) | (7 << 20);
+			m_Speaker.Profile = (m_Speaker.Profile & ~mask) | GRAY_SpeakerReceiver.PanelBits(code, source.Circuit(true));
+			int aerial = GRAY_RadioKit.Aerial(m_Speaker.Fit, model, true);
+			if (analog)
+				aerial = GRAY_RT841Machine.VehicleAerial(source.Circuit(true), khz);
+			m_Speaker.Fit = GRAY_RadioKit.Pack(m_iPowerMW, aerial);
 		}
 		Publish();
 	}

@@ -76,7 +76,10 @@ class GRAY_ASIPTarget : GRAY_PanelTarget
 			}
 			return;
 		}
-		GRAY_ASIPFace.Event(Console, id, phase, delta);
+		if (Console && Console.Kind() != GRAY_EPackType.ASIP)
+			GRAY_PackFace.Input(Console, id, phase, delta);
+		else
+			GRAY_ASIPFace.Event(Console, id, phase, delta);
 	}
 }
 
@@ -133,7 +136,7 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 	{
 		m_bFixed = fixed;
 		m_Console = console;
-		m_Face = new GRAY_ASIPFace();
+		m_Face = GRAY_PackFace.Panel(console);
 		m_Face.Build(this, adapter != null, fixed);
 		if (!(console.Stroke() & GRAY_ASIPMachine.HELD))
 			m_iStroke = console.Stroke();
@@ -143,6 +146,13 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 			GRAY_ASIPTarget supply = new GRAY_ASIPTarget(adapter);
 			supply.Console = console;
 			UseTarget(supply);
+			GRAY_PackFace pack = GRAY_PackFace.Cast(m_Face);
+			if (pack)
+			{
+				pack.Adapter(this);
+				UseTarget();
+				return;
+			}
 			m_Breaker = Add(GRAY_EASIPKey.BREAKER, GRAY_EPanelPart.KEY, "0.043 -0.075 0.036", "-0.0033 0 0", "0 -0.0033 0", 1, 0, "i_breaker");
 			m_Breaker.RiggedShape(GRAY_ASIPSkins.Toggle("0.043 -0.075 0.0274"), "-90 0 0");
 			m_Remote = Add(GRAY_EASIPKey.LOCAL, GRAY_EPanelPart.KEY, "-0.006 -0.087 0.036", "-0.0033 0 0", "0 -0.0033 0", 1, 0, "i_remote");
@@ -180,6 +190,13 @@ class GRAY_ASIPPanel : GRAY_RadioPanel
 			mic.ConfigureMotion("-0.574 -0.320 0.754", vector.Zero);
 		}
 		UseTarget();
+	}
+
+	void HighFitting(IEntity aerial)
+	{
+		GRAY_PackFace pack = GRAY_PackFace.Cast(m_Face);
+		if (pack)
+			pack.HighFitting(aerial);
 	}
 
 	void ResumeLook()

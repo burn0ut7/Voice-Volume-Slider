@@ -5,10 +5,13 @@ class GRAY_ASIPConsoleClass : ScriptComponentClass
 
 class GRAY_ASIPConsole : ScriptComponent
 {
-	[Attribute("", UIWidgets.EditBox, "Issued SC frequencies in kHz. MAN, 1–6, CUE. Zero is empty.", category: "Manpack")]
+	[Attribute("0", UIWidgets.ComboBox, "Receiver in this item, crew endpoint or visible housing.", "", ParamEnumArray.FromEnum(GRAY_EPackType), category: "Manpack")]
+	protected GRAY_EPackType m_eReceiver;
+
+	[Attribute("", UIWidgets.EditBox, "Issued frequencies in kHz. 119F MAN, 1–6, CUE. 117F nets 00–99. Zero is empty.", category: "Manpack")]
 	protected ref array<int> m_aPresets;
 
-	[Attribute("0", UIWidgets.CheckBox, "Separate AM-7238 fitted to vehicle amplifier mount. Leave off for MX-12275.", category: "Vehicle")]
+	[Attribute("0", UIWidgets.CheckBox, "Vehicle RF amplifier fitted (AM-7238 or AM-7588A). Leave off for MX-12275 or AM-2060.", category: "Vehicle")]
 	bool Amplifier;
 
 	[RplProp(onRplName: "Changed")]
@@ -23,6 +26,15 @@ class GRAY_ASIPConsole : ScriptComponent
 	protected string m_sDisplay;
 	[RplProp(condition: RplCondition.Custom, customConditionName: "StreamReadout")]
 	protected int m_iStroke;
+
+	// Only the operating net's alternate PTT target, never its preset bank.
+	[RplProp(condition: RplCondition.Custom, customConditionName: "StreamReadout")]
+	protected int m_iChangeover;
+
+	int Changeover()
+	{
+		return m_iChangeover;
+	}
 
 	// Crew terminals and portables keep their own device state. The extra
 	// mesh on the vehicle delivers the LCD only to nearby observers.
@@ -71,6 +83,74 @@ class GRAY_ASIPConsole : ScriptComponent
 		if (!dial || !dial.GetRadio())
 			return null;
 		return Find(dial.GetRadio().GetOwner());
+	}
+
+	GRAY_EPackType Kind()
+	{
+		return m_eReceiver;
+	}
+
+	int Options()
+	{
+		return m_iClockShift;
+	}
+
+	bool Monitor()
+	{
+		if (m_eReceiver == GRAY_EPackType.ASIP)
+			return Function() == GRAY_EASIPFunction.SQ_OFF;
+		return (m_iControl & GRAY_PackReceiver.MONITOR) != 0;
+	}
+
+	bool AmplitudeModulated()
+	{
+		return m_eReceiver == GRAY_EPackType.RT1796 && (m_iControl & GRAY_PackReceiver.AM);
+	}
+
+	bool CanTransmit()
+	{
+		return m_eReceiver == GRAY_EPackType.ASIP || !(m_iControl & GRAY_PackReceiver.INHIBIT);
+	}
+
+	bool Empty()
+	{
+		if (m_eReceiver == GRAY_EPackType.RT1796)
+			return (m_iControl & (1 << 14)) != 0;
+		return m_eReceiver == GRAY_EPackType.ASIP && (m_iControl & GRAY_ASIPSet.EMPTY);
+	}
+
+	bool Legal(int khz)
+	{
+		if (m_eReceiver == GRAY_EPackType.RT1796)
+			return GRAY_FalconNet.Valid(khz);
+		if (m_eReceiver == GRAY_EPackType.RT841)
+			return khz >= 30000 && khz <= 75950 && khz % 50 == 0;
+		return GRAY_ASIPSet.Valid(khz);
+	}
+
+	int Step(int khz, int delta)
+	{
+		int low = 30000;
+		int high = GRAY_ASIPSet.MAX_KHZ;
+		int spacing = GRAY_ASIPSet.STEP_KHZ;
+		if (m_eReceiver == GRAY_EPackType.RT841)
+		{
+			high = 75950;
+			spacing = 50;
+		}
+		else if (m_eReceiver == GRAY_EPackType.RT1796)
+		{
+			high = 511999;
+			spacing = 1;
+		}
+		else
+			khz = GRAY_ASIPSet.DialStep(khz);
+		khz += spacing * delta;
+		if (khz > high)
+			return low;
+		if (khz < low)
+			return high;
+		return khz;
 	}
 
 	int Controls()
@@ -172,8 +252,20 @@ class GRAY_ASIPConsole : ScriptComponent
 
 		int model;
 		int fit = m_Item.GRAY_Fit(dial, model);
-		m_Set = new GRAY_ASIPMachine();
-		m_Set.Issue(GRAY_ASIPSet.DialStep(dial.GetFrequency()), GRAY_RadioKit.Power(fit, model), m_Device.IsPowered(), m_aPresets);
+		int initial = dial.GetFrequency();
+		switch (m_eReceiver)
+		{
+			case GRAY_EPackType.RT1796:
+				m_Set = new GRAY_FalconMachine();
+				break;
+			case GRAY_EPackType.RT841:
+				m_Set = new GRAY_RT841Machine();
+				break;
+			default:
+				m_Set = new GRAY_ASIPMachine();
+				initial = GRAY_ASIPSet.DialStep(initial);
+		}
+		m_Set.Issue(initial, GRAY_RadioKit.Power(fit, model), m_Device.IsPowered(), m_aPresets);
 		m_Set.Bind(this);
 		m_Device.m_OnPowerChanged.Insert(PowerChanged);
 		m_Device.m_OnTansceiverFrequencyChangedInvoker.Insert(Tuned);
@@ -253,8 +345,21 @@ class GRAY_ASIPConsole : ScriptComponent
 	{
 		int index = (m_iControl >> 4) & 7;
 		string memory = "CH " + GRAY_ASIPSet.ChannelName(index);
+		string family = "119F";
+		if (m_eReceiver == GRAY_EPackType.RT1796)
+		{
+			family = "117F";
+			memory = "NET " + ((m_iControl >> 21) & 127).ToString(2);
+		}
+		else if (m_eReceiver == GRAY_EPackType.RT841)
+		{
+			family = "77";
+			memory = "30–52";
+			if (m_iControl & GRAY_RT841Machine.HIGH_BAND)
+				memory = "53–75";
+		}
 		if (!m_Endpoint)
-			return "119F  " + memory;
+			return family + "  " + memory;
 		string rack = "Rack " + (m_Endpoint.Slot() + 1).ToString();
 		int panel = m_Endpoint.SpeakerLevel(Dial());
 		if (panel >= 0)
@@ -264,6 +369,8 @@ class GRAY_ASIPConsole : ScriptComponent
 
 	protected void Changed()
 	{
+		if (m_Item && !m_Item.HasHandDisplay())
+			GRAY_PackFace.Pose(this, GetOwner());
 		if (m_Item && m_bShownBent != Bent())
 		{
 			m_bShownBent = Bent();
@@ -281,7 +388,7 @@ class GRAY_ASIPConsole : ScriptComponent
 			control |= 1 << 20;
 		string readout;
 		int page;
-		if (supplied)
+		if (supplied || m_eReceiver == GRAY_EPackType.RT841)
 		{
 			page = machine.Page();
 			if (page == GRAY_EASIPPage.BLANK)
@@ -290,7 +397,11 @@ class GRAY_ASIPConsole : ScriptComponent
 				readout = machine.Display();
 		}
 		int shift = machine.ClockShift();
-		if (m_iControl == control && m_iCircuit == circuit && m_sDisplay == readout && m_iPage == page && m_iClockShift == shift && m_iStroke == machine.Stroke())
+		int changeover;
+		GRAY_FalconReceiver falcon = GRAY_FalconReceiver.Cast(machine);
+		if (falcon && supplied && StreamReadout())
+			changeover = falcon.Changeover();
+		if (m_iControl == control && m_iCircuit == circuit && m_sDisplay == readout && m_iPage == page && m_iClockShift == shift && m_iStroke == machine.Stroke() && m_iChangeover == changeover)
 			return;
 
 		bool moved = m_iControl != control || m_iCircuit != circuit;
@@ -300,6 +411,7 @@ class GRAY_ASIPConsole : ScriptComponent
 		m_iPage = page;
 		m_iClockShift = shift;
 		m_iStroke = machine.Stroke();
+		m_iChangeover = changeover;
 		if (moved)
 			Changed();
 		PublishReadout();
@@ -324,9 +436,10 @@ class GRAY_ASIPConsole : ScriptComponent
 		int khz = machine.Frequency();
 		if (khz > 0 && Dial().GetFrequency() != khz)
 			Dial().SetFrequency(khz);
-		bool monitorChanged = (Function() == GRAY_EASIPFunction.SQ_OFF) != (machine.Function() == GRAY_EASIPFunction.SQ_OFF);
+		int prior = GRAY_RadioHardware.PanelCode(Kind(), m_iControl);
+		int circuit = m_iCircuit;
 		Show(machine, !machine.Mounted());
-		if (monitorChanged)
+		if (prior != GRAY_RadioHardware.PanelCode(Kind(), m_iControl) || circuit != m_iCircuit)
 			m_Item.UpdateSpeaker();
 		m_Item.RefreshHardware(machine.Milliwatts());
 		if (on && !m_Device.IsPowered())
@@ -430,26 +543,49 @@ class GRAY_ASIPConsole : ScriptComponent
 		return false;
 	}
 
-	IEntity Whip()
+	IEntity Whip(int slot = 0)
 	{
 		if (m_Stud)
-			return m_Stud.Part();
+			return m_Stud.Part(slot);
 		return null;
 	}
 
-	int Turning()
+	int Turning(int slot = 0)
 	{
 		if (m_Stud)
-			return m_Stud.Motion();
+			return m_Stud.Motion(slot);
 		return 0;
+	}
+
+	bool Accepts(int key)
+	{
+		if (key < 0 || key == GRAY_EASIPKey.HANDSET_PTT)
+			return false;
+		if (m_eReceiver == GRAY_EPackType.ASIP)
+			return key <= GRAY_EASIPKey.LEVEL;
+		if (key == GRAY_EASIPKey.DOCK || key == GRAY_EASIPKey.BEND || key == GRAY_EASIPKey.SOCKET
+			|| key == GRAY_EASIPKey.SELECTOR || key == GRAY_EASIPKey.CHANNEL || key == GRAY_EASIPKey.LEVEL
+			|| key == GRAY_EASIPKey.BREAKER)
+			return true;
+		if (m_eReceiver == GRAY_EPackType.RT1796)
+			return key <= GRAY_EFalconKey.SOFTER || key == GRAY_EPackKey.HIGH_SOCKET || key == GRAY_EPackKey.PRE_UP || key == GRAY_EPackKey.PRE_DOWN || key == GRAY_EASIPKey.POWER;
+		return (key >= GRAY_EPackKey.BAND && key <= GRAY_EPackKey.MATCH) || key == GRAY_EASIPKey.LS_POWER;
 	}
 
 	bool Command(SCR_PlayerController pc, int key, int step)
 	{
-		if (!Authorized(pc))
+		if (!Authorized(pc) || !Accepts(key))
 			return false;
 		if (key == GRAY_EASIPKey.DOCK)
 			return Transfer(pc);
+		if (key == GRAY_EPackKey.HIGH_SOCKET)
+		{
+			if (!m_Stud || m_Stud.Busy() || Mounted())
+				return false;
+			if (step < 0)
+				return m_Stud.Begin(pc, GRAY_EPanelCommand.DETACH_GPS);
+			return m_Stud.Begin(pc, GRAY_EPanelCommand.ATTACH_GPS);
+		}
 		if (key == GRAY_EASIPKey.SOCKET)
 		{
 			if (!m_Stud || m_Stud.Busy() || Mounted())
@@ -462,7 +598,7 @@ class GRAY_ASIPConsole : ScriptComponent
 		}
 		if (key == GRAY_EASIPKey.BEND && (!m_Stud || !m_Stud.Part() || m_Stud.Busy()))
 			return false;
-		if (key >= 0 && key <= GRAY_EASIPKey.BATT && step)
+		if (m_eReceiver == GRAY_EPackType.ASIP && key >= 0 && key <= GRAY_EASIPKey.BATT && step)
 			return Machine().KeepDisplay(pc, key, step < 0);
 		return Machine().Operate(key, step, pc);
 	}
@@ -561,7 +697,7 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void RpcAsk_GRAYASIP(RplId id, int key, int step)
 	{
-		if (!Replication.IsServer() || key < 0 || (key > GRAY_EASIPKey.LS_VOLUME && key != GRAY_EASIPKey.LEVEL) || step < -1 || step > 1)
+		if (!Replication.IsServer() || key < 0 || key > GRAY_EPackKey.HIGH_SOCKET || step < -1 || step > 1)
 			return;
 		// Allow a burst of twelve key edges and up to 24 presses per second.
 		float now = GRAY_ASIPMachine.Now();
@@ -574,6 +710,12 @@ modded class SCR_PlayerController
 		GRAY_ASIPConsole console = GRAY_ASIPConsole.Find(node.GetEntity());
 		if (!console || !console.Command(this, key, step))
 			return;
+		if (console.Kind() != GRAY_EPackType.ASIP)
+		{
+			if (key == GRAY_EASIPKey.LEVEL || (console.Kind() == GRAY_EPackType.RT1796 && (key == GRAY_EFalconKey.LOUDER || key == GRAY_EFalconKey.SOFTER)))
+				ASIPLevel(id, console.Level());
+			return;
+		}
 		if (console.Machine() && console.Machine().Page() == GRAY_EASIPPage.VOL
 			&& ((key == GRAY_EASIPKey.LEVEL && step) || (!step && key >= 1 && key <= 9 && console.Level() == key)))
 			ASIPLevel(id, console.Level());

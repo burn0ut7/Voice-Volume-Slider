@@ -1,0 +1,41 @@
+Vehicle : "{F649585ABB3706C4}Prefabs/Vehicles/Wheeled/M151A2/M151A2.et" {
+ ID "44EC665ABD2FF04B"
+ components {
+  GRAY_VehicleComms "{6C68C9E248D15FC1}" {
+   CommanderSeat "Passenger_r01"
+   AdditionalCrewSeats {
+    "Passenger_r01"
+   }
+   GRAY_ASIPAngles 90 0 0
+   RackMountCm 105
+   RackRightCm 100
+   RackForwardCm -155
+  }
+  ActionsManagerComponent "{C97BE5489221AE18}" {
+   ActionContexts {
+    UserActionContext "{B874A54710F40001}" {
+     UIInfo SCR_ActionContextUIInfo "{B874A54710F40002}" : "{7CD00B230573CAC6}Prefabs/Vehicles/Core/Configs/Actions/ActionUIInfo/SCR_ActionContextUIInfo.conf" {
+     }
+     ContextName "ASIPPanel"
+     Position PointInfo "{B874A54710F40003}" {
+      Offset 0.865 1.121 -1.20
+     }
+     Radius 0.235
+     Omnidirectional 1
+    }
+   }
+   additionalActions {
+    GRAY_ASIPRackAction "{B874A54710F40004}" {
+     "Sort Priority" 30
+     ParentContextList {
+      "ASIPPanel"
+     }
+     UIInfo SCR_ActionUIInfo "{B874A54710F40005}" {
+      Name "Operate mounted radio"
+     }
+     VisibilityRange 3
+    }
+   }
+  }
+ }
+}

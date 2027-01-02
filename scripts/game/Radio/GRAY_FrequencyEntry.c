@@ -128,7 +128,7 @@ modded class SCR_VONEntryRadio
 		{
 			m_iFrequency = m_RadioTransceiver.GetFrequency();
 			SetChannelText(m_GRAYASIP.WheelLabel());
-			if (m_GRAYASIP.Controls() & GRAY_ASIPSet.EMPTY)
+			if (m_GRAYASIP.Empty())
 				SetFrequencyTextOverwrite("NOCALL");
 			else
 				SetFrequencyTextOverwrite(GRAY_FrequencyEntry.TunedMHz(m_iFrequency) + " " + LABEL_FREQUENCY_UNITS);
@@ -158,12 +158,7 @@ modded class SCR_VONEntryRadio
 			SCR_PlayerController operatorPC = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 			if (IsUsable() && operatorPC && operatorPC.GRAY_CanTune(m_RadioTransceiver))
 			{
-				int carrier = GRAY_ASIPSet.DialStep(m_iFrequency) + GRAY_ASIPSet.STEP_KHZ * modifier;
-				if (carrier > GRAY_ASIPSet.MAX_KHZ)
-					carrier = GRAY_ASIPSet.MIN_KHZ;
-				else if (carrier < GRAY_ASIPSet.MIN_KHZ)
-					carrier = GRAY_ASIPSet.MAX_KHZ;
-				GRAY_TuneTo(carrier);
+				GRAY_TuneTo(m_GRAYASIP.Step(m_iFrequency, modifier));
 			}
 			return;
 		}
@@ -425,7 +420,8 @@ modded class SCR_VONMenu
 		m_GRAYTyping = entry;
 		BaseTransceiver dial = entry.GetTransceiver();
 		m_iGRAYOriginalKHz = dial.GetFrequency();
-		bool rack = GRAY_VehicleEndpoint.From(dial) != null;
+		GRAY_ASIPConsole console = GRAY_ASIPConsole.From(dial);
+		bool rack = GRAY_VehicleEndpoint.From(dial) != null && (!console || console.Kind() != GRAY_EPackType.RT1796);
 		string mhz = GRAY_FrequencyEntry.Display(m_sGRAYFrequency, dial.GetMaxFrequency(), rack);
 		int point = mhz.IndexOf(".");
 		int step = dial.GetFrequencyResolution();
@@ -453,9 +449,10 @@ modded class SCR_VONMenu
 		}
 
 		BaseTransceiver dial = m_GRAYTyping.GetTransceiver();
-		bool rack = GRAY_VehicleEndpoint.From(dial) != null;
+		GRAY_ASIPConsole console = GRAY_ASIPConsole.From(dial);
+		bool rack = GRAY_VehicleEndpoint.From(dial) != null && (!console || console.Kind() != GRAY_EPackType.RT1796);
 		int khz = GRAY_FrequencyEntry.Kilohertz(m_sGRAYFrequency, dial.GetMinFrequency(), dial.GetMaxFrequency(), dial.GetFrequencyResolution(), rack);
-		if (khz > 0 && (!GRAY_ASIPConsole.From(dial) || GRAY_ASIPSet.Valid(khz)))
+		if (khz > 0 && (!console || console.Legal(khz)))
 		{
 			m_GRAYTyping.GRAY_TuneTo(khz);
 			if (m_Display && m_RadialMenu.IsOpened())

@@ -417,14 +417,21 @@ class GRAY_PhoneLCD : GRAY_RadioLCD
 	//------------------------------------------------------------------------------------------------
 	// Six-row lowercase keeps case-sensitive link paths readable on the LCD.
 	protected static const string EXTRA = "abcdefghijklmnopqrstuvwxyz~;$";
-	protected static const int EXTRA_BITS[29] = {
-		0x006979, 0x88E99E, 0x007887, 0x117997, 0x0069F7,
-		0x34E444, 0x07971E, 0x88E999, 0x404446, 0x20222C,
-		0x889CA9, 0xC44446, 0x00ED99, 0x00E999, 0x006996,
-		0x0E99E8, 0x079971, 0x00B488, 0x007C3E, 0x04E443,
-		0x009997, 0x009996, 0x0099B7, 0x009669, 0x09971E,
-		0x00F24F, 0x005A00, 0x040448, 0x47E374
-	};
+	protected static const ref array<int> EXTRA_BITS = BuildExtraBits();
+
+	//////////////////////////////////////////////////////////////////////////////////////////////////
+	protected static ref array<int> BuildExtraBits()
+	{
+		array<int> values = {
+			0x006979, 0x88E99E, 0x007887, 0x117997, 0x0069F7,
+			0x34E444, 0x07971E, 0x88E999, 0x404446, 0x20222C,
+			0x889CA9, 0xC44446, 0x00ED99, 0x00E999, 0x006996,
+			0x0E99E8, 0x079971, 0x00B488, 0x007C3E, 0x04E443,
+			0x009997, 0x009996, 0x0099B7, 0x009669, 0x09971E,
+			0x00F24F, 0x005A00, 0x040448, 0x47E374
+		};
+		return values;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void ExtraGlyph(string ch, int x, int y)

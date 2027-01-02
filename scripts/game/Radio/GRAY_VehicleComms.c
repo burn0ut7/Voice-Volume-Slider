@@ -1417,7 +1417,7 @@ modded class SCR_PlayerController
 		ResourceName prefab = m_GRAYStation.RackRadio;
 		if (slot)
 			prefab = m_GRAYStation.SecondRackRadio;
-		if (prefab == GRAY_VehicleStation.ASIP_ENDPOINT && !m_GRAYStation.Unit(slot).HasManpack())
+		if (GRAY_VehicleStation.PackEndpoint(prefab) && !m_GRAYStation.Unit(slot).HasManpack())
 			return null;
 		if (prefab.IsEmpty() || !m_GRAYStation.Unit(slot).Available(faction.GetFactionRadioEncryptionKey()))
 			return null;

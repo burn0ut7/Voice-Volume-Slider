@@ -330,9 +330,35 @@ class GRAY_SpeakerReceiver : ScriptComponent
 		return ((profile >> 3) & 7) | ((profile >> 12) & 8);
 	}
 
-	bool OpenMonitor()
+	// Private receiver feeds use bits 16..19 for the base model. The
+	// carrier squelch setting travels above it, separate from local gain.
+	static int PanelBits(int code, int circuit)
 	{
-		return ModelCode(m_iProfile) == GRAY_RadioHardware.ASIP_NO_TONE;
+		int bits = ModelBits(code);
+		if (code == GRAY_RadioHardware.FALCON_NOISE || code == GRAY_RadioHardware.FALCON_AM)
+			bits |= ((circuit >> 16) & 7) << 20;
+		return bits;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int DialBits(int model, BaseTransceiver dial)
+	{
+		int code = GRAY_RadioHardware.Code(model, dial);
+		if (code == GRAY_RadioHardware.FALCON_NOISE || code == GRAY_RadioHardware.FALCON_AM)
+			return PanelBits(code, GRAY_ASIPConsole.From(dial).Circuit());
+		return ModelBits(code);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int ReceiverCode()
+	{
+		return ModelCode(m_iProfile);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int NoiseLevel()
+	{
+		return (m_iProfile >> 20) & 7;
 	}
 
 	int Fit(out int model, out bool rack)

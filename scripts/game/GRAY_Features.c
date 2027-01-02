@@ -44,36 +44,43 @@ class GRAY_Features
 	static int ServerPathDetail = DEFAULT_PATH_DETAIL;
 
 	// Bit order matches the constants above. Only disabled options need replication.
-	protected static const ref array<string> NAMES = {
-		"RadioBackgroundSounds",
-		"CustomVoiceProcessing",
-		"EarRouting",
-		"VolumeControls",
-		"SpeakingLevels",
-		"TransceiverVolume",
-		"PlayerVolume",
-		"DirectMasterVolume",
-		"RadioMasterVolume",
-		"Babel",
-		"VehicleIntercom",
-		"VehicleRacks",
-		"ExternalIntercom",
-		"ExternalRacks",
-		"HUD",
-		"EarConfirmation",
-		"ModdedVehicleProfiles",
-		"SpectatorMasterVolume",
-		"RadioConfirmationTones",
-		"RealisticVehicleLoss",
-		"RadioSpeakers",
-		"RadioFullDuplex",
-		"RadioInterference",
-		"RealisticRadioFading",
-		"RadioSquelchAssist",
-		"RadioGroundReflection",
-		"RadioCrowding",
-		"DirectVoiceAcoustics"
-	};
+	protected static const ref array<string> NAMES = BuildNames();
+
+	//////////////////////////////////////////////////////////////////////////////////////////////////
+	protected static ref array<string> BuildNames()
+	{
+		array<string> values = {
+			"RadioBackgroundSounds",
+			"CustomVoiceProcessing",
+			"EarRouting",
+			"VolumeControls",
+			"SpeakingLevels",
+			"TransceiverVolume",
+			"PlayerVolume",
+			"DirectMasterVolume",
+			"RadioMasterVolume",
+			"Babel",
+			"VehicleIntercom",
+			"VehicleRacks",
+			"ExternalIntercom",
+			"ExternalRacks",
+			"HUD",
+			"EarConfirmation",
+			"ModdedVehicleProfiles",
+			"SpectatorMasterVolume",
+			"RadioConfirmationTones",
+			"RealisticVehicleLoss",
+			"RadioSpeakers",
+			"RadioFullDuplex",
+			"RadioInterference",
+			"RealisticRadioFading",
+			"RadioSquelchAssist",
+			"RadioGroundReflection",
+			"RadioCrowding",
+			"DirectVoiceAcoustics"
+		};
+		return values;
+	}
 
 	static bool Enabled(int feature)
 	{

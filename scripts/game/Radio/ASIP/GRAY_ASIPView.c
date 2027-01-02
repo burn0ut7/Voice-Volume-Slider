@@ -12,7 +12,7 @@ class GRAY_ASIPView : GenericEntity
 
 	protected static GRAY_ASIPView s_Active;
 	protected ref GRAY_ASIPPanel m_Face;
-	protected ref GRAY_ASIPLCD m_LCD;
+	protected ref GRAY_PackLCD m_LCD;
 	protected GRAY_ASIPHousing m_Physical;
 	protected ref GRAY_ASIPFocus m_Lens;
 	protected ref GRAY_PrivatePanelPose m_Pose;
@@ -238,8 +238,11 @@ class GRAY_ASIPView : GenericEntity
 	protected IEntity m_Audio;
 	protected IEntity m_Fitting;
 	protected IEntity m_Aerial;
+	protected IEntity m_HighAerial;
+	protected IEntity m_HighFitting;
 	protected vector m_Bearing[4];
 	protected float m_fNextCheck;
+	protected float m_fPackDistance = 0.16;
 	protected bool m_bOwnLook;
 	protected bool m_bCurved;
 	protected bool m_bRack;
@@ -357,11 +360,24 @@ class GRAY_ASIPView : GenericEntity
 		}
 		else
 		{
-			m_Model = Part(RADIO);
+			ResourceName receiver = RADIO;
+			ResourceName adapter = MOUNT;
+			if (console.Kind() == GRAY_EPackType.RT1796)
+			{
+				receiver = "{7FF79C07990C4E37}Assets/Items/Equipment/Radios/Manpacks/Radio_RT1796.xob";
+				adapter = "{C450F575EC6CA8EB}Assets/Items/Equipment/Radios/Manpacks/Mount_VRC103.xob";
+			}
+			else if (console.Kind() == GRAY_EPackType.RT841)
+			{
+				receiver = "{E05D3B317A0B40DE}Assets/Items/Equipment/Radios/Manpacks/Radio_RT841.xob";
+				adapter = "{FE0D80A8AD3CFA19}Assets/Items/Equipment/Radios/Manpacks/Mount_VRC64.xob";
+			}
+			m_Model = Part(receiver);
 			if (m_bRack)
 			{
-				m_Mount = Part(MOUNT);
-				m_Audio = Part(AUDIO);
+				m_Mount = Part(adapter);
+				if (console.Kind() == GRAY_EPackType.ASIP)
+					m_Audio = Part(AUDIO);
 			}
 		}
 		if (!m_Model || (m_bRack && !m_Mount))
@@ -380,10 +396,22 @@ class GRAY_ASIPView : GenericEntity
 			if (personal)
 			{
 				m_Pose = new GRAY_PrivatePanelPose();
-				if (!m_Pose.Open(m_Model, m_Frame, "0 -0.005 0.014", 0.076))
+				vector center = "0 -0.005 0.014";
+				float extent = 0.076;
+				if (console.Kind() == GRAY_EPackType.RT1796)
+				{
+					center = "0 -0.035 0.014";
+					extent = 0.126;
+				}
+				else if (console.Kind() == GRAY_EPackType.RT841)
+				{
+					center = "0.043 -0.006 0.014";
+					extent = 0.145;
+				}
+				if (!m_Pose.Open(m_Model, m_Frame, center, extent))
 					return false;
 			}
-			m_LCD = new GRAY_ASIPLCD();
+			m_LCD = GRAY_PackLCD.ForRadio(m_Console);
 			if (!m_LCD.Open(m_Model))
 				return false;
 		}
@@ -428,6 +456,30 @@ class GRAY_ASIPView : GenericEntity
 		vector target = "0 -0.010 0.223";
 		if (m_bRack)
 			target = "0 0.028 0.252";
+		if (m_Console && m_Console.Kind() != GRAY_EPackType.ASIP)
+		{
+			if (m_bRack)
+				target = "0 0.03 0.302";
+			else
+			{
+				// Size the loose plate once for the player's projection. Leave
+				// space for the near grip as the operator turns the radio.
+				if (first)
+				{
+					WorkspaceWidget workspace = GetGame().GetWorkspace();
+					float width, height;
+					workspace.GetScreenSize(width, height);
+					float pixels = Math.Min(0.77 * width, 1.44 * height);
+					if (pixels > 0)
+					{
+						float focal = GRAY_PanelProjection.FocalLength(workspace, GetWorld(), camera);
+						m_fPackDistance = Math.Clamp(0.024 + 0.28 * focal / pixels, 0.145, 0.36);
+					}
+				}
+				vector rotation = m_Face.Rotation();
+				target = Vector(0, -0.003, m_fPackDistance + 0.0016 * Math.AbsFloat(rotation[0]) + 0.0009 * Math.AbsFloat(rotation[1]));
+			}
+		}
 		pose[3] = camera[3] + pose[0] * target[0] + pose[1] * target[1] + pose[2] * target[2];
 		Math3D.AnglesToMatrix("180 0 0" + m_Face.Rotation(), twist);
 		Math3D.MatrixMultiply4(pose, twist, at);
@@ -444,48 +496,57 @@ class GRAY_ASIPView : GenericEntity
 			}
 		}
 		else
+		{
 			FitAntenna(first);
+			if (m_Console.Kind() == GRAY_EPackType.RT1796)
+			{
+				Borrow(m_Console.Whip(1), m_HighFitting, m_HighAerial);
+				m_Face.HighFitting(m_HighAerial);
+			}
+		}
 	}
 
 	// Borrow the actual item's mesh. The copy has no inventory, radio or
 	// physics. The real threaded joint supplies its animated local transform.
-	protected void FitAntenna(bool reframe)
+	protected bool Borrow(IEntity part, inout IEntity source, inout IEntity copy)
 	{
-		IEntity part = m_Console.Whip();
-		if (m_Aerial && (m_Fitting != part || !part))
+		if (copy && (source != part || !part))
 		{
-			delete m_Aerial;
-			m_Fitting = null;
+			delete copy;
+			copy = null;
+			source = null;
 		}
-		if (!part || part.IsDeleted())
-			return;
-
-		if (!m_Aerial)
+		if (!part || part.IsDeleted() || !part.GetVObject())
+			return false;
+		bool added = !copy;
+		if (added)
 		{
-			if (!part.GetVObject())
-				return;
-			m_Aerial = GetGame().SpawnEntity(GenericEntity, GetWorld());
-			if (!m_Aerial)
-				return;
-			m_Aerial.SetObject(part.GetVObject(), "");
-			m_Aerial.ClearFlags(EntityFlags.TRACEABLE);
-			m_Aerial.SetFlags(EntityFlags.VISIBLE);
-			m_Fitting = part;
-			reframe = true;
-		}
-
-		bool bent = m_Console.Bent();
-		if (reframe || bent != m_bCurved)
-		{
-			GRAY_RT1523Component.Flex(m_Aerial, bent);
-			m_bCurved = bent;
+			copy = GetGame().SpawnEntity(GenericEntity, GetWorld());
+			if (!copy)
+				return false;
+			copy.SetObject(part.GetVObject(), "");
+			copy.ClearFlags(EntityFlags.TRACEABLE);
+			copy.SetFlags(EntityFlags.VISIBLE);
+			source = part;
 		}
 		vector at[4], fitting[4], scene[4];
 		m_Model.GetWorldTransform(at);
 		part.GetLocalTransform(fitting);
 		Math3D.MatrixMultiply4(at, fitting, scene);
-		m_Aerial.SetWorldTransform(scene);
-		m_Aerial.Update();
+		copy.SetWorldTransform(scene);
+		copy.Update();
+		return added;
+	}
+
+	protected void FitAntenna(bool reframe)
+	{
+		bool added = Borrow(m_Console.Whip(), m_Fitting, m_Aerial);
+		bool bent = m_Console.Bent();
+		if (m_Aerial && (added || reframe || bent != m_bCurved))
+		{
+			GRAY_RT1523Component.Flex(m_Aerial, bent);
+			m_bCurved = bent;
+		}
 	}
 
 	bool Prepare(IEntity body, ActionManager actions, float dt)
@@ -668,6 +729,8 @@ class GRAY_ASIPView : GenericEntity
 		m_LCD = null;
 		if (m_Aerial)
 			delete m_Aerial;
+		if (m_HighAerial)
+			delete m_HighAerial;
 		if (m_Lens)
 		{
 			m_Lens.Close();

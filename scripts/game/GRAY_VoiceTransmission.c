@@ -6,6 +6,58 @@ modded class SCR_VONController
 
 	// Stock health settings may allow DIRECT while incapacitated, including
 	// radio fallback. Also cover the interval before the get-up animation ends.
+	// A split-frequency key-down can outlive one server round trip.
+	// The ordinary hold action and its key-up still own the request.
+	protected SCR_VONEntryRadio m_GRAYPendingNet;
+	protected EVONTransmitType m_eGRAYPendingType;
+	protected int m_iGRAYPendingKHz;
+	protected float m_fGRAYNetExpiry;
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_CancelNet()
+	{
+		if (!m_iGRAYPendingKHz)
+			return;
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+		if (pc && pc == GetGame().GetPlayerController())
+			pc.GRAY_ReportRelease();
+		if (m_GRAYPendingNet == m_GRAYShortcut)
+			m_GRAYShortcut = null;
+		m_GRAYPendingNet = null;
+		m_iGRAYPendingKHz = 0;
+		m_GRAYRadioHeld = false;
+		m_sActiveHoldAction = string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GRAY_FinishNet()
+	{
+		SCR_PlayerController pc = SCR_PlayerController.Cast(GetOwner());
+		SCR_VONEntryRadio entry = m_GRAYPendingNet;
+		if (!pc || !entry || !m_VONComp || pc != GetGame().GetPlayerController() || m_bIsActive || m_bIsDisabled || m_bIsPauseDisabled
+			|| GRAY_SpeechBlocked() || m_VONComp.GRAY_IsSpectator() || !entry.IsUsable() || !GRAY_AllowedEntry(entry)
+			|| (!m_sActiveHoldAction.IsEmpty() && (!m_InputManager || !m_InputManager.GetActionTriggered(m_sActiveHoldAction)))
+			|| !pc.GRAY_CanTune(entry.GetTransceiver()) || GRAY_ASIPMachine.Now() >= m_fGRAYNetExpiry
+			|| (entry != m_GRAYShortcut && entry != GetEntryByTransmitType(m_eGRAYPendingType)))
+		{
+			GRAY_CancelNet();
+			return;
+		}
+		GRAY_ASIPConsole panel = GRAY_ASIPConsole.From(entry.GetTransceiver());
+		if (!pc.GRAY_NetReady(panel, m_iGRAYPendingKHz))
+			return;
+		if (!super.ActivateVON(entry, m_eGRAYPendingType))
+		{
+			GRAY_CancelNet();
+			return;
+		}
+		m_GRAYPendingNet = null;
+		m_iGRAYPendingKHz = 0;
+		SyncRelayPress();
+		if (!m_GRAYToneDial)
+			GRAY_StartRadioTone(entry);
+	}
+
 	protected bool GRAY_SpeechBlocked()
 	{
 		if (m_bIsUnconscious || m_eLifeState == ECharacterLifeState.INCAPACITATED)
@@ -244,7 +296,7 @@ modded class SCR_VONController
 			if (m_eLifeState != ECharacterLifeState.ALIVE || (m_ActiveEntry && !m_ActiveEntry.IsUsable()))
 				return;
 			super.ActionVONBroadcast(value, reason);
-			m_GRAYRadioHeld = m_bIsActive && m_eVONType != EVONTransmitType.DIRECT;
+			m_GRAYRadioHeld = m_iGRAYPendingKHz || (m_bIsActive && m_eVONType != EVONTransmitType.DIRECT);
 			if (!m_GRAYRadioHeld && !m_GRAYDirectHeld && m_bIsActive)
 				DeactivateVON();
 			if (!m_GRAYRadioHeld && m_GRAYDirectHeld)
@@ -265,6 +317,12 @@ modded class SCR_VONController
 		if ((m_bIsActive || m_bIsToggledDirect) && GRAY_SpeechBlocked())
 			GRAY_ReleaseSpeech();
 		super.Update(timeSlice);
+		if (m_iGRAYPendingKHz)
+		{
+			GRAY_FinishNet();
+			if (m_iGRAYPendingKHz)
+				return;
+		}
 		if (!m_GRAYRadioHeld && !m_GRAYDirectHeld)
 			return;
 		if (!m_bIsActive || !m_VONComp || !m_VONComp.GRAY_OnIntercom() || m_bIsDisabled || m_bIsPauseDisabled || m_bIsUnconscious)
@@ -278,6 +336,7 @@ modded class SCR_VONController
 
 	void GRAY_StopForRouteChange()
 	{
+		GRAY_CancelNet();
 		m_GRAYRadioHeld = false;
 		m_GRAYDirectHeld = false;
 		if (m_bIsActive || m_bIsToggledDirect || m_bIsLongRangeToggled)
@@ -375,6 +434,7 @@ modded class SCR_VONController
 
 	override protected void Cleanup()
 	{
+		GRAY_CancelNet();
 		super.Cleanup();
 		GRAY_CancelTxTimeout();
 	}
@@ -459,7 +519,7 @@ modded class SCR_VONController
 
 	protected void GRAY_StartRadioTone(SCR_VONEntryRadio accepted)
 	{
-		if (!accepted)
+		if (!accepted || m_iGRAYPendingKHz)
 			return;
 		BaseTransceiver dial = accepted.GetTransceiver();
 		if (!dial || !dial.GetRadio() || dial.GetRadio().GetEncryptionKey() == GRAY_SpectatorVoice.KEY)
@@ -500,6 +560,8 @@ modded class SCR_VONController
 
 	override protected void DeactivateVON(EVONTransmitType transmitType = EVONTransmitType.NONE)
 	{
+		if (m_iGRAYPendingKHz && (transmitType == EVONTransmitType.NONE || transmitType == m_eGRAYPendingType))
+			GRAY_CancelNet();
 		if (transmitType == EVONTransmitType.NONE || transmitType == m_eVONType)
 			m_GRAYShortcut = null;
 		super.DeactivateVON(transmitType);
@@ -535,6 +597,12 @@ modded class SCR_VONController
 
 	override protected bool ActivateVON(notnull SCR_VONEntry entry, EVONTransmitType transmitType = EVONTransmitType.NONE)
 	{
+		if (m_iGRAYPendingKHz)
+		{
+			if (entry == m_GRAYPendingNet)
+				return true;
+			GRAY_CancelNet();
+		}
 		if (GRAY_SpeechBlocked() || !GRAY_AllowedEntry(entry))
 			return false;
 		if (entry == m_DirectSpeechEntry)
@@ -543,12 +611,43 @@ modded class SCR_VONController
 			if (phone && (!phone.Voice() || !m_VONComp || m_VONComp.GRAY_IsSpectator()))
 				return false;
 		}
+		SCR_PlayerController primed;
 		SCR_VONEntryRadio radioEntry = SCR_VONEntryRadio.Cast(entry);
 		if (radioEntry)
 		{
+			GRAY_ASIPConsole panel = GRAY_ASIPConsole.From(radioEntry.GetTransceiver());
+			if (panel && !panel.CanTransmit())
+				return false;
 			GRAY_HandheldRadioComponent handheld = GRAY_HandheldRadioComponent.FromDial(radioEntry.GetTransceiver());
 			if (handheld && !handheld.PrepareTransmit())
 				return false;
+			if (panel && panel.Changeover())
+			{
+				primed = SCR_PlayerController.Cast(GetOwner());
+				if (!primed)
+					return false;
+				if (m_bIsActive)
+				{
+					if (GRAY_KeyedSet() == radioEntry.GetTransceiver())
+						return true;
+					bool toggle = m_bIsToggledDirect;
+					m_bIsToggledDirect = false;
+					DeactivateVON();
+					m_bIsToggledDirect = toggle;
+				}
+				if (!primed.GRAY_PrimeNet(panel))
+					return false;
+				if (!Replication.IsServer())
+				{
+					m_GRAYPendingNet = radioEntry;
+					m_iGRAYPendingKHz = panel.Changeover();
+					m_eGRAYPendingType = transmitType;
+					if (m_eGRAYPendingType == EVONTransmitType.NONE)
+						m_eGRAYPendingType = EVONTransmitType.CHANNEL;
+					m_fGRAYNetExpiry = GRAY_ASIPMachine.Now() + 1500;
+					return true;
+				}
+			}
 			GRAY_VehicleEndpoint endpoint = GRAY_VehicleEndpoint.From(radioEntry.GetTransceiver());
 			if (endpoint && !endpoint.m_bRack)
 				m_GRAYIntercomKey = radioEntry.GetTransceiver().GetRadio().GetEncryptionKey();
@@ -558,6 +657,8 @@ modded class SCR_VONController
 			bool started = super.ActivateVON(entry, transmitType);
 			if (started)
 				SyncRelayPress();
+			else if (primed)
+				primed.GRAY_ReportRelease();
 			return started;
 		}
 

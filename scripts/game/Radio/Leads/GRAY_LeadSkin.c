@@ -122,12 +122,13 @@ class GRAY_LeadSkin
 //! Keep the precomputed triangle arrays off the script stack and reuse them.
 class GRAY_LeadPattern
 {
-	int Tube[GRAY_LeadTube.INDICES];
+	protected static const int INDICES = GRAY_LeadSkin.LAST * GRAY_LeadTube.SIDES * 6;
+	int Tube[INDICES];
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_LeadPattern()
 	{
-		for (int i = 0; i < GRAY_LeadTube.INDICES; i++)
+		for (int i = 0; i < INDICES; i++)
 			Tube[i] = Index(i, GRAY_LeadTube.SIDES);
 	}
 
@@ -219,7 +220,6 @@ class GRAY_LeadTube : GRAY_LeadMesh
 {
 	static const int SIDES = 8;
 	protected static const int VERTICES = RINGS * SIDES;
-	static const int INDICES = LAST * SIDES * 6;
 	protected vector m_aVertex[VERTICES];
 	protected float m_aUV[VERTICES * 2];
 	float Radius = 0.0036;

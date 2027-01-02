@@ -16,6 +16,15 @@ class GRAY_ASIPMachine : GRAY_ASIPSet
 	protected int m_iHandsetLevel = GRAY_TransceiverMix.NORMAL_LEVEL;
 	protected bool m_bLSOut = true;
 
+	int HardwareCode()
+	{
+		GRAY_EPackType kind;
+		if (m_Manpack)
+			kind = m_Manpack.Kind();
+		return GRAY_RadioHardware.PanelCode(kind, Controls());
+	}
+
+	//------------------------------------------------------------------------------------------------
 	int Stroke()
 	{
 		return m_iStroke;

@@ -1,0 +1,50 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  GRAY_WhipComponent "{A515104900010024}" {
+   LengthCM 121.9
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "10012-0202 VHF blade"
+     Description "48 in low-band blade and flexible adapter for J5 on the AN/PRC-117F."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.35
+     SizeSetupStrategy Manual
+     ItemVolume 205
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.01
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles 85 10 -45
+      CameraDistanceToItem 6.6
+      FOV 10
+     }
+    }
+    CommonItemType "GRAY_J5_ANTENNA"
+   }
+  }
+  MeshObject "{A515104900010022}" {
+   Object "{935CF57F03F8C1FE}Assets/Items/Equipment/Radios/Manpacks/Antenna_J5.xob"
+   InheritVisibility 1
+  }
+  RigidBody "{A515104900010023}" {
+   CenterOfMass 0 0 0.13
+   ModelGeometry 1
+   CCDRadius 0.006
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0 0.13
+     }
+     Radius 0.17
+    }
+   }
+  }
+ }
+}

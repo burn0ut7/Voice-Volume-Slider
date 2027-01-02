@@ -73,8 +73,8 @@ class GRAY_FieldLink
 	int KHz;
 	BaseTransceiver Dial;
 	GRAY_HandheldRadioComponent PanelReceiver;
-	GRAY_ASIPConsole ASIP;
-	bool NoTone;
+	GRAY_ASIPConsole Manpack;
+	int TxCode;
 	GRAY_SpeakerReceiver Speaker;
 	GRAY_MonitorReceiver Monitor;
 	// Weak, owned by this receiver's reports. Retunes and expiry still apply.
@@ -434,6 +434,9 @@ class GRAY_FieldLink
 		Speaker = speaker;
 		SpeechMode = GRAY_RadioKit.SpeechMode(dial, speaker);
 		PanelReceiver = GRAY_HandheldRadioComponent.FromDial(dial);
+		Manpack = null;
+		if (!speaker)
+			Manpack = GRAY_ASIPConsole.From(dial);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -465,17 +468,35 @@ class GRAY_FieldLink
 		return true;
 	}
 
-	protected bool ASIPMonitor()
+	protected int ReceiverCode()
 	{
 		if (Speaker)
-			return Speaker.OpenMonitor();
-		return ASIP && ASIP.Function() == GRAY_EASIPFunction.SQ_OFF;
+			return Speaker.ReceiverCode();
+		if (Manpack)
+			return GRAY_RadioHardware.PanelCode(Manpack.Kind(), Manpack.Controls());
+		return RxModel;
 	}
 
+	//------------------------------------------------------------------------------------------------
 	float OpenAt(bool digital = false)
 	{
-		if (RxModel == GRAY_RadioHardware.ASIP && ASIPMonitor())
-			return 0;
+		if (Manpack || Speaker)
+		{
+			int code = ReceiverCode();
+			if (GRAY_RadioHardware.OpenMonitor(code))
+				return 0;
+			if (code == GRAY_RadioHardware.FALCON_NOISE || code == GRAY_RadioHardware.FALCON_AM)
+			{
+				// Five steps about the rated sensitivity. The spacing is a
+				// game calibration, not a published detector measurement.
+				int level;
+				if (Speaker)
+					level = Speaker.NoiseLevel();
+				else
+					level = (Manpack.Circuit() >> 16) & 7;
+				return GRAY_RadioHardware.OpenAt(RxModel) + (Math.ClampInt(level, 1, 5) - 3) * 2;
+			}
+		}
 		if (!PanelReceiver || digital || SpeechMode == GRAY_ERadioSpeech.DIGITAL_VOICE)
 			return GRAY_RadioHardware.OpenAt(RxModel);
 		if (PanelReceiver.Monitor())
@@ -521,7 +542,7 @@ class GRAY_FieldLink
 		}
 		// The untoned carrier still contributes its full interference power.
 		// Unknown/legacy transmitters do not assert tone defeat.
-		if (NoTone && RxModel == GRAY_RadioHardware.ASIP && !ASIPMonitor())
+		if (!GRAY_RadioHardware.Compatible(TxCode, ReceiverCode()))
 			return 0;
 		float level = ReceivedDbm + Real.Total;
 		// Digital voice uses the same RF link, with a steeper decode curve.
@@ -974,7 +995,7 @@ class GRAY_RadioField
 				continue;
 			row.NoReport = false;
 			if (row.KHz == freq
-				&& (!row.Ready || row.TxModel != hint.Model || row.NoTone != hint.NoTone || row.TxRack != hint.Rack || row.TxFit != hint.Fit))
+				&& (!row.Ready || row.TxModel != hint.Model || row.TxCode != hint.TxCode || row.TxRack != hint.Rack || row.TxFit != hint.Fit))
 				row.Due = 0;
 		}
 	}
@@ -1100,10 +1121,7 @@ class GRAY_RadioField
 			m_mRecent.Remove(entry.Sender);
 		m_mRecent.Set(sender, entry);
 		entry.Sender = sender;
-		entry.NoTone = false;
-		entry.ASIP = null;
-		if (entry.RxModel == GRAY_RadioHardware.ASIP && !speaker)
-			entry.ASIP = GRAY_ASIPConsole.From(dial);
+		entry.TxCode = GRAY_RadioHardware.UNKNOWN;
 		entry.Monitor = GRAY_MonitorReceiver.Cast(speaker);
 		entry.Report = null;
 		entry.NoReport = false;
@@ -1169,7 +1187,7 @@ class GRAY_RadioField
 			return;
 		}
 		GRAY_HardwareHint hardware = HintFor(row, now);
-		if (now < row.Due && (!hardware || (hardware.Model == row.TxModel && hardware.NoTone == row.NoTone && hardware.Fit == row.TxFit && hardware.Rack == row.TxRack && row.Ready)))
+		if (now < row.Due && (!hardware || (hardware.Model == row.TxModel && hardware.TxCode == row.TxCode && hardware.Fit == row.TxFit && hardware.Rack == row.TxRack && row.Ready)))
 		{
 			// A silent PTT wakes this path only for a real relay event.
 			// Follow the same cached plane with no periodic relay task.
@@ -1202,7 +1220,7 @@ class GRAY_RadioField
 	{
 		if (row == m_Verify)
 			m_Verify = null;
-		row.NoTone = false;
+		row.TxCode = GRAY_RadioHardware.UNKNOWN;
 		if (row.Repeated)
 			tx = null;
 		row.TxModel = GRAY_RadioHardware.UNKNOWN;
@@ -1210,7 +1228,7 @@ class GRAY_RadioField
 		row.TxFit = 0;
 		if (hardware)
 		{
-			row.NoTone = hardware.NoTone;
+			row.TxCode = hardware.TxCode;
 			row.TxModel = hardware.Model;
 			row.TxRack = hardware.Rack;
 			row.TxFit = hardware.Fit;

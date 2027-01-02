@@ -95,14 +95,16 @@ class GRAY_ASIPSet
 	static const int UNSYNCED = -1;
 
 	// The short-range MX-12275 is a power supply. PA requires the separate AM-7238.
-	protected static const int OUTPUT_MW[4] = {1, 100, 5000, 50000};
-	protected static const string POWER[4] = {"LO", "M", "HI", "PA"};
-	protected static const string MODES[3] = {"SC", "FH", "FHM"};
-	protected static const string SECURITY[4] = {"PT", "CT", "TD", "RV"};
-	protected static const string ROLES[4] = {"RT", "RCU", "EXT", "LDE"};
-	protected static const int SHIFTS[5] = {0, 5, 10, -10, -5};
-	protected static const string DATA[14] = {"OFF", "600", "1200", "2400", "4800", "16000", "1200N", "2400N", "4800N", "9600N", "AD1", "TF", "PCKT", "RS232"};
-	protected static const string FN[9] = {"STBY", "TST", "LD", "SQ ON", "SQ OFF", "RXMT", "REM", "ZERO", "OFF"};
+	protected static ref GRAY_ASIPSetTables s_Tables;
+
+	//------------------------------------------------------------------------------------------------
+	protected static GRAY_ASIPSetTables Tables()
+	{
+		if (!s_Tables)
+			s_Tables = new GRAY_ASIPSetTables();
+
+		return s_Tables;
+	}
 
 	protected int m_aFrequency[8];
 	protected int m_aOffset[8];
@@ -147,7 +149,7 @@ class GRAY_ASIPSet
 		}
 		for (int p; p <= 2; p++)
 		{
-			if (OUTPUT_MW[p] == mw)
+			if (Tables().OUTPUT_MW[p] == mw)
 				m_iOutput = p;
 		}
 		if (!on)
@@ -169,12 +171,12 @@ class GRAY_ASIPSet
 	{
 		if (!m_aFrequency[m_iChannel])
 			return 0;
-		return m_aFrequency[m_iChannel] + SHIFTS[m_aOffset[m_iChannel]];
+		return m_aFrequency[m_iChannel] + Tables().SHIFTS[m_aOffset[m_iChannel]];
 	}
 
 	int Milliwatts()
 	{
-		return OUTPUT_MW[m_iOutput];
+		return Tables().OUTPUT_MW[m_iOutput];
 	}
 
 	bool Whisper()
@@ -289,20 +291,20 @@ class GRAY_ASIPSet
 	//------------------------------------------------------------------------------------------------
 	static string PowerName(int control)
 	{
-		return POWER[(control >> 14) & 3];
+		return Tables().POWER[(control >> 14) & 3];
 	}
 
 	//------------------------------------------------------------------------------------------------
 	static string ModeName(int control)
 	{
 		int mode = (control >> MODE_SHIFT) & 3;
-		return MODES[Math.ClampInt(mode, 0, 2)];
+		return Tables().MODES[Math.ClampInt(mode, 0, 2)];
 	}
 
 	//------------------------------------------------------------------------------------------------
 	static string SecurityName(int control)
 	{
-		return SECURITY[(control >> SECURITY_SHIFT) & 3];
+		return Tables().SECURITY[(control >> SECURITY_SHIFT) & 3];
 	}
 
 	static string ChannelName(int channel)
@@ -346,14 +348,14 @@ class GRAY_ASIPSet
 			return "GOOD";
 		}
 		if (m_iRole)
-			return ROLES[m_iRole];
+			return Tables().ROLES[m_iRole];
 		if (m_iMode || m_iSecurity)
 			return "NO FIL";
 		if (m_iData)
 			return "DATA";
 		if (!Frequency())
 			return "NOCALL";
-		return FN[m_iFunction];
+		return Tables().FN[m_iFunction];
 	}
 
 	protected void Status()
@@ -846,11 +848,11 @@ class GRAY_ASIPSet
 			case GRAY_EASIPPage.CHAN:
 				return "CHAN " + ChannelName(m_iChannel);
 			case GRAY_EASIPPage.PWR:
-				return "PWR " + POWER[m_iOutput];
+				return "PWR " + Tables().POWER[m_iOutput];
 			case GRAY_EASIPPage.MODE:
-				return "MODE " + MODES[m_iMode];
+				return "MODE " + Tables().MODES[m_iMode];
 			case GRAY_EASIPPage.CMSC:
-				return "CMSC " + SECURITY[m_iSecurity];
+				return "CMSC " + Tables().SECURITY[m_iSecurity];
 			case GRAY_EASIPPage.FREQ:
 				if (!Frequency())
 					return "00000";
@@ -860,7 +862,7 @@ class GRAY_ASIPSet
 					return m_sDigits;
 				return m_sDigits + "_____".Substring(m_sDigits.Length(), 5 - m_sDigits.Length());
 			case GRAY_EASIPPage.OFST:
-				int offset = SHIFTS[m_aOffset[m_iChannel]];
+				int offset = Tables().SHIFTS[m_aOffset[m_iChannel]];
 				if (offset > 0)
 					return "+" + offset.ToString(2);
 				if (offset < 0)
@@ -890,9 +892,9 @@ class GRAY_ASIPSet
 					return "BATT _";
 				return "BATT " + m_sDigits;
 			case GRAY_EASIPPage.DATA:
-				return DATA[m_iData];
+				return Tables().DATA[m_iData];
 			case GRAY_EASIPPage.RCU:
-				return ROLES[m_iRole];
+				return Tables().ROLES[m_iRole];
 			case GRAY_EASIPPage.SA:
 				return "SA OFF";
 			case GRAY_EASIPPage.CID:
@@ -902,4 +904,17 @@ class GRAY_ASIPSet
 		}
 		return "";
 	}
+}
+
+//! Build the shared lookup tables once outside the Game module static initializer.
+class GRAY_ASIPSetTables
+{
+	int OUTPUT_MW[4] = {1, 100, 5000, 50000};
+	string POWER[4] = {"LO", "M", "HI", "PA"};
+	string MODES[3] = {"SC", "FH", "FHM"};
+	string SECURITY[4] = {"PT", "CT", "TD", "RV"};
+	string ROLES[4] = {"RT", "RCU", "EXT", "LDE"};
+	int SHIFTS[5] = {0, 5, 10, -10, -5};
+	string DATA[14] = {"OFF", "600", "1200", "2400", "4800", "16000", "1200N", "2400N", "4800N", "9600N", "AD1", "TF", "PCKT", "RS232"};
+	string FN[9] = {"STBY", "TST", "LD", "SQ ON", "SQ OFF", "RXMT", "REM", "ZERO", "OFF"};
 }

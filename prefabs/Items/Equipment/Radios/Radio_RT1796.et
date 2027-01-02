@@ -1,0 +1,130 @@
+GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   "Encryption key" "chickenNuggets"
+   "Turned on" 1
+   Transceivers {
+    RadioTransceiver "{A515152300010011}" {
+     ChannelFrequency 32000
+     "Transmitting Range" 10000
+     "Min tunable frequency" 30000
+     "Max tunable frequency" 511999
+     "Frequency resolution" 1
+    }
+   }
+  }
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "AN/PRC-117F"
+     Description "RT-1796 Falcon II. LOS voice, 30 to 511.999 MHz. J5 low-band blade and J8 VHF/UHF flex."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 6.69
+     SizeSetupStrategy Manual
+     ItemVolume 6145
+     RestingUP Forward
+     RestingAdditiveOffsetLS 0 0 0.025
+    }
+    ItemAnimationAttributes ItemAnimationAttributes "{5A6C68D9F96BC9BE}" {
+     AnimationInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+     AnimationAttachments {
+      AnimationAttachmentInfo "{5A6C68D9E9C72006}" {
+       AnimGraph "{402BB5FA2891D687}Assets/Items/Equipment/workspaces/Radio_ANPRC68.agr"
+       AnimInstance "{332D4A7512E78419}Assets/Items/Equipment/workspaces/Radio_ANPRC68_player.asi"
+       BindingName "Gadget"
+      }
+     }
+     AllowInspection 1
+    }
+    CommonItemType "GRAY_RT1796_SET"
+    CustomAttributes {
+     PreviewRenderAttributes "{52D493152DA704BA}" {
+      CameraOrbitAngles -12 -22 0
+      CameraDistanceToItem 3.2
+      FOV 10
+     }
+     SCR_VONPreviewAttributes "{5D707E04FA36BFF5}" {
+      CameraOrbitAngles -12 -22 20
+      CameraDistanceToItem 0.92
+      FOV 35
+     }
+    }
+   }
+  }
+  MeshObject "{5A30BAE7673C63D1}" {
+   Object "{7FF79C07990C4E37}Assets/Items/Equipment/Radios/Manpacks/Radio_RT1796.xob"
+  }
+  RigidBody "{5A30BAE7673C63D3}" {
+   CenterOfMass 0 0 -0.157
+   ModelGeometry 1
+   CCDRadius 0.015
+  }
+  GRAY_RT1523Component "{5A30BAE7673C63D4}" {
+   m_eAnimVariable ANPRC68
+   m_fClothesOffsetStrength 0
+   m_vGripAngles 180 90 0
+   m_vGripOffset 0.031 0.237 -0.002
+   m_vKeypad -0.031 -0.024 0.317
+   m_fPivot 0.237
+   m_GRAYRadioKit GRAY_RadioKit "{A515152300010012}" {
+    Model FM_25_KHZ
+    PowerMW 10000
+    LowMW 1000
+    Output HANDSET
+    Antenna WHIP_CM
+    AntennaValue 121.9
+    FixedAntenna 1
+   }
+  }
+  GRAY_ASIPConsole "{A51515230001003B}" {
+   m_eReceiver RT1796
+   Amplifier 1
+  }
+  GRAY_ASIPSocketComponent "{A515152300010025}" {
+  }
+  SCR_EquipmentStorageComponent "{A515152300010013}" {
+   StoragePurpose 0x40 0x1
+   UseVirtualInventoryReplication 0
+   InitialStorageSlots {
+    SCR_EquipmentStorageSlot Antenna {
+     Offset -0.017 0.018 0.0155
+     Angles 0 0 0
+     Prefab "{D93F2C938C39F553}prefabs/Items/Equipment/Radios/Antenna_J5.et"
+     AllowedItemTypes {
+      "GRAY_J5_ANTENNA"
+     }
+    }
+    SCR_EquipmentStorageSlot UHF {
+     Offset -0.096 0.018 0.0155
+     Angles 0 0 0
+     Prefab "{CF035203DA246813}prefabs/Items/Equipment/Radios/Antenna_J8.et"
+     AllowedItemTypes {
+      "GRAY_J8_ANTENNA"
+     }
+    }
+   }
+  }
+  ActionsManagerComponent "{508AB5952B584B2E}" {
+   ActionContexts {
+    UserActionContext "{508AC2ABEC97066C}" {
+     Position PointInfo "{508AC2ABEAC4A0F5}" {
+      Offset 0 0 0
+     }
+     Radius 0.21
+    }
+   }
+   additionalActions {
+    GRAY_ASIPInspectAction "{A515152310010001}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo SCR_ActionUIInfo "{A515152310010002}" {
+      Name "Operate RT-1796"
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,4 +1,4 @@
-[EntityEditorProps(category: "Voice Slider/Radio", description: "Visible controls on the HMMWV SINCGARS installation")]
+[EntityEditorProps(category: "Voice Slider/Radio", description: "Visible controls on a mounted receiver-transmitter")]
 class GRAY_ASIPHousingClass : GRAY_ASIPConsoleClass
 {
 }
@@ -155,20 +155,28 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 			key = m_iStroke & 15;
 		if (key != m_iPressed)
 		{
-			GRAY_ASIPFace.Cap(GetOwner(), m_iPressed, false);
+			MoveCap(m_iPressed, false);
 			m_iPressed = key;
-			GRAY_ASIPFace.Cap(GetOwner(), key, true);
+			MoveCap(key, true);
 			GetOwner().Update();
 		}
 		if (key >= 0 && !held)
 			GetGame().GetCallqueue().CallLater(Raise, 180);
 	}
 
+	protected void MoveCap(int key, bool down)
+	{
+		if (Kind() == GRAY_EPackType.RT1796)
+			GRAY_PackFace.Echo(GetOwner(), key, down);
+		else if (Kind() == GRAY_EPackType.ASIP)
+			GRAY_ASIPFace.Cap(GetOwner(), key, down);
+	}
+
 	protected void Raise()
 	{
 		if (m_iPressed < 0 || !GetOwner() || GetOwner().IsDeleted())
 			return;
-		GRAY_ASIPFace.Cap(GetOwner(), m_iPressed, false);
+		MoveCap(m_iPressed, false);
 		m_iPressed = -1;
 		GetOwner().Update();
 	}
@@ -179,6 +187,11 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 		int next = Controls() & HARDWARE;
 		if (System.IsConsoleApp())
 			return;
+		if (Kind() != GRAY_EPackType.ASIP)
+		{
+			Pose();
+			return;
+		}
 		if (!m_SpeakerMotion)
 			m_SpeakerMotion = new GRAY_ASIPLSMotion();
 		if (!m_SpeakerMotion.Changed(Circuit()) && m_iKnobs == next)
@@ -233,6 +246,8 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 
 	IEntity Accessory()
 	{
+		if (Kind() != GRAY_EPackType.ASIP)
+			return null;
 		if (m_Accessory)
 			return m_Accessory;
 		for (IEntity part = GetOwner().GetChildren(); part; part = part.GetSibling())
@@ -326,6 +341,12 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 	{
 		// A walk-up operator has the front panel, but no ownership of the
 		// carrier, antenna, dock or another player's microphone.
+		if (Kind() != GRAY_EPackType.ASIP)
+		{
+			if (key == GRAY_EASIPKey.DOCK || key == GRAY_EASIPKey.BEND || key == GRAY_EASIPKey.SOCKET || key == GRAY_EPackKey.HIGH_SOCKET)
+				return false;
+			return super.Command(pc, key, step);
+		}
 		if (key > GRAY_EASIPKey.SELECTOR && key != GRAY_EASIPKey.BREAKER && key != GRAY_EASIPKey.LOCAL
 			&& key != GRAY_EASIPKey.LIFT && key != GRAY_EASIPKey.LS_POWER && key != GRAY_EASIPKey.LS_VOLUME
 			&& key != GRAY_EASIPKey.CHANNEL && key != GRAY_EASIPKey.POWER && key != GRAY_EASIPKey.LEVEL)
@@ -336,6 +357,12 @@ class GRAY_ASIPHousing : GRAY_ASIPConsole
 	void Pose()
 	{
 		IEntity body = GetOwner();
+		if (Kind() != GRAY_EPackType.ASIP)
+		{
+			if (body && !body.IsDeleted())
+				GRAY_PackFace.Pose(this, body, Adapter());
+			return;
+		}
 		if (m_iKnobs < 0 || System.IsConsoleApp() || !body || body.IsDeleted())
 			return;
 

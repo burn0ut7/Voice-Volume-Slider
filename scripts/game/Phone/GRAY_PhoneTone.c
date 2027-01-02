@@ -5,7 +5,14 @@ class GRAY_PhoneTone
 	static const int CUSTOM = 15;
 	static const int MAX_BYTES = 22400;
 	static const int CHUNK = 448;
-	static const int LEVEL[32] = {0, 43, 93, 149, 214, 288, 373, 470, 581, 707, 852, 1018, 1207, 1424, 1671, 1955, 2279, 2649, 3073, 3557, 4111, 4744, 5469, 6297, 7245, 8328, 9567, 10984, 11020, 11020, 11020, 11020};
+	static const ref array<int> LEVEL = BuildLevel();
+
+	//////////////////////////////////////////////////////////////////////////////////////////////////
+	protected static ref array<int> BuildLevel()
+	{
+		array<int> values = {0, 43, 93, 149, 214, 288, 373, 470, 581, 707, 852, 1018, 1207, 1424, 1671, 1955, 2279, 2649, 3073, 3557, 4111, 4744, 5469, 6297, 7245, 8328, 9567, 10984, 11020, 11020, 11020, 11020};
+		return values;
+	}
 	protected static int s_iNext;
 	int Key;
 	string Data;

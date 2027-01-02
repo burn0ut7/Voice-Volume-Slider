@@ -71,12 +71,19 @@ class GRAY_PhonePicture
 
 	// Values in a photo are 6-bit display-referred colors. Invert the measured
 	// response of the emissive LCD so viewing the picture doesn't tone-map twice.
-	protected static const int LCD[64] = {
-		0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5,
-		5, 5, 6, 6, 7, 7, 8, 8, 8, 9, 9, 10, 10, 11, 12, 12,
-		13, 13, 14, 15, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27,
-		29, 31, 33, 35, 38, 41, 45, 49, 54, 60, 67, 76, 89, 106, 133, 168
-	};
+	protected static const ref array<int> LCD = BuildLcd();
+
+	//////////////////////////////////////////////////////////////////////////////////////////////////
+	protected static ref array<int> BuildLcd()
+	{
+		array<int> values = {
+			0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5,
+			5, 5, 6, 6, 7, 7, 8, 8, 8, 9, 9, 10, 10, 11, 12, 12,
+			13, 13, 14, 15, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27,
+			29, 31, 33, 35, 38, 41, 45, 49, 54, 60, 67, 76, 89, 106, 133, 168
+		};
+		return values;
+	}
 	ref array<int> Colors = {};
 	ref array<int> Indices = {};
 	int Id;

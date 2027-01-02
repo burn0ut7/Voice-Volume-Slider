@@ -23,7 +23,7 @@ class GRAY_ASIPCondition : SCR_VONMenuActiveActionCondition
 			bool cargo;
 			IEntity user = SCR_PlayerController.GetLocalControlledEntity();
 			GRAY_VehicleStation station = GRAY_VehicleStation.Find(user, cargo);
-			if (!station || !station.SeatRack(user, cargo) || !station.ASIPStorage())
+			if (!station || !station.AcceptsPack(console.Kind()) || !station.SeatRack(user, cargo) || !station.ASIPStorage())
 				return false;
 			// A portable installed by another operator occupies the matching
 			// endpoint even on clients without the server's cargo reference.

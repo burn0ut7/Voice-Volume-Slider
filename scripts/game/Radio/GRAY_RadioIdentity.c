@@ -86,7 +86,7 @@ class GRAY_HardwareHint
 	bool Rack;
 	float Expires;
 	int TxCover;
-	bool NoTone;
+	int TxCode;
 	float Height;
 	float Sampled;
 	vector Velocity;
@@ -203,7 +203,7 @@ class GRAY_HardwareHint
 		KHz = freq;
 		int code = Code(equipment);
 		Model = GRAY_RadioHardware.Decode(code);
-		NoTone = code == GRAY_RadioHardware.ASIP_NO_TONE;
+		TxCode = code;
 		Fit = fit;
 		Rack = (equipment & 8) != 0;
 		TxCover = (equipment >> 4) & 7;
@@ -645,6 +645,9 @@ modded class SCR_PlayerController
 		BaseTransceiver dial = GRAY_OwnedDial(radioId, index, freq);
 		if (!dial)
 			return;
+		GRAY_ASIPConsole pack = GRAY_ASIPConsole.From(dial);
+		if (pack && (!pack.CanTransmit() || (pack.Changeover() && pack.Changeover() != freq)))
+			return;
 		GRAY_MPU5Component meshRadio = GRAY_MeshReceiver.Device(dial);
 		if ((meshRadio && !meshSerial) || (!meshRadio && meshSerial))
 			return;
@@ -756,6 +759,16 @@ modded class SCR_PlayerController
 		BaseTransceiver rx = GRAY_OwnedDial(receiverId, index, freq, true);
 		if (!rx || rx.IsMuted() || rx.GetRadio().GetEncryptionKey() != message.Source.GetRadio().GetEncryptionKey())
 			return;
+		// A matching native carrier can stop the installed scanner even when
+		// the owner has no menu open. Only a verified receiving dial on the
+		// same net is eligible. No client supplies a channel or hang time.
+		GRAY_ASIPConsole panel = GRAY_ASIPConsole.From(rx);
+		if (panel && panel.Kind() == GRAY_EPackType.RT1796 && (panel.Controls() & GRAY_FalconReceiver.AUTO_SCAN))
+		{
+			GRAY_FalconReceiver scan = GRAY_FalconReceiver.Cast(panel.Machine());
+			if (scan && GRAY_RadioHardware.Compatible(GRAY_HardwareHint.Code(message.Equipment), scan.HardwareCode()))
+				scan.Heard(scan.Channel(), GRAY_ASIPMachine.Now());
+		}
 		if (!m_GRAYHardwareReturns)
 			m_GRAYHardwareReturns = new GRAY_HardwareBudget();
 		int limit = GRAY_Features.ServerHardwareLimit;

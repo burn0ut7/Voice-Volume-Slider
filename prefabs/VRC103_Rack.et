@@ -1,0 +1,42 @@
+GenericEntity {
+ ID "A515122750000012"
+ components {
+  MeshObject "{A515122750000013}" {
+   Object "{7FF79C07990C4E37}Assets/Items/Equipment/Radios/Manpacks/Radio_RT1796.xob"
+   InheritVisibility 1
+  }
+  Hierarchy "{A515122750000014}" {
+  }
+  GRAY_ASIPHousing "{A51512275000001C}" {
+   m_eReceiver RT1796
+  }
+  RplComponent "{A515122750000015}" {
+   "Rpl State Override" Runtime
+   "Parent Node From Parent Entity" 1
+  }
+ }
+ {
+  GenericEntity {
+   ID "A515122750000016"
+   components {
+    MeshObject "{A515122750000017}" {
+     Object "{C450F575EC6CA8EB}Assets/Items/Equipment/Radios/Manpacks/Mount_VRC103.xob"
+     InheritVisibility 1
+    }
+    Hierarchy "{A515122750000018}" {
+    }
+   }
+  }
+  GenericEntity {
+   ID "A51524A47BC11101"
+   components {
+    MeshObject "{A51524A47BC11102}" {
+     Object "{A2F2363E3AF90025}Assets/Items/Equipment/Radios/Manpacks/Lead_VRC103.xob"
+     InheritVisibility 1
+    }
+    Hierarchy "{A51524A47BC11103}" {
+    }
+   }
+  }
+ }
+}

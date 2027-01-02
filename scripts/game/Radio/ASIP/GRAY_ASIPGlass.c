@@ -7,7 +7,7 @@ class GRAY_ASIPGlass
 	protected GRAY_ASIPHousing m_Rack;
 	protected GRAY_RT1523Component m_Handheld;
 	protected InventoryItemComponent m_Item;
-	protected ref GRAY_ASIPLCD m_Surface;
+	protected ref GRAY_PackLCD m_Surface;
 	protected float m_fNextRequest;
 
 	void GRAY_ASIPGlass(GRAY_ASIPConsole console, GRAY_RT1523Component item)
@@ -73,7 +73,11 @@ class GRAY_ASIPGlass
 		}
 		if (!m_Surface)
 		{
-			m_Surface = new GRAY_ASIPLCD();
+			// A re-equipped world mesh can be back in its bind pose even
+			// though the last movement happened while it was in hand.
+			if (m_Handheld)
+				GRAY_PackFace.Pose(m_Console, owner);
+			m_Surface = GRAY_PackLCD.ForRadio(m_Console);
 			if (!m_Surface.Open(owner))
 			{
 				m_Surface = null;

@@ -29,7 +29,7 @@ class GRAY_MonitorSample
 		int model;
 		bool rack;
 		Fit = GRAY_RadioKit.Read(dial, model, rack);
-		Profile = (model << 16) | (GRAY_RadioKit.Listen(dial, 0) << 6) | (GRAY_RadioKit.SpeechMode(dial, null) << 13);
+		Profile = GRAY_SpeakerReceiver.DialBits(model, dial) | (model << 16) | (GRAY_RadioKit.Listen(dial, 0) << 6) | (GRAY_RadioKit.SpeechMode(dial, null) << 13);
 		Height = GRAY_FieldLink.Height(anchor);
 		Point = anchor.GetOrigin();
 		if (rack)
@@ -134,7 +134,7 @@ class GRAY_MonitorReceiver : GRAY_SpeakerReceiver
 	// monitor may be following a multiband set with a higher model ID.
 	override int Fit(out int model, out bool rack)
 	{
-		model = m_iProfile >> 16;
+		model = (m_iProfile >> 16) & 15;
 		rack = (m_iProfile & 4) != 0;
 		return m_iFit;
 	}

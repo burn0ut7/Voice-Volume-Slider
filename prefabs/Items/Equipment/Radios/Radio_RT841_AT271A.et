@@ -1,0 +1,12 @@
+GenericEntity : "{EF5A34990A39FAF6}prefabs/Items/Equipment/Radios/Radio_RT841.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  SCR_EquipmentStorageComponent "{A515152300010013}" {
+   InitialStorageSlots {
+    SCR_EquipmentStorageSlot Antenna {
+     Prefab "{D4B2A6BF5A28AF64}prefabs/Items/Equipment/Radios/Antenna_AT271A.et"
+    }
+   }
+  }
+ }
+}

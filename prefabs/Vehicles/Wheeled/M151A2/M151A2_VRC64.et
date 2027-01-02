@@ -1,0 +1,34 @@
+Vehicle : "{1BCA146D673221AC}prefabs/Vehicles/Wheeled/M151A2/M151A2_RadioTest.et" {
+ ID "44EC665ABD2FF04B"
+ components {
+  SCR_UniversalInventoryStorageComponent "{5916C5825BF621D1}" {
+   MultiSlots {
+    MultiSlotConfiguration "{A5151523000100CF}" {
+     SlotTemplate InventoryStorageSlot RT841 {
+      Prefab "{EF5A34990A39FAF6}prefabs/Items/Equipment/Radios/Radio_RT841.et"
+     }
+     NumSlots 1
+    }
+   }
+  }
+  GRAY_VehicleComms "{6C68C9E248D15FC1}" {
+   RackRadio "{749BB19F2CA9E387}prefabs/Radio_Voice77.et"
+   GRAY_ASIPAssembly "{4D1960A4795B2249}prefabs/VRC64_Rack.et"
+   GRAY_ASIPOrigin 0.806 1.119 -1.16
+  }
+ }
+ {
+  GenericEntity {
+   ID "A51524A47BC10001"
+   coords 0.995 1.047 -1.546
+   components {
+    MeshObject "{A51524A47BC10002}" {
+     Object "{322FB9C5EE2927BE}Assets/Items/Equipment/Radios/Manpacks/Whip_AS1729.xob"
+     InheritVisibility 1
+    }
+    Hierarchy "{A51524A47BC10003}" {
+    }
+   }
+  }
+ }
+}

@@ -54,14 +54,14 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
 	protected void RpcDo_GRAYASIPLevel(RplId id, int digit)
 	{
-		if (this != GetGame().GetPlayerController() || digit < 1 || digit > 9)
+		if (this != GetGame().GetPlayerController() || digit < 0 || digit > 10)
 			return;
 		RplComponent node = RplComponent.Cast(Replication.FindItem(id));
 		IEntity body = GetControlledEntity();
 		if (!node || !body)
 			return;
 		GRAY_ASIPConsole rt = GRAY_ASIPConsole.Find(node.GetEntity());
-		if (!rt || !rt.Dial())
+		if (!rt || !rt.Dial() || (rt.Kind() == GRAY_EPackType.ASIP && (digit < 1 || digit > 9)))
 			return;
 		if (rt.Terminal())
 		{

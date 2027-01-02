@@ -86,8 +86,16 @@ class GRAY_JEMConsole
 	protected float m_fStep;
 	protected bool m_bRevisit;
 	protected int m_aPlan[8];
-	protected static const int POWERS[5] = {100, 500, 1000, 3000, 5000};
-	protected static const int DECADE[5] = {100000, 10000, 1000, 100, 25};
+	protected static ref GRAY_JEMConsoleTables s_Tables;
+
+	//------------------------------------------------------------------------------------------------
+	protected static GRAY_JEMConsoleTables Tables()
+	{
+		if (!s_Tables)
+			s_Tables = new GRAY_JEMConsoleTables();
+
+		return s_Tables;
+	}
 
 	// Snapshot fields. Only the name draft has a textual representation on the wire.
 	protected static const int PAGE = 0;
@@ -123,13 +131,7 @@ class GRAY_JEMConsole
 	protected static const int MONITOR = 16;
 	protected static const int ALT = 32;
 	protected static const int TESTING = 64;
-	// Number of cursor positions in GRAY_EJEMPage order. Readouts have one resting position.
-	protected static const int ROWS[21] = {1, 1, 7, 5, 4, 8, 2, 4, 4, 4, 1, 4, 4, 3, 1, 1, 1, 1, 4, 16, 1};
 	protected static const int VOLUME_NOTICE = 12;
-	protected static const string NOTICES[13] = {
-		"", "INVALID NAME", "KEEP ONE CHANNEL", "EMPTY PLAN", "KEYPAD LOCKED", "UNLOCKED",
-		"ALT ESC UNLOCK", "NO KEY MATERIAL", "TX TIMEOUT", "NO POUCH SPACE", "NO SPARE WHIP", "NOT CHANGED", "VOLUME"
-	};
 
 	//------------------------------------------------------------------------------------------------
 	void GRAY_JEMConsole(GRAY_PRC148Component radio)
@@ -272,7 +274,7 @@ class GRAY_JEMConsole
 		{
 			for (int n = 1; n <= VOLUME_NOTICE; n++)
 			{
-				if (m_sNotice == NOTICES[n])
+				if (m_sNotice == Tables().NOTICES[n])
 					notice = n;
 			}
 		}
@@ -406,7 +408,7 @@ class GRAY_JEMConsole
 		}
 		if (v[PAGE] > GRAY_EJEMPage.UNAVAILABLE)
 			return false;
-		int rows = ROWS[v[PAGE]];
+		int rows = Tables().ROWS[v[PAGE]];
 		if (v[ROW] >= rows || v[FIRST] > Math.Max(0, rows - 4) || v[ROW] < v[FIRST] || v[ROW] >= v[FIRST] + 4)
 			return false;
 		if (v[FLAGS] > 127 || ((v[FLAGS] & TESTING) && v[PAGE] != GRAY_EJEMPage.SELF_TEST))
@@ -494,7 +496,7 @@ class GRAY_JEMConsole
 		m_fBIT = 0;
 		if (v[FLAGS] & TESTING)
 			m_fBIT = now + 1.2;
-		m_sNotice = NOTICES[v[NOTICE]];
+		m_sNotice = Tables().NOTICES[v[NOTICE]];
 		if (viewing)
 		{
 			m_iViewLevel = v[LEVEL];
@@ -711,7 +713,7 @@ class GRAY_JEMConsole
 	{
 		for (int i; i < 5; i++)
 		{
-			if (POWERS[i] == m_Set.Power(m_iChannel))
+			if (Tables().POWERS[i] == m_Set.Power(m_iChannel))
 				return i;
 		}
 		return 4;
@@ -762,7 +764,7 @@ class GRAY_JEMConsole
 				if (alt)
 					m_iDigit = Wrap(m_iDigit + step, 5);
 				else
-					m_iDraft = Math.ClampInt(m_iDraft + step * DECADE[m_iDigit], m_Dial.GetMinFrequency(), m_Dial.GetMaxFrequency());
+					m_iDraft = Math.ClampInt(m_iDraft + step * Tables().DECADE[m_iDigit], m_Dial.GetMinFrequency(), m_Dial.GetMaxFrequency());
 				break;
 			case GRAY_EJEMPage.ADVANCED:
 			case GRAY_EJEMPage.SCAN:
@@ -824,7 +826,7 @@ class GRAY_JEMConsole
 				else if (m_iRow == 1)
 					m_Set.SetChannelName(m_iChannel, m_sDraft);
 				else
-					m_Set.SetChannelPower(m_iChannel, POWERS[m_iDraft]);
+					m_Set.SetChannelPower(m_iChannel, Tables().POWERS[m_iDraft]);
 				break;
 			case GRAY_EJEMPage.BASIC:
 				m_Set.SetChannelFrequency(m_iChannel, m_iDraft);
@@ -1060,7 +1062,7 @@ class GRAY_JEMConsole
 		}
 		if (m_Mixer)
 			m_Mixer.AdjustFrequency(m_Dial, step, false, false);
-		Notify(NOTICES[VOLUME_NOTICE]);
+		Notify(Tables().NOTICES[VOLUME_NOTICE]);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1419,7 +1421,7 @@ class GRAY_JEMConsole
 				name = m_Set.ChannelName(m_iChannel);
 				if (m_bEditing && m_iRow == 1)
 					name = m_sDraft;
-				Four("CH = " + (Value(0, m_iChannel) + 1).ToString(3) + "  PLAIN", "NAME " + name, "POWER " + Watts(POWERS[Value(2, PowerIndex())]), "MODE  BASIC    >");
+				Four("CH = " + (Value(0, m_iChannel) + 1).ToString(3) + "  PLAIN", "NAME " + name, "POWER " + Watts(Tables().POWERS[Value(2, PowerIndex())]), "MODE  BASIC    >");
 				break;
 			case GRAY_EJEMPage.BASIC:
 				khz = m_Set.Frequency(m_iChannel);
@@ -1596,7 +1598,7 @@ class GRAY_JEMConsole
 		else if (m_fNotice > m_fLastDraw && !m_sNotice.IsEmpty())
 		{
 			lines[3] = m_sNotice;
-			if (m_sNotice == NOTICES[VOLUME_NOTICE])
+			if (m_sNotice == Tables().NOTICES[VOLUME_NOTICE])
 				lines[3] = lines[3] + " " + (Level() * 10).ToString() + "%";
 		}
 		if (m_Page == GRAY_EJEMPage.HOME)
@@ -1680,4 +1682,17 @@ class GRAY_JEMConsole
 		if (now - m_fLastDraw >= 0.12)
 			Draw();
 	}
+}
+
+//! Build the shared lookup tables once outside the Game module static initializer.
+class GRAY_JEMConsoleTables
+{
+	int POWERS[5] = {100, 500, 1000, 3000, 5000};
+	int DECADE[5] = {100000, 10000, 1000, 100, 25};
+	// Number of cursor positions in GRAY_EJEMPage order. Readouts have one resting position.
+	int ROWS[21] = {1, 1, 7, 5, 4, 8, 2, 4, 4, 4, 1, 4, 4, 3, 1, 1, 1, 1, 4, 16, 1};
+	string NOTICES[13] = {
+		"", "INVALID NAME", "KEEP ONE CHANNEL", "EMPTY PLAN", "KEYPAD LOCKED", "UNLOCKED",
+		"ALT ESC UNLOCK", "NO KEY MATERIAL", "TX TIMEOUT", "NO POUCH SPACE", "NO SPARE WHIP", "NOT CHANGED", "VOLUME"
+	};
 }

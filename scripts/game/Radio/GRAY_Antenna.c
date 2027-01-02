@@ -73,30 +73,51 @@ class GRAY_Antenna
 
 	// Keep the two numeric editor choices (14, 15) out of the catalog.
 	// First entry per feed is the issued antenna. A feed includes its matching unit.
-	protected static const ref array<int> SOCKET = {
-		GRAY_ERadioSocket.AUTO,
-		GRAY_ERadioSocket.PRC68, GRAY_ERadioSocket.PRC68,
-		GRAY_ERadioSocket.PRC77, GRAY_ERadioSocket.PRC77,
-		GRAY_ERadioSocket.R148, GRAY_ERadioSocket.R107M,
-		GRAY_ERadioSocket.RF10, GRAY_ERadioSocket.RF10, GRAY_ERadioSocket.VEHICLE,
-		GRAY_ERadioSocket.BNC, GRAY_ERadioSocket.BNC, GRAY_ERadioSocket.TNC, GRAY_ERadioSocket.TNC,
-		GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO,
-		// Unused IDs cannot match a feed.
-		GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO,
-		GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.AUTO,
-		GRAY_ERadioSocket.AIRCRAFT, GRAY_ERadioSocket.AIRCRAFT, GRAY_ERadioSocket.VEHICLE
-	};
-	protected static const ref array<string> NAME = {
-		"Reference", "PRC-68 tape", "PRC-68 short", "AT-892", "AT-271", "R-148 whip", "R-107M whip",
-		"RF-10 1.5 m", "RF-10 0.5 m", "Rack 3 m", "BNC 1 m", "BNC 0.4 m", "TNC 1 m", "TNC 1.23 m",
-		"Reference", "Reference", "Reference", "Reference", "Reference", "Reference", "Reference",
-		"Rack 3.2 m", "Rack 4 m", "Reference", "Air 37 cm", "Air 147 cm", "Rack 2.4 m"
-	};
+	protected static const ref array<int> SOCKET = BuildSocket();
+
+	//////////////////////////////////////////////////////////////////////////////////////////////////
+	protected static ref array<int> BuildSocket()
+	{
+		array<int> values = {
+			GRAY_ERadioSocket.AUTO,
+			GRAY_ERadioSocket.PRC68, GRAY_ERadioSocket.PRC68,
+			GRAY_ERadioSocket.PRC77, GRAY_ERadioSocket.PRC77,
+			GRAY_ERadioSocket.R148, GRAY_ERadioSocket.R107M,
+			GRAY_ERadioSocket.RF10, GRAY_ERadioSocket.RF10, GRAY_ERadioSocket.VEHICLE,
+			GRAY_ERadioSocket.BNC, GRAY_ERadioSocket.BNC, GRAY_ERadioSocket.TNC, GRAY_ERadioSocket.TNC,
+			GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO,
+			// Unused IDs cannot match a feed.
+			GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO, GRAY_ERadioSocket.AUTO,
+			GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.VEHICLE, GRAY_ERadioSocket.AUTO,
+			GRAY_ERadioSocket.AIRCRAFT, GRAY_ERadioSocket.AIRCRAFT, GRAY_ERadioSocket.VEHICLE
+		};
+		return values;
+	}
+	protected static const ref array<string> NAME = BuildName();
+
+	//////////////////////////////////////////////////////////////////////////////////////////////////
+	protected static ref array<string> BuildName()
+	{
+		array<string> values = {
+			"Reference", "PRC-68 tape", "PRC-68 short", "AT-892", "AT-271", "R-148 whip", "R-107M whip",
+			"RF-10 1.5 m", "RF-10 0.5 m", "Rack 3 m", "BNC 1 m", "BNC 0.4 m", "TNC 1 m", "TNC 1.23 m",
+			"Reference", "Reference", "Reference", "Reference", "Reference", "Reference", "Reference",
+			"Rack 3.2 m", "Rack 4 m", "Reference", "Air 37 cm", "Air 147 cm", "Rack 2.4 m"
+		};
+		return values;
+	}
 	// Zero length means the catalog supplies a response instead of the whip estimate.
-	protected static const ref array<int> LENGTH_CM = {
-		71, 71, 15, 91, 288, 150, 150, 0, 0, 300, 100, 40, 100, 123,
-		0, 0, 0, 0, 0, 0, 0, 320, 0, 0, 0, 147, 0
-	};
+	protected static const ref array<int> LENGTH_CM = BuildLengthCm();
+
+	//////////////////////////////////////////////////////////////////////////////////////////////////
+	protected static ref array<int> BuildLengthCm()
+	{
+		array<int> values = {
+			71, 71, 15, 91, 288, 150, 150, 0, 0, 300, 100, 40, 100, 123,
+			0, 0, 0, 0, 0, 0, 0, 320, 0, 0, 0, 147, 0
+		};
+		return values;
+	}
 	protected static ref array<float> s_aShortfall;
 	protected static float s_fLastMHz = REFERENCE_MHZ;
 	protected static float s_fBandLoss;

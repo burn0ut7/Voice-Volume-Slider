@@ -2,10 +2,16 @@
 //! front-plate coordinates. In-hand and remote views use the same layout.
 class GRAY_ASIPFace
 {
-	protected static const int MATRIX[16] = {1,2,3,10, 4,5,6,11, 7,8,9,12, 13,0,14,15};
-	protected static const string KEY[16] = {"0","1","2","3","4","5","6","7","8","9","freq","ofst","time","menu","sto","batt"};
-	// Angle between the model's pointer at rest and each engraved mark.
-	protected static const float ANGLE[9] = {-145.8, -96.3, -61.1, -37.8, 0, 20.5, 56.4, 77.9, 94.6};
+	protected static ref GRAY_ASIPFaceTables s_Tables;
+
+	//------------------------------------------------------------------------------------------------
+	protected static GRAY_ASIPFaceTables Tables()
+	{
+		if (!s_Tables)
+			s_Tables = new GRAY_ASIPFaceTables();
+
+		return s_Tables;
+	}
 	// Joint travel from the supplied mount's retained and operated poses.
 	static const float BREAKER_DEG = 15.47;
 	static const float LOCAL_DEG = 20.05;
@@ -17,12 +23,12 @@ class GRAY_ASIPFace
 		vector delta;
 		if (down)
 			delta[2] = 0.00105;
-		Joint(owner, "i_key_" + KEY[key], vector.Zero, delta);
+		Joint(owner, "i_key_" + Tables().KEY[key], vector.Zero, delta);
 	}
 
 	static float DetentAngle(int fn)
 	{
-		return ANGLE[Math.ClampInt(fn, GRAY_EASIPFunction.STBY, GRAY_EASIPFunction.OFF)];
+		return Tables().ANGLE[Math.ClampInt(fn, GRAY_EASIPFunction.STBY, GRAY_EASIPFunction.OFF)];
 	}
 
 	static float Breaker(int word)
@@ -74,11 +80,11 @@ class GRAY_ASIPFace
 		GRAY_PanelControl menu, freq, power;
 		for (int i; i < 16; i++)
 		{
-			int id = MATRIX[i];
+			int id = Tables().MATRIX[i];
 			int column = i % 4;
 			int row = i / 4;
 			vector at = Vector(0.01471 - 0.01144 * column, -0.00042 - 0.0076 * row, 0.01329);
-			GRAY_PanelControl part = panel.Add(id, GRAY_EPanelPart.KEY, at, "-0.00486 0 0", "0 -0.0029 0", 0.19, 0, "i_key_" + KEY[id], 0.00105);
+			GRAY_PanelControl part = panel.Add(id, GRAY_EPanelPart.KEY, at, "-0.00486 0 0", "0 -0.0029 0", 0.19, 0, "i_key_" + Tables().KEY[id], 0.00105);
 			part.Solid = GRAY_ASIPSkins.Key(Vector(at[0], at[1], 0.0113));
 			part.FollowJoint = physical;
 			if (id == GRAY_EASIPKey.MENU)
@@ -157,7 +163,7 @@ class GRAY_ASIPFace
 	}
 }
 
-class GRAY_ASIPLCD : GRAY_RadioLCD
+class GRAY_ASIPLCD : GRAY_PackLCD
 {
 	// Reflective glass with four green backlight steps, from the supplied
 	// unlit and powered screen references. Text stays on the render target.
@@ -239,7 +245,7 @@ class GRAY_ASIPLCD : GRAY_RadioLCD
 		TextAt(label, (90 - (label.Length() * 6 - 1) * scale) * 0.5, 10.56, true, scale);
 	}
 
-	void Paint(GRAY_ASIPConsole console)
+	override void Paint(GRAY_ASIPConsole console)
 	{
 		if (!console || !m_Glass)
 			return;
@@ -287,4 +293,13 @@ class GRAY_ASIPLCD : GRAY_RadioLCD
 		}
 		EndFrame();
 	}
+}
+
+//! Build the shared lookup tables once outside the Game module static initializer.
+class GRAY_ASIPFaceTables
+{
+	int MATRIX[16] = {1,2,3,10, 4,5,6,11, 7,8,9,12, 13,0,14,15};
+	string KEY[16] = {"0","1","2","3","4","5","6","7","8","9","freq","ofst","time","menu","sto","batt"};
+	// Angle between the model's pointer at rest and each engraved mark.
+	float ANGLE[9] = {-145.8, -96.3, -61.1, -37.8, 0, 20.5, 56.4, 77.9, 94.6};
 }

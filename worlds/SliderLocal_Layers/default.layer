@@ -1,383 +1,3 @@
-SCR_BaseGameMode GameMode_Plain1 : "{1B76F75A3175E85C}Prefabs/MP/Modes/Plain/GameMode_Plain.et" {
- components {
-  SCR_RespawnSystemComponent "{56B2B4793051E7C9}" {
-   m_SpawnLogic SCR_AutoSpawnLogic "{5D36888CC966608A}" {
-    m_sForcedFaction "US"
-   }
-  }
- }
- coords 38 1.05 32
-}
-SCR_FactionManager FactionManager_USxUSSR1 : "{589540B35EBA8CDC}Prefabs/MP/Managers/Factions/FactionManager_USxUSSR.et" {
- coords 38 1.05 32
-}
-RadioManagerEntity : "{B8E09FAB91C4ECCD}Prefabs/Systems/Radio/RadioManager.et" {
- coords 38 1.05 32
-}
-SCR_SpawnPoint : "{5A2220DD0C16958B}Prefabs/MP/Spawning/SpawnPoint_US.et" {
- coords 38 1.05 32
-}
-SCR_LoadoutManager : "{97EF4C1A41F63DDB}Prefabs/MP/Managers/Loadouts/LoadoutManager_USxUSSR.et" {
- coords 37 1 33
-}
-GenericEntity Range_Table_1 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 30.000 1.000 38.000
-}
-GenericEntity Range_Radio_ANPRC68_1 : "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
- coords 29.470 2.015 37.880
-}
-GenericEntity Range_Radio_ANPRC68_2 : "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
- coords 30.000 2.015 38.140
-}
-GenericEntity Range_Radio_ANPRC68_3 : "{73950FBA2D7DB5C5}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
- coords 30.530 2.015 37.880
-}
-GenericEntity Range_Table_2 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 34.000 1.000 38.000
-}
-GenericEntity Range_Radio_ANPRC77_1 : "{9B6B61BB3FE3DFB0}Prefabs/Items/Equipment/Radios/Radio_ANPRC77.et" {
- coords 33.470 2.015 37.880
-}
-GenericEntity Range_Radio_ANPRC77_2 : "{9B6B61BB3FE3DFB0}Prefabs/Items/Equipment/Radios/Radio_ANPRC77.et" {
- coords 34.000 2.015 38.140
-}
-GenericEntity Range_Radio_ANPRC77_3 : "{9B6B61BB3FE3DFB0}Prefabs/Items/Equipment/Radios/Radio_ANPRC77.et" {
- coords 34.530 2.015 37.880
-}
-GenericEntity Range_Table_3 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 38.000 1.000 38.000
-}
-GenericEntity Range_Radio_R148_1 : "{E1A5D4B878AA8980}Prefabs/Items/Equipment/Radios/Radio_R148.et" {
- coords 37.470 2.015 37.880
-}
-GenericEntity Range_Radio_R148_2 : "{E1A5D4B878AA8980}Prefabs/Items/Equipment/Radios/Radio_R148.et" {
- coords 38.000 2.015 38.140
-}
-GenericEntity Range_Radio_R148_3 : "{E1A5D4B878AA8980}Prefabs/Items/Equipment/Radios/Radio_R148.et" {
- coords 38.530 2.015 37.880
-}
-GenericEntity Range_Table_4 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 42.000 1.000 38.000
-}
-GenericEntity Range_Radio_R107M_1 : "{54C68E438DD34265}Prefabs/Items/Equipment/Radios/Radio_R107M.et" {
- coords 41.470 2.015 37.880
-}
-GenericEntity Range_Radio_R107M_2 : "{54C68E438DD34265}Prefabs/Items/Equipment/Radios/Radio_R107M.et" {
- coords 42.000 2.015 38.140
-}
-GenericEntity Range_Radio_R107M_3 : "{54C68E438DD34265}Prefabs/Items/Equipment/Radios/Radio_R107M.et" {
- coords 42.530 2.015 37.880
-}
-GenericEntity Range_Table_5 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 46.000 1.000 38.000
-}
-GenericEntity Range_Radio_RF10_1 : "{73EFD7591F4134D3}Prefabs/Items/Equipment/Radios/Radio_RF10/Radio_RF10.et" {
- coords 45.470 2.015 37.880
-}
-GenericEntity Range_Radio_RF10_2 : "{73EFD7591F4134D3}Prefabs/Items/Equipment/Radios/Radio_RF10/Radio_RF10.et" {
- coords 46.000 2.015 38.140
-}
-GenericEntity Range_Radio_RF10_3 : "{73EFD7591F4134D3}Prefabs/Items/Equipment/Radios/Radio_RF10/Radio_RF10.et" {
- coords 46.530 2.015 37.880
-}
-GenericEntity Range_Table_6 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 30.000 1.000 42.000
-}
-GenericEntity Range_Radio_FR50_1 : "{ACF50100FDFE0010}prefabs/Items/Equipment/Radios/Radio_FR50.et" {
- coords 29.470 2.015 41.880
-}
-GenericEntity Range_Radio_FR50_2 : "{ACF50100FDFE0010}prefabs/Items/Equipment/Radios/Radio_FR50.et" {
- coords 30.000 2.015 42.140
-}
-GenericEntity Range_Radio_FR50_3 : "{ACF50100FDFE0010}prefabs/Items/Equipment/Radios/Radio_FR50.et" {
- coords 30.530 2.015 41.880
-}
-GenericEntity Range_Table_7 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 34.000 1.000 42.000
-}
-GenericEntity Range_Radio_PRC343_1 : "{AC343100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC343.et" {
- coords 33.470 2.015 41.880
-}
-GenericEntity Range_Radio_PRC343_2 : "{AC343100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC343.et" {
- coords 34.000 2.015 42.140
-}
-GenericEntity Range_Radio_PRC343_3 : "{AC343100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC343.et" {
- coords 34.530 2.015 41.880
-}
-GenericEntity Range_Table_8 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 38.000 1.000 42.000
-}
-GenericEntity Range_Radio_PRC148_1 : "{AC148100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC148.et" {
- coords 37.470 2.015 41.880
-}
-GenericEntity Range_Radio_PRC148_2 : "{AC148100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC148.et" {
- coords 38.000 2.015 42.140
-}
-GenericEntity Range_Radio_PRC148_3 : "{AC148100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC148.et" {
- coords 38.530 2.015 41.880
-}
-GenericEntity Range_Table_9 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 42.000 1.000 42.000
-}
-GenericEntity Range_Radio_PRC152_1 : "{AC152100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC152.et" {
- coords 41.470 2.015 41.880
-}
-GenericEntity Range_Radio_PRC152_2 : "{AC152100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC152.et" {
- coords 42.000 2.015 42.140
-}
-GenericEntity Range_Radio_PRC152_3 : "{AC152100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC152.et" {
- coords 42.530 2.015 41.880
-}
-GenericEntity Range_Table_10 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 46.000 1.000 42.000
-}
-GenericEntity Range_Radio_RT1523_1 : "{AC701275FF30556B}prefabs/Items/Equipment/Radios/Radio_RT1523.et" {
- coords 45.470 2.015 41.880
-}
-GenericEntity Range_Radio_RT1523_2 : "{AC701275FF30556B}prefabs/Items/Equipment/Radios/Radio_RT1523.et" {
- coords 46.000 2.015 42.140
-}
-GenericEntity Range_Radio_RT1523_3 : "{AC701275FF30556B}prefabs/Items/Equipment/Radios/Radio_RT1523.et" {
- coords 46.530 2.015 41.880
-}
-GenericEntity Range_Table_11 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 30.000 1.000 46.000
-}
-GenericEntity Range_Antenna_M343_1 : "{AC343100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_M343.et" {
- coords 29.470 2.015 45.880
-}
-GenericEntity Range_Antenna_M343_2 : "{AC343100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_M343.et" {
- coords 30.000 2.015 46.140
-}
-GenericEntity Range_Antenna_M343_3 : "{AC343100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_M343.et" {
- coords 30.530 2.015 45.880
-}
-GenericEntity Range_Table_12 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 34.000 1.000 46.000
-}
-GenericEntity Range_Antenna_F148_Short_1 : "{AC148100FDFE0021}prefabs/Items/Equipment/Radios/Antenna_F148_Short.et" {
- coords 33.470 2.015 45.880
-}
-GenericEntity Range_Antenna_F148_Short_2 : "{AC148100FDFE0021}prefabs/Items/Equipment/Radios/Antenna_F148_Short.et" {
- coords 34.000 2.015 46.140
-}
-GenericEntity Range_Antenna_F148_Short_3 : "{AC148100FDFE0021}prefabs/Items/Equipment/Radios/Antenna_F148_Short.et" {
- coords 34.530 2.015 45.880
-}
-GenericEntity Range_Table_13 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 38.000 1.000 46.000
-}
-GenericEntity Range_Antenna_F148_Whip_1 : "{AC148100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_F148_Whip.et" {
- coords 37.470 2.015 45.880
-}
-GenericEntity Range_Antenna_F148_Whip_2 : "{AC148100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_F148_Whip.et" {
- coords 38.000 2.015 46.140
-}
-GenericEntity Range_Antenna_F148_Whip_3 : "{AC148100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_F148_Whip.et" {
- coords 38.530 2.015 45.880
-}
-GenericEntity Range_Table_14 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 42.000 1.000 46.000
-}
-GenericEntity Range_Antenna_H152_Whip_1 : "{AC152100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_H152_Whip.et" {
- coords 41.470 2.015 45.880
-}
-GenericEntity Range_Antenna_H152_Whip_2 : "{AC152100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_H152_Whip.et" {
- coords 42.000 2.015 46.140
-}
-GenericEntity Range_Antenna_H152_Whip_3 : "{AC152100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_H152_Whip.et" {
- coords 42.530 2.015 45.880
-}
-GenericEntity Range_Table_15 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 46.000 1.000 46.000
-}
-GenericEntity Range_GPS_H152_1 : "{AC152100FDFE0021}prefabs/Items/Equipment/Radios/GPS_H152.et" {
- coords 45.470 2.015 45.880
-}
-GenericEntity Range_GPS_H152_2 : "{AC152100FDFE0021}prefabs/Items/Equipment/Radios/GPS_H152.et" {
- coords 46.000 2.015 46.140
-}
-GenericEntity Range_GPS_H152_3 : "{AC152100FDFE0021}prefabs/Items/Equipment/Radios/GPS_H152.et" {
- coords 46.530 2.015 45.880
-}
-GenericEntity Range_Table_16 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 30.000 1.000 50.000
-}
-GenericEntity Range_Carrier_ASIP_1 : "{75E7914EDEB4823D}prefabs/Items/Equipment/Radios/Carrier_ASIP.et" {
- coords 29.470 2.015 49.880
-}
-GenericEntity Range_Carrier_ASIP_2 : "{75E7914EDEB4823D}prefabs/Items/Equipment/Radios/Carrier_ASIP.et" {
- coords 30.000 2.015 50.140
-}
-GenericEntity Range_Carrier_ASIP_3 : "{75E7914EDEB4823D}prefabs/Items/Equipment/Radios/Carrier_ASIP.et" {
- coords 30.530 2.015 49.880
-}
-GenericEntity Range_Table_17 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 34.000 1.000 50.000
-}
-GenericEntity Range_Antenna_AS3683_1 : "{3BB62C8F363024F2}prefabs/Items/Equipment/Radios/Antenna_AS3683.et" {
- coords 33.470 2.015 49.880
-}
-GenericEntity Range_Antenna_AS3683_2 : "{3BB62C8F363024F2}prefabs/Items/Equipment/Radios/Antenna_AS3683.et" {
- coords 34.000 2.015 50.140
-}
-GenericEntity Range_Antenna_AS3683_3 : "{3BB62C8F363024F2}prefabs/Items/Equipment/Radios/Antenna_AS3683.et" {
- coords 34.530 2.015 49.880
-}
-GenericEntity Range_Table_18 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 38.000 1.000 50.000
-}
-GenericEntity Range_Antenna_AS4266_1 : "{457389566A4C9E61}prefabs/Items/Equipment/Radios/Antenna_AS4266.et" {
- coords 37.470 2.015 49.880
-}
-GenericEntity Range_Antenna_AS4266_2 : "{457389566A4C9E61}prefabs/Items/Equipment/Radios/Antenna_AS4266.et" {
- coords 38.000 2.015 50.140
-}
-GenericEntity Range_Antenna_AS4266_3 : "{457389566A4C9E61}prefabs/Items/Equipment/Radios/Antenna_AS4266.et" {
- coords 38.530 2.015 49.880
-}
-GenericEntity Range_Table_19 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 42.000 1.000 50.000
-}
-GenericEntity Range_Headset_CT3_1 : "{74E8ECD46CA32101}prefabs/Items/Equipment/Radios/Headset_CT3.et" {
- coords 41.470 2.015 49.880
-}
-GenericEntity Range_Headset_CT3_2 : "{74E8ECD46CA32101}prefabs/Items/Equipment/Radios/Headset_CT3.et" {
- coords 42.000 2.015 50.140
-}
-GenericEntity Range_Headset_CT3_3 : "{74E8ECD46CA32101}prefabs/Items/Equipment/Radios/Headset_CT3.et" {
- coords 42.530 2.015 49.880
-}
-GenericEntity Range_Table_20 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 46.000 1.000 50.000
-}
-GenericEntity Range_Headset_H161_1 : "{74E8ECD46CA32102}prefabs/Items/Equipment/Radios/Headset_H161.et" {
- coords 45.470 2.015 49.880
-}
-GenericEntity Range_Headset_H161_2 : "{74E8ECD46CA32102}prefabs/Items/Equipment/Radios/Headset_H161.et" {
- coords 46.000 2.015 50.140
-}
-GenericEntity Range_Headset_H161_3 : "{74E8ECD46CA32102}prefabs/Items/Equipment/Radios/Headset_H161.et" {
- coords 46.530 2.015 49.880
-}
-GenericEntity Range_Table_21 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 30.000 1.000 54.000
-}
-GenericEntity Range_Radio_MPU5_1 : "{4E67C06DECB08175}prefabs/Items/Equipment/Radios/Radio_MPU5.et" {
- coords 29.470 2.015 53.880
-}
-GenericEntity Range_Radio_MPU5_2 : "{4E67C06DECB08175}prefabs/Items/Equipment/Radios/Radio_MPU5.et" {
- coords 30.000 2.015 54.140
-}
-GenericEntity Range_Radio_MPU5_3 : "{4E67C06DECB08175}prefabs/Items/Equipment/Radios/Radio_MPU5.et" {
- coords 30.530 2.015 53.880
-}
-GenericEntity Range_Table_22 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 34.000 1.000 54.000
-}
-GenericEntity Range_Phone_MilkyWay_1 : "{77AF74A760CC6FC6}prefabs/Items/Equipment/Phones/Phone_MilkyWay.et" {
- coords 33.470 2.015 53.880
-}
-GenericEntity Range_Phone_MilkyWay_2 : "{77AF74A760CC6FC6}prefabs/Items/Equipment/Phones/Phone_MilkyWay.et" {
- coords 34.000 2.015 54.140
-}
-GenericEntity Range_Phone_MilkyWay_3 : "{77AF74A760CC6FC6}prefabs/Items/Equipment/Phones/Phone_MilkyWay.et" {
- coords 34.530 2.015 53.880
-}
-GenericEntity Range_Table_23 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 38.000 1.000 54.000
-}
-GenericEntity Range_Phone_V60_1 : "{C0D6F60A12B70010}prefabs/Items/Equipment/Phones/Phone_V60.et" {
- coords 37.470 2.015 53.880
-}
-GenericEntity Range_Phone_V60_2 : "{C0D6F60A12B70010}prefabs/Items/Equipment/Phones/Phone_V60.et" {
- coords 38.000 2.015 54.140
-}
-GenericEntity Range_Phone_V60_3 : "{C0D6F60A12B70010}prefabs/Items/Equipment/Phones/Phone_V60.et" {
- coords 38.530 2.015 53.880
-}
-GenericEntity Range_Table_24 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 42.000 1.000 54.000
-}
-GenericEntity Range_HandsetRack_RT1523_1 : "{EA2D7D21C39B5F81}prefabs/Items/Equipment/Radios/HandsetRack_RT1523.et" {
- coords 42.000 2.150 54.310
-}
-GenericEntity Range_Table_25 : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
- coords 46.000 1.000 54.000
-}
-GenericEntity Range_HandsetRack_RT1523_2 : "{EA2D7D21C39B5F81}prefabs/Items/Equipment/Radios/HandsetRack_RT1523.et" {
- coords 46.000 2.150 54.310
-}
-GenericEntity Range_PrivateDispatch_1 : "{D785F3BA902E35C1}Prefabs/Services/PrivateDispatch.et" {
- components {
-  GRAY_PhoneService "{D785F3BA902E35C3}" {
-   m_sFaction "US"
-  }
- }
- coords 27.000 1.000 55.000
-}
-GenericEntity Range_ListeningPost_1 : "{D785F3BA902E35D1}Prefabs/Services/ListeningPost.et" {
- components {
-  GRAY_PhoneService "{D785F3BA902E35D3}" {
-   m_sFaction "US"
-  }
- }
- coords 28.000 1.000 55.000
-}
-GenericEntity Range_CellSite_1 : "{D785F3BA902E35B1}Prefabs/Services/CellSite.et" {
- coords 26.000 1.000 55.000
-}
-Vehicle Range_Humvee_1 : "{4A71F755A4513227}Prefabs/Vehicles/Wheeled/M998/M1025.et" {
- coords 62.000 1.180 22.000
-}
-Vehicle Range_M151A2_ASIP_1 : "{58D0EE33B9564FF9}prefabs/Vehicles/Wheeled/M151A2/M151A2_ASIP.et" {
- coords 62.000 1.180 33.000
-}
-Vehicle Range_Command_1 : "{36BDCC88B17B3BFA}Prefabs/Vehicles/Wheeled/M923A1/M923A1_command.et" {
- coords 62.000 1.180 44.000
-}
-Vehicle Range_UAZ_1 : "{259EE7B78C51B624}Prefabs/Vehicles/Wheeled/UAZ469/UAZ469.et" {
- coords 62.000 1.180 55.000
-}
-Vehicle Range_BTR_1 : "{C012BB3488BEA0C2}Prefabs/Vehicles/Wheeled/BTR70/BTR70.et" {
- coords 62.000 1.180 66.000
-}
-Vehicle Range_Cargo_1 : "{4597626AF36C0858}Prefabs/Vehicles/Wheeled/Ural4320/Ural4320.et" {
- coords 62.000 1.180 77.000
-}
-Vehicle Range_Huey_1 : "{70BAEEFC2D3FEE64}Prefabs/Vehicles/Helicopters/UH1H/UH1H.et" {
- coords 87.000 1.180 48.000
-}
-GenericEntity Range_Radio_Repeater_US_Field_1 : "{3F33BC0100000081}Prefabs/Systems/Radio/Radio_Repeater_US_Field.et" {
- coords 38.000 1.000 76.000
-}
-GenericEntity Range_Mast_1 : "{B4F2701CBBE49C48}Prefabs/Props/Military/Antennas/Antenna_RC292_01.et" {
- coords 30.000 1.000 76.000
-}
-GenericEntity Range_Mast_2 : "{B4F2701CBBE49C48}Prefabs/Props/Military/Antennas/Antenna_RC292_01.et" {
- coords 46.000 1.000 76.000
-}
-GenericEntity Range_Mast_3 : "{B4F2701CBBE49C48}Prefabs/Props/Military/Antennas/Antenna_RC292_01.et" {
- coords 16.000 1.000 44.000
-}
-GenericEntity Range_Radio_Repeater_US_1 : "{3F33BC0100000021}Prefabs/Systems/Radio/Radio_Repeater_US.et" {
- coords 38.000 1.000 108.000
-}
-SCR_AIWorld : "{E0A05C76552E7F58}Prefabs/AI/SCR_AIWorld.et" {
- coords 30 1 30
-}
-SCR_CameraManager CameraManager : "{33F9FD881E3700CC}Prefabs/World/Game/SCR_CameraManager.et" {
- coords 30 1 30
-}
-TimeAndWeatherManagerEntity : "{A3BAF78F6F03315B}Prefabs/World/Game/TimeAndWeatherManager.et" {
- coords 30 1 30
- "Internal variant transition" 0
- "Internal subvariant 0" 0
- "Internal subvariant 1" 0
-}
-Vehicle Range_LAV : "{0FBF8F010F81A4E5}Prefabs/Vehicles/Wheeled/LAV25/LAV25.et" {
- coords 62 1.18 88
-}
 GenericWorldPPEffect PP_SSR {
  coords 114.399 0 106.482
  Priority 0
@@ -416,6 +36,9 @@ GenericWorldPPEffect PP_SSR {
   }
  }
 }
+SCR_AIWorld : "{E0A05C76552E7F58}Prefabs/AI/SCR_AIWorld.et" {
+ coords 30 1 30
+}
 GenericWorldFogEntity Fog_Haze {
  coords 38 1 44
  FakeDistFog 1
@@ -439,6 +62,31 @@ GenericWorldLightEntity Lighting {
  TargetEVLimitDark 0
  ManualHDRBrightnessLV 13
 }
+SCR_BaseGameMode GameMode_Plain1 : "{1B76F75A3175E85C}Prefabs/MP/Modes/Plain/GameMode_Plain.et" {
+ components {
+  SCR_RespawnSystemComponent "{56B2B4793051E7C9}" {
+   m_SpawnLogic SCR_AutoSpawnLogic "{5D36888CC966608A}" {
+    m_sForcedFaction "US"
+   }
+  }
+ }
+ coords 38 1.05 32
+}
+SCR_CameraManager CameraManager : "{33F9FD881E3700CC}Prefabs/World/Game/SCR_CameraManager.et" {
+ coords 30 1 30
+}
+SCR_FactionManager FactionManager_USxUSSR1 : "{589540B35EBA8CDC}Prefabs/MP/Managers/Factions/FactionManager_USxUSSR.et" {
+ coords 38 1.05 32
+}
+TimeAndWeatherManagerEntity : "{A3BAF78F6F03315B}Prefabs/World/Game/TimeAndWeatherManager.et" {
+ coords 30 1 30
+ "Internal variant transition" 0
+ "Internal subvariant 0" 0
+ "Internal subvariant 1" 0
+}
+RadioManagerEntity : "{B8E09FAB91C4ECCD}Prefabs/Systems/Radio/RadioManager.et" {
+ coords 38 1.05 32
+}
 GameEnvironmentProbeEntity MainProbe {
  coords 38 4 44
  Type "Global placed"
@@ -454,4 +102,419 @@ GameEnvironmentProbeEntity MainProbe {
 }
 SCR_MPDestructionManager DestructionManager {
  coords 114.399 1 106.482
+}
+Vehicle Range_LAV : "{0FBF8F010F81A4E5}Prefabs/Vehicles/Wheeled/LAV25/LAV25.et" {
+ coords 67.536 1.18 20.776
+}
+Vehicle Range_UAZ_1 : "{259EE7B78C51B624}prefabs/Vehicles/Wheeled/UAZ469/UAZ469.et" {
+ coords 62 1.18 55
+}
+Vehicle Range_Command_1 : "{36BDCC88B17B3BFA}prefabs/Vehicles/Wheeled/M923A1/M923A1_command.et" {
+ coords 62 1.18 44
+}
+$grp GenericEntity : "{3BB62C8F363024F2}prefabs/Items/Equipment/Radios/Antenna_AS3683.et" {
+ Range_Antenna_AS3683_1 {
+  coords 33.47 2.015 49.88
+ }
+ Range_Antenna_AS3683_2 {
+  coords 34 2.015 50.14
+ }
+ Range_Antenna_AS3683_3 {
+  coords 34.53 2.015 49.88
+ }
+}
+$grp GenericEntity : "{3F33BC0100000021}prefabs/Systems/Radio/Radio_Repeater_US.et" {
+ Range_Radio_Repeater_US_1 {
+  coords 38 1 108
+ }
+ {
+  coords 34.623 1 39.713
+ }
+}
+GenericEntity Range_Radio_Repeater_US_Field_1 : "{3F33BC0100000081}prefabs/Systems/Radio/Radio_Repeater_US_Field.et" {
+ coords 38 1 76
+}
+$grp GenericEntity : "{457389566A4C9E61}prefabs/Items/Equipment/Radios/Antenna_AS4266.et" {
+ Range_Antenna_AS4266_1 {
+  coords 37.47 2.015 49.88
+ }
+ Range_Antenna_AS4266_2 {
+  coords 38 2.015 50.14
+ }
+ Range_Antenna_AS4266_3 {
+  coords 38.53 2.015 49.88
+ }
+}
+Vehicle Range_Cargo_1 : "{4597626AF36C0858}Prefabs/Vehicles/Wheeled/Ural4320/Ural4320.et" {
+ coords 62 1.18 77
+}
+Vehicle Range_Humvee_1 : "{4A71F755A4513227}Prefabs/Vehicles/Wheeled/M998/M1025.et" {
+ coords 62 1.18 22
+}
+$grp GenericEntity : "{4E67C06DECB08175}prefabs/Items/Equipment/Radios/Radio_MPU5.et" {
+ Range_Radio_MPU5_1 {
+  coords 29.47 2.015 53.88
+ }
+ Range_Radio_MPU5_2 {
+  coords 30 2.015 54.14
+ }
+ Range_Radio_MPU5_3 {
+  coords 30.53 2.015 53.88
+ }
+}
+$grp GenericEntity : "{54C68E438DD34265}Prefabs/Items/Equipment/Radios/Radio_R107M.et" {
+ Range_Radio_R107M_1 {
+  coords 41.47 2.015 37.88
+ }
+ Range_Radio_R107M_2 {
+  coords 42 2.015 38.14
+ }
+ Range_Radio_R107M_3 {
+  coords 42.53 2.015 37.88
+ }
+}
+Vehicle Range_M151A2_ASIP_1 : "{58D0EE33B9564FF9}prefabs/Vehicles/Wheeled/M151A2/M151A2_ASIP.et" {
+ coords 62 1.18 33
+}
+SCR_SpawnPoint : "{5A2220DD0C16958B}Prefabs/MP/Spawning/SpawnPoint_US.et" {
+ coords 38 1.05 32
+}
+Vehicle Range_Huey_1 : "{70BAEEFC2D3FEE64}prefabs/Vehicles/Helicopters/UH1H/UH1H.et" {
+ coords 87 1.18 48
+}
+$grp GenericEntity : "{73950FBA2D7DB5C5}prefabs/Items/Equipment/Radios/Radio_ANPRC68.et" {
+ Range_Radio_ANPRC68_1 {
+  coords 29.47 2.015 37.88
+ }
+ Range_Radio_ANPRC68_2 {
+  coords 30 2.015 38.14
+ }
+ Range_Radio_ANPRC68_3 {
+  coords 30.53 2.015 37.88
+ }
+}
+$grp GenericEntity : "{73EFD7591F4134D3}Prefabs/Items/Equipment/Radios/Radio_RF10/Radio_RF10.et" {
+ Range_Radio_RF10_1 {
+  coords 45.47 2.015 37.88
+ }
+ Range_Radio_RF10_2 {
+  coords 46 2.015 38.14
+ }
+ Range_Radio_RF10_3 {
+  coords 46.53 2.015 37.88
+ }
+}
+$grp GenericEntity : "{74E8ECD46CA32101}prefabs/Items/Equipment/Radios/Headset_CT3.et" {
+ Range_Headset_CT3_1 {
+  coords 41.47 2.015 49.88
+ }
+ Range_Headset_CT3_2 {
+  coords 42 2.015 50.14
+ }
+ Range_Headset_CT3_3 {
+  coords 42.53 2.015 49.88
+ }
+}
+$grp GenericEntity : "{74E8ECD46CA32102}prefabs/Items/Equipment/Radios/Headset_H161.et" {
+ Range_Headset_H161_1 {
+  coords 45.47 2.015 49.88
+ }
+ Range_Headset_H161_2 {
+  coords 46 2.015 50.14
+ }
+ Range_Headset_H161_3 {
+  coords 46.53 2.015 49.88
+ }
+}
+$grp GenericEntity : "{75E7914EDEB4823D}prefabs/Items/Equipment/Radios/Carrier_ASIP.et" {
+ Range_Carrier_ASIP_1 {
+  coords 29.47 2.015 49.88
+ }
+ Range_Carrier_ASIP_2 {
+  coords 30 2.015 50.14
+ }
+ Range_Carrier_ASIP_3 {
+  coords 30.53 2.015 49.88
+ }
+}
+$grp GenericEntity : "{77AF74A760CC6FC6}prefabs/Items/Equipment/Phones/Phone_MilkyWay.et" {
+ Range_Phone_MilkyWay_1 {
+  coords 33.47 2.015 53.88
+ }
+ Range_Phone_MilkyWay_2 {
+  coords 34 2.015 54.14
+ }
+ Range_Phone_MilkyWay_3 {
+  coords 34.53 2.015 53.88
+ }
+}
+SCR_DestructibleBuildingEntity : "{9064E65F34097C8F}Prefabs/Structures/Commercial/Shops/ShopHouse_E_2l01/ShopHouse_E_2I01t_Base.et" {
+ coords 10.828 -0.131 13.006
+}
+SCR_LoadoutManager : "{97EF4C1A41F63DDB}Prefabs/MP/Managers/Loadouts/LoadoutManager_USxUSSR.et" {
+ coords 37 1 33
+}
+$grp GenericEntity : "{9B6B61BB3FE3DFB0}Prefabs/Items/Equipment/Radios/Radio_ANPRC77.et" {
+ Range_Radio_ANPRC77_1 {
+  coords 33.47 2.015 37.88
+ }
+ Range_Radio_ANPRC77_2 {
+  coords 34 2.015 38.14
+ }
+ Range_Radio_ANPRC77_3 {
+  coords 34.53 2.015 37.88
+ }
+}
+$grp GenericEntity : "{AC148100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC148.et" {
+ Range_Radio_PRC148_1 {
+  coords 37.47 2.015 41.88
+ }
+ Range_Radio_PRC148_2 {
+  coords 38 2.015 42.14
+ }
+ Range_Radio_PRC148_3 {
+  coords 38.53 2.015 41.88
+ }
+}
+$grp GenericEntity : "{AC148100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_F148_Whip.et" {
+ Range_Antenna_F148_Whip_1 {
+  coords 37.47 2.015 45.88
+ }
+ Range_Antenna_F148_Whip_2 {
+  coords 38 2.015 46.14
+ }
+ Range_Antenna_F148_Whip_3 {
+  coords 38.53 2.015 45.88
+ }
+}
+$grp GenericEntity : "{AC148100FDFE0021}prefabs/Items/Equipment/Radios/Antenna_F148_Short.et" {
+ Range_Antenna_F148_Short_1 {
+  coords 33.47 2.015 45.88
+ }
+ Range_Antenna_F148_Short_2 {
+  coords 34 2.015 46.14
+ }
+ Range_Antenna_F148_Short_3 {
+  coords 34.53 2.015 45.88
+ }
+}
+$grp GenericEntity : "{AC152100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC152.et" {
+ Range_Radio_PRC152_1 {
+  coords 41.47 2.015 41.88
+ }
+ Range_Radio_PRC152_2 {
+  coords 42 2.015 42.14
+ }
+ Range_Radio_PRC152_3 {
+  coords 42.53 2.015 41.88
+ }
+}
+$grp GenericEntity : "{AC152100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_H152_Whip.et" {
+ Range_Antenna_H152_Whip_1 {
+  coords 41.47 2.015 45.88
+ }
+ Range_Antenna_H152_Whip_2 {
+  coords 42 2.015 46.14
+ }
+ Range_Antenna_H152_Whip_3 {
+  coords 42.53 2.015 45.88
+ }
+}
+$grp GenericEntity : "{AC152100FDFE0021}prefabs/Items/Equipment/Radios/GPS_H152.et" {
+ Range_GPS_H152_1 {
+  coords 45.47 2.015 45.88
+ }
+ Range_GPS_H152_2 {
+  coords 46 2.015 46.14
+ }
+ Range_GPS_H152_3 {
+  coords 46.53 2.015 45.88
+ }
+}
+$grp GenericEntity : "{AC343100FDFE0010}prefabs/Items/Equipment/Radios/Radio_PRC343.et" {
+ Range_Radio_PRC343_1 {
+  coords 33.47 2.015 41.88
+ }
+ Range_Radio_PRC343_2 {
+  coords 34 2.015 42.14
+ }
+ Range_Radio_PRC343_3 {
+  coords 34.53 2.015 41.88
+ }
+}
+$grp GenericEntity : "{AC343100FDFE0020}prefabs/Items/Equipment/Radios/Antenna_M343.et" {
+ Range_Antenna_M343_1 {
+  coords 29.47 2.015 45.88
+ }
+ Range_Antenna_M343_2 {
+  coords 30 2.015 46.14
+ }
+ Range_Antenna_M343_3 {
+  coords 30.53 2.015 45.88
+ }
+}
+$grp GenericEntity : "{AC701275FF30556B}prefabs/Items/Equipment/Radios/Radio_RT1523.et" {
+ Range_Radio_RT1523_1 {
+  coords 45.47 2.015 41.88
+ }
+ Range_Radio_RT1523_2 {
+  coords 46 2.015 42.14
+ }
+ Range_Radio_RT1523_3 {
+  coords 46.53 2.015 41.88
+ }
+}
+$grp GenericEntity : "{ACF50100FDFE0010}prefabs/Items/Equipment/Radios/Radio_FR50.et" {
+ Range_Radio_FR50_1 {
+  coords 29.47 2.015 41.88
+ }
+ Range_Radio_FR50_2 {
+  coords 30 2.015 42.14
+ }
+ Range_Radio_FR50_3 {
+  coords 30.53 2.015 41.88
+ }
+}
+$grp GenericEntity : "{B4F2701CBBE49C48}Prefabs/Props/Military/Antennas/Antenna_RC292_01.et" {
+ Range_Mast_1 {
+  coords 30 1 76
+ }
+ Range_Mast_2 {
+  coords 46 1 76
+ }
+ Range_Mast_3 {
+  coords 16 1 44
+ }
+}
+SCR_DestructibleBuildingEntity : "{BEF9077AF9F93AE7}Prefabs/Structures/Houses/Village/House_Mountain_E_1I01/House_Mountain_E_1I01.et" {
+ coords 39.947 0.053 9.824
+}
+Vehicle Range_BTR_1 : "{C012BB3488BEA0C2}Prefabs/Vehicles/Wheeled/BTR70/BTR70.et" {
+ coords 62 1.18 66
+}
+$grp GenericEntity : "{C0D6F60A12B70010}prefabs/Items/Equipment/Phones/Phone_V60.et" {
+ Range_Phone_V60_1 {
+  coords 37.47 2.015 53.88
+ }
+ Range_Phone_V60_2 {
+  coords 38 2.015 54.14
+ }
+ Range_Phone_V60_3 {
+  coords 38.53 2.015 53.88
+ }
+}
+$grp GenericEntity : "{D349CAB0A6544C59}Prefabs/Props/Furniture/TableWorkshop_01_short.et" {
+ Range_Table_1 {
+  coords 30 1 38
+ }
+ Range_Table_2 {
+  coords 34 1 38
+ }
+ Range_Table_3 {
+  coords 38 1 38
+ }
+ Range_Table_4 {
+  coords 42 1 38
+ }
+ Range_Table_5 {
+  coords 46 1 38
+ }
+ Range_Table_6 {
+  coords 30 1 42
+ }
+ Range_Table_7 {
+  coords 34 1 42
+ }
+ Range_Table_8 {
+  coords 38 1 42
+ }
+ Range_Table_9 {
+  coords 42 1 42
+ }
+ Range_Table_10 {
+  coords 46 1 42
+ }
+ Range_Table_11 {
+  coords 30 1 46
+ }
+ Range_Table_12 {
+  coords 34 1 46
+ }
+ Range_Table_13 {
+  coords 38 1 46
+ }
+ Range_Table_14 {
+  coords 42 1 46
+ }
+ Range_Table_15 {
+  coords 46 1 46
+ }
+ Range_Table_16 {
+  coords 30 1 50
+ }
+ Range_Table_17 {
+  coords 34 1 50
+ }
+ Range_Table_18 {
+  coords 38 1 50
+ }
+ Range_Table_19 {
+  coords 42 1 50
+ }
+ Range_Table_20 {
+  coords 46 1 50
+ }
+ Range_Table_21 {
+  coords 30 1 54
+ }
+ Range_Table_22 {
+  coords 34 1 54
+ }
+ Range_Table_23 {
+  coords 38 1 54
+ }
+ Range_Table_24 {
+  coords 42 1 54
+ }
+ Range_Table_25 {
+  coords 46 1 54
+ }
+}
+GenericEntity Range_CellSite_1 : "{D785F3BA902E35B1}prefabs/Services/CellSite.et" {
+ coords 26 1 55
+}
+GenericEntity Range_PrivateDispatch_1 : "{D785F3BA902E35C1}prefabs/Services/PrivateDispatch.et" {
+ components {
+  GRAY_PhoneService "{D785F3BA902E35C3}" {
+   m_sFaction "US"
+  }
+ }
+ coords 27 1 55
+}
+GenericEntity Range_ListeningPost_1 : "{D785F3BA902E35D1}prefabs/Services/ListeningPost.et" {
+ components {
+  GRAY_PhoneService "{D785F3BA902E35D3}" {
+   m_sFaction "US"
+  }
+ }
+ coords 28 1 55
+}
+$grp GenericEntity : "{E1A5D4B878AA8980}Prefabs/Items/Equipment/Radios/Radio_R148.et" {
+ Range_Radio_R148_1 {
+  coords 37.47 2.015 37.88
+ }
+ Range_Radio_R148_2 {
+  coords 38 2.015 38.14
+ }
+ Range_Radio_R148_3 {
+  coords 38.53 2.015 37.88
+ }
+}
+$grp GenericEntity : "{EA2D7D21C39B5F81}prefabs/Items/Equipment/Radios/HandsetRack_RT1523.et" {
+ Range_HandsetRack_RT1523_1 {
+  coords 42 2.15 54.31
+ }
+ Range_HandsetRack_RT1523_2 {
+  coords 46 2.15 54.31
+ }
 }

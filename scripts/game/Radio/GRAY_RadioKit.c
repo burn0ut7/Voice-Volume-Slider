@@ -342,6 +342,9 @@ class GRAY_RadioKit
 		IEntity item = dial.GetRadio().GetOwner();
 		if (!item)
 			return false;
+		GRAY_ASIPConsole panel = GRAY_ASIPConsole.Find(item);
+		if (panel && panel.AmplitudeModulated())
+			return false;
 		SCR_RadioComponent gadget = SCR_RadioComponent.Cast(item.FindComponent(SCR_RadioComponent));
 		if (gadget)
 			return gadget.GRAY_Waveform(dial) == GRAY_ERadioWaveform.FM_VOICE && gadget.GRAY_MastCovers(khz);
@@ -485,7 +488,15 @@ modded class GRAY_VehicleEndpoint
 		model = m_iGRAYRackModel;
 		int setting = PowerSetting();
 		if (setting)
+		{
+			if (model == GRAY_RadioHardware.PRC77)
+			{
+				GRAY_ASIPConsole panel = GRAY_ASIPConsole.From(dial);
+				if (panel && panel.Kind() == GRAY_EPackType.RT841)
+					return GRAY_RadioKit.Pack(setting, GRAY_RT841Machine.VehicleAerial(panel.Circuit(), dial.GetFrequency()));
+			}
 			return GRAY_RadioKit.Pack(setting, GRAY_RadioKit.Aerial(m_iGRAYRackFit, model, true));
+		}
 		return m_iGRAYRackFit;
 	}
 }
